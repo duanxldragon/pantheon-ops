@@ -274,6 +274,8 @@ const generatedjaJPFallback = {
   "business.deploy.task.createForInstanceName": "{{name}} のデプロイ",
   "business.deploy.task.service": "所属サービス",
   "business.deploy.task.serviceInstance": "サービスインスタンス"
+,
+  "business.service.instance.currentVersion": "現在のバージョン"
 };
 
 export default generatedjaJPFallback;

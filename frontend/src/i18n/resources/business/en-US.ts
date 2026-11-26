@@ -1783,6 +1783,8 @@ const generatedenUSFallback = {
   "business.deploy.task.createForInstanceName": "Deploy {{name}}",
   "business.deploy.task.service": "Service",
   "business.deploy.task.serviceInstance": "Service instance"
+,
+  "business.service.instance.currentVersion": "Current version"
 };
 
 export default generatedenUSFallback;

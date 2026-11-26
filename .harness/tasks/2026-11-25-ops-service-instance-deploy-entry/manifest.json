@@ -4,7 +4,7 @@
   "title": "服务实例到部署的前端入口与完整分页",
   "goal": "补齐用户主路径“服务实例 → 发起部署 → 任务终态/日志回看”的前端入口：实例列表完整分页、实例上直接发起部署并预填服务/实例/主机/环境、任务详情与实例详情互相回链。承接 T11 的前端部分，后端准入与回写复用既有实现。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -118,7 +118,8 @@
     "Minimal Complexity Rung: reuse",
     "2026-11-25 站在用户主路径复核后新增；复用既有后端实现，只补缺口与证据。",
     "接口/权限/i18n/overlay 同步关闭；未达验收保持 gap。",
-    "页面结构以 pantheon-base 的两份业务页面模板为准，不自创骨架；模板文档位于相邻仓库 ../pantheon-base/docs/designs/。"
+    "页面结构以 pantheon-base 的两份业务页面模板为准，不自创骨架；模板文档位于相邻仓库 ../pantheon-base/docs/designs/。",
+    "2026-11-26 收尾：service-pages 15 passed、deploy-api 5 passed、1440/390 截图落证据目录；修复入口路由单复数与 StrictMode 一次性意图；服务关联任务快照 serviceName。运行态终态链路（agent 执行器）作为真实环境项延后。"
   ],
   "implementationPlan": [
     "S1 后端：TaskQuery 增加 serviceId/serviceInstanceId 过滤并下推到 SQL（deploy_dto.go、deploy_service.go ListTasks，导出复用同一过滤），service 包 InstanceQuery 增加 environment 过滤；补带数据范围的反例测试（越范围调用方得到空结果，不泄露存在性）。状态：已在真实 MySQL 上验证新增测试与邻近回归通过；deploy 整包超时缺口见 STATUS",

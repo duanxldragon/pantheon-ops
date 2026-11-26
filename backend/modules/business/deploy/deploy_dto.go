@@ -211,6 +211,8 @@ type CreateTaskRequest struct {
 	BusinessScopeID   uint64                `json:"businessScopeId"`
 	ServiceID         uint64                `json:"serviceId"`
 	ServiceInstanceID uint64                `json:"serviceInstanceId"`
+	// serviceName is resolved from the linked instance, never bound from input.
+	serviceName       string                `json:"-"`
 	Action            string                `json:"action"`
 	TargetType        string                `json:"targetType"`
 	TargetIDs         []uint64              `json:"targetIds"`

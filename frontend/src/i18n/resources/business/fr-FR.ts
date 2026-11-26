@@ -274,6 +274,8 @@ const generatedfrFRFallback = {
   "business.deploy.task.createForInstanceName": "Déployer {{name}}",
   "business.deploy.task.service": "Service",
   "business.deploy.task.serviceInstance": "Instance de service"
+,
+  "business.service.instance.currentVersion": "Version actuelle"
 };
 
 export default generatedfrFRFallback;

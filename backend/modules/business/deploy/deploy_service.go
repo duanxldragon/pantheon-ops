@@ -526,9 +526,11 @@ func (s *DeployService) createTask(req CreateTaskRequest, actor string, dataScop
 	if err != nil {
 		return nil, err
 	}
-	if err := s.validateServiceLink(serviceLinkTask(req.BusinessScopeID, req.ServiceID, req.ServiceInstanceID, req.TargetType, targetIDs), dataScope, nil); err != nil {
+	linkTask := serviceLinkTask(req.BusinessScopeID, req.ServiceID, req.ServiceInstanceID, req.TargetType, targetIDs)
+	if err := s.validateServiceLink(linkTask, dataScope, nil); err != nil {
 		return nil, err
 	}
+	req.serviceName = linkTask.ServiceName
 	task, err := s.buildCreateTask(&req, pkg, template, targetIDs, action, scopeName, actor)
 	if err != nil {
 		return nil, err
@@ -663,6 +665,7 @@ func (s *DeployService) buildCreateTask(req *CreateTaskRequest, pkg DeployPackag
 		BusinessScopeName: scopeName,
 		ServiceID:         req.ServiceID,
 		ServiceInstanceID: req.ServiceInstanceID,
+		ServiceName:       req.serviceName,
 		Action:            action,
 		TargetType:        req.TargetType,
 		TargetIDs:         datatypes.JSON(targetJSON),

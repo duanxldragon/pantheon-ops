@@ -274,6 +274,8 @@ const generatedkoKRFallback = {
   "business.deploy.task.createForInstanceName": "{{name}} 배포",
   "business.deploy.task.service": "소속 서비스",
   "business.deploy.task.serviceInstance": "서비스 인스턴스"
+,
+  "business.service.instance.currentVersion": "현재 버전"
 };
 
 export default generatedkoKRFallback;

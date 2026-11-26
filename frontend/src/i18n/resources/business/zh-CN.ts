@@ -1783,6 +1783,8 @@ const generatedzhCNFallback = {
   "business.deploy.task.createForInstanceName": "{{name}} 部署",
   "business.deploy.task.service": "所属服务",
   "business.deploy.task.serviceInstance": "服务实例"
+,
+  "business.service.instance.currentVersion": "当前版本"
 };
 
 export default generatedzhCNFallback;

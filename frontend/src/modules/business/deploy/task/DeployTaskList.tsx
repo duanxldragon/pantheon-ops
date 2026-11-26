@@ -507,9 +507,12 @@ export default function DeployTaskList() {
   });
   useEffect(() => {
     if (!routeCreateKey || !canCreate || createIntentHandled.current === routeCreateKey) return;
-    createIntentHandled.current = routeCreateKey;
     let cancelled = false;
     const timer = globalThis.setTimeout(() => {
+      // Mark the intent as consumed only when it actually starts running; React
+      // StrictMode re-invokes this effect and would otherwise cancel the timer
+      // after the marker was already set, leaving the modal closed.
+      createIntentHandled.current = routeCreateKey;
       void (async () => {
         const current = createIntentCallbacks.current;
         await current.openCreate();
