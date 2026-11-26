@@ -701,6 +701,12 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 	if query.BusinessScopeID > 0 {
 		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
 	}
+	if query.ServiceID > 0 {
+		db = db.Where("service_id = ?", query.ServiceID)
+	}
+	if query.ServiceInstanceID > 0 {
+		db = db.Where("service_instance_id = ?", query.ServiceInstanceID)
+	}
 	if strings.TrimSpace(query.Keyword) != "" {
 		like := "%" + strings.TrimSpace(query.Keyword) + "%"
 		db = db.Where("name LIKE ? OR package_name LIKE ?", like, like)

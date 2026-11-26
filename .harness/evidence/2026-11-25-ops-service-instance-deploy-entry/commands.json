@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-25-ops-service-instance-deploy-entry",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "5a1166c5",
+    "worktree": "uncommitted (branch feature/ops-t20-service-instance-deploy-entry, based on origin/main)",
+    "foundation": "pantheon-base-v0.19.0",
+    "foundationCommit": "cc2fe7370a98c2862e2610d79880012971cf57f5"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Whole backend compiles on the v0.19.0 tree after the S1 TaskQuery/InstanceQuery additions were re-applied from the pre-migration branch."
+    },
+    {
+      "command": "go vet ./modules/business/deploy/... ./modules/business/service/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No vet findings in the two touched packages."
+    },
+    {
+      "command": "./node_modules/.bin/tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Type-check after the S2-S5 edits (api types, ServiceCatalog filters and deploy entry, DeployTaskList create intent, DeployTaskDetail service link). No output."
+    },
+    {
+      "command": "./node_modules/.bin/eslint src/modules/business/service/ServiceCatalog.tsx src/modules/business/deploy/task/DeployTaskList.tsx src/modules/business/deploy/task/DeployTaskDetail.tsx src/modules/business/service/api.ts src/modules/business/deploy/api.ts src/i18n/resources/business/zh-CN.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "First run reported one react-hooks/exhaustive-deps warning for the create-intent callback ref; the ref-sync effect was changed to run without a dependency array and the rerun is clean (0 errors, 0 warnings)."
+    },
+    {
+      "command": "node -e 'for (const f of require(\"fs\").readdirSync(\"src/modules/business/deploy/locales\")) { JSON.parse(require(\"fs\").readFileSync(\"src/modules/business/deploy/locales/\"+f,\"utf8\")); }'",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All five deploy locale JSON files still parse after adding the three task keys."
+    },
+    {
+      "command": "cmd //c \"npm run build\"",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Ran through cmd because this Git Bash PATH cannot resolve the npm shim for the prebuild sub-scripts. prebuild gates all passed (menu contract, i18n hardcode, i18n generated scope, system datetime presentation, shell visual contract, ui contract, password toggle, search toolbar contract, important budget, system page admission, smoke web base, smoke coverage contract, import path case); tsc -b and vite build succeeded (built in 1.04s)."
+    }
+  ],
+  "notRun": [
+    {
+      "command": "npm run test:smoke:business:service",
+      "reason": "Playwright smoke needs a live backend + seeded MySQL and Redis; not available in this session. No browser or rendered evidence was produced."
+    },
+    {
+      "command": "npm run test:smoke:business:deploy",
+      "reason": "Same environment requirement; the instance-to-deploy main path is not exercised end to end."
+    },
+    {
+      "command": "go test -count=1 ./modules/business/deploy/... ./modules/business/service/...",
+      "reason": "No backend change in this increment. S1 backend verification is already recorded in the task STATUS.md (real MySQL 8.0.36) and was not rerun."
+    }
+  ],
+  "knownGaps": [
+    "No Playwright smoke and no 1440px/390px rendered evidence: the service/deploy smoke suites need a live backend with seeded MySQL and Redis, which this session did not provide.",
+    "The deploy task contract has no environment column, so the planned environment prefill is not implemented; only business scope and host intent are prefilled.",
+    "There is no service-instance detail route, so an instance cannot show its recent tasks and terminal state; traceability is list row -> deploy task and task detail -> instance list.",
+    "The target host is seeded as selector intent; the operator must resolve targets before the task can be submitted, so the entry does not produce a ready-to-submit selection.",
+    "The deploy package still fails under the default 10 minute go test timeout (pre-existing, unrelated to this frontend increment)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-25-ops-service-instance-deploy-entry/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-11-25-ops-service-instance-deploy-entry.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-25-ops-service-instance-deploy-entry/",
+    "reviewFile": ".harness/evidence/2026-11-25-ops-service-instance-deploy-entry/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  }
+}

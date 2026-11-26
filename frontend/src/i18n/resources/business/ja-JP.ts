@@ -264,6 +264,16 @@ const generatedjaJPFallback = {
   "k8s.service.update_failed": "Kubernetes Service の更新に失敗しました",
   "k8s.service.audit.update": "Kubernetes Service を更新",
   "k8s.namespace.binding_invalid": "名前空間のバインディングがクラスターの業務スコープまたは環境と一致しません。"
+,
+  "business.service.catalog.deployAction": "デプロイ",
+  "business.service.catalog.filter.environment": "環境",
+  "business.service.catalog.filter.targetType": "ターゲット種別",
+  "business.service.catalog.filter.status": "ステータス",
+  "business.service.catalog.status.active": "有効",
+  "business.service.catalog.status.inactive": "無効",
+  "business.deploy.task.createForInstanceName": "{{name}} のデプロイ",
+  "business.deploy.task.service": "所属サービス",
+  "business.deploy.task.serviceInstance": "サービスインスタンス"
 };
 
 export default generatedjaJPFallback;

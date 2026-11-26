@@ -1773,6 +1773,16 @@ const generatedenUSFallback = {
   "k8s.service.update_failed": "Failed to update the Kubernetes Service",
   "k8s.service.audit.update": "Update Kubernetes Service",
   "k8s.namespace.binding_invalid": "The namespace binding does not match the cluster business scope or environment."
+,
+  "business.service.catalog.deployAction": "Deploy",
+  "business.service.catalog.filter.environment": "Environment",
+  "business.service.catalog.filter.targetType": "Target type",
+  "business.service.catalog.filter.status": "Status",
+  "business.service.catalog.status.active": "Enabled",
+  "business.service.catalog.status.inactive": "Disabled",
+  "business.deploy.task.createForInstanceName": "Deploy {{name}}",
+  "business.deploy.task.service": "Service",
+  "business.deploy.task.serviceInstance": "Service instance"
 };
 
 export default generatedenUSFallback;

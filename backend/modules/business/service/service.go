@@ -414,6 +414,9 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 	if q.ServiceID > 0 {
 		db = db.Where(whereServiceIDEq, q.ServiceID)
 	}
+	if env := strings.TrimSpace(q.Environment); env != "" {
+		db = db.Where("environment = ?", env)
+	}
 	if q.TargetType != "" {
 		db = db.Where("target_type = ?", q.TargetType)
 	}

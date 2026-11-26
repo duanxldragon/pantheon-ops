@@ -264,6 +264,16 @@ const generatedkoKRFallback = {
   "k8s.service.update_failed": "Kubernetes Service 업데이트 실패",
   "k8s.service.audit.update": "Kubernetes Service 업데이트",
   "k8s.namespace.binding_invalid": "네임스페이스 바인딩이 클러스터의 업무 범위 또는 환경과 일치하지 않습니다."
+,
+  "business.service.catalog.deployAction": "배포",
+  "business.service.catalog.filter.environment": "환경",
+  "business.service.catalog.filter.targetType": "대상 유형",
+  "business.service.catalog.filter.status": "상태",
+  "business.service.catalog.status.active": "활성",
+  "business.service.catalog.status.inactive": "비활성",
+  "business.deploy.task.createForInstanceName": "{{name}} 배포",
+  "business.deploy.task.service": "소속 서비스",
+  "business.deploy.task.serviceInstance": "서비스 인스턴스"
 };
 
 export default generatedkoKRFallback;

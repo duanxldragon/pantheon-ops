@@ -117,11 +117,12 @@ type ServiceListResponse struct {
 
 // InstanceQuery filters and paginates service instances.
 type InstanceQuery struct {
-	Page       int    `form:"page"`
-	PageSize   int    `form:"pageSize"`
-	ServiceID  uint64 `form:"serviceId"`
-	TargetType string `form:"targetType"`
-	Status     string `form:"status"`
+	Page        int    `form:"page"`
+	PageSize    int    `form:"pageSize"`
+	ServiceID   uint64 `form:"serviceId"`
+	Environment string `form:"environment"`
+	TargetType  string `form:"targetType"`
+	Status      string `form:"status"`
 }
 
 // CreateInstanceRequest contains service-instance creation fields.

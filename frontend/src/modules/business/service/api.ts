@@ -59,6 +59,9 @@ export interface ServiceInstanceRow {
   serviceId: number;
   serviceCode: string;
   serviceName: string;
+  applicationId: number;
+  applicationCode: string;
+  businessScopeId: number;
   environment: string;
   targetType: string;
   hostId: number;
@@ -85,7 +88,7 @@ export interface ServiceInstanceListResponse {
   pageSize: number;
 }
 
-export function getServiceInstanceList(params?: { serviceId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
+export function getServiceInstanceList(params?: { serviceId?: number; environment?: string; targetType?: string; status?: string; page?: number; pageSize?: number }, signal?: AbortSignal) {
   return apiRequest<ServiceInstanceListResponse>({
     url: '/business/service/instances',
     method: 'get',

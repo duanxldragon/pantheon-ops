@@ -1773,6 +1773,16 @@ const generatedzhCNFallback = {
   "k8s.service.update_failed": "Kubernetes Service 更新失败",
   "k8s.service.audit.update": "更新 Kubernetes Service",
   "k8s.namespace.binding_invalid": "命名空间绑定与集群的业务域或环境不匹配。"
+,
+  "business.service.catalog.deployAction": "部署",
+  "business.service.catalog.filter.environment": "环境",
+  "business.service.catalog.filter.targetType": "目标类型",
+  "business.service.catalog.filter.status": "状态",
+  "business.service.catalog.status.active": "启用",
+  "business.service.catalog.status.inactive": "停用",
+  "business.deploy.task.createForInstanceName": "{{name}} 部署",
+  "business.deploy.task.service": "所属服务",
+  "business.deploy.task.serviceInstance": "服务实例"
 };
 
 export default generatedzhCNFallback;

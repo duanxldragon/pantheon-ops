@@ -190,11 +190,16 @@ type TaskQuery struct {
 	CreatedFrom     string `form:"createdFrom"`
 	CreatedTo       string `form:"createdTo"`
 	BusinessScopeID uint64 `form:"businessScopeId"`
-	Page            int    `form:"page"`
-	PageSize        int    `form:"pageSize"`
-	Keyword         string `form:"keyword"`
-	Status          string `form:"status"`
-	ExecutorType    string `form:"executorType"`
+	// ServiceID and ServiceInstanceID narrow the list to tasks linked to that
+	// service or instance. They only filter: host data-scope visibility is still
+	// applied afterwards, so a filter can never widen what the caller may see.
+	ServiceID         uint64 `form:"serviceId"`
+	ServiceInstanceID uint64 `form:"serviceInstanceId"`
+	Page              int    `form:"page"`
+	PageSize          int    `form:"pageSize"`
+	Keyword           string `form:"keyword"`
+	Status            string `form:"status"`
+	ExecutorType      string `form:"executorType"`
 }
 
 type CreateTaskRequest struct {

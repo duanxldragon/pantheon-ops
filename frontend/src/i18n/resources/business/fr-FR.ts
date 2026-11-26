@@ -264,6 +264,16 @@ const generatedfrFRFallback = {
   "k8s.service.update_failed": "Échec de la mise à jour du Service Kubernetes",
   "k8s.service.audit.update": "Mettre à jour le Service Kubernetes",
   "k8s.namespace.binding_invalid": "Le rattachement de l’espace de noms ne correspond pas au périmètre métier ou à l’environnement du cluster."
+,
+  "business.service.catalog.deployAction": "Déployer",
+  "business.service.catalog.filter.environment": "Environnement",
+  "business.service.catalog.filter.targetType": "Type de cible",
+  "business.service.catalog.filter.status": "Statut",
+  "business.service.catalog.status.active": "Actif",
+  "business.service.catalog.status.inactive": "Inactif",
+  "business.deploy.task.createForInstanceName": "Déployer {{name}}",
+  "business.deploy.task.service": "Service",
+  "business.deploy.task.serviceInstance": "Instance de service"
 };
 
 export default generatedfrFRFallback;
