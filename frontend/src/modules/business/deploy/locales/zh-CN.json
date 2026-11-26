@@ -487,5 +487,6 @@
   "business.deploy.credential.secretHint": "密钥加密存储，保存后不可再查看。",
   "business.deploy.task.createForInstanceName": "{{name}} 部署",
   "business.deploy.task.service": "所属服务",
-  "business.deploy.task.serviceInstance": "服务实例"
+  "business.deploy.task.serviceInstance": "服务实例",
+  "business.deploy.task.executorType.unsupported": "不可执行"
 }

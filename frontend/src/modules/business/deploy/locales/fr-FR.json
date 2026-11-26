@@ -38,5 +38,6 @@
   "business.deploy.credential.secretHint": "Stocké chiffré et jamais réaffiché.",
   "business.deploy.task.createForInstanceName": "Déployer {{name}}",
   "business.deploy.task.service": "Service",
-  "business.deploy.task.serviceInstance": "Instance de service"
+  "business.deploy.task.serviceInstance": "Instance de service",
+  "business.deploy.task.executorType.unsupported": "Non exécutable"
 }

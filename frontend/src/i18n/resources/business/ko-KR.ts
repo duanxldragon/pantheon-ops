@@ -290,7 +290,8 @@ const generatedkoKRFallback = {
   "business.bizscope.catalogSummaryFailed": "카탈로그 요약을 불러오지 못했습니다",
   "business.bizscope.catalogApplications": "애플리케이션",
   "business.bizscope.catalogServices": "서비스",
-  "business.bizscope.catalogInstances": "인스턴스"
+  "business.bizscope.catalogInstances": "인스턴스",
+  "business.deploy.task.executorType.unsupported": "실행 불가"
 };
 
 export default generatedkoKRFallback;

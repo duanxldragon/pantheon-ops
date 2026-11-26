@@ -290,7 +290,8 @@ const generatedjaJPFallback = {
   "business.bizscope.catalogSummaryFailed": "カタログ集計の読み込みに失敗しました",
   "business.bizscope.catalogApplications": "アプリケーション",
   "business.bizscope.catalogServices": "サービス",
-  "business.bizscope.catalogInstances": "インスタンス"
+  "business.bizscope.catalogInstances": "インスタンス",
+  "business.deploy.task.executorType.unsupported": "実行不可"
 };
 
 export default generatedjaJPFallback;

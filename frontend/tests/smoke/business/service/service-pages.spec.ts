@@ -628,6 +628,56 @@ test.describe('Service instance deploy entry (T20)', () => {
         await route.fulfill({ json: { code: 200, data: [] } });
         return;
       }
+      if (path.endsWith('/tasks')) {
+        // A stored agent task is legacy: it must stay readable and be marked
+        // as not executable because no agent protocol is implemented.
+        await route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [
+                {
+                  id: 900,
+                  name: 'legacy-agent-task',
+                  templateId: 0,
+                  templateName: '',
+                  templateVersion: '',
+                  packageId: 2,
+                  packageName: 'catalog-package',
+                  packageVersion: '1.0.0',
+                  businessScopeId: 41,
+                  businessScopeName: 'catalog-scope',
+                  serviceId: 0,
+                  serviceInstanceId: 0,
+                  serviceName: '',
+                  serviceInstanceName: '',
+                  action: 'install',
+                  targetType: 'host',
+                  targetIds: [1],
+                  executorType: 'agent',
+                  executionMode: 'fixed',
+                  status: 'draft',
+                  remark: '',
+                  externalTaskId: '',
+                  hostCount: 1,
+                  successCount: 0,
+                  failedCount: 0,
+                  runningCount: 0,
+                  skippedCount: 0,
+                  durationSeconds: 0,
+                  createdAt: '',
+                  updatedAt: '',
+                  stateVersion: '1',
+                },
+              ],
+              total: 1,
+              page: 1,
+              pageSize: 10,
+            },
+          },
+        });
+        return;
+      }
       await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 10 } } });
     });
 
@@ -653,6 +703,9 @@ test.describe('Service instance deploy entry (T20)', () => {
     expect(new URL(page.url()).searchParams.has('createFor')).toBe(false);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('legacy-agent-task')).toBeVisible();
+    await expect(page.getByText('不可执行')).toBeVisible();
+    await page.getByText('不可执行').scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('t20-deploy-list-after-intent.png') });
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -665,5 +718,40 @@ test.describe('Service instance deploy entry (T20)', () => {
       .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
     await page.screenshot({ path: testInfo.outputPath('t20-deploy-entry-390.png') });
+  });
+
+  test('the task create form does not offer the agent executor', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route(/\/api\/v1\/business\/bizscope\/options(?:\?.*)?$/, async (route) => {
+      await route.fulfill({ json: { code: 200, data: [{ id: 41, name: 'catalog-scope', label: 'catalog-scope', value: 41 }] } });
+    });
+    await page.route(/\/api\/v1\/business\/cmdb\/(hosts|groups)(?:\?.*)?$/, async (route) => {
+      if (new URL(route.request().url()).pathname.endsWith('/groups')) {
+        await route.fulfill({ json: { code: 200, data: [] } });
+        return;
+      }
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 25 } } });
+    });
+    await page.route(/\/api\/v1\/business\/deploy\/(templates|packages|credentials|tasks)(?:\?.*)?$/, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/credentials')) {
+        await route.fulfill({ json: { code: 200, data: [] } });
+        return;
+      }
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 100 } } });
+    });
+
+    await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '新增', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const executorItem = dialog.locator('.arco-form-item').filter({ hasText: '执行方式' });
+    await executorItem.locator('.arco-select').click();
+    const options = page.locator('.arco-select-option:visible');
+    await expect(options.filter({ hasText: '手动执行' })).toBeVisible();
+    await expect(options.filter({ hasText: '模拟执行' })).toBeVisible();
+    await expect(options.filter({ hasText: 'SSH 执行' })).toBeVisible();
+    await expect(options.filter({ hasText: 'Agent 执行' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('t22-executor-options-1440.png') });
   });
 });

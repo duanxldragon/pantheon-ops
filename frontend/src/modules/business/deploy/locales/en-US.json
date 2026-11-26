@@ -487,5 +487,6 @@
   "business.deploy.credential.secretHint": "Stored encrypted and never shown again.",
   "business.deploy.task.createForInstanceName": "Deploy {{name}}",
   "business.deploy.task.service": "Service",
-  "business.deploy.task.serviceInstance": "Service instance"
+  "business.deploy.task.serviceInstance": "Service instance",
+  "business.deploy.task.executorType.unsupported": "Not executable"
 }

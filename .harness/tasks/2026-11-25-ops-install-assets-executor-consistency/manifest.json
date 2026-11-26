@@ -4,7 +4,7 @@
   "title": "安装包、模板与执行器能力一致性",
   "goal": "消除“声明了但不可用”的安装能力：固定模板与 files/amd64 预置包建立机械一致性检查；Agent 执行器在无协议时前后端同时禁用；Helm 仅快照的口径在 UI 与文档中明示。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -119,7 +119,8 @@
   "implementationNotes": [
     "Minimal Complexity Rung: reuse",
     "2026-11-25 站在用户主路径复核后新增；复用既有后端实现，只补缺口与证据。",
-    "接口/权限/i18n/overlay 同步关闭；未达验收保持 gap。"
+    "接口/权限/i18n/overlay 同步关闭；未达验收保持 gap。",
+    "2026-11-26 完成：FixedTemplateAssets 资产目录 + npm run check:deploy-assets 门禁与缺包反例；agent 在创建/更新/启动三路拒绝且存量行只读；前端移除 Agent 选项并标注存量行不可执行；设计文档同步。Helm 无 UI 页面，口径保留在包注释与 K8s 设计文档。"
   ],
   "implementationPlan": [
     "S1 一致性检查脚本：读取 deploy_fixed_templates.go 的模板与包名约定，对照 files/amd64，缺包且无“需自备包”标记则失败；新增 npm 脚本并给缺包反例的单元测试",

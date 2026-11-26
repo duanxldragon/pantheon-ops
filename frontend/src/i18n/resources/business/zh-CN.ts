@@ -1799,7 +1799,8 @@ const generatedzhCNFallback = {
   "business.bizscope.catalogSummaryFailed": "服务目录统计加载失败",
   "business.bizscope.catalogApplications": "应用",
   "business.bizscope.catalogServices": "服务",
-  "business.bizscope.catalogInstances": "实例"
+  "business.bizscope.catalogInstances": "实例",
+  "business.deploy.task.executorType.unsupported": "不可执行"
 };
 
 export default generatedzhCNFallback;

@@ -290,7 +290,8 @@ const generatedfrFRFallback = {
   "business.bizscope.catalogSummaryFailed": "Échec du chargement du résumé du catalogue",
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
-  "business.bizscope.catalogInstances": "Instances"
+  "business.bizscope.catalogInstances": "Instances",
+  "business.deploy.task.executorType.unsupported": "Non exécutable"
 };
 
 export default generatedfrFRFallback;

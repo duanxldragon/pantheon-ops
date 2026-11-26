@@ -1799,7 +1799,8 @@ const generatedenUSFallback = {
   "business.bizscope.catalogSummaryFailed": "Failed to load the catalog summary",
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
-  "business.bizscope.catalogInstances": "Instances"
+  "business.bizscope.catalogInstances": "Instances",
+  "business.deploy.task.executorType.unsupported": "Not executable"
 };
 
 export default generatedenUSFallback;
