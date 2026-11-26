@@ -2,7 +2,7 @@
 
 由 `.harness/tasks/*/manifest.json` 生成；仅展示当前任务树。状态以 manifest 为准，completed 不代表产品或生产验收。
 
-planned: 9 · in-progress: 2 · completed: 30 · abandoned: 0（当前树共 41 项；不统计月度归档）
+planned: 8 · in-progress: 2 · completed: 31 · abandoned: 0（当前树共 41 项；不统计月度归档）
 
 | 当前任务 | 状态 | 优先级 | 最新证据 |
 | --- | --- | --- | --- |
@@ -13,7 +13,6 @@ planned: 9 · in-progress: 2 · completed: 30 · abandoned: 0（当前树共 41 
 | [文件分发队列、恢复与取消](./tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json) | planned | P1 | 未提供 summary |
 | [试点交付包、安装回滚与审查收口](./tasks/2026-11-20-ops-review-delivery-and-closeout/manifest.json) | planned | P0 | 未提供 summary |
 | [服务目录与实例部署关联闭环](./tasks/2026-11-20-ops-service-deploy-business-closure/manifest.json) | planned | P0 | 未提供 summary |
-| [CMDB 主机与服务实例、业务域关联视图](./tasks/2026-11-25-ops-cmdb-asset-relation-views/manifest.json) | planned | P1 | 未提供 summary |
 | [安装包、模板与执行器能力一致性](./tasks/2026-11-25-ops-install-assets-executor-consistency/manifest.json) | planned | P1 | 未提供 summary |
 | [真实环境残余验收（多租户、受限角色、SA 轮换、Ingress、Velero、race Redis）](./tasks/2026-11-25-ops-residual-live-acceptance/manifest.json) | planned | P0 | 未提供 summary |
 | [Give the Backend Tests gate a real MySQL and Redis](./tasks/2026-11-26-ops-backend-tests-database-services/manifest.json) | in-progress | P1 | [summary](./evidence/2026-11-26-ops-backend-tests-database-services/summary.md) |

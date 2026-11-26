@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -709,6 +710,9 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 	}
 	if query.ServiceInstanceID > 0 {
 		db = db.Where("service_instance_id = ?", query.ServiceInstanceID)
+	}
+	if query.HostID > 0 {
+		db = db.Where("JSON_CONTAINS(target_ids, ?)", strconv.FormatUint(query.HostID, 10))
 	}
 	if strings.TrimSpace(query.Keyword) != "" {
 		like := "%" + strings.TrimSpace(query.Keyword) + "%"

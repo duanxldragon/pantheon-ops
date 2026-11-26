@@ -195,7 +195,10 @@ type TaskQuery struct {
 	// applied afterwards, so a filter can never widen what the caller may see.
 	ServiceID         uint64 `form:"serviceId"`
 	ServiceInstanceID uint64 `form:"serviceInstanceId"`
-	Page              int    `form:"page"`
+	// HostID matches tasks whose target list contains that CMDB host. It only
+	// narrows the visible set; host data scope is still applied afterwards.
+	HostID   uint64 `form:"hostId"`
+	Page     int    `form:"page"`
 	PageSize          int    `form:"pageSize"`
 	Keyword           string `form:"keyword"`
 	Status            string `form:"status"`

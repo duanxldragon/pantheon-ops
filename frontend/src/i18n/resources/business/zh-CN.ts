@@ -1784,7 +1784,22 @@ const generatedzhCNFallback = {
   "business.deploy.task.service": "所属服务",
   "business.deploy.task.serviceInstance": "服务实例"
 ,
-  "business.service.instance.currentVersion": "当前版本"
+  "business.service.instance.currentVersion": "当前版本",
+  "business.cmdb.host.relatedInstances": "承载服务实例",
+  "business.cmdb.host.relatedInstancesEmpty": "暂无服务实例使用该主机",
+  "business.cmdb.host.relatedInstancesFailed": "关联服务实例加载失败",
+  "business.cmdb.host.relatedInstanceService": "服务",
+  "business.cmdb.host.relatedInstanceEnvironment": "环境",
+  "business.cmdb.host.relatedInstanceVersion": "当前版本",
+  "business.cmdb.host.relatedInstanceState": "运行状态",
+  "business.cmdb.host.recentDeploys": "最近部署",
+  "business.cmdb.host.recentDeploysEmpty": "暂无部署任务",
+  "business.cmdb.host.recentDeploysFailed": "最近部署加载失败",
+  "business.bizscope.catalogSummaryTitle": "服务目录统计",
+  "business.bizscope.catalogSummaryFailed": "服务目录统计加载失败",
+  "business.bizscope.catalogApplications": "应用",
+  "business.bizscope.catalogServices": "服务",
+  "business.bizscope.catalogInstances": "实例"
 };
 
 export default generatedzhCNFallback;

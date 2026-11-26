@@ -4,7 +4,7 @@
   "title": "CMDB 主机与服务实例、业务域关联视图",
   "goal": "让 CMDB 主机、业务域、服务实例三者在界面上互相可查：主机详情展示承载的服务实例与最近部署，业务域详情展示其下应用/服务/实例统计；补 bizscope 的跨租户、跨业务域与并发删除测试。通用资产模型与 Pod→Node→VM 追溯不在本包。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -117,7 +117,8 @@
     "Minimal Complexity Rung: reuse",
     "2026-11-25 站在用户主路径复核后新增；复用既有后端实现，只补缺口与证据。",
     "接口/权限/i18n/overlay 同步关闭；未达验收保持 gap。",
-    "页面结构以 pantheon-base 的两份业务页面模板为准，不自创骨架；模板文档位于相邻仓库 ../pantheon-base/docs/designs/。"
+    "页面结构以 pantheon-base 的两份业务页面模板为准，不自创骨架；模板文档位于相邻仓库 ../pantheon-base/docs/designs/。",
+    "2026-11-26 完成：hostId 过滤（实例/任务）、业务域目录统计端点、主机关系卡片、业务域统计卡片、bizscope 引用与并发删除用例、五语言 key、cmdb smoke 10 passed 与 1440/390 截图。"
   ],
   "implementationPlan": [
     "S1 后端读取接口：按 hostId 列出承载的服务实例（带数据范围，复用 service 包 instanceQuery 与 HasActiveHostReferences），按 businessScopeId 汇总应用/服务/实例计数；新路由登记权限路由矩阵与 seed",
