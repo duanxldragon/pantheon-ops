@@ -1800,7 +1800,12 @@ const generatedenUSFallback = {
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
   "business.bizscope.catalogInstances": "Instances",
-  "business.deploy.task.executorType.unsupported": "Not executable"
+  "business.deploy.task.executorType.unsupported": "Not executable",
+  "business.deploy.template.moveStepUp": "Move step up",
+  "business.deploy.template.moveStepDown": "Move step down",
+  "business.deploy.task.rollbackOf": "Rollback of task",
+  "business.deploy.task.rollbackTask": "Rollback task",
+  "business.deploy.task.scopeOptionsFailed": "Failed to load business scopes; filtering and the create form may be incomplete."
 };
 
 export default generatedenUSFallback;

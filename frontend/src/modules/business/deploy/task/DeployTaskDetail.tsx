@@ -51,6 +51,7 @@ import {
   isDeployTaskCommandConflict,
   deleteDeployTask,
   getDeployCredentialList,
+  getDeployRollbackTask,
   markDeployHostResult,
   pauseDeployTask,
   resumeDeployTask,
@@ -310,7 +311,7 @@ function buildTaskHostColumns({
   ];
 }
 
-function buildTaskProfileItems(task: DeployTaskRow, t: TFunction) {
+function buildTaskProfileItems(task: DeployTaskRow, t: TFunction, rollbackChildId?: number | null) {
   return [
     {
       label: t('business.deploy.task.source'),
@@ -369,6 +370,26 @@ function buildTaskProfileItems(task: DeployTaskRow, t: TFunction) {
         ),
     },
     { label: t('business.deploy.task.externalTaskId'), value: task.externalTaskId || '-' },
+    ...(task.rollbackTaskId
+      ? [{
+          label: t('business.deploy.task.rollbackOf'),
+          value: (
+            <Link to={`/business/deploy/task/${task.rollbackTaskId}`}>
+              {`#${task.rollbackTaskId}`}
+            </Link>
+          ),
+        }]
+      : []),
+    ...(rollbackChildId
+      ? [{
+          label: t('business.deploy.task.rollbackTask'),
+          value: (
+            <Link to={`/business/deploy/task/${rollbackChildId}`}>
+              {`#${rollbackChildId}`}
+            </Link>
+          ),
+        }]
+      : []),
   ];
 }
 
@@ -395,8 +416,8 @@ function buildTaskExecutionItems(task: DeployTaskRow, t: TFunction) {
   ];
 }
 
-function buildTaskDetailItems(task: DeployTaskRow, t: TFunction) {
-  return [...buildTaskProfileItems(task, t), ...buildTaskExecutionItems(task, t)];
+function buildTaskDetailItems(task: DeployTaskRow, t: TFunction, rollbackChildId?: number | null) {
+  return [...buildTaskProfileItems(task, t, rollbackChildId), ...buildTaskExecutionItems(task, t)];
 }
 
 interface TaskActionsCardProps {
@@ -918,6 +939,7 @@ export default function DeployTaskDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [startSubmitting, setStartSubmitting] = useState(false);
   const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
+  const [rollbackChild, setRollbackChild] = useState<{ taskId: number; id: number } | null>(null);
 
   const canMark = hasPerm('business:deploy:task:mark-result');
   const canStart = hasPerm('business:deploy:task:start');
@@ -970,6 +992,22 @@ export default function DeployTaskDetail() {
     }, 5000);
     return () => globalThis.clearInterval(timer);
   }, [loadData, streamConnected, task, detailStale]);
+
+  // Resolve the derived rollback task through the scoped endpoint so the link is
+  // only shown for a task the current reader may already see.
+  useEffect(() => {
+    const taskId = task?.id;
+    if (!taskId || !['success', 'failed'].includes(task?.status ?? '')) return;
+    let cancelled = false;
+    void getDeployRollbackTask(taskId)
+      .then((rollback) => { if (!cancelled) setRollbackChild({ taskId, id: rollback.id }); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [task?.id, task?.status]);
+
+  // A result is only valid for the task it was loaded for; stale ids disappear
+  // when the route changes without an extra state write inside the effect.
+  const rollbackChildId = rollbackChild && rollbackChild.taskId === task?.id ? rollbackChild.id : null;
 
   const handleRollbackTask = async () => {
     if (!task || !canRollback) return;
@@ -1307,7 +1345,7 @@ export default function DeployTaskDetail() {
           handleDeleteTask={handleDeleteTask}
         />
         <Card className="page-panel">
-          <Descriptions column={2} data={buildTaskDetailItems(task, t)} />
+          <Descriptions column={2} data={buildTaskDetailItems(task, t, rollbackChildId)} />
         </Card>
         <TemplateParamsCard t={t} items={templateParamItems} />
         <Card className="page-panel system-list__table-card">

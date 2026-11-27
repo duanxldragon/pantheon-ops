@@ -15,6 +15,8 @@
 - 11/24 为 T04 补异步任务重启租户保持的回归测试（`deploy/tenant_async_recovery_test.go`）：隔离库写入 `tenant_id=4242`，新 `DeployService` 重载队列后执行器收到原租户，行租户不回退、无 tenant_id=0 副本（真实 MySQL `-race` PASS）。
 - 方法消费 policy pin 已提供 CI 来源；新增 Harness helper/checker 尚未发行。本次机制改进见 [Harness 任务包](../../pantheon-harness/docs/harness/tasks/2026-11-24-workflow-context-improvement.task.md)。
 
+- 11/27 收口本轮工作树：T14（扩展业务/异步租户隔离）与 T10（文件分发生命周期）补齐证据并转 completed；T05 的 V5 真实 SSH 与视觉证据已归档。T13 完成步骤键盘排序、回滚父子链接、业务域加载失败重试，`tsc -b`/ESLint/`npm run build`/`go build` 与 service、deploy 定向回归通过，但浏览器/渲染证据仍开放，状态 in-progress。T11 复核 T20/T21/T22 交付与 service-link/rollback 回归（301.568s），终态链路仍受 durable attempt 手工上报 `staleReport` 阻塞，状态 in-progress。T12 增加请求租户绑定与 `(tenant_id, name)` 归属，回调挂载仍依赖 Base CSRF 扩展与正式 release。T17/T19 因 Docker daemon、多租户/受限 SSH/SA 轮换/Ingress/Velero 环境缺失保持 planned，已记录逐项环境核实。
+
 ## 仍开放的验收边界
 
 - T04 核心租户隔离已收口（completed）；详情路由绑定转 T18，写入路径与 multi 端到端转 T14/T19。11/24 追加的 `TestAsyncRecoveryKeepsOriginatingTenant` 固定“重启后重载任务仍用原租户”的恢复路径。

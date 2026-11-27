@@ -220,6 +220,7 @@ export interface DeployTaskRow {
   status: string;
   remark: string;
   externalTaskId: string;
+  rollbackTaskId?: number | null;
   startedAt?: string;
   finishedAt?: string;
   hostCount: number;
@@ -415,6 +416,14 @@ export function exportDeployTasks(params?: ListQuery) {
 export function getDeployTaskDetail(id: number) {
   return apiRequest<DeployTaskRow>({
     url: `/business/deploy/tasks/${id}`,
+    method: 'get',
+    skipErrorMessage: true,
+  });
+}
+
+export function getDeployRollbackTask(id: number) {
+  return apiRequest<DeployTaskRow>({
+    url: `/business/deploy/tasks/${id}/rollback`,
     method: 'get',
     skipErrorMessage: true,
   });

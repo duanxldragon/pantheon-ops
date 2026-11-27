@@ -291,7 +291,12 @@ const generatedkoKRFallback = {
   "business.bizscope.catalogApplications": "애플리케이션",
   "business.bizscope.catalogServices": "서비스",
   "business.bizscope.catalogInstances": "인스턴스",
-  "business.deploy.task.executorType.unsupported": "실행 불가"
+  "business.deploy.task.executorType.unsupported": "실행 불가",
+  "business.deploy.template.moveStepUp": "단계 위로 이동",
+  "business.deploy.template.moveStepDown": "단계 아래로 이동",
+  "business.deploy.task.rollbackOf": "롤백 원본 작업",
+  "business.deploy.task.rollbackTask": "롤백 작업",
+  "business.deploy.task.scopeOptionsFailed": "비즈니스 범위를 불러오지 못했습니다. 필터와 생성 양식이 불완전할 수 있습니다."
 };
 
 export default generatedkoKRFallback;

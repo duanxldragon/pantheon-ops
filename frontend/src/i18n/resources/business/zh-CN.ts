@@ -1800,7 +1800,12 @@ const generatedzhCNFallback = {
   "business.bizscope.catalogApplications": "应用",
   "business.bizscope.catalogServices": "服务",
   "business.bizscope.catalogInstances": "实例",
-  "business.deploy.task.executorType.unsupported": "不可执行"
+  "business.deploy.task.executorType.unsupported": "不可执行",
+  "business.deploy.template.moveStepUp": "上移步骤",
+  "business.deploy.template.moveStepDown": "下移步骤",
+  "business.deploy.task.rollbackOf": "回滚自任务",
+  "business.deploy.task.rollbackTask": "回滚任务",
+  "business.deploy.task.scopeOptionsFailed": "业务域加载失败，筛选与创建表单可能不完整。"
 };
 
 export default generatedzhCNFallback;

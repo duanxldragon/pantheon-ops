@@ -291,7 +291,12 @@ const generatedfrFRFallback = {
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
   "business.bizscope.catalogInstances": "Instances",
-  "business.deploy.task.executorType.unsupported": "Non exécutable"
+  "business.deploy.task.executorType.unsupported": "Non exécutable",
+  "business.deploy.template.moveStepUp": "Déplacer l’étape vers le haut",
+  "business.deploy.template.moveStepDown": "Déplacer l’étape vers le bas",
+  "business.deploy.task.rollbackOf": "Rollback de la tâche",
+  "business.deploy.task.rollbackTask": "Tâche de rollback",
+  "business.deploy.task.scopeOptionsFailed": "Échec du chargement des domaines métier ; le filtrage et le formulaire de création peuvent être incomplets."
 };
 
 export default generatedfrFRFallback;

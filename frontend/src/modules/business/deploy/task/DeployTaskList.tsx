@@ -106,6 +106,7 @@ export default function DeployTaskList() {
   const [hosts, setHosts] = useState<HostRow[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
+  const [scopeOptionsError, setScopeOptionsError] = useState(false);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -232,22 +233,31 @@ export default function DeployTaskList() {
     }
   }, [page, pageSize, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo, queryKeyword, queryStatus]);
 
+  const loadScopeOptions = useCallback(async () => {
+    try {
+      setScopeOptions(await getBizScopeOptions());
+      setScopeOptionsError(false);
+    } catch {
+      // Keep the form usable: the retry action re-reads only the scope list.
+      setScopeOptionsError(true);
+    }
+  }, []);
+
   const loadOptions = useCallback(async () => {
-    const [packageResp, templateResp, scopeResp, groupResp] = await Promise.all([
+    const [packageResp, templateResp, groupResp] = await Promise.all([
       getDeployPackageList({ page: 1, pageSize: 100, status: 'enabled' }),
       getDeployTemplateList({ page: 1, pageSize: 100, status: 'enabled' }),
-      getBizScopeOptions(),
       getGroupList(),
     ]);
     setPackages(packageResp.items);
     setTemplates(templateResp.items);
-    setScopeOptions(scopeResp);
     setGroups(flattenGroups(groupResp));
+    void loadScopeOptions();
     return {
       packages: packageResp.items,
       templates: templateResp.items,
     };
-  }, []);
+  }, [loadScopeOptions]);
 
   const loadScopedHosts = useCallback(async (businessScopeId?: number) => {
     if (!businessScopeId) {
@@ -731,6 +741,13 @@ export default function DeployTaskList() {
           }
         />
         {commandFeedback && <Alert type="warning" role="status" content={t(commandFeedback === 'conflict' ? 'business.deploy.task.commandConflict' : 'business.deploy.task.commandPartialFailure')} />}
+        {scopeOptionsError && (
+          <Alert
+            type="error"
+            content={t('business.deploy.task.scopeOptionsFailed')}
+            action={<Button size="small" onClick={() => { void loadScopeOptions(); }}>{t('common.retry')}</Button>}
+          />
+        )}
         {queryBusinessScopeId && <Alert type="info" content={t('business.dashboard.scopeFilter', { id: queryBusinessScopeId })} />}
         {(queryCreatedFrom || queryCreatedTo) && <Alert type="info" content={t('business.dashboard.timeFilter', { from: formatDateTime(queryCreatedFrom), to: formatDateTime(queryCreatedTo) })} />}
         <SearchToolbar

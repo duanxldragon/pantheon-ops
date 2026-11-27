@@ -291,7 +291,12 @@ const generatedjaJPFallback = {
   "business.bizscope.catalogApplications": "アプリケーション",
   "business.bizscope.catalogServices": "サービス",
   "business.bizscope.catalogInstances": "インスタンス",
-  "business.deploy.task.executorType.unsupported": "実行不可"
+  "business.deploy.task.executorType.unsupported": "実行不可",
+  "business.deploy.template.moveStepUp": "ステップを上へ移動",
+  "business.deploy.template.moveStepDown": "ステップを下へ移動",
+  "business.deploy.task.rollbackOf": "ロールバック元タスク",
+  "business.deploy.task.rollbackTask": "ロールバックタスク",
+  "business.deploy.task.scopeOptionsFailed": "ビジネスドメインの読み込みに失敗しました。フィルターと作成フォームが不完全な可能性があります。"
 };
 
 export default generatedjaJPFallback;
