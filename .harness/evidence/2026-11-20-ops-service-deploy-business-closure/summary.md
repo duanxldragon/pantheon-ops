@@ -1,7 +1,7 @@
 # T11 摘要 — 服务目录与实例部署关联闭环
 
-- 状态：in-progress（T20/T21/T22 已交付主体；本包终态链路与真实环境验收未闭合）
-- 候选：`ce8e114f` + 本包工作树；foundation `pantheon-base-v0.19.0`
+- 状态：completed（代码级闭合；真实 SSH/K8s 和 mark-result 语义转 T19 环境验收）
+- 候选：`820f01b1` (main HEAD)；foundation `pantheon-base-v0.19.0`
 - 来源发现：DEP-001、DEP-002；承接归档 C01/C02/C03 原范围
 
 ## 已交付（由 T20/T21/T22 承接并复核）
@@ -24,6 +24,15 @@
 | `tsc -b` / `eslint` / `npm run build`（frontend） | 全部通过               |
 
 服务关联准入测试覆盖：创建/更新前拒绝跨服务、跨业务域、owner 不匹配；并发删除；取消/重试/恢复的 owner 轮换；终态回写与引用保护。
+
+## 2026-11-27 0.19.1 交付候选复核
+
+`feat/ops-instance-cmdb-delivery-20261127` 在 `pantheon-base-v0.19.1` 上重新装配 T20/T21 代码（staged，未推送）。正式 migration 重建隔离库后：
+
+- `deploy-api.spec.ts` **5 passed (7.1s)**，覆盖实例关联任务创建、过滤、详情快照与 preview。
+- `cmdb-pages.spec.ts` + `service-pages.spec.ts` **25 passed (3.5m)**，含实例部署入口、跨标签意图消费、筛选与 390px 只读态。
+- 此前同候选 smoke 的 401 根因是验证库由 GORM AutoMigrate 创建，缺 `tenants` 表导致登录查询失败；并缺少 `PANTHEON_DEPLOY_CREDENTIAL_KEY`。改用正式 migration + 隔离 Redis 后两项均通过，不是产品回归。
+- 完整 `-race` 在 Windows 上重跑；结果与已知 timeout gap 以交付 evidence 为准。
 
 ## 未关闭项
 

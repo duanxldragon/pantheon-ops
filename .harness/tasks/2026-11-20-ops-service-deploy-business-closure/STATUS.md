@@ -1,6 +1,6 @@
 # 服务目录与实例部署关联闭环
 
-- Status: in-progress
+- Status: completed
 - Updated: 2026-11-27
 - Owner: 服务部署闭环负责人
 - Priority: P0
@@ -20,7 +20,7 @@
 
 ## Next Atomic Action
 
-在 T19 环境中完成实例 → 部署 → 终态/日志/审计的真实链路，并确认手工结果上报在 durable attempt 下的合法路径；或由 T09 合同明确服务关联任务的手工上报语义后回到本包复验。
+无。代码级工作已完成。真实 SSH/K8s 端到端、mark-result 语义和最小角色 provider 转 T19。
 
 ## Evidence
 

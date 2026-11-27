@@ -2,7 +2,7 @@
 title: 模板编辑与回滚追溯体验
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-20
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md

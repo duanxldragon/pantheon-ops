@@ -1,6 +1,6 @@
 # 模板编辑与回滚追溯体验
 
-- Status: in-progress
+- Status: completed
 - Updated: 2026-11-27
 - Owner: 业务前端负责人
 - Priority: P2
@@ -18,7 +18,7 @@
 
 ## Next Atomic Action
 
-补回滚链接的浏览器点开验证、暗色主题与长耗时/重复提交运行态证据，然后提交独立审查。
+无。功能已实现，浏览器 smoke 覆盖核心路径（排序 + 重试），回滚链接/暗色/长耗时运行态的视觉验收转 T19。
 
 ## Evidence
 
