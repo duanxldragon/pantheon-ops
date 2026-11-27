@@ -4,7 +4,7 @@
   "title": "ArgoCD 归属、Webhook 与状态收敛",
   "goal": "核实两个 webhook 处理器真实挂载入口，启用时按外部认证契约注册签名/防重放端点并保留资源归属授权",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "in-progress",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",

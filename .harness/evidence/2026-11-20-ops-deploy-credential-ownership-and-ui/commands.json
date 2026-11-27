@@ -58,20 +58,33 @@
       "cwd": ".",
       "status": "passed",
       "notes": "Task index regenerated after the status change."
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/t05-live.ps1",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "V5 real SSH: scoped credential A create -> preview/start -> host success + remote marker; in-use delete refused; rotate to version 2; credential B fake secret failed then rotated to real and restarted success; disabled credential preview returned business.deploy.credential.inactive; owned fixtures deleted. Run omx_accept_20261121_t05v5_20261127051225_45311.",
+      "evidence": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/v5-live/summary.md"
+    },
+    {
+      "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://localhost:5175 npx playwright test tests/smoke/business/deploy/credential-visual.spec.ts --reporter=line",
+      "cwd": "frontend",
+      "status": "passed",
+      "durationMs": 24700,
+      "notes": "Credential page list/create-error/create-success/edit at 1440px and list at 390px; 1 passed.",
+      "evidence": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/visual/"
     }
   ],
   "knownGaps": [
-    "V5 real SSH credential use/rotation against a live host was not executed: no authorized deployment target is available in this environment.",
-    "The credential page has no rendered screenshot evidence at 1440px/390px and no browser smoke run; only type-check, lint and production build prove it compiles and bundles.",
     "TenantID stays 0 for credentials: business routes do not yet receive a tenant claim (ARC-001 / T14, T19), so tenant-level separation is recorded as a gap instead of being guessed.",
-    "The component-registry file lives under frontend/src/core and is the documented business overlay extension point; it was edited only to register the new page, not to change shared core behavior."
+    "The component-registry file lives under frontend/src/core and is the documented business overlay extension point; it was edited only to register the new page, not to change shared core behavior.",
+    "Credential tenant_id remains 0 until business routes carry tenant identity; tenant-level credential isolation is verified under T19 V4 (T14 provides extension-table tenant ownership)."
   ],
   "linkage": {
-    "taskPacket": "docs/harness/tasks/2026-11-20-ops-deploy-credential-ownership-and-ui.task.md",
     "taskManifest": ".harness/tasks/2026-11-20-ops-deploy-credential-ownership-and-ui/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/",
-    "reviewFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/review.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui",
     "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"

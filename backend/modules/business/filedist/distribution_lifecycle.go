@@ -238,7 +238,9 @@ func (s *DistributionService) dispatchDueTasks(ctx context.Context, now time.Tim
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		s.executeTaskContext(ctx, task.ID)
+		// Dispatch off the ticker: submitting a large task may wait for queue
+		// capacity, and that wait must not delay other due tasks.
+		go s.executeTaskContext(ctx, task.ID)
 	}
 	return nil
 }

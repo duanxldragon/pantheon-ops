@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -24,6 +25,21 @@ const (
 type ArgoCDService struct {
 	db        *gorm.DB
 	newClient func(string, string, string) (*ArgoCDClient, error)
+	tenantCtx *tenant.Context
+}
+
+// WithTenantContext binds the request tenant to a shallow service clone.
+func (s *ArgoCDService) WithTenantContext(ctx *tenant.Context) *ArgoCDService {
+	clone := *s
+	clone.tenantCtx = ctx
+	return &clone
+}
+
+func (s *ArgoCDService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 // NewArgoCDService creates a new ArgoCDService.
@@ -59,6 +75,7 @@ func (s *ArgoCDService) AddServer(req AddServerRequest, createdBy string) (*Serv
 	}
 
 	record := &ArgoCDServer{
+		TenantID:  tenant.OwnerTenantID(s.tenantCtx),
 		Name:      req.Name,
 		ClusterID: req.ClusterID,
 		Endpoint:  req.Endpoint,
@@ -76,7 +93,7 @@ func (s *ArgoCDService) AddServer(req AddServerRequest, createdBy string) (*Serv
 // ListServers returns every registered Argo CD server.
 func (s *ArgoCDService) ListServers() (*ServerListResponse, error) {
 	var records []ArgoCDServer
-	if err := s.db.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+	if err := s.tenantScoped(s.db).Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
 		return nil, err
 	}
 	items := make([]ServerResponse, len(records))
@@ -89,7 +106,7 @@ func (s *ArgoCDService) ListServers() (*ServerListResponse, error) {
 // GetServer returns the Argo CD server identified by id.
 func (s *ArgoCDService) GetServer(id uint64) (*ServerResponse, error) {
 	var record ArgoCDServer
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toServerResponse(&record), nil
@@ -117,18 +134,22 @@ func (s *ArgoCDService) UpdateServer(id uint64, req UpdateServerRequest) error {
 		}
 		updates["ca_cert"] = bundle
 	}
-	return s.db.Model(&ArgoCDServer{}).Where("id = ?", id).Updates(updates).Error
+	return s.tenantScoped(s.db.Model(&ArgoCDServer{})).Where("id = ?", id).Updates(updates).Error
 }
 
 // DeleteServer removes the Argo CD server identified by id.
 func (s *ArgoCDService) DeleteServer(id uint64) error {
+	var record ArgoCDServer
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
+		return err
+	}
 	return s.db.Delete(&ArgoCDServer{}, id).Error
 }
 
 // TestServerConnection reaches the stored server and records whether the probe succeeded.
 func (s *ArgoCDService) TestServerConnection(id uint64) (bool, error) {
 	var record ArgoCDServer
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return false, err
 	}
 
@@ -189,7 +210,7 @@ func (s *ArgoCDService) toServerResponse(r *ArgoCDServer) *ServerResponse {
 func (s *ArgoCDService) AddRepository(req AddRepositoryRequest, createdBy string) (*RepositoryResponse, error) {
 	// Verify server exists
 	var server ArgoCDServer
-	if err := s.db.First(&server, req.ServerID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&server, req.ServerID).Error; err != nil {
 		return nil, fmt.Errorf("server.not_found: %w", err)
 	}
 	_ = server
@@ -205,6 +226,7 @@ func (s *ArgoCDService) AddRepository(req AddRepositoryRequest, createdBy string
 	}
 
 	record := &ArgoCDRepository{
+		TenantID:  tenant.OwnerTenantID(s.tenantCtx),
 		ServerID:  req.ServerID,
 		RepoURL:   req.RepoURL,
 		Name:      req.Name,
@@ -225,7 +247,7 @@ func (s *ArgoCDService) AddRepository(req AddRepositoryRequest, createdBy string
 // ListRepositories reads the repositories configured on the remote Argo CD server.
 func (s *ArgoCDService) ListRepositories(serverID uint64) (*RepositoryListResponse, error) {
 	var records []ArgoCDRepository
-	db := s.db
+	db := s.tenantScoped(s.db)
 	if serverID > 0 {
 		db = db.Where("server_id = ?", serverID)
 	}
@@ -242,7 +264,7 @@ func (s *ArgoCDService) ListRepositories(serverID uint64) (*RepositoryListRespon
 // GetRepository returns the Argo CD repository identified by id.
 func (s *ArgoCDService) GetRepository(id uint64) (*RepositoryResponse, error) {
 	var record ArgoCDRepository
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toRepositoryResponse(&record), nil
@@ -273,11 +295,15 @@ func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) er
 		}
 		updates["ssh_key"] = encrypted
 	}
-	return s.db.Model(&ArgoCDRepository{}).Where(idWhereClause, id).Updates(updates).Error
+	return s.tenantScoped(s.db.Model(&ArgoCDRepository{})).Where(idWhereClause, id).Updates(updates).Error
 }
 
 // DeleteRepository removes the repository from Argo CD and from the local registry.
 func (s *ArgoCDService) DeleteRepository(id uint64) error {
+	var record ArgoCDRepository
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
+		return err
+	}
 	return s.db.Delete(&ArgoCDRepository{}, id).Error
 }
 
@@ -301,7 +327,7 @@ func (s *ArgoCDService) toRepositoryResponse(r *ArgoCDRepository) *RepositoryRes
 // CreateApplication deploys the application described by req and records the result.
 func (s *ArgoCDService) CreateApplication(req CreateApplicationRequest, createdBy string) (*ApplicationResponse, error) {
 	var server ArgoCDServer
-	if err := s.db.First(&server, req.ServerID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&server, req.ServerID).Error; err != nil {
 		return nil, fmt.Errorf("server.not_found: %w", err)
 	}
 
@@ -339,6 +365,7 @@ func (s *ArgoCDService) CreateApplication(req CreateApplicationRequest, createdB
 	}
 
 	record := &ArgoCDApplication{
+		TenantID:          tenant.OwnerTenantID(s.tenantCtx),
 		ServerID:          req.ServerID,
 		Name:              req.Name,
 		Project:           req.Project,
@@ -361,7 +388,7 @@ func (s *ArgoCDService) CreateApplication(req CreateApplicationRequest, createdB
 // ListApplications reads the applications deployed on the given Argo CD server.
 func (s *ArgoCDService) ListApplications(serverID uint64) (*ApplicationListResponse, error) {
 	var records []ArgoCDApplication
-	db := s.db
+	db := s.tenantScoped(s.db)
 	if serverID > 0 {
 		db = db.Where("server_id = ?", serverID)
 	}
@@ -378,7 +405,7 @@ func (s *ArgoCDService) ListApplications(serverID uint64) (*ApplicationListRespo
 // GetApplication returns the stored application identified by id.
 func (s *ArgoCDService) GetApplication(id uint64) (*ApplicationResponse, error) {
 	var record ArgoCDApplication
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toApplicationResponse(&record), nil
@@ -408,13 +435,13 @@ func (s *ArgoCDService) UpdateApplication(id uint64, req UpdateApplicationReques
 	if len(updates) == 0 {
 		return nil
 	}
-	return s.db.Model(&ArgoCDApplication{}).Where(idWhereClause, id).Updates(updates).Error
+	return s.tenantScoped(s.db.Model(&ArgoCDApplication{})).Where(idWhereClause, id).Updates(updates).Error
 }
 
 // DeleteApplication removes the application from Argo CD and from the local registry.
 func (s *ArgoCDService) DeleteApplication(id uint64) error {
 	var record ArgoCDApplication
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("app.not_found")
 		}
@@ -449,12 +476,12 @@ func (s *ArgoCDService) DeleteApplication(id uint64) error {
 // operation and health can complete its history successfully.
 func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistoryResponse, error) {
 	var record ArgoCDApplication
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 
 	var server ArgoCDServer
-	if err := s.db.First(&server, record.ServerID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&server, record.ServerID).Error; err != nil {
 		return nil, fmt.Errorf("server.not_found: %w", err)
 	}
 	authToken, err := DecryptSecret(server.AuthToken)
@@ -476,7 +503,7 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 	var requestErr error
 	err = s.db.WithContext(opCtx).Transaction(func(tx *gorm.DB) error {
 		var current ArgoCDApplication
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
+		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
 			return err
 		}
 		if !sameApplicationSource(&current, &record) {
@@ -492,7 +519,7 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
-		*history = ArgoCDSyncHistory{ApplicationID: id, Revision: revision, Status: syncHistoryRunning, StartedAt: time.Now().UTC()}
+		*history = ArgoCDSyncHistory{TenantID: current.TenantID, ApplicationID: id, Revision: revision, Status: syncHistoryRunning, StartedAt: time.Now().UTC()}
 		if err := tx.Create(history).Error; err != nil {
 			return err
 		}
@@ -536,7 +563,7 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 // RefreshApplication updates the app status from the remote.
 func (s *ArgoCDService) RefreshApplication(id uint64) error {
 	var record ArgoCDApplication
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return err
 	}
 
@@ -576,7 +603,7 @@ func (s *ArgoCDService) RollbackApplication(id uint64, revision string) (*SyncHi
 // GetSyncHistory returns sync history for an application.
 func (s *ArgoCDService) GetSyncHistory(appID uint64) ([]SyncHistoryResponse, error) {
 	var records []ArgoCDSyncHistory
-	if err := s.db.Where("application_id = ?", appID).Order("started_at DESC").Limit(50).Find(&records).Error; err != nil {
+	if err := s.tenantScoped(s.db).Where("application_id = ?", appID).Order("started_at DESC").Limit(50).Find(&records).Error; err != nil {
 		return nil, err
 	}
 	items := make([]SyncHistoryResponse, len(records))

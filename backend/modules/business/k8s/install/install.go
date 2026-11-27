@@ -9,6 +9,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -21,6 +22,7 @@ const msgListFailed = "k8s.install.list_failed"
 // Install is a Kubernetes installation wizard record.
 type Install struct {
 	ID          uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID    uint64    `gorm:"column:tenant_id;not null;default:0;index" json:"-"`
 	ClusterCode string    `gorm:"column:cluster_code;size:128;not null;index" json:"clusterCode"`
 	HostIP      string    `gorm:"column:host_ip;size:64;not null;index" json:"hostIP"`
 	InstallType string    `gorm:"column:install_type;size:16;not null;index" json:"installType"`
@@ -97,6 +99,9 @@ func (s *InstallService) List(c *gin.Context) {
 		return
 	}
 	db := s.db.Model(&Install{})
+	if tenantCtx := tenant.FromGin(c); tenantCtx != nil {
+		db = db.Scopes(tenant.WithTenantScope(tenantCtx))
+	}
 	if query.ClusterCode != "" {
 		db = db.Where("cluster_code = ?", query.ClusterCode)
 	}
@@ -148,6 +153,7 @@ func (s *InstallService) Create(c *gin.Context) {
 		}
 	}
 	record := Install{
+		TenantID:    tenant.OwnerTenantID(tenant.FromGin(c)),
 		ClusterCode: strings.TrimSpace(req.ClusterCode),
 		HostIP:      strings.TrimSpace(req.HostIP),
 		InstallType: installType,

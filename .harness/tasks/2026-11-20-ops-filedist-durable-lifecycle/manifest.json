@@ -4,7 +4,7 @@
   "title": "文件分发队列、恢复与取消",
   "goal": "承接 E01 原范围，复用现有持久化 job/worker 生命周期处理排队、超过100目标、重启恢复、超时及取消",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -35,7 +35,10 @@
       "资产关系/Pod→Node→VM、真实 Helm Chart、Nacos/RocketMQ、完整 Agent 协议作为独立后续范围"
     ]
   },
-  "dependencyLayers": ["business/*", "inheritance-sync"],
+  "dependencyLayers": [
+    "business/*",
+    "inheritance-sync"
+  ],
   "baseline": {
     "reportCommit": "444ce8e",
     "planningCommit": "a2d69d4a759b5df2b26aaa9d26bdc5175babe9dc",
@@ -45,7 +48,10 @@
   },
   "sourceReview": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
   "sourceChecklist": "docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md",
-  "findingRefs": ["R-02", "R-09"],
+  "findingRefs": [
+    "R-02",
+    "R-09"
+  ],
   "sourceRefs": [
     {
       "path": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
@@ -104,13 +110,21 @@
     ]
   },
   "structuralScope": {
-    "affectedSubgraph": ["授权创建 -> 持久化job/队列 -> SFTP/恢复"],
+    "affectedSubgraph": [
+      "授权创建 -> 持久化job/队列 -> SFTP/恢复"
+    ],
     "boundaryCrossings": [
       "business/* -> pkg公共契约",
       "共享缺口 -> Base正式release -> Ops重建"
     ],
-    "riskNodes": ["R-02", "R-09"],
-    "graphFocus": ["sensitive-input-flow", "call-depth"]
+    "riskNodes": [
+      "R-02",
+      "R-09"
+    ],
+    "graphFocus": [
+      "sensitive-input-flow",
+      "call-depth"
+    ]
   },
   "implementationNotes": [
     "Minimal Complexity Rung: reuse",
@@ -158,10 +172,12 @@
     "taskManifest": ".harness/tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-filedist-durable-lifecycle.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/review.md",
     "summaryFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/summary.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
   },
   "plannedReviewFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/review.md",
   "evidenceRequired": [

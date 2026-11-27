@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -36,6 +38,35 @@ type DistributionService struct {
 	runtimeLeaseDone chan struct{}
 	releaseLease     func()
 	runtimeStopped   bool
+	tenantCtx        *tenant.Context
+}
+
+// WithTenantContext binds the request tenant to a shallow service clone. Async
+// workers still reload ownership from the durable row, never from this field.
+func (s *DistributionService) WithTenantContext(ctx *tenant.Context) *DistributionService {
+	// Field-by-field so the request-scoped clone does not copy the runtime mutex.
+	clone := &DistributionService{
+		db:               s.db,
+		storageService:   s.storageService,
+		transferEngine:   s.transferEngine,
+		targetSelection:  s.targetSelection,
+		authorizer:       s.authorizer,
+		runtimeCtx:       s.runtimeCtx,
+		runtimeCancel:    s.runtimeCancel,
+		runtimeDone:      s.runtimeDone,
+		runtimeLeaseDone: s.runtimeLeaseDone,
+		releaseLease:     s.releaseLease,
+		runtimeStopped:   s.runtimeStopped,
+		tenantCtx:        ctx,
+	}
+	return clone
+}
+
+func (s *DistributionService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 // NewDistributionService creates a new DistributionService.
@@ -73,6 +104,7 @@ func (s *DistributionService) CreateTask(dto DistributionTaskDTO, createdBy stri
 	targetsJSON, _ := json.Marshal(snapshotTargets)
 
 	task := &DistributionTask{
+		TenantID:     tenant.OwnerTenantID(s.tenantCtx),
 		Name:         dto.Name,
 		FileID:       dto.FileID,
 		Targets:      datatypes.JSON(targetsJSON),
@@ -97,6 +129,7 @@ func (s *DistributionService) CreateTask(dto DistributionTaskDTO, createdBy stri
 			}
 
 			targetRecord := &DistributionTarget{
+				TenantID:        task.TenantID,
 				TaskID:          task.ID,
 				Host:            target.Host,
 				Port:            target.Port,
@@ -130,7 +163,7 @@ func (s *DistributionService) CreateTask(dto DistributionTaskDTO, createdBy stri
 
 // ListTasks returns distribution tasks with filtering.
 func (s *DistributionService) ListTasks(query TaskListQuery) (*TaskListResponse, error) {
-	db := s.db.Model(&DistributionTask{})
+	db := s.tenantScoped(s.db.Model(&DistributionTask{}))
 
 	if query.Status != "" {
 		db = db.Where("status = ?", query.Status)
@@ -187,7 +220,7 @@ func (s *DistributionService) ListTasks(query TaskListQuery) (*TaskListResponse,
 // GetTaskByID retrieves a task by ID.
 func (s *DistributionService) GetTaskByID(id uint64) (*DistributionTaskResponse, error) {
 	var task DistributionTask
-	if err := s.db.First(&task, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -200,7 +233,7 @@ func (s *DistributionService) GetTaskByID(id uint64) (*DistributionTaskResponse,
 // started automatically; this method is for explicit UI retries/start actions.
 func (s *DistributionService) StartTask(id uint64) error {
 	var task DistributionTask
-	if err := s.db.First(&task, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
 		return err
 	}
 	if task.Status != statusPending {
@@ -221,7 +254,7 @@ func (s *DistributionService) StartTask(id uint64) error {
 // GetTaskTargets retrieves all targets for a task.
 func (s *DistributionService) GetTaskTargets(taskID uint64) ([]DistributionTargetResponse, error) {
 	var targets []DistributionTarget
-	if err := s.db.Where(whereTaskByID, taskID).Order("created_at ASC").Find(&targets).Error; err != nil {
+	if err := s.tenantScoped(s.db.Model(&DistributionTarget{})).Where(whereTaskByID, taskID).Order("created_at ASC").Find(&targets).Error; err != nil {
 		return nil, err
 	}
 
@@ -236,7 +269,7 @@ func (s *DistributionService) GetTaskTargets(taskID uint64) ([]DistributionTarge
 // GetTaskProgress returns a compact progress view used by the task detail UI.
 func (s *DistributionService) GetTaskProgress(taskID uint64) (map[string]interface{}, error) {
 	var task DistributionTask
-	if err := s.db.First(&task, taskID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&task, taskID).Error; err != nil {
 		return nil, err
 	}
 	targets, err := s.GetTaskTargets(taskID)
@@ -265,7 +298,7 @@ func (s *DistributionService) GetTaskProgress(taskID uint64) (map[string]interfa
 func (s *DistributionService) CancelTask(id uint64) error {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var task DistributionTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
+		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&task, id).Error; err != nil {
 			return err
 		}
 		if task.Status == statusCancelled {
@@ -299,7 +332,7 @@ func (s *DistributionService) CancelTask(id uint64) error {
 // RetryTask retries a failed task.
 func (s *DistributionService) RetryTask(id uint64) error {
 	var task DistributionTask
-	if err := s.db.First(&task, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
 		return err
 	}
 
@@ -314,7 +347,7 @@ func (s *DistributionService) RetryTask(id uint64) error {
 
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
 		var current DistributionTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
+		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
 			return err
 		}
 		if current.Status != statusFailed {
@@ -346,7 +379,7 @@ func (s *DistributionService) RetryTask(id uint64) error {
 func (s *DistributionService) DeleteTask(id uint64) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var task DistributionTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
+		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&task, id).Error; err != nil {
 			return err
 		}
 		if task.Status == statusRunning {
@@ -368,7 +401,7 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 	if ctx.Err() != nil {
 		return
 	}
-	db := s.db.WithContext(ctx)
+	db := s.tenantScoped(s.db.WithContext(ctx))
 	var subject DistributionTask
 	if err := db.First(&subject, taskID).Error; err != nil {
 		return
@@ -417,6 +450,7 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 
 		transferTask := &TransferTask{
 			ID:              target.ID,
+			TenantID:        subject.TenantID,
 			TaskID:          taskID,
 			FileID:          subject.FileID,
 			TargetHost:      target.Host,
@@ -433,8 +467,11 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 		}
 
 		if err := s.transferEngine.SubmitTask(transferTask); err != nil {
-			// Mark target as failed if can't submit
-			s.transferEngine.finishTarget(target.ID, statusFailed, 0, "business.filedist.task.transferFailed")
+			// Submission only fails once the engine is stopping. Leave the rest
+			// pending so restart recovery owns them instead of writing a
+			// permanent failure during shutdown.
+			slog.Warn("file distribution queue submission stopped", "task_id", taskID, "target_id", target.ID)
+			return
 		}
 	}
 
@@ -459,7 +496,7 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 
 		// Check if task is still running
 		var task DistributionTask
-		if err := s.db.WithContext(ctx).First(&task, taskID).Error; err != nil {
+		if err := s.tenantScoped(s.db.WithContext(ctx)).First(&task, taskID).Error; err != nil {
 			return
 		}
 
@@ -474,7 +511,7 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 			Failed    int64
 		}
 
-		db := s.db.WithContext(ctx)
+		db := s.tenantScoped(s.db.WithContext(ctx))
 		for _, query := range []*gorm.DB{
 			db.Model(&DistributionTarget{}).Where(whereTaskByID, taskID).Count(&stats.Total),
 			db.Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusCompleted).Count(&stats.Completed),
@@ -521,7 +558,7 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 
 func (s *DistributionService) markTaskFailed(taskID uint64, errorMsg string) {
 	now := time.Now()
-	_ = s.db.Model(&DistributionTask{}).Where("id = ? AND status IN ?", taskID, []string{statusPending, statusRunning}).Updates(map[string]interface{}{
+	_ = s.tenantScoped(s.db.Model(&DistributionTask{})).Where("id = ? AND status IN ?", taskID, []string{statusPending, statusRunning}).Updates(map[string]interface{}{
 		"status":      statusFailed,
 		"error":       errorMsg,
 		"finished_at": now,

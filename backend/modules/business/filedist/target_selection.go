@@ -10,6 +10,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -59,7 +60,7 @@ func (s *DistributionService) CreateAuthorizedTask(ctx context.Context, dto Dist
 			return err
 		}
 		now := time.Now().UTC()
-		task = DistributionTask{Name: dto.Name, FileID: dto.FileID, Targets: datatypes.JSON(targetJSON), Status: statusPending, TotalTargets: len(targets), ScheduledAt: dto.ScheduledAt, CreatedBy: createdBy, OwnerID: actorID, DeptID: scope.DeptID, Selection: datatypes.JSON(selectionJSON), ScopeVersion: dto.ScopeVersion, ResolvedAt: &now}
+		task = DistributionTask{TenantID: tenant.OwnerTenantID(s.tenantCtx), Name: dto.Name, FileID: dto.FileID, Targets: datatypes.JSON(targetJSON), Status: statusPending, TotalTargets: len(targets), ScheduledAt: dto.ScheduledAt, CreatedBy: createdBy, OwnerID: actorID, DeptID: scope.DeptID, Selection: datatypes.JSON(selectionJSON), ScopeVersion: dto.ScopeVersion, ResolvedAt: &now}
 		if err := tx.Create(&task).Error; err != nil {
 			return err
 		}
@@ -72,7 +73,7 @@ func (s *DistributionService) CreateAuthorizedTask(ctx context.Context, dto Dist
 			if err != nil {
 				return err
 			}
-			record := DistributionTarget{TaskID: task.ID, HostID: target.HostID, StateVersion: target.StateVersion, Host: target.Host, Port: target.Port, TargetPath: target.TargetPath, Username: target.Username, Password: password, PrivateKey: privateKey, HostFingerprint: target.HostFingerprint, Status: statusPending, MaxRetries: target.MaxRetries}
+			record := DistributionTarget{TenantID: task.TenantID, TaskID: task.ID, HostID: target.HostID, StateVersion: target.StateVersion, Host: target.Host, Port: target.Port, TargetPath: target.TargetPath, Username: target.Username, Password: password, PrivateKey: privateKey, HostFingerprint: target.HostFingerprint, Status: statusPending, MaxRetries: target.MaxRetries}
 			if err := tx.Create(&record).Error; err != nil {
 				return err
 			}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-20-ops-argocd-ownership-and-webhook",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-27T06:35:07.841455+00:00",
+  "status": "in-progress",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/cicd/argocd)",
+    "reviewer": "查无漏 independent read-only review of the bounded patch; did not rerun tests"
+  },
+  "candidate": {
+    "head": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
+    "worktree": "uncommitted",
+    "sourceSha256": {
+      "backend/modules/business/cicd/argocd/argocd_webhook.go": "96bbdddc02cf05cf4243d41def42e2858e81a3a01a5fa36ce8e3ee7191aa739d",
+      "backend/modules/business/cicd/argocd/argocd_webhook_security_test.go": "7f36b323b2981b0f455b2000493b28998b27ebd9b3922c94460fbd237d80e79c",
+      "backend/modules/business/cicd/argocd/argocd_webhook_test.go": "9dd5dedc8d044ad8715f205a671ed65480c322eb2a8666b89b0feeb1ffc5137d",
+      "backend/modules/business/cicd/cicd.go": "fef76a4c5586d787ec4dd42c78e8c1a8054eab09e0f76b3153845875372fb513"
+    }
+  },
+  "commands": [
+    {
+      "command": "go test -count=1 -run ^(TestWebhookAuthenticationFailsClosed|TestWebhookHandlersRejectBeforeDatabaseAccess|TestReadWebhookBodyLimitAndReadFailure)$ ./modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test -count=1 ./modules/business/cicd/argocd/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "2026-11-27 re-run after adding tenant context to ArgoCDService/handlers and tenant_id model/migration: ok 9.500s with local MySQL."
+    },
+    {
+      "command": "go test -race -v -count=1 -timeout=30m ./modules/business/cicd/argocd/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "environment": {
+        "CGO_ENABLED": "1",
+        "compilerPath": "D:/msys64/mingw64/bin",
+        "mysqlHost": "127.0.0.1:3306",
+        "databasePrefix": "ops_t12_20261127",
+        "PANTHEON_TEST_DSN_REQUIRED": "true"
+      },
+      "logSha256": "00e11570987261b6e849d93fd39cb40891c61ee94ce834e315addeb9f52e1dc5",
+      "packages": [
+        "ok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd\t28.640s",
+        "ok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/opsinit\t1.418s"
+      ],
+      "skippedTests": 0,
+      "dataRaceObserved": false
+    }
+  ],
+  "knownGaps": [
+    "Webhook handlers are not registered; shared CSRF/auth extension requires Base-first release and consumption.",
+    "ArgoCD uses a configured bearer token, not payload HMAC signing; per-server/tenant credential binding remains open.",
+    "Persistent replay rejection and generation/remoteUID convergence remain open.",
+    "Repository dual-write and real provider/least-role acceptance remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/",
+    "evidence": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/review.md",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  }
+}

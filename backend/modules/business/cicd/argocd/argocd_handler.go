@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,6 +27,11 @@ type ArgoCDHandler struct {
 // NewArgoCDHandler creates a new handler.
 func NewArgoCDHandler(service *ArgoCDService) *ArgoCDHandler {
 	return &ArgoCDHandler{service: service}
+}
+
+// serviceFor binds the request tenant to the Argo CD service.
+func (h *ArgoCDHandler) serviceFor(c *gin.Context) *ArgoCDService {
+	return h.service.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers all ArgoCD routes.
@@ -69,7 +75,7 @@ func (h *ArgoCDHandler) AddServer(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	common.SetAuditMetadata(c, "添加 ArgoCD 服务端", common.BusinessInsert)
 
-	resp, err := h.service.AddServer(req, createdBy)
+	resp, err := h.serviceFor(c).AddServer(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_add_failed")
 		return
@@ -79,7 +85,7 @@ func (h *ArgoCDHandler) AddServer(c *gin.Context) {
 
 // ListServers returns the registered Argo CD servers.
 func (h *ArgoCDHandler) ListServers(c *gin.Context) {
-	resp, err := h.service.ListServers()
+	resp, err := h.serviceFor(c).ListServers()
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_list_failed")
 		return
@@ -94,7 +100,7 @@ func (h *ArgoCDHandler) GetServer(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetServer(id)
+	resp, err := h.serviceFor(c).GetServer(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_get_failed")
 		return
@@ -116,7 +122,7 @@ func (h *ArgoCDHandler) UpdateServer(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新 ArgoCD 服务端", common.BusinessUpdate)
 
-	if err := h.service.UpdateServer(id, req); err != nil {
+	if err := h.serviceFor(c).UpdateServer(id, req); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_update_failed")
 		return
 	}
@@ -132,7 +138,7 @@ func (h *ArgoCDHandler) DeleteServer(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 ArgoCD 服务端", common.BusinessDelete)
 
-	if err := h.service.DeleteServer(id); err != nil {
+	if err := h.serviceFor(c).DeleteServer(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_delete_failed")
 		return
 	}
@@ -146,7 +152,7 @@ func (h *ArgoCDHandler) TestServerConnection(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	ok, err := h.service.TestServerConnection(id)
+	ok, err := h.serviceFor(c).TestServerConnection(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.server_test_failed")
 		return
@@ -166,7 +172,7 @@ func (h *ArgoCDHandler) AddRepository(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	common.SetAuditMetadata(c, "添加 Git 仓库", common.BusinessInsert)
 
-	resp, err := h.service.AddRepository(req, createdBy)
+	resp, err := h.serviceFor(c).AddRepository(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.repo_add_failed")
 		return
@@ -177,7 +183,7 @@ func (h *ArgoCDHandler) AddRepository(c *gin.Context) {
 // ListRepositories returns the repositories of the Argo CD server named by serverId.
 func (h *ArgoCDHandler) ListRepositories(c *gin.Context) {
 	serverID, _ := strconv.ParseUint(c.Query("serverId"), 10, 64)
-	resp, err := h.service.ListRepositories(serverID)
+	resp, err := h.serviceFor(c).ListRepositories(serverID)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.repo_list_failed")
 		return
@@ -192,7 +198,7 @@ func (h *ArgoCDHandler) GetRepository(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetRepository(id)
+	resp, err := h.serviceFor(c).GetRepository(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.repo_get_failed")
 		return
@@ -214,7 +220,7 @@ func (h *ArgoCDHandler) UpdateRepository(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新 Git 仓库", common.BusinessUpdate)
 
-	if err := h.service.UpdateRepository(id, req); err != nil {
+	if err := h.serviceFor(c).UpdateRepository(id, req); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.repo_update_failed")
 		return
 	}
@@ -230,7 +236,7 @@ func (h *ArgoCDHandler) DeleteRepository(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 Git 仓库", common.BusinessDelete)
 
-	if err := h.service.DeleteRepository(id); err != nil {
+	if err := h.serviceFor(c).DeleteRepository(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.repo_delete_failed")
 		return
 	}
@@ -249,7 +255,7 @@ func (h *ArgoCDHandler) CreateApplication(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	common.SetAuditMetadata(c, "创建 ArgoCD 应用", common.BusinessInsert)
 
-	resp, err := h.service.CreateApplication(req, createdBy)
+	resp, err := h.serviceFor(c).CreateApplication(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_create_failed")
 		return
@@ -260,7 +266,7 @@ func (h *ArgoCDHandler) CreateApplication(c *gin.Context) {
 // ListApplications returns the applications of the Argo CD server named by serverId.
 func (h *ArgoCDHandler) ListApplications(c *gin.Context) {
 	serverID, _ := strconv.ParseUint(c.Query("serverId"), 10, 64)
-	resp, err := h.service.ListApplications(serverID)
+	resp, err := h.serviceFor(c).ListApplications(serverID)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_list_failed")
 		return
@@ -275,7 +281,7 @@ func (h *ArgoCDHandler) GetApplication(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetApplication(id)
+	resp, err := h.serviceFor(c).GetApplication(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_get_failed")
 		return
@@ -297,7 +303,7 @@ func (h *ArgoCDHandler) UpdateApplication(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新 ArgoCD 应用", common.BusinessUpdate)
 
-	if err := h.service.UpdateApplication(id, req); err != nil {
+	if err := h.serviceFor(c).UpdateApplication(id, req); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_update_failed")
 		return
 	}
@@ -313,7 +319,7 @@ func (h *ArgoCDHandler) DeleteApplication(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 ArgoCD 应用", common.BusinessDelete)
 
-	if err := h.service.DeleteApplication(id); err != nil {
+	if err := h.serviceFor(c).DeleteApplication(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_delete_failed")
 		return
 	}
@@ -332,7 +338,7 @@ func (h *ArgoCDHandler) SyncApplication(c *gin.Context) {
 
 	common.SetAuditMetadata(c, "同步 ArgoCD 应用", common.BusinessUpdate)
 
-	resp, err := h.service.SyncApplication(id, req.Revision)
+	resp, err := h.serviceFor(c).SyncApplication(id, req.Revision)
 	if err != nil {
 		failSyncAction(c, err, appSyncFailedKey)
 		return
@@ -349,7 +355,7 @@ func (h *ArgoCDHandler) RefreshApplication(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "刷新 ArgoCD 应用", common.BusinessUpdate)
 
-	if err := h.service.RefreshApplication(id); err != nil {
+	if err := h.serviceFor(c).RefreshApplication(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.app_refresh_failed")
 		return
 	}
@@ -370,7 +376,7 @@ func (h *ArgoCDHandler) RollbackApplication(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "回滚 ArgoCD 应用", common.BusinessUpdate)
 
-	resp, err := h.service.RollbackApplication(id, req.Revision)
+	resp, err := h.serviceFor(c).RollbackApplication(id, req.Revision)
 	if err != nil {
 		failSyncAction(c, err, "cicd.argocd.app_rollback_failed")
 		return
@@ -402,7 +408,7 @@ func (h *ArgoCDHandler) GetSyncHistory(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetSyncHistory(id)
+	resp, err := h.serviceFor(c).GetSyncHistory(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cicd.argocd.history_get_failed")
 		return

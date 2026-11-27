@@ -4,7 +4,7 @@
   "title": "部署凭据资源授权与管理页面",
   "goal": "实现 T01/T04 冻结的租户/部门/业务域归属授权并覆盖列表、详情、更新、删除、预览、启动、重试",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -219,5 +219,6 @@
     "API、日志、截图不含私钥/密码/密文，数据库加密值且轮换后合法执行正常",
     "受限角色 CRUD/选择/失败恢复和桌面/390px 状态可操作，旧凭据不能默认为全局共享"
   ],
-  "rollbackPlan": "优先回退本包可逆代码；数据库按隔离演练过的数据回滚/备份方案处理，multi数据回滚遵循Base合同，生产动作另经授权"
+  "rollbackPlan": "优先回退本包可逆代码；数据库按隔离演练过的数据回滚/备份方案处理，multi数据回滚遵循Base合同，生产动作另经授权",
+  "updatedAt": "2026-11-27"
 }

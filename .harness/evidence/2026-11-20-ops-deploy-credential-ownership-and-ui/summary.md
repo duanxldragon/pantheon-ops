@@ -40,3 +40,15 @@
 4. `frontend/src/core/router/businessOverlayComponentRegistry.ts` 属于业务 overlay 扩展点，仅为注册新页面而修改。
 
 因此本包不以 completed 收口；待上述真实环境/视觉证据补齐后关闭。
+
+## 2026-11-27 补充验收（V5 + 视觉）
+
+- **V5 真实 SSH（已关闭）**：授权主机 115.190.251.143（指纹 `SHA256:FhLFRIfRigotV2tS+sIZWxniie2qG5Xu8H3igYJ8RNU`，ECDSA 采集指纹）完成：
+  - 业务域凭据 A 创建（密钥响应零泄漏）→ 预览/启动 → 任务 success（1/1 主机）→ 远端 marker 命中、日志含 run token 且无密钥；
+  - 在用凭据删除被拒（`business.deploy.credential.in_use`）；A 轮换后 version 1→2；
+  - 凭据 B 以错误密钥启动失败，轮换为真实密钥后再次启动 success；
+  - 停用 A 后预览返回 `business.deploy.credential.inactive`，任务保持 draft；
+  - 本次 run 的 scope/host/package/credential/task 已按属主前缀清理。
+  - 证据：`v5-live/summary.{json,md}`（run `omx_accept_20261121_t05v5_20261127051225_45311`，PASS）。
+- **浏览器视觉（已关闭）**：`credential-visual.spec.ts` 通过；截图 `visual/credential-{list,create-error,create-success,edit}-1440.png`、`credential-list-390.png`。覆盖列表、创建必填错误、创建成功、编辑弹窗与 390px 列表。
+- **剩余 gap**：`tenant_id` 仍为 0；凭据级租户隔离随 T19 V4 验证（T14 负责扩展业务表租户归属），不在本包重复实现。

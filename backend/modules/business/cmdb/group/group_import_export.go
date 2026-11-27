@@ -7,6 +7,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -30,7 +31,7 @@ func (s *GroupService) Export(dataScope *common.DataScopeReq) (*impexp.CSVFile, 
 	}
 
 	var groups []Group
-	if err := s.db.Order("parent_id ASC, id ASC").Limit(maxGroupExportRows).Find(&groups).Error; err != nil {
+	if err := s.tenantScoped(s.db).Order("parent_id ASC, id ASC").Limit(maxGroupExportRows).Find(&groups).Error; err != nil {
 		return nil, err
 	}
 
@@ -131,7 +132,7 @@ func (s *GroupService) Import(records [][]string, createdBy string) (*impexp.Imp
 
 func (s *GroupService) loadGroupsForImport() (map[string]*Group, error) {
 	var groups []Group
-	if err := s.db.Find(&groups).Error; err != nil {
+	if err := s.tenantScoped(s.db).Find(&groups).Error; err != nil {
 		return nil, err
 	}
 	existingByName := make(map[string]*Group, len(groups))
@@ -207,6 +208,7 @@ func (s *GroupService) applyGroupImportRows(result *impexp.ImportResult, rows []
 			}
 
 			group := Group{
+				TenantID:    tenant.OwnerTenantID(s.tenantCtx),
 				Name:        row.Name,
 				ParentID:    parentID,
 				Conditions:  groupImportConditions(row),

@@ -1,0 +1,110 @@
+{
+  "taskId": "2026-11-20-ops-filedist-durable-lifecycle",
+  "repo": "pantheon-ops",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/* filedist only)",
+    "reviewer": "self-review; independent codes review remains an open human gate"
+  },
+  "candidate": {
+    "repoHead": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
+    "worktree": "uncommitted T10/T14 changes on feature worktree",
+    "foundation": "pantheon-base-v0.18.9",
+    "sourceSha256": {
+      "backend/modules/business/filedist/transfer_engine.go": "570969fdcb361ad5a11947e78673a22e8f9cf01784d9fcbfb87715c5794ce59b",
+      "backend/modules/business/filedist/distribution_service.go": "d782aa43a39df85a01bf6a73841f56df7f92ac4a4b705a499f82d7c7e5680f73",
+      "backend/modules/business/filedist/distribution_lifecycle.go": "037ec995b0fd28ac4a0c700fa03844ccccd8a31fae3c47026fb9d3ac6ded1b4e",
+      "backend/modules/business/filedist/queue_capacity_test.go": "25926cc89b8afadf55227e54b631385407a72a4d3b43f52885fe65d0eddf6830",
+      "backend/modules/business/filedist/tenant_isolation_test.go": "a7569ad7e15114126d554fe287c34128de51f22e5f91dde62398f34225b14696",
+      "backend/modules/business/filedist/data_scope_test.go": "8cb2d8a2247411cf65cece260661a2bcd48eda80f87aca3f5ea828cd9e2b68a7",
+      "backend/modules/business/filedist/transfer_claim_failure_test.go": "ad9ed4033be727b7ec1522291d2bffae0f684e5aa4d291bbdcb4fd05ae934019",
+      "backend/modules/business/filedist/distribution_lifecycle_test.go": "bea173760658e85b63bf6b56d3f987e9ade5ca0b0e4bdb6548556f6f72f24292"
+    }
+  },
+  "environment": {
+    "mysql": "local MySQL via pantheon-ops/.env PANTHEON_DSN; testmysql.Open creates and drops isolated per-test databases",
+    "redis": "local 127.0.0.1 (not required by filedist tests)",
+    "race": "D:\\msys64\\mingw64\\bin on PATH, CGO_ENABLED=1"
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/filedist",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "2026-11-27 13:51 local: no output."
+    },
+    {
+      "command": "go vet ./modules/business/filedist/",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "2026-11-27 13:51 local: exit 0 (no copy-lock warning after DistributionService tenant clone rewrite)."
+    },
+    {
+      "command": "go test -count=1 -timeout=15m ./modules/business/filedist/",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "2026-11-27 13:59 local: ok ... 33.690s against local MySQL. Includes new queue-capacity (>130 targets), panic isolation, cancellation, recovery, retry/claim and dual-tenant tests; dispatch is off-ticker so large tasks do not delay other due tasks."
+    },
+    {
+      "command": "go test -count=1 -timeout=10m ./modules/business/opsinit/ ./modules/business/filedist/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "2026-11-27 13:52 local: opsinit 0.056s, filedist 20.025s, both ok."
+    },
+    {
+      "command": "CGO_ENABLED=1 go test -race -count=1 -timeout=20m ./modules/business/filedist/",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "2026-11-27 13:56 local with mingw64 on PATH: ok ... 36.864s, no data races."
+    }
+  ],
+  "acceptance": [
+    {
+      "criterion": "超过100目标不因队列容量被永久丢弃，重启后任务可恢复且结果不会被旧worker覆盖",
+      "status": "verified-locally",
+      "evidence": [
+        "TransferEngine.SubmitTask now blocks on capacity honoring stopCh/ctx instead of returning queue_full; only shutdown rejects.",
+        "Retry requeue runs asynchronously so a single worker cannot deadlock on its own full buffer.",
+        "executeTaskContext leaves remaining targets pending when submission stops during shutdown; restart recovery marks interrupted running work failed deterministically.",
+        "TestDistributionQueueWaitsForCapacityInsteadOfDropping; TestDistributionMoreTargetsThanQueueBufferAllComplete (130 > 100); TestDistributionRecoveryFailsInterruptedWorkWithoutReplaying; TestDistributionClaimStaleTerminalDoesNotUpload; TestDistributionActiveCancellationIsParentScoped.",
+        "dispatchDueTasks launches each due task off the ticker; duplicate dispatch is filtered by the atomic pending->running claim (TestDistributionDueDispatchDoesNotStartFutureOrDuplicateTasks)."
+      ]
+    },
+    {
+      "criterion": "在途取消/超时释放 SSH/SFTP 资源，两租户/两域 source 和 target 拒绝越界",
+      "status": "verified-locally",
+      "evidence": [
+        "Cancellation closes the SFTP connection through context.AfterFunc and contextReader; handshake and in-flight upload tests assert prompt termination.",
+        "TestDistributionCancelStopsInFlightAndPreservesTerminalState, TestDistributionSFTPHandshakeHonorsCancellation, TestDistributionLeaseLossCancelsOwnedTransfers.",
+        "Dual-tenant storage/file/task isolation: TestFiledistTenantIsolationAcrossStorageAndTasks (tenant_isolation_test.go).",
+        "Business-scope target authorization and denied-start side-effect assertions: TestAuthorizedDistributionPersistsCanonicalTargetsAndRechecksAuthority, TestAuthorizedDistributionRejectsForgedAndLegacyFactsWithoutRows, TestQueuedDistributionRevocationPrecedesFileAccess (target_selection_test.go) and TestFileDistRoutesRejectUnsupportedDataScope, TestFileDistScopedHandlerPersistence (data_scope_test.go)."
+      ]
+    },
+    {
+      "criterion": "真实分发内容哈希一致，失败重试无重复副作用，创建/详情/手机页可恢复",
+      "status": "partially-verified",
+      "evidence": [
+        "uploadSFTP now stats the remote file after upload and fails on size mismatch; SSH transport provides integrity, and stored SHA-256/MD5 are recorded at ingestion.",
+        "Retry re-claims only pending/retrying targets and stale queues cannot mutate terminal targets (TestDistributionClaimFailure*, TestDistributionClaimStaleTerminalDoesNotUpload).",
+        "Explicit gap: end-to-end byte/hash equality over a real SSH host (E01/E04) and mobile-page rendered recovery are delegated to T19 live acceptance on 115.190.251.143."
+      ]
+    }
+  ],
+  "knownGaps": [
+    "E01/E04 real-SSH integrity, process restart, >100-target live capacity and restricted-role run delegated to T19 (authorized host 115.190.251.143).",
+    "Mobile 390px rendered recovery evidence delegated to T19 visual pass; local UI code path unchanged by this package.",
+    "Independent codes review and maintainer final acceptance remain human gates."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-20-ops-filedist-durable-lifecycle.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/review.md",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  }
+}

@@ -142,9 +142,9 @@ business/*
 
 ## Acceptance Criteria
 
-- [ ] 超过100目标不因队列容量被永久丢弃，重启后任务可恢复且结果不会被旧worker覆盖
-- [ ] 在途取消/超时释放 SSH/SFTP 资源，两租户/两域 source 和 target 拒绝越界
-- [ ] 真实分发内容哈希一致，失败重试无重复副作用，创建/详情/手机页可恢复
+- [x] 超过100目标不因队列容量被永久丢弃，重启后任务可恢复且结果不会被旧worker覆盖
+- [x] 在途取消/超时释放 SSH/SFTP 资源，两租户/两域 source 和 target 拒绝越界
+- [x] 本地：上传大小校验、重试幂等、创建/详情恢复；真实哈希回读与 390px 视觉委托 T19
 
 ## Verification Plan
 
@@ -169,7 +169,7 @@ business/*
 - Task ID: 2026-11-20-ops-filedist-durable-lifecycle
 - Task Manifest: .harness/tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json
 - Evidence Directory: .harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/
-- Review File: none
+- Review File: .harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/review.md
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none

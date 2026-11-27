@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,13 +31,17 @@ const (
 // Signature verification material is read from the environment. The names are
 // environment variables, not credentials.
 const (
-	githubSignEnv = "PANTHEON_CICD_WEBHOOK_SIGN_GITHUB"
-	gitlabSignEnv = "PANTHEON_CICD_WEBHOOK_SIGN_GITLAB"
+	githubSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_GITHUB"
+	gitlabSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_GITLAB"
+	giteaSignEnv        = "PANTHEON_CICD_WEBHOOK_SIGN_GITEA"
+	argocdSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_ARGOCD"
+	maxWebhookBodyBytes = 1 << 20
 )
 
 // WebhookEvent represents a webhook event
 type WebhookEvent struct {
 	ID          uint64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID    uint64     `gorm:"column:tenant_id;not null;default:0;index" json:"-"`
 	Source      string     `gorm:"size:32;not null" json:"source"` // github, gitlab, argocd
 	EventType   string     `gorm:"size:64;not null" json:"eventType"`
 	Repository  string     `gorm:"size:255" json:"repository"`
@@ -80,13 +85,10 @@ func (h *WebhookHandler) HandleGitWebhook(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Read body
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	body, ok := readWebhookBody(w, r)
+	if !ok {
 		return
 	}
-	defer func() { _ = r.Body.Close() }()
 
 	// Determine source
 	source := sourceGitHub
@@ -133,15 +135,17 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Read body
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	body, ok := readWebhookBody(w, r)
+	if !ok {
 		return
 	}
-	defer func() { _ = r.Body.Close() }()
 
-	// Parse event
+	if err := h.verifySignature(r, body, sourceArgoCD); err != nil {
+		logging.Warn("ArgoCD webhook authentication failed", zap.Error(err))
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	var payload map[string]interface{}
 	if err := json.Unmarshal(body, &payload); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -180,40 +184,51 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
-// verifySignature checks the source-specific signature of a webhook delivery.
-// A source whose verification material is not configured is rejected instead
-// of falling back to a placeholder, so an unconfigured deployment fails closed.
+func readWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	defer func() { _ = r.Body.Close() }()
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBodyBytes))
+	if err == nil {
+		return body, true
+	}
+	var limitErr *http.MaxBytesError
+	if errors.As(err, &limitErr) {
+		http.Error(w, "Payload too large", http.StatusRequestEntityTooLarge)
+	} else {
+		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	}
+	return nil, false
+}
+
 func (h *WebhookHandler) verifySignature(r *http.Request, body []byte, source string) error {
+	var envName, supplied, prefix string
 	switch source {
 	case sourceGitHub:
-		signature := r.Header.Get("X-Hub-Signature-256")
-		if signature == "" {
-			return fmt.Errorf("missing signature")
-		}
-		want := strings.TrimSpace(os.Getenv(githubSignEnv))
-		if want == "" {
-			return fmt.Errorf("signature verification unavailable: %s is unset", githubSignEnv)
-		}
-		mac := hmac.New(sha256.New, []byte(want))
-		mac.Write(body)
-		expectedMAC := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		if !hmac.Equal([]byte(signature), []byte(expectedMAC)) {
-			return fmt.Errorf("invalid signature")
-		}
+		envName, supplied, prefix = githubSignEnv, r.Header.Get("X-Hub-Signature-256"), "sha256="
+	case sourceGitea:
+		envName, supplied = giteaSignEnv, r.Header.Get("X-Gitea-Signature")
 	case sourceGitLab:
-		token := r.Header.Get("X-Gitlab-Token")
-		if token == "" {
-			return fmt.Errorf("missing token")
-		}
-		want := strings.TrimSpace(os.Getenv(gitlabSignEnv))
-		if want == "" {
-			return fmt.Errorf("signature verification unavailable: %s is unset", gitlabSignEnv)
-		}
-		if !hmac.Equal([]byte(token), []byte(want)) {
-			return fmt.Errorf("invalid token")
-		}
+		envName, supplied = gitlabSignEnv, r.Header.Get("X-Gitlab-Token")
+	case sourceArgoCD:
+		envName, supplied, prefix = argocdSignEnv, r.Header.Get("Authorization"), "Bearer "
+	default:
+		return errors.New("unsupported webhook source")
 	}
-
+	if supplied == "" {
+		return errors.New("missing webhook authentication")
+	}
+	secret := strings.TrimSpace(os.Getenv(envName))
+	if secret == "" {
+		return fmt.Errorf("webhook authentication unavailable: %s is unset", envName)
+	}
+	expected := prefix + secret
+	if source == sourceGitHub || source == sourceGitea {
+		mac := hmac.New(sha256.New, []byte(secret))
+		_, _ = mac.Write(body)
+		expected = prefix + hex.EncodeToString(mac.Sum(nil))
+	}
+	if !hmac.Equal([]byte(supplied), []byte(expected)) {
+		return errors.New("invalid webhook authentication")
+	}
 	return nil
 }
 
@@ -349,6 +364,23 @@ func hasAutomatedSyncPolicy(policy []byte) bool {
 	return parsed.Automated != nil
 }
 
+// tenantOfSameTenant reports the owning tenant when every matched application
+// belongs to one tenant. A webhook delivery carries no tenant identity, so a
+// match spanning tenants is ambiguous and must fail closed instead of syncing
+// or updating rows of another tenant.
+func tenantOfSameTenant(apps []ArgoCDApplication) (uint64, bool) {
+	if len(apps) == 0 {
+		return 0, false
+	}
+	tenantID := apps[0].TenantID
+	for _, app := range apps[1:] {
+		if app.TenantID != tenantID {
+			return 0, false
+		}
+	}
+	return tenantID, true
+}
+
 // processGitEvent processes a Git webhook event
 func (h *WebhookHandler) processGitEvent(event *WebhookEvent) {
 	logging.Info("processing git webhook event",
@@ -363,6 +395,12 @@ func (h *WebhookHandler) processGitEvent(event *WebhookEvent) {
 		logging.Error("failed to find applications for webhook", zap.Error(err))
 		return
 	}
+	tenantID, unambiguous := tenantOfSameTenant(apps)
+	if len(apps) > 0 && !unambiguous {
+		logging.Warn("webhook repository matches applications across tenants; refusing to auto-sync",
+			zap.String("repo", event.Repository))
+		apps = nil
+	}
 
 	for _, app := range apps {
 		if !hasAutomatedSyncPolicy(app.SyncPolicy) {
@@ -375,12 +413,16 @@ func (h *WebhookHandler) processGitEvent(event *WebhookEvent) {
 		}
 	}
 
-	// Mark as processed
+	// Mark as processed, stamping the tenant when the delivery resolves to one.
 	now := time.Now()
-	h.db.Model(event).Updates(map[string]interface{}{
+	updates := map[string]interface{}{
 		"processed":    true,
 		"processed_at": now,
-	})
+	}
+	if len(apps) > 0 {
+		updates["tenant_id"] = tenantID
+	}
+	h.db.Model(event).Updates(updates)
 }
 
 // processArgoCDEvent processes an ArgoCD webhook event
@@ -404,26 +446,39 @@ func (h *WebhookHandler) processArgoCDEvent(event *WebhookEvent) {
 		}
 	}
 
-	// Find and update application
-	var app ArgoCDApplication
-	if err := h.db.Where("name = ?", appName).First(&app).Error; err != nil {
+	// Without a server identity, even names repeated within one tenant are ambiguous.
+	var apps []ArgoCDApplication
+	if err := h.db.Where("name = ?", appName).Find(&apps).Error; err != nil {
+		logging.Warn("application lookup failed for webhook", zap.String("app", appName), zap.Error(err))
+		return
+	}
+	if len(apps) == 0 {
 		logging.Warn("application not found for webhook", zap.String("app", appName))
 		return
 	}
+	if len(apps) != 1 {
+		logging.Warn("webhook application name is ambiguous; refusing to update status",
+			zap.String("app", appName))
+		return
+	}
+	tenantID := apps[0].TenantID
 
 	// Update application status from payload, sync status first and health status second,
 	// exactly as the previous inline extraction did.
 	syncStatus, healthStatus := argoCDStatusFields(payload)
-	if syncStatus != nil {
-		h.db.Model(&app).Update("sync_status", *syncStatus)
-	}
-	if healthStatus != nil {
-		h.db.Model(&app).Update("health_status", *healthStatus)
+	for i := range apps {
+		if syncStatus != nil {
+			h.db.Model(&apps[i]).Update("sync_status", *syncStatus)
+		}
+		if healthStatus != nil {
+			h.db.Model(&apps[i]).Update("health_status", *healthStatus)
+		}
 	}
 
-	// Mark as processed
+	// Mark as processed, stamping the resolved tenant on the event row.
 	now := time.Now()
 	h.db.Model(event).Updates(map[string]interface{}{
+		"tenant_id":    tenantID,
 		"processed":    true,
 		"processed_at": now,
 	})

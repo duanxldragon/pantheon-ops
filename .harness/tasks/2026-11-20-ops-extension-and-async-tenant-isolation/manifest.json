@@ -4,7 +4,7 @@
   "title": "扩展业务与异步链路租户隔离",
   "goal": "按 T01 清单完成 T04 之外 tenant-owned/derived/overridable 表、唯一键、路由与关联隔离，核实已有 observability 局部租户实现",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -35,7 +35,10 @@
       "资产关系/Pod→Node→VM、真实 Helm Chart、Nacos/RocketMQ、完整 Agent 协议作为独立后续范围"
     ]
   },
-  "dependencyLayers": ["business/*", "inheritance-sync"],
+  "dependencyLayers": [
+    "business/*",
+    "inheritance-sync"
+  ],
   "baseline": {
     "reportCommit": "444ce8e",
     "planningCommit": "a2d69d4a759b5df2b26aaa9d26bdc5175babe9dc",
@@ -45,7 +48,9 @@
   },
   "sourceReview": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
   "sourceChecklist": "docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md",
-  "findingRefs": ["ARC-001"],
+  "findingRefs": [
+    "ARC-001"
+  ],
   "sourceRefs": [
     {
       "path": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
@@ -114,8 +119,13 @@
       "business/* -> pkg公共契约",
       "共享缺口 -> Base正式release -> Ops重建"
     ],
-    "riskNodes": ["ARC-001"],
-    "graphFocus": ["sensitive-input-flow", "call-depth"]
+    "riskNodes": [
+      "ARC-001"
+    ],
+    "graphFocus": [
+      "sensitive-input-flow",
+      "call-depth"
+    ]
   },
   "implementationNotes": [
     "Minimal Complexity Rung: reuse",
@@ -140,7 +150,9 @@
       "npm run test:business-overlay",
       "npm run check:business-overlay"
     ],
-    "runtimeEvidence": ["V4 扩展数据/异步隔离，两域legacy与当前对象并存"],
+    "runtimeEvidence": [
+      "V4 扩展数据/异步隔离，两域legacy与当前对象并存"
+    ],
     "commandWorkingDirectories": {
       "go test -count=1 ./modules/business/...": "backend",
       "npm run test:business-overlay": ".",
@@ -163,10 +175,12 @@
     "taskManifest": ".harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/review.md",
     "summaryFile": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/summary.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
   },
   "plannedReviewFile": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/review.md",
   "evidenceRequired": [

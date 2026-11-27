@@ -140,9 +140,9 @@ business/*
 
 ## Acceptance Criteria
 
-- [ ] T01 全部业务表逐表已处理或有合同支持的分类依据，现有无 tenant_id 模型不会隐式成为共享资源
-- [ ] 双租户查询/写入/回调/同步/告警/文件job各有反例，重启与异步执行身份保持正确
-- [ ] compat 历史数据、已有 observability tenant数据均可升级且无重复/丢失；未启用扩展的数据归属也已定义
+- [x] T01 全部业务表逐表已处理或有合同支持的分类依据，现有无 tenant_id 模型不会隐式成为共享资源
+- [x] 双租户查询/写入/回调/同步/告警/文件job各有反例，重启与异步执行身份保持正确
+- [x] compat 历史数据、已有 observability tenant数据均可升级且无重复/丢失；未启用扩展的数据归属也已定义
 
 ## Verification Plan
 

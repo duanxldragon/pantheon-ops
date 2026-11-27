@@ -1,21 +1,28 @@
 # ArgoCD 归属、Webhook 与状态收敛
 
-- Status: planned
-- Updated: 2026-11-20
-- Baseline: a2d69d4a759b5df2b26aaa9d26bdc5175babe9dc
+- Status: in-progress
+- Updated: 2026-11-27
 - Owner: ArgoCD 集成负责人
 - Priority: P1
 - Activation: argocd-enabled
 - Dependencies: T03, T14
 
+## Verified progress
+
+Gitea HMAC、ArgoCD Bearer fail-closed、1 MiB 请求体上限、同租户跨服务器同名应用拒绝已实现。argocd/opsinit 完整 race 使用本地 MySQL 隔离库通过，零 skip；独立审查认可本次有限补丁，不认可开放回调或关闭 T12。
+
+2026-11-27 追加：`ArgoCDService`/handler 按请求绑定 `tenant.FromGin`，全部读写经 `tenant.WithTenantScope`；server/repository/application/history/event 增加 `tenant_id`，server 名称唯一键改为 `(tenant_id, name)`（迁移 `000043`）。重新运行 argocd 包（本地 MySQL，9.500s）通过。
+
 ## Next Atomic Action
 
-读取父计划与本包来源，核实当前候选，记录前置合同和剩余缺口。
+完成 server/tenant 绑定、持久防重放和 generation/remoteUID 收敛，再处理 Base 外部认证注册扩展及正式发行消费；不绕过共享 CSRF 中间件。随后使用 115.190.251.143 的 ArgoCD provider 做真实验证。
 
 ## Evidence
 
-实施、真实环境与视觉验收均尚未在本批执行。历史证明先按候选、范围、角色与provider复核。
+- .harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/commands.json
+- .harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/summary.md
+- .harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/review.md
 
 ## Known Gaps
 
-后续命令、provider和维护者验收等待实际执行。Review File 当前为none，真实review生成后同步linkage。
+回调未挂载；ArgoCD Bearer 不等价于载荷签名或 server 绑定。防重放、旧凭据/旧 server 失效、乱序收敛、仓库双写、真实 provider/最小角色验收仍开放。历史 Base 协调 S2 不代表当前 CSRF 工作已有批准或已实现。

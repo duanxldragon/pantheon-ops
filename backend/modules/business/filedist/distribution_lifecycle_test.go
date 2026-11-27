@@ -214,11 +214,14 @@ func TestDistributionDueDispatchDoesNotStartFutureOrDuplicateTasks(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	if err := service.dispatchDueTasks(ctx, now); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := service.dispatchDueTasks(ctx, now); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := service.dispatchDueTasks(ctx, now); err != nil {
-		t.Fatal(err)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(engine.taskQueue) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	if len(engine.taskQueue) != 1 {
 		t.Fatalf("due dispatch queued %d operations", len(engine.taskQueue))
@@ -233,6 +236,11 @@ func TestDistributionDueDispatchDoesNotStartFutureOrDuplicateTasks(t *testing.T)
 	queued := <-engine.taskQueue
 	if queued.TaskID != due.ID || queued.FileID != file.ID {
 		t.Fatal("queue lost persistent parent/file identity")
+	}
+	select {
+	case extra := <-engine.taskQueue:
+		t.Fatalf("duplicate dispatch queued target task %d", extra.TaskID)
+	case <-time.After(500 * time.Millisecond):
 	}
 	service.Stop()
 }
