@@ -78,6 +78,8 @@ m = r.sub == p.sub && keyMatch2(r.obj, p.obj) && r.act == p.act`
 func TestServiceCatalogReadGrantOnlyActualGETRoutes(t *testing.T) {
 	m, instance, scope := serviceInstanceUpdateFixture(t)
 	startup := gin.New()
+	ensureBusinessProviders(t)
+	ensureBusinessRDB(t)
 	InitServiceModule(startup.Group("/api/v1"), m.db, Dependencies{BizScopeReader: m.bizScope, CMDBReader: m.cmdbReader, K8sReader: m.k8sReader})
 	actual := make(map[permissionroutes.Route]bool)
 	for _, route := range startup.Routes() {
