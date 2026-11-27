@@ -63,6 +63,7 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/",
     "evidence": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/commands.json",
     "reviewFile": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/review.md",

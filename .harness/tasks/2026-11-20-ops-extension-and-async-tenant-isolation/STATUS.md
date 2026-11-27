@@ -1,29 +1,30 @@
-# 扩展业务与异步链路租户隔离
+# 扩展业务租户归属 Schema（T14 第一阶段）
 
-- Status: completed（本包范围本地闭合；真实 provider 双租户验收移交 T19）
-- Updated: 2026-11-27
-- Baseline: `ce8e114f` + T10/T12/T14 工作树；foundation pantheon-base-v0.18.9
+- Status: completed
+- Updated: 2026-11-26
+- Baseline: a2d69d4a759b5df2b26aaa9d26bdc5175babe9dc
 - Owner: 扩展业务租户迁移负责人
 - Priority: P1
 - Activation: core
 - Dependencies: T03, T04
 
-## Work Breakdown
+## Phase 1 completed 2026-11-26
 
-- [x] S1 逐表审计：解析 business/* 全部 `TableName()` 模型，53 张唯一表；47 张 tenant 直持，其余按作用域/部门/全局元数据分类（详见 evidence/summary.md）
-- [x] S2 cmdb/group 租户闭合：List/Get/Update/Delete/GetMembers/Export/Import/父子校验与宿主查询全部走租户过滤；Create/Import 落 `tenant_id`；handler 绑定 `tenant.FromGin`
-- [x] S3 双租户反例：新增 `group_tenant_isolation_test.go`，覆盖同名分组互不可见/改删/成员读取、导入父分组只在本租户解析
-- [x] S4 扩展模块回归：argocd webhook fail-closed、filedist 异步身份、k8s helm/install/release、observability workspace 租户测试全绿
-- [x] S5 证据：commands.json/summary.md/review.md 已落盘并绑定候选哈希
+迁移 `000043` 给 18 张扩展表加 `tenant_id`，并把 5 个自然唯一键重建为租户优先；18 个模型同步。compat 数据不变。真实 MySQL migration 测试 5/5 PASS，PR #225 的 MySQL-backed Backend Tests 通过。独立 CODE/ARCH review 无发现。详见 `../../evidence/2026-11-20-ops-extension-and-async-tenant-isolation/summary.md`。
 
-## Evidence
+## Findings
 
-- `.harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/{commands.json,summary.md,review.md}`
-- `go test ./modules/business/cmdb/...` 全绿；tenant 定向套件 argocd 84.9s / filedist 64.3s / observability 6.5s 全绿
+- T01 清单有误：真实是 18 张表，不含 `biz_preflight_control`（测试合成表），漏了 `biz_application` 与 `obs_alert_*`、`obs_notification_*`。
+- T04 只交付 schema：业务代码未使用 `tenant.Scoper`/`TenantOwnerID`，除 observability 外读写均未按租户强制；核心与扩展模块同样缺口。
+- 告警评估器跳过 `TenantID != 0` 的数据源。
+- T05 的 `000042` 此前未登记进 `businessMigrations`（已修）；`deploy_credential.go:59` 直接引用 `bizscope`，违反模块边界（未修，单独跟进）。
+
+## Next Atomic Action
+
+第二阶段已由维护者于 2026-11-25 决定：不并入 T14，拆为按模块的独立任务，见 [2026-11-25-ops-tenant-runtime-enforcement](../2026-11-25-ops-tenant-runtime-enforcement/PLAN.md)。先决条件是 CI 的 backend-tests 补 MySQL 服务。迁移 `000043` 已在真实 MySQL 8 上证明（5/5，含负例对照）。
 
 ## Known Gaps
 
-- ArgoCD/Gitea 入站 webhook 租户身份与密钥归属依赖 T12（需 Base CSRF 豁免 + 正式 release；维护者 S2 未决）
-- deploy 目标解析的 group 条件链查询未加租户过滤；宿主结果仍受 DataScope 约束
-- service/deploy/cmdb 核心模块按 T01 合同依赖 DataScope/部门隔离，tenant_id 列保留
-- 真实 ArgoCD/Gitea 双租户与真实异步回调验收移交 T19
+- 第二阶段（运行时强制）未做，租户隔离尚未真正生效。
+- 没有运行时租户读写隔离、异步 tenant identity 或双租户业务执行证据；这些均明确不在第一阶段交付范围。
+- 这些 gap 已转至 `2026-11-25-ops-tenant-runtime-enforcement` 父计划与逐模块任务；本任务 completed 仅代表 schema 第一阶段，不代表租户隔离已在运行时生效。

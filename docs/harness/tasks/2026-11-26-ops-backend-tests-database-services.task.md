@@ -4,7 +4,7 @@ doc_type: Remediation
 layer: platform
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-status: Active
+status: Archived
 updated_at: 2026-11-26
 ---
 
@@ -129,4 +129,4 @@ platform
 
 ## Status
 
-completed：#227 确切候选的 hosted Backend Tests 已通过（run 45661674309 / job 139372989749，76 个成功包）；工作流与本地规范化字节一致。本地传感器反例修复后 19 项测试通过，独立复审通过。此结论不覆盖当前其他业务工作树或最终发布验收。
+completed：PR #227 的托管 Backend Tests 与合并后 main 验证均通过。Redis/UTC 回归断言已在独立 worktree 补强，14 项工作流测试和独立复审均通过。补强与收口记录待合入，Windows 完整 CGO race 通过（77 个测试包）。

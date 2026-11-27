@@ -60,34 +60,68 @@
       "notes": "Task index regenerated after the status change."
     },
     {
-      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/t05-live.ps1",
-      "cwd": ".",
+      "command": "go test -race -count=1 -json -run 'Credential|BizScope' ./modules/business/deploy ./modules/business/bizscope",
+      "cwd": "backend",
       "status": "passed",
-      "notes": "V5 real SSH: scoped credential A create -> preview/start -> host success + remote marker; in-use delete refused; rotate to version 2; credential B fake secret failed then rotated to real and restarted success; disabled credential preview returned business.deploy.credential.inactive; owned fixtures deleted. Run omx_accept_20261121_t05v5_20261127051225_45311.",
-      "evidence": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/v5-live/summary.md"
+      "exitCode": 0,
+      "notes": "Windows MinGW CGO, isolated UTC MySQL, test and observability Redis. 40 pass events."
     },
     {
-      "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://localhost:5175 npx playwright test tests/smoke/business/deploy/credential-visual.spec.ts --reporter=line",
+      "command": "Playwright deploy-credential-pages.spec.ts against task-owned UI and backend",
       "cwd": "frontend",
       "status": "passed",
-      "durationMs": 24700,
-      "notes": "Credential page list/create-error/create-success/edit at 1440px and list at 390px; 1 passed.",
-      "evidence": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/visual/"
+      "exitCode": 0,
+      "notes": "6/6. Desktop and narrow views. Duplicate React key warning in task selection, no test failure."
+    },
+    {
+      "command": "go test -race ./...",
+      "cwd": "backend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "76 packages passed; business/deploy hit its 40-minute package timeout. Full log SHA-256: 4f15fd1c6f80b6f71b7b1ec336b41ebf43620b6b78b7d3d77345ab9d633efdb9"
+    },
+    {
+      "command": "go test -race ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Windows CGO; isolated UTC MySQL and Redis. 77 package passes, 352 seconds. Test tree 48fd04eb38c69ec48ff0adcf2e79db2ce42dd8c1. SHA-256 7c754398dc1f2e9954023f71e38e13a10b379909c8fb53b11913331f4f92a0c9."
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=02088145 ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "v2.6.2, GOFLAGS=-buildvcs=false in the Windows worktree. 0 issues."
+    },
+    {
+      "command": "go test -race ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Windows CGO with isolated UTC MySQL and Redis, after scoped lint fixes. 77 packages; 501 seconds. Test tree b41d85fc2903740c7c9a042a9fe9e14b669fe0a2. SHA-256 4aff896b2f8a6a66bb081f2c480739891c87d2eedbd796ec4c9610a58c12593d."
     }
   ],
   "knownGaps": [
+    "V5 real SSH credential use/rotation against a live host was not executed: no authorized deployment target is available in this environment.",
+    "The credential page has no rendered screenshot evidence at 1440px/390px and no browser smoke run; only type-check, lint and production build prove it compiles and bundles.",
     "TenantID stays 0 for credentials: business routes do not yet receive a tenant claim (ARC-001 / T14, T19), so tenant-level separation is recorded as a gap instead of being guessed.",
-    "The component-registry file lives under frontend/src/core and is the documented business overlay extension point; it was edited only to register the new page, not to change shared core behavior.",
-    "Credential tenant_id remains 0 until business routes carry tenant identity; tenant-level credential isolation is verified under T19 V4 (T14 provides extension-table tenant ownership)."
+    "The component-registry file lives under frontend/src/core and is the documented business overlay extension point; it was edited only to register the new page, not to change shared core behavior."
   ],
   "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-deploy-credential-ownership-and-ui.task.md",
     "taskManifest": ".harness/tasks/2026-11-20-ops-deploy-credential-ownership-and-ui/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui",
-    "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/summary.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/",
     "reviewFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/review.md",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-credential-ownership-and-ui/summary.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
     ]
+  },
+  "deliveryCandidate": {
+    "baseHead": "02088145",
+    "foundation": "pantheon-base-v0.19.1",
+    "stagedProductTree": "c5fa406a076575dff05896ea1e15ed14f336ff7e"
   }
 }

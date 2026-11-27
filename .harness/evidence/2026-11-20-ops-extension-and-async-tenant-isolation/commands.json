@@ -1,100 +1,110 @@
 {
+  "schemaVersion": 1,
   "taskId": "2026-11-20-ops-extension-and-async-tenant-isolation",
   "repo": "pantheon-ops",
-  "status": "completed-with-gap",
+  "evidenceState": "exercised",
   "agent": {
     "tool": "other",
-    "implementer": "primary agent (business/* extension modules + cmdb group)",
-    "reviewer": "self-review; independent review remains an open human gate"
+    "adapter": "windows"
   },
   "candidate": {
-    "repoHead": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
-    "worktree": "uncommitted T10/T12/T14 changes on feature worktree",
-    "foundation": "pantheon-base-v0.18.9 (tenant contract in pkg/tenant)",
-    "sourceSha256": {
-      "backend/modules/business/cmdb/group/group_service.go": "7c07ae2578dc56832ab884b3f9fd3c1765be8231c09035606d1732842bfa431a",
-      "backend/modules/business/cmdb/group/group_model.go": "32cf028a9f63cd4eb2e0976315ba22d7ec36c3b0db788f5f41a445eaad48beb4",
-      "backend/modules/business/cmdb/group/group_handler.go": "68e73a1073af89435be8558a6b74c5694357517ddb5d93b22b462b394091e38d",
-      "backend/modules/business/cmdb/group/group_import_export.go": "0db1afe8c31bf3afa37caadb59220ea9dff0da1c99c5e48fa9be319e59b47772",
-      "backend/modules/business/cmdb/group/group_tenant_isolation_test.go": "52ad51982b03ea2ed369c324d341d304394cf587fe4d7b774d0863dbff3cbec9",
-      "backend/modules/business/cicd/argocd/argocd_webhook.go": "3840102d3cd1b43cbfb232fbbcc36f837685e53b6ea795d7a6cba74971da651a",
-      "backend/modules/business/cicd/argocd/argocd_webhook_test.go": "9dd5dedc8d044ad8715f205a671ed65480c322eb2a8666b89b0feeb1ffc5137d",
-      "backend/modules/business/cicd/argocd/argocd_service.go": "1222de3304848c5f9129c13adbe3dcd277535e407720f7de04313e8f11f0e472",
-      "backend/modules/business/filedist/distribution_service.go": "d782aa43a39df85a01bf6a73841f56df7f92ac4a4b705a499f82d7c7e5680f73",
-      "backend/modules/business/filedist/storage_service.go": "ea595b888e9d6efa7f3b702b5af53aebc8dfd30625bebc568ce7beae24a2fa3c",
-      "backend/modules/business/k8s/release/release_service.go": "2d7d33f20e3405b204ba7a641ab2c5aa3ca3c4a6e87fa34175c33b6f1f3fe5f0"
-    }
-  },
-  "environment": {
-    "mysql": "local MySQL via pantheon-ops/.env PANTHEON_DSN; testmysql.Open creates and drops isolated per-test databases",
-    "redis": "local 127.0.0.1 (not required by the tenant test set)",
-    "race": "D:\\msys64\\mingw64\\bin on PATH, CGO_ENABLED=1"
+    "head": "81b8089efb943f7c3d20532eb766eb2c9e8764ef",
+    "worktree": "merged PR #225; local migration test was executed on its pre-merge candidate",
+    "foundation": "pantheon-base-v0.19.0",
+    "foundationCommit": "cc2fe7370a98c2862e2610d79880012971cf57f5"
   },
   "commands": [
     {
-      "command": "go run ./.tmp/tenantaudit ./modules/business",
+      "command": "node (table inventory): every TableName() under backend/modules/business vs migrations 000037/000041",
+      "cwd": "backend/modules/business",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "18 tables not covered by any tenant migration: biz_argocd_{server,repository,application,sync_history}, biz_cicd_webhook_event, biz_k8s_{helm_release,install,release}, biz_observability_target, obs_alert_{rule,event}, obs_notification_{channel,log}, filedist_{storage,file,target,task}, biz_application. The T01 list named biz_preflight_control (test-only synthetic table) and missed five real ones."
+    },
+    {
+      "command": "go build ./... && go vet ./modules/business/...",
       "cwd": "backend",
       "status": "passed",
-      "notes": "2026-11-27 14:09 local: AST audit of every TableName() model in business/*. 53 unique tables, 47 declare TenantID; 6 classified as scope/dept-derived or global (see summary.md table)."
+      "exitCode": 0,
+      "notes": "Clean."
     },
     {
-      "command": "go build ./modules/business/cmdb/... && go vet ./modules/business/cmdb/group/",
+      "command": "go test -run 'TestTenantOwnership$' ./modules/business/{cicd/argocd,filedist,observability,k8s/release,k8s/helm,k8s/install,service}",
       "cwd": "backend",
       "status": "passed",
-      "notes": "2026-11-27 14:10 local: exit 0 after adding tenant context to GroupService/handlers/import-export."
+      "exitCode": 0,
+      "notes": "7 packages pass. Database-free: gorm schema parsed from the model tags, asserting tenant_id NOT NULL DEFAULT 0 on all 18 models and UNIQUE tenant-first keys uk_argocd_server_name, uk_filedist_storage_name, uk_obs_alert_rule_name, uk_obs_notification_channel_name, uk_k8s_release_idempotency. Negative control run: a struct without tenant_id and a reversed key order both failed with clear messages; the throwaway test was removed."
     },
     {
-      "command": "go test -count=1 -timeout=10m -run TestGroupTenantIsolation ./modules/business/cmdb/group/",
+      "command": "go test -run 'TestExtensionTenantMigration|TestTenantOwnershipMigration|TestAsyncRecoveryKeepsOriginatingTenant' -v ./modules/business/deploy/ (PANTHEON_TEST_DSN, local MySQL 8, maintainer-authorized)",
       "cwd": "backend",
       "status": "passed",
-      "notes": "2026-11-27 14:11 local: ok 0.275s. Two-tenant list/get/update/delete/member/import counterexamples; create stamps tenant_id; import resolves same-named parent only inside the importing tenant."
+      "exitCode": 0,
+      "notes": "5/5 PASS on a real MySQL on the pre-merge candidate: the two T14 tests cover legacy upgrade (including a key with an arbitrary name found by column set) and AutoMigrate-first state; T04 compatibility tests also pass. Negative control: changing the discovery predicate made both T14 tests fail ('kept 1 global ... key'); the migration was restored. The local DB credential was read at run time and never written to a file. PR #225 later ran this gate with the MySQL service enabled; see the hosted run below."
     },
     {
-      "command": "go test -count=1 -timeout=15m ./modules/business/cmdb/...",
+      "command": "go test ./modules/business/...",
+      "cwd": "backend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Only business/observability TestQueryPermitActualRedisActorAndTenantCaps fails: it needs Redis at 127.0.0.1:26316. Local service was unavailable; this package is outside phase-1 schema scope."
+    },
+    {
+      "command": "npm run rebuild:from-base && check:business-overlay && check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Overlay OK; drift OK with 20 derived migrations verified (was 16). 000042 was missing from businessMigrations, so the T05 migration had never been assembled into the product tree; now registered and byte-identical to its copy."
+    },
+    {
+      "command": "node --test tests/scripts/*.test.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "253/253 after installing root dependencies in the worktree."
+    },
+    {
+      "command": "npm run check:business-boundaries",
+      "cwd": ".",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "backend/modules/business/deploy/deploy_credential.go:59 uses bizscope.BizScope directly. Not touched by the T14 schema change; introduced by T05 (#222). Tracked separately and not claimed fixed by this task."
+    },
+    {
+      "command": "golangci-lint run ./modules/business/... (local, Go on PATH)",
       "cwd": "backend",
       "status": "passed",
-      "notes": "2026-11-27 14:12 local: cmdb 10.679s, group 5.337s, host 21.766s, label 6.085s, all ok (no regression from tenant scoping)."
+      "exitCode": 0,
+      "notes": "No findings in any file this branch touched. The CI Go Lint job found one (prealloc in tenantschematest.go), fixed. The local run also reports 86 pre-existing findings elsewhere under a different scope than CI; not attributable to this branch."
     },
     {
-      "command": "go test -count=1 -timeout=25m -run 'Tenant|tenant' ./modules/business/cicd/... ./modules/business/filedist/ ./modules/business/k8s/... ./modules/business/observability/",
-      "cwd": "backend",
+      "command": "GitHub Actions PR #225 required and runtime checks",
+      "cwd": ".",
       "status": "passed",
-      "notes": "2026-11-27 14:14 local: argocd 84.895s, filedist 64.322s, k8s helm/install/release ok, observability 6.454s. Covers dual-tenant webhook fail-closed, async execution/target ownership, release/install/helm scoping and observability workspace ownership."
-    }
-  ],
-  "acceptance": [
-    {
-      "criterion": "T01 全部业务表逐表已处理或有合同支持的分类依据，现有无 tenant_id 模型不会隐式成为共享资源",
-      "status": "verified-with-classification-gap",
-      "evidence": "AST audit 53 tables: 47 tenant-owned; biz_application scope-derived; biz_observability_target scope/dept-derived; obs_alert_rule/event/notification_channel/notification_log dept-derived (dept IDs globally unique, DataScope enforced); obs_schema_capability global schema flag; group.Host is a projection of the tenant-owned biz_cmdb_host. Group CRUD/import/export/hosts now tenant-scoped and covered by a two-tenant test."
+      "exitCode": 0,
+      "notes": "Backend Tests passed in 6m36s, Smoke Sanity passed in 14m24s, Go Lint, Docs Governance, Quality Gates, Secret Scan, CodeQL, SonarCloud and other required checks passed. Run: https://github.com/duanxldragon/pantheon-ops/actions/runs/45718791884. The non-required Automate Solo PR job was red because RELEASE_GATE_TOKEN is not configured."
     },
     {
-      "criterion": "双租户查询/写入/回调/同步/告警/文件job各有反例，重启与异步执行身份保持正确",
-      "status": "verified-locally",
-      "evidence": "group_tenant_isolation_test.go (new); argocd tenant/webhook tests; filedist tenant_isolation/data_scope + reload/recovery tests; deploy tenant_async_recovery/tenant_ownership_migration tests (part of deploy package run); observability workspace ownership tests."
-    },
-    {
-      "criterion": "compat 历史数据、已有 observability tenant数据均可升级且无重复/丢失；未启用扩展的数据归属也已定义",
-      "status": "verified-locally",
-      "evidence": "Migration/upgrade tests in deploy (tenant_extension_migration/tenant_ownership_migration) and observability (migration_recovery) pass. Legacy rows default to tenant_id=0 (compat scope), matching WithTenantScope pinning in compat mode."
+      "command": "Independent CODE/ARCH review of migration 000043, model tags and migration tests",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No significant findings. Reviewer verified old-key discovery by column set, tenant-first key/tag consistency, and legacy/AutoMigrate-first migration coverage. Runtime isolation remains explicitly out of phase-1 scope."
     }
   ],
   "knownGaps": [
-    "Inbound ArgoCD/Gitea webhook tenant identity and secret ownership remain dependent on T12 (route mount needs a Base-owned CSRF exemption + foundation release; unsigned Gitea/ArgoCD payloads still accepted).",
-    "cmdb capability group-condition lookup (deploy target resolution) is not tenant-filtered; host results remain DataScope-filtered, so this is a classification gap not an observed cross-tenant read.",
-    "service/deploy/cmdb core modules rely on DataScope/dept isolation from the T01 contract; their tenant_id columns are reserved and not used for request filtering in this round.",
-    "Real two-tenant deployment with real ArgoCD/Gitea providers is deferred to T19 on 115.190.251.143."
+    "T14 phase 1 only delivers tenant schema; runtime read/write enforcement, tenant-scoped routing, async identity and dual-tenant business behavior remain open in the T14 phase-2 plan and per-module tasks.",
+    "A T05 deploy credential boundary finding remains separately tracked.",
+    "The local full business suite has an unrelated observability test requiring Redis at 127.0.0.1:26316."
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation/manifest.json",
-    "taskDoc": "docs/harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/",
-    "changeRef": "none",
-    "manifest": ".harness/tasks/2026-11-20-ops-extension-and-async-tenant-isolation/manifest.json",
-    "summary": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/summary.md",
     "reviewFile": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/review.md",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-extension-and-async-tenant-isolation/summary.md",
+    "changeRef": "none",
     "planRefs": [
-      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+      ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ]
   }
 }

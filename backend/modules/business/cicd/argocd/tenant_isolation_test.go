@@ -1,6 +1,7 @@
 package argocd
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -24,8 +25,8 @@ func TestArgoCDTenantIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svcA := NewArgoCDService(db).WithTenantContext(multiTenant(11))
-	svcB := NewArgoCDService(db).WithTenantContext(multiTenant(22))
+	svcA := NewArgoCDService(db).WithTenantContext(context.Background(), multiTenant(11))
+	svcB := NewArgoCDService(db).WithTenantContext(context.Background(), multiTenant(22))
 
 	serverA, err := svcA.AddServer(AddServerRequest{Name: "shared", Endpoint: "https://argocd.a.test", AuthToken: "token-a"}, "a")
 	if err != nil {

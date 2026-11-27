@@ -19,7 +19,7 @@ Base 未发布工作的推送、发版与 Ops 消费协调
 
 ## Primary Layer
 
-business/*
+business
 
 ## Dependency Layers
 

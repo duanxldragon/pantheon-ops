@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 )
 
@@ -88,7 +89,11 @@ func TestWebhookAuthenticationFailsClosed(t *testing.T) {
 }
 
 func TestWebhookHandlersRejectBeforeDatabaseAccess(t *testing.T) {
-	handler := &WebhookHandler{}
+	// The legacy-receipt gate in front of these handlers is covered by
+	// TestArgoCDTenantWebhookProcessing; admit compat here so the request
+	// reaches the signature and body layers this test is about. No database is
+	// attached on purpose: every case below must be refused before one is needed.
+	handler := &WebhookHandler{modeReader: argoCDTestMode{mode: tenant.ModeCompat}}
 	for _, provider := range []struct {
 		name   string
 		env    string

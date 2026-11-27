@@ -9,6 +9,7 @@ import (
 )
 
 type syncCall struct {
+	ownerID  uint64
 	appID    uint64
 	revision string
 }
@@ -18,8 +19,8 @@ type recordingSyncer struct {
 	err   error
 }
 
-func (r *recordingSyncer) SyncApplication(id uint64, revision string) (*SyncHistoryResponse, error) {
-	r.calls = append(r.calls, syncCall{appID: id, revision: revision})
+func (r *recordingSyncer) syncApplicationForOwner(ownerID, id uint64, revision string) (*SyncHistoryResponse, error) {
+	r.calls = append(r.calls, syncCall{ownerID: ownerID, appID: id, revision: revision})
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -76,7 +77,7 @@ func TestProcessGitEventSyncsOnlyAutomatedApplications(t *testing.T) {
 	}
 
 	syncer := &recordingSyncer{}
-	handler := &WebhookHandler{db: db, syncer: syncer}
+	handler := &WebhookHandler{db: db, sync: syncer.syncApplicationForOwner}
 	handler.processGitEvent(&event)
 
 	if len(syncer.calls) != 1 {
@@ -113,7 +114,7 @@ func TestProcessGitEventKeepsProcessingWhenSyncFails(t *testing.T) {
 	}
 
 	syncer := &recordingSyncer{err: errors.New("argocd unavailable")}
-	handler := &WebhookHandler{db: db, syncer: syncer}
+	handler := &WebhookHandler{db: db, sync: syncer.syncApplicationForOwner}
 	handler.processGitEvent(&event)
 
 	if len(syncer.calls) != 1 {
@@ -129,8 +130,8 @@ func TestProcessGitEventKeepsProcessingWhenSyncFails(t *testing.T) {
 }
 
 // TestProcessGitEventRefusesAmbiguousTenantRepo pins the T14 callback rule: a
-// repository URL shared by tenants carries no tenant identity, so the delivery
-// must not trigger any tenant's sync and the event keeps tenant_id=0.
+// delivery carries no authenticated tenant provenance, so an event without an
+// owner cannot reach the rows of the tenants that share the repository URL.
 func TestProcessGitEventRefusesAmbiguousTenantRepo(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
@@ -150,41 +151,48 @@ func TestProcessGitEventRefusesAmbiguousTenantRepo(t *testing.T) {
 	}
 
 	syncer := &recordingSyncer{}
-	(&WebhookHandler{db: db, syncer: syncer}).processGitEvent(&event)
+	(&WebhookHandler{db: db, sync: syncer.syncApplicationForOwner}).processGitEvent(&event)
 	if len(syncer.calls) != 0 {
-		t.Fatalf("ambiguous cross-tenant repo triggered syncs: %+v", syncer.calls)
+		t.Fatalf("unowned repo triggered tenant syncs: %+v", syncer.calls)
 	}
 	var stored WebhookEvent
 	if err := db.First(&stored, event.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if stored.TenantID != 0 || !stored.Processed {
-		t.Fatalf("ambiguous event tenant=%d processed=%v", stored.TenantID, stored.Processed)
+		t.Fatalf("unowned event tenant=%d processed=%v", stored.TenantID, stored.Processed)
 	}
 }
 
-// TestProcessGitEventStampsSingleTenant pins the positive path: a repo owned by
-// one tenant triggers its sync and the event records the resolved tenant.
-func TestProcessGitEventStampsSingleTenant(t *testing.T) {
+// TestProcessGitEventSyncsOwningTenantOnly pins the positive path: the event's
+// owner selects the applications, and a same-repo application of another tenant
+// is neither synced nor counted.
+func TestProcessGitEventSyncsOwningTenantOnly(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	const repoURL = "https://git.example.com/team/owned.git"
-	app := ArgoCDApplication{Name: "app", TenantID: 11, ServerID: 1, SourceRepoURL: repoURL,
-		Status: "Synced", SyncPolicy: datatypes.JSON(`{"automated":{}}`)}
-	if err := db.Create(&app).Error; err != nil {
-		t.Fatal(err)
+	var owned ArgoCDApplication
+	for _, tenantID := range []uint64{11, 22} {
+		app := ArgoCDApplication{Name: "app", TenantID: tenantID, ServerID: 1, SourceRepoURL: repoURL,
+			Status: "Synced", SyncPolicy: datatypes.JSON(`{"automated":{}}`)}
+		if err := db.Create(&app).Error; err != nil {
+			t.Fatal(err)
+		}
+		if tenantID == 11 {
+			owned = app
+		}
 	}
-	event := WebhookEvent{Source: sourceGitHub, EventType: "push", Repository: repoURL, Payload: "{}"}
+	event := WebhookEvent{TenantID: 11, Source: sourceGitHub, EventType: "push", Repository: repoURL, Payload: "{}"}
 	if err := db.Create(&event).Error; err != nil {
 		t.Fatal(err)
 	}
 
 	syncer := &recordingSyncer{}
-	(&WebhookHandler{db: db, syncer: syncer}).processGitEvent(&event)
-	if len(syncer.calls) != 1 || syncer.calls[0].appID != app.ID {
-		t.Fatalf("sync calls = %+v, want app %d", syncer.calls, app.ID)
+	(&WebhookHandler{db: db, sync: syncer.syncApplicationForOwner}).processGitEvent(&event)
+	if len(syncer.calls) != 1 || syncer.calls[0].appID != owned.ID || syncer.calls[0].ownerID != 11 {
+		t.Fatalf("sync calls = %+v, want owner 11 app %d", syncer.calls, owned.ID)
 	}
 	var stored WebhookEvent
 	if err := db.First(&stored, event.ID).Error; err != nil {
@@ -195,10 +203,10 @@ func TestProcessGitEventStampsSingleTenant(t *testing.T) {
 	}
 }
 
-// TestProcessArgoCDEventRefusesAmbiguousName pins the same rule for ArgoCD
-// notifications: a status payload addressed by a name shared across tenants
-// must not overwrite either tenant's application.
-func TestProcessArgoCDEventRefusesAmbiguousName(t *testing.T) {
+// TestProcessArgoCDEventRefusesUnscopedName pins the same rule for ArgoCD
+// notifications: a status payload with no owning event cannot overwrite the
+// application that any tenant happens to name the same way.
+func TestProcessArgoCDEventRefusesUnscopedName(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
 		t.Fatal(err)
@@ -225,36 +233,52 @@ func TestProcessArgoCDEventRefusesAmbiguousName(t *testing.T) {
 			t.Fatal(err)
 		}
 		if stored.SyncStatus != AppStatusUnknown || stored.HealthStatus != HealthUnknown {
-			t.Fatalf("ambiguous name updated tenant %d app: %+v", app.TenantID, stored)
+			t.Fatalf("unowned name updated tenant %d app: %+v", app.TenantID, stored)
 		}
 	}
 }
 
-// TestProcessArgoCDEventStampsSingleTenant pins the positive path: a name that
-// resolves to one tenant updates that application and stamps the event.
-func TestProcessArgoCDEventStampsSingleTenant(t *testing.T) {
+// TestProcessArgoCDEventUpdatesOwningTenant pins the positive path: the event's
+// owner selects the application, and a same-name application of another tenant
+// keeps its status.
+func TestProcessArgoCDEventUpdatesOwningTenant(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
 		t.Fatal(err)
 	}
-	app := ArgoCDApplication{Name: "app", TenantID: 11, ServerID: 1, SourceRepoURL: "https://git.test/app",
-		Status: AppStatusUnknown, SyncStatus: AppStatusUnknown, HealthStatus: HealthUnknown}
-	if err := db.Create(&app).Error; err != nil {
-		t.Fatal(err)
+	var apps []ArgoCDApplication
+	for _, tenantID := range []uint64{11, 22} {
+		app := ArgoCDApplication{Name: "app", TenantID: tenantID, ServerID: 1, SourceRepoURL: "https://git.test/app",
+			Status: AppStatusUnknown, SyncStatus: AppStatusUnknown, HealthStatus: HealthUnknown}
+		if err := db.Create(&app).Error; err != nil {
+			t.Fatal(err)
+		}
+		apps = append(apps, app)
 	}
-	event := WebhookEvent{Source: sourceArgoCD, EventType: "app-sync", Repository: "app",
+	event := WebhookEvent{TenantID: 11, Source: sourceArgoCD, EventType: "app-sync", Repository: "app",
 		Payload: `{"status":{"sync":{"status":"Synced"},"health":{"status":"Healthy"}}}`}
 	if err := db.Create(&event).Error; err != nil {
 		t.Fatal(err)
 	}
 
 	(&WebhookHandler{db: db}).processArgoCDEvent(&event)
-	var stored ArgoCDApplication
-	if err := db.First(&stored, app.ID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if stored.SyncStatus != "Synced" || stored.HealthStatus != "Healthy" {
-		t.Fatalf("status not applied: %+v", stored)
+	for _, want := range []struct {
+		index    int
+		sync     string
+		health   string
+		tenantID uint64
+	}{
+		{index: 0, sync: "Synced", health: HealthHealthy, tenantID: 11},
+		{index: 1, sync: AppStatusUnknown, health: HealthUnknown, tenantID: 22},
+	} {
+		var stored ArgoCDApplication
+		if err := db.First(&stored, apps[want.index].ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if stored.SyncStatus != want.sync || stored.HealthStatus != want.health {
+			t.Fatalf("tenant %d application = %q/%q, want %q/%q",
+				want.tenantID, stored.SyncStatus, stored.HealthStatus, want.sync, want.health)
+		}
 	}
 	var storedEvent WebhookEvent
 	if err := db.First(&storedEvent, event.ID).Error; err != nil {

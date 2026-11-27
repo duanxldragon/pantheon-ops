@@ -102,6 +102,7 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-20-ops-deploy-template-and-task-experience/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/",
     "evidence": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/commands.json",
     "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/summary.md",

@@ -99,6 +99,7 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-filedist-durable-lifecycle.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-filedist-durable-lifecycle.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/",
     "reviewFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/review.md",
     "summaryFile": ".harness/evidence/2026-11-20-ops-filedist-durable-lifecycle/summary.md",

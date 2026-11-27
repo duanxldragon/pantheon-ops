@@ -73,6 +73,7 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-20-ops-service-deploy-business-closure/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-service-deploy-business-closure.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-service-deploy-business-closure.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-service-deploy-business-closure/",
     "evidence": ".harness/evidence/2026-11-20-ops-service-deploy-business-closure/commands.json",
     "reviewFile": "none",

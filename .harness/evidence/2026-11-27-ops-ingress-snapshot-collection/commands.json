@@ -126,7 +126,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "1440x900",
-      "checkedStates": ["empty"],
+      "checkedStates": [
+        "empty"
+      ],
       "screenshot": "screenshots/ingress-light-desktop-empty.png",
       "consoleErrors": [],
       "assertions": [
@@ -138,7 +140,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "1440x900",
-      "checkedStates": ["rows"],
+      "checkedStates": [
+        "rows"
+      ],
       "screenshot": "screenshots/ingress-light-desktop-rows.png",
       "consoleErrors": [],
       "assertions": [
@@ -150,7 +154,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "1440x900",
-      "checkedStates": ["empty"],
+      "checkedStates": [
+        "empty"
+      ],
       "screenshot": "screenshots/ingress-dark-desktop-empty.png",
       "consoleErrors": [],
       "assertions": [
@@ -161,7 +167,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "1440x900",
-      "checkedStates": ["rows"],
+      "checkedStates": [
+        "rows"
+      ],
       "screenshot": "screenshots/ingress-dark-desktop-rows.png",
       "consoleErrors": [],
       "assertions": [
@@ -173,7 +181,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "390x844",
-      "checkedStates": ["rows"],
+      "checkedStates": [
+        "rows"
+      ],
       "screenshot": "screenshots/ingress-light-mobile-rows.png",
       "consoleErrors": [],
       "assertions": [
@@ -184,7 +194,9 @@
     {
       "url": "/business/k8s/ingress",
       "viewport": "390x844",
-      "checkedStates": ["rows"],
+      "checkedStates": [
+        "rows"
+      ],
       "screenshot": "screenshots/ingress-dark-mobile-rows.png",
       "consoleErrors": [],
       "assertions": [
@@ -200,12 +212,15 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-27-ops-ingress-snapshot-collection/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-27-ops-ingress-snapshot-collection.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-27-ops-ingress-snapshot-collection.task.md",
     "evidence": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/commands.json",
     "evidenceDir": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/",
     "summaryFile": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/summary.md",
     "reviewFile": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/review.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
   },
   "diagnostics": {
     "provider": "115.190.251.143:6443 (k3s v1.36.3+k3s1)",
