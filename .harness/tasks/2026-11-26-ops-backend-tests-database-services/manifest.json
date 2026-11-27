@@ -4,7 +4,7 @@
   "title": "Give the Backend Tests gate a real MySQL and Redis",
   "goal": "Make the required Backend Tests job run the testmysql and testredis tests instead of silently skipping them, and fail if the DSN or Redis address goes missing.",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "type": "ci-workflow",
   "dependencies": [],
@@ -75,7 +75,7 @@
     ]
   },
   "runtimeSensitive": true,
-  "runtimeGap": "Local Windows race is blocked by ThreadSanitizer allocation (error code 87), identical on the unmodified baseline; business smoke needs the full stack and is left to hosted CI. Independent CODE/ARCH review not performed.",
+  "runtimeGap": "none for this CI scope: exact PR #227 hosted Linux race succeeded with required MySQL and Redis. Current unrelated worktree changes still require their own full race/runtime acceptance. Sensor hardening is locally tested but not yet hosted.",
   "acceptanceCriteria": [
     "Backend Tests on this PR runs the MySQL-backed tests and passes",
     "Removing the DSN or the REQUIRED flag fails the workflow test",
@@ -97,14 +97,13 @@
     "planRefs": []
   },
   "closeout": {
-    "recordedAt": "2026-11-25",
-    "pr": "https://github.com/duanxldragon/pantheon-ops/pull/223",
-    "mergeCommit": "ae444a71",
-    "scope": "Official pantheon-base-v0.19.0 consumption; hosted required checks passed, only the non-required Automate Solo PR stayed red (missing RELEASE_GATE_TOKEN).",
+    "recordedAt": "2026-11-27",
+    "pr": "https://github.com/duanxldragon/pantheon-ops/pull/227",
+    "mergeCommit": "08bdcf6fca828553a4c33085874ef03729f88c59",
+    "scope": "Backend Tests uses UTC MySQL and separate generic/observability Redis; exact PR head passed hosted race (76 packages, run 45661674309). Active-env sensor correction has 19 passing local tests and independent scoped re-review approval.",
     "residuals": [
-      "Local Windows race blocked by ThreadSanitizer error 87 (also red on main); Linux CI is the gate",
-      "Business smoke left to hosted CI",
-      "Independent CODE/ARCH review not performed"
+      "Local sensor hardening has not been committed or rerun on hosted CI; no workflow source changed in this follow-up",
+      "Historical hosted result is not full validation of unrelated current business worktree changes"
     ]
   }
 }

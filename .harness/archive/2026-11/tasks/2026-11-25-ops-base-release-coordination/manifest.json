@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-25-ops-base-release-coordination",
+  "title": "Base 未发布工作的推送、发版与 Ops 消费协调",
+  "goal": "把 pantheon-base 本地独立存在的 7 个未发布提交（job 授权端口、业务运行时设置、depguard 修复、release 命名、archive 格式化保护、证据脚本修复、方法消费）与 main 上已合并的 #525/#526 合并成一次正式 foundation release，由 Ops 按锁定快照消费并重建，使 T18、T10 与 O-02 的前置依赖闭合。",
+  "primaryLayer": "business/*",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-20-ops-review-remediation",
+  "taskDoc": "docs/harness/tasks/2026-11-25-ops-base-release-coordination.task.md",
+  "handoffDoc": ".harness/tasks/2026-11-25-ops-base-release-coordination/HANDOFF.md",
+  "statusDoc": ".harness/tasks/2026-11-25-ops-base-release-coordination/STATUS.md",
+  "owner": "跨仓库发布协调负责人",
+  "activation": "core",
+  "dependencies": [],
+  "dependsOn": [],
+  "conditionalDependencies": [],
+  "coordinatesWith": [
+    "2026-11-20-ops-filedist-durable-lifecycle",
+    "2026-11-25-ops-tenant-detail-route-binding"
+  ],
+  "scope": {
+    "in": [
+      "核实 Base 本地分支 chore/prepare-v0.18.9 上 7 个提交的去向：上游已删除，无远程分支包含，须先决定推送或开 PR（维护者动作）",
+      "与维护者确定下一次 release 的范围与版本号（含 #525、#526 及上述未发布提交），记录 T18/T10/O-02 各自依赖其中哪一项",
+      "Base 发版后在 Ops 更新 foundation-release.lock.json 并重建 overlay，核对 sharedPaths 与重建回执，不手抄 Base 文件",
+      "消费后回写依赖包状态：T18 解除阻塞、T10 可使用 JobAuthorizationReader、O-02 depguard 在 Ops 生效；每项以真实验证为准"
+    ],
+    "out": [
+      "Base 内部实现与测试（归 pantheon-base 自己的任务）",
+      "代替维护者执行推送、打 tag、发布 release 或合并 PR",
+      "solo-override 与任何门禁豁免",
+      "业务代码改动（由 T10/T18 等依赖包承接）"
+    ]
+  },
+  "dependencyLayers": [
+    "business/*",
+    "inheritance-sync"
+  ],
+  "baseline": {
+    "reportCommit": "444ce8e",
+    "planningCommit": "be762441",
+    "foundationVersion": "pantheon-base-v0.18.9",
+    "foundationCommit": "6316f9b7189c86542424145fa49344ad737e952b",
+    "recheckBeforeImplementation": true
+  },
+  "sourceReview": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
+  "sourceChecklist": "docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md",
+  "findingRefs": [
+    "ARC-001"
+  ],
+  "sourceRefs": [
+    {
+      "path": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
+      "line": 148
+    }
+  ],
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-11-25-ops-base-release-coordination.task.md",
+      ".harness/tasks/2026-11-25-ops-base-release-coordination/manifest.json",
+      ".harness/tasks/2026-11-25-ops-base-release-coordination/HANDOFF.md",
+      ".harness/tasks/2026-11-25-ops-base-release-coordination/STATUS.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "business-overlay.json",
+      "backend/modules/system/**",
+      "backend/internal/**",
+      "backend/pkg/**",
+      "frontend/src/core/**"
+    ],
+    "doNotTouch": [
+      "既有归档原始证据与其他执行者未提交改动"
+    ]
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/TASK_PACKET_OPS_TEMPLATE.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md",
+    "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
+    "docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md",
+    "business-overlay.json",
+    "foundation-release.lock.json"
+  ],
+  "harnessProfile": {
+    "template": "custom",
+    "overlay": "pantheon-ops",
+    "qualityProfile": "runtime-quality",
+    "portableFailureClass": "business-review-gap",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness"
+    ]
+  },
+  "structuralScope": {
+    "affectedSubgraph": [
+      "Base release -> Ops 锁定快照 -> 重建 overlay -> 依赖包解锁"
+    ],
+    "boundaryCrossings": [
+      "共享缺口 -> Base 正式 release -> Ops 重建"
+    ],
+    "riskNodes": [
+      "ARC-001"
+    ],
+    "graphFocus": [
+      "call-depth"
+    ]
+  },
+  "implementationNotes": [
+    "Minimal Complexity Rung: reuse",
+    "Base-first：共享问题只在 Base 修，Ops 只消费正式 release，不手抄 main 文件。",
+    "推送、打 tag、发布 release 均为外向且难回退的动作，仅在维护者明确授权后执行。"
+  ],
+  "implementationPlan": [
+    "S1 核实 Base 现状：本地分支、upstream、origin/main、tag；网络可用时重新 fetch，记录 7 个提交的哈希与去向",
+    "S2 交维护者决策：推送或开 PR、release 范围与版本号、是否先处理 Base 自己的 Sonar/门禁既有红灯；本包不代替这些外向动作",
+    "S3 Base 发版后读取 release 资产与 checksum，按 foundation release 流程更新 Ops 锁定快照并重建 overlay",
+    "S4 重建后跑边界检查与业务后端测试，核对 sharedPaths 未被手改，记录差异清单",
+    "S5 回写依赖：T18 解除阻塞可开工；T10 登记使用 JobAuthorizationReader 的接入点；O-02 在 Ops 复核 depguard 是否生效",
+    "S6 保存同候选证据（lock 前后、重建回执、测试输出）并做 findings-first review"
+  ],
+  "acceptanceCriteria": [
+    "Base 的 7 个本地提交已推送到远程或有明确处置决定，不再仅存在于单机",
+    "存在包含 #525 与 job 授权端口的正式 foundation release 及其 tag/asset，范围由维护者确认",
+    "Ops 锁定快照已升级并重建，foundation-release.lock.json 与重建产物一致，重建回执入证据",
+    "T18、T10、O-02 各自的依赖状态已回写，且未使用手抄 Base 文件或 override"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/harness/check-boundaries.mjs --strict",
+      "go test -count=1 ./modules/business/..."
+    ],
+    "runtimeEvidence": [
+      "重建回执与锁定快照前后对比"
+    ],
+    "commandWorkingDirectories": {
+      "node scripts/harness/check-boundaries.mjs --strict": ".",
+      "go test -count=1 ./modules/business/...": "backend"
+    },
+    "environmentRequirements": [
+      "在 backend/ 执行 Go 命令；race 使用 D:\\msys64\\mingw64\\bin、CGO_ENABLED=1 与隔离 MySQL DSN",
+      "只在实际完成验收时关闭任务；缺 release/环境保持 gap"
+    ]
+  },
+  "runtimeSensitive": true,
+  "humanGates": [
+    "Base 提交的推送/PR、release 范围、版本号、tag 与发布需维护者明确授权",
+    "需求/范围偏好、门禁策略与豁免、最终功能验收按维护者三触点契约处理"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-25-ops-base-release-coordination/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-25-ops-base-release-coordination.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-25-ops-base-release-coordination/",
+    "reviewFile": "none",
+    "summaryFile": ".harness/evidence/2026-11-25-ops-base-release-coordination/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-25-ops-base-release-coordination/review.md",
+  "evidenceRequired": [
+    "commands.json 含真实执行状态/cwd/源码及构建身份",
+    "summary.md 记录 release 身份、锁定前后与重建回执",
+    "review.md 为 findings-first 审查并含机器可读 linkage"
+  ],
+  "completionChecklist": [
+    "Layer and boundary declared",
+    "Contract anchors read",
+    "Verification run or exception recorded",
+    "Evidence saved or summarized",
+    "Review completed"
+  ],
+  "rollbackPlan": "Ops 侧回退到上一版锁定快照并重建；Base 侧动作按其自身 release 回滚流程，不在本包执行。",
+  "queueRef": "T23"
+}

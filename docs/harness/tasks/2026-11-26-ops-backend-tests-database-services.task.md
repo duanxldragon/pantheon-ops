@@ -123,10 +123,10 @@ platform
 
 - [x] Layer and boundary declared
 - [x] Contract anchors read
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
-- [ ] Review completed
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed
 
 ## Status
 
-in-progress：工作流已改，等待托管 Backend Tests 在带 MySQL 的环境下的真实结果。
+completed：#227 确切候选的 hosted Backend Tests 已通过（run 45661674309 / job 139372989749，76 个成功包）；工作流与本地规范化字节一致。本地传感器反例修复后 19 项测试通过，独立复审通过。此结论不覆盖当前其他业务工作树或最终发布验收。

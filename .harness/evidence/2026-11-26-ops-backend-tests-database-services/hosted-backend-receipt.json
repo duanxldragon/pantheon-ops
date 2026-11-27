@@ -1,0 +1,326 @@
+{
+  "runId": 45661674309,
+  "url": "https://github.com/duanxldragon/pantheon-ops/actions/runs/45661674309",
+  "headSha": "7e073b2e7414582badd191e08404228129ef31f9",
+  "event": "pull_request",
+  "job": {
+    "databaseId": 139372989749,
+    "name": "Backend Tests",
+    "conclusion": "success",
+    "startedAt": "2026-11-25T17:09:27Z",
+    "completedAt": "2026-11-25T17:16:51Z",
+    "url": "https://github.com/duanxldragon/pantheon-ops/actions/runs/45661674309/job/139372989749"
+  },
+  "workflowMatchesLocal": true,
+  "workflowSHA256": "0809c9f64f341b4690f60bf34e813125a60532dc3669eb6573fed818b81e61e5",
+  "testCommandObserved": true,
+  "requiredMySQLObserved": true,
+  "requiredRedisObserved": true,
+  "dataRaceObserved": false,
+  "packages": [
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/cmd/server",
+      "duration": "1.089s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/cmd/tenantmatrixdb",
+      "duration": "1.022s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/cmd/tenantsizing",
+      "duration": "1.016s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/internal/middleware",
+      "duration": "5.070s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/internal/scaffold",
+      "duration": "1.420s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/auth/login",
+      "duration": "123.258s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/auth/mfa",
+      "duration": "1.032s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/auth/security",
+      "duration": "6.661s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/auth/session",
+      "duration": "5.521s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business",
+      "duration": "1.589s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope",
+      "duration": "2.682s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd",
+      "duration": "5.664s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb",
+      "duration": "6.478s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group",
+      "duration": "1.478s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host",
+      "duration": "4.490s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/label",
+      "duration": "1.873s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy",
+      "duration": "282.731s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/filedist",
+      "duration": "4.977s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s",
+      "duration": "2.618s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/backup",
+      "duration": "1.070s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster",
+      "duration": "1.662s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/helm",
+      "duration": "1.252s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace",
+      "duration": "1.167s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg",
+      "duration": "1.083s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac",
+      "duration": "1.138s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/release",
+      "duration": "2.274s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/service",
+      "duration": "5.469s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/storage",
+      "duration": "1.194s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/workload",
+      "duration": "1.284s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/metrics",
+      "duration": "1.018s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/observability",
+      "duration": "40.177s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/opsinit",
+      "duration": "1.052s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/secrets",
+      "duration": "1.015s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/service",
+      "duration": "11.981s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/dashboard",
+      "duration": "1.015s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/transaction",
+      "duration": "1.332s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/lowcode/dynamicmodule",
+      "duration": "6.971s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/lowcode/generator",
+      "duration": "1.177s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/platform",
+      "duration": "2.536s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system",
+      "duration": "3.422s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/audit",
+      "duration": "5.656s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/config/dict",
+      "duration": "3.193s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/config/setting",
+      "duration": "4.803s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/i18n",
+      "duration": "137.926s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam",
+      "duration": "1.481s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam/menu",
+      "duration": "1.874s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam/permission",
+      "duration": "5.750s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam/role",
+      "duration": "11.850s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam/tenant",
+      "duration": "46.184s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/iam/user",
+      "duration": "39.500s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/org/dept",
+      "duration": "3.110s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/modules/system/org/post",
+      "duration": "2.630s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy",
+      "duration": "1.020s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/authsession",
+      "duration": "1.023s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/authtoken",
+      "duration": "1.170s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/capability",
+      "duration": "1.024s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/common",
+      "duration": "1.025s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/common/http",
+      "duration": "1.019s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/common/security",
+      "duration": "1.013s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/contracts",
+      "duration": "1.040s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/contracts/businessauth",
+      "duration": "1.029s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/database",
+      "duration": "76.666s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/impexp",
+      "duration": "1.830s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/logging",
+      "duration": "1.014s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/maintenance",
+      "duration": "1.022s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/metrics",
+      "duration": "1.018s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes",
+      "duration": "1.020s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/platformprefs",
+      "duration": "1.012s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/ratelimit",
+      "duration": "1.023s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind",
+      "duration": "1.232s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/security/ssrf",
+      "duration": "1.430s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/telemetry",
+      "duration": "1.024s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/tenant",
+      "duration": "1.656s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/testmysql",
+      "duration": "1.029s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/testredis",
+      "duration": "2.721s"
+    },
+    {
+      "package": "github.com/duanxldragon/pantheon-base/backend/pkg/upload",
+      "duration": "1.112s"
+    }
+  ]
+}

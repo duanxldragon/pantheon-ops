@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const workflowPath = path.resolve('.github/workflows/quality.yml');
-const workflowSource = fs.readFileSync(workflowPath, 'utf8');
+const workflowSource = fs.readFileSync(workflowPath, 'utf8').replaceAll('\r\n', '\n');
 
 // Mirrors security-audit-exit.test.mjs: extract the multiline `run: |` body of a
 // named step so we can assert real behavior by executing the actual bash.
@@ -198,13 +198,36 @@ test('backend tests always run and fail closed', () => {
   assert.match(block, /run:\s*go test -race \.\/\.\.\./, 'backend tests should run the full race suite');
 });
 
+function assertBackendTestServices(source) {
+  const block = source.replaceAll('\r\n', '\n').split(/^  backend-tests:$/m)[1].split(/^  [a-z][a-z-]*:$/m)[0];
+  const env = block.split(/^    env:[ \t]*$/m)[1]?.split(/^    steps:[ \t]*$/m)[0] || '';
+  assert.match(block, /^      mysql:\n        image: mysql:8\.0/m, 'backend tests need a MySQL service');
+  assert.match(env, /^      PANTHEON_TEST_DSN:[ \t]*[^#\s]+/m, 'backend tests need a test DSN');
+  assert.match(env, /^      PANTHEON_TEST_DSN_REQUIRED:[ \t]*"true"[ \t]*$/m, 'a missing DSN must fail, not skip');
+  assert.match(env, /^      PANTHEON_TEST_REDIS_ADDR:[ \t]*[^#\s]+/m, 'backend tests need the generic Redis address');
+  assert.match(env, /^      PANTHEON_TEST_REDIS_REQUIRED:[ \t]*"true"[ \t]*$/m, 'a missing Redis must fail, not skip');
+  const mysql = block.split(/^    services:[ \t]*$/m)[1].split(/^      redis:[ \t]*$/m)[0];
+  assert.match(mysql, /^          TZ:[ \t]*UTC[ \t]*$/m, 'MySQL clock must match the UTC lease timestamps');
+  assert.match(env, /^      PANTHEON_TEST_DSN:[ \t]*\S*[?&]loc=UTC(?:&\S*)?[ \t]*$/m, 'the test DSN must keep UTC timestamps');
+  assert.match(block, /^      redis:\n        image: redis:7-alpine/m, 'generic Redis tests need their own service');
+  assert.match(env, /^      PANTHEON_TEST_REDIS_ADDR:[ \t]*127\.0\.0\.1:6379[ \t]*$/m);
+  assert.match(env, /^      PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR:[ \t]*127\.0\.0\.1:26316[ \t]*$/m);
+}
+
 test('backend tests provide MySQL and Redis and refuse to skip database tests', () => {
-  const block = workflowSource.split(/^  backend-tests:$/m)[1].split(/^  [a-z][a-z-]*:$/m)[0];
-  assert.match(block, /^ +mysql:\n +image: mysql:8\.0/m, 'backend tests need a MySQL service');
-  assert.match(block, /PANTHEON_TEST_DSN:\s*\S+/, 'backend tests need a test DSN');
-  assert.match(block, /PANTHEON_TEST_DSN_REQUIRED:\s*"true"/, 'a missing DSN must fail, not skip');
-  assert.match(block, /PANTHEON_TEST_REDIS_ADDR:\s*\S+/, 'backend tests need the generic Redis address');
-  assert.match(block, /PANTHEON_TEST_REDIS_REQUIRED:\s*"true"/, 'a missing Redis must fail, not skip');
+  assertBackendTestServices(workflowSource);
+  assertBackendTestServices(workflowSource.replaceAll('\n', '\r\n'));
+});
+
+test('database service contract rejects missing, commented and wrong-clock configuration', () => {
+  for (const key of ['PANTHEON_TEST_DSN', 'PANTHEON_TEST_DSN_REQUIRED', 'PANTHEON_TEST_REDIS_ADDR', 'PANTHEON_TEST_REDIS_REQUIRED']) {
+    const line = new RegExp(`^      ${key}:.*$`, 'm');
+    assert.match(workflowSource, line);
+    assert.throws(() => assertBackendTestServices(workflowSource.replace(line, '')), assert.AssertionError, `missing ${key}`);
+    assert.throws(() => assertBackendTestServices(workflowSource.replace(line, (value) => `      # ${value.trim()}`)), assert.AssertionError, `commented ${key}`);
+  }
+  assert.throws(() => assertBackendTestServices(workflowSource.replace('TZ: UTC', 'TZ: Asia/Shanghai')), /MySQL clock must match/);
+  assert.throws(() => assertBackendTestServices(workflowSource.replaceAll('loc=UTC', 'loc=Local')), /test DSN must keep UTC/);
 });
 
 test('go lint scopes pull requests and merge groups to new code and enforces in real bash', () => {
