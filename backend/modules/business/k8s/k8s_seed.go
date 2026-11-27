@@ -570,6 +570,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.selectClusterHint", Value: hintSelectClusterEn},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.sync", Value: "同步"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.sync", Value: "Sync"},
+	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncAll", Value: "采集同步"},
+	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.syncAll", Value: "Collect now"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncSuccess", Value: "Ingress 同步成功"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.syncSuccess", Value: "Ingress synced successfully"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncFailed", Value: "Ingress 同步失败"},

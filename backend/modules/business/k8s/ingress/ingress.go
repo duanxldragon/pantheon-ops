@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -91,6 +92,19 @@ type IngressListQuery struct {
 	Host      string `form:"host"`
 }
 
+// IngressSyncRequest asks for a batch snapshot refresh of one cluster. An empty
+// namespace collects every namespace the caller can read.
+type IngressSyncRequest struct {
+	ClusterID uint64 `json:"clusterId"`
+	Namespace string `json:"namespace"`
+}
+
+// IngressSyncResult reports the collected snapshot count and scope.
+type IngressSyncResult struct {
+	Synced     int      `json:"synced"`
+	Namespaces []string `json:"namespaces"`
+}
+
 // IngressListResponse contains ingress snapshots.
 //
 //nolint:revive // the exported type name keeps the Ingress domain prefix for API clarity.
@@ -170,6 +184,143 @@ func (s *IngressService) List(query IngressListQuery, dataScope *common.DataScop
 	return &IngressListResponse{Items: items, Total: total}, nil
 }
 
+// SyncIngresses collects Ingress resources from the live cluster and replaces
+// the snapshot rows inside the caller's readable namespace scope.
+//
+// The refresh is scoped on purpose: a batch sync must never delete rows that
+// belong to namespaces the caller cannot read, so both the delete and the
+// insert are pinned to the same namespace set.
+func (s *IngressService) SyncIngresses(clusterID uint64, namespace string, dataScope *common.DataScopeReq) (*IngressSyncResult, error) {
+	if s.db == nil {
+		return nil, errors.New("database.not_initialized")
+	}
+	if clusterID == 0 {
+		return nil, errors.New("k8s.ingress.cluster_required")
+	}
+	if s.clusterSvc == nil {
+		return nil, errors.New("k8s.cluster.provider_required")
+	}
+	if s.namespaceSvc == nil {
+		return nil, errors.New("k8s.namespace.binding_required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	defer cancel()
+
+	scope, err := s.syncNamespaces(ctx, clusterID, namespace, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	result := &IngressSyncResult{Synced: 0, Namespaces: sortedNamespaceNames(scope)}
+	if len(scope) == 0 {
+		return result, nil
+	}
+
+	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	list, err := clientset.NetworkingV1().Ingresses("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, errors.New("k8s.ingress.sync_failed")
+	}
+	businessScopeID, deptID := s.clusterOwnership(clusterID)
+	rows := make([]Ingress, 0, len(list.Items))
+	for i := range list.Items {
+		item := &list.Items[i]
+		if _, ok := scope[item.Namespace]; !ok {
+			continue
+		}
+		rows = append(rows, fromK8s(item, clusterID, businessScopeID, deptID))
+	}
+	result.Synced, err = s.replaceScopedRows(clusterID, scope, rows)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// syncNamespaces resolves the namespace set for a refresh: an explicit
+// namespace must pass the read binding, otherwise every readable namespace is
+// collected.
+func (s *IngressService) syncNamespaces(ctx context.Context, clusterID uint64, namespace string, dataScope *common.DataScopeReq) (map[string]struct{}, error) {
+	namespace = strings.TrimSpace(namespace)
+	if namespace != "" {
+		if err := s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, namespace, dataScope); err != nil {
+			return nil, err
+		}
+		return map[string]struct{}{namespace: {}}, nil
+	}
+	return s.namespaceSvc.ReadableNamespaces(ctx, clusterID, dataScope)
+}
+
+// clusterOwnership returns the ownership columns stamped on snapshot rows.
+func (s *IngressService) clusterOwnership(clusterID uint64) (uint64, uint64) {
+	if s.db == nil {
+		return 0, 0
+	}
+	var row struct {
+		BusinessScopeID uint64
+		DeptID          uint64
+	}
+	if err := s.db.Table("biz_k8s_cluster").Select("business_scope_id, dept_id").Where("id = ?", clusterID).Scan(&row).Error; err != nil {
+		return 0, 0
+	}
+	return row.BusinessScopeID, row.DeptID
+}
+
+// replaceScopedRows swaps the snapshot rows of the given namespaces inside one
+// transaction, keeping the original created_at/created_by for rows that still
+// exist so a refresh does not reset audit metadata.
+func (s *IngressService) replaceScopedRows(clusterID uint64, scope map[string]struct{}, rows []Ingress) (int, error) {
+	names := sortedNamespaceNames(scope)
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		var existing []Ingress
+		if err := tx.Select("namespace", "name", "created_at", "created_by").
+			Where("cluster_id = ? AND namespace IN ?", clusterID, names).
+			Find(&existing).Error; err != nil {
+			return err
+		}
+		type audit struct {
+			createdAt time.Time
+			createdBy string
+		}
+		audits := make(map[string]audit, len(existing))
+		for i := range existing {
+			audits[existing[i].Namespace+"/"+existing[i].Name] = audit{
+				createdAt: existing[i].CreatedAt,
+				createdBy: existing[i].CreatedBy,
+			}
+		}
+		if err := tx.Where("cluster_id = ? AND namespace IN ?", clusterID, names).Delete(&Ingress{}).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		for i := range rows {
+			if prev, ok := audits[rows[i].Namespace+"/"+rows[i].Name]; ok {
+				rows[i].CreatedAt = prev.createdAt
+				rows[i].CreatedBy = prev.createdBy
+			}
+		}
+		return tx.Create(rows).Error
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(rows), nil
+}
+
+// sortedNamespaceNames returns a stable, sorted namespace list.
+func sortedNamespaceNames(scope map[string]struct{}) []string {
+	names := make([]string, 0, len(scope))
+	for name := range scope {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 // Sync refreshes one ingress snapshot from the live cluster.
 func (s *IngressService) Sync(id uint64, dataScope *common.DataScopeReq) (*Ingress, error) {
 	if s.db == nil {
@@ -245,8 +396,50 @@ func NewIngressHandler(svc *IngressService, rbacSvc *rbac.K8sRBACService) *Ingre
 // RegisterRoutes registers ingress endpoints.
 func (h *IngressHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/ingresses", h.List)
+	r.POST("/ingresses/sync", h.SyncCluster)
 	r.POST("/ingresses/:id/sync", h.Sync)
 	r.DELETE("/ingresses/:id", h.Delete)
+}
+
+// ingressErrorCode classifies service failures so the envelope carries the
+// failure class instead of a blanket 500: an unbound or foreign namespace is a
+// 403 the caller cannot retry away, not an internal fault. Namespace ownership
+// keys predate common's typed sentinels, so only their exact contracts are
+// mapped and every other failure keeps CodeError — the same contract
+// PlatformHandler.failServiceError applies for the service package.
+func ingressErrorCode(err error) int {
+	code := common.CodeForError(err)
+	if code != common.CodeError || err == nil {
+		return code
+	}
+	switch err.Error() {
+	case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
+		return common.CodeForbidden
+	}
+	return common.CodeError
+}
+
+// SyncCluster handles batch ingress snapshot collection for one cluster.
+func (h *IngressHandler) SyncCluster(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.ingress.audit.sync", common.BusinessUpdate)
+
+	var req IngressSyncRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.ClusterID == 0 {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	namespace := strings.TrimSpace(req.Namespace)
+	if h.rbacSvc != nil && namespace != "" &&
+		!h.rbacSvc.CheckHandlerPermission(c, req.ClusterID, namespace, rbac.ResourceTypeIngress, rbac.ActionUpdate) {
+		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		return
+	}
+	result, err := h.svc.SyncIngresses(req.ClusterID, req.Namespace, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.sync_failed")
+		return
+	}
+	common.Success(c, result)
 }
 
 // List handles ingress listing.
@@ -258,7 +451,7 @@ func (h *IngressHandler) List(c *gin.Context) {
 	}
 	resp, err := h.svc.List(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.ingress.list_failed")
+		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.list_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -279,7 +472,7 @@ func (h *IngressHandler) Sync(c *gin.Context) {
 	}
 	record, err := h.svc.Sync(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.ingress.sync_failed")
+		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.sync_failed")
 		return
 	}
 	common.Success(c, gin.H{"synced": true, "item": record})
@@ -299,7 +492,7 @@ func (h *IngressHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.Delete(id, common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.ingress.delete_failed")
+		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.delete_failed")
 		return
 	}
 	common.Success(c, nil)

@@ -1052,6 +1052,7 @@
   "business.k8s.ingress.field.namespacePlaceholder": "Enter namespace",
   "business.k8s.ingress.selectClusterHint": "Select a cluster first",
   "business.k8s.ingress.sync": "Sync",
+  "business.k8s.ingress.syncAll": "Collect now",
   "business.k8s.ingress.syncSuccess": "Ingress synced successfully",
   "business.k8s.ingress.syncFailed": "Ingress sync failed",
   "business.k8s.ingress.deleteConfirm": "Delete Ingress {{name}}?",

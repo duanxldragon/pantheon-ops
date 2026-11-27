@@ -1,0 +1,24 @@
+{
+  "runId": "accept-ing-2303",
+  "namespace": "accept-ing-2303",
+  "ids": {
+    "scope": 3,
+    "cluster": 3,
+    "namespaceCreated": true
+  },
+  "cleanup": [
+    {
+      "namespace": "accept-ing-2303",
+      "deletedAndIndependentlyVerified": true
+    },
+    {
+      "clusterId": 3,
+      "deleted": true
+    },
+    {
+      "scopeId": 3,
+      "deleted": true
+    }
+  ],
+  "plaintextCredentialsRecorded": false
+}

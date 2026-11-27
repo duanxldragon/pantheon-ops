@@ -1377,6 +1377,7 @@ const generatedzhCNFallback = {
   "business.k8s.ingress.field.namespacePlaceholder": "输入命名空间",
   "business.k8s.ingress.selectClusterHint": "请先选择集群",
   "business.k8s.ingress.sync": "同步",
+  "business.k8s.ingress.syncAll": "采集同步",
   "business.k8s.ingress.syncSuccess": "Ingress 同步成功",
   "business.k8s.ingress.syncFailed": "Ingress 同步失败",
   "business.k8s.ingress.deleteConfirm": "确认删除 Ingress {{name}}？",

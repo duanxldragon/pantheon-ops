@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-ingress-snapshot-collection",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-27T23:50:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/k8s ingress snapshot collection)",
+    "reviewer": "implementer findings review; independent review pending"
+  },
+  "candidate": {
+    "head": "820f01b1c7dc60b9ff451ef522c2e535e9ca31e8",
+    "worktree": "dirty (uncommitted product fix + gap closeout)",
+    "backendBinary": ".local/acceptance-20261121/gap-fix-backend.exe",
+    "backendSha256": "793b2f95aac08b23942f0d5d3d9eadc230cb20a4e2ffe3dca6eea92fc3fb640d",
+    "sourceSha256": {
+      "backend/modules/business/k8s/ingress/ingress.go": "7eb8abde4b26dc2d",
+      "backend/modules/business/k8s/ingress/ingress_sync_test.go": "4fe8f2cc4917b2b5",
+      "backend/modules/business/k8s/ingress/ingress_error_test.go": "710e8f7ecd788572",
+      "backend/modules/business/k8s/permission_routes.go": "f5cba849825f99b0",
+      "backend/modules/business/k8s/k8s_seed.go": "6e6d72e6465bab41",
+      "frontend/src/modules/business/k8s/api.ts": "ffd9243fa2c73f51",
+      "frontend/src/modules/business/k8s/ingress/IngressList.tsx": "e4b4fc61c0f0b0fd",
+      "frontend/src/i18n/resources/business/zh-CN.ts": "2c61a2691276d4bd",
+      "frontend/src/i18n/resources/business/en-US.ts": "cc2b4376301c9202",
+      "frontend/src/modules/business/v12locales/zh-CN.json": "3fc8cbafdb5e3223",
+      "frontend/src/modules/business/v12locales/en-US.json": "fbaa3655de4471f0",
+      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts": "424ba42c529a9b71"
+    }
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "go1.26.11 windows/amd64"
+    },
+    {
+      "command": "go vet ./modules/business/k8s/ingress/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/k8s/ingress/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "5/5 PASS: unrelated namespaces survive, audit fields preserved, refresh idempotent, ownership rejections classify to 403, wrapped sentinel keeps its own class"
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "tsc -b clean"
+    },
+    {
+      "command": "npx eslint tests/smoke/business/k8s/k8s-pages.spec.ts src/i18n/resources/business/zh-CN.ts src/i18n/resources/business/en-US.ts src/modules/business/k8s/ingress/IngressList.tsx",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "changed files clean"
+    },
+    {
+      "command": "npx vite build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "built in 2.40s; `npm run build` could not run its prebuild step in this environment because patch-arco-react19 clears node_modules/.vite and the host safe-delete guard blocks bulk removal (SAFE_DELETE_BULK_CONFIRM_REQUIRED). tsc -b and vite build were executed directly instead, so the compile+bundle steps are real."
+    },
+    {
+      "command": "npm run check:i18n-hardcode",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "329 files scanned, no display-layer hardcoded strings"
+    },
+    {
+      "command": "npm run audit:i18n-locales",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "exits 0; reports long-standing missing business.bizscope.* keys unrelated to this change, and does not flag business.k8s.ingress.syncAll"
+    },
+    {
+      "command": "PANTHEON_ACCEPTANCE_BINARY=gap-fix-backend.exe t19-start-runtime.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "isolated DB ops_t19_20261127, dedicated Redis 26321, backend 8081, binary sha256 793b2f95"
+    },
+    {
+      "command": "python gap-closeout-probe.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "9/9 PASS; closes the two route-contract gaps (403 classification + non-admin matrix) and removes every task-owned row it created"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/k8s/k8s-pages.spec.ts --config playwright.config.ts -g \"ingress snapshot\"",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "2/2 PASS (light + dark), screenshots at 1440x900 and 390x844 in states empty/rows; captures the collect entry, host tags, status tags and no i18n key leakage"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/k8s/k8s-pages.spec.ts --config playwright.config.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "17/17 PASS, 1.3m: the two new ingress cases plus all pre-existing cluster/release/service cases in the same file"
+    },
+    {
+      "command": "/d/Python/Python312/python.exe ingress-sync-live.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "12 PASS / 0 FAIL / 0 BLOCKED on 115.190.251.143:6443, run accept-ing-2303"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "1440x900",
+      "checkedStates": ["empty"],
+      "screenshot": "screenshots/ingress-light-desktop-empty.png",
+      "consoleErrors": [],
+      "assertions": [
+        "collect entry `采集同步` visible and disabled before a cluster is selected",
+        "table card renders the `请先选择集群` hint",
+        "no visible business.k8s.* / operations.k8s.* i18n keys"
+      ]
+    },
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "1440x900",
+      "checkedStates": ["rows"],
+      "screenshot": "screenshots/ingress-light-desktop-rows.png",
+      "consoleErrors": [],
+      "assertions": [
+        "after selecting the cluster the collect entry becomes enabled",
+        "table renders name, namespace, ingress class, host tags and status tags",
+        "summary metrics follow the rendered rows"
+      ]
+    },
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "1440x900",
+      "checkedStates": ["empty"],
+      "screenshot": "screenshots/ingress-dark-desktop-empty.png",
+      "consoleErrors": [],
+      "assertions": [
+        "dark theme: surfaces are dark and text stays legible on the empty state",
+        "collect entry visible and disabled"
+      ]
+    },
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "1440x900",
+      "checkedStates": ["rows"],
+      "screenshot": "screenshots/ingress-dark-desktop-rows.png",
+      "consoleErrors": [],
+      "assertions": [
+        "dark theme: table card background is not white, so tokens and Arco dark theme flip together",
+        "host tags and status tags remain distinguishable from the surface",
+        "collect entry visible and enabled"
+      ]
+    },
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "390x844",
+      "checkedStates": ["rows"],
+      "screenshot": "screenshots/ingress-light-mobile-rows.png",
+      "consoleErrors": [],
+      "assertions": [
+        "documentElement.scrollWidth - innerWidth <= 1, no page-level horizontal overflow",
+        "collect entry stays visible; the table scrolls inside its own card"
+      ]
+    },
+    {
+      "url": "/business/k8s/ingress",
+      "viewport": "390x844",
+      "checkedStates": ["rows"],
+      "screenshot": "screenshots/ingress-dark-mobile-rows.png",
+      "consoleErrors": [],
+      "assertions": [
+        "dark theme keeps the phone layout free of page-level overflow",
+        "collect entry stays visible"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "GAP-PERM-UPDATE-IMPLIES-LIST: a role holding only business:k8s:ingress:update can sync but gets 403 on GET /ingresses (verified in gap-closeout-probe.json). This is pre-existing permission-model shape, not introduced here; whether the update grant should imply read is a maintainer decision.",
+    "k8s.ingress.not_found (unknown snapshot id on POST /ingresses/:id/sync) still answers the internal code instead of 404. Left untouched on purpose: it was outside the declared gap and changing it needs its own acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-ingress-snapshot-collection/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-ingress-snapshot-collection.task.md",
+    "evidence": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/commands.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-ingress-snapshot-collection/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+  },
+  "diagnostics": {
+    "provider": "115.190.251.143:6443 (k3s v1.36.3+k3s1)",
+    "localKubeContextUsed": false,
+    "hostResidualAfterRun": "none (NO_RESIDUAL_NS, NO_RESIDUAL_INGRESS)",
+    "observed": {
+      "syncResult": "synced=1, namespaces=[accept-ing-2303]",
+      "snapshot": "total=1, ingressClass=traefik, hosts=[accept-ing.accept-ing-2303.local]",
+      "afterProviderChange": "total=1, ingressClass='' (refresh followed change, no duplicate)",
+      "unboundNamespace": "code=403, message=k8s.namespace.binding_required (was 500 before the classifier)"
+    },
+    "gapCloseout": {
+      "lane": "gap-closeout-route-contract",
+      "result": "9/9 PASS",
+      "detail": "gap-closeout-probe.json",
+      "note": "Route and error-mapping contracts only; a task-owned cluster row was inserted so the ownership checks had something to read, and the provider was never contacted. Remote k8s behaviour stays covered by accept-ing-2303."
+    }
+  }
+}

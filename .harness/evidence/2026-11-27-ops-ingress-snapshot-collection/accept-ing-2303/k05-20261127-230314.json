@@ -1,0 +1,53 @@
+{
+  "id": "k05",
+  "intent": "owned namespace on remote cluster",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "name": "accept-ing-2303",
+    "status": "Active",
+    "labels": {
+      "kubernetes.io/metadata.name": "accept-ing-2303",
+      "pantheon-acceptance": "accept-ing-2303"
+    },
+    "creationTimestamp": "2026-11-27T23:03:26+08:00"
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters/3/namespaces",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 3188,
+      "data": {
+        "items": [],
+        "total": 0
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/3/namespaces",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 406,
+      "data": {
+        "name": "accept-ing-2303",
+        "status": "Active",
+        "labels": {
+          "kubernetes.io/metadata.name": "accept-ing-2303",
+          "pantheon-acceptance": "accept-ing-2303"
+        },
+        "creationTimestamp": "2026-11-27T23:03:26+08:00"
+      }
+    }
+  ],
+  "durationMs": 5266,
+  "evidence": ".harness\\evidence\\2026-11-27-ops-ingress-snapshot-collection\\accept-ing-2303\\k05-20261127-230314.json"
+}

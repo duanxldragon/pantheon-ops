@@ -138,6 +138,7 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:ingress:list", Routes: ingressRead},
 		{Permission: "business:k8s:ingress:view", Routes: ingressRead},
 		{Permission: "business:k8s:ingress:update", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/sync"},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/:id/sync"},
 		}},
 		{Permission: "business:k8s:ingress:delete", Routes: []permissionroutes.Route{
