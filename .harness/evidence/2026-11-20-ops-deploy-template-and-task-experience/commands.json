@@ -49,6 +49,13 @@
       "notes": "prebuild smoke coverage/i18n/UI contracts passed; vite build completed in 1.14s"
     },
     {
+      "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://localhost:5175 node node_modules/@playwright/test/cli.js test tests/smoke/business/deploy/template-experience.spec.ts --config=playwright.config.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "2 passed (14.1s): keyboard step reorder persisted and re-read through the API; business-scope load failure shows the alert and retry clears it. Screenshots under screenshots/."
+    },
+    {
       "command": "go build ./...",
       "cwd": "backend",
       "status": "passed",
@@ -87,7 +94,7 @@
     }
   ],
   "knownGaps": [
-    "No browser smoke, screenshots or 1440px/390px/dark/keyboard rendered evidence for this task.",
+    "Rollback parent/child links are code- and backend-test-verified but not clicked through in a browser; dark theme not captured.",
     "No dedicated long-running-operation/repeated-click runtime evidence in this round.",
     "Local Go race is blocked by the host compiler toolchain; no race claim is made for frontend changes.",
     "Independent review not performed; review.md is implementer self-review."

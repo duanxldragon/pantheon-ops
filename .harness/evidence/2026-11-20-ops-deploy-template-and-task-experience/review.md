@@ -36,10 +36,10 @@ Findings-first self-review, candidate `ce8e114f` + worktree. This is not an inde
     },
     {
       "id": "T13-R4",
-      "severity": "high",
-      "status": "open",
-      "summary": "No rendered browser evidence for reorder, rollback links, scope retry, dark theme or 390px layout.",
-      "rationale": "Acceptance criterion 3 is unmet; this task cannot be closed on build/lint alone."
+      "severity": "medium",
+      "status": "partially-fixed",
+      "summary": "Reorder and scope retry now have browser evidence at 1440px and 390px; rollback links, dark theme and long-running interactions remain unverified.",
+      "rationale": "screenshots/template-step-reorder-*.png and template-experience.spec.ts (2 passed); acceptance criterion 3 remains partially open."
     },
     {
       "id": "T13-R5",

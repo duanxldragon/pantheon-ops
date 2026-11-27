@@ -1,6 +1,6 @@
 # T13 摘要 — 模板编辑与回滚追溯体验
 
-- 状态：in-progress（代码级增量完成；浏览器/渲染与长耗时运行态证据未执行）
+- 状态：in-progress（代码级增量与浏览器证据已完成；回滚链接点开、暗色及长耗时运行态仍开放）
 - 候选：`ce8e114f011b2492c755c6bb0b3993827b7fb4d6` + 本包工作树
 - 基线：`pantheon-base-v0.19.0`（`cc2fe737`）
 - 来源发现：DEP-005、DEP-006、DEP-007、R-15、前端长耗时操作
@@ -39,8 +39,15 @@
 | `go test -count=1 ./modules/business/service/...`     | ok 29.264s             |
 | `go test -run 'TestServiceLink                        | TestServiceTransaction | TestServiceRetire | …' ./modules/business/deploy/` | ok 301.568s |
 
+## 浏览器证据（2026-11-27）
+
+`tests/smoke/business/deploy/template-experience.spec.ts` 在真实后端 + 5175 前端上通过：
+
+- 编辑两步骤模板，用键盘 Enter 触发“下移步骤”，输入框顺序由 `第一步/第二步` 变为 `第二步/第一步`，保存后重新查询 API 的 `sort` 顺序一致；截图 `screenshots/template-step-reorder-1440.png`、`template-step-reorder-390.png`。
+- 拦截业务域选项请求持续失败，任务页显示“业务域加载失败”Alert；点击“重试”后 Alert 消失（StrictMode 双挂载下仍正确）。
+
 ## 未关闭项
 
-1. 未执行浏览器 smoke 与 1440px/390px、暗色、键盘走查的 rendered evidence；现有证据只覆盖编译、打包、静态 lint 与后端回归。按仓库规则，UI 验收不能以构建通过替代。
-2. 长耗时/重复提交的运行时验证未在本轮单跑；依赖既有 `SubmitBar` 提交态与 T20 创建意图退避，仍缺本包独立证据。
+1. 回滚父子链接只有代码 + 后端授权/回滚测试证据，未在浏览器中点开验证；暗色主题与长耗时/重复提交运行态未单跑。
+2. 结构化参数与高级 JSON 的往返保留未知字段沿用既有实现，本轮未新增专门反例。
 3. 未取得独立审查；review.md 为同候选实现者自审，独立审查仍是开放人工门禁。
