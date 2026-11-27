@@ -19,7 +19,7 @@ CMDB 主机与服务实例、业务域关联视图
 
 ## Primary Layer
 
-business
+business/*
 
 ## Dependency Layers
 

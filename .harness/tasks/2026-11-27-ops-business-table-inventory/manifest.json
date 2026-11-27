@@ -5,7 +5,7 @@
   "goal": "在已授权的本地/验收库只读清点 information_schema，并与源码、GORM、迁移和 capability 开关对照。",
   "primaryLayer": "business/*",
   "deliveryTier": "L2",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "parentTask": "2026-11-27-ops-business-audit-replan",
   "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
@@ -50,5 +50,34 @@
     ],
     "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
     "reviewPath": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-inventory/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-table-inventory.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
+    "evidence": ".harness/evidence/2026-11-27-ops-business-table-inventory/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "INVENTORY.md: 13 张非 biz_ 前缀业务表的归属、目标名与不改依据，逐项带库内实测行数/列数/索引数。",
+      "三源对账：源码 56 张声明表 vs 库 53 张实表，差集逐项归因（000044 未应用 2 张、biz_velero_drill 无创建者 1 张）。",
+      "冲突与依赖检查：目标名零冲突；库内零视图、零外键、前端零引用；索引名内嵌旧前缀需同改。",
+      "成本清单：按内嵌迁移耦合度分 A/B/C 三档，A 档生产 Go 4 文件 22 行、B 档 6 文件 26 行 + 412 行 SQL/文档。",
+      "停写与开关条件：无运行时功能开关；observability-query-workspace 是维护任务需先静默；改名不同步时失败关闭。"
+    ],
+    "runtimeBasis": "本地验收库 pantheon_ops@127.0.0.1:3306，schema_migrations version=41 dirty=0；只读查询，未执行 DDL。",
+    "residuals": [
+      "生产库未访问：生产表集合与可能存在的同名旧表未验证。",
+      "biz_velero_drill 无创建者、无调用方，是否需要建表或删模型未决。",
+      "B 档 5 张表是否改名（还是保留 obs_ 前缀）由 2026-11-27-ops-business-table-prefix 评审决定。",
+      "复核为实施者自测，非独立复核。"
+    ]
   }
 }

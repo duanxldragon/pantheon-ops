@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-table-inventory",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (harness inventory pass, read-only)",
+    "reviewer": "none — the task is an inventory; the mapping it produces is reviewed by the follow-on migration packet, not here"
+  },
+  "candidate": {
+    "head": "91a525714321363f24186db4f3d2be864c5984cd",
+    "worktree": "uncommitted",
+    "sourceSha256": {
+      "backend/modules/business/observability/schema_readiness.go": "429eabd28e43f415df4b0e96b421787625be2e02af927c9d9a3d11aeda40b96e",
+      "backend/modules/business/observability/query_workspace_model.go": "88cae4297ec7991ef9c6ecffe8df5956300e1c139bf29894005271ca8694ff3b",
+      "backend/modules/business/filedist/storage_model.go": "8f70e97ba6b5dc31a20ec9cbac1438cf6805a03337dd5f073440feaac81c5b29",
+      "backend/modules/business/filedist/distribution_model.go": "57d8a129a315a855c1a2bcdb6ef1a1803f73c7daf4d214ceb1c59e9929412a13",
+      "backend/modules/business/observability/alert_rule_model.go": "411a25c6d0983f5e8d32bab6a065302db6c90b1e49a3e12ae8f784b00e4cdad5",
+      "backend/modules/business/observability/notification_model.go": "51f0750b1cbca249a0e47cc6e1104dbff0e0df35ac1e95967f09ef0adab0d541",
+      ".harness/evidence/2026-11-27-ops-business-table-inventory/inventory.txt": "d3b5f725d83246e3a350c3eccbe6d09485efe18aaee5a19581b9547d677dfe49",
+      ".harness/evidence/2026-11-27-ops-business-table-inventory/INVENTORY.md": "a09be80add56262643c5adf8bf541f8f3842aa5e2a861bf3023808e490e06521"
+    }
+  },
+  "commands": [
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT TABLE_NAME,TABLE_ROWS,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA='pantheon_ops' AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "84 tables total; 53 business tables = 40 biz_* + 13 without the prefix. Read-only."
+    },
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='pantheon_ops'\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "result": "0",
+      "notes": "No view depends on the candidate tables, so a rename cannot break a view."
+    },
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='pantheon_ops' AND REFERENCED_TABLE_NAME IS NOT NULL\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "result": "0",
+      "notes": "No foreign key anywhere in the schema; the rename has no FK chain to unwind."
+    },
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,SEQ_IN_INDEX,COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='pantheon_ops' AND (TABLE_NAME LIKE 'obs\\_%' OR TABLE_NAME LIKE 'filedist\\_%') ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Index names embed the old table prefix (idx_obs_alert_rule_*, idx_filedist_file_*, uk_obs_alert_rule_name, idx_datasource_tenant_name), so a table rename must rename indexes too."
+    },
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT COUNT(*) FROM pantheon_ops.<table>\" for each of the 13 candidates, plus COLUMNS and DISTINCT INDEX_NAME counts",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Captured verbatim in inventory.txt. All candidates are empty except filedist_storage (1) and obs_schema_capability (1, the capability marker)."
+    },
+    {
+      "command": "python (scripted extraction of every `func (X) TableName() string { return \"...\" }` in backend/modules/business/**/*.go, excluding _test.go, plus the datasourceTableName const)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "56 declared tables. Regex handles the cross-line return form; the single-line-only pass missed 20 of them on the first attempt."
+    },
+    {
+      "command": "python set-difference of declared tables against information_schema.TABLES",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Three declared-but-absent: biz_cicd_webhook_event / biz_cicd_webhook_receipt (000044 not yet applied; DB is at version 41) and biz_velero_drill (no creator and no caller anywhere)."
+    },
+    {
+      "command": "grep -rln \"CREATE TABLE[^;]*<table>\" backend/pkg/database/migrations/*.sql backend/modules/business/*/migrations/*.sql",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "The 8 alert/notification/filedist tables have no CREATE TABLE migration at all (AutoMigrate is their only creator); the 5 query-workspace tables are created by 000037."
+    },
+    {
+      "command": "grep -o \"obs_[a-z_]*\" backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.up.sql | sort | uniq -c",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "196 occurrences across 5 tables and their index names. 000037 is go:embed-ed and replayed by BootstrapQueryWorkspaceDevelopment, which is why renaming those 5 tables cannot be a standalone migration."
+    },
+    {
+      "command": "read backend/modules/business/observability/schema_readiness.go:119-152 (validateQueryTable)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "validateQueryTable compares index NAMES exactly (`shape.Indexes[name]`) and requires an exact column count, so both table and index renames must update this file or QueryWorkspaceReady fails closed."
+    },
+    {
+      "command": "mysql -h127.0.0.1 -uroot -N -B -e \"SELECT setting_key,setting_value FROM pantheon_ops.system_setting WHERE setting_key LIKE '%observ%' OR setting_key LIKE '%query%' OR setting_key LIKE '%filedist%'\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "result": "0 rows",
+      "notes": "No runtime feature switch gates these 13 tables. observability-query-workspace is an hourly maintenance task, not a switch."
+    },
+    {
+      "command": "grep -rn \"DisasterRecoveryDrill\" --include=*.go backend/ | grep -v \"drill.go:\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "result": "0 lines",
+      "notes": "The drill model is unreferenced: not in BackupService.Migrate(), not in any query or handler."
+    }
+  ],
+  "knownGaps": [
+    "Only the local acceptance database was read. The production table set, and any hand-made legacy table that exists there, remain unverified — the packet authorises local/acceptance libraries only.",
+    "biz_velero_drill could not be checked for residual data because the table does not exist locally. Whether the drill feature was ever deployed is unknown.",
+    "The mapping is a proposal. Whether the query-workspace tables are renamed at all is a decision for 2026-11-27-ops-business-table-prefix once it weighs retiring the 000037 replay path; this packet deliberately does not decide it.",
+    "No DDL, no production switch and no Base shared-table rename was performed, per scope.out. The inventory therefore has no post-change verification to report."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-inventory/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-table-inventory.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-27-ops-business-table-inventory.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
+    "evidence": ".harness/evidence/2026-11-27-ops-business-table-inventory/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "evidenceState": "outcome-supported"
+}

@@ -19,7 +19,7 @@ Ingress 快照采集入口与同步权限
 
 ## Primary Layer
 
-business
+business/*
 
 ## Dependency Layers
 
