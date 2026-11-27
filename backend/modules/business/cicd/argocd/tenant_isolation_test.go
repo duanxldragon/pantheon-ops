@@ -76,8 +76,9 @@ func TestArgoCDTenantIsolation(t *testing.T) {
 		t.Fatalf("application tenant_id = %d, want 11", storedApp.TenantID)
 	}
 
-	// Simulate the webhook path: a service without a request tenant resumes a
-	// sync by application id; the history row must still carry the app tenant.
+	// Simulate the webhook path: the receiver has no request tenant, so it
+	// passes the owner it resolved for the delivery. The service must act on
+	// that owner's application and the history row must carry the app tenant.
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -86,7 +87,11 @@ func TestArgoCDTenantIsolation(t *testing.T) {
 	webhookSync.newClient = func(string, string, string) (*ArgoCDClient, error) {
 		return &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}, nil
 	}
-	history, err := webhookSync.SyncApplication(appA.ID, "main")
+	// The same call without an owner must not reach a tenant-owned row.
+	if _, err := webhookSync.SyncApplication(appA.ID, "main"); err == nil {
+		t.Fatal("unowned webhook sync reached a tenant-owned application")
+	}
+	history, err := webhookSync.syncApplicationForOwner(appA.TenantID, appA.ID, "main")
 	if err != nil {
 		t.Fatalf("webhook sync: %v", err)
 	}

@@ -26,3 +26,5 @@ Gitea HMAC、ArgoCD Bearer fail-closed、1 MiB 请求体上限、同租户跨服
 ## Known Gaps
 
 回调未挂载；ArgoCD Bearer 不等价于载荷签名或 server 绑定。防重放、旧凭据/旧 server 失效、乱序收敛、仓库双写、真实 provider/最小角色验收仍开放。历史 Base 协调 S2 不代表当前 CSRF 工作已有批准或已实现。
+
+- 2026-11-28 合并 main 后收口：核实两个接收端点在生产未挂载并记录原因（无租户provenance + 事件表从未创建）；补持久防重放（`biz_cicd_webhook_receipt` 唯一键）与 `remote_uid`/`remote_generation` 乱序收敛；迁移 `000044` 建两张接收表并补两列；真实 MySQL 12 个子用例、整包、迁移升级与整链均通过。真实 provider 与 E02 两域最小角色按验收「未启用记录入口状态与原因」条款记录，未执行。自测，非独立复核。

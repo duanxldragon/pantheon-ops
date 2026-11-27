@@ -126,6 +126,19 @@ func (h *WebhookHandler) HandleGitWebhook(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Refuse a delivery this receiver already accepted: a retry or a replay must
+	// not write a second event row or trigger a second sync.
+	if err := h.claimDelivery(source, r, body); err != nil {
+		if errors.Is(err, errDuplicateDelivery) {
+			logging.Info("duplicate git webhook delivery ignored",
+				zap.String("source", source), zap.String("repo", event.Repository))
+		} else {
+			logging.Error("failed to record webhook delivery", zap.Error(err))
+		}
+		writeDeliveryRejection(w, err)
+		return
+	}
+
 	// Save event
 	if err := h.db.Create(event).Error; err != nil {
 		logging.Error("failed to save webhook event", zap.Error(err))
@@ -189,6 +202,19 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 				event.Repository = name
 			}
 		}
+	}
+
+	// Refuse a delivery this receiver already accepted before it writes the
+	// event row and hands it to the background processor.
+	if err := h.claimDelivery(sourceArgoCD, r, body); err != nil {
+		if errors.Is(err, errDuplicateDelivery) {
+			logging.Info("duplicate argocd webhook delivery ignored",
+				zap.String("repo", event.Repository))
+		} else {
+			logging.Error("failed to record ArgoCD webhook delivery", zap.Error(err))
+		}
+		writeDeliveryRejection(w, err)
+		return
 	}
 
 	// Save event
@@ -455,14 +481,20 @@ func (h *WebhookHandler) processArgoCDEvent(event *WebhookEvent) {
 		return
 	}
 
-	// Update application status from payload, sync status first and health status second,
-	// exactly as the previous inline extraction did.
+	// Update application status from payload, sync status first and health status
+	// second, exactly as the previous inline extraction did. The write carries the
+	// upstream identity so a delayed event cannot roll a newer observation back.
 	syncStatus, healthStatus := argoCDStatusFields(payload)
+	updates := map[string]interface{}{}
 	if syncStatus != nil {
-		owner.Scoped(h.db).Model(&app).Update("sync_status", *syncStatus)
+		updates["sync_status"] = *syncStatus
 	}
 	if healthStatus != nil {
-		owner.Scoped(h.db).Model(&app).Update("health_status", *healthStatus)
+		updates["health_status"] = *healthStatus
+	}
+	if len(updates) > 0 {
+		remoteUID, remoteGeneration := argoCDRemoteIdentity(payload)
+		applyArgoCDStatusUpdate(owner.Scoped(h.db), app, updates, remoteUID, remoteGeneration)
 	}
 
 	// Mark as processed
@@ -471,6 +503,61 @@ func (h *WebhookHandler) processArgoCDEvent(event *WebhookEvent) {
 		"processed":    true,
 		"processed_at": now,
 	})
+}
+
+// argoCDRemoteIdentity reads the identity and generation of the upstream object
+// a notification describes. Zero values mean the payload carried neither, in
+// which case the caller keeps the historical unguarded write.
+func argoCDRemoteIdentity(payload map[string]interface{}) (uid string, generation int64) {
+	application, ok := payload["application"].(map[string]interface{})
+	if !ok {
+		return "", 0
+	}
+	metadata, ok := application["metadata"].(map[string]interface{})
+	if !ok {
+		return "", 0
+	}
+	if value, ok := metadata["uid"].(string); ok {
+		uid = strings.TrimSpace(value)
+	}
+	if value, ok := metadata["generation"].(float64); ok && value > 0 {
+		generation = int64(value)
+	}
+	return uid, generation
+}
+
+// applyArgoCDStatusUpdate writes the status a notification reports.
+//
+// With a generation in the payload the write only lands while the stored row is
+// not already newer, so a delayed or replayed event cannot roll a newer
+// observation back. A different upstream identity is refused rather than
+// applied: this row describes another object, and the reconciler owns the
+// identity repair. A payload without a generation keeps the historical
+// unguarded write, because nothing in it can be compared.
+func applyArgoCDStatusUpdate(scoped *gorm.DB, app ArgoCDApplication, updates map[string]interface{}, uid string, generation int64) {
+	if generation <= 0 {
+		_ = scoped.Model(&ArgoCDApplication{}).Where(idWhereClause, app.ID).Updates(updates).Error
+		return
+	}
+	updates["remote_generation"] = generation
+	query := scoped.Model(&ArgoCDApplication{}).
+		Where("id = ? AND (remote_generation = 0 OR remote_generation <= ?)", app.ID, generation)
+	if uid != "" {
+		updates["remote_uid"] = uid
+		// A row that never recorded an identity, or recorded this one, is the
+		// same object. NULL is tolerated because the column is nullable on rows
+		// created before the identity was tracked.
+		query = query.Where("(remote_uid IS NULL OR remote_uid = '' OR remote_uid = ?)", uid)
+	}
+	result := query.Updates(updates)
+	if result.Error != nil {
+		logging.Warn("failed to apply webhook status update", zap.Error(result.Error))
+		return
+	}
+	if result.RowsAffected == 0 {
+		logging.Info("stale or foreign argocd webhook event ignored",
+			zap.String("app", app.Name), zap.Int64("generation", generation))
+	}
 }
 
 // argoCDStatusFields reads the sync and health statuses of an Argo CD notification payload.

@@ -82,6 +82,11 @@ func (s *ArgoCDService) Migrate() error {
 		&ArgoCDRepository{},
 		&ArgoCDApplication{},
 		&ArgoCDSyncHistory{},
+		// The webhook receiver is not mounted, but its two tables are part of the
+		// module contract: a receiver that cannot persist an event or record a
+		// delivery would either lose the delivery or apply it twice.
+		&WebhookEvent{},
+		&WebhookReceipt{},
 	)
 }
 
