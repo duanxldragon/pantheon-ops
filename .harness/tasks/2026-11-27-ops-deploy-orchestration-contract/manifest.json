@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-deploy-orchestration-contract",
+  "title": "T13A 部署步骤、参数与执行顺序契约",
+  "goal": "复用 deploy 模板服务与任务预览/快照，明确步骤顺序、依赖、条件及全局/步骤参数的优先级。",
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "planned",
+  "priority": "P1",
+  "parentTask": "2026-11-20-ops-deploy-template-and-task-experience",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "dependencies": [],
+  "scope": {
+    "in": [
+      "复用 deploy 模板服务与任务预览/快照，明确步骤顺序、依赖、条件及全局/步骤参数的优先级。",
+      "对照 5b41af30 的本地排序实现，补无效 JSON、旧模板、参数和依赖的兼容规则。"
+    ],
+    "out": [
+      "部署任务编排页面与视觉验收交由 T13B。",
+      "共享执行基础设施、生产发布及旧迁移改写。"
+    ]
+  },
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "backend/modules/business/deploy/deploy_template_service.go",
+    "backend/modules/business/deploy/task_preview_plan.go",
+    "backend/modules/business/deploy/deploy_service.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "acceptanceCriteria": [
+    "缺失依赖、环、非法 JSON、类型不匹配在执行前被拒绝，并标出步骤或字段。",
+    "同名参数按定义进入对应步骤；敏感值不出现在预览、业务错误及响应回读。",
+    "在正常、旧模板、执行失败和重复提交场景，保存、预览、快照与实际执行顺序均有可复验证据。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-deploy-orchestration-contract/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "缺失依赖、环、非法 JSON、类型不匹配在执行前被拒绝，并标出步骤或字段。",
+      "同名参数按定义进入对应步骤；敏感值不出现在预览、业务错误及响应回读。",
+      "在正常、旧模板、执行失败和重复提交场景，保存、预览、快照与实际执行顺序均有可复验证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/review.md"
+  }
+}

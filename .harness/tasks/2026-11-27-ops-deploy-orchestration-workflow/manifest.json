@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-deploy-orchestration-workflow",
+  "title": "T13B 安装部署编排页面与操作流程",
+  "goal": "在 T13A 契约上复用模板编辑、任务列表和预览，打通选包/模板→选目标→填参数→预览→确认。",
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "planned",
+  "priority": "P1",
+  "parentTask": "2026-11-20-ops-deploy-template-and-task-experience",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "dependencies": [
+    "2026-11-27-ops-deploy-orchestration-contract"
+  ],
+  "scope": {
+    "in": [
+      "在 T13A 契约上复用模板编辑、任务列表和预览，打通选包/模板→选目标→填参数→预览→确认。",
+      "复用本地 5b41af30、820f01b1 的键盘排序、范围加载失败重试与回滚关联实现。"
+    ],
+    "out": [
+      "步骤执行语义归 T13A，安装资产发布输入归 T22。"
+    ]
+  },
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "acceptanceCriteria": [
+    "键盘可重排并保存步骤，刷新后顺序与预览一致，字段/步骤错误可定位。",
+    "受限权限、秘密保留/替换、预览失败可重试、慢请求与重复确认、回滚父子跳转可复验。",
+    "记录 1440px/390px 和关键加载、错误、禁止、确认状态的浏览器 smoke 与渲染证据。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "键盘可重排并保存步骤，刷新后顺序与预览一致，字段/步骤错误可定位。",
+      "受限权限、秘密保留/替换、预览失败可重试、慢请求与重复确认、回滚父子跳转可复验。",
+      "记录 1440px/390px 和关键加载、错误、禁止、确认状态的浏览器 smoke 与渲染证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md"
+  }
+}

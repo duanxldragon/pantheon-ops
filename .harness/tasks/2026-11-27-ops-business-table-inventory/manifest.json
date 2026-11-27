@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-table-inventory",
+  "title": "Ops 业务表只读清点与 biz_ 名称映射",
+  "goal": "在已授权的本地/验收库只读清点 information_schema，并与源码、GORM、迁移和 capability 开关对照。",
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "planned",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "dependencies": [],
+  "scope": {
+    "in": [
+      "在已授权的本地/验收库只读清点 information_schema，并与源码、GORM、迁移和 capability 开关对照。",
+      "生成旧名→目标 biz_ 名称表，记录所有者、依赖、重名及旧数据来源，供迁移单评审。"
+    ],
+    "out": [
+      "DDL、生产库切换和 Base 共享表改名。"
+    ]
+  },
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "docs/designs/BUSINESS_MODELING_REVIEW_CHECKLIST.md:81",
+    "backend/modules/business/observability/schema_readiness.go",
+    "backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.up.sql"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "acceptanceCriteria": [
+    "九张源码已知 obs_* 表及实际库新增发现的候选逐项记录归属、目标名或明确不改的依据。",
+    "检查目标名冲突、索引/约束/视图/调用方、功能开关与停写条件；无法访问的库记录为未验证。",
+    "形成带证据的映射和变更成本清单；全程只读，由迁移包接手实现。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-business-table-inventory/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "九张源码已知 obs_* 表及实际库新增发现的候选逐项记录归属、目标名或明确不改的依据。",
+      "检查目标名冲突、索引/约束/视图/调用方、功能开关与停写条件；无法访问的库记录为未验证。",
+      "形成带证据的映射和变更成本清单；全程只读，由迁移包接手实现。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md"
+  }
+}
