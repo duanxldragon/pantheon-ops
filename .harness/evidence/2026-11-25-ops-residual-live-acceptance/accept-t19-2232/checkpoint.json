@@ -1,0 +1,48 @@
+{
+  "runId": "accept-t19-2232",
+  "namespace": "accept-t19-2232",
+  "ids": {
+    "scope": 2,
+    "cluster": 2,
+    "namespaceCreated": true,
+    "service": {
+      "name": "accept-service",
+      "namespace": "accept-t19-2232",
+      "type": "ClusterIP",
+      "clusterIP": "10.43.71.21",
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "targetPort": 8080,
+          "nodePort": 0,
+          "protocol": "TCP"
+        }
+      ],
+      "selector": {
+        "app": "accept-workload",
+        "revision": "2"
+      },
+      "loadBalancerIP": "",
+      "resourceVersion": "2672320",
+      "uid": "e2af5a3d-9e04-4d27-90aa-b5486646499b"
+    },
+    "image": "rancher/local-path-provisioner:v0.0.36",
+    "workloadCreated": true
+  },
+  "cleanup": [
+    {
+      "namespace": "accept-t19-2232",
+      "deletedAndIndependentlyVerified": true
+    },
+    {
+      "clusterId": 2,
+      "deleted": true
+    },
+    {
+      "scopeId": 2,
+      "deleted": true
+    }
+  ],
+  "plaintextCredentialsRecorded": false
+}

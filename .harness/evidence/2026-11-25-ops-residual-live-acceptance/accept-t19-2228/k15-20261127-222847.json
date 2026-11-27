@@ -1,0 +1,58 @@
+{
+  "id": "k15",
+  "intent": "owned remote resources cleanup and absence",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": [
+    {
+      "namespace": "accept-t19-2228",
+      "deletedAndIndependentlyVerified": true
+    },
+    {
+      "clusterId": 1,
+      "deleted": true
+    },
+    {
+      "scopeId": 1,
+      "deleted": true
+    }
+  ],
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "DELETE",
+      "path": "/business/k8s/clusters/1/namespaces/accept-t19-2228?resourceVersion=2672034",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 1859,
+      "data": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/business/k8s/clusters/1",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 47,
+      "data": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/business/bizscope/1",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 47,
+      "data": {
+        "deleted": true
+      }
+    }
+  ],
+  "durationMs": 55594,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k15-20261127-222847.json"
+}

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-25-ops-residual-live-acceptance",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-27T14:34:22+00:00",
+  "status": "in-progress",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/* live k8s acceptance)",
+    "reviewer": "pending independent review; this file records implementer execution only"
+  },
+  "candidate": {
+    "head": "820f01b1c7dc60b9ff451ef522c2e535e9ca31e8",
+    "worktree": "clean product sources; acceptance harness lives in git-ignored .local/",
+    "backendBinary": ".local/acceptance-20261121/t19-backend-820f01b1.exe",
+    "backendSha256": "6f42371d8a1bc456a9d437cbb27d0246d4a6b1bcd6af543e1292e4e111381db4",
+    "sourceSha256": {
+      ".local/acceptance-20261121/t19-live.py": "45037bd7dcdacb55a8ef23e0f7fd9c0f69c226211f1543c9dbe3c20004ca8e8f"
+    }
+  },
+  "runtime": {
+    "backendPort": 8081,
+    "backendPid": 2628,
+    "database": "ops_t19_20261127",
+    "databaseTables": 86,
+    "schemaMigrationVersion": 41,
+    "redisPort": 26321,
+    "probeOnlyEncryptionKey": true,
+    "provider": "115.190.251.143:6443 (existing k3s v1.36.3+k3s1)",
+    "localKubeContextUsed": false
+  },
+  "commands": [
+    {
+      "command": "go build -o ../.local/acceptance-20261121/t19-backend-820f01b1.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "go1.26.11 windows/amd64; 115082240 bytes"
+    },
+    {
+      "command": "py -3 t19-start-runtime.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "PANTHEON_AUTO_MIGRATE=false so database.RunMigrations ran the versioned migrations; readiness probe GET /api/v1/auth/login returned 404 which only proves the listener is up"
+    },
+    {
+      "command": "/d/Python/Python312/python.exe t19-live.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "17 PASS / 0 FAIL / 0 BLOCKED, run accept-t19-2232"
+    },
+    {
+      "command": "k3s kubectl get ns | grep -E 'accept-t19|omx-accept' || echo NO_RESIDUAL_NS",
+      "cwd": "115.190.251.143",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "NO_RESIDUAL_NS; k3s kubectl get ingress -A | grep accept also returned no residual ingress"
+    }
+  ],
+  "knownGaps": [
+    "biz_k8s_ingress has no collection or creation path; real ingress never reaches the product snapshot",
+    "Velero BSL default Unavailable (seaweedfs-s3 18333 has no listener); schedule/restore unverified and storage repair not authorized",
+    "V4 multi-tenant end-to-end not run (tenant_mode=multi not configured)",
+    "V7 restricted non-root SSH user not run (creation not authorized)",
+    "V8 only covers credential rotation, not revoke-then-valid-request",
+    "full go test -race ./... not run (target host has no Go toolchain)",
+    "WebSocket server-side goroutine release not observed"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-25-ops-residual-live-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-25-ops-residual-live-acceptance.task.md",
+    "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/commands.json",
+    "evidenceDir": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/",
+    "summaryFile": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+  },
+  "diagnostics": {
+    "veleroBackupStorageLocation": {
+      "name": "default",
+      "phase": "Unavailable",
+      "message": "ListObjectsV2 dial tcp 10.43.75.62:18333: connect: connection refused",
+      "rootCause": "seaweedfs-s3 Endpoints resolve to 192.168.94.127:18333 but no process listens on that port; the pantheon-p0-seaweed-velero-s3-v1 namespace has a Service only, no Pod",
+      "remediationAuthorized": false
+    },
+    "hostCapabilities": {
+      "k3s": "v1.36.3+k3s1, single node Ready 88d, 4 CPU / 4010884Ki",
+      "ingress": "traefik default class, LB 192.168.94.127",
+      "argocd": "4 pods Running in pantheon-p0-argocd-20261109, no Application, no Ingress",
+      "missing": ["mysql", "go", "node", "docker", "velero CLI", "argocd CLI"],
+      "nonRootUsers": 0
+    }
+  }
+}

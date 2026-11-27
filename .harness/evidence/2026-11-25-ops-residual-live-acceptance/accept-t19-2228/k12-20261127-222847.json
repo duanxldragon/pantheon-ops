@@ -1,0 +1,59 @@
+{
+  "id": "k12",
+  "intent": "real Pod logs over WebSocket",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "status": "FAIL",
+  "errorType": "AssertionError",
+  "error": "authenticated WebSocket upgrade",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters/1/workloads/accept-t19-2228/Deployment/accept-workload/pods",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 1484,
+      "data": {
+        "items": [
+          {
+            "name": "accept-workload-556854bf75-v8d4k",
+            "status": "Running",
+            "nodeName": "iv-yedenmmwhsqc6iu4z5p6",
+            "restarts": 0,
+            "createdAt": "2026-11-27T22:29:33+08:00"
+          },
+          {
+            "name": "accept-workload-7877df7b64-j79cd",
+            "status": "Running",
+            "nodeName": "iv-yedenmmwhsqc6iu4z5p6",
+            "restarts": 0,
+            "createdAt": "2026-11-27T22:29:16+08:00"
+          },
+          {
+            "name": "accept-workload-7877df7b64-lgzrq",
+            "status": "Running",
+            "nodeName": "iv-yedenmmwhsqc6iu4z5p6",
+            "restarts": 0,
+            "createdAt": "2026-11-27T22:29:21+08:00"
+          },
+          {
+            "name": "accept-workload-7877df7b64-mq4tx",
+            "status": "Running",
+            "nodeName": "iv-yedenmmwhsqc6iu4z5p6",
+            "restarts": 0,
+            "createdAt": "2026-11-27T22:29:31+08:00"
+          }
+        ],
+        "total": 4,
+        "continueToken": ""
+      }
+    }
+  ],
+  "durationMs": 1516,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k12-20261127-222847.json"
+}
