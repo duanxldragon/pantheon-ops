@@ -14,6 +14,7 @@ import (
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"golang.org/x/crypto/ssh"
 	"gorm.io/datatypes"
@@ -32,6 +33,7 @@ func hostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
 }
 
 type HostService struct {
+	tenant.Scoper
 	db             *gorm.DB
 	bizScopeReader bizcap.BizScopeReader
 	serviceRefs    bizcap.ServiceInstanceReferenceReader
@@ -50,6 +52,14 @@ func NewHostService(db *gorm.DB, readers ...bizcap.BizScopeReader) *HostService 
 		service.bizScopeReader = readers[0]
 	}
 	return service
+}
+
+// WithTenantContext binds the request tenant to a shallow clone. The receiver
+// is shared by every request, so the context is never set on it directly.
+func (s *HostService) WithTenantContext(ctx *tenant.Context) *HostService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	return &clone
 }
 
 // SetConfigReader injects the platform config reader used to externalize
@@ -74,7 +84,7 @@ func (s *HostService) Migrate() error {
 }
 
 func (s *HostService) hostQuery(dataScope *common.DataScopeReq) *gorm.DB {
-	return s.db.Model(&Host{}).Scopes(database.WithDataScope(dataScope))
+	return s.Scoped(s.db.Model(&Host{})).Scopes(database.WithDataScope(dataScope))
 }
 
 func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) (*HostListResponse, error) {
@@ -174,6 +184,7 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string) (*HostResp
 		status = "assigned"
 	}
 	host := Host{
+		TenantID:          s.TenantOwnerID(),
 		Hostname:          req.Hostname,
 		IP:                req.IP,
 		SSHPort:           req.SSHPort,
@@ -498,8 +509,9 @@ func (s *HostService) ipExists(ip string, excludeID uint64) bool {
 	var count int64
 	// Soft-deleted hosts no longer occupy an address in the active CMDB. The
 	// composite database index includes deleted_at, so a cleared host can be
-	// recreated with the same experiment-machine IP.
-	q := s.db.Model(&Host{}).Where("ip = ? AND deleted_at IS NULL", ip)
+	// recreated with the same experiment-machine IP. The check is tenant-scoped:
+	// two tenants may use the same address, and one must not see the other's.
+	q := s.Scoped(s.db.Model(&Host{})).Where("ip = ? AND deleted_at IS NULL", ip)
 	if excludeID > 0 {
 		q = q.Where("id != ?", excludeID)
 	}
@@ -689,7 +701,7 @@ func (s *HostService) loadGroupIndex() (hostGroupIndex, error) {
 		return index, errors.New("database.not_initialized")
 	}
 	var groups []hostGroupSnapshot
-	if err := s.db.Table("biz_cmdb_group").Where("deleted_at IS NULL").Order("parent_id ASC, id ASC").Find(&groups).Error; err != nil {
+	if err := s.Scoped(s.db.Table("biz_cmdb_group")).Where("deleted_at IS NULL").Order("parent_id ASC, id ASC").Find(&groups).Error; err != nil {
 		return index, err
 	}
 	index.groups = groups

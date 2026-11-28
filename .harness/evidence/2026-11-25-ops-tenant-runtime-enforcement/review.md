@@ -1,6 +1,6 @@
-# bizscope 租户强制 findings-first 审查（实现者自审，独立评审待补）
+# bizscope + cmdb 租户强制 findings-first 审查（实现者自审，独立评审待补）
 
-作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组的 bizscope 部分。**这是执行者自审，不替代独立评审。**
+作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组的 bizscope 与第 2 组的 cmdb。**这是执行者自审，不替代独立评审。**
 
 ## Machine Readable
 
@@ -35,22 +35,52 @@
       "summary": "Route group switched to TenantScopedBusinessGroup with all 19 routes registered in permission_routes.go, so an unbound route cannot stay open to non-admins."
     },
     {
+      "id": "TRE-CMDB-WRITE-OWNER",
+      "status": "passed",
+      "severity": "none",
+      "summary": "CMDB host and label Create/Import stamp tenant_id from TenantOwnerID(); the live lane reads the tenant A id in biz_cmdb_host, biz_cmdb_label_schema and biz_cmdb_group (v49)."
+    },
+    {
+      "id": "TRE-CMDB-READ-SCOPE",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Host/label/group queries, exports, imports, ipExists, label uniqueness and in-use checks are tenant-scoped; tenant B gets 200 with no tenant A rows, exports do not leak, and guessed ids are refused for all three tables (v50-v51)."
+    },
+    {
+      "id": "TRE-CMDB-FAILCLOSED",
+      "status": "passed",
+      "severity": "none",
+      "summary": "All three CMDB modules mount TenantScopedBusinessGroup; the existing permission routes already cover every host/group/label route, so the switch did not open an unregistered route."
+    },
+    {
+      "id": "TRE-CMDB-NATURAL-KEYS",
+      "status": "passed",
+      "severity": "none",
+      "summary": "The same host IP and the same label key can be created once per tenant; the natural keys are tenant-first and one tenant cannot block the other."
+    },
+    {
       "id": "TRE-ENFORCEMENT-INCOMPLETE",
       "status": "open",
       "severity": "high",
-      "summary": "PLAN groups 2-7 (cmdb, deploy, k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
+      "summary": "PLAN groups 3-7 (deploy, k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
     },
     {
       "id": "TRE-BIZSCOPE-ERROR-SHAPE",
       "status": "open",
       "severity": "low",
-      "summary": "Cross-tenant guessed ids answer envelope code 500 with business.bizscope.notFound because the module maps every business error to CodeError. Refusal is correct; the status shape is the module's pre-existing convention and was not changed here."
+      "summary": "Cross-tenant guessed ids answer envelope code 500 with a notFound message key because these modules map every business error to CodeError. Refusal is correct; the status shape is the module's pre-existing convention and was not changed here. CMDB uses the same shape."
     },
     {
       "id": "TRE-CAPABILITY-READER",
       "status": "open",
       "severity": "medium",
-      "summary": "Cross-module capability reads (Service -> BizScopeReader) still call an unbound background instance, so the tenant boundary is the caller module's own scope. Not changed in this group."
+      "summary": "Cross-module capability reads (Service -> BizScopeReader, CMDB host -> BizScopeReader) still call an unbound background instance, so the tenant boundary is the caller module's own scope. Not changed in these groups."
+    },
+    {
+      "id": "TRE-CMDB-INUSE-SCAN",
+      "status": "open",
+      "severity": "low",
+      "summary": "Label in-use detection loads all hosts and groups for the current tenant on every delete; acceptable at current volumes but not paginated."
     }
   ],
   "linkage": {
@@ -62,18 +92,19 @@
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "candidateHead": "7054bc63"
+    "candidateHead": "663ec005 + uncommitted cmdb worktree"
   }
 }
 ```
 
 ## 为什么判 changes requested
 
-bizscope 这一组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试与实时 V4 lane 都对得上。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 2–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 1/7 的"租户强制"不能按完成关闭。
+bizscope 与 cmdb 这两组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试与实时 V4 lane 都对得上。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 3–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 2/7 的"租户强制"不能按完成关闭。
 
 ## 执行者没有做的事
 
 - 没有为了让 V4 变绿去直接 UPDATE 业务表的 `tenant_id`，而是改写入路径的办法。
-- 没有把 2–7 组顺手一起改；那会让回滚粒度变成整仓。
-- 没有改 bizscope 的全局错误码映射（会动前端约定），只记为 gap。
+- 没有把 3–7 组顺手一起改；那会让回滚粒度变成整仓。
+- 没有改 bizscope / cmdb 的全局错误码映射（会动前端约定），只记为 gap。
 - 没有宣称完整 race；本机 CGO 工具链不可用（cygwin gcc 拒绝 native Windows cgo，MinGW 不存在）。
+- 实时 lane 的二进制是从未提交的工作区重建的；发布前应针对提交后的候选重跑一次。

@@ -5,6 +5,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,11 +16,17 @@ const (
 )
 
 type HostHandler struct {
-	svc *HostService
+	service *HostService
 }
 
-func NewHostHandler(svc *HostService) *HostHandler {
-	return &HostHandler{svc: svc}
+func NewHostHandler(service *HostService) *HostHandler {
+	return &HostHandler{service: service}
+}
+
+// svc binds the request tenant to the service. Every handler goes through it so
+// a request can never reach the unfiltered receiver by calling it directly.
+func (h *HostHandler) svc(c *gin.Context) *HostService {
+	return h.service.WithTenantContext(tenant.FromGin(c))
 }
 
 func (h *HostHandler) RegisterRoutes(r gin.IRoutes) {
@@ -42,7 +49,7 @@ func (h *HostHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.svc(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.list_failed")
 		return
@@ -59,7 +66,7 @@ func (h *HostHandler) Export(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	file, err := h.svc.Export(query, common.GetDataScope(c))
+	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
 		common.Fail(c, common.CodeError, "cmdbhost.export_failed")
 		return
@@ -69,7 +76,7 @@ func (h *HostHandler) Export(c *gin.Context) {
 
 // DownloadImportTemplate writes the CMDB host import template.
 func (h *HostHandler) DownloadImportTemplate(c *gin.Context) {
-	file := h.svc.BuildImportTemplate()
+	file := h.svc(c).BuildImportTemplate()
 	_ = impexp.WriteCSV(c, *file)
 }
 
@@ -93,7 +100,7 @@ func (h *HostHandler) Import(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	result, err := h.svc.Import(records, common.GetDataScope(c), createdBy)
+	result, err := h.svc(c).Import(records, common.GetDataScope(c), createdBy)
 	if err != nil {
 		common.Fail(c, common.CodeError, "cmdbhost.import_failed")
 		return
@@ -107,7 +114,7 @@ func (h *HostHandler) GetByID(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.GetByID(id, common.GetDataScope(c))
+	resp, err := h.svc(c).GetByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.not_found")
 		return
@@ -127,7 +134,7 @@ func (h *HostHandler) Create(c *gin.Context) {
 		}
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Create(req, createdBy)
+	resp, err := h.svc(c).Create(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.create_failed")
 		return
@@ -147,7 +154,7 @@ func (h *HostHandler) Update(c *gin.Context) {
 		return
 	}
 	updatedBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Update(id, req, updatedBy, common.GetDataScope(c))
+	resp, err := h.svc(c).Update(id, req, updatedBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.update_failed")
 		return
@@ -161,7 +168,7 @@ func (h *HostHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.Delete(id, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).Delete(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.delete_failed")
 		return
 	}
@@ -181,7 +188,7 @@ func (h *HostHandler) Collect(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Collect(id, req, common.GetDataScope(c))
+	resp, err := h.svc(c).Collect(id, req, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.collect_failed")
 		return
@@ -202,7 +209,7 @@ func (h *HostHandler) UpdateStatus(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.UpdateStatus(id, req.Status, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).UpdateStatus(id, req.Status, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.status_failed")
 		return
 	}
@@ -224,7 +231,7 @@ func (h *HostHandler) TransitionState(c *gin.Context) {
 		return
 	}
 	actor := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.TransitionState(id, req, actor, common.GetDataScope(c))
+	resp, err := h.svc(c).TransitionState(id, req, actor, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.state.update_failed")
 		return

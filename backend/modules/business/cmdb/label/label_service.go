@@ -8,6 +8,7 @@ import (
 
 	cmdbgroup "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
 	cmdbhost "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -21,11 +22,20 @@ var (
 )
 
 type LabelService struct {
+	tenant.Scoper
 	db *gorm.DB
 }
 
 func NewLabelService(db *gorm.DB) *LabelService {
 	return &LabelService{db: db}
+}
+
+// WithTenantContext binds the request tenant to a shallow clone. The receiver
+// is shared by every request, so the context is never set on it directly.
+func (s *LabelService) WithTenantContext(ctx *tenant.Context) *LabelService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	return &clone
 }
 
 func (s *LabelService) Migrate() error {
@@ -44,7 +54,7 @@ func (s *LabelService) List(query LabelSchemaQuery) (*LabelSchemaListResponse, e
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	db := s.db.Model(&LabelSchema{})
+	db := s.Scoped(s.db.Model(&LabelSchema{}))
 	if strings.TrimSpace(query.Keyword) != "" {
 		like := "%" + strings.TrimSpace(query.Keyword) + "%"
 		db = db.Where(
@@ -99,7 +109,7 @@ func (s *LabelService) ListOptions(query LabelSchemaQuery) ([]LabelSchemaRespons
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	db := s.db.Model(&LabelSchema{})
+	db := s.Scoped(s.db.Model(&LabelSchema{}))
 	if strings.TrimSpace(query.Status) != "" {
 		db = db.Where("status = ?", strings.TrimSpace(query.Status))
 	}
@@ -129,7 +139,7 @@ func (s *LabelService) Create(req CreateLabelSchemaRequest) (*LabelSchemaRespons
 		return nil, err
 	}
 	var count int64
-	if err := s.db.Model(&LabelSchema{}).Where("`key` = ?", key).Count(&count).Error; err != nil {
+	if err := s.Scoped(s.db.Model(&LabelSchema{})).Where("`key` = ?", key).Count(&count).Error; err != nil {
 		return nil, err
 	}
 	if count > 0 {
@@ -137,6 +147,7 @@ func (s *LabelService) Create(req CreateLabelSchemaRequest) (*LabelSchemaRespons
 	}
 	status := normalizeStatus(req.Status)
 	row := LabelSchema{
+		TenantID:    s.TenantOwnerID(),
 		Key:         key,
 		Name:        strings.TrimSpace(req.Name),
 		Category:    normalizeCategory(req.Category),
@@ -162,7 +173,7 @@ func (s *LabelService) Update(id uint64, req UpdateLabelSchemaRequest) (*LabelSc
 		return nil, errors.New("database.not_initialized")
 	}
 	var row LabelSchema
-	if err := s.db.First(&row, id).Error; err != nil {
+	if err := s.Scoped(s.db).First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrLabelSchemaNotFound
 		}
@@ -204,10 +215,10 @@ func (s *LabelService) Update(id uint64, req UpdateLabelSchemaRequest) (*LabelSc
 	if req.Description != nil {
 		updates["description"] = strings.TrimSpace(*req.Description)
 	}
-	if err := s.db.Model(&row).Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.Model(&row)).Updates(updates).Error; err != nil {
 		return nil, err
 	}
-	if err := s.db.First(&row, id).Error; err != nil {
+	if err := s.Scoped(s.db).First(&row, id).Error; err != nil {
 		return nil, err
 	}
 	resp := toResponse(&row)
@@ -219,7 +230,7 @@ func (s *LabelService) Delete(id uint64) error {
 		return errors.New("database.not_initialized")
 	}
 	var row LabelSchema
-	if err := s.db.First(&row, id).Error; err != nil {
+	if err := s.Scoped(s.db).First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrLabelSchemaNotFound
 		}
@@ -232,7 +243,7 @@ func (s *LabelService) Delete(id uint64) error {
 	if inUse {
 		return ErrLabelSchemaInUse
 	}
-	return s.db.Delete(&row).Error
+	return s.Scoped(s.db).Delete(&row).Error
 }
 
 func (s *LabelService) isLabelKeyInUse(key string) (bool, error) {
@@ -252,7 +263,7 @@ func (s *LabelService) isLabelKeyInUse(key string) (bool, error) {
 
 func (s *LabelService) loadHostsForLabelCheck() ([]cmdbhost.Host, error) {
 	var hosts []cmdbhost.Host
-	if err := s.db.Model(&cmdbhost.Host{}).Find(&hosts).Error; err != nil {
+	if err := s.Scoped(s.db.Model(&cmdbhost.Host{})).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
 	return hosts, nil
@@ -260,7 +271,7 @@ func (s *LabelService) loadHostsForLabelCheck() ([]cmdbhost.Host, error) {
 
 func (s *LabelService) loadGroupsForLabelCheck() ([]cmdbgroup.Group, error) {
 	var groups []cmdbgroup.Group
-	if err := s.db.Model(&cmdbgroup.Group{}).Find(&groups).Error; err != nil {
+	if err := s.Scoped(s.db.Model(&cmdbgroup.Group{})).Find(&groups).Error; err != nil {
 		return nil, err
 	}
 	return groups, nil

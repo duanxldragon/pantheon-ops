@@ -409,7 +409,7 @@ func (s *HostService) applyHostImportRows(result *impexp.ImportResult, rows []ho
 				continue
 			}
 
-			host := buildHostImportHost(rows[i], labelsJSON, createdBy)
+			host := buildHostImportHost(rows[i], labelsJSON, createdBy, s.TenantOwnerID())
 			if err := tx.Create(&host).Error; err != nil {
 				return err
 			}
@@ -444,7 +444,7 @@ func buildHostImportUpdates(row hostImportRow, labelsJSON []byte, createdBy stri
 	return updates
 }
 
-func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string) Host {
+func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string, tenantID uint64) Host {
 	status := row.Status
 	if status == "" {
 		status = HostLifecyclePending
@@ -453,6 +453,7 @@ func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string)
 		}
 	}
 	host := Host{
+		TenantID:          tenantID,
 		Hostname:          row.Hostname,
 		IP:                row.IP,
 		SSHPort:           row.SSHPort,

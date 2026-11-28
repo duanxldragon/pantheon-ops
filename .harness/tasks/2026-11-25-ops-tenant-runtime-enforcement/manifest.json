@@ -9,9 +9,7 @@
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-extension-and-async-tenant-isolation",
   "taskDoc": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
-  "dependencies": [
-    "2026-11-20-ops-extension-and-async-tenant-isolation"
-  ],
+  "dependencies": ["2026-11-20-ops-extension-and-async-tenant-isolation"],
   "scope": {
     "in": [
       "Per-module enforcement in the order of PLAN.md",
@@ -24,23 +22,15 @@
       "Gate waivers"
     ]
   },
-  "dependencyLayers": [
-    "business/*",
-    "inheritance-sync"
-  ],
+  "dependencyLayers": ["business/*", "inheritance-sync"],
   "expectedFiles": {
     "create": [
       "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/manifest.json",
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "modify": [
-      "backend/modules/business/** (per module, in later tasks)"
-    ],
-    "doNotTouch": [
-      "backend/modules/system/**",
-      "foundation-release.lock.json"
-    ]
+    "modify": ["backend/modules/business/** (per module, in later tasks)"],
+    "doNotTouch": ["backend/modules/system/**", "foundation-release.lock.json"]
   },
   "contractAnchors": [
     "AGENTS.md",
@@ -72,7 +62,8 @@
     "接口/权限/菜单/i18n/schema/seed/fixture/业务overlay 同步关闭；业务 migration 源文件归业务模块，装配副本由重建器生成",
     "2026-11-25 phase 1 (schema): migration 000043 adds tenant_id to the 18 verified extension tables and rebuilds five natural unique keys tenant-first. The T01 list was wrong: biz_preflight_control is a test-only table; biz_application, obs_alert_rule, obs_alert_event, obs_notification_channel and obs_notification_log were missed.",
     "Finding: T04 delivered schema only. No business code uses tenant.Scoper/TenantOwnerID, and cicd/filedist/cmdb/deploy/k8s still mount DataScopedGroup, so tenant_id is not yet enforced on reads or writes anywhere outside observability. Phase 2 (read scope, write owner, route-group switch with registered permission routes, async tenant identity) is not done.",
-    "2026-11-28 PLAN group 1 (service + bizscope): bizscope now uses TenantScopedBusinessGroup with 19 registered permission routes, tenant.Scoper read scope, TenantOwnerID write owner on Create/Import/CreateEnvironment, and h.svc(c) binding in both handlers. Proven by a real-MySQL two-tenant test plus the T19 V4 lane (8/8). Groups 2-7 remain."
+    "2026-11-28 PLAN group 1 (service + bizscope): bizscope now uses TenantScopedBusinessGroup with 19 registered permission routes, tenant.Scoper read scope, TenantOwnerID write owner on Create/Import/CreateEnvironment, and h.svc(c) binding in both handlers. Proven by a real-MySQL two-tenant test plus the T19 V4 lane (8/8). Groups 2-7 remain.",
+    "2026-11-28 PLAN group 2 (cmdb): host, group and label all mount TenantScopedBusinessGroup; host and label services embed tenant.Scoper for every read/export/import/ipExists/uniqueness/in-use path and stamp TenantOwnerID on create/import. The T19 V4 lane gained v48-v51 (tenant A creates host/label/group, rows are stamped tenant A, tenant B list/export excludes them, guessed ids are refused) and passed 12/12; groups 3-7 remain."
   ],
   "acceptanceCriteria": [
     "Each module task proves, on a real MySQL, that tenant B cannot read or write tenant A's rows and that compat mode is unchanged",
@@ -85,9 +76,7 @@
       "check:business-boundaries",
       "check:business-overlay"
     ],
-    "runtimeEvidence": [
-      "Two-tenant real-database tests per module"
-    ]
+    "runtimeEvidence": ["Two-tenant real-database tests per module"]
   },
   "runtimeSensitive": true,
   "humanGates": [

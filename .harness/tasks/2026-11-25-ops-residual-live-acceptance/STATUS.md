@@ -95,6 +95,19 @@ V4 上一条 FAIL 的根因已由 `2026-11-25-ops-tenant-runtime-enforcement` �
 
 剩余开放项不变：V7、V8、完整 `-race`、T12 ArgoCD、WS 服务端释放观测。
 
+## 2026-11-28 cmdb 扩展后复验：V4 → PASS 12/12
+
+`2026-11-25-ops-tenant-runtime-enforcement` 的第 2 组把 cmdb 的 host/group/label 切到 `TenantScopedBusinessGroup` 并补上读作用域与写归属。同一 V4 lane 扩展了 v48–v51：
+
+| 用例 | 内容                                                             | 结果 |
+| ---- | ---------------------------------------------------------------- | ---- |
+| v48  | 租户 A 创建 CMDB host / label / group                            | PASS |
+| v49  | 三张表落库行 `tenant_id` 等于租户 A                              | PASS |
+| v50  | 租户 B list/export 看不到 A 的行；同 IP / 同 key 可在 B 再建一份 | PASS |
+| v51  | 租户 B 猜 id 读写删 A 的 host/label/group 全部被拒，原行无副作用 | PASS |
+
+12/12 PASS（包含原有 bizscope 8 项）。lane 二进制从本轮工作区重建；发布前应针对提交后的候选重跑。证据：`accept-t19-v4-20261128-120920/`。
+
 ## 2026-11-28 早先复核（结论已被上节替换）
 
 本轮没有新增主机侧证据，剩余项状态未变。
