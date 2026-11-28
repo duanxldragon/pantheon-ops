@@ -125,7 +125,7 @@ func (s *DeployService) updateSelectedTask(id uint64, req UpdateTaskRequest, act
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var current DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
+		if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
 			return err
 		}
 		owner := provider.WithTargetTransaction(tx)
@@ -175,7 +175,7 @@ func (s *DeployService) targetTransactionService(tx *gorm.DB, provider cmdb.Depl
 	}); ok {
 		reader = owner.WithBizScopeTransaction(tx)
 	}
-	inner := NewDeployService(tx, provider, reader)
+	inner := s.inheritTenant(NewDeployService(tx, provider, reader))
 	inner.bizScopeReader = reader
 	inner.serviceState = s.serviceState
 	inner.serviceStateTransaction = s.serviceStateTransaction
@@ -256,7 +256,7 @@ func (s *DeployService) targetDiscoveryService(ctx context.Context) *DeployServi
 	if provider != nil {
 		provider = cmdb.NewDeployCMDBCapability(db, s.bizScopeReader)
 	}
-	inner := NewDeployService(db, provider, s.bizScopeReader)
+	inner := s.inheritTenant(NewDeployService(db, provider, s.bizScopeReader))
 	// Preserve explicit missing-owner failure, rather than constructor fallback.
 	inner.bizScopeReader = s.bizScopeReader
 	inner.hostReader = s.hostReader

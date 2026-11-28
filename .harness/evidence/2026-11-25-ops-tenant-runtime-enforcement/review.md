@@ -1,6 +1,6 @@
-# bizscope + cmdb 租户强制 findings-first 审查（实现者自审，独立评审待补）
+# bizscope + cmdb + deploy 租户强制 findings-first 审查（实现者自审，独立评审待补）
 
-作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组的 bizscope 与第 2 组的 cmdb。**这是执行者自审，不替代独立评审。**
+作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy。**这是执行者自审，不替代独立评审。**
 
 ## Machine Readable
 
@@ -59,10 +59,46 @@
       "summary": "The same host IP and the same label key can be created once per tenant; the natural keys are tenant-first and one tenant cannot block the other."
     },
     {
+      "id": "TRE-DEPLOY-WRITE-OWNER",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Deploy package/template/credential/task Create and Import stamp tenant_id from TenantOwnerID(); rollback copies the source task TenantID. Verified on real MySQL for two tenants."
+    },
+    {
+      "id": "TRE-DEPLOY-READ-SCOPE",
+      "status": "passed",
+      "severity": "none",
+      "summary": "All four top-level entities filter list/detail/options/stats/export/uniqueness/visibility through the tenant scope; tenant B cannot read or mutate tenant A's rows by guessed id and tenant A rows are unchanged."
+    },
+    {
+      "id": "TRE-DEPLOY-COMPAT",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Compat context sees only tenant_id=0 packages and not multi-tenant rows; covered by TestDeployCompatModeKeepsTenantZeroPopulation."
+    },
+    {
+      "id": "TRE-DEPLOY-FAILCLOSED",
+      "status": "passed",
+      "severity": "none",
+      "summary": "The 64-route deploy group (plus the separate log-download group) mounts TenantScopedBusinessGroup; existing permission-route registration covers them."
+    },
+    {
+      "id": "TRE-DEPLOY-CHILD-ROWS",
+      "status": "open",
+      "severity": "medium",
+      "summary": "Deploy child rows have no tenant_id and are intentionally reached only through an already-checked task id. Any future direct child-row query must first load the parent task under tenant scope."
+    },
+    {
+      "id": "TRE-DEPLOY-WORKER-REPLAY",
+      "status": "open",
+      "severity": "medium",
+      "summary": "Queue recovery reads the task row without tenant scope and replays credential/package definitions from that row (the T04 contract). It does not re-check credential tenant ownership at the worker."
+    },
+    {
       "id": "TRE-ENFORCEMENT-INCOMPLETE",
       "status": "open",
       "severity": "high",
-      "summary": "PLAN groups 3-7 (deploy, k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
+      "summary": "PLAN groups 4-7 (k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
     },
     {
       "id": "TRE-BIZSCOPE-ERROR-SHAPE",
@@ -92,19 +128,20 @@
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "candidateHead": "663ec005 + uncommitted cmdb worktree"
+    "candidateHead": "2c02da3d + uncommitted deploy worktree"
   }
 }
 ```
 
 ## 为什么判 changes requested
 
-bizscope 与 cmdb 这两组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试与实时 V4 lane 都对得上。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 3–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 2/7 的"租户强制"不能按完成关闭。
+bizscope、cmdb、deploy 这三组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试与实时 V4 lane 都对得上；deploy 全量 269 个测试也通过。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 4–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 3/7 的"租户强制"不能按完成关闭。
 
 ## 执行者没有做的事
 
 - 没有为了让 V4 变绿去直接 UPDATE 业务表的 `tenant_id`，而是改写入路径的办法。
-- 没有把 3–7 组顺手一起改；那会让回滚粒度变成整仓。
+- 没有把 4–7 组顺手一起改；那会让回滚粒度变成整仓。
+- 没有为了让 deploy worker“看起来按租户执行”而把队列恢复绑定到任务租户：那会破坏 T04 的全局凭据重放合同；改为保留 `TestAsyncRecoveryKeepsOriginatingTenant` 作为行为锚点。
 - 没有改 bizscope / cmdb 的全局错误码映射（会动前端约定），只记为 gap。
 - 没有宣称完整 race；本机 CGO 工具链不可用（cygwin gcc 拒绝 native Windows cgo，MinGW 不存在）。
 - 实时 lane 的二进制是从未提交的工作区重建的；发布前应针对提交后的候选重跑一次。

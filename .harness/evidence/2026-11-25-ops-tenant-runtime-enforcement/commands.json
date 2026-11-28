@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
   "repo": "pantheon-ops",
-  "recordedAt": "2026-11-28T12:15:00+08:00",
+  "recordedAt": "2026-11-28T13:45:00+08:00",
   "status": "in-progress",
   "agent": {
     "tool": "other",
-    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN groups 1-2: bizscope + cmdb)",
+    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN groups 1-3: bizscope + cmdb + deploy)",
     "reviewer": "pending independent review; this file records implementer execution only"
   },
   "candidate": {
-    "head": "663ec005",
-    "worktree": "product sources modified in place (cmdb module); the cmdb changes are not committed yet, so the live lane binary was rebuilt from this worktree; acceptance harness lives in git-ignored .local/"
+    "head": "2c02da3d",
+    "worktree": "groups 1-2 are committed at 2c02da3d; the deploy group is modified in place in this worktree and is not committed yet; acceptance harness lives in git-ignored .local/"
   },
   "runtime": {
     "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops); live lane uses ops_t19_v4_20261128",
@@ -74,6 +74,41 @@
       "exitCode": 0,
       "status": "passed",
       "note": "live dual-tenant lane extended with v48-v51 CMDB cases: 12 PASS / 0 FAIL, run accept-t19-v4-20261128-120920"
+    },
+    {
+      "command": "go build ./... && go vet ./modules/business/deploy/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "whole tree compiles and the deploy package is vet clean after the route-group and scoping changes"
+    },
+    {
+      "command": "gofmt -l <deploy files changed in this group>",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no output: every changed deploy file is formatted (deploy_dto.go was restored because its pre-existing formatting is unrelated)"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./modules/business/deploy -run 'TestDeployTenantIsolation|TestDeployCompatMode|TestAsyncRecoveryKeepsOriginatingTenant|TestWorkerHandoff' -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "new two-tenant and compat tests pass together with the existing queue-recovery and worker-handoff contracts"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./modules/business/deploy -count=1 -timeout 1800s",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full deploy suite: 269 tests, ok in 766.141s on real MySQL; the run was executed in the background and its exit code recorded"
+    },
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "cwd": ". (pantheon-ops)",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "business module boundary check still passes with deploy switched"
     }
   ],
   "results": {
@@ -86,14 +121,22 @@
       "cmdb": "tenant B host/label/group lists and exports exclude tenant A rows; a guessed id read/update/delete is refused for all three tables (v50-v51)"
     },
     "tenantLocalNaturalKeys": {
-      "cmdb": "the same host IP and the same label key are creatable once per tenant; neither create is blocked by the other tenant's row"
+      "cmdb": "the same host IP and the same label key are creatable once per tenant; neither create is blocked by the other tenant's row",
+      "deploy": "the same package/template name+version and credential name are creatable once per tenant"
+    },
+    "deploy": {
+      "writeOwner": "package/template/credential/task rows are stamped with the TenantOwnerID of the creating context (unit test)",
+      "readScope": "tenant B lists/details exclude tenant A rows; guessed-id read/update/delete are refused and tenant A rows are unchanged",
+      "compat": "a compat context sees only tenant_id=0 packages and never multi-tenant rows"
     }
   },
   "knownGaps": [
-    "PLAN groups 3-7 (deploy, k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "PLAN groups 4-7 (k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "deploy child rows (task host/step/event/log/attempt/lease/history/secret) have no tenant_id and are reached only through an already-checked task id",
+    "deploy queue recovery reads the task row without a tenant scope and replays credential/package definitions from that row (T04 contract); it does not re-check credential ownership per tenant at the worker",
     "cmdb still resolves business scopes through an unbound BizScopeReader capability instance; the row itself is tenant-scoped, but a cross-tenant scope reference is not re-checked by the capability",
     "bizscope and cmdb business failures stay envelope code 500 with a message key (module convention); a cross-tenant guessed id answers 500 with a notFound message key, not 404",
-    "background entry points (deploy worker, k8s sync, filedist engine, argocd reconciler, alert evaluator) are not touched by groups 1-2",
+    "background entry points outside deploy (k8s sync, filedist engine, argocd reconciler, alert evaluator) are not touched by groups 1-3",
     "the live lane binary is rebuilt from an uncommitted worktree; rerun it against the committed candidate before release"
   ],
   "linkage": {

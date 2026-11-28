@@ -57,7 +57,7 @@ func (s *DeployService) createFrozenRollback(ctx context.Context, taskID uint64,
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		inner := s.targetTransactionService(tx, s.cmdbCapability).targetRequestService(ctx)
 		var original DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&original, taskID).Error; err != nil {
+		if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&original, taskID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errDeployTaskNotFound
 			}
@@ -107,6 +107,7 @@ func (s *DeployService) createFrozenRollback(ctx context.Context, taskID uint64,
 		}
 		now := time.Now()
 		rollback := DeployTask{
+			TenantID:   original.TenantID,
 			Name:       fmt.Sprintf("%s-rollback", strings.TrimSuffix(original.Name, "-rollback")),
 			TemplateID: original.TemplateID, TemplateName: original.TemplateName, TemplateVersion: original.TemplateVersion,
 			PackageID: original.PackageID, PackageName: original.PackageName, PackageVersion: original.PackageVersion,

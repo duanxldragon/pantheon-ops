@@ -117,10 +117,10 @@ business/*
 
 - [x] Layer and boundary declared
 - [x] Contract anchors read
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
 - [ ] Review completed
 
 ## Status
 
-planned。依赖 T14 第一阶段（PR #225）与 CI MySQL 服务。
+in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）已落地，第 4–7 组仍开放；独立评审待补。

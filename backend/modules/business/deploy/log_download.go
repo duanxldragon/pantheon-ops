@@ -119,7 +119,7 @@ func (h *DeployHandler) DownloadTaskLogs(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	reads := h.svc.targetRequestService(ctx)
+	reads := h.svc(c).targetRequestService(ctx)
 	items := make([]TaskLogItem, 0)
 	bytesUsed, limited := deployLogEnvelopeBytes, false
 	for {

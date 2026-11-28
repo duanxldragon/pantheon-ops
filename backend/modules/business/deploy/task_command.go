@@ -254,7 +254,8 @@ func (s *DeployService) ControlTask(ctx context.Context, id uint64, actor string
 			return ErrTaskCommandConflict
 		}
 		if action == TaskActionPause || action == TaskActionCancel {
-			if cancel, ok := s.taskCancels.Load(id); ok {
+			cancels, _ := s.taskMaps()
+			if cancel, ok := cancels.Load(id); ok {
 				workerCancel, _ = cancel.(context.CancelFunc)
 			}
 		}

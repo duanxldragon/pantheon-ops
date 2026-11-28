@@ -80,7 +80,10 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 			SeedMenusFunc: seedDeployMenus,
 			SeedI18nFunc:  seedDeployI18n,
 			Register: func(r *gin.RouterGroup) {
-				deploy := contracts.DataScopedGroup(r, "/business/deploy", db)
+				deploy, err := contracts.TenantScopedBusinessGroup(r, "/business/deploy", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
+				if err != nil {
+					panic(err)
+				}
 				handler.RegisterRoutes(deploy)
 				logDownloads, err := contracts.TenantScopedBusinessGroup(r, "/business/deploy", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
 				if err != nil {

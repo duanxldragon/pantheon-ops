@@ -24,7 +24,7 @@ func (s *DeployService) DashboardSummary(ctx context.Context, limit int, status 
 	defer cancel()
 	end := time.Now().UTC()
 	start := end.Add(-24 * time.Hour)
-	q := s.db.WithContext(ctx).Model(&DeployTask{}).Where("created_at >= ? AND created_at < ?", start, end)
+	q := s.scoped(s.db.WithContext(ctx).Model(&DeployTask{})).Where("created_at >= ? AND created_at < ?", start, end)
 	if strings.TrimSpace(status) != "" {
 		q = q.Where("status = ?", strings.TrimSpace(status))
 	}

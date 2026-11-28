@@ -364,7 +364,7 @@ func (s *DeployService) boundCMDB(tx *gorm.DB, hostIDs []uint64) (cmdb.DeployCMD
 // No sync.Map is copied. Each attempt gets an immutable service view carrying
 // its token all the way through SSH, providers and the void log-writer API.
 func (s *DeployService) ownedService(o *executionOwnership) *DeployService {
-	inner := NewDeployService(s.db, s.cmdbCapability, s.bizScopeReader)
+	inner := s.inheritTenant(NewDeployService(s.db, s.cmdbCapability, s.bizScopeReader))
 	inner.ownership = o
 	inner.leaseTiming = s.leaseTiming
 	inner.executionRoot = s

@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/dashboard"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -29,11 +30,17 @@ const (
 )
 
 type DeployHandler struct {
-	svc *DeployService
+	service *DeployService
 }
 
-func NewDeployHandler(svc *DeployService) *DeployHandler {
-	return &DeployHandler{svc: svc}
+func NewDeployHandler(service *DeployService) *DeployHandler {
+	return &DeployHandler{service: service}
+}
+
+// svc binds the request tenant to the service. Every handler goes through it so
+// a request can never reach the unfiltered receiver by calling it directly.
+func (h *DeployHandler) svc(c *gin.Context) *DeployService {
+	return h.service.WithTenantContext(tenant.FromGin(c))
 }
 
 func (h *DeployHandler) RegisterRoutes(r gin.IRoutes) {
@@ -80,7 +87,7 @@ func (h *DeployHandler) RegisterRoutes(r gin.IRoutes) {
 
 // ListCredentials handles the credential reference metadata list endpoint.
 func (h *DeployHandler) ListCredentials(c *gin.Context) {
-	items, err := h.svc.ListCredentials(common.GetDataScope(c))
+	items, err := h.svc(c).ListCredentials(common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploycredential.list_failed")
 		return
@@ -90,7 +97,7 @@ func (h *DeployHandler) ListCredentials(c *gin.Context) {
 
 // ListCredentialScopeOptions returns the caller's eligible business scope owners.
 func (h *DeployHandler) ListCredentialScopeOptions(c *gin.Context) {
-	items, err := h.svc.listCredentialScopeOptions(c.Request.Context(), common.GetDataScope(c))
+	items, err := h.svc(c).listCredentialScopeOptions(c.Request.Context(), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploycredential.list_failed")
 		return
@@ -105,7 +112,7 @@ func (h *DeployHandler) CreateCredential(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, err := h.svc.CreateCredential(req, currentActor(c), common.GetDataScope(c))
+	item, err := h.svc(c).CreateCredential(req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploycredential.create_failed")
 		return
@@ -124,7 +131,7 @@ func (h *DeployHandler) UpdateCredential(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, err := h.svc.UpdateCredential(id, req, currentActor(c), common.GetDataScope(c))
+	item, err := h.svc(c).UpdateCredential(id, req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploycredential.update_failed")
 		return
@@ -138,7 +145,7 @@ func (h *DeployHandler) DeleteCredential(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.DeleteCredential(id, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).DeleteCredential(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploycredential.delete_failed")
 		return
 	}
@@ -152,7 +159,7 @@ func (h *DeployHandler) ExportPackages(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	file, err := h.svc.ExportPackages(query)
+	file, err := h.svc(c).ExportPackages(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.export_failed")
 		return
@@ -174,7 +181,7 @@ func (h *DeployHandler) ImportPackages(c *gin.Context) {
 		common.FailWithError(c, common.CodeParamInvalid, err, "deploypackage.import_failed")
 		return
 	}
-	result, err := h.svc.ImportPackages(records, currentActor(c))
+	result, err := h.svc(c).ImportPackages(records, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.import_failed")
 		return
@@ -189,7 +196,7 @@ func (h *DeployHandler) ExportTemplates(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	file, err := h.svc.ExportTemplates(query)
+	file, err := h.svc(c).ExportTemplates(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.export_failed")
 		return
@@ -211,7 +218,7 @@ func (h *DeployHandler) ImportTemplates(c *gin.Context) {
 		common.FailWithError(c, common.CodeParamInvalid, err, "deploytemplate.import_failed")
 		return
 	}
-	result, err := h.svc.ImportTemplates(records, currentActor(c))
+	result, err := h.svc(c).ImportTemplates(records, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.import_failed")
 		return
@@ -226,7 +233,7 @@ func (h *DeployHandler) ExportTasks(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	file, err := h.svc.ExportTasks(query, common.GetDataScope(c))
+	file, err := h.svc(c).ExportTasks(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytask.export_failed")
 		return
@@ -250,7 +257,7 @@ func (h *DeployHandler) ListTemplates(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ListTemplates(query)
+	resp, err := h.svc(c).ListTemplates(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.list_failed")
 		return
@@ -265,7 +272,7 @@ func (h *DeployHandler) CreateTemplate(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.CreateTemplate(req, currentActor(c))
+	resp, err := h.svc(c).CreateTemplate(req, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.create_failed")
 		return
@@ -278,7 +285,7 @@ func (h *DeployHandler) GetTemplate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.svc.GetTemplate(id)
+	resp, err := h.svc(c).GetTemplate(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.not_found")
 		return
@@ -297,7 +304,7 @@ func (h *DeployHandler) UpdateTemplate(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.UpdateTemplate(id, req, currentActor(c))
+	resp, err := h.svc(c).UpdateTemplate(id, req, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.update_failed")
 		return
@@ -311,7 +318,7 @@ func (h *DeployHandler) DeleteTemplate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.DeleteTemplate(id); err != nil {
+	if err := h.svc(c).DeleteTemplate(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytemplate.delete_failed")
 		return
 	}
@@ -324,7 +331,7 @@ func (h *DeployHandler) ListPackages(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ListPackages(query)
+	resp, err := h.svc(c).ListPackages(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.list_failed")
 		return
@@ -339,7 +346,7 @@ func (h *DeployHandler) CreatePackage(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.CreatePackage(req, currentActor(c))
+	resp, err := h.svc(c).CreatePackage(req, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.create_failed")
 		return
@@ -352,7 +359,7 @@ func (h *DeployHandler) GetPackage(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.svc.GetPackage(id)
+	resp, err := h.svc(c).GetPackage(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.not_found")
 		return
@@ -371,7 +378,7 @@ func (h *DeployHandler) UpdatePackage(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.UpdatePackage(id, req, currentActor(c))
+	resp, err := h.svc(c).UpdatePackage(id, req, currentActor(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.update_failed")
 		return
@@ -385,7 +392,7 @@ func (h *DeployHandler) DeletePackage(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.DeletePackage(id); err != nil {
+	if err := h.svc(c).DeletePackage(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploypackage.delete_failed")
 		return
 	}
@@ -394,7 +401,7 @@ func (h *DeployHandler) DeletePackage(c *gin.Context) {
 
 func (h *DeployHandler) ListTasks(c *gin.Context) {
 	if c.Query("dashboard") == "true" {
-		resp, err := h.svc.DashboardSummary(c.Request.Context(), dashboard.Limit(c.Query("limit")), c.Query("status"), common.GetDataScope(c))
+		resp, err := h.svc(c).DashboardSummary(c.Request.Context(), dashboard.Limit(c.Query("limit")), c.Query("status"), common.GetDataScope(c))
 		if err != nil {
 			common.FailWithError(c, common.CodeError, err, "deploytask.list_failed")
 			return
@@ -407,7 +414,7 @@ func (h *DeployHandler) ListTasks(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ListTasks(query, common.GetDataScope(c))
+	resp, err := h.svc(c).ListTasks(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "deploytask.list_failed")
 		return
@@ -422,7 +429,7 @@ func (h *DeployHandler) CreateTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.CreateTaskContext(c.Request.Context(), req, currentActor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).CreateTaskContext(c.Request.Context(), req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.create_failed")
 		return
@@ -435,7 +442,7 @@ func (h *DeployHandler) GetTask(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.svc.GetTask(id, common.GetDataScope(c))
+	resp, err := h.svc(c).GetTask(id, common.GetDataScope(c))
 	if err != nil {
 		switch {
 		case isDeployTaskForbidden(err):
@@ -461,7 +468,7 @@ func (h *DeployHandler) UpdateTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.UpdateTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).UpdateTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.update_failed")
 		return
@@ -475,7 +482,7 @@ func (h *DeployHandler) DeleteTask(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.DeleteTask(id, currentActor(c), common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).DeleteTask(id, currentActor(c), common.GetDataScope(c)); err != nil {
 		failDeployTaskError(c, err, "deploytask.delete_failed")
 		return
 	}
@@ -497,7 +504,7 @@ func (h *DeployHandler) StartTask(c *gin.Context) {
 	}
 	req.IdempotencyKey = strings.TrimSpace(c.GetHeader("X-Idempotency-Key"))
 	req.RequirePreview = true
-	resp, err := h.svc.StartTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).StartTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.start_failed")
 		return
@@ -517,7 +524,7 @@ func (h *DeployHandler) PauseTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "pause", req)
+	resp, err := h.svc(c).ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "pause", req)
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.pause_failed")
 		return
@@ -537,7 +544,7 @@ func (h *DeployHandler) ResumeTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "resume", req)
+	resp, err := h.svc(c).ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "resume", req)
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.resume_failed")
 		return
@@ -557,7 +564,7 @@ func (h *DeployHandler) RetryTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "retry", req)
+	resp, err := h.svc(c).ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "retry", req)
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.retry_failed")
 		return
@@ -576,7 +583,7 @@ func (h *DeployHandler) CancelTask(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "cancel", req)
+	resp, err := h.svc(c).ControlTask(c.Request.Context(), id, currentActor(c), common.GetDataScope(c), "cancel", req)
 	if err != nil {
 		failDeployTaskError(c, err, "deploytask.cancel_failed")
 		return
@@ -595,7 +602,7 @@ func (h *DeployHandler) MarkHostResult(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.targetRequestService(c.Request.Context()).MarkHostResult(id, req, currentActor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).targetRequestService(c.Request.Context()).MarkHostResult(id, req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskHostError(c, err, "deploytask.result_failed")
 		return
@@ -751,7 +758,7 @@ func (h *DeployHandler) ListTaskEvents(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reads := h.svc.targetRequestService(c.Request.Context())
+	reads := h.svc(c).targetRequestService(c.Request.Context())
 	if _, err := reads.loadVisibleTask(id, common.GetDataScope(c)); err != nil {
 		failDeployTaskError(c, err, msgTaskEventsFailed)
 		return
@@ -788,7 +795,7 @@ func (h *DeployHandler) ListTaskLogs(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reads := h.svc.targetRequestService(c.Request.Context())
+	reads := h.svc(c).targetRequestService(c.Request.Context())
 	if _, err := reads.loadVisibleTask(id, common.GetDataScope(c)); err != nil {
 		failDeployTaskError(c, err, "deploytask.logs_failed")
 		return
@@ -852,7 +859,7 @@ func (h *DeployHandler) StreamTaskEvents(c *gin.Context) {
 	if !ok {
 		return
 	}
-	reads := h.svc.targetRequestService(c.Request.Context())
+	reads := h.svc(c).targetRequestService(c.Request.Context())
 	if _, err := reads.loadVisibleTask(id, common.GetDataScope(c)); err != nil {
 		failDeployTaskError(c, err, msgTaskEventsFailed)
 		return
@@ -939,7 +946,7 @@ func (h *DeployHandler) RollbackTask(c *gin.Context) {
 
 	userID := strconv.FormatUint(common.GetUserID(c), 10)
 
-	rollbackTask, err := h.svc.RollbackTask(c.Request.Context(), taskID, userID, common.GetDataScope(c))
+	rollbackTask, err := h.svc(c).RollbackTask(c.Request.Context(), taskID, userID, common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "business.deploy.task.rollbackFailed")
 		return
@@ -957,7 +964,7 @@ func (h *DeployHandler) GetRollbackInfo(c *gin.Context) {
 		return
 	}
 
-	rollbackTask, err := h.svc.GetRollbackTask(c.Request.Context(), taskID, common.GetDataScope(c))
+	rollbackTask, err := h.svc(c).GetRollbackTask(c.Request.Context(), taskID, common.GetDataScope(c))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			common.Success(c, nil)
@@ -979,7 +986,7 @@ func (h *DeployHandler) ResolveTargetSelection(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	result, err := h.svc.ResolveTargetSelection(c.Request.Context(), req, common.GetDataScope(c))
+	result, err := h.svc(c).ResolveTargetSelection(c.Request.Context(), req, common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "business.cmdb.selection.invalid")
 		return
@@ -1001,7 +1008,7 @@ func (h *DeployHandler) PreviewTask(c *gin.Context) {
 			return
 		}
 	}
-	result, err := h.svc.PreviewTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
+	result, err := h.svc(c).PreviewTaskContext(c.Request.Context(), id, req, currentActor(c), common.GetDataScope(c))
 	if err != nil {
 		failDeployTaskError(c, err, "business.deploy.preview.conflict")
 		return
