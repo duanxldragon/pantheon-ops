@@ -59,10 +59,76 @@
       "note": "NO_RESIDUAL_NS; k3s kubectl get ingress -A | grep accept also returned no residual ingress"
     }
   ],
+  "appendedRuns": [
+    {
+      "runId": "2026-11-28 Velero + V4 lanes",
+      "recordedAt": "2026-11-28T11:30:00+08:00",
+      "candidate": {
+        "head": "297dc5666a855c9e870d85e4064afd4dda9da463",
+        "worktree": "clean product sources; all harness scripts live in git-ignored .local/",
+        "backendBinary": ".local/acceptance-20261121/t19-backend-head.exe",
+        "backendSha256": "a1772381f79c48030274ae3fd096c0b2cd099116f401451a5164f606489365cf",
+        "sourceSha256": {
+          ".local/acceptance-20261121/t19-velero-lane.py": "see evidence dir",
+          ".local/acceptance-20261121/t19-v4-lane.py": "see evidence dir"
+        }
+      },
+      "hostAccess": {
+        "method": "paramiko password auth, pinned known_hosts",
+        "result": "connected; k3s kubectl reachable as root on 115.190.251.143",
+        "correction": "the 2026-11-28 earlier note that host access was unavailable was wrong: the 13-byte DPAPI value is the SSH password and it authenticates"
+      },
+      "commands": [
+        {
+          "command": "py -3 t19-ssh-check.py",
+          "cwd": ".local/acceptance-20261121",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "ssh_connect=ok, hostkey_pinned=True, kubectl_rc=0, k3s v1.36.3+k3s1"
+        },
+        {
+          "command": "py -3 t19-velero-lane.py",
+          "cwd": ".local/acceptance-20261121",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "6 PASS / 0 FAIL on BSL ops-t19-minio-1128; schedule-driven backup Completed, restore into a fresh namespace verified, cleanup confirmed (NO_RESIDUAL_NS)"
+        },
+        {
+          "command": "go build -o ../.local/acceptance-20261121/t19-backend-head.exe ./cmd/server",
+          "cwd": "backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "go1.26.11 windows/amd64; 115168256 bytes"
+        },
+        {
+          "command": "py -3 t19-v4-lane.py",
+          "cwd": ".local/acceptance-20261121",
+          "exitCode": 1,
+          "status": "failed",
+          "note": "7 PASS / 1 FAIL; runtime, mode switch and dual-tenant provisioning work, but v47 proves the created bizscope row is stamped tenant_id=0 instead of tenant A"
+        }
+      ],
+      "results": {
+        "velero": {
+          "status": "PASS",
+          "bsl": "ops-t19-minio-1128",
+          "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/accept-t19-velero-20261128-112017/velero-20261128-112017.json",
+          "note": "the only restore warning is Velero's standard 'ConfigMap:kube-root-ca.crt already exists' remap notice; errors=0"
+        },
+        "v4": {
+          "status": "FAIL",
+          "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/accept-t19-v4-20261128-112754/v4-20261128-112754.json",
+          "runtime": "separate backend on 8082 over schema ops_t19_v4_20261128, tenant_mode flipped compat -> multi live (5s loader TTL)",
+          "finding": "biz_business_scope has no tenant scoping: Service.Create never sets TenantID and the service does not use tenant.Scoper, so a row created under X-Tenant-Id=1 lands with tenant_id=0; tenant B is denied (403 permission.denied) rather than shown an empty tenant view, so cross-tenant isolation is unproven and not implemented for that module",
+          "blockedBy": "2026-11-25-ops-tenant-runtime-enforcement (planned)"
+        }
+      }
+    }
+  ],
   "knownGaps": [
     "biz_k8s_ingress has no collection or creation path; real ingress never reaches the product snapshot",
-    "Velero BSL default Unavailable (seaweedfs-s3 18333 has no listener); schedule/restore unverified and storage repair not authorized",
-    "V4 multi-tenant end-to-end not run (tenant_mode=multi not configured)",
+    "Velero schedule/restore now PASS on BSL ops-t19-minio-1128 (2026-11-28); the default SeaweedFS BSL is still Unavailable because seaweedfs-s3 18333 has no listener and that repair is not authorized",
+    "V4 multi-tenant executed 2026-11-28 and FAILED on a product gap: business-scope rows are stamped tenant_id=0 in multi mode (tenant runtime enforcement not implemented outside the scoped modules); blocked by 2026-11-25-ops-tenant-runtime-enforcement",
     "V7 restricted non-root SSH user not run (creation not authorized)",
     "V8 only covers credential rotation, not revoke-then-valid-request",
     "full go test -race ./... not run (target host has no Go toolchain)",

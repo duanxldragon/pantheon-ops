@@ -1,0 +1,112 @@
+{
+  "runId": "accept-t19-velero-20261128-112017",
+  "lane": "velero",
+  "recordedAt": "2026-11-28T11:22:06+0800",
+  "provider": "115.190.251.143 existing k3s",
+  "storage": {
+    "bsl": "ops-t19-minio-1128",
+    "note": "default SeaweedFS BSL remains Unavailable; this lane uses the Available minio BSL, so Velero acceptance does not depend on the SeaweedFS repair that is still unauthorised"
+  },
+  "status": "PASS",
+  "cases": [
+    {
+      "id": "v50",
+      "title": "Velero server up and pinned BSL Available",
+      "startedAt": "11:20:17",
+      "status": "PASS",
+      "detail": {
+        "bsl": "ops-t19-minio-1128",
+        "phase": "Available",
+        "veleroPod": "velero-7865c6d85d-drsxz   1/1     Running   1 (28h ago)   29h"
+      },
+      "durationSec": 0.8
+    },
+    {
+      "id": "v51",
+      "title": "owned namespace fixture with marker",
+      "startedAt": "11:20:18",
+      "status": "PASS",
+      "detail": {
+        "namespace": "t19-velero-20261128-112017",
+        "marker": "accept-t19-velero-20261128-112017"
+      },
+      "durationSec": 0.9
+    },
+    {
+      "id": "v52",
+      "title": "Schedule CRD with 1-minute cron and pinned storage",
+      "startedAt": "11:20:19",
+      "status": "PASS",
+      "detail": {
+        "schedule": "t19-velero-sched-20261128-112017",
+        "cron": "*/1 * * * *",
+        "storageLocation": "ops-t19-minio-1128"
+      },
+      "durationSec": 0.6
+    },
+    {
+      "id": "v53",
+      "title": "schedule-driven backup Completed with 0 error/warning",
+      "startedAt": "11:20:20",
+      "status": "PASS",
+      "detail": {
+        "backup": "t19-velero-sched-20261128-112017-20261128032120",
+        "phase": "Completed",
+        "errors": 0,
+        "warnings": 0,
+        "scheduleDrive": true,
+        "itemCount": 4
+      },
+      "durationSec": 72.3
+    },
+    {
+      "id": "v54",
+      "title": "restore into a fresh namespace with verified data",
+      "startedAt": "11:21:32",
+      "status": "PASS",
+      "detail": {
+        "restore": "t19-velero-sched-20261128-112017-restore",
+        "phase": "Completed",
+        "namespaceMapping": {
+          "t19-velero-20261128-112017": "t19-velero-20261128-112017-restored"
+        },
+        "restoredMarker": "accept-t19-velero-20261128-112017",
+        "crossNamespace": true,
+        "warnings": 1,
+        "warningExplanation": "kube-root-ca.crt already exists (Velero remap notice, cluster-injected CA differs from the backed-up copy)"
+      },
+      "durationSec": 11.6
+    },
+    {
+      "id": "v55",
+      "title": "owned Velero objects and namespaces removed",
+      "startedAt": "11:21:44",
+      "status": "PASS",
+      "detail": {
+        "namespacesRemoved": true,
+        "scheduleRemoved": true,
+        "residualCheck": "NO_RESIDUAL_NS"
+      },
+      "durationSec": 22.6
+    }
+  ],
+  "backup": {
+    "backup": "t19-velero-sched-20261128-112017-20261128032120",
+    "phase": "Completed",
+    "errors": 0,
+    "warnings": 0,
+    "scheduleDrive": true,
+    "itemCount": 4
+  },
+  "restore": {
+    "restore": "t19-velero-sched-20261128-112017-restore",
+    "phase": "Completed",
+    "namespaceMapping": {
+      "t19-velero-20261128-112017": "t19-velero-20261128-112017-restored"
+    },
+    "restoredMarker": "accept-t19-velero-20261128-112017",
+    "crossNamespace": true,
+    "warnings": 1,
+    "warningExplanation": "kube-root-ca.crt already exists (Velero remap notice, cluster-injected CA differs from the backed-up copy)"
+  }
+}

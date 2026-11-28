@@ -1,6 +1,6 @@
 # 真实环境残余验收（多租户、受限角色、SA 轮换、Ingress、Velero、race Redis）
 
-- Status: in-progress（k8s lane 已在主机执行；环境类残余仍开放）
+- Status: in-progress（k8s lane 17/17、Velero 6/6 已过；V4 暴露租户强制缺口，V7/V8/race/ArgoCD 仍开放）
 - Updated: 2026-11-27
 - Baseline: 444ce8e（报告）/ a2d69d4a（规划）
 - Candidate: `820f01b1`（backend sha256 `6f42371d…`）· Run `accept-t19-2232`
@@ -46,7 +46,7 @@ BSL `default` = Unavailable：`ListObjectsV2` 连 `seaweedfs-s3.pantheon-p0-seaw
 ## Next Atomic Action
 
 1. Ingress 快照缺口已由 `2026-11-27-ops-ingress-snapshot-collection` 关闭（completed）。
-2. 剩余项按"环境具备一项验一项"：V4（需 multi + 两租户）、V7（需受限用户授权）、V8（需 SA 撤销路径）、Velero（需存储修复授权）、完整 `-race`（宿主 CI）、WS 服务端释放观测。
+2. 剩余项按"环境具备一项验一项"：V4 需先由 `2026-11-25-ops-tenant-runtime-enforcement` 补齐业务模块写路径租户归属（当前 `tenant_id=0`），再重跑 `t19-v4-lane.py`；V7 需主机级建用户授权；V8 需 SA 撤销路径；完整 `-race` 需 Linux/CI 宿主；WS 服务端释放观测待补；T12 需常驻端口转发授权。
 
 ## Evidence
 
@@ -58,8 +58,29 @@ BSL `default` = Unavailable：`ListObjectsV2` 连 `seaweedfs-s3.pantheon-p0-seaw
 ## Known Gaps
 
 - Ingress 快照链路缺口已由 `2026-11-27-ops-ingress-snapshot-collection` 关闭（采集入口 + 权限键可见性）。
-- Velero BSL Unavailable，未修；schedule/restore 未验。
-- V4 多租户、V7 受限 SSH、V8 完整轮换撤销未执行。
+- Velero schedule/restore 已 PASS（minio BSL `ops-t19-minio-1128`）；`default` SeaweedFS BSL 仍 Unavailable，属存储归属问题，未修。
+- V4 双租户已执行但 FAIL：`biz_business_scope` 行 `tenant_id=0`，租户隔离未实现，阻塞于 `2026-11-25-ops-tenant-runtime-enforcement`。
+- V7 受限 SSH、V8 撤销路径未执行。
 - 完整 `-race` 未执行；不宣称 race PASS。
 - WebSocket 服务端资源释放未观测。
 - T12 ArgoCD 真实 provider 未验。
+
+## 2026-11-28 本轮执行（候选 297dc566）
+
+上一条「复核」里关于主机访问的判断是**错的**，先纠正：`.local/acceptance-20261121/runtime-live/private-ssh-current.dpapi` 解出的 13 字节就是 SSH **password**（harness 用 paramiko 密码认证 + pinned `known_hosts`，不需要私钥）。实测 `ssh_connect=ok` / `hostkey_pinned=True` / `k3s kubectl` rc=0，主机 k3s v1.36.3+k3s1 可操作。**主机访问不是阻塞项**，不要再按它规划。
+
+本轮实际执行了两条 lane：
+
+- **Velero schedule/restore：PASS 6/6**。集群已有 Available 的 BSL `ops-t19-minio-1128`，不必先修 SeaweedFS。`v50–v55` 覆盖 server+BSL、fixture、Schedule CRD（`*/1 * * * *`）、schedule 驱动的 Backup（errors=0/warnings=0）、restore 到新命名空间并核对 marker、清理与残留核验。唯一 restore warning 是标准 `kube-root-ca.crt already exists`，已在证据中解释。证据：`accept-t19-velero-20261128-112017/`。
+- **V4 双租户：FAIL（7 PASS / 1 FAIL），是产品缺口**。独立 schema `ops_t19_v4_20261128` + 第二实例 8082，`platform.tenant_mode` 热切 `compat→multi` 生效，两个租户与 owner 管理员均可登录；但 `POST /business/bizscope` 建出来的行是 `tenant_id=0`（`Service.Create` 不写 `TenantID`，该模块没有 `tenant.Scoper`），租户 B 被 403 `permission.denied` 挡下而不是看到本租户空视图。跨租户隔离**未证明**，阻塞于 `2026-11-25-ops-tenant-runtime-enforcement`。证据：`accept-t19-v4-20261128-112754/`。
+
+仍开放：V7（需主机级建用户授权）、V8（SA 撤销路径）、完整 `-race`（本机只有 cygwin gcc，明确拒绝 native Windows cgo；`D:\msys64` MinGW 不存在）、T12 ArgoCD 真实 provider（需常驻端口转发）、WS 服务端释放观测。
+
+## 2026-11-28 早先复核（结论已被上节替换）
+
+本轮没有新增主机侧证据，剩余项状态未变。
+
+- 主机访问未取得：`.local/acceptance-20261121/runtime-live/private-ssh-current.dpapi` 解出的是 13 字节口令，不是私钥本体；对应私钥文件未定位，`Add-Type` 被本地安全策略拦截，无法继续走 DPAPI 解密路径。没有猜测口令重试，也没有改用其他凭据。
+- 本机 Docker daemon 不可用（`docker desktop-linux` 无响应），集群侧隔离验证没有执行条件。
+- 因此 V4 多租户、V7 受限 SSH、V8 完整轮换撤销、Velero schedule/restore 仍未执行；Ingress 快照链路的代码修复归 `2026-11-27-ops-ingress-snapshot-collection`，真实集群复验同样卡在上面两条。
+- 维持"不宣称 race PASS"的口径：本包的 race 缺口不由本轮变更承担。

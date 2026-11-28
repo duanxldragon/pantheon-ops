@@ -24,9 +24,9 @@
     },
     {
       "id": "T19-VELERO-BSL",
-      "status": "open",
-      "severity": "high",
-      "summary": "Velero BSL default is Unavailable: seaweedfs-s3 endpoint 192.168.94.127:18333 has no listener and the namespace holds a Service only. Storage repair was not authorized, so schedule/restore stays unverified."
+      "status": "mitigated",
+      "severity": "low",
+      "summary": "Superseded 2026-11-28: schedule/restore PASS on the Available minio BSL ops-t19-minio-1128, so Velero acceptance no longer depends on the SeaweedFS repair. The default SeaweedFS BSL is still Unavailable (18333 has no listener) and remains a storage-ownership gap, not an acceptance blocker."
     },
     {
       "id": "T19-V7-RESTRICTED-SSH",
@@ -36,9 +36,9 @@
     },
     {
       "id": "T19-V4-MULTITENANT",
-      "status": "open",
+      "status": "failed",
       "severity": "high",
-      "summary": "tenant_mode=multi is not configured; two-tenant end-to-end was not executed."
+      "summary": "Executed 2026-11-28 on an isolated multi-mode runtime (schema ops_t19_v4_20261128, backend 8082): mode flip and dual-tenant provisioning pass, but biz_business_scope rows are written with tenant_id=0 because Service.Create never stamps TenantID and the module has no tenant.Scoper. Tenant B is refused with 403 rather than seeing an empty tenant view, so isolation is unproven. Blocked by 2026-11-25-ops-tenant-runtime-enforcement."
     },
     {
       "id": "T19-RACE",
@@ -82,3 +82,13 @@ k8s lane 本身是干净的，17 项全绿且清理可核。判 changes requeste
 - 未修复 Velero 存储、未创建非 root 用户、未在主机装 Go/MySQL，也未启动常驻端口转发。
 - 未改用本地 docker-desktop 集群替代主机。
 - 未为了让用例变绿而手工往 `biz_k8s_ingress` 塞行。
+
+## 2026-11-28 增补（候选 297dc566）
+
+两条 findings 在本轮改了状态，另修正一条早前写错的结论：
+
+1. **主机访问是通的**。早前记录说 DPAPI 解出 13 字节口令、主机不可达，这条被实测推翻：harness 用 paramiko 密码认证 + pinned `known_hosts`，`ssh_connect=ok`、`k3s kubectl` rc=0。把主机访问当作阻塞会一直在错误前提下做判断。
+2. **T19-VELERO-BSL → mitigated**。集群已有 Available 的 `ops-t19-minio-1128` BSL，新增 lane `v50–v55` 实跑 schedule→backup→restore→清理 6/6 PASS，errors=0，唯一 warning 是 Velero 标准的 `kube-root-ca.crt already exists` 映射提示，已在证据里写明。`default` SeaweedFS BSL 仍 Unavailable，但那是存储归属问题，不再阻塞本包验收。
+3. **T19-V4-MULTITENANT → failed（产品缺口）**。multi 模式现在能开、两租户能建能登录，但 `biz_business_scope` 写入不盖租户（行是 `tenant_id=0`），B 侧是被 403 权限墙挡住而不是看到本租户空视图。这不是环境 gap，是运行时租户强制没覆盖到该模块，应回 `2026-11-25-ops-tenant-runtime-enforcement` 实现后重跑。
+
+本轮没有为了让 V4 变绿去改业务代码或直接 UPDATE `tenant_id`——那会把"未实现"伪装成"已通过"。证据：`accept-t19-velero-20261128-112017/`、`accept-t19-v4-20261128-112754/`。

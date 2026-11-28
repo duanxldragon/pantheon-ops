@@ -77,3 +77,50 @@ cd .local/acceptance-20261121 && py -3 t19-start-runtime.py
 ```
 
 逐用例证据：`accept-t19-2232/k*.json`；汇总：`accept-t19-2232/summary-20261127-223414.json`。
+
+## 2026-11-28 增补（覆盖上表「V4」与「Velero」两行）
+
+候选：`297dc5666a855c9e870d85e4064afd4dda9da463`（工作区产品源码干净，验收脚本全部在 git-ignored `.local/`）。
+
+### 先修正一条错误结论
+
+2026-11-28 早先的记录写过「主机访问不可得、`.local/acceptance-20261121/runtime-live/private-ssh-current.dpapi` 解出 13 字节口令而非私钥」。**这条是错的**：该 harness 用 paramiko **密码认证**（`PANTHEON_VERIFY_SSH_PASSWORD`）+ pinned `known_hosts`，13 字节就是正确口令。实测 `ssh_connect=ok`、`hostkey_pinned=True`、`k3s kubectl` rc=0，主机 k3s v1.36.3+k3s1 可直接操作。后续不要再把主机访问当作阻塞。
+
+### Velero schedule/restore：PASS（6/6）
+
+关键发现：集群里已有 **Available** 的 BSL `ops-t19-minio-1128`（minio `192.168.94.127:9000`，bucket 同名），所以 Velero 验收**不依赖**仍 Unavailable 的 SeaweedFS `default` BSL，也不需要那笔未获授权的存储修复。
+
+| 用例 | 内容                                                  | 结果 |
+| ---- | ----------------------------------------------------- | ---- |
+| v50  | Velero server Running + 指定 BSL Available            | PASS |
+| v51  | 归属命名空间 + marker ConfigMap fixture               | PASS |
+| v52  | Schedule CRD（`*/1 * * * *`，storageLocation 固定）   | PASS |
+| v53  | Schedule 驱动的 Backup Completed，errors=0 warnings=0 | PASS |
+| v54  | Restore 到新命名空间且数据核对通过（crossNamespace）  | PASS |
+| v55  | 归属 Velero 对象与命名空间清理 + 残留核验             | PASS |
+
+Restore 的唯一 warning 是 Velero 标准提示 `ConfigMap:kube-root-ca.crt already exists`（集群注入的 CA 与备份副本不同），errors=0，已在证据里显式记录解释。
+
+证据：`accept-t19-velero-20261128-112017/velero-20261128-112017.json`。
+
+### V4 双租户：FAIL（7 PASS / 1 FAIL）——产品缺口，不是环境问题
+
+`tenant_mode=multi` 这次真的开起来了：独立 schema `ops_t19_v4_20261128` + 第二个后端实例（8082），`platform.tenant_mode` 由 `compat` 热切到 `multi`（5s loader TTL 内生效），两个租户 `t19-v4-20261128-a/b` 及其 owner 管理员均创建成功并能登录。
+
+失败点在数据归属：
+
+- 平台管理员带可信头 `X-Tenant-Id: 1` 在租户 A 下 `POST /business/bizscope` 成功，但落库行是 **`tenant_id=0`**（v47 FAIL：`scope row tenant_id=0, expected 1`）。
+- 根因：`biz_business_scope` 的 `Service.Create` 从不写入 `TenantID`，该模块也没有使用 `tenant.Scoper`/`WithTenantScope`；租户作用域只接进了 service catalog、cmdb、k8s、argocd 等部分模块。
+- 因此租户 B 的「看不到 A 资源」是被 **403 `permission.denied`** 挡下的，而不是看到本租户的空视图；这不能算跨租户隔离通过，只是权限墙。
+
+结论：V4 现在有真实结论了——**多租户运行时强制未覆盖 bizscope 这类业务模块**，需要在 `2026-11-25-ops-tenant-runtime-enforcement`（planned）里补齐写路径租户归属与读路径过滤，再重跑本 lane。证据：`accept-t19-v4-20261128-112754/v4-20261128-112754.json`。
+
+### 本轮仍未执行的项
+
+| 项                   | 原因                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| V7 低权限 SSH 用户   | 主机无 uid≥1000 用户；建用户属主机级变更，仍需显式授权                                               |
+| V8 SA 撤销           | 只覆盖了凭据轮换（k13）；SA 撤销后合法请求、旧 client 不复活未验                                     |
+| 完整 `go test -race` | 本机只有 cygwin gcc（明确拒绝 native Windows cgo），`D:\msys64` MinGW 工具链不存在；需 Linux/CI 宿主 |
+| T12 真实 ArgoCD      | ArgoCD 无 Ingress，需要常驻端口转发，超出临时资源授权                                                |
+| WS 服务端释放        | 仍只有客户端侧观测                                                                                   |
