@@ -128,7 +128,7 @@
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "candidateHead": "2c02da3d + uncommitted deploy worktree"
+    "candidateHead": "63231be5"
   }
 }
 ```
