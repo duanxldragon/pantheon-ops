@@ -9,6 +9,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -25,6 +26,7 @@ const whereClusterAndNamespace = "cluster_id = ? AND namespace = ?"
 //
 //nolint:revive // Service names retain the namespace domain prefix for module wiring clarity.
 type NamespaceService struct {
+	tenant.Scoper
 	clusterSvc *cluster.ClusterService
 	db         *gorm.DB
 }
@@ -33,6 +35,19 @@ type NamespaceService struct {
 func NewNamespaceService(clusterSvc *cluster.ClusterService, db *gorm.DB) *NamespaceService {
 	return &NamespaceService{clusterSvc: clusterSvc, db: db}
 }
+
+// WithTenantContext binds the request tenant and the cluster service it reads
+// through to a shallow clone.
+func (s *NamespaceService) WithTenantContext(ctx *tenant.Context) *NamespaceService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	return &clone
+}
+
+func (s *NamespaceService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
 
 // Migrate creates or updates namespace binding tables.
 func (s *NamespaceService) Migrate() error {
@@ -51,7 +66,7 @@ func (s *NamespaceService) bindingWithContext(ctx context.Context, clusterID uin
 		return nil, errors.New("database.not_initialized")
 	}
 	var item NamespaceBinding
-	if err := s.db.WithContext(ctx).Where(whereClusterAndNamespace, clusterID, name).First(&item).Error; err != nil {
+	if err := s.scoped(s.db.WithContext(ctx)).Where(whereClusterAndNamespace, clusterID, name).First(&item).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("k8s.namespace.binding_required")
 		}
@@ -112,7 +127,7 @@ func (s *NamespaceService) WithWriteForClusterWithContext(ctx context.Context, c
 	}
 	return s.clusterSvc.WithClientsetLockWithContext(ctx, clusterID, dataScope, func(tx *gorm.DB, item *cluster.Cluster, clientset kubernetes.Interface) error {
 		var binding NamespaceBinding
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(whereClusterAndNamespace, clusterID, name).First(&binding).Error
+		err := s.scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).Where(whereClusterAndNamespace, clusterID, name).First(&binding).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("k8s.namespace.binding_required")
 		}
@@ -171,7 +186,7 @@ func (s *NamespaceService) ReadableNamespaces(ctx context.Context, clusterID uin
 		return map[string]struct{}{}, nil
 	}
 	var names []string
-	if err := s.db.WithContext(ctx).Model(&NamespaceBinding{}).
+	if err := s.scoped(s.db.WithContext(ctx)).Model(&NamespaceBinding{}).
 		Where("cluster_id = ? AND business_scope_id = ? AND environment = ?", clusterID, cluster.BusinessScopeID, cluster.Environment).
 		Pluck("namespace", &names).Error; err != nil {
 		return nil, err
@@ -235,13 +250,13 @@ func (s *NamespaceService) Create(clusterID uint64, req CreateNamespaceRequest, 
 		return nil, errors.New("database.not_initialized")
 	}
 	actions, _ := json.Marshal(req.AllowedActions)
-	binding := NamespaceBinding{ClusterID: clusterID, Namespace: req.Name, BusinessScopeID: req.BusinessScopeID, Environment: req.Environment, AllowedActions: string(actions)}
-	if err := s.db.Where(whereClusterAndNamespace, clusterID, req.Name).FirstOrCreate(&binding).Error; err != nil {
+	binding := NamespaceBinding{TenantID: s.TenantOwnerID(), ClusterID: clusterID, Namespace: req.Name, BusinessScopeID: req.BusinessScopeID, Environment: req.Environment, AllowedActions: string(actions)}
+	if err := s.scoped(s.db).Where(whereClusterAndNamespace, clusterID, req.Name).FirstOrCreate(&binding).Error; err != nil {
 		return nil, err
 	}
 	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
 	if err != nil {
-		_ = s.db.Delete(&binding).Error
+		_ = s.scoped(s.db).Delete(&binding).Error
 		return nil, err
 	}
 
@@ -256,7 +271,7 @@ func (s *NamespaceService) Create(clusterID uint64, req CreateNamespaceRequest, 
 	}
 	created, err := clientset.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{})
 	if err != nil {
-		_ = s.db.Delete(&binding).Error
+		_ = s.scoped(s.db).Delete(&binding).Error
 		return nil, errors.New("k8s.namespace.create_failed")
 	}
 	item := toNamespaceItem(created)
@@ -286,7 +301,7 @@ func (s *NamespaceService) Delete(clusterID uint64, name, resourceVersion string
 		}
 		return errors.New("k8s.namespace.delete_failed")
 	}
-	return s.db.Where(whereClusterAndNamespace, clusterID, name).Delete(&NamespaceBinding{}).Error
+	return s.scoped(s.db).Where(whereClusterAndNamespace, clusterID, name).Delete(&NamespaceBinding{}).Error
 }
 
 func toNamespaceItem(ns *corev1.Namespace) NamespaceItem {

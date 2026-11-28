@@ -109,11 +109,11 @@ func (h *WorkloadHandler) PodLogs(c *gin.Context) {
 	}
 	ctx, cancel := context.WithCancel(c.Request.Context())
 	defer cancel()
-	if err := h.svc.RequireLogAccess(ctx, clusterID, namespace, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).RequireLogAccess(ctx, clusterID, namespace, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeForbidden, err, "k8s.workload.logs_forbidden")
 		return
 	}
-	clientset, err := h.svc.clusterSvc.GetClientset(clusterID, common.GetDataScope(c))
+	clientset, err := h.service(c).clusterSvc.GetClientset(clusterID, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.workload.pods_failed")
 		return

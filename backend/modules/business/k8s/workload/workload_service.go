@@ -11,6 +11,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -38,6 +39,18 @@ type WorkloadService struct {
 // NewWorkloadService creates a Kubernetes workload service.
 func NewWorkloadService(clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *WorkloadService {
 	return &WorkloadService{clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
+}
+
+// WithTenantContext rebinds the cluster and namespace services to the request tenant.
+func (s *WorkloadService) WithTenantContext(ctx *tenant.Context) *WorkloadService {
+	clone := *s
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
 }
 
 // RequireLogAccess proves the namespace is bound to the scoped cluster owner

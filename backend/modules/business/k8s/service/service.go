@@ -11,6 +11,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -100,6 +101,18 @@ type ServiceService struct {
 // NewServiceService creates a Service service.
 func NewServiceService(clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *ServiceService {
 	return &ServiceService{clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
+}
+
+// WithTenantContext rebinds the cluster and namespace services to the request tenant.
+func (s *ServiceService) WithTenantContext(ctx *tenant.Context) *ServiceService {
+	clone := *s
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
 }
 
 // Migrate is a no-op for the live resource type.

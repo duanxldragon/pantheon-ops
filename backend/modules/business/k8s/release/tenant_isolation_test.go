@@ -23,9 +23,12 @@ func TestReleaseTenantIsolation(t *testing.T) {
 	if err := clusterSvc.Migrate(); err != nil {
 		t.Fatal(err)
 	}
-	item := cluster.Cluster{Code: "tenant-release", Name: "Tenant Release", Environment: "test"}
-	if err := db.Create(&item).Error; err != nil {
-		t.Fatal(err)
+	itemA := cluster.Cluster{TenantID: 11, Code: "tenant-release", Name: "Tenant Release A", Environment: "test"}
+	itemB := cluster.Cluster{TenantID: 22, Code: "tenant-release", Name: "Tenant Release B", Environment: "test"}
+	for _, item := range []*cluster.Cluster{&itemA, &itemB} {
+		if err := db.Create(item).Error; err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	base := NewReleaseService(db, clusterSvc)
@@ -36,14 +39,16 @@ func TestReleaseTenantIsolation(t *testing.T) {
 	svcB := base.WithTenantContext(multiTenant(22))
 
 	snapshot := releaseRequestSnapshot{
-		Operation: "apply", Name: "api", ClusterID: item.ID, Namespace: "default",
+		Operation: "apply", Name: "api", ClusterID: itemA.ID, Namespace: "default",
 		WorkloadType: "deployment", WorkloadName: "api", ContainerName: "api", Image: "api:v2",
 	}
+	snapshotB := snapshot
+	snapshotB.ClusterID = itemB.ID
 	createdA, replayA, err := svcA.persistIntentWithKey(snapshot, "same-key", "a", nil)
 	if err != nil || replayA {
 		t.Fatalf("tenant 11 release: %+v replay=%v err=%v", createdA, replayA, err)
 	}
-	createdB, replayB, err := svcB.persistIntentWithKey(snapshot, "same-key", "b", nil)
+	createdB, replayB, err := svcB.persistIntentWithKey(snapshotB, "same-key", "b", nil)
 	if err != nil || replayB {
 		t.Fatalf("tenant 22 reusing the same idempotency key: %+v replay=%v err=%v", createdB, replayB, err)
 	}

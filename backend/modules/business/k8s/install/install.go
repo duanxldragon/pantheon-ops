@@ -72,7 +72,7 @@ func NewInstallService(db *gorm.DB, hostService *host.HostService) *InstallServi
 }
 
 // InitInstallModule initialises the install module and registers its routes.
-func InitInstallModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService) *InstallService {
+func InitInstallModule(r gin.IRoutes, db *gorm.DB, hostService *host.HostService) *InstallService {
 	svc := NewInstallService(db, hostService)
 	r.GET("/install", svc.List)
 	r.POST("/install", svc.Create)
@@ -146,7 +146,7 @@ func (s *InstallService) Create(c *gin.Context) {
 		return
 	}
 	if s.hostService != nil {
-		hostList, err := s.hostService.List(host.HostListQuery{Keyword: strings.TrimSpace(req.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
+		hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(req.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
 		if err != nil || hostList == nil || hostList.Total == 0 {
 			common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
 			return

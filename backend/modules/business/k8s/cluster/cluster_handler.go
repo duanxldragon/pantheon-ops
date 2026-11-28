@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,6 +24,11 @@ type ClusterHandler struct {
 // NewClusterHandler creates the Kubernetes cluster HTTP handler.
 func NewClusterHandler(svc *ClusterService) *ClusterHandler {
 	return &ClusterHandler{svc: svc}
+}
+
+// service binds the request tenant to the cluster service.
+func (h *ClusterHandler) service(c *gin.Context) *ClusterService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers Kubernetes cluster endpoints.
@@ -45,7 +51,7 @@ func (h *ClusterHandler) GetCredential(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.GetCredential(id, common.GetDataScope(c))
+	resp, err := h.service(c).GetCredential(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.credential_not_found")
 		return
@@ -66,7 +72,7 @@ func (h *ClusterHandler) RotateCredential(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.RotateCredential(id, req, strconv.FormatUint(common.GetUserID(c), 10), common.GetDataScope(c))
+	resp, err := h.service(c).RotateCredential(id, req, strconv.FormatUint(common.GetUserID(c), 10), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.credential_rotate_failed")
 		return
@@ -81,7 +87,7 @@ func (h *ClusterHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.service(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.list_failed")
 		return
@@ -96,7 +102,7 @@ func (h *ClusterHandler) GetByID(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.GetByID(id, common.GetDataScope(c))
+	resp, err := h.service(c).GetByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.not_found")
 		return
@@ -118,7 +124,7 @@ func (h *ClusterHandler) Create(c *gin.Context) {
 		deptID = scope.DeptID
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Create(req, createdBy, deptID)
+	resp, err := h.service(c).Create(req, createdBy, deptID)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.create_failed")
 		return
@@ -141,7 +147,7 @@ func (h *ClusterHandler) Update(c *gin.Context) {
 		return
 	}
 	updatedBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Update(id, req, updatedBy, common.GetDataScope(c))
+	resp, err := h.service(c).Update(id, req, updatedBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.update_failed")
 		return
@@ -158,7 +164,7 @@ func (h *ClusterHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.Delete(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).Delete(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.delete_failed")
 		return
 	}
@@ -174,7 +180,7 @@ func (h *ClusterHandler) Sync(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Sync(id, common.GetDataScope(c))
+	resp, err := h.service(c).Sync(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.sync_failed")
 		return
@@ -189,7 +195,7 @@ func (h *ClusterHandler) GetNodes(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.GetNodes(c.Request.Context(), id, common.GetDataScope(c))
+	resp, err := h.service(c).GetNodes(c.Request.Context(), id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.nodes_failed")
 		return

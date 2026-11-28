@@ -1,6 +1,6 @@
-# bizscope + cmdb + deploy 租户强制 findings-first 审查（实现者自审，独立评审待补）
+# bizscope + cmdb + deploy + k8s 租户强制 findings-first 审查（实现者自审，独立评审待补）
 
-作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy。**这是执行者自审，不替代独立评审。**
+作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy、第 4 组 k8s。**这是执行者自审，不替代独立评审。**
 
 ## Machine Readable
 
@@ -95,10 +95,52 @@
       "summary": "Queue recovery reads the task row without tenant scope and replays credential/package definitions from that row (the T04 contract). It does not re-check credential tenant ownership at the worker."
     },
     {
+      "id": "TRE-K8S-ROUTE-TENANT",
+      "status": "passed",
+      "severity": "none",
+      "summary": "The k8s main group, backup group and install group mount TenantScopedBusinessGroup; install keeps its original path and stays admin-only until permission routes are registered."
+    },
+    {
+      "id": "TRE-K8S-ROOT-SCOPE",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Cluster, namespace binding, ingress, storage snapshots, helm, release and the four Velero roots apply tenant read filters and stamp TenantOwnerID on create; guessed-id reads/updates/deletes are refused and leave the other tenant's row unchanged."
+    },
+    {
+      "id": "TRE-K8S-DERIVED",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Workload, ConfigMap, Secret, Service, Namespace, Release, Ingress, Storage and Backup rebind their cluster/namespace services in WithTenantContext, so live-resource authorization inherits the request tenant."
+    },
+    {
+      "id": "TRE-K8S-RECONCILER",
+      "status": "passed",
+      "severity": "none",
+      "summary": "The Velero reconciler and expiry cleanup rebind the cluster service to each durable row's TenantID before touching the cluster."
+    },
+    {
+      "id": "TRE-K8S-INSTALL-PERMISSIONS",
+      "status": "open",
+      "severity": "medium",
+      "summary": "The two install routes have no permission-route binding, so switching them to the fail-closed group makes them admin-only. Product must decide whether to expose them to scoped roles."
+    },
+    {
+      "id": "TRE-K8S-DRILL",
+      "status": "open",
+      "severity": "medium",
+      "summary": "biz_velero_drill has a TenantID column, but DrillService is not routed and not scoped; it must be finished before drill endpoints are exposed."
+    },
+    {
+      "id": "TRE-K8S-RBAC",
+      "status": "open",
+      "severity": "low",
+      "summary": "The namespace allow-list query filters cluster_id and namespace without an explicit tenant predicate; the cluster id is already validated by the tenant-bound cluster service in the same request."
+    },
+    {
       "id": "TRE-ENFORCEMENT-INCOMPLETE",
       "status": "open",
       "severity": "high",
-      "summary": "PLAN groups 4-7 (k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
+      "summary": "PLAN groups 5-7 (filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
     },
     {
       "id": "TRE-BIZSCOPE-ERROR-SHAPE",
@@ -128,19 +170,21 @@
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "candidateHead": "63231be5"
+    "candidateHead": "1df9ba3d + uncommitted k8s worktree"
   }
 }
 ```
 
 ## 为什么判 changes requested
 
-bizscope、cmdb、deploy 这三组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试与实时 V4 lane 都对得上；deploy 全量 269 个测试也通过。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 4–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 3/7 的"租户强制"不能按完成关闭。
+bizscope、cmdb、deploy、k8s 这四组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试都对得上；deploy 全量 269 个测试和 k8s 13 个包也通过。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 5–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 4/7 的"租户强制"不能按完成关闭。
 
 ## 执行者没有做的事
 
 - 没有为了让 V4 变绿去直接 UPDATE 业务表的 `tenant_id`，而是改写入路径的办法。
-- 没有把 4–7 组顺手一起改；那会让回滚粒度变成整仓。
+- 没有把 5–7 组顺手一起改；那会让回滚粒度变成整仓。
+- 没有把 k8s 的 live API 代理（workload/configmap/secret/service）也塞进一个空 Scoper：它们没有自有租户表，真正需要的是把租户传给 cluster/namespace 授权。
+- 没有给 Velero drill 补半成品接口：它当前没有路由，先记为 gap，避免暴露未完成能力。
 - 没有为了让 deploy worker“看起来按租户执行”而把队列恢复绑定到任务租户：那会破坏 T04 的全局凭据重放合同；改为保留 `TestAsyncRecoveryKeepsOriginatingTenant` 作为行为锚点。
 - 没有改 bizscope / cmdb 的全局错误码映射（会动前端约定），只记为 gap。
 - 没有宣称完整 race；本机 CGO 工具链不可用（cygwin gcc 拒绝 native Windows cgo，MinGW 不存在）。

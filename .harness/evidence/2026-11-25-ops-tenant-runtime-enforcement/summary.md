@@ -1,11 +1,11 @@
-# 业务模块租户运行时强制（T14 phase 2 第 1–3 组）
+# 业务模块租户运行时强制（T14 phase 2 第 1–4 组）
 
-Task: `2026-11-25-ops-tenant-runtime-enforcement` · Status: in-progress（第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy 完成，第 4–7 组开放）
-基线：`63231be5`（第 1–3 组）· 验证时间：2026-11-28
+Task: `2026-11-25-ops-tenant-runtime-enforcement` · Status: in-progress（第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy、第 4 组 k8s 完成，第 5–7 组开放）
+基线：`1df9ba3d` + k8s 工作区 · 验证时间：2026-11-28
 
 ## 边界
 
-- 只改 `backend/modules/business/{bizscope,cmdb,deploy}/**`，复用 `pkg/tenant` 既有 `Scoper`/`WithTenantScope`/`OwnerTenantID` 与 `contracts.TenantScopedBusinessGroup`；未新增抽象、未改 `modules/system/**`、未改 `foundation-release.lock.json`。
+- 只改 `backend/modules/business/{bizscope,cmdb,deploy,k8s}/**`，复用 `pkg/tenant` 既有 `Scoper`/`WithTenantScope`/`OwnerTenantID` 与 `contracts.TenantScopedBusinessGroup`；未新增抽象、未改 `modules/system/**`、未改 `foundation-release.lock.json`。
 - 数据库为 `pkg/testmysql` 生成的一次性 schema（本地 MySQL），不是开发库。
 - 实时 lane 使用独立 schema `ops_t19_v4_20261128` 与 8082 实例，不触碰 8081 的 k8s lane 运行时。
 
@@ -18,6 +18,31 @@ Task: `2026-11-25-ops-tenant-runtime-enforcement` · Status: in-progress（第 1
 | 读作用域 | `bizscope_service.go`、`environment_service.go`、`bizscope_import_export.go` | `Service` 内嵌 `tenant.Scoper`；`WithTenantContext` 浅拷贝；List/Get/Options/GetActive/VisibleIDs/ListActive/ResolveActiveByCodes/Update/Delete/codeExists/Export/Import/Environment 全部加 `Scoped(...)` 或 `Scopes(s.Scope())` |
 | 写归属   | 同上                                                                         | `Create`、Import 的插入行、`CreateEnvironment` 用 `TenantOwnerID()`，不读请求体                                                                                                                                                  |
 | 处理器   | `bizscope_handler.go`                                                        | `h.svc(c)` 统一绑定请求租户；`environment_handler.go` 同步                                                                                                                                                                       |
+
+## 第 4 组：k8s（cluster / namespace / workload / configmap / secret / service / release / helm / ingress / storage / velero / install）
+
+| 方面     | 文件                                                                                                                   | 内容                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 路由组   | `k8s.go`                                                                                                               | 主组 10 个 handler、backup 子组与 install 组切 `TenantScopedBusinessGroup`；install 保持 `/api/v1/install`，未登记权限键时 admin-only |
+| 根实体   | `cluster/*`、`namespace/*`、`ingress/*`、`storage/*`、`helm/*`、`release/*`、`backup/*`                                | 有表的根实体内嵌 `tenant.Scoper`，列表/详情/锁/更新/删除/唯一性按租户，Create 盖 `TenantOwnerID()`                                    |
+| 组合服务 | `workload/*`、`configmap/*`、`secret/*`、`service/*`、`namespace/*`、`release/*`、`ingress/*`、`storage/*`、`backup/*` | `WithTenantContext` 同时重绑 cluster/namespace 服务，handler 统一 `service(c)`，集群与命名空间授权继承请求租户                        |
+| 后台入口 | `backup/reconciler.go`                                                                                                 | Velero reconciler 按每一行的 `TenantID` 重绑 cluster service；清理过期备份同样按行租户                                                |
+
+验证结果（新增行）：
+
+| 检查                                                        | 结果            |
+| ----------------------------------------------------------- | --------------- |
+| `go test ./modules/business/k8s/... -count=1`（真实 MySQL） | pass（13 个包） |
+| `go test ./modules/business ./modules/business/opsinit/...` | pass            |
+| `go build ./...` / `go vet ./modules/business/k8s/...`      | pass            |
+| `node scripts/check-business-module-boundaries.mjs`         | pass            |
+
+新增 k8s 租户测试：
+
+1. cluster：同 code 跨租户共存，cluster 与 credential ref 盖租户，B 看不到/改不了/删不了 A 的 cluster，compat 只看 tenant 0。
+2. namespace：同 cluster/namespace 可各租户一份 binding，跨租户 binding 不可见，`ReadableNamespaces` 不跨集群。
+3. ingress/storage：快照列表按租户；跨租户删除被拒且原行保留。
+4. backup：storage location 同名跨租户共存，跨租户读改删被拒，租户默认项互不覆盖。
 
 ## 第 3 组：deploy（package / template / credential / task）
 
@@ -66,7 +91,9 @@ Task: `2026-11-25-ops-tenant-runtime-enforcement` · Status: in-progress（第 1
 ## 判定的取舍
 
 - **为什么改路由组**：只盖 `tenant_id` 而不换组，读路径仍然没有租户上下文，隔离只在写侧成立。PLAN 第 1 步就要求同时切组并登记权限路由（fail-closed）。
-- **为什么没顺手改 4–7 组**：这是同一任务里按模块拆分的后续 PR；一次做完无法独立回滚，且 k8s/filedist/cicd 有异步入口需要单独验证。
+- **为什么没顺手改 5–7 组**：这是同一任务里按模块拆分的后续 PR；一次做完无法独立回滚，且 filedist/cicd 有异步入口需要单独验证。
+- **k8s 为什么有表的服务才内嵌 Scoper**：workload/configmap/secret/service 是 live API 代理，没有自有租户表；它们只需要把请求租户传给 cluster/namespace 授权，重复引入一个空 Scoper 只会增加噪音。
+- **Velero reconciler 为什么按行重绑租户**：后台循环没有请求上下文，但每一行都有 `TenantID`；用行租户重绑 cluster service 后，损坏或错配的 cluster id 也无法跨租户访问。
 - **deploy 为什么只作用域顶层实体**：子表没有 `tenant_id`，重复盖租户会制造第二套真相；通过已校验的 task id 访问子行，边界更少、查询更简单。
 - **deploy worker 为什么不重新绑定租户**：队列恢复以任务行上的 `TenantID` 为权威，凭据/package 重放沿用 T04 合同；尝试把 worker 绑到任务租户会让既有全局凭据 fixture 不可见，已回退并保留 `TestAsyncRecoveryKeepsOriginatingTenant` 作为行为锚点。
 - **为什么没改错误码映射**：bizscope / cmdb 的业务错误一直是 envelope `code=500` + message key，改它会动整个模块与前端约定，超出本组范围；已记为 gap。

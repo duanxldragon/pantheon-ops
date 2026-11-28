@@ -105,10 +105,17 @@ type ReleaseService struct {
 	tenantCtx        *tenant.Context
 }
 
-// WithTenantContext binds the request tenant to a shallow service clone.
+// WithTenantContext binds the request tenant and the cluster/namespace
+// services it authorizes through to a shallow clone.
 func (s *ReleaseService) WithTenantContext(ctx *tenant.Context) *ReleaseService {
 	clone := *s
 	clone.tenantCtx = ctx
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
 	return &clone
 }
 

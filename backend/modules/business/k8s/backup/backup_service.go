@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -33,6 +34,7 @@ const (
 //
 //nolint:revive // the exported service name keeps the backup domain prefix for API clarity.
 type BackupService struct {
+	tenant.Scoper
 	db               *gorm.DB
 	clusterService   *cluster.ClusterService
 	namespaceService *namespace.NamespaceService
@@ -46,6 +48,22 @@ func NewBackupService(db *gorm.DB, clusterService *cluster.ClusterService, names
 		namespaceService: namespaceService,
 	}
 }
+
+// WithTenantContext binds the request tenant and the derived cluster and
+// namespace services to a shallow clone.
+func (s *BackupService) WithTenantContext(ctx *tenant.Context) *BackupService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	if s.clusterService != nil {
+		clone.clusterService = s.clusterService.WithTenantContext(ctx)
+	}
+	if s.namespaceService != nil {
+		clone.namespaceService = s.namespaceService.WithTenantContext(ctx)
+	}
+	return &clone
+}
+
+func (s *BackupService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
 
 // Migrate creates or updates database schema.
 func (s *BackupService) Migrate() error {
@@ -73,6 +91,7 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 		return nil, fmt.Errorf("encrypt_secret_key: %w", err)
 	}
 	record := &VeleroStorageLocation{
+		TenantID:        s.TenantOwnerID(),
 		Name:            req.Name,
 		Provider:        req.Provider,
 		Bucket:          req.Bucket,
@@ -88,7 +107,7 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 	}
 	// If marking as default, clear other defaults
 	if req.IsDefault {
-		_ = s.db.Model(&VeleroStorageLocation{}).Where("is_default = ?", true).Update("is_default", false).Error
+		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("is_default = ?", true).Update("is_default", false).Error
 	}
 	if err := s.db.Create(record).Error; err != nil {
 		return nil, err
@@ -99,7 +118,7 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 // ListStorageLocations returns the stored Velero backup storage locations.
 func (s *BackupService) ListStorageLocations() ([]StorageLocationResponse, error) {
 	var records []VeleroStorageLocation
-	if err := s.db.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+	if err := s.scoped(s.db).Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
 		return nil, err
 	}
 	items := make([]StorageLocationResponse, len(records))
@@ -112,7 +131,7 @@ func (s *BackupService) ListStorageLocations() ([]StorageLocationResponse, error
 // GetStorageLocation returns the storage location identified by id.
 func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse, error) {
 	var record VeleroStorageLocation
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toStorageLocationResponse(&record), nil
@@ -146,15 +165,29 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 		updates["config"] = b
 	}
 	if req.IsDefault {
-		_ = s.db.Model(&VeleroStorageLocation{}).Where("is_default = ?", true).Update("is_default", false).Error
+		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("is_default = ?", true).Update("is_default", false).Error
 		updates["is_default"] = true
 	}
-	return s.db.Model(&VeleroStorageLocation{}).Where("id = ?", id).Updates(updates).Error
+	result := s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("id = ?", id).Updates(updates)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New("backup.not_found")
+	}
+	return nil
 }
 
 // DeleteStorageLocation removes the location from the cluster and from the registry.
 func (s *BackupService) DeleteStorageLocation(id uint64) error {
-	return s.db.Delete(&VeleroStorageLocation{}, id).Error
+	result := s.scoped(s.db).Delete(&VeleroStorageLocation{}, id)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New("backup.not_found")
+	}
+	return nil
 }
 
 func (s *BackupService) toStorageLocationResponse(r *VeleroStorageLocation) *StorageLocationResponse {
@@ -181,6 +214,7 @@ func (s *BackupService) CreateBackup(ctx context.Context, req CreateBackupReques
 	}
 
 	record := &VeleroBackup{
+		TenantID:        s.TenantOwnerID(),
 		Name:            req.Name,
 		ClusterID:       req.ClusterID,
 		BackupType:      req.BackupType,
@@ -215,7 +249,7 @@ func (s *BackupService) CreateBackup(ctx context.Context, req CreateBackupReques
 	}
 	go func() {
 		if err := s.createBackupCRD(context.Background(), req, dataScope); err != nil {
-			_ = s.db.Model(&VeleroBackup{}).Where(whereByID, record.ID).
+			_ = s.scoped(s.db.Model(&VeleroBackup{})).Where(whereByID, record.ID).
 				Updates(map[string]interface{}{"status": StatusFailed}).Error
 		}
 	}()
@@ -225,7 +259,7 @@ func (s *BackupService) CreateBackup(ctx context.Context, req CreateBackupReques
 // ListBackups returns stored backups filtered by query and data scope.
 func (s *BackupService) ListBackups(query BackupListQuery, dataScope *common.DataScopeReq) (*BackupListResponse, error) {
 	var records []VeleroBackup
-	db := s.db.Model(&VeleroBackup{}).Where(whereClusterID, query.ClusterID)
+	db := s.scoped(s.db.Model(&VeleroBackup{})).Where(whereClusterID, query.ClusterID)
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -269,7 +303,7 @@ func (s *BackupService) ListBackups(query BackupListQuery, dataScope *common.Dat
 // GetBackup returns the recorded backup identified by id within the data scope.
 func (s *BackupService) GetBackup(id uint64, dataScope *common.DataScopeReq) (*BackupResponse, error) {
 	var record VeleroBackup
-	q := s.db.Model(&VeleroBackup{})
+	q := s.scoped(s.db.Model(&VeleroBackup{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -286,7 +320,7 @@ func (s *BackupService) GetBackup(id uint64, dataScope *common.DataScopeReq) (*B
 // DeleteBackup deletes the backup from Velero and drops its record.
 func (s *BackupService) DeleteBackup(id uint64, dataScope *common.DataScopeReq) error {
 	var record VeleroBackup
-	q := s.db.Model(&VeleroBackup{})
+	q := s.scoped(s.db.Model(&VeleroBackup{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return err
@@ -305,7 +339,7 @@ func (s *BackupService) DeleteBackup(id uint64, dataScope *common.DataScopeReq) 
 	if err := s.deleteBackupCRD(context.Background(), record.ClusterID, record.Name, dataScope); err != nil {
 		return fmt.Errorf("backup.crd_delete_failed: %w", err)
 	}
-	return s.db.Delete(&VeleroBackup{}, id).Error
+	return s.scoped(s.db).Delete(&VeleroBackup{}, id).Error
 }
 
 func (s *BackupService) toBackupResponse(r *VeleroBackup) *BackupResponse {
@@ -346,6 +380,7 @@ func (s *BackupService) CreateSchedule(ctx context.Context, req CreateScheduleRe
 
 	tplJSON, _ := json.Marshal(req.BackupTemplate)
 	record := &VeleroSchedule{
+		TenantID:       s.TenantOwnerID(),
 		Name:           req.Name,
 		ClusterID:      req.ClusterID,
 		CronExpression: req.CronExpression,
@@ -359,7 +394,7 @@ func (s *BackupService) CreateSchedule(ctx context.Context, req CreateScheduleRe
 	// Create the Velero Schedule CRD on the cluster (best-effort, async).
 	go func() {
 		if err := s.createScheduleCRD(context.Background(), req, dataScope); err != nil {
-			_ = s.db.Model(&VeleroSchedule{}).Where(whereByID, record.ID).
+			_ = s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, record.ID).
 				Updates(map[string]interface{}{"phase": "Failed"}).Error
 		}
 	}()
@@ -369,7 +404,7 @@ func (s *BackupService) CreateSchedule(ctx context.Context, req CreateScheduleRe
 // ListSchedules returns stored schedules filtered by query and data scope.
 func (s *BackupService) ListSchedules(query ScheduleListQuery, dataScope *common.DataScopeReq) (*ScheduleListResponse, error) {
 	var records []VeleroSchedule
-	db := s.db.Model(&VeleroSchedule{}).Where(whereClusterID, query.ClusterID)
+	db := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereClusterID, query.ClusterID)
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -404,7 +439,7 @@ func (s *BackupService) ListSchedules(query ScheduleListQuery, dataScope *common
 // GetSchedule returns the recorded schedule identified by id within the data scope.
 func (s *BackupService) GetSchedule(id uint64, dataScope *common.DataScopeReq) (*ScheduleResponse, error) {
 	var record VeleroSchedule
-	q := s.db.Model(&VeleroSchedule{})
+	q := s.scoped(s.db.Model(&VeleroSchedule{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -421,18 +456,25 @@ func (s *BackupService) GetSchedule(id uint64, dataScope *common.DataScopeReq) (
 // UpdateSchedule applies req to the stored schedule and re-applies it on the cluster.
 func (s *BackupService) UpdateSchedule(id uint64, req CreateScheduleRequest) error {
 	tplJSON, _ := json.Marshal(req.BackupTemplate)
-	return s.db.Model(&VeleroSchedule{}).Where(whereByID, id).Updates(map[string]interface{}{
+	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Updates(map[string]interface{}{
 		"name":            req.Name,
 		"cron_expression": req.CronExpression,
 		"enabled":         req.Enabled,
 		"backup_template": tplJSON,
-	}).Error
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New("schedule.not_found")
+	}
+	return nil
 }
 
 // DeleteSchedule removes the schedule from the cluster and from the registry.
 func (s *BackupService) DeleteSchedule(id uint64, dataScope *common.DataScopeReq) error {
 	var record VeleroSchedule
-	q := s.db.Model(&VeleroSchedule{})
+	q := s.scoped(s.db.Model(&VeleroSchedule{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return err
@@ -449,17 +491,28 @@ func (s *BackupService) DeleteSchedule(id uint64, dataScope *common.DataScopeReq
 	if err := s.deleteScheduleCRD(context.Background(), record.ClusterID, record.Name, dataScope); err != nil {
 		return fmt.Errorf("schedule.crd_delete_failed: %w", err)
 	}
-	return s.db.Delete(&VeleroSchedule{}, id).Error
+	return s.scoped(s.db).Delete(&VeleroSchedule{}, id).Error
 }
 
 // PauseSchedule suspends the schedule on the cluster and marks it paused.
 func (s *BackupService) PauseSchedule(id uint64) error {
-	return s.db.Model(&VeleroSchedule{}).Where(whereByID, id).Update("enabled", false).Error
+	return s.updateScheduleEnabled(id, false)
 }
 
 // ResumeSchedule re-activates the schedule on the cluster and marks it active.
 func (s *BackupService) ResumeSchedule(id uint64) error {
-	return s.db.Model(&VeleroSchedule{}).Where(whereByID, id).Update("enabled", true).Error
+	return s.updateScheduleEnabled(id, true)
+}
+
+func (s *BackupService) updateScheduleEnabled(id uint64, enabled bool) error {
+	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Update("enabled", enabled)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New("schedule.not_found")
+	}
+	return nil
 }
 
 func (s *BackupService) toScheduleResponse(r *VeleroSchedule) *ScheduleResponse {
@@ -487,12 +540,13 @@ func (s *BackupService) toScheduleResponse(r *VeleroSchedule) *ScheduleResponse 
 func (s *BackupService) CreateRestore(ctx context.Context, req CreateRestoreRequest, dataScope *common.DataScopeReq, createdBy string) (*RestoreResponse, error) {
 	// Validate backup exists
 	var backup VeleroBackup
-	if err := s.db.Where("name = ? AND cluster_id = ?", req.BackupName, req.ClusterID).First(&backup).Error; err != nil {
+	if err := s.scoped(s.db).Where("name = ? AND cluster_id = ?", req.BackupName, req.ClusterID).First(&backup).Error; err != nil {
 		return nil, fmt.Errorf("backup.not_found: %w", err)
 	}
 	_ = backup
 
 	record := &VeleroRestore{
+		TenantID:   s.TenantOwnerID(),
 		Name:       req.Name,
 		ClusterID:  req.ClusterID,
 		BackupName: req.BackupName,
@@ -527,7 +581,7 @@ func (s *BackupService) CreateRestore(ctx context.Context, req CreateRestoreRequ
 	// Create the Velero Restore CRD on the cluster (best-effort, async).
 	go func() {
 		if err := s.createRestoreCRD(context.Background(), req, dataScope); err != nil {
-			_ = s.db.Model(&VeleroRestore{}).Where(whereByID, record.ID).
+			_ = s.scoped(s.db.Model(&VeleroRestore{})).Where(whereByID, record.ID).
 				Updates(map[string]interface{}{"status": StatusFailed}).Error
 		}
 	}()
@@ -537,7 +591,7 @@ func (s *BackupService) CreateRestore(ctx context.Context, req CreateRestoreRequ
 // ListRestores returns stored restores filtered by query and data scope.
 func (s *BackupService) ListRestores(query RestoreListQuery, dataScope *common.DataScopeReq) (*RestoreListResponse, error) {
 	var records []VeleroRestore
-	db := s.db.Model(&VeleroRestore{}).Where(whereClusterID, query.ClusterID)
+	db := s.scoped(s.db.Model(&VeleroRestore{})).Where(whereClusterID, query.ClusterID)
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -575,7 +629,7 @@ func (s *BackupService) ListRestores(query RestoreListQuery, dataScope *common.D
 // GetRestore returns the recorded restore identified by id within the data scope.
 func (s *BackupService) GetRestore(id uint64, dataScope *common.DataScopeReq) (*RestoreResponse, error) {
 	var record VeleroRestore
-	q := s.db.Model(&VeleroRestore{})
+	q := s.scoped(s.db.Model(&VeleroRestore{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return nil, err
@@ -592,7 +646,7 @@ func (s *BackupService) GetRestore(id uint64, dataScope *common.DataScopeReq) (*
 // DeleteRestore removes the restore from the cluster and drops its record.
 func (s *BackupService) DeleteRestore(id uint64, dataScope *common.DataScopeReq) error {
 	var record VeleroRestore
-	q := s.db.Model(&VeleroRestore{})
+	q := s.scoped(s.db.Model(&VeleroRestore{}))
 	ids, err := s.scopedClusterIDs(dataScope)
 	if err != nil {
 		return err
@@ -609,7 +663,7 @@ func (s *BackupService) DeleteRestore(id uint64, dataScope *common.DataScopeReq)
 	if err := s.deleteRestoreCRD(context.Background(), record.ClusterID, record.Name, dataScope); err != nil {
 		return fmt.Errorf("restore.crd_delete_failed: %w", err)
 	}
-	return s.db.Delete(&VeleroRestore{}, id).Error
+	return s.scoped(s.db).Delete(&VeleroRestore{}, id).Error
 }
 
 func (s *BackupService) toRestoreResponse(r *VeleroRestore) *RestoreResponse {
@@ -671,7 +725,7 @@ func (s *BackupService) GetVeleroStatus(ctx context.Context, clusterID uint64, d
 
 	// Count storage locations from DB
 	var count int64
-	_ = s.db.Model(&VeleroStorageLocation{}).Count(&count).Error
+	_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Count(&count).Error
 	resp.StorageLocations = int(count)
 
 	return resp, nil
@@ -826,6 +880,6 @@ func (s *BackupService) scopedClusterIDs(dataScope *common.DataScopeReq) ([]uint
 		return nil, nil
 	}
 	var ids []uint64
-	err := s.db.Model(&cluster.Cluster{}).Scopes(database.WithDataScope(dataScope)).Pluck("id", &ids).Error
+	err := s.scoped(s.db.Model(&cluster.Cluster{})).Scopes(database.WithDataScope(dataScope)).Pluck("id", &ids).Error
 	return ids, err
 }

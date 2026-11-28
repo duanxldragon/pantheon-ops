@@ -1,11 +1,30 @@
 # Tenant runtime enforcement for business modules（T14 phase 2，按模块拆分）
 
-- Status: in-progress（PLAN 第 1 组 `service + bizscope`、第 2 组 `cmdb`、第 3 组 `deploy` 已落地；第 4–7 组仍开放）
+- Status: in-progress（PLAN 第 1 组 `service + bizscope`、第 2 组 `cmdb`、第 3 组 `deploy`、第 4 组 `k8s` 已落地；第 5–7 组仍开放）
 - Updated: 2026-11-28
 - Owner: business 域负责人
 - Priority: P1
 - Activation: core
 - Dependencies: `2026-11-20-ops-extension-and-async-tenant-isolation`（completed）
+
+## 第 4 组：k8s（cluster / namespace / workload / configmap / secret / service / release / helm / ingress / storage / velero / install）
+
+k8s 的主路由组（10 个 handler）、backup 子组与 install 组全部切到 `TenantScopedBusinessGroup`；install 保持原路径 `/api/v1/install`，未登记权限路由时仍是 admin-only。租户边界按“有表的根实体作用域 + 无表的组合服务透传”推进：
+
+| 子模块                                  | 改动                                                                                                                                                                                                                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cluster                                 | `ClusterService` 内嵌 `tenant.Scoper`；列表/详情/锁行/凭据引用/`codeExists`/凭据元数据全部按租户；Create 给 cluster 与 credential ref 盖 `TenantOwnerID()`，同 code 可跨租户各存一份                                                                                 |
+| namespace                               | `NamespaceService` 内嵌 `Scoper`；binding 的查询/锁/写/删与 `ReadableNamespaces` 按租户；Create 新 binding 盖租户；`WithTenantContext` 同时重绑其 cluster service                                                                                                    |
+| workload / configmap / secret / service | 没有自有租户表；`WithTenantContext` 只重绑 cluster + namespace 服务，handler 统一走 `service(c)`，因此集群/命名空间校验继承请求租户                                                                                                                                  |
+| release / helm / install                | 既有租户实现补齐：release 的 `WithTenantContext` 重绑 cluster/namespace；helm 已有 scoped 查询与写入盖租户；install 改挂租户组，创建时的 host 校验按租户过滤                                                                                                         |
+| ingress / storage                       | 快照表查询/替换/删除按租户；Sync 生成的行盖 `TenantOwnerID()`；`StorageService` 的 PV/PVC/StorageClass 替换与删除均带租户条件；跨租户删除返回 not_found                                                                                                              |
+| velero backup                           | `BackupService` 内嵌 `Scoper`；storage location / backup / schedule / restore 的列表、详情、更新、删除、默认项清理全部按租户，Create 盖租户；storage location 跨租户更新/删除返回 not_found；后台 reconciler 按每一行的 `TenantID` 重绑 cluster service 后再访问集群 |
+
+验证（真实 MySQL、一次性 schema）：
+
+- 新增 `TestClusterTenantIsolation`、`TestNamespaceBindingTenantIsolation`、`TestIngressSnapshotTenantIsolation`、`TestStorageSnapshotTenantIsolation`、`TestStorageLocationTenantIsolation`，覆盖写归属、列表/详情隔离、猜 id 读写删拒绝、同自然键跨租户共存与 compat。
+- `release` 的既有双租户测试改为每个租户各自持有 cluster；`helm` / `install` 既有租户测试保持通过。
+- `go test ./modules/business/k8s/... -count=1` 13 个包全过；`./modules/business` 与 `./modules/business/opsinit` 通过；`go build ./...`、`go vet ./modules/business/k8s/...`、`gofmt -l` 为空；`check-business-module-boundaries` 通过。
 
 ## 第 3 组：deploy（package / template / credential / task）
 
@@ -65,22 +84,25 @@ deploy 的 64 条路由（含 log download）全部挂到 `TenantScopedBusinessG
 
 证据：[summary](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/summary.md) · [commands.json](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/commands.json) · [review.md](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/review.md)
 
-## 仍开放（PLAN 第 4–7 组）
+## 仍开放（PLAN 第 5–7 组）
 
 | #   | 模块                               | 现状                                | 备注                                        |
 | --- | ---------------------------------- | ----------------------------------- | ------------------------------------------- |
-| 4   | k8s（含 backup）                   | 4 处仍 `DataScopedGroup`            | 71 条路由，权限路由已全覆盖                 |
 | 5   | filedist                           | 2 处仍 `DataScopedGroup`            | 异步传输引擎，需随能力开关                  |
 | 6   | cicd/argocd                        | 1 处仍 `DataScopedGroup`            | 对账 reconcile 是后台入口                   |
 | 7   | observability alerts/notifications | 4 处 + handler 仍 `DataScopedGroup` | 告警评估器当前跳过 `TenantID != 0` 的数据源 |
 
 ## Next Atomic Action
 
-按 PLAN 顺序做第 4 组 k8s（含 backup）：4 处 `DataScopedGroup` 切 `TenantScopedBusinessGroup`，绑定顶层实体 scope/owner，并为 sync/backup reconciler 保留任务行上的租户身份；两租户真实库测试后重跑对应 lane。
+按 PLAN 顺序做第 5 组 filedist：切租户路由组，给 storage/file/target/task 四类根实体加 scope/owner，并把租户身份带进传输引擎的后台入口；两租户真实库测试后重跑对应 lane。
 
 ## Known Gaps
 
-- 第 4–7 组未做，multi 模式下这些模块的行仍可能是 `tenant_id=0`。
+- 第 5–7 组未做，multi 模式下这些模块的行仍可能是 `tenant_id=0`。
+- k8s 的 workload/configmap/secret/service 没有自有表，隔离依赖 cluster + namespace 绑定；它们本身不写 `tenant_id`。
+- k8s install 的两条路由未登记权限键，切组后仍只有 admin 可达；需要产品确认是否补权限路由。
+- Velero drill（`biz_velero_drill`）目前没有路由，`DrillService` 也未接租户作用域；启用前必须补。
+- rbac 的 namespace allow-list 仍按 cluster_id+namespace 查询；cluster_id 已在同一请求里被租户化的 cluster service 校验，未额外加 tenant 条件。
 - deploy 的子表（task host/step/event/log/attempt/lease/history/secret）没有 `tenant_id`，只通过已校验的顶层任务访问；单独按子表 id 查询的 SQL 必须在拿到父任务后使用。
 - deploy 队列恢复使用未绑定租户的服务按任务 id 重放（凭据/package 以任务行定义为准，T04 合同）；若未来要求“后台按租户再校验凭据归属”，需在该入口显式加规则，而不是依赖请求作用域。
 - deploy 的导入导出 helper 已与 service 解耦，但 CSV 的 upsert 仍以 name/version 在租户内定位；跨租户同名是预期行为，不是冲突。

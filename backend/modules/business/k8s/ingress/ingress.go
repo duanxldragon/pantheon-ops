@@ -16,6 +16,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
@@ -117,6 +118,7 @@ type IngressListResponse struct {
 //
 //nolint:revive // retained as the public service name for this package.
 type IngressService struct {
+	tenant.Scoper
 	db           *gorm.DB
 	clusterSvc   *cluster.ClusterService
 	namespaceSvc *namespace.NamespaceService
@@ -126,6 +128,22 @@ type IngressService struct {
 func NewIngressService(db *gorm.DB, clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *IngressService {
 	return &IngressService{db: db, clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
 }
+
+// WithTenantContext binds the request tenant and its derived cluster and
+// namespace services to a shallow clone.
+func (s *IngressService) WithTenantContext(ctx *tenant.Context) *IngressService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
+}
+
+func (s *IngressService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
 
 // Migrate creates the ingress snapshot table.
 func (s *IngressService) Migrate() error {
@@ -146,7 +164,7 @@ func (s *IngressService) List(query IngressListQuery, dataScope *common.DataScop
 	if query.ClusterID == 0 {
 		return nil, errors.New("k8s.ingress.cluster_required")
 	}
-	db := s.db.Model(&Ingress{}).Scopes(database.WithDataScope(dataScope))
+	db := s.scoped(s.db.Model(&Ingress{})).Scopes(database.WithDataScope(dataScope))
 	db = db.Where("cluster_id = ?", query.ClusterID)
 	if query.Namespace != "" {
 		if err := s.namespaceSvc.RequireReadForClusterWithContext(context.Background(), query.ClusterID, query.Namespace, dataScope); err != nil {
@@ -230,7 +248,7 @@ func (s *IngressService) SyncIngresses(clusterID uint64, namespace string, dataS
 		if _, ok := scope[item.Namespace]; !ok {
 			continue
 		}
-		rows = append(rows, fromK8s(item, clusterID, businessScopeID, deptID))
+		rows = append(rows, fromK8s(item, s.TenantOwnerID(), clusterID, businessScopeID, deptID))
 	}
 	result.Synced, err = s.replaceScopedRows(clusterID, scope, rows)
 	if err != nil {
@@ -262,7 +280,7 @@ func (s *IngressService) clusterOwnership(clusterID uint64) (uint64, uint64) {
 		BusinessScopeID uint64
 		DeptID          uint64
 	}
-	if err := s.db.Table("biz_k8s_cluster").Select("business_scope_id, dept_id").Where("id = ?", clusterID).Scan(&row).Error; err != nil {
+	if err := s.scoped(s.db.Table("biz_k8s_cluster")).Select("business_scope_id, dept_id").Where("id = ?", clusterID).Scan(&row).Error; err != nil {
 		return 0, 0
 	}
 	return row.BusinessScopeID, row.DeptID
@@ -275,7 +293,7 @@ func (s *IngressService) replaceScopedRows(clusterID uint64, scope map[string]st
 	names := sortedNamespaceNames(scope)
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var existing []Ingress
-		if err := tx.Select("namespace", "name", "created_at", "created_by").
+		if err := s.scoped(tx).Select("namespace", "name", "created_at", "created_by").
 			Where("cluster_id = ? AND namespace IN ?", clusterID, names).
 			Find(&existing).Error; err != nil {
 			return err
@@ -291,7 +309,7 @@ func (s *IngressService) replaceScopedRows(clusterID uint64, scope map[string]st
 				createdBy: existing[i].CreatedBy,
 			}
 		}
-		if err := tx.Where("cluster_id = ? AND namespace IN ?", clusterID, names).Delete(&Ingress{}).Error; err != nil {
+		if err := s.scoped(tx).Where("cluster_id = ? AND namespace IN ?", clusterID, names).Delete(&Ingress{}).Error; err != nil {
 			return err
 		}
 		if len(rows) == 0 {
@@ -327,7 +345,7 @@ func (s *IngressService) Sync(id uint64, dataScope *common.DataScopeReq) (*Ingre
 		return nil, errors.New("database.not_initialized")
 	}
 	var record Ingress
-	if err := s.db.Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
+	if err := s.scoped(s.db).Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("k8s.ingress.not_found")
 		}
@@ -350,11 +368,11 @@ func (s *IngressService) Sync(id uint64, dataScope *common.DataScopeReq) (*Ingre
 	if err != nil {
 		return nil, errors.New("k8s.ingress.sync_failed")
 	}
-	updated := fromK8s(item, record.ClusterID, record.BusinessScopeID, record.DeptID)
+	updated := fromK8s(item, record.TenantID, record.ClusterID, record.BusinessScopeID, record.DeptID)
 	updated.ID = record.ID
 	updated.CreatedAt = record.CreatedAt
 	updated.CreatedBy = record.CreatedBy
-	if err := s.db.Save(&updated).Error; err != nil {
+	if err := s.scoped(s.db).Save(&updated).Error; err != nil {
 		return nil, err
 	}
 	return &updated, nil
@@ -377,7 +395,7 @@ func (s *IngressService) Delete(id uint64, dataScope *common.DataScopeReq) error
 			return err
 		}
 	}
-	return s.db.Delete(&Ingress{}, id).Error
+	return s.scoped(s.db).Delete(&Ingress{}, id).Error
 }
 
 // IngressHandler exposes ingress snapshot endpoints.
@@ -391,6 +409,11 @@ type IngressHandler struct {
 // NewIngressHandler creates the Ingress HTTP handler.
 func NewIngressHandler(svc *IngressService, rbacSvc *rbac.K8sRBACService) *IngressHandler {
 	return &IngressHandler{svc: svc, rbacSvc: rbacSvc}
+}
+
+// service binds the request tenant to the ingress service.
+func (h *IngressHandler) service(c *gin.Context) *IngressService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers ingress endpoints.
@@ -434,7 +457,7 @@ func (h *IngressHandler) SyncCluster(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	result, err := h.svc.SyncIngresses(req.ClusterID, req.Namespace, common.GetDataScope(c))
+	result, err := h.service(c).SyncIngresses(req.ClusterID, req.Namespace, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.sync_failed")
 		return
@@ -449,7 +472,7 @@ func (h *IngressHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.service(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.list_failed")
 		return
@@ -470,7 +493,7 @@ func (h *IngressHandler) Sync(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	record, err := h.svc.Sync(id, common.GetDataScope(c))
+	record, err := h.service(c).Sync(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.sync_failed")
 		return
@@ -491,14 +514,14 @@ func (h *IngressHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.svc.Delete(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).Delete(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.delete_failed")
 		return
 	}
 	common.Success(c, nil)
 }
 
-func fromK8s(item *networkingv1.Ingress, clusterID, businessScopeID, deptID uint64) Ingress {
+func fromK8s(item *networkingv1.Ingress, tenantID, clusterID, businessScopeID, deptID uint64) Ingress {
 	ingressClass := ""
 	if item.Spec.IngressClassName != nil {
 		ingressClass = *item.Spec.IngressClassName
@@ -524,6 +547,7 @@ func fromK8s(item *networkingv1.Ingress, clusterID, businessScopeID, deptID uint
 		lbIP = item.Status.LoadBalancer.Ingress[0].IP
 	}
 	return Ingress{
+		TenantID:        tenantID,
 		Name:            item.Name,
 		Namespace:       item.Namespace,
 		ClusterID:       clusterID,

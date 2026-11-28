@@ -7,6 +7,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,6 +23,10 @@ type ServiceHandler struct {
 // NewServiceHandler creates the Service HTTP handler.
 func NewServiceHandler(svc *ServiceService, rbacSvc *rbac.K8sRBACService) *ServiceHandler {
 	return &ServiceHandler{svc: svc, rbacSvc: rbacSvc}
+}
+
+func (h *ServiceHandler) service(c *gin.Context) *ServiceService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers Service endpoints.
@@ -45,7 +50,7 @@ func (h *ServiceHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.ListWithContext(c.Request.Context(), clusterID, query, common.GetDataScope(c))
+	resp, err := h.service(c).ListWithContext(c.Request.Context(), clusterID, query, common.GetDataScope(c))
 	if err != nil {
 		failServiceError(c, err, "k8s.service.list_failed")
 		return
@@ -60,7 +65,7 @@ func (h *ServiceHandler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.GetWithContext(c.Request.Context(), clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
+	resp, err := h.service(c).GetWithContext(c.Request.Context(), clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
 	if err != nil {
 		failServiceError(c, err, "request.failed")
 		return
@@ -91,7 +96,7 @@ func (h *ServiceHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	resp, err := h.svc.CreateWithContext(c.Request.Context(), clusterID, namespace, req, common.GetDataScope(c))
+	resp, err := h.service(c).CreateWithContext(c.Request.Context(), clusterID, namespace, req, common.GetDataScope(c))
 	if err != nil {
 		failServiceError(c, err, "k8s.service.create_failed")
 		return
@@ -117,7 +122,7 @@ func (h *ServiceHandler) Update(c *gin.Context) {
 		common.FailWithCode(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	resp, err := h.svc.UpdateWithContext(c.Request.Context(), clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
+	resp, err := h.service(c).UpdateWithContext(c.Request.Context(), clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
 	if err != nil {
 		failServiceError(c, err, "k8s.service.update_failed")
 		return
@@ -143,7 +148,7 @@ func (h *ServiceHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.svc.DeleteWithResourceVersionAndContext(c.Request.Context(), clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), c.Query("uid"), common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteWithResourceVersionAndContext(c.Request.Context(), clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), c.Query("uid"), common.GetDataScope(c)); err != nil {
 		failServiceError(c, err, "k8s.service.delete_failed")
 		return
 	}

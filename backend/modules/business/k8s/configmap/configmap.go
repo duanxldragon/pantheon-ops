@@ -12,6 +12,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	corev1 "k8s.io/api/core/v1"
@@ -79,6 +80,18 @@ type ConfigMapService struct {
 // NewConfigMapService creates a ConfigMap service.
 func NewConfigMapService(clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *ConfigMapService {
 	return &ConfigMapService{clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
+}
+
+// WithTenantContext rebinds the cluster and namespace services to the request tenant.
+func (s *ConfigMapService) WithTenantContext(ctx *tenant.Context) *ConfigMapService {
+	clone := *s
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
 }
 
 // List returns ConfigMaps in a namespace.
@@ -218,6 +231,10 @@ func NewConfigMapHandler(svc *ConfigMapService, rbacSvc *rbac.K8sRBACService) *C
 	return &ConfigMapHandler{svc: svc, rbacSvc: rbacSvc}
 }
 
+func (h *ConfigMapHandler) service(c *gin.Context) *ConfigMapService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers ConfigMap endpoints.
 func (h *ConfigMapHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/clusters/:id/configmaps", h.List)
@@ -238,7 +255,7 @@ func (h *ConfigMapHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(clusterID, query, common.GetDataScope(c))
+	resp, err := h.service(c).List(clusterID, query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.configmap.list_failed")
 		return
@@ -253,7 +270,7 @@ func (h *ConfigMapHandler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
+	resp, err := h.service(c).Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.configmap.not_found")
 		return
@@ -284,7 +301,7 @@ func (h *ConfigMapHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	resp, err := h.svc.Create(clusterID, namespace, req, common.GetDataScope(c))
+	resp, err := h.service(c).Create(clusterID, namespace, req, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.configmap.create_failed")
 		return
@@ -310,7 +327,7 @@ func (h *ConfigMapHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.svc.DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.configmap.delete_failed")
 		return
 	}

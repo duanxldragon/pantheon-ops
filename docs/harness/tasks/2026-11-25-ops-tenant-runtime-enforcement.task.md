@@ -123,4 +123,4 @@ business/*
 
 ## Status
 
-in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）已落地，第 4–7 组仍开放；独立评审待补。
+in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）、第 4 组（k8s）已落地，第 5–7 组仍开放；独立评审待补。

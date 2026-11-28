@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
   "repo": "pantheon-ops",
-  "recordedAt": "2026-11-28T13:45:00+08:00",
+  "recordedAt": "2026-11-28T14:35:00+08:00",
   "status": "in-progress",
   "agent": {
     "tool": "other",
-    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN groups 1-3: bizscope + cmdb + deploy)",
+    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN groups 1-4: bizscope + cmdb + deploy + k8s)",
     "reviewer": "pending independent review; this file records implementer execution only"
   },
   "candidate": {
-    "head": "63231be5",
-    "worktree": "groups 1-3 are committed at 63231be5; the commands below were recorded from that worktree before it was committed, so rerun them against the committed candidate if a release gate needs post-commit proof; acceptance harness lives in git-ignored .local/"
+    "head": "1df9ba3d",
+    "worktree": "groups 1-3 are committed at 63231be5 and the k8s group is modified in place; the commands below were recorded from that worktree before it was committed, so rerun them against the committed candidate if a release gate needs post-commit proof; acceptance harness lives in git-ignored .local/"
   },
   "runtime": {
     "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops); live lane uses ops_t19_v4_20261128",
@@ -109,6 +109,34 @@
       "exitCode": 0,
       "status": "passed",
       "note": "business module boundary check still passes with deploy switched"
+    },
+    {
+      "command": "go build ./... && go vet ./modules/business/k8s/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "whole tree compiles and the k8s packages are vet clean after the tenant route switch"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./modules/business/k8s/... -count=1 -timeout 600s",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "13 k8s packages pass on real MySQL, including the new cluster/namespace/ingress/storage/backup tenant tests"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./modules/business ./modules/business/opsinit/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "business route registration and opsinit still pass with the k8s tenant groups"
+    },
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "cwd": ". (pantheon-ops)",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "business module boundary check still passes with k8s switched"
     }
   ],
   "results": {
@@ -131,12 +159,15 @@
     }
   },
   "knownGaps": [
-    "PLAN groups 4-7 (k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "PLAN groups 5-7 (filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "k8s workload/configmap/secret/service are live API proxies without their own tenant tables; they inherit isolation from the rebound cluster and namespace services and write no tenant_id",
+    "the k8s install routes stay unregistered in the permission route registry, so they remain admin-only after the tenant group switch",
+    "biz_velero_drill and DrillService are not routed and not tenant-bound; they must be finished before the drill feature is exposed",
     "deploy child rows (task host/step/event/log/attempt/lease/history/secret) have no tenant_id and are reached only through an already-checked task id",
     "deploy queue recovery reads the task row without a tenant scope and replays credential/package definitions from that row (T04 contract); it does not re-check credential ownership per tenant at the worker",
     "cmdb still resolves business scopes through an unbound BizScopeReader capability instance; the row itself is tenant-scoped, but a cross-tenant scope reference is not re-checked by the capability",
     "bizscope and cmdb business failures stay envelope code 500 with a message key (module convention); a cross-tenant guessed id answers 500 with a notFound message key, not 404",
-    "background entry points outside deploy (k8s sync, filedist engine, argocd reconciler, alert evaluator) are not touched by groups 1-3",
+    "background entry points outside deploy/k8s (filedist engine, argocd reconciler, alert evaluator) are not touched by groups 1-4",
     "the live lane binary is rebuilt from an uncommitted worktree; rerun it against the committed candidate before release"
   ],
   "linkage": {

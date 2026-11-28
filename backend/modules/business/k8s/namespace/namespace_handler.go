@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,6 +23,11 @@ func NewNamespaceHandler(svc *NamespaceService) *NamespaceHandler {
 	return &NamespaceHandler{svc: svc}
 }
 
+// service binds the request tenant to the namespace service.
+func (h *NamespaceHandler) service(c *gin.Context) *NamespaceService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers namespace endpoints.
 func (h *NamespaceHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/clusters/:id/namespaces", h.List)
@@ -36,7 +42,7 @@ func (h *NamespaceHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(clusterID, common.GetDataScope(c))
+	resp, err := h.service(c).List(clusterID, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.namespace.list_failed")
 		return
@@ -58,7 +64,7 @@ func (h *NamespaceHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Create(clusterID, req, common.GetDataScope(c))
+	resp, err := h.service(c).Create(clusterID, req, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.namespace.create_failed")
 		return
@@ -76,7 +82,7 @@ func (h *NamespaceHandler) Delete(c *gin.Context) {
 		return
 	}
 	name := c.Param("name")
-	if err := h.svc.Delete(clusterID, name, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
+	if err := h.service(c).Delete(clusterID, name, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.namespace.delete_failed")
 		return
 	}
