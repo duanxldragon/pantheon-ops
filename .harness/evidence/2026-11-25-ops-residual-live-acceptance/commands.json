@@ -116,7 +116,13 @@
           "note": "the only restore warning is Velero's standard 'ConfigMap:kube-root-ca.crt already exists' remap notice; errors=0"
         },
         "v4": {
-          "status": "FAIL",
+          "status": "PASS (after the 2026-11-28 bizscope fix)",
+          "rerun": {
+            "runId": "accept-t19-v4-20261128-114325",
+            "result": "8 PASS / 0 FAIL",
+            "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/accept-t19-v4-20261128-114325/v4-20261128-114325.json",
+            "fix": "2026-11-25-ops-tenant-runtime-enforcement PLAN group 1: bizscope switched to TenantScopedBusinessGroup + tenant.Scoper read scope + TenantOwnerID write owner; row now reads tenant_id=1 and tenant B gets 200 with 0 rows instead of a 403 wall"
+          },
           "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/accept-t19-v4-20261128-112754/v4-20261128-112754.json",
           "runtime": "separate backend on 8082 over schema ops_t19_v4_20261128, tenant_mode flipped compat -> multi live (5s loader TTL)",
           "finding": "biz_business_scope has no tenant scoping: Service.Create never sets TenantID and the service does not use tenant.Scoper, so a row created under X-Tenant-Id=1 lands with tenant_id=0; tenant B is denied (403 permission.denied) rather than shown an empty tenant view, so cross-tenant isolation is unproven and not implemented for that module",
@@ -128,7 +134,7 @@
   "knownGaps": [
     "biz_k8s_ingress has no collection or creation path; real ingress never reaches the product snapshot",
     "Velero schedule/restore now PASS on BSL ops-t19-minio-1128 (2026-11-28); the default SeaweedFS BSL is still Unavailable because seaweedfs-s3 18333 has no listener and that repair is not authorized",
-    "V4 multi-tenant executed 2026-11-28 and FAILED on a product gap: business-scope rows are stamped tenant_id=0 in multi mode (tenant runtime enforcement not implemented outside the scoped modules); blocked by 2026-11-25-ops-tenant-runtime-enforcement",
+    "V4 multi-tenant now PASSES 8/8 (accept-t19-v4-20261128-114325) after the bizscope tenant-enforcement fix; the earlier FAIL record is kept as the pre-fix state",
     "V7 restricted non-root SSH user not run (creation not authorized)",
     "V8 only covers credential rotation, not revoke-then-valid-request",
     "full go test -race ./... not run (target host has no Go toolchain)",

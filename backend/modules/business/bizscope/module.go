@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -366,6 +367,9 @@ var legacyBizScopeI18nKeys = []string{
 
 // InitBizScopeModule registers the business-scope module and returns its owner service.
 func InitBizScopeModule(r *gin.RouterGroup, db *gorm.DB, dependencies ...ServiceDependencies) *Service {
+	if err := registerBizScopePermissionRoutes(); err != nil {
+		panic(err)
+	}
 	service := NewService(db, dependencies...)
 	handler := NewHandler(service)
 
@@ -376,7 +380,16 @@ func InitBizScopeModule(r *gin.RouterGroup, db *gorm.DB, dependencies ...Service
 		SeedMenusFunc: seedMenus,
 		SeedI18nFunc:  seedI18n,
 		Register: func(r *gin.RouterGroup) {
-			protected := contracts.DataScopedGroup(r, "/business/bizscope", db)
+			// Tenant-scoped, fail-closed group: every route below must have a
+			// registered permission route or a non-admin is denied. The bindings
+			// live in permission_routes.go next to the list they extend.
+			group, err := contracts.TenantScopedBusinessGroup(r, "/business/bizscope", contracts.BusinessTenantGroupOptions{
+				DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+			})
+			if err != nil {
+				panic(err)
+			}
+			protected := group
 			{
 				protected.GET("/list", handler.List)
 				protected.GET("/options", handler.Options)

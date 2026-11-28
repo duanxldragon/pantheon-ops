@@ -76,6 +76,25 @@ BSL `default` = Unavailable：`ListObjectsV2` 连 `seaweedfs-s3.pantheon-p0-seaw
 
 仍开放：V7（需主机级建用户授权）、V8（SA 撤销路径）、完整 `-race`（本机只有 cygwin gcc，明确拒绝 native Windows cgo；`D:\msys64` MinGW 不存在）、T12 ArgoCD 真实 provider（需常驻端口转发）、WS 服务端释放观测。
 
+## 2026-11-28 修复后复验：V4 → PASS 8/8
+
+V4 上一条 FAIL 的根因已由 `2026-11-25-ops-tenant-runtime-enforcement` 的 PLAN 第 1 组修复：bizscope 切换到 `TenantScopedBusinessGroup`、读路径加 `tenant.Scoper`、写入用 `TenantOwnerID()`。重跑同一 lane 后：
+
+| 用例 | 内容                                              | 结果 |
+| ---- | ------------------------------------------------- | ---- |
+| v40  | 独立 schema + 第二实例启动                        | PASS |
+| v41  | `tenant_mode` compat → multi 热切                 | PASS |
+| v42  | 两个租户及 owner 管理员创建与登录                 | PASS |
+| v43  | 租户 A 建业务域并在本租户可见                     | PASS |
+| v47  | 落库行 `tenant_id = 1`（之前是 0）                | PASS |
+| v44  | 租户 B 上下文 list 返回 200 + 0 行，export 无泄漏 | PASS |
+| v45  | 租户 B 猜 id 读/改/删全部被拒，A 的行无副作用     | PASS |
+| v46  | 实例停止、端口释放                                | PASS |
+
+要点：v44 现在是**数据层隔离**（envelope 200 + 空集）而不是之前的 403 权限墙；租户 B 自己的管理员也能正常进模块（`code=200`），只是看不到 A 的行。证据：`accept-t19-v4-20261128-114325/`。
+
+剩余开放项不变：V7、V8、完整 `-race`、T12 ArgoCD、WS 服务端释放观测。
+
 ## 2026-11-28 早先复核（结论已被上节替换）
 
 本轮没有新增主机侧证据，剩余项状态未变。

@@ -37,7 +37,7 @@ func (h *Handler) ListEnvironments(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, err := h.service.ListEnvironments(scopeID, &query)
+	items, err := h.svc(c).ListEnvironments(scopeID, &query)
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -52,7 +52,7 @@ func (h *Handler) EnvironmentOptions(c *gin.Context) {
 		return
 	}
 	activeOnly := c.Query("activeOnly") == "true"
-	items, err := h.service.ListEnvironmentOptions(scopeID, activeOnly)
+	items, err := h.svc(c).ListEnvironmentOptions(scopeID, activeOnly)
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -72,7 +72,7 @@ func (h *Handler) CreateEnvironment(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.service.CreateEnvironment(scopeID, &req)
+	item, serviceErr := h.svc(c).CreateEnvironment(scopeID, &req)
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -96,7 +96,7 @@ func (h *Handler) UpdateEnvironment(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.service.UpdateEnvironment(scopeID, envID, &req)
+	item, serviceErr := h.svc(c).UpdateEnvironment(scopeID, envID, &req)
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -115,7 +115,7 @@ func (h *Handler) DeleteEnvironment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if serviceErr := h.service.DeleteEnvironment(scopeID, envID); serviceErr != nil {
+	if serviceErr := h.svc(c).DeleteEnvironment(scopeID, envID); serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
 	}
@@ -132,7 +132,7 @@ func (h *Handler) GetEnvironment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, serviceErr := h.service.GetEnvironment(scopeID, envID)
+	item, serviceErr := h.svc(c).GetEnvironment(scopeID, envID)
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return

@@ -36,9 +36,9 @@
     },
     {
       "id": "T19-V4-MULTITENANT",
-      "status": "failed",
+      "status": "resolved",
       "severity": "high",
-      "summary": "Executed 2026-11-28 on an isolated multi-mode runtime (schema ops_t19_v4_20261128, backend 8082): mode flip and dual-tenant provisioning pass, but biz_business_scope rows are written with tenant_id=0 because Service.Create never stamps TenantID and the module has no tenant.Scoper. Tenant B is refused with 403 rather than seeing an empty tenant view, so isolation is unproven. Blocked by 2026-11-25-ops-tenant-runtime-enforcement."
+      "summary": "Executed 2026-11-28 on an isolated multi-mode runtime (schema ops_t19_v4_20261128, backend 8082): mode flip and dual-tenant provisioning pass, but biz_business_scope rows are written with tenant_id=0 because Service.Create never stamps TenantID and the module has no tenant.Scoper. Tenant B is refused with 403 rather than seeing an empty tenant view, so isolation is unproven. Blocked by 2026-11-25-ops-tenant-runtime-enforcement, which shipped the bizscope group on 2026-11-28; the lane then reran 8/8 PASS (accept-t19-v4-20261128-114325) with the row stamped tenant_id=1 and tenant B seeing an empty 200 list instead of a 403 wall."
     },
     {
       "id": "T19-RACE",
@@ -91,4 +91,4 @@ k8s lane 本身是干净的，17 项全绿且清理可核。判 changes requeste
 2. **T19-VELERO-BSL → mitigated**。集群已有 Available 的 `ops-t19-minio-1128` BSL，新增 lane `v50–v55` 实跑 schedule→backup→restore→清理 6/6 PASS，errors=0，唯一 warning 是 Velero 标准的 `kube-root-ca.crt already exists` 映射提示，已在证据里写明。`default` SeaweedFS BSL 仍 Unavailable，但那是存储归属问题，不再阻塞本包验收。
 3. **T19-V4-MULTITENANT → failed（产品缺口）**。multi 模式现在能开、两租户能建能登录，但 `biz_business_scope` 写入不盖租户（行是 `tenant_id=0`），B 侧是被 403 权限墙挡住而不是看到本租户空视图。这不是环境 gap，是运行时租户强制没覆盖到该模块，应回 `2026-11-25-ops-tenant-runtime-enforcement` 实现后重跑。
 
-本轮没有为了让 V4 变绿去改业务代码或直接 UPDATE `tenant_id`——那会把"未实现"伪装成"已通过"。证据：`accept-t19-velero-20261128-112017/`、`accept-t19-v4-20261128-112754/`。
+本轮没有为了让 V4 变绿去直接 UPDATE `tenant_id`——那会把"未实现"伪装成"已通过"。V4 的失败后来由实现侧的 bizscope 租户强制修复，lane 重跑 8/8 PASS。证据：`accept-t19-velero-20261128-112017/`、`accept-t19-v4-20261128-112754/`（修复前）、`accept-t19-v4-20261128-114325/`（修复后）。

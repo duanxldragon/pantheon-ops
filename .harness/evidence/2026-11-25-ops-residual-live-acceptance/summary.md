@@ -58,7 +58,7 @@ k21 在主机上真实创建了 Ingress（`traefik` class、host `accept-t19.loc
 
 | 项                              | 原因                                                                                                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| V4 双租户端到端                 | `tenant_mode=multi` 未配置，需两个租户与独立 DB，本轮不在授权范围                                                                                |
+| V4 双租户端到端                 | 已执行并 PASS（见 2026-11-28 增补），此行为历史记录                                                                                              |
 | V7 低权限 SSH restart/cancel    | 主机无 uid≥1000 用户；创建受限用户未获授权                                                                                                       |
 | Velero schedule/restore         | BSL `default` = Unavailable：`seaweedfs-s3` Endpoints 指向 `192.168.94.127:18333` 但无监听，该 namespace 只有 Service 没有 Pod；修复存储未获授权 |
 | 完整 `go test -race ./...`      | 目标主机无 Go 工具链；不能在主机上声称 race PASS                                                                                                 |
@@ -113,7 +113,17 @@ Restore 的唯一 warning 是 Velero 标准提示 `ConfigMap:kube-root-ca.crt al
 - 根因：`biz_business_scope` 的 `Service.Create` 从不写入 `TenantID`，该模块也没有使用 `tenant.Scoper`/`WithTenantScope`；租户作用域只接进了 service catalog、cmdb、k8s、argocd 等部分模块。
 - 因此租户 B 的「看不到 A 资源」是被 **403 `permission.denied`** 挡下的，而不是看到本租户的空视图；这不能算跨租户隔离通过，只是权限墙。
 
-结论：V4 现在有真实结论了——**多租户运行时强制未覆盖 bizscope 这类业务模块**，需要在 `2026-11-25-ops-tenant-runtime-enforcement`（planned）里补齐写路径租户归属与读路径过滤，再重跑本 lane。证据：`accept-t19-v4-20261128-112754/v4-20261128-112754.json`。
+结论：V4 当时有真实结论——**多租户运行时强制未覆盖 bizscope 这类业务模块**，需要在 `2026-11-25-ops-tenant-runtime-enforcement` 里补齐写路径租户归属与读路径过滤，再重跑本 lane。证据：`accept-t19-v4-20261128-112754/v4-20261128-112754.json`（保留为修复前状态）。
+
+### 修复后复验：V4 → 8/8 PASS
+
+`2026-11-25-ops-tenant-runtime-enforcement` 的 PLAN 第 1 组落地后（bizscope 切到 `TenantScopedBusinessGroup`、读路径 `tenant.Scoper`、写入 `TenantOwnerID()`），同一 lane 重跑：
+
+- v47：落库行 `tenant_id = 1`（修复前为 0）；
+- v44：以租户 B 上下文（平台管理员 + `X-Tenant-Id`）list 返回 envelope **200 + 0 行**，export 无 A 的 code；租户 B 自己的管理员进模块也是 200，不是被权限墙拦住；
+- v45：猜 id 的读/改/删全部被拒（`business.bizscope.notFound`），租户 A 的行名称未变。
+
+证据：`accept-t19-v4-20261128-114325/v4-20261128-114325.json`。
 
 ### 本轮仍未执行的项
 

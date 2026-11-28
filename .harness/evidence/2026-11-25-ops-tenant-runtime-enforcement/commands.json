@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28T11:45:00+08:00",
+  "status": "in-progress",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN group 1: bizscope)",
+    "reviewer": "pending independent review; this file records implementer execution only"
+  },
+  "candidate": {
+    "head": "7054bc63",
+    "worktree": "product sources modified in place (bizscope module); acceptance harness lives in git-ignored .local/"
+  },
+  "runtime": {
+    "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops)",
+    "redisPort": 26321,
+    "provider": "none; this pack is a data-layer change"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "whole tree compiles after the route-group switch"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=root:***@tcp(127.0.0.1:3306)/pantheon_ops?charset=utf8mb4&parseTime=True&loc=Local go test ./modules/business/bizscope/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "includes the new TestBizScopeTenantCannotReadOrWriteAnotherTenant; without a DSN that test skips, so this run used real MySQL and did not skip"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./modules/business/service/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "dependency module unaffected by the bizscope switch"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<same> go test ./pkg/contracts/... ./modules/business/ -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "route registration and business bootstrap still green"
+    },
+    {
+      "command": "py -3 t19-v4-lane.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "live dual-tenant lane against a multi-mode runtime: 8 PASS / 0 FAIL, run accept-t19-v4-20261128-114325"
+    }
+  ],
+  "results": {
+    "writeOwner": {
+      "before": "biz_business_scope rows created under a tenant context landed with tenant_id=0",
+      "after": "row stamped tenant_id=1 for tenant A (accept-t19-v4-20261128-114325 v47)"
+    },
+    "readScope": {
+      "before": "tenant B was stopped by a 403 permission wall, so isolation was unproven",
+      "after": "a privileged subject acting inside tenant B gets envelope 200 with 0 rows and no export leak (v44)"
+    }
+  },
+  "knownGaps": [
+    "PLAN groups 2-7 (cmdb, deploy, k8s, filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "bizscope business failures stay envelope code 500 with a message key (module convention); a cross-tenant guessed id answers 500 business.bizscope.notFound, not 404",
+    "cross-module capability reads (Service -> BizScopeReader) still use an unbound background instance; the caller module's own scope is the boundary",
+    "background entry points (deploy worker, k8s sync, filedist engine, argocd reconciler, alert evaluator) are not touched by this group"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
+    "evidence": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/commands.json",
+    "evidenceDir": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/",
+    "summaryFile": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
+    ]
+  }
+}

@@ -40,7 +40,7 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery) 
 		return nil, err
 	}
 
-	db := s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)
+	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID))
 	if query.Code != "" {
 		db = db.Where("code LIKE ?", "%"+query.Code+"%")
 	}
@@ -74,7 +74,7 @@ func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool) ([]Env
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	db := s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID).Order("id asc")
+	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)).Order("id asc")
 	if activeOnly {
 		db = db.Where("status = ?", "active")
 	}
@@ -126,6 +126,7 @@ func (s *Service) CreateEnvironment(scopeID uint64, req *CreateEnvironmentReques
 		return nil, errors.New(envCodeExistsKey)
 	}
 	row := BusinessEnvironment{
+		TenantID:        s.TenantOwnerID(),
 		BusinessScopeID: scopeID,
 		Code:            code,
 		Name:            name,
@@ -149,7 +150,7 @@ func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnviro
 		return nil, errors.New("param.invalid")
 	}
 	var row BusinessEnvironment
-	if err := s.db.Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
+	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New(envNotFoundKey)
 		}
@@ -207,7 +208,7 @@ func (s *Service) DeleteEnvironment(scopeID uint64, id uint64) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	result := s.db.Where("business_scope_id = ? AND id = ?", scopeID, id).Delete(&BusinessEnvironment{})
+	result := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).Delete(&BusinessEnvironment{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -223,7 +224,7 @@ func (s *Service) GetEnvironment(scopeID uint64, id uint64) (*EnvironmentListRes
 		return nil, errors.New("database.not_initialized")
 	}
 	var row BusinessEnvironment
-	if err := s.db.Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
+	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New(envNotFoundKey)
 		}
@@ -248,7 +249,7 @@ func (s *Service) environmentCodeExists(scopeID uint64, code string, excludeID u
 		return false
 	}
 	var count int64
-	query := s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ? AND code = ?", scopeID, code)
+	query := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ? AND code = ?", scopeID, code))
 	if excludeID > 0 {
 		query = query.Where("id <> ?", excludeID)
 	}
