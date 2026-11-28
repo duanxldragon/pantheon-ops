@@ -10,8 +10,8 @@
     "reviewer": "pending independent review; this file records implementer execution only"
   },
   "candidate": {
-    "head": "1df9ba3d",
-    "worktree": "groups 1-3 are committed at 63231be5 and the k8s group is modified in place; the commands below were recorded from that worktree before it was committed, so rerun them against the committed candidate if a release gate needs post-commit proof; acceptance harness lives in git-ignored .local/"
+    "head": "bcc242dd",
+    "worktree": "groups 1-4 are committed at bcc242dd; the commands below were recorded from that worktree before it was committed, so rerun them against the committed candidate if a release gate needs post-commit proof; acceptance harness lives in git-ignored .local/"
   },
   "runtime": {
     "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops); live lane uses ops_t19_v4_20261128",

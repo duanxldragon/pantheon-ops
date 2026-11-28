@@ -1,7 +1,7 @@
 # 业务模块租户运行时强制（T14 phase 2 第 1–4 组）
 
 Task: `2026-11-25-ops-tenant-runtime-enforcement` · Status: in-progress（第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy、第 4 组 k8s 完成，第 5–7 组开放）
-基线：`1df9ba3d` + k8s 工作区 · 验证时间：2026-11-28
+基线：`bcc242dd`（第 1–4 组）· 验证时间：2026-11-28
 
 ## 边界
 
