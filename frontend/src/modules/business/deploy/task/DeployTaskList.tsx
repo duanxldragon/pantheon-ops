@@ -605,6 +605,7 @@ export default function DeployTaskList() {
   };
 
   const openStart = (row: DeployTaskRow) => {
+    if (!canStart || row.executorType === 'agent') return;
     if (row.executorType !== 'ssh') {
       void handleStart(row);
       return;
@@ -1055,7 +1056,7 @@ function buildTaskColumns({
               {t('common.edit')}
             </Button>
           )}
-          {canStart && ['draft', 'pending'].includes(row.status) && (
+          {canStart && row.executorType !== 'agent' && ['draft', 'pending'].includes(row.status) && (
             row.executorType === 'ssh' ? (
               <Button type="text" size="small" icon={<IconPlayArrow />} onClick={() => openStart(row)}>
                 {t('business.deploy.task.start')}

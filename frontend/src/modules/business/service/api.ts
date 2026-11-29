@@ -88,6 +88,11 @@ export interface ServiceInstanceListResponse {
   pageSize: number;
 }
 
+export type ServiceInstanceDetail = Omit<ServiceInstanceRow, 'serviceCode' | 'serviceName' | 'applicationCode'> & {
+  deptId: number;
+  lastTransitionId: string;
+};
+
 export interface CatalogScopeSummary {
   applications: number;
   services: number;
@@ -109,6 +114,15 @@ export function getServiceInstanceList(params?: { serviceId?: number; hostId?: n
     method: 'get',
     params,
     signal,
+  });
+}
+
+export function getServiceInstance(id: number, signal?: AbortSignal) {
+  return apiRequest<ServiceInstanceDetail>({
+    url: `/business/service/instances/${id}`,
+    method: 'get',
+    signal,
+    skipErrorMessage: true,
   });
 }
 

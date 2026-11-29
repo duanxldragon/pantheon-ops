@@ -8,7 +8,11 @@ import { RequestError } from '../../../../src/api/request';
 const permissions = vi.hoisted(() => ({ allowed: true }));
 vi.mock('../../../../src/hooks/usePermission', () => ({ usePermission: () => ({ hasPerm: () => permissions.allowed }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../../src/modules/business/deploy/api', () => ({ getDeployTaskDetail: vi.fn(), getDeployTaskEventStreamUrl: (id: number) => `/stream/${id}` }));
+vi.mock('../../../../src/modules/business/deploy/api', () => ({
+  getDeployTaskDetail: vi.fn(),
+  getDeployTaskEventStreamUrl: (id: number) => `/stream/${id}`,
+  getDeployRollbackTask: vi.fn(async () => null),
+}));
 vi.mock('../../../../src/modules/business/deploy/task/DeployExecutionWorkbench', () => ({ default: ({ task }: { task: DeployTaskRow }) => <div>{task.name}-logs</div> }));
 vi.mock('../../../../src/components', () => ({
   AppModal: () => null,
@@ -32,15 +36,28 @@ class Source {
   close() { this.closed = true; }
 }
 const flush = () => act(async () => { await Promise.resolve(); });
-async function setup(status: string) {
+async function setup(status: string, overrides: Partial<DeployTaskRow> = {}) {
   vi.stubGlobal('EventSource', Source);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addListener: () => {}, removeListener: () => {} }));
-  vi.mocked(getDeployTaskDetail).mockResolvedValue({ id: 7, name: 'visible-task', status, executorType: 'manual', hosts: [], templateParams: {} } as unknown as DeployTaskRow);
+  vi.mocked(getDeployTaskDetail).mockResolvedValue({ id: 7, name: 'visible-task', status, executorType: 'manual', hosts: [], templateParams: {}, ...overrides } as unknown as DeployTaskRow);
   render(<MemoryRouter initialEntries={['/task/7']}><Routes><Route path="/task/:id" element={<DeployTaskDetail />} /></Routes></MemoryRouter>);
   await flush();
 }
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); Source.instances = []; permissions.allowed = true; });
 describe('rendered deployment detail controls and read freshness', () => {
+  it.each([
+    ['draft', 'start'],
+    ['paused', 'resume'],
+    ['failed', 'retry'],
+  ])('keeps a legacy agent task readable in %s without offering %s', async (status, action) => {
+    await setup(status, { executorType: 'agent' });
+    expect(screen.getByText('business.deploy.task.executorType.unsupported')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `business.deploy.task.${action}` })).toBeNull();
+  });
+  it('links the associated instance directly from the task detail', async () => {
+    await setup('success', { serviceId: 8, serviceName: 'api', serviceInstanceId: 29, serviceInstanceName: 'production VM' });
+    expect(screen.getByRole('link', { name: 'production VM' }).getAttribute('href')).toBe('/business/service-catalog/instances?serviceId=8&instanceId=29');
+  });
   for (const status of ['paused', 'pause_requested', 'cancel_requested']) {
     it(`exposes supported manual cancellation in ${status}`, async () => {
       await setup(status);

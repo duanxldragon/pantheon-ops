@@ -252,7 +252,7 @@ test.describe('Observability and file distribution Web smoke', () => {
     } else {
       await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
     }
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     if (task) {
       await expect(page.locator('body')).toContainText('115.190.251.143');
     } else {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Form, Input, Message, Popconfirm, Select, Space, Switch, Tabs, Tag } from '@arco-design/web-react';
 import { IconDelete, IconEdit, IconPlayArrow, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
@@ -46,6 +46,7 @@ import {
   type ServiceRow,
 } from './api';
 import '../../../assets/list-page.css';
+import ServiceInstanceDetails from './ServiceInstanceDetails';
 import { useCatalogOptions } from './useCatalogOptions';
 
 const { TabPane } = Tabs;
@@ -82,6 +83,11 @@ const resolveAllowedTargetTypes = (runtimeType?: string): Array<'vm' | 'k8s'> =>
   }
   return ['vm', 'k8s'];
 };
+
+function canDeployInstance(row: ServiceInstanceRow) {
+  return row.targetType === 'vm' && row.hostId > 0 && row.status === 'active' &&
+    row.desiredState !== 'retired' && row.observedState !== 'retired';
+}
 
 interface CatalogQuery {
   page: number;
@@ -385,6 +391,8 @@ export default function ServiceCatalog() {
   const { hasPerm } = usePermission();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const instanceDetailId = Number(searchParams.get('instanceId'));
   const suffix = location.pathname.split('/').pop();
   const activeTab = suffix === 'applications' || suffix === 'services' || suffix === 'instances' ? suffix : 'applications';
   const urlScopeId = (() => {
@@ -433,6 +441,14 @@ export default function ServiceCatalog() {
   const canUpdate = hasPerm('business:service:update');
   const canDelete = hasPerm('business:service:delete');
   const canDeploy = hasPerm('business:deploy:task:create');
+  const canReadInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const detailInstance = instances.find((row) => row.id === instanceDetailId);
+
+  const closeInstanceDetails = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('instanceId');
+    setSearchParams(params, { replace: true });
+  };
 
   const scopeLookup = useCallback(() => getBizScopeOptions(), []);
   const scopes = useCatalogOptions(applicationVisible && !editingApplication, scopeLookup);
@@ -650,7 +666,16 @@ export default function ServiceCatalog() {
   ], [canDelete, canUpdate, load, openService, t, toggleService]);
 
   const instanceColumns = useMemo<ColumnProps<ServiceInstanceRow>[]>(() => [
-    { title: t('business.service.catalog.field.service'), dataIndex: 'serviceName', width: 180 },
+    {
+      title: t('business.service.catalog.field.service'),
+      dataIndex: 'serviceName',
+      width: 180,
+      render: (value: string, row) => {
+        const params = new URLSearchParams(searchParams);
+        params.set('instanceId', String(row.id));
+        return canReadInstances ? <Link to={{ search: params.toString() }}>{value}</Link> : value;
+      },
+    },
     { title: t('business.service.instance.environment'), dataIndex: 'environment', width: 110 },
     { title: t('business.service.instance.target'), dataIndex: 'targetType', width: 100, render: (value: string) => <Tag color={instanceTargetTypeColor(value)}>{value}</Tag> },
     { title: t('business.service.catalog.field.binding'), width: 260, render: (_: unknown, row) => row.targetType === 'vm' ? t('business.service.catalog.hostBinding', { id: row.hostId }) : `${row.namespace}/${row.workloadKind}/${row.workloadName}` },
@@ -661,9 +686,34 @@ export default function ServiceCatalog() {
       title: t('common.action'),
       width: 330,
       fixed: 'right',
-      render: (_: unknown, row) => <Space>{canDeploy ? <Button type="text" icon={<IconPlayArrow />} onClick={() => void navigate(`/business/deploy/task?createFor=service-instance&serviceId=${row.serviceId}&serviceInstanceId=${row.id}&businessScopeId=${row.businessScopeId}&hostId=${row.hostId || 0}&serviceName=${encodeURIComponent(row.serviceName)}`)}>{t('business.service.catalog.deployAction')}</Button> : null}{canUpdate ? <><Button type="text" icon={<IconEdit />} onClick={() => openInstance(row)}>{t('common.edit')}</Button><Button type="text" icon={<IconRefresh />} onClick={async () => { await reconcileServiceInstance(row.id); await load(); }}>{t('business.service.instance.reconcile')}</Button></> : null}{canDelete ? <Popconfirm title={t('business.service.catalog.instanceDeleteConfirm')} onOk={async () => { await deleteServiceInstance(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />} aria-label={t('common.delete')} /></Popconfirm> : null}</Space>,
+      render: (_: unknown, row) => (
+        <Space>
+          {canDeploy && canDeployInstance(row) && (
+            <Button
+              type="text"
+              icon={<IconPlayArrow />}
+              onClick={() => void navigate(`/business/deploy/task?createFor=service-instance&serviceId=${row.serviceId}&serviceInstanceId=${row.id}&businessScopeId=${row.businessScopeId}&hostId=${row.hostId}&serviceName=${encodeURIComponent(row.serviceName)}`)}
+            >
+              {t('business.service.catalog.deployAction')}
+            </Button>
+          )}
+          {canUpdate && (
+            <>
+              <Button type="text" icon={<IconEdit />} onClick={() => openInstance(row)}>{t('common.edit')}</Button>
+              <Button type="text" icon={<IconRefresh />} onClick={async () => { await reconcileServiceInstance(row.id); await load(); }}>
+                {t('business.service.instance.reconcile')}
+              </Button>
+            </>
+          )}
+          {canDelete && (
+            <Popconfirm title={t('business.service.catalog.instanceDeleteConfirm')} onOk={async () => { await deleteServiceInstance(row.id); await load(); }}>
+              <Button type="text" status="danger" icon={<IconDelete />} aria-label={t('common.delete')} />
+            </Popconfirm>
+          )}
+        </Space>
+      ),
     },
-  ], [canDelete, canDeploy, canUpdate, load, navigate, openInstance, t]);
+  ], [canDelete, canDeploy, canReadInstances, canUpdate, load, navigate, openInstance, searchParams, t]);
 
   const allowedTargetTypes = resolveAllowedTargetTypes(targetService?.runtimeType);
 
@@ -695,7 +745,7 @@ export default function ServiceCatalog() {
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, status: value })}
       >
         <Select.Option value="active">{t('business.service.catalog.status.active')}</Select.Option>
-        <Select.Option value="inactive">{t('business.service.catalog.status.inactive')}</Select.Option>
+        <Select.Option value="disabled">{t('business.service.catalog.status.inactive')}</Select.Option>
       </Select>
     </>
   );
@@ -801,6 +851,10 @@ export default function ServiceCatalog() {
           </TabPane>
         </Tabs> : null}
       </Space>
+
+      {activeTab === 'instances' && canReadInstances && Number.isSafeInteger(instanceDetailId) && instanceDetailId > 0 && (
+        <ServiceInstanceDetails key={instanceDetailId} id={instanceDetailId} serviceName={detailInstance?.serviceName} onClose={closeInstanceDetails} />
+      )}
 
       <ApplicationFormModal
         visible={applicationVisible}

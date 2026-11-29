@@ -405,7 +405,7 @@ test.describe('Deploy business module smoke', () => {
 
     try {
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'networkidle' });
-      await expect(page.locator('.page-container')).toBeVisible();
+      await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
       await expect(page.locator('.system-page-hero')).toBeVisible();
       await expect(page.locator('.system-list__table-card')).toBeVisible();
       await expect(page.locator('.page-header')).toBeVisible();
@@ -848,7 +848,7 @@ test.describe('Deploy business module smoke', () => {
     );
 
     await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(page.locator('.system-page-hero')).toContainText('目标主机');
     await expect(page.getByRole('cell', { name: '业务域' })).toBeVisible();
     await expect(page.getByText('installRoot', { exact: true })).toBeVisible();

@@ -587,10 +587,66 @@ test.describe('Service instance deploy entry (T20)', () => {
     expect(last.searchParams.get('targetType')).toBe('k8s');
     expect(last.searchParams.get('status')).toBe('active');
     expect(last.searchParams.get('page')).toBe('1');
+
+    await panel.locator('.arco-select-view').filter({ hasText: '启用' }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^停用$/ }).click();
+    await expect.poll(() => instanceReads().at(-1)?.searchParams.get('status')).toBe('disabled');
+  });
+
+  test('deployment is offered only for eligible VM instances', async ({ page }) => {
+    const { instances } = await installCatalogFixture(page, 5);
+    Object.assign(instances[1], { targetType: 'k8s', hostId: 0, namespace: 'app' });
+    instances[2].status = 'disabled';
+    instances[3].desiredState = 'retired';
+    instances[4].observedState = 'retired';
+
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    await expect(panel.locator('tbody tr')).toHaveCount(5);
+    const deployActions = panel.getByRole('button', { name: '部署', exact: true });
+    await expect(deployActions).toHaveCount(1);
+    await expect(panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '部署', exact: true })).toBeVisible();
+  });
+
+  test('instance detail shows linked deployments and survives a deep link', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await installCatalogFixture(page, 2);
+    const deploymentReads: URL[] = [];
+    await page.route(/\/api\/v1\/business\/deploy\/tasks(?:\?.*)?$/, async (route) => {
+      deploymentReads.push(new URL(route.request().url()));
+      await route.fulfill({ json: { code: 200, data: {
+        items: [{ id: 94, name: 'catalog-deploy-2', status: 'success', finishedAt: '2026-11-28T08:00:00Z' }],
+        total: 1, page: 1, pageSize: 5,
+      } } });
+    });
+
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'catalog-service-2', exact: true }).click();
+    await expect(page).toHaveURL(/instanceId=2$/);
+    const drawer = page.locator('.app-drawer');
+    await expect(drawer.getByText('服务实例 #2', { exact: true })).toBeVisible();
+    await expect(drawer.getByText('当前版本')).toBeVisible();
+    await expect(drawer.getByText('1.1.0')).toBeVisible();
+    await expect(drawer.getByText('成功', { exact: true })).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'catalog-deploy-2' })).toHaveAttribute('href', '/business/deploy/task/94');
+    expect(fixture.reads.some(({ pathname }) => pathname.endsWith('/instances/2'))).toBe(true);
+    expect(deploymentReads.at(-1)?.searchParams.get('serviceInstanceId')).toBe('2');
+    expect(deploymentReads.at(-1)?.searchParams.get('pageSize')).toBe('5');
+    await captureCatalogState(page, testInfo, 't20-instance-details-1440');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(drawer.getByRole('link', { name: 'catalog-deploy-2' })).toBeVisible();
+    await captureCatalogState(page, testInfo, 't20-instance-details-390');
   });
 
   test('a role without deploy permission does not see the instance deploy entry', async ({ page }) => {
     await installCatalogFixture(page, 2);
+    let deploymentReads = 0;
+    await page.route(/\/api\/v1\/business\/deploy\/tasks(?:\?.*)?$/, async (route) => {
+      deploymentReads += 1;
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 5 } } });
+    });
     await page.route('**/api/v1/auth/me', async (route) => {
       const response = await route.fetch();
       const payload = await response.json();
@@ -603,6 +659,11 @@ test.describe('Service instance deploy entry (T20)', () => {
     await expect(panel.locator('tbody tr')).toHaveCount(2);
     await expect(panel.getByRole('button', { name: '部署', exact: true })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /新增|编辑|删除|协调/ })).toHaveCount(0);
+    await panel.getByRole('link', { name: 'catalog-service-2', exact: true }).click();
+    const drawer = page.locator('.app-drawer');
+    await expect(drawer.getByText('1.1.0')).toBeVisible();
+    await expect(drawer.getByText('最近部署')).toHaveCount(0);
+    expect(deploymentReads).toBe(0);
   });
 
   test('deploying from an instance opens the prefilled create task modal once', async ({ page }, testInfo) => {
@@ -708,6 +769,9 @@ test.describe('Service instance deploy entry (T20)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('legacy-agent-task')).toBeVisible();
     await expect(page.getByText('不可执行')).toBeVisible();
+    const legacyTask = page.getByRole('row').filter({ hasText: 'legacy-agent-task' });
+    await expect(legacyTask.getByRole('button', { name: '详情', exact: true })).toBeVisible();
+    await expect(legacyTask.getByRole('button', { name: '启动', exact: true })).toHaveCount(0);
     await page.getByText('不可执行').scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('t20-deploy-list-after-intent.png') });
 

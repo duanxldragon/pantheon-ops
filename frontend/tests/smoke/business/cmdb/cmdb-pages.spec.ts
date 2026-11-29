@@ -110,7 +110,7 @@ test.describe('CMDB Host Management', () => {
       }
     });
     await page.goto('/business/cmdb/host', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     const operationsMenuLabel = page.locator('.app-shell__menu-entry-label', {
       hasText: '运维平台',
     });
@@ -183,7 +183,7 @@ test.describe('CMDB Host Management', () => {
 
   test('host detail loads by ID', async ({ page }, testInfo) => {
     await page.goto('/business/cmdb/host/1', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: /主机详情|加载失败/ }),
     ).toBeVisible();
@@ -344,7 +344,7 @@ test.describe('CMDB Host Management', () => {
       }
     });
     await page.goto('/business/cmdb/group', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await expect(page.locator('.cmdb-page__side-panel')).toBeVisible();
     await expect(page.locator('.table-batch-action-bar .arco-btn-primary')).toBeVisible();
@@ -369,7 +369,7 @@ test.describe('CMDB Host Management', () => {
       }
     });
     await page.goto('/business/business-scope', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await expect(page.locator('.governance-summary-bar')).toContainText('业务域');
     await expect(page.locator('.filter-panel')).toBeVisible();
@@ -507,7 +507,7 @@ test.describe('CMDB Host Management', () => {
       }
     });
     await page.goto('/business/cmdb/label', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await page.locator('.governance-summary-bar .arco-btn').click();
     await expect(page.locator('.governance-insight-drawer')).toBeVisible();

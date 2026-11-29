@@ -138,6 +138,7 @@ export interface DeployTemplatePayload {
 }
 
 export interface DeployTaskHostRow {
+  remoteAttemptId?: number;
   executionVersion?: string;
   id: number;
   taskId: number;
@@ -296,6 +297,7 @@ export interface StartDeployTaskPayload {
 }
 
 export interface MarkHostResultPayload {
+  remoteAttemptId?: number;
   executionVersion?: string;
   status: 'success' | 'failed' | 'skipped';
   stdout?: string;
