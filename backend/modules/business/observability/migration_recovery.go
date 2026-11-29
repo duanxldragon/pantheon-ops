@@ -149,6 +149,7 @@ func DatasourceRetentionSHA256(db *gorm.DB) (string, error) {
 		return hex.EncodeToString(sum[:]), nil
 	}
 	var rows []map[string]interface{}
+	// gorm-sql-literal:allow table 只能是本文件两个包级常量（datasourceTableName / legacyDatasourceTable），由 HasTable 探测结果二选一，不来自请求输入
 	if err := db.Table(table).Select("id,dept_id,name,type,url,access_mode,username,password,bearer_token,timeout,is_default,status,last_checked,created_at,updated_at,created_by,deleted_at").Order("id").Find(&rows).Error; err != nil {
 		return "", ErrQuerySchema
 	}

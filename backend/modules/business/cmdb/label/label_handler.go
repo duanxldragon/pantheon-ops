@@ -90,6 +90,7 @@ func (h *LabelHandler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
+	// gorm-sql-literal:allow h.svc(c).Update 是业务 service 方法（标签更新），不是 GORM 链式调用；id 来自路径参数且经 ParseUint 校验
 	resp, err := h.svc(c).Update(id, req)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.update_failed")
