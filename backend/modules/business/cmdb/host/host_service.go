@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"net"
 	"sort"
 	"strconv"
@@ -860,5 +861,5 @@ func (s *HostService) getBusinessScope(id uint64) (bizcap.BizScopeRef, error) {
 	if s.bizScopeReader == nil {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.GetActive(context.Background(), id, nil)
+	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, nil)
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 
 	biztx "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/transaction"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -31,6 +32,9 @@ func (m *Manager) transactionManager(ctx context.Context, tx *gorm.DB) (*Manager
 		return nil, err
 	}
 	owner := *m
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	owner.db = tx.Session(&gorm.Session{SkipDefaultTransaction: true}).WithContext(biztx.WithReadCommittedContext(ctx, tx))
 	owner.lockReads = true
 	return &owner, nil

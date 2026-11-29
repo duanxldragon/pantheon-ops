@@ -3,6 +3,7 @@ package filedist
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
@@ -53,6 +54,14 @@ func InitFileDistModule(r *gin.RouterGroup, db *gorm.DB, uploadDir string) *File
 
 // Migrate creates the storage, uploaded-file, and distribution-task tables.
 func (m *FileDistModule) Migrate(_ *gorm.DB) error {
+	if m.db == nil {
+		return errors.New("database.not_initialized")
+	}
+	for _, table := range []string{"filedist_storage", "filedist_file", "filedist_task", "filedist_target"} {
+		if m.db.Migrator().HasTable(table) {
+			return fmt.Errorf("file distribution legacy table %s requires migration 000045 before startup", table)
+		}
+	}
 	if err := m.storageService.Migrate(); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ package observability
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -125,6 +126,11 @@ func InitObservabilityModule(r *gin.RouterGroup, db *gorm.DB, bizScopeSvc *bizsc
 
 // Migrate creates the monitoring target table.
 func (m *ObservabilityModule) Migrate(db *gorm.DB) error {
+	for _, table := range []string{"obs_alert_rule", "obs_alert_event", "obs_notification_channel", "obs_notification_log"} {
+		if db.Migrator().HasTable(table) {
+			return fmt.Errorf("observability legacy table %s requires migration 000045 before startup", table)
+		}
+	}
 	if err := db.AutoMigrate(&MonitoringTarget{}); err != nil {
 		return err
 	}

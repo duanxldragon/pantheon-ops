@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	cmdbhost "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -50,6 +52,7 @@ type InstalledComponentUpsert struct {
 }
 
 type DeployHostResolveRequest struct {
+	Tenant          *tenant.Context
 	BusinessScopeID uint64
 	TargetType      string
 	TargetIDs       []uint64
@@ -57,6 +60,7 @@ type DeployHostResolveRequest struct {
 }
 
 type DeployHostWritebackRequest struct {
+	Tenant                *tenant.Context
 	HostID                uint64
 	Status                string
 	Actor                 string
@@ -93,6 +97,10 @@ func (c *deployCMDBCapability) SetBizScopeReader(reader bizcap.BizScopeReader) {
 var _ bizcap.CMDBHostReader = (*deployCMDBCapability)(nil)
 var _ bizcap.CMDBOwnershipCommand = (*deployCMDBCapability)(nil)
 
+func cmdbTenantScope(db *gorm.DB) *gorm.DB {
+	return tenant.WithTenantScope(tenantcontext.From(db.Statement.Context))(db)
+}
+
 func (c *deployCMDBCapability) GetByIDs(ctx context.Context, req bizcap.HostIDsQuery) (bizcap.HostPage, error) {
 	if c.db == nil {
 		return bizcap.HostPage{}, errors.New("database.not_initialized")
@@ -102,7 +110,7 @@ func (c *deployCMDBCapability) GetByIDs(ctx context.Context, req bizcap.HostIDsQ
 		return bizcap.HostPage{Items: []bizcap.HostRef{}}, nil
 	}
 	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).
-		Scopes(database.WithDataScope(req.DataScope)).
+		Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 		Where(idInWhereClause, ids)
 	var rows []cmdbhost.Host
 	if err := query.Order("id ASC").Find(&rows).Error; err != nil {
@@ -115,15 +123,17 @@ func (c *deployCMDBCapability) ResolveDeployTargets(req DeployHostResolveRequest
 	if c.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
+	tenantBound := *c
+	tenantBound.db = c.db.WithContext(tenantcontext.With(c.db.Statement.Context, req.Tenant))
 	targetIDs := common.NormalizeUint64IDs(req.TargetIDs)
 	if len(targetIDs) == 0 {
 		return []DeployHostTarget{}, nil
 	}
 	switch strings.TrimSpace(req.TargetType) {
 	case "host":
-		return c.resolveHostTargets(req.BusinessScopeID, targetIDs, req.DataScope)
+		return tenantBound.resolveHostTargets(req.BusinessScopeID, targetIDs, req.DataScope)
 	case "group":
-		return c.resolveGroupTargets(targetIDs, req.DataScope)
+		return tenantBound.resolveGroupTargets(targetIDs, req.DataScope)
 	default:
 		return nil, errors.New("business.deploy.task.invalidTargetType")
 	}
@@ -136,7 +146,7 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 	now := time.Now()
 	status := strings.TrimSpace(req.Status)
 
-	return c.db.Transaction(func(tx *gorm.DB) error {
+	return c.db.WithContext(tenantcontext.With(c.db.Statement.Context, req.Tenant)).Transaction(func(tx *gorm.DB) error {
 		if len(req.InstalledComponents) == 0 && len(req.RemovedComponentNames) == 0 {
 			updates := map[string]any{
 				"updated_by": req.Actor,
@@ -145,7 +155,7 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 			if status != "" {
 				updates["status"] = status
 			}
-			return tx.Table("biz_cmdb_host").Where(idWhereClause, req.HostID).Updates(updates).Error
+			return tx.Table("biz_cmdb_host").Scopes(cmdbTenantScope).Where(idWhereClause, req.HostID).Updates(updates).Error
 		}
 		components, err := loadInstalledComponents(tx, req.HostID)
 		if err != nil {
@@ -163,7 +173,7 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 		if status != "" {
 			updates["status"] = status
 		}
-		return tx.Table("biz_cmdb_host").Where(idWhereClause, req.HostID).Updates(updates).Error
+		return tx.Table("biz_cmdb_host").Scopes(cmdbTenantScope).Where(idWhereClause, req.HostID).Updates(updates).Error
 	})
 }
 
@@ -172,7 +182,7 @@ func (c *deployCMDBCapability) ListByBusinessScope(ctx context.Context, req bizc
 		return bizcap.HostPage{}, errors.New("database.not_initialized")
 	}
 	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).
-		Scopes(database.WithDataScope(req.DataScope)).
+		Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 		Where(businessScopeIDWhereClause, req.BusinessScopeID)
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -190,7 +200,7 @@ func (c *deployCMDBCapability) ListAvailable(ctx context.Context, req bizcap.Ava
 		return bizcap.HostPage{}, errors.New("database.not_initialized")
 	}
 	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).
-		Scopes(database.WithDataScope(req.DataScope)).
+		Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 		Where("(business_scope_id = 0 OR business_scope_id IS NULL)")
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -208,7 +218,7 @@ func (c *deployCMDBCapability) HasBusinessScopeReferences(ctx context.Context, b
 		return false, errors.New("database.not_initialized")
 	}
 	var count int64
-	if err := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).Where(businessScopeIDWhereClause, businessScopeID).Count(&count).Error; err != nil {
+	if err := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).Scopes(cmdbTenantScope).Where(businessScopeIDWhereClause, businessScopeID).Count(&count).Error; err != nil {
 		return false, err
 	}
 	return count > 0, nil
@@ -240,7 +250,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 	return c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var found int64
 		if err := tx.Model(&cmdbhost.Host{}).
-			Scopes(database.WithDataScope(req.DataScope)).
+			Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 			Where(idInWhereClause, hostIDs).
 			Count(&found).Error; err != nil {
 			return err
@@ -250,7 +260,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 		}
 		var owned int64
 		if err := tx.Model(&cmdbhost.Host{}).
-			Scopes(database.WithDataScope(req.DataScope)).
+			Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 			Where(idInWhereClause, hostIDs).
 			Where("business_scope_id <> 0").
 			Count(&owned).Error; err != nil {
@@ -268,7 +278,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 			"updated_at":          time.Now(),
 		}
 		result := tx.Model(&cmdbhost.Host{}).
-			Scopes(database.WithDataScope(req.DataScope)).
+			Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 			Where(idInWhereClause, hostIDs).
 			Where("business_scope_id = 0").
 			Updates(updates)
@@ -322,7 +332,7 @@ func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwne
 			"updated_at":          time.Now(),
 		}
 		result := tx.Model(&cmdbhost.Host{}).
-			Scopes(database.WithDataScope(req.DataScope)).
+			Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 			Where("id = ? AND business_scope_id = ?", req.HostID, req.BusinessScopeID).
 			Updates(updates)
 		if result.Error != nil {
@@ -338,7 +348,7 @@ func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwne
 func classifyOwnershipBindFailure(tx *gorm.DB, dataScope *common.DataScopeReq, hostIDs []uint64) error {
 	var found int64
 	if err := tx.Model(&cmdbhost.Host{}).
-		Scopes(database.WithDataScope(dataScope)).
+		Scopes(cmdbTenantScope, database.WithDataScope(dataScope)).
 		Where(idInWhereClause, hostIDs).
 		Count(&found).Error; err != nil {
 		return err
@@ -352,7 +362,7 @@ func classifyOwnershipBindFailure(tx *gorm.DB, dataScope *common.DataScopeReq, h
 func classifyOwnershipUnbindFailure(tx *gorm.DB, req bizcap.UnbindOwnershipRequest) error {
 	var found int64
 	if err := tx.Model(&cmdbhost.Host{}).
-		Scopes(database.WithDataScope(req.DataScope)).
+		Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
 		Where("id = ?", req.HostID).
 		Count(&found).Error; err != nil {
 		return err
@@ -367,7 +377,7 @@ func loadInstalledComponents(tx *gorm.DB, hostID uint64) ([]cmdbhost.ComponentEn
 	var snapshot struct {
 		InstalledComponents datatypes.JSON `gorm:"column:installed_components"`
 	}
-	if err := tx.Table("biz_cmdb_host").Select("installed_components").Where(idWhereClause, hostID).Take(&snapshot).Error; err != nil {
+	if err := tx.Table("biz_cmdb_host").Scopes(cmdbTenantScope).Select("installed_components").Where(idWhereClause, hostID).Take(&snapshot).Error; err != nil {
 		return nil, err
 	}
 	var components []cmdbhost.ComponentEntry
@@ -460,7 +470,7 @@ func reconcileHostStatus(status string, componentCount int) string {
 }
 
 func (c *deployCMDBCapability) resolveHostTargets(businessScopeID uint64, targetIDs []uint64, dataScope *common.DataScopeReq) ([]DeployHostTarget, error) {
-	query := c.db.Model(&cmdbhost.Host{}).Scopes(database.WithDataScope(dataScope)).Where(idInWhereClause, targetIDs)
+	query := c.db.Model(&cmdbhost.Host{}).Scopes(cmdbTenantScope, database.WithDataScope(dataScope)).Where(idInWhereClause, targetIDs)
 	if businessScopeID > 0 {
 		query = query.Where(businessScopeIDWhereClause, businessScopeID)
 	}
@@ -492,11 +502,11 @@ func (c *deployCMDBCapability) resolveHostTargets(businessScopeID uint64, target
 
 func (c *deployCMDBCapability) resolveGroupTargets(targetIDs []uint64, dataScope *common.DataScopeReq) ([]DeployHostTarget, error) {
 	var selectedGroups []cmdbgroup.Group
-	if err := c.db.Where(idInWhereClause, targetIDs).Find(&selectedGroups).Error; err != nil {
+	if err := c.db.Scopes(cmdbTenantScope).Where(idInWhereClause, targetIDs).Find(&selectedGroups).Error; err != nil {
 		return nil, err
 	}
 	var allGroups []cmdbgroup.Group
-	if err := c.db.Order(idAscOrder).Find(&allGroups).Error; err != nil {
+	if err := c.db.Scopes(cmdbTenantScope).Order(idAscOrder).Find(&allGroups).Error; err != nil {
 		return nil, err
 	}
 	groupsByID := make(map[uint64]cmdbgroup.Group, len(allGroups))
@@ -504,7 +514,7 @@ func (c *deployCMDBCapability) resolveGroupTargets(targetIDs []uint64, dataScope
 		groupsByID[group.ID] = group
 	}
 	var hosts []cmdbhost.Host
-	hostQuery := c.db.Model(&cmdbhost.Host{}).Scopes(database.WithDataScope(dataScope)).Order(idAscOrder)
+	hostQuery := c.db.Model(&cmdbhost.Host{}).Scopes(cmdbTenantScope, database.WithDataScope(dataScope)).Order(idAscOrder)
 	if c.selectionLock {
 		hostQuery = hostQuery.Clauses(clause.Locking{Strength: "UPDATE"})
 	}

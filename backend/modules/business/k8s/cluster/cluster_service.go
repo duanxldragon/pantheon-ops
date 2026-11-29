@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"strings"
 	"time"
 
@@ -716,7 +717,7 @@ func (s *ClusterService) getBusinessScope(id uint64, dataScope *common.DataScope
 	if s.bizScopeReader == nil {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.GetActive(context.Background(), id, dataScope)
+	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 }
 
 func toResponse(c *Cluster) ClusterResponse {

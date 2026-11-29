@@ -7,6 +7,7 @@ import (
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -30,7 +31,11 @@ func (r *targetReader) ResolveTarget(ctx context.Context, req bizcap.K8sTargetQu
 	if req.ClusterID == 0 || strings.TrimSpace(req.Namespace) == "" || strings.TrimSpace(req.WorkloadName) == "" {
 		return bizcap.K8sTargetRef{}, errors.New("business.service.target_invalid")
 	}
-	client, err := r.clusters.GetClientset(req.ClusterID, req.DataScope)
+	clusters := r.clusters
+	if owner, ok := clusters.(*cluster.ClusterService); ok {
+		clusters = owner.WithTenantContext(tenantcontext.From(ctx))
+	}
+	client, err := clusters.GetClientset(req.ClusterID, req.DataScope)
 	if err != nil {
 		return bizcap.K8sTargetRef{}, err
 	}
@@ -51,7 +56,7 @@ func (r *targetReader) ResolveTarget(ctx context.Context, req bizcap.K8sTargetQu
 		}
 		return bizcap.K8sTargetRef{}, err
 	}
-	scopeID, deptID, err := r.clusters.GetMeta(req.ClusterID, req.DataScope)
+	scopeID, deptID, err := clusters.GetMeta(req.ClusterID, req.DataScope)
 	if err != nil {
 		return bizcap.K8sTargetRef{}, err
 	}

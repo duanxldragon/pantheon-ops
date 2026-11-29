@@ -9,6 +9,7 @@ import (
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
 
@@ -232,7 +233,7 @@ func (s *HostService) loadHostImportScopes(codes []string, dataScope *common.Dat
 	if s.bizScopeReader == nil {
 		return nil, fmt.Errorf("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.ResolveActiveByCodes(context.Background(), codes, dataScope)
+	return s.bizScopeReader.ResolveActiveByCodes(tenantcontext.With(context.Background(), s.TenantCtx), codes, dataScope)
 }
 
 func parseHostImportRow(

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"maps"
 	"strings"
 	"time"
@@ -152,7 +153,7 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 	if m.bizScope == nil {
 		return nil, errors.New("business.service.bizscope_reader_not_configured")
 	}
-	biz, err := m.bizScope.GetActive(context.Background(), req.BusinessScopeID, scope)
+	biz, err := m.bizScope.GetActive(tenantcontext.With(context.Background(), m.TenantCtx), req.BusinessScopeID, scope)
 	if err != nil {
 		return nil, errors.New(errScopeInvalid)
 	}
@@ -184,6 +185,9 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 func (m *Manager) GetApplication(ctx context.Context, id uint64, scope *common.DataScopeReq) (ApplicationRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findApplication(id, scope)
 	if err != nil {
 		return ApplicationRef{}, err
@@ -331,6 +335,9 @@ func (m *Manager) CreateService(req CreateServiceRequest, actor string, scope *c
 func (m *Manager) GetService(ctx context.Context, id uint64, scope *common.DataScopeReq) (ServiceRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findService(id, scope)
 	if err != nil {
 		return ServiceRef{}, err
@@ -349,6 +356,9 @@ func (m *Manager) GetServiceDetail(ctx context.Context, id uint64, scope *common
 	}
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findService(id, scope)
 	if err != nil {
 		return nil, err
@@ -685,6 +695,9 @@ func (m *Manager) instanceTargetUpdates(ctx context.Context, row *ServiceInstanc
 func (m *Manager) GetInstance(ctx context.Context, id uint64, scope *common.DataScopeReq) (InstanceRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findInstance(id, scope)
 	if err != nil {
 		return InstanceRef{}, err
@@ -720,7 +733,7 @@ func (m *Manager) validateVMTarget(ctx context.Context, row *ServiceInstance, sc
 	if m.cmdbReader == nil {
 		return errors.New("business.service.cmdb_reader_not_configured")
 	}
-	hosts, err := m.cmdbReader.GetByIDs(ctx, bizcap.HostIDsQuery{HostIDs: []uint64{row.HostID}, DataScope: dataScope})
+	hosts, err := m.cmdbReader.GetByIDs(tenantcontext.With(ctx, m.TenantCtx), bizcap.HostIDsQuery{HostIDs: []uint64{row.HostID}, DataScope: dataScope})
 	if err != nil {
 		return err
 	}
@@ -741,7 +754,7 @@ func (m *Manager) validateK8sTarget(ctx context.Context, row *ServiceInstance, s
 	if m.k8sReader == nil {
 		return errors.New("business.service.k8s_reader_not_configured")
 	}
-	target, err := m.k8sReader.ResolveTarget(ctx, bizcap.K8sTargetQuery{
+	target, err := m.k8sReader.ResolveTarget(tenantcontext.With(ctx, m.TenantCtx), bizcap.K8sTargetQuery{
 		ClusterID: row.K8sClusterID, Namespace: row.Namespace, WorkloadKind: row.WorkloadKind,
 		WorkloadName: row.WorkloadName, DataScope: dataScope,
 	})

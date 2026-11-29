@@ -3,6 +3,7 @@ package bizscope
 import (
 	"context"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"strings"
 	"time"
 
@@ -53,6 +54,10 @@ func (s *Service) WithTenantContext(ctx *tenant.Context) *Service {
 	return &clone
 }
 
+func (s *Service) ownerContext(ctx context.Context) context.Context {
+	return tenantcontext.With(ctx, s.TenantCtx)
+}
+
 func (s *Service) Migrate() error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
@@ -69,7 +74,7 @@ func (s *Service) GetActive(ctx context.Context, id uint64, dataScope *common.Da
 		return bizcap.BizScopeRef{}, errors.New(bizScopeNotFoundKey)
 	}
 	var row BizScope
-	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Where("id = ? AND status = ?", id, "active").First(&row).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Where("id = ? AND status = ?", id, "active").First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return bizcap.BizScopeRef{}, errors.New(bizScopeNotFoundKey)
 		}
@@ -84,7 +89,7 @@ func (s *Service) VisibleIDs(ctx context.Context, dataScope *common.DataScopeReq
 		return nil, errors.New("database.not_initialized")
 	}
 	var ids []uint64
-	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Pluck("id", &ids).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Pluck("id", &ids).Error; err != nil {
 		return nil, err
 	}
 	return ids, nil
@@ -96,7 +101,7 @@ func (s *Service) ListActive(ctx context.Context, dataScope *common.DataScopeReq
 		return nil, errors.New("database.not_initialized")
 	}
 	var rows []BizScope
-	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Where("status = ?", "active").Order("id DESC").Find(&rows).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Where("status = ?", "active").Order("id DESC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	items := make([]bizcap.BizScopeRef, 0, len(rows))
@@ -116,7 +121,7 @@ func (s *Service) ResolveActiveByCodes(ctx context.Context, codes []string, data
 		return map[string]bizcap.BizScopeRef{}, nil
 	}
 	var rows []BizScope
-	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Where("code IN ? AND status = ?", normalized, "active").Find(&rows).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Where("code IN ? AND status = ?", normalized, "active").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	result := make(map[string]bizcap.BizScopeRef, len(rows))
@@ -189,7 +194,7 @@ func (s *Service) ListOptions(dataScope *common.DataScopeReq) ([]BizScopeOptionI
 	items := make([]BizScopeOptionItem, 0, len(rows))
 	for _, row := range rows {
 		if requiresScopedHostVisibility(dataScope) {
-			page, err := s.cmdbHosts().ListByBusinessScope(context.Background(), bizcap.HostScopeQuery{
+			page, err := s.cmdbHosts().ListByBusinessScope(s.ownerContext(context.Background()), bizcap.HostScopeQuery{
 				BusinessScopeID: row.ID,
 				DataScope:       dataScope,
 			})
@@ -218,7 +223,7 @@ func (s *Service) Get(id uint64, dataScope *common.DataScopeReq) (*BizScopeDetai
 		}
 		return nil, err
 	}
-	page, err := s.cmdbHosts().ListByBusinessScope(context.Background(), bizcap.HostScopeQuery{
+	page, err := s.cmdbHosts().ListByBusinessScope(s.ownerContext(context.Background()), bizcap.HostScopeQuery{
 		BusinessScopeID: id,
 		DataScope:       dataScope,
 	})
@@ -343,7 +348,7 @@ func (s *Service) Delete(id uint64, dataScopes ...*common.DataScopeReq) error {
 	if len(dataScopes) > 0 {
 		dataScope = dataScopes[0]
 	}
-	return s.cmdbOwnership().WithBusinessScopeOwnershipLock(context.Background(), id, func() error {
+	return s.cmdbOwnership().WithBusinessScopeOwnershipLock(s.ownerContext(context.Background()), id, func() error {
 		var scope BizScope
 		if err := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).First(&scope, id).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -351,7 +356,7 @@ func (s *Service) Delete(id uint64, dataScopes ...*common.DataScopeReq) error {
 			}
 			return err
 		}
-		hasReferences, err := s.cmdbHosts().HasBusinessScopeReferences(context.Background(), id)
+		hasReferences, err := s.cmdbHosts().HasBusinessScopeReferences(s.ownerContext(context.Background()), id)
 		if err != nil {
 			return err
 		}
@@ -435,7 +440,7 @@ func (s *Service) ListBoundHosts(scopeID uint64, dataScope *common.DataScopeReq)
 	if _, err := s.GetActive(context.Background(), scopeID, dataScope); err != nil {
 		return nil, err
 	}
-	page, err := s.cmdbHosts().ListByBusinessScope(context.Background(), bizcap.HostScopeQuery{
+	page, err := s.cmdbHosts().ListByBusinessScope(s.ownerContext(context.Background()), bizcap.HostScopeQuery{
 		BusinessScopeID: scopeID,
 		DataScope:       dataScope,
 	})
@@ -461,7 +466,7 @@ func (s *Service) ListAvailableHosts(scopeID uint64, dataScope *common.DataScope
 	if _, err := s.GetActive(context.Background(), scopeID, dataScope); err != nil {
 		return nil, err
 	}
-	page, err := s.cmdbHosts().ListAvailable(context.Background(), bizcap.AvailableHostQuery{DataScope: dataScope})
+	page, err := s.cmdbHosts().ListAvailable(s.ownerContext(context.Background()), bizcap.AvailableHostQuery{DataScope: dataScope})
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +497,7 @@ func (s *Service) BindHosts(scopeID uint64, hostIDs []uint64, dataScope *common.
 	if len(normalizedHostIDs) == 0 {
 		return errors.New("param.invalid")
 	}
-	return s.cmdbOwnership().Bind(context.Background(), bizcap.BindOwnershipRequest{
+	return s.cmdbOwnership().Bind(s.ownerContext(context.Background()), bizcap.BindOwnershipRequest{
 		BusinessScopeID:   scope.ID,
 		BusinessScopeCode: scope.Code,
 		BusinessScopeName: scope.Name,
@@ -505,7 +510,7 @@ func (s *Service) UnbindHost(scopeID uint64, hostID uint64, dataScope *common.Da
 	if _, err := s.GetActive(context.Background(), scopeID, dataScope); err != nil {
 		return err
 	}
-	return s.cmdbOwnership().Unbind(context.Background(), bizcap.UnbindOwnershipRequest{
+	return s.cmdbOwnership().Unbind(s.ownerContext(context.Background()), bizcap.UnbindOwnershipRequest{
 		BusinessScopeID: scopeID,
 		HostID:          hostID,
 		DataScope:       dataScope,
