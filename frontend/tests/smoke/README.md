@@ -139,6 +139,9 @@ Delete a smoke test only when its ownership is retired or another active smoke t
 - `test:smoke:business:cmdb` -> `business/cmdb/cmdb-pages.spec.ts`
 - `test:smoke:business:deploy` -> `business/deploy/deploy-pages.spec.ts`, `business/deploy/deploy-credential-pages.spec.ts`
 - `test:smoke:business:deploy:api` -> `business/deploy/deploy-api.spec.ts`
+- `test:smoke:business:deploy:visual` -> `business/deploy/credential-visual.spec.ts`
+- `test:smoke:business:deploy:acceptance` -> `business/deploy/__cleanup.spec.ts`, `business/deploy/deploy-acceptance.spec.ts`
+- `test:smoke:business:deploy:experience` -> `business/deploy/template-experience.spec.ts`
 - `test:smoke:business:observability` -> `business/observability-filedist-pages.spec.ts`, `business/observability-menu.spec.ts`
 - `test:smoke:business:service` -> `business/service/service-pages.spec.ts`, `business/service/ServiceCatalog.nav.spec.ts`
 - `test:smoke:business:k8s` -> `business/k8s/k8s-pages.spec.ts`

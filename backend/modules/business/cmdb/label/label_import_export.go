@@ -56,7 +56,7 @@ func (s *LabelService) Export(query LabelSchemaQuery, _ *common.DataScopeReq) (*
 		return nil, common.NewBadRequest("database.not_initialized")
 	}
 
-	db := s.db.Model(&LabelSchema{})
+	db := s.Scoped(s.db.Model(&LabelSchema{}))
 	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
 		like := "%" + common.EscapeLikePattern(keyword) + "%"
 		db = db.Where("`key` LIKE ? OR name LIKE ?", like, like)
@@ -173,7 +173,7 @@ func (s *LabelService) Import(records [][]string, createdBy string) (*impexp.Imp
 
 func (s *LabelService) loadLabelsForImport() (map[string]*LabelSchema, error) {
 	var labels []LabelSchema
-	if err := s.db.Find(&labels).Error; err != nil {
+	if err := s.Scoped(s.db).Find(&labels).Error; err != nil {
 		return nil, err
 	}
 	existingByKey := make(map[string]*LabelSchema, len(labels))
@@ -332,6 +332,7 @@ func (s *LabelService) applyLabelImportRows(result *impexp.ImportResult, rows []
 			}
 
 			label := LabelSchema{
+				TenantID:    s.TenantOwnerID(),
 				Key:         rows[i].Key,
 				Name:        rows[i].Name,
 				Category:    rows[i].Category,

@@ -1,0 +1,159 @@
+{
+  "roleKey": "k8s_ro_matrix_1795869451538",
+  "username": "k8s_ro_1795869451538",
+  "roleId": 8,
+  "readDenied": [],
+  "writeAllowed": [],
+  "results": {
+    "reads": [
+      {
+        "path": "/business/k8s/clusters",
+        "http": 200,
+        "code": 200,
+        "message": "success",
+        "data": {
+          "items": [],
+          "total": 0,
+          "page": 1,
+          "pageSize": 10
+        }
+      },
+      {
+        "path": "/business/k8s/workloads?clusterId=1",
+        "http": 200,
+        "code": 500,
+        "message": "k8s.cluster.not_found",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/clusters/1/configmaps",
+        "http": 200,
+        "code": 500,
+        "message": "k8s.cluster.not_found",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/clusters/1/secrets",
+        "http": 200,
+        "code": 500,
+        "message": "k8s.cluster.not_found",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/clusters/1/services",
+        "http": 404,
+        "code": 404,
+        "message": "k8s.cluster.not_found",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/ingresses",
+        "http": 200,
+        "code": 500,
+        "message": "k8s.ingress.cluster_required",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/storage/pvs",
+        "http": 200,
+        "code": 200,
+        "message": "success",
+        "data": {
+          "items": [],
+          "total": 0
+        }
+      },
+      {
+        "path": "/business/k8s/releases",
+        "http": 200,
+        "code": 200,
+        "message": "success",
+        "data": {
+          "items": [],
+          "total": 0,
+          "page": 1,
+          "pageSize": 10
+        }
+      },
+      {
+        "path": "/business/k8s/backup/velero/status",
+        "http": 200,
+        "code": 400,
+        "message": "common.param_invalid",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/backup/backups",
+        "http": 200,
+        "code": 400,
+        "message": "common.param_invalid",
+        "data": null
+      },
+      {
+        "path": "/business/k8s/backup/locations",
+        "http": 200,
+        "code": 200,
+        "message": "success",
+        "data": []
+      }
+    ],
+    "writes": [
+      {
+        "method": "POST",
+        "path": "/business/k8s/clusters/1/sync",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "path": "/business/k8s/clusters/1/workloads/default/deployment/foo/scale",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "path": "/business/k8s/clusters/1/workloads/default/deployment/foo/restart",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "path": "/business/k8s/backup/backups",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "DELETE",
+        "path": "/business/k8s/backup/backups/1",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "DELETE",
+        "path": "/business/k8s/clusters/1",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "path": "/business/k8s/storage/pvs/sync",
+        "http": 200,
+        "code": 403,
+        "message": "permission.denied",
+        "data": null
+      }
+    ]
+  }
+}

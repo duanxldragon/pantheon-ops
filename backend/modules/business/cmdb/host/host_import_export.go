@@ -9,6 +9,7 @@ import (
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
 
@@ -232,7 +233,7 @@ func (s *HostService) loadHostImportScopes(codes []string, dataScope *common.Dat
 	if s.bizScopeReader == nil {
 		return nil, fmt.Errorf("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.ResolveActiveByCodes(context.Background(), codes, dataScope)
+	return s.bizScopeReader.ResolveActiveByCodes(tenantcontext.With(context.Background(), s.TenantCtx), codes, dataScope)
 }
 
 func parseHostImportRow(
@@ -409,7 +410,7 @@ func (s *HostService) applyHostImportRows(result *impexp.ImportResult, rows []ho
 				continue
 			}
 
-			host := buildHostImportHost(rows[i], labelsJSON, createdBy)
+			host := buildHostImportHost(rows[i], labelsJSON, createdBy, s.TenantOwnerID())
 			if err := tx.Create(&host).Error; err != nil {
 				return err
 			}
@@ -444,7 +445,7 @@ func buildHostImportUpdates(row hostImportRow, labelsJSON []byte, createdBy stri
 	return updates
 }
 
-func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string) Host {
+func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string, tenantID uint64) Host {
 	status := row.Status
 	if status == "" {
 		status = HostLifecyclePending
@@ -453,6 +454,7 @@ func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string)
 		}
 	}
 	host := Host{
+		TenantID:          tenantID,
 		Hostname:          row.Hostname,
 		IP:                row.IP,
 		SSHPort:           row.SSHPort,

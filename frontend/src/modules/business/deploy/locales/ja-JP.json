@@ -35,5 +35,14 @@
   "business.deploy.credential.secret": "シークレット",
   "business.deploy.credential.secretRotate": "シークレット更新（空欄なら維持）",
   "business.deploy.credential.secretRequired": "シークレットを入力してください",
-  "business.deploy.credential.secretHint": "暗号化して保存され、再表示されません。"
+  "business.deploy.credential.secretHint": "暗号化して保存され、再表示されません。",
+  "business.deploy.task.createForInstanceName": "{{name}} のデプロイ",
+  "business.deploy.task.service": "所属サービス",
+  "business.deploy.task.serviceInstance": "サービスインスタンス",
+  "business.deploy.task.executorType.unsupported": "実行不可",
+  "business.deploy.template.moveStepUp": "ステップを上へ移動",
+  "business.deploy.template.moveStepDown": "ステップを下へ移動",
+  "business.deploy.task.rollbackOf": "ロールバック元タスク",
+  "business.deploy.task.rollbackTask": "ロールバックタスク",
+  "business.deploy.task.scopeOptionsFailed": "ビジネスドメインの読み込みに失敗しました。フィルターと作成フォームが不完全な可能性があります。"
 }

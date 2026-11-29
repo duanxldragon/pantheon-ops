@@ -1,8 +1,10 @@
 package deploy
 
 import (
+	"context"
 	"log/slog"
 	"runtime/debug"
+	"time"
 
 	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
@@ -17,22 +19,24 @@ import (
 
 // InitDeployModule registers the deploy business module.
 func InitDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, readers ...bizcap.BizScopeReader) {
-	initDeployModule(r, db, cmdbCapability, nil, nil, nil, readers...)
+	svc := initDeployModule(r, db, cmdbCapability, nil, nil, nil, readers...)
+	go svc.reconcileQueueOnce()
 }
 
 // InitDeployModuleWithServiceState registers deploy with state callbacks and
 // their same-owner transaction factory, configured before reconciliation starts.
 func InitDeployModuleWithServiceState(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
-	initDeployModule(r, db, cmdbCapability, nil, stateApplier, stateTransaction, readers...)
+	svc := initDeployModule(r, db, cmdbCapability, nil, stateApplier, stateTransaction, readers...)
+	go svc.reconcileQueueOnce()
 }
 
 // InitDeployModuleWithServiceOwner connects admission, state commands and the
 // reverse deletion guard before any queue recovery can access the owners.
-func InitDeployModuleWithServiceOwner(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
-	initDeployModule(r, db, cmdbCapability, serviceReader, stateApplier, stateTransaction, readers...)
+func InitDeployModuleWithServiceOwner(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
+	return initDeployModule(r, db, cmdbCapability, serviceReader, stateApplier, stateTransaction, readers...)
 }
 
-func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
+func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, serviceReader service.Reader, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) *DeployService {
 	if err := registerDeployLogPolicies(); err != nil {
 		panic(err)
 	}
@@ -55,21 +59,6 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 	}); ok {
 		owner.SetDeploymentReferenceReader(svc)
 	}
-	// Recover leases and queued work from a prior process before accepting new
-	// deploy starts. Each host is still claimed atomically by the worker.
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				slog.Error("deploy queue reconciliation panic recovered",
-					"panic", r,
-					"stack", string(debug.Stack()),
-				)
-			}
-		}()
-		if _, err := svc.ReconcileDeployQueue("system"); err != nil {
-			slog.Error("deploy queue reconciliation failed", "error", err)
-		}
-	}()
 	handler := NewDeployHandler(svc)
 
 	modules := []contracts.BackendModule{
@@ -80,7 +69,10 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 			SeedMenusFunc: seedDeployMenus,
 			SeedI18nFunc:  seedDeployI18n,
 			Register: func(r *gin.RouterGroup) {
-				deploy := contracts.DataScopedGroup(r, "/business/deploy", db)
+				deploy, err := contracts.TenantScopedBusinessGroup(r, "/business/deploy", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
+				if err != nil {
+					panic(err)
+				}
 				handler.RegisterRoutes(deploy)
 				logDownloads, err := contracts.TenantScopedBusinessGroup(r, "/business/deploy", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
 				if err != nil {
@@ -92,4 +84,33 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 	}
 
 	contracts.RegisterBackendModules(r, db, modules...)
+	return svc
+}
+
+// RunQueueReconciler recovers interrupted work after bootstrap and continues
+// checking for leases that were still active when this process started.
+func (s *DeployService) RunQueueReconciler(ctx context.Context) {
+	svc := *s
+	svc.db = s.db.WithContext(ctx)
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		svc.reconcileQueueOnce()
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (s *DeployService) reconcileQueueOnce() {
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("deploy queue reconciliation panic recovered", "panic", r, "stack", string(debug.Stack()))
+		}
+	}()
+	if _, err := s.ReconcileDeployQueue("system"); err != nil && s.requestContext().Err() == nil {
+		slog.Error("deploy queue reconciliation failed", "error", err)
+	}
 }

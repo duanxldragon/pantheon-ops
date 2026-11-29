@@ -65,6 +65,177 @@ test.describe('K8s business module smoke', () => {
   });
 });
 
+// The ingress page had no smoke coverage at all, so the "Collect now" entry
+// could vanish — as it silently did while it referenced a permission key that
+// never existed in the seed — without a single test noticing. These fixtures
+// exercise the UI/HTTP contract only; the real collect path against a live
+// cluster is covered by the runtime acceptance lane (accept-ing-2303).
+async function installIngressFixture(page: Page) {
+  await page.route('**/api/v1/business/k8s/clusters**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        message: 'success',
+        data: {
+          items: [
+            {
+              id: 41,
+              code: 'accepted-ingress',
+              name: 'accepted-ingress',
+              environment: 'dev',
+              businessScopeId: 3,
+              businessScopeName: 'accepted-ingress',
+              deptId: 0,
+              apiServer: 'https://115.190.251.143:6443',
+              version: 'v1.36.3+k3s1',
+              status: 'healthy',
+              totalNodes: 1,
+              readyNodes: 1,
+              totalPods: 18,
+              runningPods: 16,
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 100,
+        },
+      },
+    });
+  });
+  await page.route('**/api/v1/business/k8s/ingresses**', async (route) => {
+    await route.fulfill({
+      json: {
+        code: 200,
+        message: 'success',
+        data: {
+          items: [
+            {
+              id: 1,
+              name: 'accepted-web',
+              namespace: 'accepted-ingress',
+              clusterId: 41,
+              clusterName: 'accepted-ingress',
+              ingressClass: 'traefik',
+              rules: [
+                {
+                  host: 'accepted.example.com',
+                  paths: [
+                    {
+                      path: '/',
+                      pathType: 'Prefix',
+                      serviceName: 'accepted-web',
+                      servicePort: 80,
+                    },
+                  ],
+                },
+              ],
+              hosts: ['accepted.example.com'],
+              status: 'ready',
+              createdAt: '2026-11-27 23:03:00',
+              updatedAt: '2026-11-27 23:03:00',
+              createdBy: '1',
+            },
+            {
+              id: 2,
+              name: 'accepted-api',
+              namespace: 'accepted-ingress',
+              clusterId: 41,
+              clusterName: 'accepted-ingress',
+              ingressClass: 'traefik',
+              rules: [],
+              hosts: ['api.accepted.example.com', 'admin.accepted.example.com'],
+              status: 'not_ready',
+              createdAt: '2026-11-27 23:03:01',
+              updatedAt: '2026-11-27 23:03:01',
+              createdBy: '1',
+            },
+          ],
+          total: 2,
+        },
+      },
+    });
+  });
+}
+
+test.describe('K8s ingress snapshot collection page', () => {
+  test.beforeEach(async ({ page }) => {
+    const login = await loginByApi(page.request, adminCredentials);
+    await installClientSession(page, login);
+    await primeChineseLocale(page);
+  });
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`snapshot collection entry and snapshot table render ${mode}`, async ({
+      page,
+    }, testInfo) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') {
+          consoleErrors.push(message.text());
+        }
+      });
+      page.on('pageerror', (error) => consoleErrors.push(error.message));
+
+      await page.addInitScript(
+        (color) => localStorage.setItem('pantheon_color_mode', color),
+        mode,
+      );
+      await installIngressFixture(page);
+
+      // State 1: no cluster selected — the collect entry must still be present
+      // and inert, which is exactly what the missing permission key broke.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/k8s/ingress', { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL(/\/business\/k8s\/ingress$/);
+      await expect(page.locator('.governance-summary-bar')).toContainText('Ingress');
+      const collect = page.getByRole('button', { name: '采集同步' });
+      await expect(collect).toBeVisible();
+      await expect(collect).toBeDisabled();
+      await expect(page.locator('.system-list__table-card')).toContainText('请先选择集群');
+      await expectNoVisibleK8sI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath(`ingress-${mode}-desktop-empty.png`) });
+
+      // State 2: cluster selected — snapshot rows, host tags, and an enabled entry.
+      await page.locator('.arco-select-view').first().click();
+      await page.locator('.arco-select-option', { hasText: 'accepted-ingress' }).first().click();
+      await expect(collect).toBeEnabled();
+      const table = page.locator('.system-list__table-card');
+      await expect(table).toContainText('accepted-web');
+      await expect(table).toContainText('accepted.example.com');
+      await expect(table).toContainText('api.accepted.example.com');
+      await expect(page.locator('.governance-summary-bar')).toContainText('Ingress 总数');
+      // Keep the collect entry inside the captured viewport: selecting the
+      // cluster scrolls the shell down to the table.
+      await page.locator('.search-toolbar').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`ingress-${mode}-desktop-rows.png`) });
+
+      if (mode === 'dark') {
+        const surface = await page
+          .locator('.system-list__table-card')
+          .evaluate((element) => getComputedStyle(element).backgroundColor);
+        expect(surface).not.toBe('rgb(255, 255, 255)');
+      }
+
+      // State 3: phone viewport keeps the same contract without overflow.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect
+        .poll(async () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+        .toBeLessThanOrEqual(1);
+      await expect(collect).toBeVisible();
+      await page.locator('.search-toolbar').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`ingress-${mode}-mobile-rows.png`) });
+
+      // The page must stay silent: a missing i18n key or a broken permission
+      // fetch surfaces here rather than only as a cosmetic difference.
+      expect(consoleErrors).toEqual([]);
+      await testInfo.attach(`ingress-${mode}-console`, {
+        body: JSON.stringify({ mode, consoleErrors }),
+        contentType: 'application/json',
+      });
+    });
+  }
+});
+
 // Business-data fixtures exercise the UI/HTTP contract. Real login remains in
 // use; provider admission and live role acceptance belong to the runtime lane.
 async function installServiceFixture(

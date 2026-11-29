@@ -33,7 +33,7 @@ English version: [BUSINESS_DEPLOY_MODULE_DESIGN.en.md](./BUSINESS_DEPLOY_MODULE_
 
 - 维护可安装的软件组件。
 - 维护软件组件、任务模板和部署任务三层对象。
-- 维护固定模板任务和可编排任务两类模板定义。
+- 维护固定模板任务和可编排任务两类模板定义。固定模板与预置安装包的对应关系登记在 `deploy_fixed_assets.go` 的 `FixedTemplateAssets`：每个模板要么声明 `files/amd64` 里的包名前缀，要么显式标记“需自备包”；`npm run check:deploy-assets` 据此机械校验，缺包会让门禁失败而不是等到执行阶段才报错。
 - 基于业务域下的 CMDB 主机或分组创建部署任务。
 - 记录任务和每台目标主机的执行状态。
 - 记录任务和每台目标主机的执行过程步骤。
@@ -155,7 +155,7 @@ Deploy 允许消费的最小能力面建议固定为：
 
 ### 5.3 Provider 与编排
 
-- V1 注册 `manual`、`simulated`、`ssh` provider；Agent、Kubernetes、API 保持未注册扩展点。
+- V1 注册 `manual`、`simulated`、`ssh` provider；Agent、Kubernetes、API 保持未注册扩展点。2026-11-26 起 `agent` 在创建、更新与启动三条路径显式拒绝（`business.deploy.task.executorTypeUnsupported`）；存量 `executor_type=agent` 行只读展示并标注“不可执行”，不会被迁移改写。
 - SSH provider 独占拨号、host-key 校验、文件传输、命令执行和取消；业务 Service 不直接调用 SSH。
 - Start 前持久化并校验 DAG，拒绝环和缺失依赖。
 - condition：`always`、`on_success`、`on_failure`、`param_equals`。

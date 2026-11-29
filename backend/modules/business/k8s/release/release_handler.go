@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -29,6 +30,11 @@ func NewReleaseHandler(svc *ReleaseService) *ReleaseHandler {
 	return &ReleaseHandler{svc: svc}
 }
 
+// serviceFor binds the request tenant to the release service.
+func (h *ReleaseHandler) serviceFor(c *gin.Context) *ReleaseService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers release endpoints.
 func (h *ReleaseHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/releases", h.List)
@@ -44,7 +50,7 @@ func (h *ReleaseHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.serviceFor(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.release.list_failed")
 		return
@@ -62,7 +68,7 @@ func (h *ReleaseHandler) Create(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Create(req, createdBy, common.GetDataScope(c))
+	resp, err := h.serviceFor(c).Create(req, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, releaseErrorCode(err), err, "k8s.release.create_failed")
 		return
@@ -85,7 +91,7 @@ func (h *ReleaseHandler) Rollback(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc.Rollback(id, req, createdBy, common.GetDataScope(c))
+	resp, err := h.serviceFor(c).Rollback(id, req, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, releaseErrorCode(err), err, "k8s.release.rollback_failed")
 		return
@@ -102,7 +108,7 @@ func (h *ReleaseHandler) Reconcile(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Reconcile(id, common.GetDataScope(c))
+	resp, err := h.serviceFor(c).Reconcile(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, releaseErrorCode(err), err, "k8s.release.reconcile_failed")
 		return

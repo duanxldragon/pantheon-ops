@@ -1,0 +1,110 @@
+{
+  "status": "PASS",
+  "steps": [
+    {
+      "name": "s00 create databases",
+      "status": "PASS",
+      "seconds": 3.0,
+      "detail": {
+        "created": true
+      }
+    },
+    {
+      "name": "s01 baseline schema at version 45",
+      "status": "PASS",
+      "seconds": 29.6,
+      "detail": {
+        "version": "45",
+        "obsTables": [
+          "obs_prometheus_datasource",
+          "obs_query_history",
+          "obs_saved_view",
+          "obs_query_owner_budget",
+          "obs_schema_capability"
+        ]
+      }
+    },
+    {
+      "name": "s02 seed legacy rows",
+      "status": "PASS",
+      "seconds": 0.6,
+      "detail": {
+        "obs_prometheus_datasource": 2,
+        "obs_query_history": 2,
+        "obs_saved_view": 2,
+        "obs_query_owner_budget": 1,
+        "obs_schema_capability": 1
+      }
+    },
+    {
+      "name": "s03 new binary upgrades to version 46",
+      "status": "PASS",
+      "seconds": 8.3,
+      "detail": {
+        "version": "46",
+        "leftovers": [],
+        "missing": []
+      }
+    },
+    {
+      "name": "s04 rows preserved across rename",
+      "status": "PASS",
+      "seconds": 0.4,
+      "detail": {
+        "biz_observability_datasource": 2,
+        "biz_observability_query_history": 2,
+        "biz_observability_saved_view": 2,
+        "biz_observability_query_budget": 1,
+        "biz_observability_schema_capability": 1
+      }
+    },
+    {
+      "name": "s05 fresh install at version 46",
+      "status": "PASS",
+      "seconds": 24.4,
+      "detail": {
+        "version": "46",
+        "missing": []
+      }
+    },
+    {
+      "name": "s06 upgrade and fresh shapes identical",
+      "status": "PASS",
+      "seconds": 0.3,
+      "detail": {
+        "columns": 47,
+        "indexRows": 29
+      }
+    },
+    {
+      "name": "s07 rerun up is a no-op",
+      "status": "PASS",
+      "seconds": 0.4,
+      "detail": {
+        "indexRows": 29
+      }
+    },
+    {
+      "name": "s08 down preserves rows and redo restores shape",
+      "status": "PASS",
+      "seconds": 2.6,
+      "detail": {
+        "rows": {
+          "biz_observability_datasource": 2,
+          "biz_observability_query_history": 2,
+          "biz_observability_saved_view": 2,
+          "biz_observability_query_budget": 1,
+          "biz_observability_schema_capability": 1
+        }
+      }
+    }
+  ],
+  "databases": [
+    "ops_bprefix_upgrade_20261128",
+    "ops_bprefix_fresh_20261128"
+  ],
+  "cleanup": {
+    "databasesDropped": true
+  },
+  "finishedAt": "2026-11-28T22:23:04+0800"
+}

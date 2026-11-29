@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 
 	"gorm.io/datatypes"
@@ -291,5 +292,53 @@ func TestDeleteGroup(t *testing.T) {
 	_, err := svc.GetByID(created.ID, nil)
 	if err == nil {
 		t.Error("expected not_found error after delete")
+	}
+}
+
+func TestGetMembersStaysTenantScoped(t *testing.T) {
+	db := setupTestDB(t)
+	tenantA := &tenant.Context{TenantID: 301, Mode: tenant.ModeMulti, ResolvedBy: tenant.ResolvedBySubject}
+	tenantB := &tenant.Context{TenantID: 302, Mode: tenant.ModeMulti, ResolvedBy: tenant.ResolvedBySubject}
+	svcA := NewGroupService(db).WithTenantContext(tenantA)
+	svcB := NewGroupService(db).WithTenantContext(tenantB)
+	condition := ConditionExpression{
+		Operator: "AND",
+		Rules:    []ConditionRule{{Key: "env", Op: "eq", Val: "prod"}},
+	}
+
+	groupA, err := svcA.Create(CreateGroupRequest{Name: "prod-a", Conditions: condition}, nil)
+	if err != nil {
+		t.Fatalf("create group A: %v", err)
+	}
+	groupB, err := svcB.Create(CreateGroupRequest{Name: "prod-b", Conditions: condition}, nil)
+	if err != nil {
+		t.Fatalf("create group B: %v", err)
+	}
+	labels := `[{"key":"env","val":"prod"}]`
+	if err := db.Exec("INSERT INTO biz_cmdb_host (tenant_id, hostname, ip, os, label_values, status) VALUES (?, ?, ?, 'linux', ?, 'online')", 301, "tenant-a-host", "10.30.0.1", labels).Error; err != nil {
+		t.Fatalf("seed tenant A host: %v", err)
+	}
+	if err := db.Exec("INSERT INTO biz_cmdb_host (tenant_id, hostname, ip, os, label_values, status) VALUES (?, ?, ?, 'linux', ?, 'online')", 302, "tenant-b-host", "10.30.0.2", labels).Error; err != nil {
+		t.Fatalf("seed tenant B host: %v", err)
+	}
+
+	membersA, _, err := svcA.GetMembers(groupA.ID, nil)
+	if err != nil {
+		t.Fatalf("tenant A get members: %v", err)
+	}
+	if len(membersA) != 1 || membersA[0].Hostname != "tenant-a-host" {
+		t.Fatalf("tenant A expected only its own host, got %+v", membersA)
+	}
+
+	membersB, _, err := svcB.GetMembers(groupB.ID, nil)
+	if err != nil {
+		t.Fatalf("tenant B get members: %v", err)
+	}
+	if len(membersB) != 1 || membersB[0].Hostname != "tenant-b-host" {
+		t.Fatalf("tenant B expected only its own host, got %+v", membersB)
+	}
+
+	if _, _, err := svcA.GetMembers(groupB.ID, nil); err == nil || err.Error() != "cmdbgroup.not_found" {
+		t.Fatalf("tenant A must not read tenant B group, got %v", err)
 	}
 }

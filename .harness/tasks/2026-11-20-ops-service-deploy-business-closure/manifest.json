@@ -4,7 +4,7 @@
   "title": "服务目录与实例部署关联闭环",
   "goal": "逐条承接归档 C01/C02/C03 的原验收与残余，复用已有 capability 接口和关联校验补当前缺口",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",

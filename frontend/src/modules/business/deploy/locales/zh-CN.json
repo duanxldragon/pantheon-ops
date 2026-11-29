@@ -300,6 +300,10 @@
   "business.deploy.task.invalidCancelState": "当前状态不允许取消",
   "business.deploy.taskHost.notFound": "主机执行明细不存在",
   "business.deploy.taskHost.invalidResultState": "当前状态不允许标记结果",
+  "business.deploy.taskHost.remoteStateUnknown": "远端命令状态未知，已阻止此主机上的新部署",
+  "business.deploy.taskHost.confirmRemoteStopped": "确认远端命令已停止",
+  "business.deploy.taskHost.remoteStoppedInstructions": "在目标主机核实本次命令及其子进程已全部停止后，填写核查结果。确认后将解除此主机的部署阻止。",
+  "business.deploy.taskHost.confirmRemoteStoppedSuccess": "已解除主机部署阻止",
   "business.deploy.taskHost.markFailed.reasonRequired": "标记失败时必须填写错误原因",
   "business.deploy.task.stdout": "标准输出",
   "business.deploy.task.stderr": "错误输出",
@@ -484,5 +488,14 @@
   "business.deploy.credential.secret": "密钥",
   "business.deploy.credential.secretRotate": "轮换密钥（留空保持不变）",
   "business.deploy.credential.secretRequired": "请输入密钥",
-  "business.deploy.credential.secretHint": "密钥加密存储，保存后不可再查看。"
+  "business.deploy.credential.secretHint": "密钥加密存储，保存后不可再查看。",
+  "business.deploy.task.createForInstanceName": "{{name}} 部署",
+  "business.deploy.task.service": "所属服务",
+  "business.deploy.task.serviceInstance": "服务实例",
+  "business.deploy.task.executorType.unsupported": "不可执行",
+  "business.deploy.template.moveStepUp": "上移步骤",
+  "business.deploy.template.moveStepDown": "下移步骤",
+  "business.deploy.task.rollbackOf": "回滚自任务",
+  "business.deploy.task.rollbackTask": "回滚任务",
+  "business.deploy.task.scopeOptionsFailed": "业务域加载失败，筛选与创建表单可能不完整。"
 }

@@ -536,6 +536,20 @@ export function syncK8sIngress(id: number) {
   });
 }
 
+export interface K8sIngressSyncResult {
+  synced: number;
+  namespaces: string[];
+}
+
+/** Collects Ingress snapshots for a cluster, optionally narrowed to one namespace. */
+export function syncK8sIngresses(clusterId: number, namespace?: string) {
+  return apiRequest<K8sIngressSyncResult>({
+    url: '/business/k8s/ingresses/sync',
+    method: 'post',
+    data: { clusterId, namespace: namespace || undefined },
+  });
+}
+
 export function deleteK8sIngress(id: number) {
   return apiRequest<{ deleted: boolean }>({
     url: `/business/k8s/ingresses/${id}`,

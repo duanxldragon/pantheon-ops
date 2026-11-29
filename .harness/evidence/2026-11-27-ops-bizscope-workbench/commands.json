@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-bizscope-workbench",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/service modules/business/filedist",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files listed."
+    },
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go vet ./modules/business/service/ ./modules/business/filedist/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test ./modules/business/service/ ./modules/business/filedist/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Real MySQL via .local/test-dsn.sh. service 28.481s, filedist 11.664s. New tests: TestCatalogListsFilterByBusinessScope (two scopes + tenant B isolation on filter path) and TestCatalogScopeFilterKeepsEnvironmentNarrowing."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "tsc -b + all 14 prebuild contract checks + vite build. First run failed check:menu-contract on filedist/observability permission i18n keys; fixed group seed and zh-CN/en-US fallback keys before this pass."
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npx eslint src/modules/business/service/ServiceCatalog.tsx src/modules/business/service/api.ts src/modules/business/cmdb/host/CmdbHostList.tsx src/modules/business/bizscope/EnvironmentList.tsx src/modules/business/bizscope/BizScopeDetail.tsx src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "One react-hooks/set-state-in-effect error on the new scope-environment effect was fixed with queueMicrotask, matching the codebase pattern."
+    },
+    {
+      "command": "npm run audit:i18n-locales",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "zh-CN/en-US/ja-JP/ko-KR/fr-FR each 4731 keys, missing=0 extra=0 empty=0."
+    },
+    {
+      "command": "node .tmp-bizscope-smoke.mjs (Playwright, Vite 5175 -> backend 8090)",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Real MySQL pantheon_deploy_t13b_20261128. Scope A=41 (envs dev/prod, 1 app/1 service/2 instances), Scope B=42 (envs sit/uat). Asserted deep-link filtering across applications/services/instances, scope switch row clearing, scope-defined environment options and narrowing, CMDB host filtering, environment list filtering, BizScopeDetail relations/environments cards, empty state (scope 5), failure state (aborted request) and deploy task scope banner. 13 screenshots under screens/. One console error is the intentionally aborted request."
+    },
+    {
+      "command": "curl API checks: /business/service/{applications,services,instances} and /business/cmdb/hosts with businessScopeId",
+      "status": "passed",
+      "notes": "Applications 41/42 -> 1 each, unfiltered 2; services 41 -> 1; instances 41 -> 2 and 41+environment=prod -> 1; 42 -> 2; hosts 41 -> 2. Environment options 41 -> success."
+    }
+  ]
+}

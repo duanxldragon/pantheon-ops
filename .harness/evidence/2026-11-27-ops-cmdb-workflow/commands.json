@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-cmdb-workflow",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/cmdb/host modules/business/cmdb/group",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files listed."
+    },
+    {
+      "command": "go vet ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Real MySQL via .local/test-dsn.sh. cmdb 7.011s, group 3.573s, host cached pass, label 4.683s. New: TestListHostsFiltersByLabel, TestHostMatchedGroupsAndLabelFilterStayTenantScoped, TestGetMembersStaysTenantScoped."
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npx eslint src/modules/business/cmdb/host/CmdbHostList.tsx src/modules/business/cmdb/label/CmdbLabelSchemaList.tsx src/modules/business/cmdb/host/api.ts src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run audit:i18n-locales",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "zh-CN/en-US/ja-JP/ko-KR/fr-FR each 4733 keys, missing=0 extra=0 empty=0."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "tsc -b + all prebuild contract checks + vite build."
+    },
+    {
+      "command": "curl auth matrix on isolated backend 8090 with restricted role cmdb_readonly_probe",
+      "status": "passed",
+      "notes": "GET groups/members/hosts(labelKey) -> 200; POST groups, PUT/DELETE groups/1, PUT hosts/38 -> business code 403 permission.denied."
+    },
+    {
+      "command": "node .tmp-cmdb-smoke.mjs (Playwright, Vite 5175 -> backend 8090)",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Real MySQL pantheon_deploy_t13b_20261128. 11 assertions: label row 关联主机 entry, key deep link filters to ux-host-a2 only with visible tag, group members drawer membership, 390px no horizontal overflow, restricted role reads relations and renders no write buttons. 6 screenshots under screens/. Temp script deleted after the run."
+    }
+  ]
+}

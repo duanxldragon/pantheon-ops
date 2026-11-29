@@ -1,0 +1,106 @@
+{
+  "id": "k10",
+  "intent": "real scale and restart on remote workload",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "list": {
+      "items": [
+        {
+          "kind": "Deployment",
+          "name": "accept-workload",
+          "namespace": "accept-t19-2228",
+          "replicas": 1,
+          "readyReplicas": 0,
+          "images": [
+            "rancher/local-path-provisioner:v0.0.36"
+          ],
+          "status": "progressing",
+          "age": "1s",
+          "resourceVersion": "2672054"
+        }
+      ],
+      "total": 1,
+      "continueToken": ""
+    },
+    "scaledToTwo": true,
+    "zeroReplicas": {
+      "accepted": true,
+      "code": 200
+    },
+    "restoredOne": true,
+    "restarted": true
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/workloads?clusterId=1&namespace=accept-t19-2228",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 2422,
+      "data": {
+        "items": [
+          {
+            "kind": "Deployment",
+            "name": "accept-workload",
+            "namespace": "accept-t19-2228",
+            "replicas": 1,
+            "readyReplicas": 0,
+            "images": [
+              "rancher/local-path-provisioner:v0.0.36"
+            ],
+            "status": "progressing",
+            "age": "1s",
+            "resourceVersion": "2672054"
+          }
+        ],
+        "total": 1,
+        "continueToken": ""
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/accept-t19-2228/Deployment/accept-workload/scale",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 2563,
+      "data": null
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/accept-t19-2228/Deployment/accept-workload/scale",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 2141,
+      "data": null
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/accept-t19-2228/Deployment/accept-workload/scale",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 844,
+      "data": null
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/accept-t19-2228/Deployment/accept-workload/restart",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 2000,
+      "data": null
+    }
+  ],
+  "durationMs": 19219,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k10-20261127-222847.json"
+}

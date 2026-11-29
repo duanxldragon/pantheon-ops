@@ -1,0 +1,26 @@
+{
+  "id": "k21",
+  "intent": "Ingress/traefik provider change and snapshot",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "status": "FAIL",
+  "errorType": "AssertionError",
+  "error": "API rejected: /business/k8s/ingresses?namespace=accept-t19-2228 code=500",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/ingresses?namespace=accept-t19-2228",
+      "httpStatus": 200,
+      "code": 500,
+      "message": "k8s.ingress.cluster_required",
+      "durationMs": 15,
+      "data": null
+    }
+  ],
+  "durationMs": 4093,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k21-20261127-222847.json"
+}

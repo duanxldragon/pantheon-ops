@@ -7,6 +7,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/logging"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"go.uber.org/zap"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -15,13 +16,15 @@ import (
 	"gorm.io/gorm"
 )
 
-// Reconciler synchronizes Velero backup/restore state from the cluster CRDs.
+// Reconciler synchronizes Velero backup/restore/schedule state from the cluster CRDs.
 type Reconciler struct {
 	db             *gorm.DB
 	clusterService *cluster.ClusterService
 	interval       time.Duration
 	stopCh         chan struct{}
 	stopOnce       sync.Once
+	// veleroClientFor overrides cluster-derived client construction in tests.
+	veleroClientFor func(context.Context, uint64, uint64) (*VeleroClient, error)
 }
 
 // NewReconciler creates a reconciler
@@ -62,13 +65,19 @@ func (r *Reconciler) Stop() {
 	r.stopOnce.Do(func() { close(r.stopCh) })
 }
 
-// veleroClient builds a Velero client for a cluster.
-func (r *Reconciler) veleroClient(ctx context.Context, clusterID uint64) (*VeleroClient, error) {
-	clientset, err := r.clusterService.GetClientsetWithContext(ctx, clusterID, nil)
+// veleroClient builds a Velero client for a cluster. The durable row's tenant
+// is rebound explicitly so a corrupted or reassigned cluster id cannot cross
+// the tenant boundary from the background loop.
+func (r *Reconciler) veleroClient(ctx context.Context, tenantID, clusterID uint64) (*VeleroClient, error) {
+	if r.veleroClientFor != nil {
+		return r.veleroClientFor(ctx, tenantID, clusterID)
+	}
+	clusterSvc := r.clusterService.WithTenantContext(&tenant.Context{TenantID: tenantID, Mode: tenant.ModeMulti})
+	clientset, err := clusterSvc.GetClientsetWithContext(ctx, clusterID, nil)
 	if err != nil {
 		return nil, err
 	}
-	dynamicClient, err := r.clusterService.GetDynamicClient(clusterID, nil)
+	dynamicClient, err := clusterSvc.GetDynamicClient(clusterID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -82,6 +91,9 @@ func (r *Reconciler) reconcile(ctx context.Context) error {
 	}
 	if err := r.reconcileRestores(ctx); err != nil {
 		logging.Error("restore reconciliation failed", zap.Error(err))
+	}
+	if err := r.reconcileSchedules(ctx); err != nil {
+		logging.Error("schedule reconciliation failed", zap.Error(err))
 	}
 	return nil
 }
@@ -103,7 +115,7 @@ func (r *Reconciler) reconcileBackups(ctx context.Context) error {
 
 // reconcileBackup synchronizes one backup state from its Velero Backup CRD.
 func (r *Reconciler) reconcileBackup(ctx context.Context, backup *VeleroBackup) error {
-	vc, err := r.veleroClient(ctx, backup.ClusterID)
+	vc, err := r.veleroClient(ctx, backup.TenantID, backup.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -171,7 +183,7 @@ func (r *Reconciler) reconcileRestores(ctx context.Context) error {
 
 // reconcileRestore synchronizes one restore state from its Velero Restore CRD.
 func (r *Reconciler) reconcileRestore(ctx context.Context, restore *VeleroRestore) error {
-	vc, err := r.veleroClient(ctx, restore.ClusterID)
+	vc, err := r.veleroClient(ctx, restore.TenantID, restore.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -212,6 +224,59 @@ func (r *Reconciler) reconcileRestore(ctx context.Context, restore *VeleroRestor
 	return r.db.Model(restore).Updates(updates).Error
 }
 
+// reconcileSchedules synchronizes schedule phase and last/next backup times.
+//
+// shortcut: full-table scan every tick; upgrade to a bounded/updated_at filter
+// when one tenant's schedule count grows large.
+func (r *Reconciler) reconcileSchedules(ctx context.Context) error {
+	var schedules []VeleroSchedule
+	if err := r.db.Find(&schedules).Error; err != nil {
+		return err
+	}
+	for i := range schedules {
+		if err := r.reconcileSchedule(ctx, &schedules[i]); err != nil {
+			logging.Error("schedule reconciliation failed",
+				zap.String("schedule", schedules[i].Name), zap.Error(err))
+		}
+	}
+	return nil
+}
+
+// reconcileSchedule synchronizes one schedule state from its Velero Schedule CRD.
+func (r *Reconciler) reconcileSchedule(ctx context.Context, schedule *VeleroSchedule) error {
+	vc, err := r.veleroClient(ctx, schedule.TenantID, schedule.ClusterID)
+	if err != nil {
+		return err
+	}
+	obj, err := vc.GetSchedule(ctx, schedule.Name)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return r.db.Model(schedule).Update("phase", StatusFailed).Error
+		}
+		return err
+	}
+
+	status, ok := nestedMap(obj.Object, "status")
+	if !ok {
+		return nil
+	}
+
+	updates := map[string]interface{}{}
+	if phase := nestedString(status, "phase"); phase != "" {
+		updates["phase"] = phase
+	}
+	if ts, ok := statusTimestamp(status, "lastBackup"); ok {
+		updates["last_backup_time"] = ts
+	}
+	if ts, ok := statusTimestamp(status, "nextBackup"); ok {
+		updates["next_backup_time"] = ts
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return r.db.Model(schedule).Updates(updates).Error
+}
+
 // CleanupExpiredBackups removes expired backup CRDs and local records.
 func (r *Reconciler) CleanupExpiredBackups(ctx context.Context) error {
 	var backups []VeleroBackup
@@ -226,7 +291,7 @@ func (r *Reconciler) CleanupExpiredBackups(ctx context.Context) error {
 			zap.String("backup", backup.Name),
 			zap.Time("expiration", *backup.Expiration))
 
-		vc, err := r.veleroClient(ctx, backup.ClusterID)
+		vc, err := r.veleroClient(ctx, backup.TenantID, backup.ClusterID)
 		if err == nil {
 			_ = vc.DeleteBackup(ctx, backup.Name)
 		}

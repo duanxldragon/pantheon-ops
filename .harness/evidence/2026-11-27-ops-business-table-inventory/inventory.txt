@@ -1,0 +1,112 @@
+# read-only inventory of pantheon_ops @127.0.0.1:3306, captured 2026-11-28
+# schema_migrations:
+version=41 dirty=0
+
+## information_schema.TABLES (BASE TABLE), name<TAB>rows<TAB>collation
+biz_application	19	utf8mb4_unicode_ci
+biz_argocd_application	0	utf8mb4_unicode_ci
+biz_argocd_repository	0	utf8mb4_unicode_ci
+biz_argocd_server	0	utf8mb4_unicode_ci
+biz_argocd_sync_history	0	utf8mb4_unicode_ci
+biz_business_environment	0	utf8mb4_0900_ai_ci
+biz_business_scope	79	utf8mb4_unicode_ci
+biz_cmdb_group	1	utf8mb4_unicode_ci
+biz_cmdb_host	82	utf8mb4_unicode_ci
+biz_cmdb_label_schema	6	utf8mb4_unicode_ci
+biz_deploy_credential_ref	26	utf8mb4_unicode_ci
+biz_deploy_host_lease	2	utf8mb4_unicode_ci
+biz_deploy_package	92	utf8mb4_unicode_ci
+biz_deploy_step_history	11	utf8mb4_0900_ai_ci
+biz_deploy_task	86	utf8mb4_unicode_ci
+biz_deploy_task_attempt	62	utf8mb4_unicode_ci
+biz_deploy_task_event	108	utf8mb4_unicode_ci
+biz_deploy_task_host	28	utf8mb4_unicode_ci
+biz_deploy_task_log_chunk	12	utf8mb4_unicode_ci
+biz_deploy_task_secret	0	utf8mb4_unicode_ci
+biz_deploy_task_step	50	utf8mb4_unicode_ci
+biz_deploy_template	16	utf8mb4_unicode_ci
+biz_deploy_template_step	14	utf8mb4_unicode_ci
+biz_k8s_cluster	0	utf8mb4_unicode_ci
+biz_k8s_cluster_credential_ref	0	utf8mb4_unicode_ci
+biz_k8s_helm_release	0	utf8mb4_unicode_ci
+biz_k8s_ingress	0	utf8mb4_unicode_ci
+biz_k8s_install	0	utf8mb4_unicode_ci
+biz_k8s_namespace_binding	0	utf8mb4_unicode_ci
+biz_k8s_pv	0	utf8mb4_unicode_ci
+biz_k8s_pvc	0	utf8mb4_unicode_ci
+biz_k8s_release	0	utf8mb4_unicode_ci
+biz_k8s_storage_class	0	utf8mb4_unicode_ci
+biz_observability_target	0	utf8mb4_unicode_ci
+biz_service	19	utf8mb4_unicode_ci
+biz_service_instance	18	utf8mb4_unicode_ci
+biz_velero_backup	0	utf8mb4_unicode_ci
+biz_velero_restore	0	utf8mb4_unicode_ci
+biz_velero_schedule	0	utf8mb4_unicode_ci
+biz_velero_storage_location	0	utf8mb4_unicode_ci
+casbin_rule	5	utf8mb4_0900_ai_ci
+filedist_file	0	utf8mb4_unicode_ci
+filedist_storage	0	utf8mb4_unicode_ci
+filedist_target	0	utf8mb4_unicode_ci
+filedist_task	0	utf8mb4_unicode_ci
+module_registration	0	utf8mb4_0900_ai_ci
+obs_alert_event	0	utf8mb4_unicode_ci
+obs_alert_rule	0	utf8mb4_unicode_ci
+obs_notification_channel	0	utf8mb4_unicode_ci
+obs_notification_log	0	utf8mb4_unicode_ci
+obs_prometheus_datasource	0	utf8mb4_unicode_ci
+obs_query_history	0	utf8mb4_unicode_ci
+obs_query_owner_budget	0	utf8mb4_unicode_ci
+obs_saved_view	0	utf8mb4_unicode_ci
+obs_schema_capability	0	utf8mb4_unicode_ci
+permission_workbench_remediation_event	0	utf8mb4_0900_ai_ci
+schema_migrations	1	utf8mb4_unicode_ci
+system_auth_factor	0	utf8mb4_0900_ai_ci
+system_auth_mfa_challenge	0	utf8mb4_0900_ai_ci
+system_auth_security_event	0	utf8mb4_0900_ai_ci
+system_dept	0	utf8mb4_0900_ai_ci
+system_dict_item	20	utf8mb4_0900_ai_ci
+system_dict_type	6	utf8mb4_0900_ai_ci
+system_generator_datasource	0	utf8mb4_0900_ai_ci
+system_i18n	1895	utf8mb4_0900_ai_ci
+system_log_login	259	utf8mb4_0900_ai_ci
+system_log_oper	1441	utf8mb4_0900_ai_ci
+system_login_throttle	0	utf8mb4_0900_ai_ci
+system_menu	250	utf8mb4_0900_ai_ci
+system_module_registration	0	utf8mb4_0900_ai_ci
+system_post	0	utf8mb4_0900_ai_ci
+system_refresh_version	0	utf8mb4_0900_ai_ci
+system_role	0	utf8mb4_0900_ai_ci
+system_role_data_scope	0	utf8mb4_0900_ai_ci
+system_role_menu	59	utf8mb4_0900_ai_ci
+system_role_permission	200	utf8mb4_0900_ai_ci
+system_setting	43	utf8mb4_0900_ai_ci
+system_setting_audit_log	0	utf8mb4_0900_ai_ci
+system_user	0	utf8mb4_0900_ai_ci
+system_user_password_history	0	utf8mb4_0900_ai_ci
+system_user_profile_ext	0	utf8mb4_0900_ai_ci
+system_user_role	0	utf8mb4_0900_ai_ci
+system_user_session	272	utf8mb4_0900_ai_ci
+tenant_memberships	0	utf8mb4_0900_ai_ci
+tenant_plans	4	utf8mb4_0900_ai_ci
+tenants	1	utf8mb4_0900_ai_ci
+
+## information_schema.VIEWS (count)
+0
+
+## foreign keys (count)
+0
+
+## candidate tables: name<TAB>exact_rows<TAB>columns<TAB>indexes
+obs_alert_rule	0	20	5
+obs_alert_event	0	14	5
+obs_notification_channel	0	11	4
+obs_notification_log	0	12	7
+filedist_file	0	16	7
+filedist_storage	1	14	3
+filedist_target	0	20	5
+filedist_task	0	21	6
+obs_prometheus_datasource	0	19	6
+obs_query_history	0	13	4
+obs_saved_view	0	8	3
+obs_query_owner_budget	0	4	1
+obs_schema_capability	1	3	1

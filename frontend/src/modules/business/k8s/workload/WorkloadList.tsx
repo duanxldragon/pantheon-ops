@@ -121,7 +121,8 @@ export default function WorkloadList() {
 
   const [logTarget, setLogTarget] = useState<{ clusterId: number; namespace: string; podName: string } | null>(null);
 
-  const canUpdate = hasPerm('business:k8s:workload:update');
+  const canScale = hasPerm('business:k8s:workload:scale');
+  const canRestart = hasPerm('business:k8s:workload:restart');
 
   const loadClusters = useCallback(async () => {
     try {
@@ -271,7 +272,7 @@ export default function WorkloadList() {
             <Button type="text" size="small" icon={<IconEye />} onClick={() => void openPods(row)}>
               {t('business.k8s.workload.pods')}
             </Button>
-            {canUpdate && row.kind !== 'DaemonSet' ? (
+            {canScale && row.kind !== 'DaemonSet' ? (
               <Button
                 type="text"
                 size="small"
@@ -283,7 +284,7 @@ export default function WorkloadList() {
                 {t('business.k8s.workload.scale')}
               </Button>
             ) : null}
-            {canUpdate && row.kind !== 'DaemonSet' ? (
+            {canRestart && row.kind !== 'DaemonSet' ? (
               <Popconfirm title={t('business.k8s.workload.restartConfirm')} onOk={() => void handleRestart(row)}>
                 <Button type="text" size="small" icon={<IconRefresh />}>
                   {t('business.k8s.workload.restart')}
@@ -294,7 +295,7 @@ export default function WorkloadList() {
         ),
       },
     ],
-    [canUpdate, handleRestart, openPods, t],
+    [canRestart, canScale, handleRestart, openPods, t],
   );
 
   const podColumns = useMemo<ColumnProps<K8sPodRow>[]>(

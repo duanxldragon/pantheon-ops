@@ -7,6 +7,7 @@ import (
 
 	cmdbgroup "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 
 	"gorm.io/gorm"
@@ -310,5 +311,118 @@ func TestParseSystemInfoOutput(t *testing.T) {
 func TestParseSystemInfoOutputRejectsIncompleteCollection(t *testing.T) {
 	if _, err := parseSystemInfoOutput([]byte("Linux\n6.8.0\n4\n7.8")); err == nil {
 		t.Fatal("expected incomplete collection output to fail")
+	}
+}
+
+func TestListHostsFiltersByLabel(t *testing.T) {
+	db := setupTestDB(t)
+	svc := NewHostService(db)
+
+	seeds := []CreateHostRequest{
+		{Hostname: "label-prod", IP: "10.20.0.1", OS: "linux", Labels: []LabelEntry{{Key: "env", Val: "prod"}, {Key: "tier", Val: "web"}}},
+		{Hostname: "label-dev", IP: "10.20.0.2", OS: "linux", Labels: []LabelEntry{{Key: "env", Val: "dev"}}},
+		{Hostname: "label-none", IP: "10.20.0.3", OS: "linux"},
+	}
+	for _, seed := range seeds {
+		if _, err := svc.Create(seed, "1"); err != nil {
+			t.Fatalf("seed %s: %v", seed.Hostname, err)
+		}
+	}
+
+	byKey, err := svc.List(HostListQuery{Page: 1, PageSize: 10, LabelKey: "env"}, nil)
+	if err != nil {
+		t.Fatalf("list by label key: %v", err)
+	}
+	if byKey.Total != 2 {
+		t.Fatalf("expected 2 hosts with env label, got %d", byKey.Total)
+	}
+
+	byKeyValue, err := svc.List(HostListQuery{Page: 1, PageSize: 10, LabelKey: "env", LabelValue: "prod"}, nil)
+	if err != nil {
+		t.Fatalf("list by label key/value: %v", err)
+	}
+	if byKeyValue.Total != 1 || byKeyValue.Items[0].Hostname != "label-prod" {
+		t.Fatalf("expected only label-prod, got %+v", byKeyValue.Items)
+	}
+
+	missing, err := svc.List(HostListQuery{Page: 1, PageSize: 10, LabelKey: "zone"}, nil)
+	if err != nil {
+		t.Fatalf("list by missing label key: %v", err)
+	}
+	if missing.Total != 0 {
+		t.Fatalf("expected 0 hosts for missing label key, got %d", missing.Total)
+	}
+
+	// Value without key has no meaning and must not narrow the list.
+	valueOnly, err := svc.List(HostListQuery{Page: 1, PageSize: 10, LabelValue: "prod"}, nil)
+	if err != nil {
+		t.Fatalf("list by label value only: %v", err)
+	}
+	if valueOnly.Total != 3 {
+		t.Fatalf("expected label value alone to be ignored, got %d rows", valueOnly.Total)
+	}
+}
+
+func TestHostMatchedGroupsAndLabelFilterStayTenantScoped(t *testing.T) {
+	db := setupTestDB(t)
+	svc := NewHostService(db)
+	groups := cmdbgroup.NewGroupService(db)
+
+	tenantA := &tenant.Context{TenantID: 101, Mode: tenant.ModeMulti, ResolvedBy: tenant.ResolvedBySubject}
+	tenantB := &tenant.Context{TenantID: 202, Mode: tenant.ModeMulti, ResolvedBy: tenant.ResolvedBySubject}
+	condition := cmdbgroup.ConditionExpression{
+		Operator: "AND",
+		Rules:    []cmdbgroup.ConditionRule{{Key: "env", Op: "eq", Val: "prod"}},
+	}
+
+	groupA, err := groups.WithTenantContext(tenantA).Create(cmdbgroup.CreateGroupRequest{Name: "prod-a", Conditions: condition}, nil)
+	if err != nil {
+		t.Fatalf("create group A: %v", err)
+	}
+	groupB, err := groups.WithTenantContext(tenantB).Create(cmdbgroup.CreateGroupRequest{Name: "prod-b", Conditions: condition}, nil)
+	if err != nil {
+		t.Fatalf("create group B: %v", err)
+	}
+
+	hostA, err := svc.WithTenantContext(tenantA).Create(CreateHostRequest{
+		Hostname: "tenant-a-host", IP: "10.21.0.1", OS: "linux",
+		Labels: []LabelEntry{{Key: "env", Val: "prod"}},
+	}, "1")
+	if err != nil {
+		t.Fatalf("create host A: %v", err)
+	}
+	if _, err := svc.WithTenantContext(tenantB).Create(CreateHostRequest{
+		Hostname: "tenant-b-host", IP: "10.21.0.2", OS: "linux",
+		Labels: []LabelEntry{{Key: "env", Val: "prod"}},
+	}, "1"); err != nil {
+		t.Fatalf("create host B: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name     string
+		ctx      *tenant.Context
+		hostname string
+		groupID  uint64
+		otherID  uint64
+	}{
+		{name: "tenant A", ctx: tenantA, hostname: hostA.Hostname, groupID: groupA.ID, otherID: groupB.ID},
+		{name: "tenant B", ctx: tenantB, hostname: "tenant-b-host", groupID: groupB.ID, otherID: groupA.ID},
+	} {
+		resp, err := svc.WithTenantContext(tc.ctx).List(HostListQuery{Page: 1, PageSize: 10, LabelKey: "env", LabelValue: "prod"}, nil)
+		if err != nil {
+			t.Fatalf("%s list: %v", tc.name, err)
+		}
+		if resp.Total != 1 || resp.Items[0].Hostname != tc.hostname {
+			t.Fatalf("%s expected only own host, got %+v", tc.name, resp.Items)
+		}
+		matched := resp.Items[0].MatchedGroups
+		if len(matched) != 1 || matched[0].ID != tc.groupID {
+			t.Fatalf("%s expected matched group %d, got %+v", tc.name, tc.groupID, matched)
+		}
+		for _, entry := range matched {
+			if entry.ID == tc.otherID {
+				t.Fatalf("%s leaked other tenant group %d", tc.name, tc.otherID)
+			}
+		}
 	}
 }

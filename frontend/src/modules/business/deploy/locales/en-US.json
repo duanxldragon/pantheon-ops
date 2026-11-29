@@ -298,6 +298,10 @@
   "business.deploy.task.invalidCancelState": "Current status does not allow canceling this task",
   "business.deploy.taskHost.notFound": "Host execution detail does not exist",
   "business.deploy.taskHost.invalidResultState": "Current status does not allow marking the result",
+  "business.deploy.taskHost.remoteStateUnknown": "Remote command outcome is unknown. Deployments to this host are blocked.",
+  "business.deploy.taskHost.confirmRemoteStopped": "Confirm remote command stopped",
+  "business.deploy.taskHost.remoteStoppedInstructions": "On the target host, verify that this command and its child processes have stopped. Record what you verified to unblock deployments.",
+  "business.deploy.taskHost.confirmRemoteStoppedSuccess": "Deployments to this host are unblocked",
   "business.deploy.taskHost.markFailed.reasonRequired": "An error reason is required when marking a host as failed",
   "business.deploy.task.stdout": "Stdout",
   "business.deploy.task.stderr": "Stderr",
@@ -484,5 +488,14 @@
   "business.deploy.credential.secret": "Secret",
   "business.deploy.credential.secretRotate": "Rotate secret (leave blank to keep)",
   "business.deploy.credential.secretRequired": "Enter the secret",
-  "business.deploy.credential.secretHint": "Stored encrypted and never shown again."
+  "business.deploy.credential.secretHint": "Stored encrypted and never shown again.",
+  "business.deploy.task.createForInstanceName": "Deploy {{name}}",
+  "business.deploy.task.service": "Service",
+  "business.deploy.task.serviceInstance": "Service instance",
+  "business.deploy.task.executorType.unsupported": "Not executable",
+  "business.deploy.template.moveStepUp": "Move step up",
+  "business.deploy.template.moveStepDown": "Move step down",
+  "business.deploy.task.rollbackOf": "Rollback of task",
+  "business.deploy.task.rollbackTask": "Rollback task",
+  "business.deploy.task.scopeOptionsFailed": "Failed to load business scopes; filtering and the create form may be incomplete."
 }

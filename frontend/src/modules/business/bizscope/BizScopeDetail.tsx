@@ -30,10 +30,13 @@ import {
   getBizScopeAvailableHosts,
   getBizScopeDetail,
   getBizScopeHosts,
+  getEnvironmentList,
   unbindBizScopeHost,
   type BizScopeDetail as BizScopeDetailType,
   type BizScopeHostRow,
+  type EnvironmentRow,
 } from './api';
+import { getCatalogScopeSummary, type CatalogScopeSummary } from '../service/api';
 import '../../../assets/list-page.css';
 import '../cmdb/cmdb.css';
 
@@ -113,9 +116,19 @@ export default function BizScopeDetail() {
   );
   const [binding, setBinding] = useState(false);
   const [unbindingHostId, setUnbindingHostId] = useState<number | null>(null);
+  const [summary, setSummary] = useState<CatalogScopeSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<unknown>(null);
+  const [environments, setEnvironments] = useState<EnvironmentRow[]>([]);
+  const [environmentsLoading, setEnvironmentsLoading] = useState(false);
+  const [environmentsError, setEnvironmentsError] = useState<unknown>(null);
 
   const scopeId = id ? Number(id) : 0;
   const canUpdate = hasPerm('business:bizscope:update');
+  const canViewCatalog = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canViewEnvironments = hasPerm('business:bizscope:environment') || hasPerm('business:bizscope:environment:view');
+  const canViewAssets = hasPerm('business:cmdb:host:view');
+  const canViewDeployments = hasPerm('business:deploy:task:view');
 
   const loadHosts = useCallback(async () => {
     if (!scopeId) {
@@ -168,12 +181,122 @@ export default function BizScopeDetail() {
     }
   }, [scopeId]);
 
+  const loadSummary = useCallback(async () => {
+    if (!scopeId || !canViewCatalog) {
+      return;
+    }
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      setSummary(await getCatalogScopeSummary(scopeId));
+    } catch (requestError) {
+      setSummaryError(requestError);
+      setSummary(null);
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [canViewCatalog, scopeId]);
+
+  const loadEnvironments = useCallback(async () => {
+    if (!scopeId || !canViewEnvironments) {
+      return;
+    }
+    setEnvironmentsLoading(true);
+    setEnvironmentsError(null);
+    try {
+      const result = await getEnvironmentList(scopeId, { page: 1, pageSize: 100 });
+      setEnvironments(result.items);
+    } catch (requestError) {
+      setEnvironmentsError(requestError);
+      setEnvironments([]);
+    } finally {
+      setEnvironmentsLoading(false);
+    }
+  }, [canViewEnvironments, scopeId]);
+
   useEffect(() => {
     queueMicrotask(() => {
       void loadDetail();
       void loadHosts();
+      void loadSummary();
+      void loadEnvironments();
     });
-  }, [loadDetail, loadHosts]);
+  }, [loadDetail, loadHosts, loadSummary, loadEnvironments]);
+
+  const catalogTiles = useMemo(
+    () =>
+      summary
+        ? [
+            {
+              key: 'applications',
+              label: t('business.bizscope.catalogApplications'),
+              value: summary.applications,
+              to: `/business/service-catalog/applications?businessScopeId=${scopeId}`,
+            },
+            {
+              key: 'services',
+              label: t('business.bizscope.catalogServices'),
+              value: summary.services,
+              to: `/business/service-catalog/services?businessScopeId=${scopeId}`,
+            },
+            {
+              key: 'instances',
+              label: t('business.bizscope.catalogInstances'),
+              value: summary.instances,
+              to: `/business/service-catalog/instances?businessScopeId=${scopeId}`,
+            },
+          ]
+        : [],
+    [scopeId, summary, t],
+  );
+
+  const relationTiles = useMemo(
+    () => [
+      {
+        key: 'assets',
+        label: t('business.bizscope.relation.assets'),
+        to: `/business/cmdb/host?businessScopeId=${scopeId}`,
+        visible: canViewAssets,
+      },
+      {
+        key: 'deployments',
+        label: t('business.bizscope.relation.deployments'),
+        to: `/business/deploy/task?businessScopeId=${scopeId}`,
+        visible: canViewDeployments,
+      },
+    ].filter((item) => item.visible),
+    [canViewAssets, canViewDeployments, scopeId, t],
+  );
+
+  const environmentColumns = useMemo<ColumnProps<EnvironmentRow>[]>(
+    () => [
+      {
+        title: t('business.bizscope.environment.field.code'),
+        dataIndex: 'code',
+        width: 160,
+        render: (_: unknown, row) => <Tag color="arcoblue">{row.code}</Tag>,
+      },
+      {
+        title: t('business.bizscope.environment.field.name'),
+        dataIndex: 'name',
+        minWidth: 200,
+      },
+      {
+        title: t('business.bizscope.environment.field.envType'),
+        dataIndex: 'envType',
+        width: 140,
+        render: (_: unknown, row) => (
+          <Tag color="purple">{t(`business.bizscope.environment.${row.envType}`)}</Tag>
+        ),
+      },
+      {
+        title: t('business.bizscope.environment.field.remark'),
+        dataIndex: 'remark',
+        render: (_: unknown, row) => row.remark || '-',
+      },
+    ],
+    [t],
+  );
 
   const openBindDrawer = useCallback(async () => {
     setBindDrawerVisible(true);
@@ -393,6 +516,87 @@ export default function BizScopeDetail() {
             ))}
           </div>
         </Card>
+        {canViewCatalog ? (
+          <Card className="page-panel">
+            <FormSection title={t('business.bizscope.catalogSummaryTitle')}>
+              {summaryLoading ? (
+                <PageLoading />
+              ) : summaryError ? (
+                <PageError
+                  description={t('business.bizscope.catalogSummaryFailed')}
+                  onRetry={() => void loadSummary()}
+                />
+              ) : (
+                <Space size={16} wrap>
+                  {catalogTiles.map((tile) => (
+                    <Button
+                      key={tile.key}
+                      className="page-panel"
+                      style={{ height: 'auto', padding: '12px 20px' }}
+                      onClick={() => navigate(tile.to)}
+                    >
+                      <Space direction="vertical" size={2}>
+                        <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                          {tile.label}
+                        </span>
+                        <span style={{ fontSize: 22, fontWeight: 600 }}>{tile.value}</span>
+                      </Space>
+                    </Button>
+                  ))}
+                </Space>
+              )}
+            </FormSection>
+          </Card>
+        ) : null}
+        {relationTiles.length > 0 ? (
+          <Card className="page-panel">
+            <FormSection title={t('business.bizscope.relationsTitle')}>
+              <Space size={12} wrap>
+                {relationTiles.map((item) => (
+                  <Button key={item.key} onClick={() => navigate(item.to)}>
+                    {item.label}
+                  </Button>
+                ))}
+              </Space>
+            </FormSection>
+          </Card>
+        ) : null}
+        {canViewEnvironments ? (
+          <Card
+            className="page-panel system-list__table-card"
+            title={t('business.bizscope.environmentsTitle')}
+            extra={
+              <Button
+                size="small"
+                onClick={() =>
+                  navigate(`/business/business-scope/environments?businessScopeId=${scopeId}`)
+                }
+              >
+                {t('business.bizscope.viewAllEnvironments')}
+              </Button>
+            }
+          >
+            {environmentsLoading ? (
+              <PageLoading />
+            ) : environmentsError ? (
+              <PageError
+                description={t('business.bizscope.environmentsFailed')}
+                onRetry={() => void loadEnvironments()}
+              />
+            ) : environments.length === 0 ? (
+              <PageEmpty description={t('business.bizscope.environmentsEmpty')} />
+            ) : (
+              <AppTable
+                rowKey="id"
+                className="system-list__table"
+                columns={environmentColumns}
+                data={environments}
+                pagination={false}
+                scroll={{ x: 'max-content' }}
+              />
+            )}
+          </Card>
+        ) : null}
         <Card className="page-panel">
           <FormSection title={t('business.bizscope.summaryTitle')}>
             <Descriptions

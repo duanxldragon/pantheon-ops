@@ -1,0 +1,69 @@
+{
+  "id": "i03",
+  "intent": "snapshot mirrors live class and hosts",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "total": 1,
+    "id": 1,
+    "ingressClass": "traefik",
+    "hosts": [
+      "accept-ing.accept-ing-2303.local"
+    ]
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=3&namespace=accept-ing-2303",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 16,
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "name": "accept-ingress",
+            "namespace": "accept-ing-2303",
+            "clusterId": 3,
+            "ingressClass": "traefik",
+            "rules": [
+              {
+                "host": "accept-ing.accept-ing-2303.local",
+                "paths": [
+                  {
+                    "path": "/",
+                    "pathType": "Prefix",
+                    "serviceName": "accept-backend",
+                    "servicePort": 8080
+                  }
+                ]
+              }
+            ],
+            "tls": [],
+            "annotations": {
+              "pantheon-acceptance": "accept-ing-2303",
+              "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"Ingress\",\"metadata\":{\"annotations\":{\"pantheon-acceptance\":\"accept-ing-2303\"},\"name\":\"accept-ingress\",\"namespace\":\"accept-ing-2303\"},\"spec\":{\"ingressClassName\":\"traefik\",\"rules\":[{\"host\":\"accept-ing.accept-ing-2303.local\",\"http\":{\"paths\":[{\"backend\":{\"service\":{\"name\":\"accept-backend\",\"port\":{\"number\":8080}}},\"path\":\"/\",\"pathType\":\"Prefix\"}]}}]}}\n"
+            },
+            "status": "active",
+            "loadBalancerIp": "192.168.94.127",
+            "hosts": [
+              "accept-ing.accept-ing-2303.local"
+            ],
+            "createdBy": "",
+            "createdAt": "2026-11-27T23:03:31.719+08:00",
+            "updatedAt": "2026-11-27T23:03:31.719+08:00"
+          }
+        ],
+        "total": 1
+      }
+    }
+  ],
+  "durationMs": 16,
+  "evidence": ".harness\\evidence\\2026-11-27-ops-ingress-snapshot-collection\\accept-ing-2303\\i03-20261127-230314.json"
+}

@@ -36,6 +36,7 @@ const (
 	alertRuleUpdatePermTitle    = "business.observability.permission.alertRuleUpdate"
 	alertRuleDeletePermTitle    = "business.observability.permission.alertRuleDelete"
 	notificationUpdatePermTitle = "business.observability.permission.notificationUpdate"
+	alertRecordViewPermTitle    = "business.observability.permission.alertRecordView"
 
 	// Fixed SQL text of the menu lookups; seed data only ever enters through bind parameters.
 	menuPathWhereClause  = "path = ?"
@@ -74,6 +75,7 @@ var obsMenuSeeds = []obsMenuSeed{
 	{Key: "observability-alert-update", ParentPath: alertCenterMenuPath, TitleKey: alertRuleUpdatePermTitle, Perms: "business:observability:alert_rule:update", Type: "F", Module: observabilityModuleKey, Sort: 2},
 	{Key: "observability-alert-delete", ParentPath: alertCenterMenuPath, TitleKey: alertRuleDeletePermTitle, Perms: "business:observability:alert_rule:delete", Type: "F", Module: observabilityModuleKey, Sort: 3},
 	{Key: "observability-notification-update", ParentPath: alertCenterMenuPath, TitleKey: notificationUpdatePermTitle, Perms: "business:observability:notification:update", Type: "F", Module: observabilityModuleKey, Sort: 4},
+	{Key: "observability-alert-record-view", ParentPath: alertCenterMenuPath, TitleKey: alertRecordViewPermTitle, Perms: "business:observability:alert_record:view", Type: "F", Module: observabilityModuleKey, Sort: 5},
 	{Key: "observability-history-view", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryView", Perms: "business:observability:query-history:view", Type: "F", Module: observabilityModuleKey, Sort: 10},
 	{Key: "observability-history-delete", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryDelete", Perms: "business:observability:query-history:delete", Type: "F", Module: observabilityModuleKey, Sort: 11},
 	{Key: "observability-history-restore", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryRestore", Perms: "business:observability:query-history:restore", Type: "F", Module: observabilityModuleKey, Sort: 12},
@@ -305,6 +307,8 @@ func seedObservabilityI18n(db *gorm.DB) error {
 		{Locale: "en-US", Group: "permission", Key: alertRuleDeletePermTitle, Value: "Delete alert rules"},
 		{Locale: "zh-CN", Group: "permission", Key: notificationUpdatePermTitle, Value: "管理通知渠道"},
 		{Locale: "en-US", Group: "permission", Key: notificationUpdatePermTitle, Value: "Manage notification channels"},
+		{Locale: "zh-CN", Group: "permission", Key: alertRecordViewPermTitle, Value: "查看告警记录"},
+		{Locale: "en-US", Group: "permission", Key: alertRecordViewPermTitle, Value: "View alert records"},
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, item := range seeds {

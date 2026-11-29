@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-table-prefix",
+  "title": "Ops 业务表 biz_ 前缀兼容迁移",
+  "goal": "按只读清点产出的映射，把非 biz_ 前缀的业务表在保留旧数据的前提下改名，并保持 shape 校验与权限/审计语义不变。",
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "dependencies": ["2026-11-27-ops-business-table-inventory"],
+  "scope": {
+    "in": [
+      "按 A 档先做 8 张无内嵌依赖的表（filedist_* 4 张 + obs_alert_* / obs_notification_* 4 张）：条件式 RENAME TABLE 与 RENAME INDEX，表不存在时跳过。",
+      "B 档 5 张查询工作台表必须先决定 000037 重放路径的去留，再在同一个包内完成改名与 schema_readiness 口径更新。",
+      "同步更新 GORM TableName 与 index 标签、双迁移目录、文档与 SQL 引用。"
+    ],
+    "out": [
+      "Base 共享表改名，以及任何生产库切换。",
+      "把 biz_velero_drill 建表或删模型（属独立决定，不在本包）。"
+    ]
+  },
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    ".harness/evidence/2026-11-27-ops-business-table-inventory/INVENTORY.md",
+    "docs/designs/BUSINESS_MODELING_REVIEW_CHECKLIST.md:81",
+    "backend/modules/business/observability/schema_readiness.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "acceptanceCriteria": [
+    "升级库与全新安装库得到同一套表名和索引名，旧数据行数与归属不变。",
+    "observability 的 QueryWorkspaceReady 在改名后仍通过；失败必须失败关闭而不是静默放行。",
+    "迁移可重复执行（幂等），且 down 迁移不删除任何审计数据。",
+    "A 档与 B 档分两次提交、各自可独立回滚。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-business-table-prefix/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "在真实 MySQL 上跑升级与全新安装两条路径，比对 information_schema 的表名/索引名集合。",
+      "对每张表核对改名前后 COUNT(*) 与 tenant_id 分布。",
+      "重放 000044 之后的整条迁移链，验证幂等与 down。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-prefix/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-business-table-prefix/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-prefix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-table-prefix.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-prefix/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-prefix/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-table-prefix/summary.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"]
+  }
+}

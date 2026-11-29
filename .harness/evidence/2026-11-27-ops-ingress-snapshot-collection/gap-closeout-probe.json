@@ -1,0 +1,187 @@
+{
+  "probes": [
+    {
+      "name": "gapA sync unbound namespace",
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 403,
+      "message": "k8s.namespace.binding_required",
+      "expectedCode": 403,
+      "intent": "answered 500 before the classifier",
+      "pass": true
+    },
+    {
+      "name": "gapA list unbound namespace",
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=5&namespace=gap-unbound-232815",
+      "httpStatus": 200,
+      "code": 403,
+      "message": "k8s.namespace.binding_required",
+      "expectedCode": 403,
+      "intent": "same contract on the read path",
+      "pass": true
+    },
+    {
+      "name": "gapA sync cluster without binding",
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "expectedCode": 200,
+      "intent": "fail-closed: empty scope, provider never contacted",
+      "pass": true,
+      "synced": 0,
+      "namespaces": []
+    },
+    {
+      "name": "gapA list cluster without binding",
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=5",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "expectedCode": 200,
+      "intent": "fail-closed: empty page, no snapshot widening",
+      "pass": true,
+      "total": 0
+    },
+    {
+      "name": "gapB grantee POST sync",
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "expectedCode": 200,
+      "intent": "holds business:k8s:ingress:update",
+      "pass": true
+    },
+    {
+      "name": "gapB grantee POST sync unbound namespace",
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 403,
+      "message": "k8s.rbac.permission_denied",
+      "expectedCode": 403,
+      "intent": "the grant never bypasses namespace ownership",
+      "pass": true
+    },
+    {
+      "name": "gapB list-only GET list",
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=5",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "expectedCode": 200,
+      "intent": "holds business:k8s:ingress:list",
+      "pass": true
+    },
+    {
+      "name": "gapB list-only POST sync",
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "expectedCode": 403,
+      "intent": "lacks :update, and the denial is selective not blanket",
+      "pass": true
+    },
+    {
+      "name": "gapB grantee GET list",
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=5",
+      "httpStatus": 200,
+      "code": 403,
+      "message": "permission.denied",
+      "expectedCode": 403,
+      "intent": "update grant does not imply the read grant",
+      "pass": true
+    }
+  ],
+  "created": {
+    "clusterId": 5,
+    "clusterCode": "gap-lane-232815",
+    "unboundNamespace": "gap-unbound-232815",
+    "roles": [
+      {
+        "id": 4,
+        "roleKey": "gap_ing_upd_232815",
+        "permissionKeys": [
+          "business:k8s:ingress:update"
+        ]
+      },
+      {
+        "id": 5,
+        "roleKey": "gap_ing_ro_232815",
+        "permissionKeys": [
+          "business:k8s:ingress:list"
+        ]
+      }
+    ],
+    "users": [
+      {
+        "id": 4,
+        "username": "gap_ing_upd_232815"
+      },
+      {
+        "id": 5,
+        "username": "gap_ing_ro_232815"
+      }
+    ]
+  },
+  "cleanup": [
+    {
+      "target": "user:4",
+      "httpStatus": 200,
+      "code": 200
+    },
+    {
+      "target": "user:5",
+      "httpStatus": 200,
+      "code": 200
+    },
+    {
+      "target": "role:4",
+      "httpStatus": 200,
+      "code": 200
+    },
+    {
+      "target": "role:5",
+      "httpStatus": 200,
+      "code": 200
+    },
+    {
+      "target": "cluster:5",
+      "rowsRemoved": 1
+    }
+  ],
+  "matrix": [
+    {
+      "permission": "business:k8s:ingress:list",
+      "route": "GET /business/k8s/ingresses",
+      "list_only_role": 200,
+      "update_role": 403,
+      "note": "update role has no read grant here, so the read gate still applies"
+    },
+    {
+      "permission": "business:k8s:ingress:update",
+      "route": "POST /business/k8s/ingresses/sync",
+      "list_only_role": 403,
+      "update_role": 200
+    }
+  ],
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0
+  },
+  "schemaVersion": 1,
+  "lane": "gap-closeout-route-contract",
+  "candidateBackend": "gap-fix-backend.exe",
+  "at": "2026-11-27T23:28:17+0800"
+}

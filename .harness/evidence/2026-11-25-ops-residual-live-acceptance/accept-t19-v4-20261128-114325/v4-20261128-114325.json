@@ -1,0 +1,161 @@
+{
+  "runId": "accept-t19-v4-20261128",
+  "lane": "v4-multi-tenant",
+  "recordedAt": "2026-11-28T11:44:06+0800",
+  "runtime": {
+    "port": 8082,
+    "database": "ops_t19_v4_20261128",
+    "candidateHead": "7054bc6302ff9db02ecb6203300d6fe898735f38",
+    "binarySha256": "b92f857ff4157ccc8b8f018767d85fa9c2f536b1241284189b4eda15996c4981",
+    "backendPid": 5008,
+    "readinessHttpStatus": 404
+  },
+  "status": "PASS",
+  "cases": [
+    {
+      "id": "v40",
+      "title": "isolated runtime starts on its own schema",
+      "detail": {
+        "port": 8082,
+        "database": "ops_t19_v4_20261128",
+        "candidateHead": "7054bc6302ff9db02ecb6203300d6fe898735f38",
+        "binarySha256": "b92f857ff4157ccc8b8f018767d85fa9c2f536b1241284189b4eda15996c4981",
+        "backendPid": 5008,
+        "readinessHttpStatus": 404
+      },
+      "status": "PASS",
+      "durationSec": 29.8
+    },
+    {
+      "id": "v41",
+      "title": "tenant mode flips to multi with the loader warm",
+      "detail": {
+        "modeBefore": "compat",
+        "modeAfter": "multi",
+        "tenantListOk": true
+      },
+      "status": "PASS",
+      "durationSec": 6.7
+    },
+    {
+      "id": "v42",
+      "title": "two tenants with their own admins are provisioned",
+      "detail": {
+        "tenantA": {
+          "tenantId": 1,
+          "code": "t19-v4-20261128-a",
+          "username": "t19adma114325",
+          "switchable": {
+            "items": [
+              {
+                "id": 1,
+                "code": "t19-v4-20261128-a",
+                "name": "Tenant A 20261128-114325",
+                "status": "active",
+                "plan": "free",
+                "role": "owner",
+                "isActive": true
+              }
+            ]
+          }
+        },
+        "tenantB": {
+          "tenantId": 2,
+          "code": "t19-v4-20261128-b",
+          "username": "t19admb114325",
+          "switchable": {
+            "items": [
+              {
+                "id": 2,
+                "code": "t19-v4-20261128-b",
+                "name": "Tenant B 20261128-114325",
+                "status": "active",
+                "plan": "free",
+                "role": "owner",
+                "isActive": true
+              }
+            ]
+          }
+        }
+      },
+      "status": "PASS",
+      "durationSec": 1.4
+    },
+    {
+      "id": "v43",
+      "title": "tenant A creates and sees its own business scope",
+      "detail": {
+        "scopeId": 1,
+        "scopeCode": "v4a-20261128-114325",
+        "rowTenantId": null,
+        "tenantA": 1,
+        "visibleInOwnTenant": true,
+        "listCount": 1
+      },
+      "status": "PASS",
+      "durationSec": 0.0
+    },
+    {
+      "id": "v47",
+      "title": "isolated row is stamped with tenant A in the schema",
+      "detail": {
+        "rowId": 1,
+        "rowTenantId": 1,
+        "scopeCode": "v4a-20261128-114325",
+        "stampedWithTenantA": true
+      },
+      "status": "PASS",
+      "durationSec": 0.3
+    },
+    {
+      "id": "v44",
+      "title": "tenant B list and export exclude tenant A scope",
+      "detail": {
+        "listCount": 0,
+        "listTotal": 0,
+        "leakedIds": [],
+        "exportLeak": false,
+        "listEnvelopeCode": 200,
+        "exportEnvelopeCode": null,
+        "tenantBAdminCode": 200,
+        "tenantBAdminMessage": "success"
+      },
+      "status": "PASS",
+      "durationSec": 0.1
+    },
+    {
+      "id": "v45",
+      "title": "tenant B cannot read/update/delete tenant A scope by id",
+      "detail": {
+        "read": {
+          "code": 500,
+          "message": "business.bizscope.notFound"
+        },
+        "update": {
+          "code": 500,
+          "message": "business.bizscope.notFound"
+        },
+        "delete": {
+          "code": 500,
+          "message": "business.bizscope.notFound"
+        },
+        "scopeAIntact": {
+          "name": "V4 Scope A",
+          "code": "v4a-20261128-114325"
+        }
+      },
+      "status": "PASS",
+      "durationSec": 0.1
+    },
+    {
+      "id": "v46",
+      "title": "isolated runtime stopped and port released",
+      "detail": {
+        "backendStopped": true,
+        "portReleased": true
+      },
+      "status": "PASS",
+      "durationSec": 1.0
+    }
+  ]
+}

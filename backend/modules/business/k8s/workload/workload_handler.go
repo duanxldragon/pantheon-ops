@@ -6,6 +6,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -30,6 +31,11 @@ func NewWorkloadHandler(svc *WorkloadService, rbacSvc *rbac.K8sRBACService) *Wor
 	return &WorkloadHandler{svc: svc, rbacSvc: rbacSvc}
 }
 
+// service binds the request tenant to the workload service.
+func (h *WorkloadHandler) service(c *gin.Context) *WorkloadService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers Kubernetes workload endpoints.
 func (h *WorkloadHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/workloads", h.List)
@@ -46,7 +52,7 @@ func (h *WorkloadHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.service(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.workload.list_failed")
 		return
@@ -62,7 +68,7 @@ func (h *WorkloadHandler) GetPods(c *gin.Context) {
 		return
 	}
 	limit, _ := strconv.ParseInt(c.Query("limit"), 10, 64)
-	resp, err := h.svc.GetPods(clusterID, namespace, kind, name, limit, c.Query("continue"), common.GetDataScope(c))
+	resp, err := h.service(c).GetPods(clusterID, namespace, kind, name, limit, c.Query("continue"), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.workload.pods_failed")
 		return
@@ -88,7 +94,7 @@ func (h *WorkloadHandler) Scale(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.ScaleWithResourceVersion(clusterID, namespace, kind, name, *req.Replicas, req.ResourceVersion, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).ScaleWithResourceVersion(clusterID, namespace, kind, name, *req.Replicas, req.ResourceVersion, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.scale_failed")
 		return
 	}
@@ -108,7 +114,7 @@ func (h *WorkloadHandler) Restart(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.svc.RestartWithResourceVersion(clusterID, namespace, kind, name, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
+	if err := h.service(c).RestartWithResourceVersion(clusterID, namespace, kind, name, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.restart_failed")
 		return
 	}

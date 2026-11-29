@@ -8,6 +8,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -16,13 +17,29 @@ import (
 
 // AlertRuleService manages alert rules.
 type AlertRuleService struct {
-	db *gorm.DB
+	db          *gorm.DB
+	tenantID    uint64
+	tenantBound bool
 }
 
 // NewAlertRuleService creates a new AlertRuleService.
 func NewAlertRuleService(db *gorm.DB) *AlertRuleService {
 	return &AlertRuleService{db: db}
 }
+
+// WithTenantContext binds a copy for one request or background rule. Unbound
+// constructors stay tenant 0, never all tenants.
+func (s *AlertRuleService) WithTenantContext(tc *tenant.Context) (*AlertRuleService, error) {
+	if s == nil || s.db == nil || tc == nil || (tc.Mode != tenant.ModeCompat && tc.Mode != tenant.ModeMulti) || (tc.Mode == tenant.ModeCompat && tc.TenantID != 0) {
+		return nil, ErrWorkspaceDenied
+	}
+	copied := *s
+	copied.tenantID = tc.TenantID
+	copied.tenantBound = true
+	return &copied, nil
+}
+
+func (s *AlertRuleService) tenantDB() *gorm.DB { return s.db.Where("tenant_id = ?", s.tenantID) }
 
 // Migrate creates or updates database schema.
 func (s *AlertRuleService) Migrate() error {
@@ -35,9 +52,9 @@ func (s *AlertRuleService) Migrate() error {
 // Create adds a new alert rule.
 func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scopes ...*common.DataScopeReq) (*AlertRuleResponse, error) {
 	scope := firstDataScope(scopes)
-	// Verify datasource exists
+	// Verify datasource exists in the caller's tenant.
 	var ds PrometheusDatasource
-	if err := s.db.Where("tenant_id = 0").Scopes(database.WithDataScope(scope)).First(&ds, dto.DatasourceID).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&ds, dto.DatasourceID).Error; err != nil {
 		return nil, fmt.Errorf("datasource.not_found: %w", err)
 	}
 	if err := s.validateNotificationChannels(dto.NotificationChannels, ds.DeptID, scope); err != nil {
@@ -49,6 +66,7 @@ func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scop
 	channelsJSON, _ := json.Marshal(dto.NotificationChannels)
 
 	record := &AlertRule{
+		TenantID:             s.tenantID,
 		DeptID:               ds.DeptID,
 		Name:                 dto.Name,
 		DatasourceID:         dto.DatasourceID,
@@ -74,7 +92,7 @@ func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scop
 // List returns alert rules with filtering.
 func (s *AlertRuleService) List(query AlertRuleListQuery, scopes ...*common.DataScopeReq) (*AlertRuleListResponse, error) {
 	scope := firstDataScope(scopes)
-	db := s.db.Model(&AlertRule{}).Scopes(database.WithDataScope(scope)).Where("datasource_id IN (?)", s.db.Model(&PrometheusDatasource{}).Where("tenant_id = 0").Scopes(database.WithDataScope(scope)).Select("id"))
+	db := s.tenantDB().Model(&AlertRule{}).Scopes(database.WithDataScope(scope)).Where("datasource_id IN (?)", s.tenantDB().Model(&PrometheusDatasource{}).Scopes(database.WithDataScope(scope)).Select("id"))
 
 	if query.Keyword != "" {
 		db = db.Where("name LIKE ?", "%"+query.Keyword+"%")
@@ -115,7 +133,7 @@ func (s *AlertRuleService) List(query AlertRuleListQuery, scopes ...*common.Data
 	for _, r := range records {
 		if _, exists := dsMap[r.DatasourceID]; !exists {
 			var ds PrometheusDatasource
-			if err := s.db.Where("tenant_id = 0").Scopes(database.WithDataScope(scope)).First(&ds, r.DatasourceID).Error; err == nil {
+			if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&ds, r.DatasourceID).Error; err == nil {
 				dsMap[r.DatasourceID] = &ds
 			}
 		}
@@ -138,12 +156,12 @@ func (s *AlertRuleService) List(query AlertRuleListQuery, scopes ...*common.Data
 func (s *AlertRuleService) GetByID(id uint64, scopes ...*common.DataScopeReq) (*AlertRuleResponse, error) {
 	scope := firstDataScope(scopes)
 	var record AlertRule
-	if err := s.db.Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 
 	var ds PrometheusDatasource
-	if err := s.db.Where("tenant_id = 0").Scopes(database.WithDataScope(scope)).First(&ds, record.DatasourceID).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&ds, record.DatasourceID).Error; err != nil {
 		return nil, ErrWorkspaceDenied
 	}
 
@@ -154,11 +172,11 @@ func (s *AlertRuleService) GetByID(id uint64, scopes ...*common.DataScopeReq) (*
 func (s *AlertRuleService) updateLocked(id uint64, dto AlertRuleDTO, scopes ...*common.DataScopeReq) error {
 	scope := firstDataScope(scopes)
 	var record AlertRule
-	if err := s.db.Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {
 		return err
 	}
 	var datasource PrometheusDatasource
-	if err := s.db.Where("tenant_id = 0").Scopes(database.WithDataScope(scope)).First(&datasource, dto.DatasourceID).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&datasource, dto.DatasourceID).Error; err != nil {
 		return err
 	}
 	if err := s.validateNotificationChannels(dto.NotificationChannels, datasource.DeptID, scope); err != nil {
@@ -190,7 +208,7 @@ func (s *AlertRuleService) validateNotificationChannels(channelIDs []uint64, dep
 		return nil
 	}
 	var count int64
-	if err := s.db.Model(&NotificationChannel{}).
+	if err := s.tenantDB().Model(&NotificationChannel{}).
 		Scopes(database.WithDataScope(scope)).
 		Where("id IN ? AND dept_id = ?", channelIDs, deptID).
 		Count(&count).Error; err != nil {
@@ -204,7 +222,7 @@ func (s *AlertRuleService) validateNotificationChannels(channelIDs []uint64, dep
 
 // Delete removes an alert rule.
 func (s *AlertRuleService) Delete(id uint64, scopes ...*common.DataScopeReq) error {
-	result := s.db.Scopes(database.WithDataScope(firstDataScope(scopes))).Where("id = ?", id).Delete(&AlertRule{})
+	result := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).Where("id = ?", id).Delete(&AlertRule{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -216,7 +234,7 @@ func (s *AlertRuleService) Delete(id uint64, scopes ...*common.DataScopeReq) err
 
 // ToggleEnabled enables or disables an alert rule.
 func (s *AlertRuleService) ToggleEnabled(id uint64, enabled bool, scopes ...*common.DataScopeReq) error {
-	result := s.db.Model(&AlertRule{}).Scopes(database.WithDataScope(firstDataScope(scopes))).Where("id = ?", id).Update("enabled", enabled)
+	result := s.tenantDB().Model(&AlertRule{}).Scopes(database.WithDataScope(firstDataScope(scopes))).Where("id = ?", id).Update("enabled", enabled)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -229,11 +247,12 @@ func (s *AlertRuleService) ToggleEnabled(id uint64, enabled bool, scopes ...*com
 // RecordEvent records an alert event.
 func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status string) error {
 	var rule AlertRule
-	if err := s.db.First(&rule, ruleID).Error; err != nil {
+	if err := s.tenantDB().First(&rule, ruleID).Error; err != nil {
 		return err
 	}
 
 	event := &AlertEvent{
+		TenantID:    s.tenantID,
 		DeptID:      rule.DeptID,
 		RuleID:      rule.ID,
 		RuleName:    rule.Name,
@@ -259,12 +278,12 @@ func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status stri
 		updates["fired_count"] = gorm.Expr("fired_count + 1")
 	}
 
-	return s.db.Model(&rule).Updates(updates).Error
+	return s.tenantDB().Model(&rule).Updates(updates).Error
 }
 
 // ListEvents returns alert events.
 func (s *AlertRuleService) ListEvents(query AlertEventListQuery, scopes ...*common.DataScopeReq) (*AlertEventListResponse, error) {
-	db := s.db.Model(&AlertEvent{}).Scopes(database.WithDataScope(firstDataScope(scopes)))
+	db := s.tenantDB().Model(&AlertEvent{}).Scopes(database.WithDataScope(firstDataScope(scopes)))
 
 	if query.RuleID > 0 {
 		db = db.Where("rule_id = ?", query.RuleID)
@@ -373,7 +392,7 @@ func (s *AlertRuleService) Create(dto AlertRuleDTO, createdBy string, scopes ...
 	var result *AlertRuleResponse
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var source PrometheusDatasource
-		if err := tx.Where("tenant_id = 0").Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
+		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
 			return ErrWorkspaceDenied
 		}
 		var err error
@@ -389,7 +408,7 @@ func (s *AlertRuleService) Create(dto AlertRuleDTO, createdBy string, scopes ...
 func (s *AlertRuleService) Update(id uint64, dto AlertRuleDTO, scopes ...*common.DataScopeReq) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var source PrometheusDatasource
-		if err := tx.Where("tenant_id = 0").Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
+		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
 			return ErrWorkspaceDenied
 		}
 		copied := *s

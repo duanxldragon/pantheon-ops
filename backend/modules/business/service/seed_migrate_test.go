@@ -324,3 +324,54 @@ func TestMergeLegacyServiceMenuWriteFailureRollsBackWholeTx(t *testing.T) {
 		t.Fatalf("expected legacy path intact after rollback, got %d", n)
 	}
 }
+
+// TestSeedMenusGrantsPlatformAdmin locks the admin grant: the service menu seed
+// must bind every seeded menu and permission to the platform admin role, or the
+// page opens with 403 data reads even for the administrator.
+func TestSeedMenusGrantsPlatformAdmin(t *testing.T) {
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&mposmenu.SystemMenu{}, &role.SystemRoleMenu{}, &role.SystemRole{}, &role.SystemRolePermission{}); err != nil {
+		t.Fatalf("create menu/role tables: %v", err)
+	}
+	admin := role.SystemRole{TenantID: 0, RoleName: "Administrator", RoleKey: "admin", Status: 1}
+	if err := db.Create(&admin).Error; err != nil {
+		t.Fatalf("create admin role: %v", err)
+	}
+
+	// Twice: grants must be idempotent across reboots.
+	for i := 0; i < 2; i++ {
+		if err := seedMenus(db); err != nil {
+			t.Fatalf("seed %d: %v", i+1, err)
+		}
+	}
+
+	for _, path := range []string{
+		serviceMenuPathCurrent,
+		"/business/service-catalog/applications",
+		"/business/service-catalog/services",
+		"/business/service-catalog/instances",
+	} {
+		var menuID uint64
+		if err := db.Table("system_menu").Where("path = ?", path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+			t.Fatalf("read menu %s: %v", path, err)
+		}
+		if menuID == 0 {
+			t.Fatalf("seeded menu %s missing", path)
+		}
+		if n := countRows(t, db, "system_role_menu", "tenant_id = ? AND role_id = ? AND menu_id = ?", 0, admin.ID, menuID); n != 1 {
+			t.Fatalf("expected one admin binding for %s, got %d", path, n)
+		}
+	}
+
+	for _, key := range []string{
+		"business:service:list",
+		"business:service:view",
+		"business:service:create",
+		"business:service:update",
+		"business:service:delete",
+	} {
+		if n := countRows(t, db, "system_role_permission", "tenant_id = ? AND role_id = ? AND permission_key = ?", 0, admin.ID, key); n != 1 {
+			t.Fatalf("expected admin permission %s, got %d", key, n)
+		}
+	}
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -36,6 +37,27 @@ func NewObservabilityHandler(
 		notificationService: notificationService,
 		alertEvaluator:      alertEvaluator,
 	}
+}
+
+// alertRules binds the alert rule service to the request tenant; a request
+// without a resolved tenant fails closed.
+func (h *ObservabilityHandler) alertRules(c *gin.Context) (*AlertRuleService, bool) {
+	svc, err := h.alertRuleService.WithTenantContext(tenant.FromGin(c))
+	if err != nil {
+		queryFailure(c, err)
+		return nil, false
+	}
+	return svc, true
+}
+
+// notifications binds the notification service to the request tenant.
+func (h *ObservabilityHandler) notifications(c *gin.Context) (*NotificationService, bool) {
+	svc, err := h.notificationService.WithTenantContext(tenant.FromGin(c))
+	if err != nil {
+		queryFailure(c, err)
+		return nil, false
+	}
+	return svc, true
 }
 
 // RegisterRoutes registers all observability routes. Both groups must be
@@ -335,8 +357,12 @@ func (h *ObservabilityHandler) CreateAlertRule(c *gin.Context) {
 		return
 	}
 
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
 	createdBy := c.GetString("username")
-	resp, err := h.alertRuleService.Create(dto, createdBy, common.GetDataScope(c))
+	resp, err := svc.Create(dto, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "create_failed")
 		return
@@ -344,7 +370,7 @@ func (h *ObservabilityHandler) CreateAlertRule(c *gin.Context) {
 
 	// Add rule to evaluator
 	var rule AlertRule
-	if err := h.alertRuleService.db.First(&rule, resp.ID).Error; err == nil {
+	if err := svc.tenantDB().First(&rule, resp.ID).Error; err == nil {
 		h.alertEvaluator.AddRule(&rule)
 	}
 
@@ -363,7 +389,11 @@ func (h *ObservabilityHandler) ListAlertRules(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.alertRuleService.List(query, common.GetDataScope(c))
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	resp, err := svc.List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "list_failed")
 		return
@@ -376,7 +406,11 @@ func (h *ObservabilityHandler) ListAlertRules(c *gin.Context) {
 func (h *ObservabilityHandler) GetAlertRule(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	resp, err := h.alertRuleService.GetByID(id, common.GetDataScope(c))
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	resp, err := svc.GetByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -396,14 +430,18 @@ func (h *ObservabilityHandler) UpdateAlertRule(c *gin.Context) {
 		return
 	}
 
-	if err := h.alertRuleService.Update(id, dto, common.GetDataScope(c)); err != nil {
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	if err := svc.Update(id, dto, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "update_failed")
 		return
 	}
 
 	// Reload rule in evaluator
 	var rule AlertRule
-	if err := h.alertRuleService.db.First(&rule, id).Error; err == nil {
+	if err := svc.tenantDB().First(&rule, id).Error; err == nil {
 		h.alertEvaluator.RemoveRule(id)
 		if rule.Enabled {
 			h.alertEvaluator.AddRule(&rule)
@@ -418,7 +456,11 @@ func (h *ObservabilityHandler) DeleteAlertRule(c *gin.Context) {
 	common.SetAuditMetadata(c, "observability.alert_rule.audit.delete", common.BusinessDelete)
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	if err := h.alertRuleService.Delete(id, common.GetDataScope(c)); err != nil {
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	if err := svc.Delete(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "delete_failed")
 		return
 	}
@@ -440,14 +482,18 @@ func (h *ObservabilityHandler) ToggleAlertRule(c *gin.Context) {
 		return
 	}
 
-	if err := h.alertRuleService.ToggleEnabled(id, body.Enabled, common.GetDataScope(c)); err != nil {
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	if err := svc.ToggleEnabled(id, body.Enabled, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "update_failed")
 		return
 	}
 
 	// Update evaluator
 	var rule AlertRule
-	if err := h.alertRuleService.db.First(&rule, id).Error; err == nil {
+	if err := svc.tenantDB().First(&rule, id).Error; err == nil {
 		h.alertEvaluator.RemoveRule(id)
 		if body.Enabled {
 			h.alertEvaluator.AddRule(&rule)
@@ -467,7 +513,11 @@ func (h *ObservabilityHandler) ListAlertEvents(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.alertRuleService.ListEvents(query, common.GetDataScope(c))
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	resp, err := svc.ListEvents(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "list_failed")
 		return
@@ -480,13 +530,17 @@ func (h *ObservabilityHandler) ListAlertEvents(c *gin.Context) {
 func (h *ObservabilityHandler) GetAlertEvent(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
 	var event AlertEvent
-	if err := h.alertRuleService.db.Scopes(database.WithDataScope(common.GetDataScope(c))).First(&event, id).Error; err != nil {
+	if err := svc.tenantDB().Scopes(database.WithDataScope(common.GetDataScope(c))).First(&event, id).Error; err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
 	}
 
-	resp := h.alertRuleService.toEventResponse(&event)
+	resp := svc.toEventResponse(&event)
 	common.Success(c, resp)
 }
 
@@ -501,8 +555,12 @@ func (h *ObservabilityHandler) CreateNotificationChannel(c *gin.Context) {
 		return
 	}
 
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
 	createdBy := c.GetString("username")
-	resp, err := h.notificationService.CreateChannel(dto, createdBy, common.GetDataScope(c))
+	resp, err := svc.CreateChannel(dto, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "create_failed")
 		return
@@ -513,7 +571,11 @@ func (h *ObservabilityHandler) CreateNotificationChannel(c *gin.Context) {
 
 // ListNotificationChannels returns the configured notification channels.
 func (h *ObservabilityHandler) ListNotificationChannels(c *gin.Context) {
-	resp, err := h.notificationService.ListChannels(common.GetDataScope(c))
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
+	resp, err := svc.ListChannels(common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "list_failed")
 		return
@@ -526,7 +588,11 @@ func (h *ObservabilityHandler) ListNotificationChannels(c *gin.Context) {
 func (h *ObservabilityHandler) GetNotificationChannel(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	resp, err := h.notificationService.GetChannelByID(id, common.GetDataScope(c))
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
+	resp, err := svc.GetChannelByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -546,7 +612,11 @@ func (h *ObservabilityHandler) UpdateNotificationChannel(c *gin.Context) {
 		return
 	}
 
-	if err := h.notificationService.UpdateChannel(id, dto, common.GetDataScope(c)); err != nil {
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
+	if err := svc.UpdateChannel(id, dto, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "update_failed")
 		return
 	}
@@ -559,7 +629,11 @@ func (h *ObservabilityHandler) DeleteNotificationChannel(c *gin.Context) {
 	common.SetAuditMetadata(c, "observability.notification.audit.delete", common.BusinessDelete)
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	if err := h.notificationService.DeleteChannel(id, common.GetDataScope(c)); err != nil {
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
+	if err := svc.DeleteChannel(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "delete_failed")
 		return
 	}

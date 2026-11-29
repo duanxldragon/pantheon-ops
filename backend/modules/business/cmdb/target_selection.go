@@ -103,7 +103,7 @@ func (c *deployCMDBCapability) ResolveTargetSelection(ctx context.Context, req T
 	// Explicit IDs only need their scoped rows. Dynamic group/scope selections and
 	// canonical IP ambiguity checks still require the bounded candidate scan.
 	// Every path keeps both DataScope and BizScope predicates before row locking.
-	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).Scopes(database.WithDataScope(scope)).Where(businessScopeIDWhereClause, req.BusinessScopeID).Order(idAscOrder).Limit(TargetSelectionBudget + 1)
+	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).Scopes(cmdbTenantScope, database.WithDataScope(scope)).Where(businessScopeIDWhereClause, req.BusinessScopeID).Order(idAscOrder).Limit(TargetSelectionBudget + 1)
 	if ids, bounded := selectionCandidateIDs(req); bounded {
 		query = query.Where("id IN ?", ids)
 	}
@@ -288,9 +288,8 @@ func normalizeSelectionIDs(ids []uint64, duplicates *int) []uint64 {
 	return result
 }
 
-// Groups are a global condition catalog in the existing CMDB contract (no
-// ownership columns). Hosts remain scoped. Read only referenced ancestor chains
-// so unrelated catalog edits cannot invalidate a selection or acquire its locks.
+// Read only tenant-visible groups and their referenced ancestors so unrelated
+// catalog edits cannot invalidate a selection or acquire its locks.
 func (c *deployCMDBCapability) selectionGroups(ctx context.Context, ids []uint64, lock bool) ([]cmdbgroup.Group, map[uint64]cmdbgroup.Group, error) {
 	groups := []cmdbgroup.Group{}
 	byID := map[uint64]cmdbgroup.Group{}
@@ -313,7 +312,7 @@ func (c *deployCMDBCapability) selectionGroups(ctx context.Context, ids []uint64
 		if len(seen) > TargetSelectionBudget {
 			return nil, nil, ErrTargetSelectionInvalid
 		}
-		query := c.db.WithContext(ctx).Where(idInWhereClause, queryIDs).Order(idAscOrder)
+		query := c.db.WithContext(ctx).Scopes(cmdbTenantScope).Where(idInWhereClause, queryIDs).Order(idAscOrder)
 		if lock {
 			query = query.Clauses(clause.Locking{Strength: "UPDATE"})
 		}

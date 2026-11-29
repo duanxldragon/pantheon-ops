@@ -25,6 +25,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 )
 
 const (
@@ -101,6 +102,28 @@ type ReleaseService struct {
 	clientProvider   releaseClientProvider
 	operationTimeout time.Duration
 	pollInterval     time.Duration
+	tenantCtx        *tenant.Context
+}
+
+// WithTenantContext binds the request tenant and the cluster/namespace
+// services it authorizes through to a shallow clone.
+func (s *ReleaseService) WithTenantContext(ctx *tenant.Context) *ReleaseService {
+	clone := *s
+	clone.tenantCtx = ctx
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
+}
+
+func (s *ReleaseService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 // NewReleaseService creates the Kubernetes release service.
@@ -506,7 +529,7 @@ func (s *ReleaseService) persistIntentWithKey(snapshot releaseRequestSnapshot, p
 	var replay bool
 	err = s.clusterSvc.WithClusterLock(snapshot.ClusterID, dataScope, func(tx *gorm.DB, item *cluster.Cluster) error {
 		var existing Release
-		err := tx.Where("idempotency_key = ?", key).First(&existing).Error
+		err := s.tenantScoped(tx).Where("idempotency_key = ?", key).First(&existing).Error
 		switch {
 		case err == nil:
 			if existing.RequestFingerprint != fingerprint {
@@ -520,6 +543,7 @@ func (s *ReleaseService) persistIntentWithKey(snapshot releaseRequestSnapshot, p
 		}
 
 		record = Release{
+			TenantID:            tenant.OwnerTenantID(s.tenantCtx),
 			Name:                snapshot.Name,
 			ClusterID:           snapshot.ClusterID,
 			Namespace:           snapshot.Namespace,
@@ -551,7 +575,7 @@ func (s *ReleaseService) persistIntentWithKey(snapshot releaseRequestSnapshot, p
 }
 
 func (s *ReleaseService) releaseQuery(dataScope *common.DataScopeReq) *gorm.DB {
-	return s.db.Model(&Release{}).Scopes(database.WithDataScope(dataScope))
+	return s.tenantScoped(s.db.Model(&Release{})).Scopes(database.WithDataScope(dataScope))
 }
 
 func (s *ReleaseService) clientFor(clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error) {

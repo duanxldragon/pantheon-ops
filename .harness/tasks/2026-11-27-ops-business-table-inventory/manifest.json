@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-table-inventory",
+  "title": "Ops 业务表只读清点与 biz_ 名称映射",
+  "goal": "在已授权的本地/验收库只读清点 information_schema，并与源码、GORM、迁移和 capability 开关对照。",
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "dependencies": [],
+  "scope": {
+    "in": [
+      "在已授权的本地/验收库只读清点 information_schema，并与源码、GORM、迁移和 capability 开关对照。",
+      "生成旧名→目标 biz_ 名称表，记录所有者、依赖、重名及旧数据来源，供迁移单评审。"
+    ],
+    "out": [
+      "DDL、生产库切换和 Base 共享表改名。"
+    ]
+  },
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "docs/designs/BUSINESS_MODELING_REVIEW_CHECKLIST.md:81",
+    "backend/modules/business/observability/schema_readiness.go",
+    "backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.up.sql"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "acceptanceCriteria": [
+    "九张源码已知 obs_* 表及实际库新增发现的候选逐项记录归属、目标名或明确不改的依据。",
+    "检查目标名冲突、索引/约束/视图/调用方、功能开关与停写条件；无法访问的库记录为未验证。",
+    "形成带证据的映射和变更成本清单；全程只读，由迁移包接手实现。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-business-table-inventory/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "九张源码已知 obs_* 表及实际库新增发现的候选逐项记录归属、目标名或明确不改的依据。",
+      "检查目标名冲突、索引/约束/视图/调用方、功能开关与停写条件；无法访问的库记录为未验证。",
+      "形成带证据的映射和变更成本清单；全程只读，由迁移包接手实现。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-inventory/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-table-inventory.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-inventory/",
+    "evidence": ".harness/evidence/2026-11-27-ops-business-table-inventory/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "INVENTORY.md: 13 张非 biz_ 前缀业务表的归属、目标名与不改依据，逐项带库内实测行数/列数/索引数。",
+      "三源对账：源码 56 张声明表 vs 库 53 张实表，差集逐项归因（000044 未应用 2 张、biz_velero_drill 无创建者 1 张）。",
+      "冲突与依赖检查：目标名零冲突；库内零视图、零外键、前端零引用；索引名内嵌旧前缀需同改。",
+      "成本清单：按内嵌迁移耦合度分 A/B/C 三档，A 档生产 Go 4 文件 22 行、B 档 6 文件 26 行 + 412 行 SQL/文档。",
+      "停写与开关条件：无运行时功能开关；observability-query-workspace 是维护任务需先静默；改名不同步时失败关闭。"
+    ],
+    "runtimeBasis": "本地验收库 pantheon_ops@127.0.0.1:3306，schema_migrations version=41 dirty=0；只读查询，未执行 DDL。",
+    "residuals": [
+      "生产库未访问：生产表集合与可能存在的同名旧表未验证。",
+      "biz_velero_drill 无创建者、无调用方，是否需要建表或删模型未决。",
+      "B 档 5 张表是否改名（还是保留 obs_ 前缀）由 2026-11-27-ops-business-table-prefix 评审决定。",
+      "复核为实施者自测，非独立复核。"
+    ]
+  }
+}

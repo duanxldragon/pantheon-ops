@@ -35,5 +35,14 @@
   "business.deploy.credential.secret": "시크릿",
   "business.deploy.credential.secretRotate": "시크릿 교체(비우면 유지)",
   "business.deploy.credential.secretRequired": "시크릿을 입력하세요",
-  "business.deploy.credential.secretHint": "암호화되어 저장되며 다시 표시되지 않습니다."
+  "business.deploy.credential.secretHint": "암호화되어 저장되며 다시 표시되지 않습니다.",
+  "business.deploy.task.createForInstanceName": "{{name}} 배포",
+  "business.deploy.task.service": "소속 서비스",
+  "business.deploy.task.serviceInstance": "서비스 인스턴스",
+  "business.deploy.task.executorType.unsupported": "실행 불가",
+  "business.deploy.template.moveStepUp": "단계 위로 이동",
+  "business.deploy.template.moveStepDown": "단계 아래로 이동",
+  "business.deploy.task.rollbackOf": "롤백 원본 작업",
+  "business.deploy.task.rollbackTask": "롤백 작업",
+  "business.deploy.task.scopeOptionsFailed": "비즈니스 범위를 불러오지 못했습니다. 필터와 생성 양식이 불완전할 수 있습니다."
 }

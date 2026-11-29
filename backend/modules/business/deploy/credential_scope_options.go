@@ -18,7 +18,7 @@ func (s *DeployService) listCredentialScopeOptions(ctx context.Context, scope *c
 	if !ok {
 		return nil, errors.New("business.deploy.credential.business_scope_required")
 	}
-	owners, err := reader.ListActive(ctx, scope)
+	owners, err := reader.ListActive(s.ownerContext(ctx), scope)
 	if err != nil {
 		return nil, err
 	}

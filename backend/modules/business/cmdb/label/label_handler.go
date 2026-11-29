@@ -5,6 +5,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -12,11 +13,18 @@ import (
 const msgParamInvalid = "common.param_invalid"
 
 type LabelHandler struct {
-	svc *LabelService
+	service *LabelService
 }
 
-func NewLabelHandler(svc *LabelService) *LabelHandler {
-	return &LabelHandler{svc: svc}
+// NewLabelHandler builds the label HTTP handler over the given service.
+func NewLabelHandler(service *LabelService) *LabelHandler {
+	return &LabelHandler{service: service}
+}
+
+// svc binds the request tenant to the service. Every handler goes through it so
+// a request can never reach the unfiltered receiver by calling it directly.
+func (h *LabelHandler) svc(c *gin.Context) *LabelService {
+	return h.service.WithTenantContext(tenant.FromGin(c))
 }
 
 func (h *LabelHandler) RegisterRoutes(r gin.IRoutes) {
@@ -36,7 +44,7 @@ func (h *LabelHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, err := h.svc.List(query)
+	items, err := h.svc(c).List(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.list_failed")
 		return
@@ -50,7 +58,7 @@ func (h *LabelHandler) ListOptions(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, err := h.svc.ListOptions(query)
+	items, err := h.svc(c).ListOptions(query)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.list_failed")
 		return
@@ -64,7 +72,7 @@ func (h *LabelHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Create(req)
+	resp, err := h.svc(c).Create(req)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.create_failed")
 		return
@@ -83,7 +91,8 @@ func (h *LabelHandler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Update(id, req)
+	// gorm-sql-literal:allow h.svc(c).Update 是业务 service 方法（标签更新），不是 GORM 链式调用；id 来自路径参数且经 ParseUint 校验
+	resp, err := h.svc(c).Update(id, req)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.update_failed")
 		return
@@ -97,7 +106,7 @@ func (h *LabelHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc(c).Delete(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdblabel.delete_failed")
 		return
 	}
@@ -114,7 +123,7 @@ func (h *LabelHandler) Export(c *gin.Context) {
 		return
 	}
 
-	file, err := h.svc.Export(query, common.GetDataScope(c))
+	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
 		common.Fail(c, common.CodeError, "cmdblabel.export_failed")
 		return
@@ -124,7 +133,7 @@ func (h *LabelHandler) Export(c *gin.Context) {
 
 // DownloadImportTemplate writes the CMDB label import template.
 func (h *LabelHandler) DownloadImportTemplate(c *gin.Context) {
-	file := h.svc.BuildImportTemplate()
+	file := h.svc(c).BuildImportTemplate()
 	_ = impexp.WriteCSV(c, *file)
 }
 
@@ -148,7 +157,7 @@ func (h *LabelHandler) Import(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	result, err := h.svc.Import(records, createdBy)
+	result, err := h.svc(c).Import(records, createdBy)
 	if err != nil {
 		common.Fail(c, common.CodeError, "cmdblabel.import_failed")
 		return

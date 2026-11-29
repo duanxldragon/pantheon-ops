@@ -1,0 +1,80 @@
+{
+  "id": "i05",
+  "intent": "refresh follows the change without duplicates",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "synced": 1,
+    "total": 1,
+    "ingressClass": ""
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/business/k8s/ingresses/sync",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 453,
+      "data": {
+        "synced": 1,
+        "namespaces": [
+          "accept-ing-2303"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/business/k8s/ingresses?clusterId=3&namespace=accept-ing-2303",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 0,
+      "data": {
+        "items": [
+          {
+            "id": 2,
+            "name": "accept-ingress",
+            "namespace": "accept-ing-2303",
+            "clusterId": 3,
+            "ingressClass": "",
+            "rules": [
+              {
+                "host": "accept-ing.accept-ing-2303.local",
+                "paths": [
+                  {
+                    "path": "/",
+                    "pathType": "Prefix",
+                    "serviceName": "accept-backend",
+                    "servicePort": 8080
+                  }
+                ]
+              }
+            ],
+            "tls": [],
+            "annotations": {
+              "pantheon-acceptance": "accept-ing-2303",
+              "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"Ingress\",\"metadata\":{\"annotations\":{\"pantheon-acceptance\":\"accept-ing-2303\"},\"name\":\"accept-ingress\",\"namespace\":\"accept-ing-2303\"},\"spec\":{\"ingressClassName\":\"traefik\",\"rules\":[{\"host\":\"accept-ing.accept-ing-2303.local\",\"http\":{\"paths\":[{\"backend\":{\"service\":{\"name\":\"accept-backend\",\"port\":{\"number\":8080}}},\"path\":\"/\",\"pathType\":\"Prefix\"}]}}]}}\n"
+            },
+            "status": "active",
+            "loadBalancerIp": "192.168.94.127",
+            "hosts": [
+              "accept-ing.accept-ing-2303.local"
+            ],
+            "createdBy": "",
+            "createdAt": "2026-11-27T23:03:31.719+08:00",
+            "updatedAt": "2026-11-27T23:03:34.233+08:00"
+          }
+        ],
+        "total": 1
+      }
+    }
+  ],
+  "durationMs": 453,
+  "evidence": ".harness\\evidence\\2026-11-27-ops-ingress-snapshot-collection\\accept-ing-2303\\i05-20261127-230314.json"
+}

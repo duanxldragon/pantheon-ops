@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,7 @@ import (
 	deployorchestrator "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/orchestrator"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"golang.org/x/crypto/ssh"
 	"gorm.io/datatypes"
@@ -31,6 +33,7 @@ import (
 )
 
 type DeployService struct {
+	tenant.Scoper
 	db                       *gorm.DB
 	cmdbCapability           cmdb.DeployCMDBCapability
 	bizScopeReader           bizcap.BizScopeReader
@@ -42,8 +45,8 @@ type DeployService struct {
 	sshRunnerFactory         func(ctx context.Context, host cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error)
 	executor                 DeployExecutor
 	asyncExecution           bool
-	taskCancels              sync.Map
-	taskWorkers              sync.Map
+	taskCancels              *sync.Map
+	taskWorkers              *sync.Map
 	ownership                *executionOwnership
 	leaseTiming              *ownershipTiming
 	executionRoot            *DeployService
@@ -111,6 +114,7 @@ var (
 const (
 	errDeployTaskTemplateParamsInvalid    = "business.deploy.task.templateParamsInvalid"
 	errDeployTaskTemplateInvalid          = "business.deploy.task.templateInvalid"
+	errDeployExecutorTypeUnsupported      = "business.deploy.task.executorTypeUnsupported"
 	errDeployTaskTemplateNotFound         = "business.deploy.task.templateNotFound"
 	errDeployTaskTemplateDisabled         = "business.deploy.task.templateDisabled"
 	errDeployTaskInstallCommandRequired   = "business.deploy.task.installCommandRequired"
@@ -170,10 +174,32 @@ func NewDeployService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, rea
 		cmdbCapability:   cmdbCapability,
 		bizScopeReader:   bizScopeReader,
 		hostReader:       hostReader,
+		taskCancels:      &sync.Map{},
+		taskWorkers:      &sync.Map{},
 		sshRunnerFactory: newDeploySSHRunner,
 	}
 	service.executor = &sshDeployExecutor{service: service}
 	return service
+}
+
+// WithTenantContext binds the request tenant to a shallow clone. The receiver
+// is shared by every request, so the context is never set on it directly.
+func (s *DeployService) WithTenantContext(ctx *tenant.Context) *DeployService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	return &clone
+}
+
+// scoped applies the tenant read filter at query-build time. Only the
+// tenant-owned root entities (package, template, credential, task) are scoped;
+// their child rows are reached through a root that was already tenant-checked.
+func (s *DeployService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
+
+// inheritTenant keeps the originating tenant across the derived services used
+// by target discovery, transaction callbacks and owned execution.
+func (s *DeployService) inheritTenant(inner *DeployService) *DeployService {
+	inner.Scoper = s.Scoper
+	return inner
 }
 
 // SetAsyncExecution enables the same-process durable worker used by production
@@ -246,6 +272,7 @@ func (s *DeployService) CreatePackage(req CreatePackageRequest, actor string) (*
 	}
 	templateConfigJSON, _ := json.Marshal(req.TemplateConfig)
 	item := DeployPackage{
+		TenantID:         s.TenantOwnerID(),
 		Name:             req.Name,
 		Version:          req.Version,
 		Description:      req.Description,
@@ -278,7 +305,7 @@ func (s *DeployService) ListPackages(query PackageQuery) (*PackageListResponse, 
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 10
 	}
-	db := s.db.Model(&DeployPackage{})
+	db := s.scoped(s.db.Model(&DeployPackage{}))
 	if strings.TrimSpace(query.Keyword) != "" {
 		like := "%" + strings.TrimSpace(query.Keyword) + "%"
 		db = db.Where("name LIKE ? OR version LIKE ?", like, like)
@@ -320,7 +347,7 @@ func (s *DeployService) GetPackage(id uint64) (*PackageResponse, error) {
 		return nil, errors.New("database.not_initialized")
 	}
 	var item DeployPackage
-	if err := s.db.First(&item, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&item, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("deploypackage.not_found")
 		}
@@ -364,10 +391,10 @@ func (s *DeployService) UpdatePackage(id uint64, req UpdatePackageRequest, actor
 	if err := applyPackageStatusUpdate(updates, req); err != nil {
 		return nil, err
 	}
-	if err := s.db.Model(&item).Updates(updates).Error; err != nil {
+	if err := s.scoped(s.db.Model(&item)).Updates(updates).Error; err != nil {
 		return nil, err
 	}
-	if err := s.db.First(&item, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&item, id).Error; err != nil {
 		return nil, err
 	}
 	statsByPackage, err := s.loadPackageDeploymentStats([]uint64{item.ID})
@@ -380,7 +407,7 @@ func (s *DeployService) UpdatePackage(id uint64, req UpdatePackageRequest, actor
 
 func (s *DeployService) loadPackage(id uint64) (DeployPackage, error) {
 	var item DeployPackage
-	if err := s.db.First(&item, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&item, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DeployPackage{}, errors.New("deploypackage.not_found")
 		}
@@ -467,13 +494,13 @@ func applyPackageStatusUpdate(updates map[string]interface{}, req UpdatePackageR
 
 func (s *DeployService) DeletePackage(id uint64) error {
 	var count int64
-	if err := s.db.Model(&DeployTask{}).Where("package_id = ?", id).Count(&count).Error; err != nil {
+	if err := s.scoped(s.db.Model(&DeployTask{})).Where("package_id = ?", id).Count(&count).Error; err != nil {
 		return err
 	}
 	if count > 0 {
 		return errors.New("deploypackage.in_use")
 	}
-	result := s.db.Delete(&DeployPackage{}, id)
+	result := s.scoped(s.db).Delete(&DeployPackage{}, id)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -526,9 +553,11 @@ func (s *DeployService) createTask(req CreateTaskRequest, actor string, dataScop
 	if err != nil {
 		return nil, err
 	}
-	if err := s.validateServiceLink(serviceLinkTask(req.BusinessScopeID, req.ServiceID, req.ServiceInstanceID, req.TargetType, targetIDs), dataScope, nil); err != nil {
+	linkTask := serviceLinkTask(req.BusinessScopeID, req.ServiceID, req.ServiceInstanceID, req.TargetType, targetIDs)
+	if err := s.validateServiceLink(linkTask, dataScope, nil); err != nil {
 		return nil, err
 	}
+	req.serviceName = linkTask.ServiceName
 	task, err := s.buildCreateTask(&req, pkg, template, targetIDs, action, scopeName, actor)
 	if err != nil {
 		return nil, err
@@ -553,6 +582,9 @@ func validateCreateTaskRequest(req *CreateTaskRequest) ([]uint64, error) {
 	}
 	if req.ExecutorType == "" {
 		req.ExecutorType = ExecutorTypeManual
+	}
+	if req.ExecutorType == ExecutorTypeAgent {
+		return nil, errors.New(errDeployExecutorTypeUnsupported)
 	}
 	if !validExecutorType(req.ExecutorType) {
 		return nil, errors.New("business.deploy.task.invalidExecutorType")
@@ -605,6 +637,7 @@ func (s *DeployService) resolveDeployScopeName(businessScopeID uint64, targetIDs
 		return "", errors.New(taskCommandScopeInvalid)
 	}
 	hosts, err := s.cmdbCapability.ResolveDeployTargets(cmdb.DeployHostResolveRequest{
+		Tenant:          s.TenantCtx,
 		BusinessScopeID: businessScopeID,
 		TargetType:      TargetTypeHost,
 		TargetIDs:       targetIDs,
@@ -652,6 +685,7 @@ func (s *DeployService) buildCreateTask(req *CreateTaskRequest, pkg DeployPackag
 	templateParamsJSON, _ := json.Marshal(persistParams)
 	executionSnapshotJSON, _ := json.Marshal(executionSnapshot)
 	task := DeployTask{
+		TenantID:          s.TenantOwnerID(),
 		Name:              req.Name,
 		TemplateID:        req.TemplateID,
 		PackageID:         pkg.ID,
@@ -663,6 +697,7 @@ func (s *DeployService) buildCreateTask(req *CreateTaskRequest, pkg DeployPackag
 		BusinessScopeName: scopeName,
 		ServiceID:         req.ServiceID,
 		ServiceInstanceID: req.ServiceInstanceID,
+		ServiceName:       req.serviceName,
 		Action:            action,
 		TargetType:        req.TargetType,
 		TargetIDs:         datatypes.JSON(targetJSON),
@@ -693,13 +728,39 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 10
 	}
-	db := s.db.Model(&DeployTask{})
+	db := s.scoped(s.db.Model(&DeployTask{}))
 	db, err := applyTaskTimeRange(db, query)
 	if err != nil {
 		return nil, err
 	}
 	if query.BusinessScopeID > 0 {
 		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
+	}
+	if query.ServiceID > 0 {
+		db = db.Where("service_id = ?", query.ServiceID)
+	}
+	if query.ServiceInstanceID > 0 {
+		db = db.Where("service_instance_id = ?", query.ServiceInstanceID)
+	}
+	if query.HostID > 0 {
+		if requiresScopedTaskVisibility(dataScope) {
+			if s.hostReader == nil {
+				return nil, errors.New("business.cmdb.readerNotConfigured")
+			}
+			page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: []uint64{query.HostID}, DataScope: dataScope})
+			if err != nil {
+				return nil, err
+			}
+			if len(page.Items) != 1 || page.Items[0].ID != query.HostID {
+				return &TaskListResponse{Items: []TaskResponse{}, Page: query.Page, PageSize: query.PageSize}, nil
+			}
+		}
+		// Older executions used the default tenant on child rows. The globally
+		// unique task ID still identifies their owning task.
+		frozenHosts := s.db.Model(&DeployTaskHost{}).Select("1").
+			Where("task_id = biz_deploy_task.id AND tenant_id IN (0, biz_deploy_task.tenant_id) AND host_id = ?", query.HostID)
+		db = db.Where("(target_type = ? AND JSON_CONTAINS(target_ids, ?)) OR (target_type = ? AND EXISTS (?))",
+			TargetTypeHost, strconv.FormatUint(query.HostID, 10), TargetTypeGroup, frozenHosts)
 	}
 	if strings.TrimSpace(query.Keyword) != "" {
 		like := "%" + strings.TrimSpace(query.Keyword) + "%"
@@ -735,7 +796,7 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 			if end > len(visibleIDs) {
 				end = len(visibleIDs)
 			}
-			if err := s.db.Where("id IN ?", visibleIDs[pageStart:end]).Order(idDescOrder).Find(&rows).Error; err != nil {
+			if err := s.scoped(s.db).Where("id IN ?", visibleIDs[pageStart:end]).Order(idDescOrder).Find(&rows).Error; err != nil {
 				return nil, err
 			}
 		}
@@ -784,9 +845,9 @@ func (s *DeployService) GetTask(id uint64, dataScope *common.DataScopeReq) (*Tas
 	for _, host := range hosts {
 		visibleHostIDs = append(visibleHostIDs, host.ID)
 	}
-	hostResp := make([]TaskHostResponse, 0, len(hosts))
-	for i := range hosts {
-		hostResp = append(hostResp, taskHostToResponse(&hosts[i]))
+	hostResp, err := s.taskHostDetails(id, hosts)
+	if err != nil {
+		return nil, err
 	}
 	resp := taskToResponse(task, hostResp)
 	sequences, err := s.taskCommandSequences([]uint64{id})
@@ -1002,6 +1063,9 @@ func applyTaskTargetOverride(values *taskUpdateValues, req UpdateTaskRequest) er
 		}
 	}
 	if req.ExecutorType != nil {
+		if *req.ExecutorType == ExecutorTypeAgent {
+			return errors.New(errDeployExecutorTypeUnsupported)
+		}
 		if !validExecutorType(*req.ExecutorType) {
 			return errors.New("business.deploy.task.invalidExecutorType")
 		}
@@ -1061,7 +1125,7 @@ func (s *DeployService) loadTaskPackageReference(packageID uint64) (DeployPackag
 		return DeployPackage{}, nil
 	}
 	var pkg DeployPackage
-	if err := s.db.First(&pkg, packageID).Error; err != nil {
+	if err := s.scoped(s.db).First(&pkg, packageID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DeployPackage{}, errors.New(errDeployTaskPackageNotFound)
 		}
@@ -1171,7 +1235,7 @@ func (s *DeployService) DeleteTask(id uint64, actor string, dataScope *common.Da
 				return nil
 			}
 			for _, lease := range state.leases {
-				if lease.TaskID == task.ID && lease.ExpiresAt.After(now) {
+				if lease.TaskID == task.ID && (lease.RemoteAttemptID != 0 || lease.ExpiresAt.After(now)) {
 					return nil
 				}
 			}
@@ -1205,6 +1269,11 @@ func (s *DeployService) DeleteTask(id uint64, actor string, dataScope *common.Da
 			return errors.New(errDeployTaskInvalidDeleteState)
 		}
 
+		for _, lease := range state.leases {
+			if lease.TaskID == task.ID && lease.RemoteAttemptID != 0 {
+				return errRemoteStateUnknown
+			}
+		}
 		if err := tx.Where(taskIDWhereClause, task.ID).Delete(&DeployTaskHost{}).Error; err != nil {
 			return err
 		}
@@ -1254,6 +1323,12 @@ func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req Sta
 	}
 	if err := validateRetireTaskIntent(*task); err != nil {
 		return nil, err
+	}
+	// Legacy rows may still carry the agent type; reading and updating them is
+	// allowed, but nothing dispatches that executor, so starting one would only
+	// leave a task stuck in running.
+	if task.ExecutorType == ExecutorTypeAgent {
+		return nil, errors.New(errDeployExecutorTypeUnsupported)
 	}
 	if task.ExecutorType == ExecutorTypeSSH {
 		resolvedReq, version, err := reads.prepareStartCredential(req, *task, dataScope == nil || dataScope.IsAdmin)
@@ -1383,7 +1458,7 @@ func (c *startTaskClaim) claim(tx *gorm.DB) error {
 	sort.Slice(c.hosts, func(i, j int) bool { return c.hosts[i].ID < c.hosts[j].ID })
 	// Reserve the task-host keys before physical leases and bound CMDB locks.
 	for _, host := range c.hosts {
-		row := DeployTaskHost{TaskID: c.task.ID, HostID: host.ID, Status: TaskHostStatusPending}
+		row := DeployTaskHost{TenantID: c.task.TenantID, TaskID: c.task.ID, HostID: host.ID, Status: TaskHostStatusPending}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
 			return err
 		}
@@ -1542,10 +1617,24 @@ func (slot *taskWorkerSlot) reserveDispatch() bool {
 	return true
 }
 
+// taskMaps lazily initializes the two process-local maps so a zero-value
+// service (tests, narrow constructors) cannot panic. NewDeployService always
+// pre-populates them, so production paths never race the nil check.
+func (s *DeployService) taskMaps() (*sync.Map, *sync.Map) {
+	if s.taskCancels == nil {
+		s.taskCancels = &sync.Map{}
+	}
+	if s.taskWorkers == nil {
+		s.taskWorkers = &sync.Map{}
+	}
+	return s.taskCancels, s.taskWorkers
+}
+
 func (s *DeployService) reserveTaskWorker(taskID uint64) *taskWorkerSlot {
+	_, workers := s.taskMaps()
 	for {
 		slot := &taskWorkerSlot{done: make(chan struct{})}
-		current, loaded := s.taskWorkers.LoadOrStore(taskID, slot)
+		current, loaded := workers.LoadOrStore(taskID, slot)
 		if !loaded {
 			return slot
 		}
@@ -1558,15 +1647,16 @@ func (s *DeployService) reserveTaskWorker(taskID uint64) *taskWorkerSlot {
 }
 
 func (s *DeployService) releaseTaskWorker(taskID uint64, slot *taskWorkerSlot, cancel context.CancelFunc) bool {
+	cancels, workers := s.taskMaps()
 	slot.mu.Lock()
 	defer slot.mu.Unlock()
 	if cancel != nil {
 		cancel()
-		s.taskCancels.Delete(taskID)
+		cancels.Delete(taskID)
 	}
 	slot.retired = true
 	pending := slot.pending
-	s.taskWorkers.CompareAndDelete(taskID, slot)
+	workers.CompareAndDelete(taskID, slot)
 	return pending
 }
 
@@ -1589,9 +1679,10 @@ func (s *DeployService) runAsyncTask(taskID uint64, actor string) {
 		return
 	}
 	var task DeployTask
-	if err := s.db.First(&task, taskID).Error; err != nil {
+	if err := s.scoped(s.db).First(&task, taskID).Error; err != nil {
 		return
 	}
+	s = s.forTaskTenant(task)
 	if err := validateRetireRemoteIntent(task); err != nil {
 		slog.Error("reject queued deploy execution intent", "task_id", taskID, "error", err)
 		if settlementErr := s.failQueuedTask(taskID, actor, err); settlementErr != nil {
@@ -1612,7 +1703,8 @@ func (s *DeployService) runAsyncTask(taskID uint64, actor string) {
 	}
 
 	taskContext, cancelTask := context.WithCancel(context.Background())
-	s.taskCancels.Store(taskID, cancelTask)
+	cancels, _ := s.taskMaps()
+	cancels.Store(taskID, cancelTask)
 	maxParallelHosts := deployMaxParallelHosts(task)
 	continueOnHostFailure := taskContinueOnHostFailure(task)
 	semaphore := make(chan struct{}, maxParallelHosts)
@@ -1682,11 +1774,12 @@ func (s *DeployService) dispatchPendingTask(taskID uint64, actor string) error {
 			}
 		}
 		if state.task.ServiceID != 0 || state.task.ServiceInstanceID != 0 {
-			provider, err := s.boundCMDB(tx, ids)
+			owner := s.forTaskTenant(state.task)
+			provider, err := owner.boundCMDB(tx, ids)
 			if err != nil {
 				return err
 			}
-			_, err = s.targetTransactionService(tx, provider).serviceInstanceForCallback(state.task, true, nil)
+			_, err = owner.targetTransactionService(tx, provider).serviceInstanceForCallback(state.task, true, nil)
 			if errors.Is(err, errServiceExecutionSuperseded) {
 				return nil
 			}
@@ -1906,7 +1999,8 @@ func (s *DeployService) CancelTask(id uint64, actor string, dataScope *common.Da
 		return inner.cancelTask(id, actor, dataScope)
 	})
 	if err == nil {
-		if cancel, ok := s.taskCancels.Load(id); ok {
+		cancels, _ := s.taskMaps()
+		if cancel, ok := cancels.Load(id); ok {
 			if cancelFunc, ok := cancel.(context.CancelFunc); ok {
 				cancelFunc()
 			}
@@ -1954,15 +2048,15 @@ func (s *DeployService) cancelTask(id uint64, actor string, dataScope *common.Da
 	if transition.RowsAffected == 0 {
 		return nil, errors.New(errDeployTaskInvalidCancelState)
 	}
-	if err := s.db.Model(&DeployTaskHost{}).Where(taskIDAndStatusInWhereClause, id, []string{TaskHostStatusPending, TaskHostStatusRunning}).Updates(map[string]interface{}{
-		"status":      TaskHostStatusSkipped,
-		"finished_at": &now,
-		"updated_by":  actor,
-		"updated_at":  now,
-	}).Error; err != nil {
-		return nil, err
-	}
 	if nextStatus == TaskStatusCanceled {
+		if err := s.db.Model(&DeployTaskHost{}).Where(taskIDAndStatusInWhereClause, id, []string{TaskHostStatusPending, TaskHostStatusRunning}).Updates(map[string]interface{}{
+			"status":      TaskHostStatusSkipped,
+			"finished_at": &now,
+			"updated_by":  actor,
+			"updated_at":  now,
+		}).Error; err != nil {
+			return nil, err
+		}
 		if task.Status != TaskStatusPending {
 			settled := *task
 			settled.Status = TaskStatusCanceled
@@ -2027,7 +2121,8 @@ func (s *DeployService) PauseTask(id uint64, actor string, dataScope *common.Dat
 	}
 	// Propagate cancellation to the current executor step so it finishes
 	// promptly; the worker will transition to paused after the step returns.
-	if cancel, ok := s.taskCancels.Load(id); ok {
+	cancels, _ := s.taskMaps()
+	if cancel, ok := cancels.Load(id); ok {
 		if cancelFunc, ok := cancel.(context.CancelFunc); ok {
 			cancelFunc()
 		}
@@ -2112,7 +2207,7 @@ func (s *DeployService) taskControlTransaction(id uint64, command func(*DeploySe
 	var response *TaskResponse
 	err := s.deploymentTransaction(func(tx *gorm.DB) error {
 		var task DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&task, id).Error; err != nil {
+		if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).Select("id").First(&task, id).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errDeployTaskNotFound
 			}
@@ -2487,12 +2582,15 @@ func (s *DeployService) markHostResultWithSummary(hostID uint64, req MarkHostRes
 		}
 		return &TaskHostResponse{ID: hostID, Status: req.Status}, nil
 	}
+	if req.RemoteAttemptID != 0 {
+		return s.confirmRemoteStopped(hostID, req, actor, dataScope)
+	}
 	var response *TaskHostResponse
 	var finished DeployTask
 	var settled bool
 	err := s.deploymentTransaction(func(tx *gorm.DB) error {
 		var hint DeployTaskHost
-		if err := tx.First(&hint, hostID).Error; err != nil {
+		if err := s.taskHostHint(tx, hostID, &hint); err != nil {
 			return err
 		}
 		state, err := lockDeployment(tx, hint.TaskID, true)
@@ -2693,6 +2791,7 @@ func (s *DeployService) writebackMarkedHostResult(host DeployTaskHost, task *Dep
 			ExecutorType:   task.ExecutorType,
 		}}
 	}
+	writeback.Tenant = s.TenantCtx
 	return s.cmdbCapability.WriteDeployHostResult(writeback)
 }
 
@@ -2917,6 +3016,7 @@ func (s *DeployService) resolveTaskTargets(task *DeployTask, dataScope *common.D
 		return nil, nil
 	}
 	rows, err := s.cmdbCapability.ResolveDeployTargets(cmdb.DeployHostResolveRequest{
+		Tenant:          s.TenantCtx,
 		BusinessScopeID: task.BusinessScopeID,
 		TargetType:      task.TargetType,
 		TargetIDs:       targetIDs,
@@ -2949,7 +3049,7 @@ func (s *DeployService) loadVisibleTask(id uint64, dataScope *common.DataScopeRe
 		return nil, errors.New("database.not_initialized")
 	}
 	var task DeployTask
-	if err := s.db.First(&task, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&task, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errDeployTaskNotFound
 		}
@@ -3064,7 +3164,7 @@ func (s *DeployService) filterVisibleTaskIDs(taskIDs []uint64, dataScope *common
 	}
 	if len(noHostIDs) > 0 {
 		var tasks []DeployTask
-		if err := s.db.Where("id IN ?", noHostIDs).Find(&tasks).Error; err != nil {
+		if err := s.scoped(s.db).Where("id IN ?", noHostIDs).Find(&tasks).Error; err != nil {
 			return nil, err
 		}
 		byID := make(map[uint64]*DeployTask, len(tasks))
@@ -3249,7 +3349,7 @@ func (s *DeployService) hasActiveTaskAttempt(taskID, taskHostID uint64, _ time.T
 
 func (s *DeployService) packageExists(name string, version string, excludeID uint64) bool {
 	var count int64
-	db := s.db.Model(&DeployPackage{}).Where("name = ? AND version = ?", name, version)
+	db := s.scoped(s.db.Model(&DeployPackage{})).Where("name = ? AND version = ?", name, version)
 	if excludeID > 0 {
 		db = db.Where("id <> ?", excludeID)
 	}
@@ -3263,7 +3363,7 @@ func validPackageStatus(status string) bool {
 
 func (s *DeployService) isPackageReferenced(packageID uint64) (bool, error) {
 	var count int64
-	if err := s.db.Model(&DeployTask{}).Where("package_id = ?", packageID).Count(&count).Error; err != nil {
+	if err := s.scoped(s.db.Model(&DeployTask{})).Where("package_id = ?", packageID).Count(&count).Error; err != nil {
 		return false, err
 	}
 	return count > 0, nil
@@ -3271,7 +3371,7 @@ func (s *DeployService) isPackageReferenced(packageID uint64) (bool, error) {
 
 func (s *DeployService) isTemplateReferenced(templateID uint64) (bool, error) {
 	var count int64
-	if err := s.db.Model(&DeployTask{}).Where(templateIDWhereClause, templateID).Count(&count).Error; err != nil {
+	if err := s.scoped(s.db.Model(&DeployTask{})).Where(templateIDWhereClause, templateID).Count(&count).Error; err != nil {
 		return false, err
 	}
 	return count > 0, nil
@@ -3353,8 +3453,11 @@ func validTargetType(targetType string) bool {
 	return targetType == TargetTypeHost || targetType == TargetTypeGroup
 }
 
+// validExecutorType accepts only executors with a real dispatch path. Agent
+// stays as a legacy constant for stored rows; it is rejected on create, update
+// and start because no agent protocol is implemented.
 func validExecutorType(executorType string) bool {
-	return executorType == ExecutorTypeManual || executorType == ExecutorTypeSimulated || executorType == ExecutorTypeAgent || executorType == ExecutorTypeSSH
+	return executorType == ExecutorTypeManual || executorType == ExecutorTypeSimulated || executorType == ExecutorTypeSSH
 }
 
 func deployHostLeaseOwner(taskID uint64) string {
@@ -3402,6 +3505,9 @@ func acquireHostLease(tx *gorm.DB, hostID, taskID uint64, owner string, _ time.T
 	if err != nil {
 		return err
 	}
+	if current.RemoteAttemptID != 0 {
+		return errRemoteStateUnknown
+	}
 	if current.ExpiresAt.After(now) && (current.TaskID != taskID || current.Owner != owner) {
 		return errors.New(errDeployTaskLeaseConflict)
 	}
@@ -3412,7 +3518,7 @@ func releaseHostLease(db *gorm.DB, hostID uint64, owner string) error {
 	if _, tx := db.Statement.ConnPool.(gorm.TxCommitter); !tx || db.Statement.Context.Value(deploymentTxKey{}) != true {
 		return errors.New("deploy.lease.requiresSerializedTransaction")
 	}
-	return db.Where("host_id = ? AND owner = ?", hostID, owner).Delete(&DeployHostLease{}).Error
+	return db.Where("host_id = ? AND owner = ? AND remote_attempt_id = 0", hostID, owner).Delete(&DeployHostLease{}).Error
 }
 
 func isTerminalTaskHostStatus(status string) bool {
@@ -3442,6 +3548,8 @@ func (c *deploySSHClient) RunScript(ctx context.Context, script string) (string,
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	done := make(chan error, 1)
+	// Only the session goroutine writes this flag. Read it after joining.
+	var commandRequested bool
 	joined := make(chan struct{})
 	go func() {
 		defer close(joined)
@@ -3463,6 +3571,11 @@ func (c *deploySSHClient) RunScript(ctx context.Context, script string) (string,
 		session.Stdout = &stdout
 		session.Stderr = &stderr
 		session.Stdin = strings.NewReader(script)
+		if err := ctx.Err(); err != nil {
+			done <- err
+			return
+		}
+		commandRequested = true
 		done <- session.Run("/bin/bash -se")
 	}()
 	var err error
@@ -3472,10 +3585,19 @@ func (c *deploySSHClient) RunScript(ctx context.Context, script string) (string,
 		// Each runner owns one host connection. Closing it also unblocks a
 		// pending channel-open request; session.Close alone cannot do that.
 		_ = c.client.Close()
-		<-done
-		err = ctx.Err()
+		err = <-done
+		if err != nil {
+			var exit *ssh.ExitError
+			if !errors.As(err, &exit) {
+				err = ctx.Err()
+			}
+		}
 	}
 	<-joined
+	var exit *ssh.ExitError
+	if commandRequested && err != nil && !errors.As(err, &exit) {
+		err = errors.Join(errRemoteStateUnknown, err)
+	}
 	// Run waits for its stdout/stderr copy goroutines. Join it before reading
 	// the buffers, including when cancellation closes the connection.
 	return stdout.String(), stderr.String(), err
@@ -4372,6 +4494,9 @@ func (s *DeployService) buildTemplateStepSnapshot(step TemplateStepResponse, pkg
 	if !validStepType(stepType) {
 		return deployStepSnapshot{}, errors.New(errDeployTaskTemplateInvalid)
 	}
+	if err := validateStepConfigTypes(step.StepConfig); err != nil {
+		return deployStepSnapshot{}, fmt.Errorf("%s: step %s: %v", errDeployTaskTemplateInvalid, step.StepCode, err)
+	}
 	action := normalizedAction
 	if action == "" {
 		action = normalizeTaskAction(step.Action)
@@ -4439,22 +4564,77 @@ func validateDeploySnapshotDAG(steps []deployStepSnapshot) error {
 			stepKey = fmt.Sprintf("step-%d", index+1)
 		}
 		condition := conditionType(step.Condition)
-		switch condition {
-		case "", deployorchestrator.ConditionAlways, deployorchestrator.ConditionOnSuccess, deployorchestrator.ConditionOnFailure, deployorchestrator.ConditionParamEquals, deployorchestrator.ConditionOnChanged:
-		default:
-			return errors.New(errDeployTaskTemplateInvalid)
+		if !validStepCondition(condition) {
+			return fmt.Errorf("%s: step %s: condition.type is not supported", errDeployTaskTemplateInvalid, stepKey)
 		}
 		failurePolicy := strings.TrimSpace(step.FailurePolicy)
-		switch failurePolicy {
-		case "", FailurePolicyFailFast, FailurePolicyContinueHosts, FailurePolicyContinueSteps:
-		default:
-			return errors.New(errDeployTaskTemplateInvalid)
+		if !validStepFailurePolicy(failurePolicy) {
+			return fmt.Errorf("%s: step %s: failurePolicy is not supported", errDeployTaskTemplateInvalid, stepKey)
 		}
 		nodes = append(nodes, deployorchestrator.DAGNode{StepKey: stepKey, Dependencies: step.Dependencies, Condition: condition, FailurePolicy: failurePolicy, StepOrder: index})
 	}
 	validation := deployorchestrator.ValidateDAG(nodes)
 	if !validation.Valid {
 		return fmt.Errorf("%s: %s", errDeployTaskTemplateInvalid, strings.Join(validation.Errors, "; "))
+	}
+	return nil
+}
+
+func validStepCondition(condition string) bool {
+	switch condition {
+	case "", deployorchestrator.ConditionAlways, deployorchestrator.ConditionOnSuccess, deployorchestrator.ConditionOnFailure, deployorchestrator.ConditionParamEquals, deployorchestrator.ConditionOnChanged:
+		return true
+	}
+	return false
+}
+
+func validStepFailurePolicy(policy string) bool {
+	switch policy {
+	case "", FailurePolicyFailFast, FailurePolicyContinueHosts, FailurePolicyContinueSteps:
+		return true
+	}
+	return false
+}
+
+// validateStepConfigTypes rejects a stored step config whose dependencies,
+// condition or failurePolicy carries the wrong JSON shape. Silently dropping a
+// stringly-typed dependency would change the execution order, so the template
+// is refused before a snapshot is frozen. Values are never echoed.
+func validateStepConfigTypes(config map[string]any) error {
+	if raw, ok := config["dependencies"]; ok && raw != nil {
+		if values, listOK := raw.([]any); listOK {
+			for _, value := range values {
+				if _, ok := value.(string); !ok {
+					return errors.New("dependencies must be an array of strings")
+				}
+			}
+		} else if _, typedOK := raw.([]string); !typedOK {
+			return errors.New("dependencies must be an array of strings")
+		}
+	}
+	if raw, ok := config["condition"]; ok && raw != nil {
+		condition, objectOK := raw.(map[string]any)
+		if !objectOK {
+			return errors.New("condition must be an object")
+		}
+		if rawType, present := condition["type"]; present && rawType != nil {
+			text, textOK := rawType.(string)
+			if !textOK {
+				return errors.New("condition.type must be a string")
+			}
+			if !validStepCondition(strings.TrimSpace(text)) {
+				return errors.New("condition.type is not supported")
+			}
+		}
+	}
+	if raw, ok := config["failurePolicy"]; ok && raw != nil {
+		text, textOK := raw.(string)
+		if !textOK {
+			return errors.New("failurePolicy must be a string")
+		}
+		if !validStepFailurePolicy(strings.TrimSpace(text)) {
+			return errors.New("failurePolicy is not supported")
+		}
 	}
 	return nil
 }
@@ -4576,7 +4756,7 @@ func (s *DeployService) resolveExecutionPackage(packageID uint64, fallbackPackag
 		return cached, nil
 	}
 	var pkg DeployPackage
-	if err := s.db.First(&pkg, packageID).Error; err != nil {
+	if err := s.scoped(s.db).First(&pkg, packageID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DeployPackage{}, errors.New("deploypackage.not_found")
 		}
@@ -4837,7 +5017,7 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 		if err != nil {
 			return err
 		}
-		return provider.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{HostID: hostID, Actor: actor, InstalledComponents: []cmdb.InstalledComponentUpsert{{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}}})
+		return provider.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{Tenant: s.TenantCtx, HostID: hostID, Actor: actor, InstalledComponents: []cmdb.InstalledComponentUpsert{{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}}})
 	}
 	if s.ownership != nil {
 		return s.fencedTransaction(taskID, func(tx *gorm.DB, _ lockedDeployment) error { return project(tx) })
@@ -4886,7 +5066,7 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 		if err != nil {
 			return err
 		}
-		if lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != deployHostLeaseOwner(taskID)) {
+		if lease.RemoteAttemptID != 0 || (lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != deployHostLeaseOwner(taskID))) {
 			return errExecutionOwnership
 		}
 		return project(tx)
@@ -5320,7 +5500,7 @@ func (s *DeployService) loadPackageDeploymentStats(packageIDs []uint64) (map[uin
 		return result, nil
 	}
 	var tasks []DeployTask
-	if err := s.db.Where("package_id IN ?", packageIDs).Order(idDescOrder).Find(&tasks).Error; err != nil {
+	if err := s.scoped(s.db).Where("package_id IN ?", packageIDs).Order(idDescOrder).Find(&tasks).Error; err != nil {
 		return nil, err
 	}
 	for _, task := range tasks {

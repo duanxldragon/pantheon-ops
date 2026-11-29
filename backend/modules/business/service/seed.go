@@ -3,6 +3,8 @@ package service
 import (
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"gorm.io/gorm"
 )
 
@@ -61,6 +63,9 @@ func seedMenus(db *gorm.DB) error {
 			parentID := seedMenuParentID(tx, seed, ids)
 			id, err := upsertSeedMenu(tx, seed, parentID, id)
 			if err != nil {
+				return err
+			}
+			if err := bindAdminGrant(tx, id, seed); err != nil {
 				return err
 			}
 			if seed.Key != "" {
@@ -164,6 +169,35 @@ func upsertSeedMenu(tx *gorm.DB, seed menuSeed, parentID uint64, id uint64) (uin
 	}
 	_ = tx.Table("system_menu").Select("id").Where(wherePathEq, seed.Path).Limit(1).Pluck("id", &id).Error
 	return id, nil
+}
+
+// bindAdminGrant gives the platform admin role the seeded menu and its
+// permissions. Without it the sidebar entry renders but the page's data reads
+// answer 403, including for the administrator.
+func bindAdminGrant(tx *gorm.DB, menuID uint64, seed menuSeed) error {
+	if menuID == 0 || !tx.Migrator().HasTable("system_role") {
+		return nil
+	}
+	var adminRoleID uint64
+	if err := tx.Table("system_role").Select("id").
+		Where("role_key = ? AND tenant_id = ?", "admin", tenant.PlatformGlobalTenantID).
+		Limit(1).Pluck("id", &adminRoleID).Error; err != nil {
+		return err
+	}
+	if adminRoleID == 0 {
+		return nil
+	}
+	if seed.Type != "F" {
+		if err := rbacbind.EnsureRoleMenu(tx, tenant.PlatformGlobalTenantID, adminRoleID, menuID); err != nil {
+			return err
+		}
+	}
+	for _, permissionKey := range []string{seed.PagePerm, seed.Perms} {
+		if err := rbacbind.EnsureRolePermission(tx, tenant.PlatformGlobalTenantID, adminRoleID, permissionKey); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func seedI18n(db *gorm.DB) error {

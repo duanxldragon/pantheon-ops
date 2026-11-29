@@ -78,13 +78,13 @@ func (s *DeployService) ImportPackages(records [][]string, actor string) (*impex
 		return result, nil
 	}
 	return result, s.db.Transaction(func(tx *gorm.DB) error {
-		return importPackageCSVRows(tx, records[1:], index, actor, result)
+		return importPackageCSVRows(tx, s.Scope(), s.TenantOwnerID(), records[1:], index, actor, result)
 	})
 }
 
 // importPackageCSVRows applies the package data rows of an uploaded CSV. A
 // failed row validation stops the remaining rows from being applied.
-func importPackageCSVRows(tx *gorm.DB, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
+func importPackageCSVRows(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
 	for rowNo, record := range records {
 		if impexp.IsCSVRecordEmpty(record) {
 			continue
@@ -93,7 +93,7 @@ func importPackageCSVRows(tx *gorm.DB, records [][]string, index map[string]int,
 		if result.Failed > 0 {
 			continue
 		}
-		if err := upsertPackageCSVRow(tx, row, actor, result); err != nil {
+		if err := upsertPackageCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
 			return err
 		}
 	}
@@ -103,20 +103,20 @@ func importPackageCSVRows(tx *gorm.DB, records [][]string, index map[string]int,
 
 // upsertPackageCSVRow updates the package identified by name and version, or
 // creates it when it does not exist yet.
-func upsertPackageCSVRow(tx *gorm.DB, row packageCSVRow, actor string, result *impexp.ImportResult) error {
+func upsertPackageCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, row packageCSVRow, actor string, result *impexp.ImportResult) error {
 	var item DeployPackage
-	err := tx.Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
+	err := scope(tx).Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
 	if err != nil && err != gorm.ErrRecordNotFound {
 		return err
 	}
 	if err == nil {
-		if err := tx.Model(&item).Updates(row.updates(actor)).Error; err != nil {
+		if err := scope(tx.Model(&item)).Updates(row.updates(actor)).Error; err != nil {
 			return err
 		}
 		result.Updated++
 		return nil
 	}
-	if err := tx.Create(&DeployPackage{Name: row.Name, Version: row.Version, Description: row.Description, InstallCommand: row.InstallCommand, UninstallCommand: row.UninstallCommand, ExecutionMode: row.ExecutionMode, TemplateCode: row.TemplateCode, TemplateConfig: row.TemplateConfig, SourceObjectKey: row.SourceObjectKey, SourceFileName: row.SourceFileName, SourceURL: row.SourceURL, Status: row.Status, CreatedBy: actor, UpdatedBy: actor}).Error; err != nil {
+	if err := tx.Create(&DeployPackage{TenantID: tenantID, Name: row.Name, Version: row.Version, Description: row.Description, InstallCommand: row.InstallCommand, UninstallCommand: row.UninstallCommand, ExecutionMode: row.ExecutionMode, TemplateCode: row.TemplateCode, TemplateConfig: row.TemplateConfig, SourceObjectKey: row.SourceObjectKey, SourceFileName: row.SourceFileName, SourceURL: row.SourceURL, Status: row.Status, CreatedBy: actor, UpdatedBy: actor}).Error; err != nil {
 		return err
 	}
 	result.Created++
@@ -184,13 +184,13 @@ func (s *DeployService) ImportTemplates(records [][]string, actor string) (*impe
 		return result, nil
 	}
 	return result, s.db.Transaction(func(tx *gorm.DB) error {
-		return importTemplateCSVRows(tx, records[1:], index, actor, result)
+		return importTemplateCSVRows(tx, s.Scope(), s.TenantOwnerID(), records[1:], index, actor, result)
 	})
 }
 
 // importTemplateCSVRows applies the template data rows of an uploaded CSV. A
 // failed row validation stops the remaining rows from being applied.
-func importTemplateCSVRows(tx *gorm.DB, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
+func importTemplateCSVRows(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
 	for rowNo, record := range records {
 		if impexp.IsCSVRecordEmpty(record) {
 			continue
@@ -204,7 +204,7 @@ func importTemplateCSVRows(tx *gorm.DB, records [][]string, index map[string]int
 			continue
 		}
 		row.Steps = steps
-		if err := upsertTemplateCSVRow(tx, row, actor, result); err != nil {
+		if err := upsertTemplateCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
 			return err
 		}
 	}
@@ -260,17 +260,17 @@ func readTemplateCSVSteps(record []string, index map[string]int, result *impexp.
 
 // upsertTemplateCSVRow updates the template identified by name and version, or
 // creates it when it does not exist yet, and rewrites its steps.
-func upsertTemplateCSVRow(tx *gorm.DB, row templateCSVRow, actor string, result *impexp.ImportResult) error {
+func upsertTemplateCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, row templateCSVRow, actor string, result *impexp.ImportResult) error {
 	var item DeployTemplate
-	err := tx.Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
+	err := scope(tx).Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
 	switch {
 	case err == nil:
-		if err := tx.Model(&item).Updates(row.updates(actor)).Error; err != nil {
+		if err := scope(tx.Model(&item)).Updates(row.updates(actor)).Error; err != nil {
 			return err
 		}
 		result.Updated++
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		item = DeployTemplate{Name: row.Name, Version: row.Version, Description: row.Description, Category: row.Category, ExecutionMode: row.ExecutionMode, DefaultAction: row.DefaultAction, TemplateCode: row.TemplateCode, Status: row.Status, CreatedBy: actor, UpdatedBy: actor}
+		item = DeployTemplate{TenantID: tenantID, Name: row.Name, Version: row.Version, Description: row.Description, Category: row.Category, ExecutionMode: row.ExecutionMode, DefaultAction: row.DefaultAction, TemplateCode: row.TemplateCode, Status: row.Status, CreatedBy: actor, UpdatedBy: actor}
 		if item.ExecutionMode == "" {
 			item.ExecutionMode = ExecutionModeFixed
 		}

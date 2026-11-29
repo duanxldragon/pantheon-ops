@@ -4,7 +4,7 @@
   "title": "试点交付包、安装回滚与审查收口",
   "goal": "承接 C06 原范围，生成绑定 T16 候选的交付包、checksum、依赖与隔离安装/升级/失败恢复/回滚说明",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -13,8 +13,12 @@
   "statusDoc": ".harness/tasks/2026-11-20-ops-review-delivery-and-closeout/STATUS.md",
   "owner": "试点交付负责人",
   "activation": "core",
-  "dependencies": ["2026-11-20-ops-review-live-runtime-acceptance"],
-  "dependsOn": ["2026-11-20-ops-review-live-runtime-acceptance"],
+  "dependencies": [
+    "2026-11-20-ops-review-live-runtime-acceptance"
+  ],
+  "dependsOn": [
+    "2026-11-20-ops-review-live-runtime-acceptance"
+  ],
   "conditionalDependencies": [],
   "coordinatesWith": [],
   "scope": {
@@ -29,7 +33,10 @@
       "资产关系/Pod→Node→VM、真实 Helm Chart、Nacos/RocketMQ、完整 Agent 协议作为独立后续范围"
     ]
   },
-  "dependencyLayers": ["business/*", "inheritance-sync"],
+  "dependencyLayers": [
+    "business/*",
+    "inheritance-sync"
+  ],
   "baseline": {
     "reportCommit": "444ce8e",
     "planningCommit": "a2d69d4a759b5df2b26aaa9d26bdc5175babe9dc",
@@ -39,7 +46,9 @@
   },
   "sourceReview": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
   "sourceChecklist": "docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md",
-  "findingRefs": ["交付决策与后续工作"],
+  "findingRefs": [
+    "交付决策与后续工作"
+  ],
   "sourceRefs": [
     {
       "path": "docs/reviews/pantheon-ops独立评审与外部报告核实-2026-11-20.md",
@@ -101,13 +110,20 @@
     ]
   },
   "structuralScope": {
-    "affectedSubgraph": ["已验收候选 -> 交付包/安装升级回滚 -> 最终验收/归档"],
+    "affectedSubgraph": [
+      "已验收候选 -> 交付包/安装升级回滚 -> 最终验收/归档"
+    ],
     "boundaryCrossings": [
       "business/* -> pkg公共契约",
       "共享缺口 -> Base正式release -> Ops重建"
     ],
-    "riskNodes": ["交付决策与后续工作"],
-    "graphFocus": ["sensitive-input-flow", "call-depth"]
+    "riskNodes": [
+      "交付决策与后续工作"
+    ],
+    "graphFocus": [
+      "sensitive-input-flow",
+      "call-depth"
+    ]
   },
   "implementationNotes": [
     "Minimal Complexity Rung: reuse",
@@ -133,7 +149,9 @@
       "node scripts/harness/check-review.mjs --root .",
       "npm run check:business-overlay"
     ],
-    "runtimeEvidence": ["隔离安装/升级/失败恢复/回滚与最终维护者验收"],
+    "runtimeEvidence": [
+      "隔离安装/升级/失败恢复/回滚与最终维护者验收"
+    ],
     "commandWorkingDirectories": {
       "npm run check:task-packet": ".",
       "npm run check:business-overlay": ".",
@@ -157,10 +175,12 @@
     "taskManifest": ".harness/tasks/2026-11-20-ops-review-delivery-and-closeout/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-review-delivery-and-closeout.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/review.md",
     "summaryFile": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/summary.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
   },
   "plannedReviewFile": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/review.md",
   "evidenceRequired": [

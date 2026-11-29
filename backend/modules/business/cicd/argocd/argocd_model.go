@@ -79,10 +79,16 @@ type ArgoCDApplication struct {
 	SyncStatus        string         `gorm:"size:32" json:"syncStatus,omitempty"`
 	LastError         string         `gorm:"type:text" json:"lastError,omitempty"`
 	LastSyncedAt      *time.Time     `json:"lastSyncedAt,omitempty"`
-	CreatedAt         time.Time      `json:"createdAt"`
-	UpdatedAt         time.Time      `json:"updatedAt"`
-	CreatedBy         string         `gorm:"size:64" json:"createdBy"`
-	DeletedAt         gorm.DeletedAt `gorm:"index" json:"-"`
+	// RemoteUID and RemoteGeneration record the identity and generation of the
+	// upstream Argo CD object this row was last written from. A delivery or probe
+	// that describes an older generation, or a different object identity, is
+	// recognised as stale instead of overwriting a newer observation.
+	RemoteUID        string         `gorm:"column:remote_uid;size:64" json:"-"`
+	RemoteGeneration int64          `gorm:"column:remote_generation;not null;default:0" json:"-"`
+	CreatedAt        time.Time      `json:"createdAt"`
+	UpdatedAt        time.Time      `json:"updatedAt"`
+	CreatedBy        string         `gorm:"size:64" json:"createdBy"`
+	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // TableName returns the biz_argocd_application table name.

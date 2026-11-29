@@ -27,6 +27,7 @@ func (Group) TableName() string {
 // Avoids circular import with the host package.
 type Host struct {
 	ID          uint64         `gorm:"primaryKey"`
+	TenantID    uint64         `gorm:"column:tenant_id;not null;default:0"`
 	Hostname    string         `gorm:"column:hostname"`
 	IP          string         `gorm:"column:ip"`
 	LabelValues datatypes.JSON `gorm:"column:label_values"`

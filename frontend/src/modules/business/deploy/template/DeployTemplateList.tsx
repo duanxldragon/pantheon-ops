@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
+import { IconArrowDown, IconArrowUp, IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -704,7 +704,7 @@ export default function DeployTemplateList() {
           </Form.Item>
           <Form.Item label={t('business.deploy.template.steps')}>
             <Form.List field="steps">
-              {(fields, { add, remove }) => (
+              {(fields, { add, remove, move }) => (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                   {fields.map((field, index) => {
                     const watchedStep = watchedSteps?.[index];
@@ -739,19 +739,35 @@ export default function DeployTemplateList() {
                             <Typography.Text style={{ fontWeight: 600 }}>
                               {t('business.deploy.template.stepTitle', { index: index + 1 })}
                             </Typography.Text>
-                            <Popconfirm
-                              title={t('common.deleteConfirm')}
-                              onOk={() => remove(index)}
-                              disabled={fields.length === 1}
-                            >
+                            <Space size={4}>
                               <Button
                                 type="text"
-                                status="danger"
-                                icon={<IconDelete />}
-                                disabled={fields.length === 1}
-                                aria-label={t('common.delete')}
+                                icon={<IconArrowUp />}
+                                disabled={index === 0}
+                                aria-label={t('business.deploy.template.moveStepUp')}
+                                onClick={() => move(index, index - 1)}
                               />
-                            </Popconfirm>
+                              <Button
+                                type="text"
+                                icon={<IconArrowDown />}
+                                disabled={index === fields.length - 1}
+                                aria-label={t('business.deploy.template.moveStepDown')}
+                                onClick={() => move(index, index + 1)}
+                              />
+                              <Popconfirm
+                                title={t('common.deleteConfirm')}
+                                onOk={() => remove(index)}
+                                disabled={fields.length === 1}
+                              >
+                                <Button
+                                  type="text"
+                                  status="danger"
+                                  icon={<IconDelete />}
+                                  disabled={fields.length === 1}
+                                  aria-label={t('common.delete')}
+                                />
+                              </Popconfirm>
+                            </Space>
                           </Space>
                           <Form.Item field={`steps[${index}].stepName`} label={t('business.deploy.template.stepName')}>
                             <Input />

@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -14,12 +15,17 @@ const msgParamInvalid = "common.param_invalid"
 //
 //nolint:revive // the exported handler name keeps the backup domain prefix for API clarity.
 type BackupHandler struct {
-	service *BackupService
+	svc *BackupService
 }
 
 // NewBackupHandler creates a new handler.
 func NewBackupHandler(service *BackupService) *BackupHandler {
-	return &BackupHandler{service: service}
+	return &BackupHandler{svc: service}
+}
+
+// service binds the request tenant to the backup service.
+func (h *BackupHandler) service(c *gin.Context) *BackupService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers all backup routes.
@@ -66,7 +72,7 @@ func (h *BackupHandler) GetVeleroStatus(c *gin.Context) {
 		return
 	}
 	dataScope := common.GetDataScope(c)
-	resp, err := h.service.GetVeleroStatus(c.Request.Context(), clusterID, dataScope)
+	resp, err := h.service(c).GetVeleroStatus(c.Request.Context(), clusterID, dataScope)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.velero_status_failed")
 		return
@@ -86,7 +92,7 @@ func (h *BackupHandler) CreateStorageLocation(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	common.SetAuditMetadata(c, "创建 Velero 存储位置", common.BusinessInsert)
 
-	resp, err := h.service.CreateStorageLocation(req, createdBy)
+	resp, err := h.service(c).CreateStorageLocation(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_create_failed")
 		return
@@ -96,7 +102,7 @@ func (h *BackupHandler) CreateStorageLocation(c *gin.Context) {
 
 // ListStorageLocations returns the registered Velero backup storage locations.
 func (h *BackupHandler) ListStorageLocations(c *gin.Context) {
-	resp, err := h.service.ListStorageLocations()
+	resp, err := h.service(c).ListStorageLocations()
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_list_failed")
 		return
@@ -111,7 +117,7 @@ func (h *BackupHandler) GetStorageLocation(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetStorageLocation(id)
+	resp, err := h.service(c).GetStorageLocation(id)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_get_failed")
 		return
@@ -133,7 +139,7 @@ func (h *BackupHandler) UpdateStorageLocation(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新 Velero 存储位置", common.BusinessUpdate)
 
-	if err := h.service.UpdateStorageLocation(id, req); err != nil {
+	if err := h.service(c).UpdateStorageLocation(id, req); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_update_failed")
 		return
 	}
@@ -149,7 +155,7 @@ func (h *BackupHandler) DeleteStorageLocation(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 Velero 存储位置", common.BusinessDelete)
 
-	if err := h.service.DeleteStorageLocation(id); err != nil {
+	if err := h.service(c).DeleteStorageLocation(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_delete_failed")
 		return
 	}
@@ -169,7 +175,7 @@ func (h *BackupHandler) CreateBackup(c *gin.Context) {
 	dataScope := common.GetDataScope(c)
 	common.SetAuditMetadata(c, "创建 Velero 备份", common.BusinessInsert)
 
-	resp, err := h.service.CreateBackup(c.Request.Context(), req, dataScope, createdBy)
+	resp, err := h.service(c).CreateBackup(c.Request.Context(), req, dataScope, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.create_failed")
 		return
@@ -185,7 +191,7 @@ func (h *BackupHandler) ListBackups(c *gin.Context) {
 		return
 	}
 	dataScope := common.GetDataScope(c)
-	resp, err := h.service.ListBackups(query, dataScope)
+	resp, err := h.service(c).ListBackups(query, dataScope)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.list_failed")
 		return
@@ -200,7 +206,7 @@ func (h *BackupHandler) GetBackup(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetBackup(id, common.GetDataScope(c))
+	resp, err := h.service(c).GetBackup(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.get_failed")
 		return
@@ -217,7 +223,7 @@ func (h *BackupHandler) DeleteBackup(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 Velero 备份", common.BusinessDelete)
 
-	if err := h.service.DeleteBackup(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteBackup(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.delete_failed")
 		return
 	}
@@ -237,7 +243,7 @@ func (h *BackupHandler) CreateSchedule(c *gin.Context) {
 	dataScope := common.GetDataScope(c)
 	common.SetAuditMetadata(c, "创建定时备份", common.BusinessInsert)
 
-	resp, err := h.service.CreateSchedule(c.Request.Context(), req, dataScope, createdBy)
+	resp, err := h.service(c).CreateSchedule(c.Request.Context(), req, dataScope, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_create_failed")
 		return
@@ -253,7 +259,7 @@ func (h *BackupHandler) ListSchedules(c *gin.Context) {
 		return
 	}
 	dataScope := common.GetDataScope(c)
-	resp, err := h.service.ListSchedules(query, dataScope)
+	resp, err := h.service(c).ListSchedules(query, dataScope)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_list_failed")
 		return
@@ -268,7 +274,7 @@ func (h *BackupHandler) GetSchedule(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetSchedule(id, common.GetDataScope(c))
+	resp, err := h.service(c).GetSchedule(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_get_failed")
 		return
@@ -290,7 +296,7 @@ func (h *BackupHandler) UpdateSchedule(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新定时备份", common.BusinessUpdate)
 
-	if err := h.service.UpdateSchedule(id, req); err != nil {
+	if err := h.service(c).UpdateSchedule(id, req); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_update_failed")
 		return
 	}
@@ -306,7 +312,7 @@ func (h *BackupHandler) DeleteSchedule(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除定时备份", common.BusinessDelete)
 
-	if err := h.service.DeleteSchedule(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteSchedule(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_delete_failed")
 		return
 	}
@@ -322,7 +328,7 @@ func (h *BackupHandler) PauseSchedule(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "暂停定时备份", common.BusinessUpdate)
 
-	if err := h.service.PauseSchedule(id); err != nil {
+	if err := h.service(c).PauseSchedule(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_pause_failed")
 		return
 	}
@@ -338,7 +344,7 @@ func (h *BackupHandler) ResumeSchedule(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "恢复定时备份", common.BusinessUpdate)
 
-	if err := h.service.ResumeSchedule(id); err != nil {
+	if err := h.service(c).ResumeSchedule(id); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.schedule_resume_failed")
 		return
 	}
@@ -358,7 +364,7 @@ func (h *BackupHandler) CreateRestore(c *gin.Context) {
 	dataScope := common.GetDataScope(c)
 	common.SetAuditMetadata(c, "创建 Velero 恢复", common.BusinessInsert)
 
-	resp, err := h.service.CreateRestore(c.Request.Context(), req, dataScope, createdBy)
+	resp, err := h.service(c).CreateRestore(c.Request.Context(), req, dataScope, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.restore_create_failed")
 		return
@@ -374,7 +380,7 @@ func (h *BackupHandler) ListRestores(c *gin.Context) {
 		return
 	}
 	dataScope := common.GetDataScope(c)
-	resp, err := h.service.ListRestores(query, dataScope)
+	resp, err := h.service(c).ListRestores(query, dataScope)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.restore_list_failed")
 		return
@@ -389,7 +395,7 @@ func (h *BackupHandler) GetRestore(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetRestore(id, common.GetDataScope(c))
+	resp, err := h.service(c).GetRestore(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.restore_get_failed")
 		return
@@ -406,7 +412,7 @@ func (h *BackupHandler) DeleteRestore(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除恢复记录", common.BusinessDelete)
 
-	if err := h.service.DeleteRestore(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteRestore(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.restore_delete_failed")
 		return
 	}

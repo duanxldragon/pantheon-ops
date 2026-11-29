@@ -135,7 +135,7 @@ func (m *Manager) transitionState(ctx context.Context, req InstanceStateTransiti
 	if strings.TrimSpace(req.HealthState) != "" {
 		updates["health_observed_at"] = now
 	}
-	query := m.db.WithContext(ctx).Model(&ServiceInstance{}).Where("id = ?", row.ID)
+	query := m.root().WithContext(ctx).Model(&ServiceInstance{}).Where("id = ?", row.ID)
 	if action == TransitionActionRetire {
 		query = query.Where("lifecycle_version = ?", row.LifecycleVersion)
 	} else if req.ExpectedLifecycleVersion > 0 {

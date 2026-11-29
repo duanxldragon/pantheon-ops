@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-table-prefix",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28T22:30:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "claude-code",
+    "implementer": "primary agent (A-tier rename migration; B-tier 000046 rename + replay-path handling; model/shape/test/doc sync)",
+    "reviewer": "implementer self-review; independent review unavailable (Codex quota exhausted), recorded as explicit review gap"
+  },
+  "candidate": {
+    "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+    "worktree": "dirty (uncommitted A/B-tier implementation + evidence)",
+    "sourceSha256": {
+      "backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.up.sql": "ed7f0f206c389f9b",
+      "backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.down.sql": "f761f9cc9259c674",
+      "backend/pkg/database/migrations/000045_ops_business_table_prefix_a.up.sql": "ed7f0f206c389f9b",
+      "backend/pkg/database/migrations/000045_ops_business_table_prefix_a.down.sql": "f761f9cc9259c674",
+      "business-overlay.json": "282b4b1a600bf02f",
+      "backend/modules/business/deploy/biz_prefix_migration_test.go": "4b28366907871be2",
+      "backend/modules/business/filedist/storage_model.go": "683675294664b5a4",
+      "backend/modules/business/filedist/distribution_model.go": "7f3a55fe91ced751",
+      "backend/modules/business/observability/alert_rule_model.go": "c5c8328e2809cd12",
+      "backend/modules/business/observability/notification_model.go": "7c86c21d88ed6060",
+      "backend/modules/business/observability/migrations/000046_ops_business_table_prefix_b.up.sql": "21c509a39ee6b982",
+      "backend/modules/business/observability/migrations/000046_ops_business_table_prefix_b.down.sql": "9ce366c657537ee2",
+      "backend/pkg/database/migrations/000046_ops_business_table_prefix_b.up.sql": "21c509a39ee6b982",
+      "backend/pkg/database/migrations/000046_ops_business_table_prefix_b.down.sql": "9ce366c657537ee2",
+      "backend/modules/business/observability/schema_readiness.go": "9dfa38481a569272",
+      "backend/modules/business/observability/migration_recovery.go": "48774818c2d00cff",
+      "backend/modules/business/observability/query_expression.go": "3912d0106e92a3d6",
+      "backend/modules/business/observability/query_workspace_model.go": "c892e808b3d70c73",
+      "backend/modules/business/observability/query_workspace_maintenance.go": "b98f1aefb94b7480",
+      "backend/modules/business/observability/migration_recovery_test.go": "b2138a29e09b55a9"
+    }
+  },
+  "environment": {
+    "go": "go1.26.11 windows/amd64",
+    "database": "MySQL 127.0.0.1:3306; isolated test databases created and dropped by pkg/testmysql for the Go tests; ops_tblprefix_upgrade_20261128 (seeded legacy schema, rebooted onto the new binary) and ops_tblprefix_fresh_20261128 (empty, new binary runs the full migrate chain then AutoMigrate); B-tier: ops_bprefix_upgrade_20261128 (old binary creates version 45 with obs_* tables, new binary applies 000046) and ops_bprefix_fresh_20261128 (new binary full chain)",
+    "redis": "127.0.0.1:26322 (T13B isolated Redis; T19's 26321 untouched); 26324 for the B-tier isolated run (T13B 26322 and T19 26321 untouched)",
+    "serverPorts": "8083 (upgraded DB), 8084 (fresh DB); 8085/8086 for the B-tier run"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "full module build after migration, model tags and test changes"
+    },
+    {
+      "command": "go vet ./modules/business/deploy/...",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root:***@tcp(127.0.0.1:3306)/pantheon_test?charset=utf8mb4&parseTime=True&loc=Local' PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/deploy/ -run 'TestBizPrefixMigration' -count=1 -v",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "TestBizPrefixMigrationRenamesLegacyTables 2.07s + TestBizPrefixMigrationSkipsFreshInstall 0.19s, real MySQL via testmysql isolated databases. Covers rename+index rename, rerun idempotency, row/tenant preservation, down restore, and fresh-install skip."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "note": "OK business overlay contract (53 declared paths, rebuilt tree) after adding the two 000045 migration sources"
+    },
+    {
+      "command": "node scripts/check-encoding.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "note": "report-only: 0 finding(s) across 4863 scanned files"
+    },
+    {
+      "command": "node scripts/harness/check-task-packet.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "note": "task packet PASS; the only warning was the review file not yet written at that moment (now exists)"
+    },
+    {
+      "command": "PANTHEON_DSN=<ops_tblprefix_upgrade_20261128> PANTHEON_REDIS_ADDR=127.0.0.1:26322 PANTHEON_PORT=8083 ./.local/prefix-new-server.exe; curl http://127.0.0.1:8083/api/v1/health",
+      "cwd": ".",
+      "status": "passed",
+      "note": "Boot on the upgraded DB: HTTP 200 in 5s, dependencies database/migrations/redis all ok, no panic; observability QueryWorkspaceReady passed during opsinit. schema_migrations = 45 dirty 0. Earlier boots panicked on NULL JSON fixture columns inserted by the seeding script; those fixture values were normalized to '{}'/'[]' and the panic is gone. No production data involved."
+    },
+    {
+      "command": "PANTHEON_DSN=<ops_tblprefix_fresh_20261128> PANTHEON_REDIS_ADDR=127.0.0.1:26322 PANTHEON_PORT=8084 ./.local/prefix-new-server.exe; curl http://127.0.0.1:8084/api/v1/health",
+      "cwd": ".",
+      "status": "passed",
+      "note": "Boot on the empty fresh DB: HTTP 200 in 7s, full migration chain applied (schema_migrations 45 dirty 0), module AutoMigrate created biz_* tables, no panic, 0 occurrences of 'panic' in the log"
+    },
+    {
+      "command": "diff <information_schema.STATISTICS dump of 13 tables: upgrade DB> <same dump: fresh DB>",
+      "cwd": ".",
+      "status": "passed",
+      "note": "77 index-column rows each, byte-identical: table names, index names, uniqueness, column order all equal between upgraded and fresh databases (.local/prefix-upgraded-indexes.txt vs .local/prefix-fresh-indexes.txt)"
+    },
+    {
+      "command": "diff <information_schema.COLUMNS dump of 13 tables: upgrade DB> <same dump: fresh DB>",
+      "cwd": ".",
+      "status": "passed",
+      "note": "column names/types/nullability/defaults identical (.local/prefix-upgraded-cols.txt vs .local/prefix-fresh-cols.txt)"
+    },
+    {
+      "command": "SELECT COUNT(*), COUNT(DISTINCT tenant_id) per renamed table on ops_tblprefix_upgrade_20261128",
+      "cwd": ".",
+      "status": "passed",
+      "note": "biz_filedist_storage 2 rows / 2 tenants (tenant 0 'local-default', tenant 7 'tenant-seven' preserved), the other 7 renamed tables 1 row each / 1 tenant each"
+    },
+    {
+      "command": "mysql ops_tblprefix_upgrade_20261128 < backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.up.sql",
+      "cwd": ".",
+      "status": "passed",
+      "note": "re-applying up on the already-renamed real DB is a no-op: all guards emit SELECT 1 and the index dump is unchanged (idempotent on real schema, beyond the unit test)"
+    },
+    {
+      "command": "mysql ops_tblprefix_upgrade_20261128 < ...000045...down.sql; verify old names + row counts; apply up again; diff index dump",
+      "cwd": ".",
+      "status": "passed",
+      "note": "down restored the 8 legacy names (filedist_* and obs_*), biz_filedist_storage still 2 rows / 2 tenants; applying up again produced an index dump identical to the pre-down dump (.local/prefix-cycle-indexes.txt). No rows deleted by down."
+    },
+    {
+      "command": "go build ./... && go vet ./modules/business/observability/",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "full build and vet after the B-tier rename, replay helper and shape updates"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root:***@tcp(127.0.0.1:3306)/pantheon_ops?charset=utf8mb4&parseTime=True&loc=Local' PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/observability/ -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "59.1s, package ok: O4 legacy/fresh/recovery tests updated to replay 37+46, partial-shape refusal still fails closed"
+    },
+    {
+      "command": "go test ./modules/business/deploy/ -run TestBizPrefixMigration -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "note": "A-tier regression still green after the B-tier migration was added (2.2s)"
+    },
+    {
+      "command": "build .local/bprefix-server.exe; run .local/bprefix-verify.py with the old prefix-new-server.exe (version 45) and the new binary",
+      "cwd": ".",
+      "status": "passed",
+      "note": "real MySQL: s01 version 45 with all five obs_* tables; s02 seeded 2 datasource/2 history/2 saved view/1 budget/1 capability rows under live owners; s03 upgrade to version 46 with zero obs_ leftovers and zero missing biz_ tables; s04 all row counts preserved; s05 fresh install at version 46; s06 47 column rows and 29 index rows byte-identical between upgraded and fresh DBs; s07 rerun of 000046 up is a no-op; s08 down restores obs_ names without row loss and redo matches the fresh index shape. Evidence summary: bprefix-verify-20261128/summary.json"
+    },
+    {
+      "command": "mysql < 000046 down then up on the upgraded DB; re-diff information_schema",
+      "cwd": ".",
+      "status": "passed",
+      "note": "down preserves 2/2/2/1/1 rows and redo restores the identical 29-row index dump; no row deleted"
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-prefix/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-table-prefix/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-prefix/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-table-prefix/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "knownGaps": [
+    "重复评审：无独立评审人（Codex 额度耗尽），按 L2 登记 review gap；本包为先自审 + 门禁证据。",
+    "biz_velero_drill 归属仍未决（模型存在、无创建者与调用方），按 Out of Scope 不在本包处理。",
+    "升级与新装验证使用隔离测试库 ops_bprefix_upgrade_20261128 / ops_bprefix_fresh_20261128，未触碰生产库；生产切换无授权窗口，未执行。",
+    "旧二进制在 version 45 上创建 obs_* 表的路径已实测；如生产库曾手工改过这 5 张表的索引名，000046 的索引守卫会跳过改名，需按迁移链重新核对。"
+  ]
+}

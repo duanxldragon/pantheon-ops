@@ -13,6 +13,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -85,7 +86,22 @@ type ListResponse struct {
 //
 //nolint:revive // retained as the public service name for this package.
 type HelmService struct {
-	db *gorm.DB
+	db        *gorm.DB
+	tenantCtx *tenant.Context
+}
+
+// WithTenantContext binds the request tenant to a shallow service clone.
+func (s *HelmService) WithTenantContext(ctx *tenant.Context) *HelmService {
+	clone := *s
+	clone.tenantCtx = ctx
+	return &clone
+}
+
+func (s *HelmService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 // NewHelmService creates a Helm release service.
@@ -109,7 +125,7 @@ func (s *HelmService) List(query ListQuery, dataScope *common.DataScopeReq) (*Li
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	db := s.db.Model(&HelmRelease{}).Scopes(database.WithDataScope(dataScope))
+	db := s.tenantScoped(s.db.Model(&HelmRelease{})).Scopes(database.WithDataScope(dataScope))
 	if query.ClusterID > 0 {
 		db = db.Where("cluster_id = ?", query.ClusterID)
 	}
@@ -148,6 +164,7 @@ func (s *HelmService) Create(req CreateHelmReleaseRequest, createdBy string) (*H
 		return nil, errors.New("common.param_invalid")
 	}
 	record := HelmRelease{
+		TenantID:        tenant.OwnerTenantID(s.tenantCtx),
 		Name:            strings.TrimSpace(req.Name),
 		ClusterID:       req.ClusterID,
 		Namespace:       strings.TrimSpace(req.Namespace),
@@ -169,7 +186,7 @@ func (s *HelmService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	return s.db.Scopes(database.WithDataScope(dataScope)).Delete(&HelmRelease{}, id).Error
+	return s.tenantScoped(s.db).Scopes(database.WithDataScope(dataScope)).Delete(&HelmRelease{}, id).Error
 }
 
 // HelmHandler exposes Helm release endpoints.
@@ -182,6 +199,11 @@ type HelmHandler struct {
 // NewHelmHandler creates the Helm HTTP handler.
 func NewHelmHandler(svc *HelmService) *HelmHandler {
 	return &HelmHandler{svc: svc}
+}
+
+// serviceFor binds the request tenant to the Helm service.
+func (h *HelmHandler) serviceFor(c *gin.Context) *HelmService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
 // RegisterRoutes registers Helm release endpoints.
@@ -198,7 +220,7 @@ func (h *HelmHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(query, common.GetDataScope(c))
+	resp, err := h.serviceFor(c).List(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.helm.list_failed")
 		return
@@ -216,7 +238,7 @@ func (h *HelmHandler) Create(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	record, err := h.svc.Create(req, createdBy)
+	record, err := h.serviceFor(c).Create(req, createdBy)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.helm.create_failed")
 		return
@@ -233,7 +255,7 @@ func (h *HelmHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if err := h.svc.Delete(id, common.GetDataScope(c)); err != nil {
+	if err := h.serviceFor(c).Delete(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.helm.delete_failed")
 		return
 	}

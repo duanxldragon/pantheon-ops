@@ -6,6 +6,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/label"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -43,7 +44,12 @@ func InitCmdbModule(r *gin.RouterGroup, db *gorm.DB, readers ...bizcap.BizScopeR
 			SeedMenusFunc: seedHostMenus,
 			SeedI18nFunc:  seedHostI18n,
 			Register: func(r *gin.RouterGroup) {
-				cmdb := contracts.DataScopedGroup(r, cmdbRoutePath, db)
+				cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
+					DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+				})
+				if err != nil {
+					panic(err)
+				}
 				hostHandler.RegisterRoutes(cmdb)
 			},
 		},
@@ -54,7 +60,12 @@ func InitCmdbModule(r *gin.RouterGroup, db *gorm.DB, readers ...bizcap.BizScopeR
 			SeedMenusFunc: seedGroupMenus,
 			SeedI18nFunc:  seedGroupI18n,
 			Register: func(r *gin.RouterGroup) {
-				cmdb := contracts.DataScopedGroup(r, cmdbRoutePath, db)
+				cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
+					DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+				})
+				if err != nil {
+					panic(err)
+				}
 				groupHandler.RegisterRoutes(cmdb)
 			},
 		},
@@ -65,7 +76,12 @@ func InitCmdbModule(r *gin.RouterGroup, db *gorm.DB, readers ...bizcap.BizScopeR
 			SeedMenusFunc: seedLabelMenus,
 			SeedI18nFunc:  seedLabelI18n,
 			Register: func(r *gin.RouterGroup) {
-				cmdb := contracts.ProtectedGroup(r, cmdbRoutePath)
+				cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
+					DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+				})
+				if err != nil {
+					panic(err)
+				}
 				labelHandler.RegisterRoutes(cmdb)
 			},
 		},

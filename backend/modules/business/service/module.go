@@ -2,6 +2,7 @@ package service
 
 import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -15,7 +16,7 @@ const (
 
 // InitServiceModule registers the service business module and returns its reader capability.
 func InitServiceModule(r *gin.RouterGroup, db *gorm.DB, deps Dependencies) Reader {
-	if err := registerServiceReadPermissionRoutes(); err != nil {
+	if err := registerServicePermissionRoutes(); err != nil {
 		panic(err)
 	}
 	manager := NewManager(db, deps)
@@ -27,7 +28,15 @@ func InitServiceModule(r *gin.RouterGroup, db *gorm.DB, deps Dependencies) Reade
 		SeedMenusFunc: seedMenus,
 		SeedI18nFunc:  seedI18n,
 		Register: func(r *gin.RouterGroup) {
-			group := contracts.DataScopedGroup(r, "/business/service", db)
+			// Fail-closed group: every route below must have a registered
+			// permission route, otherwise a non-admin is denied. The bindings
+			// live in permission_routes.go next to the list they extend.
+			group, err := contracts.TenantScopedBusinessGroup(r, "/business/service", contracts.BusinessTenantGroupOptions{
+				DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+			})
+			if err != nil {
+				panic(err)
+			}
 			handler.RegisterRoutes(group)
 		},
 	})

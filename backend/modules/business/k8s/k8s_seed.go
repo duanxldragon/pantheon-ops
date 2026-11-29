@@ -302,6 +302,33 @@ var seeds = []menuSeed{
 		Module:    k8sModuleKey,
 		Sort:      9,
 	},
+	{
+		Key:       "k8s-backup-view",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermViewKey,
+		Perms:     "business:k8s:backup:view",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      1,
+	},
+	{
+		Key:       "k8s-backup-create",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermCreateKey,
+		Perms:     "business:k8s:backup:create",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      2,
+	},
+	{
+		Key:       "k8s-backup-delete",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermDeleteKey,
+		Perms:     "business:k8s:backup:delete",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      3,
+	},
 	// Action permissions. These used to be generated in init() with a runtime
 	// titleKey, which made them invisible to the menu-contract sensor and gave
 	// them keys no i18n catalogue carried.
@@ -570,6 +597,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.selectClusterHint", Value: hintSelectClusterEn},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.sync", Value: "同步"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.sync", Value: "Sync"},
+	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncAll", Value: "采集同步"},
+	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.syncAll", Value: "Collect now"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncSuccess", Value: "Ingress 同步成功"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "page", Key: "business.k8s.ingress.syncSuccess", Value: "Ingress synced successfully"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.ingress.syncFailed", Value: "Ingress 同步失败"},

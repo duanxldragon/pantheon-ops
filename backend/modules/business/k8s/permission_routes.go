@@ -60,6 +60,20 @@ func registerK8sPermissionRoutes() error {
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/restores"},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/restores/:id"},
 	}
+	backupCreate := []permissionroutes.Route{
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/locations"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/backups"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/pause"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/resume"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/restores"},
+	}
+	backupDelete := []permissionroutes.Route{
+		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/locations/:id"},
+		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/backups/:id"},
+		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/schedules/:id"},
+		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/restores/:id"},
+	}
 
 	return permissionroutes.Register("business:k8s", []permissionroutes.Binding{
 		{Permission: "business:k8s:cluster:list", Routes: []permissionroutes.Route{
@@ -138,6 +152,7 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:ingress:list", Routes: ingressRead},
 		{Permission: "business:k8s:ingress:view", Routes: ingressRead},
 		{Permission: "business:k8s:ingress:update", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/sync"},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/:id/sync"},
 		}},
 		{Permission: "business:k8s:ingress:delete", Routes: []permissionroutes.Route{
@@ -155,5 +170,8 @@ func registerK8sPermissionRoutes() error {
 			{Method: "DELETE", Path: "/api/v1/business/k8s/storage/pvcs/:id"},
 		}},
 		{Permission: "business:k8s:backup:list", Routes: backupRead},
+		{Permission: "business:k8s:backup:view", Routes: backupRead},
+		{Permission: "business:k8s:backup:create", Routes: backupCreate},
+		{Permission: "business:k8s:backup:delete", Routes: backupDelete},
 	})
 }

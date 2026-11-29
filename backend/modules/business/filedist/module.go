@@ -3,11 +3,13 @@ package filedist
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -52,6 +54,14 @@ func InitFileDistModule(r *gin.RouterGroup, db *gorm.DB, uploadDir string) *File
 
 // Migrate creates the storage, uploaded-file, and distribution-task tables.
 func (m *FileDistModule) Migrate(_ *gorm.DB) error {
+	if m.db == nil {
+		return errors.New("database.not_initialized")
+	}
+	for _, table := range []string{"filedist_storage", "filedist_file", "filedist_task", "filedist_target"} {
+		if m.db.Migrator().HasTable(table) {
+			return fmt.Errorf("file distribution legacy table %s requires migration 000045 before startup", table)
+		}
+	}
 	if err := m.storageService.Migrate(); err != nil {
 		return err
 	}
@@ -64,10 +74,21 @@ func (m *FileDistModule) Migrate(_ *gorm.DB) error {
 	return seedFileDistMenusAndI18n(m.db)
 }
 
-// RegisterRoutes registers all file distribution endpoints.
+// RegisterRoutes registers all file distribution endpoints on fail-closed
+// tenant-scoped groups so the request tenant reaches the services in multi mode.
 func (m *FileDistModule) RegisterRoutes(r *gin.RouterGroup) {
-	m.handler.RegisterRoutes(contracts.DataScopedGroup(r, "/filedist", m.db))
-	m.handler.RegisterRoutes(contracts.DataScopedGroup(r, "/business/filedist", m.db))
+	if err := registerFileDistPermissionRoutes(); err != nil {
+		panic(err)
+	}
+	for _, path := range []string{"/filedist", "/business/filedist"} {
+		group, err := contracts.TenantScopedBusinessGroup(r, path, contracts.BusinessTenantGroupOptions{
+			DB: m.db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+		})
+		if err != nil {
+			panic(err)
+		}
+		m.handler.RegisterRoutes(group)
+	}
 }
 
 // Stop terminates transfer workers. It is safe to call more than once.

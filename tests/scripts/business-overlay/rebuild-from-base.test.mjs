@@ -113,9 +113,10 @@ test('rebuilds a deterministic Base snapshot with generated business registries'
       components: [{ key: 'business/cmdb/CmdbList', importPath: '../../modules/business/cmdb/CmdbList' }],
       businessSmokeScripts: ['test:smoke:business:cmdb'],
     };
+    const deployAssetsScript = 'cd backend && go test -count=1 -v -run TestFixedTemplateAsset ./modules/business/deploy/ -args -require-deploy-assets';
     fixtureRepository(opsRoot, {
       'business-overlay.json': `${JSON.stringify(manifest)}\n`,
-      'package.json': '{"scripts":{}}\n',
+      'package.json': `${JSON.stringify({ scripts: { 'check:deploy-assets': deployAssetsScript } })}\n`,
       'backend/go.sum': 'gorm.io/datatypes v1.2.7 h1:test\ngorm.io/datatypes v1.2.7/go.mod h1:testmod\n',
       'frontend/package.json': '{"scripts":{"test:smoke:business:cmdb":"playwright test tests/smoke/business/cmdb/pages.spec.ts"}}\n',
       'backend/modules/business/cmdb/host/migrations/000032_backfill.up.sql': 'SELECT 32;\n',
@@ -148,6 +149,7 @@ test('rebuilds a deterministic Base snapshot with generated business registries'
     assert.equal(assembledScripts['fetch:base-release'], 'node scripts/business-overlay/foundation-release.mjs');
     assert.equal(assembledScripts['check:boundaries'], 'node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json');
     assert.equal(assembledScripts['check:coverage'], 'node scripts/harness/check-coverage.mjs', 'rebuild must preserve the manual utility without inventing a coverage threshold');
+    assert.equal(assembledScripts['check:deploy-assets'], deployAssetsScript);
     assert.match(fs.readFileSync(path.join(targetRoot, 'backend/modules/business/cmdb/module.go'), 'utf8'), /pantheon-base\/pkg\/contracts/u);
     assert.match(fs.readFileSync(path.join(targetRoot, 'backend/modules/business/business_overlay_registry.go'), 'utf8'), /cmdb\.InitCmdbModule/u);
     const businessOverlay = fs.readFileSync(path.join(targetRoot, 'frontend/src/modules/businessOverlay.ts'), 'utf8');

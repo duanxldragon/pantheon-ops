@@ -4,7 +4,7 @@
   "title": "模板编辑与回滚追溯体验",
   "goal": "基于既有 Form.List 增加键盘可操作步骤排序，结构化参数复用固定模板schema/校验，保留高级 JSON 和旧模板兼容",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P2",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",
@@ -175,7 +175,7 @@
     "taskManifest": ".harness/tasks/2026-11-20-ops-deploy-template-and-task-experience/manifest.json",
     "taskDoc": "docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/review.md",
     "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/summary.md",
     "changeRef": "none",
     "planRefs": [".harness/tasks/2026-11-20-ops-review-remediation/plan.md"]

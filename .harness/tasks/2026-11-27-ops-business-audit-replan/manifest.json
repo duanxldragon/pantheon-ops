@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-audit-replan",
+  "title": "11月27日 Ops 业务审查与执行计划",
+  "goal": "对账审查报告和人工发现、重排活跃任务并延续已验证成果。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "scope": {
+    "in": [
+      "任务对账、归档、重排和本地交付保全"
+    ],
+    "out": [
+      "本轮新增业务功能和生产数据库变更",
+      "Base 通用能力改造"
+    ]
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-audit-replan/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-audit-replan/",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/plan.md",
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "acceptanceCriteria": [
+    "所有 OPS-UX-01–13 和人工发现能定位到活跃任务",
+    "旧目标归档并保留链接、历史与后继",
+    "区分托管、本地提交、未提交和未验证，保持现行质量门禁"
+  ],
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "执行队列 22 个引用全部可解析（登记前 14/22，本次登记 8 个包后 22/22）。",
+      "四项人工发现各自有包、有依赖、有验收：服务目录导航、T13（两包）、业务域与环境、业务表命名（清点已完成 + 迁移已登记）。",
+      "为 T13 两个包补齐 linkage 五要素，避免其产生证据时过不了 check-evidence。",
+      "补齐本包自身 summary/review/commands，消除 docs 断链。",
+      "对账 GitHub：origin/main 875331ba，含 #233/#232/#231 合入记录。"
+    ],
+    "runtimeBasis": "planning-only；未执行实现、未访问生产。",
+    "residuals": [
+      "登记的 8 个包全部为 planned，无实现代码；范围按队列单行描述反推，实现前需按真实代码复核收窄。",
+      "新包范围与优先级未与维护者确认。",
+      "OPS-UX-01–13 的运行时结论仍由各包证据承担，本包不代为结论。",
+      "队列中旧计划标题清理是否全部落地未逐条比对。"
+    ]
+  }
+}

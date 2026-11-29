@@ -22,7 +22,7 @@ export interface ApplicationListResponse {
   pageSize: number;
 }
 
-export function getApplicationList(params?: { keyword?: string; status?: string; page?: number; pageSize?: number }, signal?: AbortSignal) {
+export function getApplicationList(params?: { keyword?: string; status?: string; businessScopeId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
   return apiRequest<ApplicationListResponse>({ url: '/business/service/applications', method: 'get', params, signal });
 }
 
@@ -59,6 +59,9 @@ export interface ServiceInstanceRow {
   serviceId: number;
   serviceCode: string;
   serviceName: string;
+  applicationId: number;
+  applicationCode: string;
+  businessScopeId: number;
   environment: string;
   targetType: string;
   hostId: number;
@@ -85,12 +88,41 @@ export interface ServiceInstanceListResponse {
   pageSize: number;
 }
 
-export function getServiceInstanceList(params?: { serviceId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
+export type ServiceInstanceDetail = Omit<ServiceInstanceRow, 'serviceCode' | 'serviceName' | 'applicationCode'> & {
+  deptId: number;
+  lastTransitionId: string;
+};
+
+export interface CatalogScopeSummary {
+  applications: number;
+  services: number;
+  instances: number;
+}
+
+export function getCatalogScopeSummary(businessScopeId: number, signal?: AbortSignal) {
+  return apiRequest<CatalogScopeSummary>({
+    url: '/business/service/summary',
+    method: 'get',
+    params: { businessScopeId },
+    signal,
+  });
+}
+
+export function getServiceInstanceList(params?: { serviceId?: number; hostId?: number; environment?: string; targetType?: string; status?: string; businessScopeId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
   return apiRequest<ServiceInstanceListResponse>({
     url: '/business/service/instances',
     method: 'get',
     params,
     signal,
+  });
+}
+
+export function getServiceInstance(id: number, signal?: AbortSignal) {
+  return apiRequest<ServiceInstanceDetail>({
+    url: `/business/service/instances/${id}`,
+    method: 'get',
+    signal,
+    skipErrorMessage: true,
   });
 }
 
@@ -106,6 +138,7 @@ export interface ServiceListQuery {
   keyword?: string;
   applicationId?: number;
   status?: string;
+  businessScopeId?: number;
   page?: number;
   pageSize?: number;
 }

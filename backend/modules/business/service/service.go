@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"maps"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	biztx "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/transaction"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -41,6 +43,11 @@ const (
 
 // Manager owns application, service, and service-instance persistence operations.
 type Manager struct {
+	// Scoper carries the request tenant. It is nil for platform-internal
+	// callers, which keeps the unfiltered service they already had; a bound
+	// request pins tenant_id = 0 in compat mode and tenant_id = ctx.TenantID in
+	// multi mode, so compat data stays invisible after a downgrade.
+	tenant.Scoper
 	db                          *gorm.DB
 	bizScope                    bizcap.BizScopeReader
 	cmdbReader                  bizcap.CMDBHostReader
@@ -60,6 +67,21 @@ func NewManager(db *gorm.DB, deps Dependencies) *Manager {
 	}
 }
 
+// WithTenantContext binds the request tenant to a shallow clone. The receiver
+// is shared by every request, so the context must never be set on it directly.
+func (m *Manager) WithTenantContext(ctx *tenant.Context) *Manager {
+	clone := *m
+	clone.TenantCtx = ctx
+	return &clone
+}
+
+// root is the query root every read and write goes through. Leaving one call
+// site on m.db would silently drop the tenant filter for that operation, so the
+// scope lives here rather than being repeated per method.
+func (m *Manager) root() *gorm.DB {
+	return m.Scoped(m.db)
+}
+
 // Migrate creates or upgrades the service domain schema.
 func (m *Manager) Migrate() error {
 	if m.db == nil {
@@ -74,13 +96,16 @@ func (m *Manager) ListApplications(q ApplicationQuery, scope *common.DataScopeRe
 		return nil, errors.New(errNotInitialized)
 	}
 	q.Page, q.PageSize = normalizePage(q.Page, q.PageSize)
-	db := m.db.Model(&Application{}).Scopes(database.WithDataScope(scope))
+	db := m.root().Model(&Application{}).Scopes(database.WithDataScope(scope))
 	if key := strings.TrimSpace(q.Keyword); key != "" {
 		like := "%" + key + "%"
 		db = db.Where("code LIKE ? OR name LIKE ?", like, like)
 	}
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
+	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("business_scope_id = ?", q.BusinessScopeID)
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -104,7 +129,7 @@ func (m *Manager) ListApplications(q ApplicationQuery, scope *common.DataScopeRe
 // ListApplicationOptions returns active application options visible in the supplied data scope.
 func (m *Manager) ListApplicationOptions(scope *common.DataScopeReq) ([]OptionItem, error) {
 	var rows []Application
-	if err := m.db.Model(&Application{}).Scopes(database.WithDataScope(scope)).
+	if err := m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).
 		Where(whereStatusEq, StatusActive).Order("name ASC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -128,12 +153,12 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 	if m.bizScope == nil {
 		return nil, errors.New("business.service.bizscope_reader_not_configured")
 	}
-	biz, err := m.bizScope.GetActive(context.Background(), req.BusinessScopeID, scope)
+	biz, err := m.bizScope.GetActive(tenantcontext.With(context.Background(), m.TenantCtx), req.BusinessScopeID, scope)
 	if err != nil {
 		return nil, errors.New(errScopeInvalid)
 	}
 	var count int64
-	if err := m.db.Model(&Application{}).Where("code = ?", req.Code).Count(&count).Error; err != nil {
+	if err := m.root().Model(&Application{}).Where("code = ?", req.Code).Count(&count).Error; err != nil {
 		return nil, err
 	}
 	if count > 0 {
@@ -144,11 +169,12 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 		status = StatusActive
 	}
 	row := Application{
-		Code: req.Code, Name: req.Name, BusinessScopeID: biz.ID, BusinessScopeName: biz.Name,
+		TenantID: m.TenantOwnerID(),
+		Code:     req.Code, Name: req.Name, BusinessScopeID: biz.ID, BusinessScopeName: biz.Name,
 		DeptID: bizScopeDeptID(biz, scope), Status: status, Owner: strings.TrimSpace(req.Owner),
 		Remark: req.Remark, CreatedBy: actor, UpdatedBy: actor,
 	}
-	if err := m.db.Create(&row).Error; err != nil {
+	if err := m.root().Create(&row).Error; err != nil {
 		return nil, err
 	}
 	resp, err := m.applicationResponse(&row)
@@ -159,6 +185,9 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 func (m *Manager) GetApplication(ctx context.Context, id uint64, scope *common.DataScopeReq) (ApplicationRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findApplication(id, scope)
 	if err != nil {
 		return ApplicationRef{}, err
@@ -185,7 +214,7 @@ func (m *Manager) UpdateApplication(id uint64, req UpdateApplicationRequest, act
 	if req.Remark != nil {
 		updates["remark"] = *req.Remark
 	}
-	if err := m.db.Model(row).Updates(updates).Error; err != nil {
+	if err := m.root().Model(row).Updates(updates).Error; err != nil {
 		return nil, err
 	}
 	updated, err := m.findApplication(id, scope)
@@ -203,13 +232,13 @@ func (m *Manager) DeleteApplication(id uint64, scope *common.DataScopeReq) error
 		return err
 	}
 	var count int64
-	if err := m.db.Model(&Service{}).Where(whereApplicationIDEq, row.ID).Count(&count).Error; err != nil {
+	if err := m.root().Model(&Service{}).Where(whereApplicationIDEq, row.ID).Count(&count).Error; err != nil {
 		return err
 	}
 	if count > 0 {
 		return errors.New(errApplicationInUse)
 	}
-	if result := m.db.Delete(row); result.Error != nil {
+	if result := m.root().Delete(row); result.Error != nil {
 		return result.Error
 	} else if result.RowsAffected == 0 {
 		return errors.New(errApplicationNotFound)
@@ -233,6 +262,9 @@ func (m *Manager) ListServices(q ServiceQuery, scope *common.DataScopeReq) (*Ser
 	}
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
+	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -281,7 +313,7 @@ func (m *Manager) CreateService(req CreateServiceRequest, actor string, scope *c
 		return nil, err
 	}
 	var count int64
-	if err := m.db.Model(&Service{}).Where("application_id = ? AND code = ?", app.ID, req.Code).Count(&count).Error; err != nil {
+	if err := m.root().Model(&Service{}).Where("application_id = ? AND code = ?", app.ID, req.Code).Count(&count).Error; err != nil {
 		return nil, err
 	}
 	if count > 0 {
@@ -291,8 +323,8 @@ func (m *Manager) CreateService(req CreateServiceRequest, actor string, scope *c
 	if status == "" {
 		status = StatusActive
 	}
-	row := Service{ApplicationID: app.ID, Code: req.Code, Name: req.Name, RuntimeType: req.RuntimeType, Description: req.Description, Status: status, CreatedBy: actor, UpdatedBy: actor}
-	if err := m.db.Create(&row).Error; err != nil {
+	row := Service{TenantID: m.TenantOwnerID(), ApplicationID: app.ID, Code: req.Code, Name: req.Name, RuntimeType: req.RuntimeType, Description: req.Description, Status: status, CreatedBy: actor, UpdatedBy: actor}
+	if err := m.root().Create(&row).Error; err != nil {
 		return nil, err
 	}
 	resp, err := m.serviceResponse(&row, scope)
@@ -303,6 +335,9 @@ func (m *Manager) CreateService(req CreateServiceRequest, actor string, scope *c
 func (m *Manager) GetService(ctx context.Context, id uint64, scope *common.DataScopeReq) (ServiceRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findService(id, scope)
 	if err != nil {
 		return ServiceRef{}, err
@@ -321,6 +356,9 @@ func (m *Manager) GetServiceDetail(ctx context.Context, id uint64, scope *common
 	}
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findService(id, scope)
 	if err != nil {
 		return nil, err
@@ -373,7 +411,7 @@ func (m *Manager) updateService(id uint64, req UpdateServiceRequest, actor strin
 		}
 		if runtimeType != RuntimeTypeHybrid {
 			var incompatible int64
-			if err := m.db.Model(&ServiceInstance{}).Where("service_id = ? AND target_type != ?", row.ID, runtimeType).Count(&incompatible).Error; err != nil {
+			if err := m.root().Model(&ServiceInstance{}).Where("service_id = ? AND target_type != ?", row.ID, runtimeType).Count(&incompatible).Error; err != nil {
 				return nil, err
 			}
 			if incompatible > 0 {
@@ -388,7 +426,7 @@ func (m *Manager) updateService(id uint64, req UpdateServiceRequest, actor strin
 	if req.Status != nil {
 		updates["status"] = strings.TrimSpace(*req.Status)
 	}
-	if err := m.db.Model(row).Updates(updates).Error; err != nil {
+	if err := m.root().Model(row).Updates(updates).Error; err != nil {
 		return nil, err
 	}
 	updated, err := m.findService(id, scope)
@@ -414,11 +452,21 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 	if q.ServiceID > 0 {
 		db = db.Where(whereServiceIDEq, q.ServiceID)
 	}
+	if q.HostID > 0 {
+		db = db.Where("host_id = ?", q.HostID)
+	}
+	if env := strings.TrimSpace(q.Environment); env != "" {
+		db = db.Where("environment = ?", env)
+	}
 	if q.TargetType != "" {
 		db = db.Where("target_type = ?", q.TargetType)
 	}
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
+	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("service_id IN (?)", m.serviceQuery(scope).
+			Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id")).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -437,6 +485,36 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 		items = append(items, item)
 	}
 	return &InstanceListResponse{Items: items, Total: total, Page: q.Page, PageSize: q.PageSize}, nil
+}
+
+// ScopeSummary counts the catalog rows under one business scope. The caller's
+// data scope is applied to every count, so the totals never include rows the
+// caller cannot read.
+func (m *Manager) ScopeSummary(ctx context.Context, scopeID uint64, scope *common.DataScopeReq) (ScopeSummaryResponse, error) {
+	if m.db == nil {
+		return ScopeSummaryResponse{}, errors.New(errNotInitialized)
+	}
+	if scopeID == 0 {
+		return ScopeSummaryResponse{}, errors.New("business.service.businessScopeRequired")
+	}
+	db := m.root().WithContext(ctx)
+	var summary ScopeSummaryResponse
+	if err := db.Model(&Application{}).Scopes(database.WithDataScope(scope)).
+		Where("business_scope_id = ?", scopeID).Count(&summary.Applications).Error; err != nil {
+		return summary, err
+	}
+	scopeApplications := m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).
+		Where("business_scope_id = ?", scopeID).Select("id")
+	if err := db.Model(&Service{}).
+		Where("application_id IN (?)", scopeApplications).Count(&summary.Services).Error; err != nil {
+		return summary, err
+	}
+	if err := m.instanceQuery(scope).WithContext(ctx).
+		Where("service_id IN (?)", m.root().Model(&Service{}).Where("application_id IN (?)", scopeApplications).Select("id")).
+		Count(&summary.Instances).Error; err != nil {
+		return summary, err
+	}
+	return summary, nil
 }
 
 // CreateInstance creates a VM or Kubernetes-targeted service instance.
@@ -472,6 +550,7 @@ func (m *Manager) createInstance(ctx context.Context, req CreateInstanceRequest,
 		return InstanceRef{}, errors.New(errTargetInvalid)
 	}
 	row := ServiceInstance{
+		TenantID:  m.TenantOwnerID(),
 		ServiceID: req.ServiceID, Environment: req.Environment, TargetType: strings.TrimSpace(req.TargetType),
 		HostID: req.HostID, K8sClusterID: req.K8sClusterID, Namespace: strings.TrimSpace(req.Namespace),
 		WorkloadKind: strings.TrimSpace(req.WorkloadKind), WorkloadName: strings.TrimSpace(req.WorkloadName),
@@ -489,7 +568,7 @@ func (m *Manager) createInstance(ctx context.Context, req CreateInstanceRequest,
 	if err := m.ensureTargetUnique(&row); err != nil {
 		return InstanceRef{}, err
 	}
-	if err := m.db.Create(&row).Error; err != nil {
+	if err := m.root().Create(&row).Error; err != nil {
 		return InstanceRef{}, err
 	}
 	return m.instanceRef(&row, serviceRef), nil
@@ -552,7 +631,7 @@ func (m *Manager) updateInstance(ctx context.Context, id uint64, req UpdateInsta
 		}
 		maps.Copy(updates, targetUpdates)
 	}
-	result := m.db.Model(row).Where("lifecycle_version = ?", row.LifecycleVersion).Updates(updates)
+	result := m.root().Model(row).Where("lifecycle_version = ?", row.LifecycleVersion).Updates(updates)
 	if result.Error != nil {
 		return nil, result.Error
 	}
@@ -616,6 +695,9 @@ func (m *Manager) instanceTargetUpdates(ctx context.Context, row *ServiceInstanc
 func (m *Manager) GetInstance(ctx context.Context, id uint64, scope *common.DataScopeReq) (InstanceRef, error) {
 	owner := *m
 	owner.db = m.db.WithContext(ctx)
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	row, err := owner.findInstance(id, scope)
 	if err != nil {
 		return InstanceRef{}, err
@@ -651,7 +733,7 @@ func (m *Manager) validateVMTarget(ctx context.Context, row *ServiceInstance, sc
 	if m.cmdbReader == nil {
 		return errors.New("business.service.cmdb_reader_not_configured")
 	}
-	hosts, err := m.cmdbReader.GetByIDs(ctx, bizcap.HostIDsQuery{HostIDs: []uint64{row.HostID}, DataScope: dataScope})
+	hosts, err := m.cmdbReader.GetByIDs(tenantcontext.With(ctx, m.TenantCtx), bizcap.HostIDsQuery{HostIDs: []uint64{row.HostID}, DataScope: dataScope})
 	if err != nil {
 		return err
 	}
@@ -672,7 +754,7 @@ func (m *Manager) validateK8sTarget(ctx context.Context, row *ServiceInstance, s
 	if m.k8sReader == nil {
 		return errors.New("business.service.k8s_reader_not_configured")
 	}
-	target, err := m.k8sReader.ResolveTarget(ctx, bizcap.K8sTargetQuery{
+	target, err := m.k8sReader.ResolveTarget(tenantcontext.With(ctx, m.TenantCtx), bizcap.K8sTargetQuery{
 		ClusterID: row.K8sClusterID, Namespace: row.Namespace, WorkloadKind: row.WorkloadKind,
 		WorkloadName: row.WorkloadName, DataScope: dataScope,
 	})
@@ -690,7 +772,7 @@ func (m *Manager) validateK8sTarget(ctx context.Context, row *ServiceInstance, s
 }
 
 func (m *Manager) ensureTargetUnique(row *ServiceInstance) error {
-	db := m.db.Model(&ServiceInstance{}).Where(whereServiceIDEq, row.ServiceID)
+	db := m.root().Model(&ServiceInstance{}).Where(whereServiceIDEq, row.ServiceID)
 	if row.ID != 0 {
 		db = db.Where("id <> ?", row.ID)
 	}
@@ -711,20 +793,24 @@ func (m *Manager) ensureTargetUnique(row *ServiceInstance) error {
 	return nil
 }
 
+func (m *Manager) applicationsUnderScope(scopeID uint64, scope *common.DataScopeReq) *gorm.DB {
+	return m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Where("business_scope_id = ?", scopeID)
+}
+
 func (m *Manager) serviceQuery(scope *common.DataScopeReq) *gorm.DB {
-	db := m.db.Model(&Service{}).Where("application_id IN (?)",
-		m.db.Model(&Application{}).Scopes(database.WithDataScope(scope)).Select("id"))
+	db := m.root().Model(&Service{}).Where("application_id IN (?)",
+		m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Select("id"))
 	return db
 }
 
 func (m *Manager) instanceQuery(scope *common.DataScopeReq) *gorm.DB {
-	return m.db.Model(&ServiceInstance{}).Where("service_id IN (?)",
+	return m.root().Model(&ServiceInstance{}).Where("service_id IN (?)",
 		m.serviceQuery(scope).Select("id"))
 }
 
 func (m *Manager) findApplication(id uint64, scope *common.DataScopeReq) (*Application, error) {
 	var row Application
-	query := m.db.Model(&Application{}).Scopes(database.WithDataScope(scope))
+	query := m.root().Model(&Application{}).Scopes(database.WithDataScope(scope))
 	if m.lockReads {
 		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
@@ -745,7 +831,7 @@ func (m *Manager) findService(id uint64, scope *common.DataScopeReq) (*Service, 
 	if m.lockReads {
 		// Do not authorize through a snapshot subquery after waiting on an owner
 		// lock. Read the parent with its current scoped row below.
-		query = m.db.Model(&Service{}).Clauses(clause.Locking{Strength: "UPDATE"})
+		query = m.root().Model(&Service{}).Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	if err := query.First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -768,7 +854,7 @@ func (m *Manager) findInstance(id uint64, scope *common.DataScopeReq) (*ServiceI
 	var row ServiceInstance
 	query := m.instanceQuery(scope)
 	if m.lockReads {
-		query = m.db.Model(&ServiceInstance{}).Clauses(clause.Locking{Strength: "UPDATE"})
+		query = m.root().Model(&ServiceInstance{}).Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	if err := query.First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -789,7 +875,7 @@ func (m *Manager) findInstance(id uint64, scope *common.DataScopeReq) (*ServiceI
 
 func (m *Manager) applicationResponse(row *Application) (ApplicationResponse, error) {
 	var count int64
-	if err := m.db.Model(&Service{}).Where(whereApplicationIDEq, row.ID).Count(&count).Error; err != nil {
+	if err := m.root().Model(&Service{}).Where(whereApplicationIDEq, row.ID).Count(&count).Error; err != nil {
 		return ApplicationResponse{}, err
 	}
 	return ApplicationResponse{ID: row.ID, Code: row.Code, Name: row.Name, BusinessScopeID: row.BusinessScopeID, BusinessScopeName: row.BusinessScopeName, DeptID: row.DeptID, Status: row.Status, Owner: row.Owner, Remark: row.Remark, ServiceCount: count, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}, nil
@@ -801,7 +887,7 @@ func (m *Manager) serviceResponse(row *Service, scope *common.DataScopeReq) (Ser
 		return ServiceResponse{}, err
 	}
 	var count int64
-	if err := m.db.Model(&ServiceInstance{}).Where(whereServiceIDEq, row.ID).Count(&count).Error; err != nil {
+	if err := m.root().Model(&ServiceInstance{}).Where(whereServiceIDEq, row.ID).Count(&count).Error; err != nil {
 		return ServiceResponse{}, err
 	}
 	return ServiceResponse{ID: row.ID, ApplicationID: row.ApplicationID, ApplicationCode: app.Code, ApplicationName: app.Name, BusinessScopeID: app.BusinessScopeID, Code: row.Code, Name: row.Name, RuntimeType: row.RuntimeType, Description: row.Description, Status: row.Status, InstanceCount: count, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}, nil

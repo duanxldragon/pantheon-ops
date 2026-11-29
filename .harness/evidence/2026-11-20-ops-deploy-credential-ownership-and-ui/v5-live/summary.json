@@ -1,0 +1,343 @@
+{
+  "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+  "apiBase": "http://127.0.0.1:8080/api/v1",
+  "target": "115.190.251.143",
+  "startedAt": "2026-11-27T05:12:25.314Z",
+  "finishedAt": "2026-11-27T05:13:19.037Z",
+  "status": "PASS",
+  "results": [
+    {
+      "caseId": "v5-00",
+      "title": "admin login and trusted host identity",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:25.314Z",
+      "assertions": [
+        {
+          "name": "login 200",
+          "pass": true
+        },
+        {
+          "name": "token cookies issued",
+          "pass": true
+        },
+        {
+          "name": "host fingerprint anchored",
+          "pass": true
+        },
+        {
+          "name": "collection fingerprint from pinned session",
+          "pass": true
+        }
+      ],
+      "result": {
+        "fingerprint": "SHA256:FhLFRIfRIGotV2tS+sIZWxniie2qG5Xu8H3igYJ8RNU",
+        "collectAlgorithm": "ecdsa-sha2-nistp256"
+      },
+      "status": "PASS",
+      "durationMs": 11015
+    },
+    {
+      "caseId": "v5-01",
+      "title": "reuse authorized host and create marker package",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:42.399Z",
+      "assertions": [
+        {
+          "name": "authorized host registered",
+          "pass": true
+        },
+        {
+          "name": "host has owning scope",
+          "pass": true
+        },
+        {
+          "name": "deploy/packages created",
+          "pass": true
+        }
+      ],
+      "result": {
+        "scopeId": 70,
+        "hostId": 75,
+        "packageId": 89
+      },
+      "ids": {
+        "scopeId": 70,
+        "hostId": 75,
+        "packageId": 89
+      },
+      "status": "PASS",
+      "durationMs": 59
+    },
+    {
+      "caseId": "v5-02",
+      "title": "create scoped real credential A (secret redacted)",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:42.459Z",
+      "assertions": [
+        {
+          "name": "credential A created",
+          "pass": true
+        },
+        {
+          "name": "response has no secret literal",
+          "pass": true
+        },
+        {
+          "name": "response has no secret field",
+          "pass": true
+        },
+        {
+          "name": "scope echoed",
+          "pass": true
+        }
+      ],
+      "result": {
+        "credentialId": 21,
+        "version": 1,
+        "status": "active"
+      },
+      "ids": {
+        "credentialId": 21
+      },
+      "status": "PASS",
+      "durationMs": 27
+    },
+    {
+      "caseId": "v5-03",
+      "title": "start via credential A reaches real SSH success and remote marker",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:42.487Z",
+      "assertions": [
+        {
+          "name": "deploy/tasks created",
+          "pass": true
+        },
+        {
+          "name": "credential A preview accepted",
+          "pass": true
+        },
+        {
+          "name": "credential A preview one target",
+          "pass": true
+        },
+        {
+          "name": "credential A start accepted",
+          "pass": true
+        },
+        {
+          "name": "task success",
+          "pass": true
+        },
+        {
+          "name": "one host succeeded",
+          "pass": true
+        },
+        {
+          "name": "remote marker written",
+          "pass": true
+        },
+        {
+          "name": "remote marker marker ok",
+          "pass": true
+        },
+        {
+          "name": "logs readable",
+          "pass": true
+        },
+        {
+          "name": "logs contain run token",
+          "pass": true
+        },
+        {
+          "name": "logs have no secret",
+          "pass": true
+        }
+      ],
+      "result": {
+        "taskStatus": "success",
+        "hostCount": 1,
+        "successCount": 1,
+        "marker": {
+          "ok": true,
+          "found": true,
+          "containsMatched": true,
+          "sizeBytes": 54,
+          "stdoutTruncated": false,
+          "stderrTruncated": false
+        }
+      },
+      "ids": {
+        "taskId": 83,
+        "credentialId": 21
+      },
+      "status": "PASS",
+      "durationMs": 10253
+    },
+    {
+      "caseId": "v5-04",
+      "title": "in-use credential delete refused; A rotation bumps version",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:52.740Z",
+      "assertions": [
+        {
+          "name": "delete in-use refused",
+          "pass": true
+        },
+        {
+          "name": "rotation accepted",
+          "pass": true
+        },
+        {
+          "name": "version incremented",
+          "pass": true
+        },
+        {
+          "name": "rotation response has no secret",
+          "pass": true
+        }
+      ],
+      "result": {
+        "deleteCode": 500,
+        "deleteMessage": "business.deploy.credential.in_use",
+        "version": 2
+      },
+      "status": "PASS",
+      "durationMs": 34
+    },
+    {
+      "caseId": "v5-05",
+      "title": "credential B fake fails, rotated to real then succeeds",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:12:52.774Z",
+      "assertions": [
+        {
+          "name": "credential B created",
+          "pass": true
+        },
+        {
+          "name": "deploy/tasks created",
+          "pass": true
+        },
+        {
+          "name": "fake secret preview accepted",
+          "pass": true
+        },
+        {
+          "name": "fake secret preview one target",
+          "pass": true
+        },
+        {
+          "name": "fake secret start accepted",
+          "pass": true
+        },
+        {
+          "name": "fake secret task failed",
+          "pass": true
+        },
+        {
+          "name": "fake failure has no secret exposed",
+          "pass": true
+        },
+        {
+          "name": "B rotated",
+          "pass": true
+        },
+        {
+          "name": "deploy/tasks created",
+          "pass": true
+        },
+        {
+          "name": "rotated secret preview accepted",
+          "pass": true
+        },
+        {
+          "name": "rotated secret preview one target",
+          "pass": true
+        },
+        {
+          "name": "rotated secret start accepted",
+          "pass": true
+        },
+        {
+          "name": "rotated secret task success",
+          "pass": true
+        },
+        {
+          "name": "remote marker after rotation",
+          "pass": true
+        }
+      ],
+      "result": {
+        "credentialBId": 22,
+        "fakeTaskStatus": "failed",
+        "rotatedVersion": 2,
+        "goodTaskStatus": "success"
+      },
+      "status": "PASS",
+      "durationMs": 25788
+    },
+    {
+      "caseId": "v5-06",
+      "title": "deactivate A refuses new start",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:13:18.568Z",
+      "assertions": [
+        {
+          "name": "deactivate accepted",
+          "pass": true
+        },
+        {
+          "name": "deploy/tasks created",
+          "pass": true
+        },
+        {
+          "name": "preview refused for disabled credential",
+          "pass": true
+        },
+        {
+          "name": "start refused for disabled credential",
+          "pass": true
+        },
+        {
+          "name": "task not executed",
+          "pass": true
+        }
+      ],
+      "result": {
+        "previewCode": 400,
+        "previewMessage": "business.deploy.credential.inactive",
+        "startCode": 400,
+        "taskStatus": "draft"
+      },
+      "status": "PASS",
+      "durationMs": 113
+    },
+    {
+      "caseId": "v5-07",
+      "title": "cleanup owned fixtures",
+      "runId": "omx_accept_20261121_t05v5_20261127051225_45311",
+      "ts": "2026-11-27T05:13:18.681Z",
+      "assertions": [
+        {
+          "name": "all fixtures deleted",
+          "pass": true
+        }
+      ],
+      "result": {
+        "deleted": 7,
+        "failures": []
+      },
+      "status": "PASS",
+      "durationMs": 356
+    }
+  ],
+  "cleanupResiduals": [
+    "deploy/packages/89",
+    "deploy/credentials/21",
+    "deploy/tasks/83",
+    "deploy/credentials/22",
+    "deploy/tasks/84",
+    "deploy/tasks/85",
+    "deploy/tasks/86"
+  ]
+}

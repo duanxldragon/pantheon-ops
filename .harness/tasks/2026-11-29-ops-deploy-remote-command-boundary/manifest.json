@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-29-ops-deploy-remote-command-boundary",
+  "title": "部署远端命令边界与业务残余收口",
+  "goal": "关闭 T19-REMOTE-CHILD：远端命令越过派发边界后未知即阻止同主机复用，并由持权限操作者确认远端已停止；同时补齐服务实例详情入口、受限角色主机级任务可见性、agent 执行器拒绝与能力边界上的租户上下文传播。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-25-ops-residual-live-acceptance",
+  "taskDoc": "docs/harness/tasks/2026-11-29-ops-deploy-remote-command-boundary.task.md",
+  "handoffDoc": ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/HANDOFF.md",
+  "statusDoc": ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/STATUS.md",
+  "owner": "业务部署能力负责人",
+  "activation": "core",
+  "dependencies": [],
+  "dependsOn": [],
+  "conditionalDependencies": [],
+  "coordinatesWith": [],
+  "scope": {
+    "in": [
+      "新增 remote_attempt_id 命令边界（迁移 000047），派发前落库、结束后清零；边界未清时主机为远端未知态",
+      "远端未知态阻止同主机新任务启动、任务删除与主机记录删除，错误键归入 409 分类与 canonical 错误清单",
+      "mark-result 绑定 remoteAttemptId 作为人工确认入口，写 host.remote_stopped_confirmed 审计",
+      "任务/主机明细暴露 remoteAttemptId，前端提供确认入口",
+      "队列对账 30s 周期运行，按边界把主机/尝试收敛为 failed",
+      "受限角色按 hostId 过滤任务时先校验主机可见；group 目标任务用冻结行匹配",
+      "agent 执行器在启动/恢复/重试路径拒绝，历史任务保持可读",
+      "服务实例详情抽屉与 instanceId 深链、最近部署列表；筛选值 disabled；部署入口按实例可部署性收敛",
+      "租户上下文在 deploy/bizscope/cmdb/k8s/service/filedist/observability 能力调用处传播",
+      "000045 未发布迁移改单条原子 RENAME TABLE；check:deploy-assets 失败关闭并进入 overlay 白名单"
+    ],
+    "out": [
+      "远端进程实际 kill 与 remote agent 协议",
+      "真实 Argo CD provider 授权边界（T12 gap）",
+      "Velero、多租户端到端、受限 SSH 其余环境项",
+      "platform/system/* 与共享 UI 规范，需要时回 pantheon-base",
+      "Ingress update 不隐含 list 与 k8s.ingress.not_found 404 映射（刻意保留）"
+    ]
+  },
+  "dependencyLayers": [
+    "business/*"
+  ],
+  "baseline": {
+    "reportCommit": "a9395a35",
+    "planningCommit": "a9395a35",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "891df683",
+    "recheckBeforeImplementation": false
+  },
+  "sourceReview": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/review.md",
+  "sourceChecklist": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/summary.md",
+  "findingRefs": [
+    "T19-REMOTE-CHILD"
+  ],
+  "sourceRefs": [
+    {
+      "path": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/summary.md",
+      "line": 1
+    }
+  ],
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-11-29-ops-deploy-remote-command-boundary.task.md",
+      ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/manifest.json",
+      ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/HANDOFF.md",
+      ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/STATUS.md",
+      "backend/modules/business/deploy/remote_state.go",
+      "backend/modules/business/deploy/remote_state_test.go",
+      "backend/modules/business/deploy/migrations/000047_deploy_remote_command_guard.up.sql",
+      "backend/modules/business/deploy/migrations/000047_deploy_remote_command_guard.down.sql",
+      "backend/pkg/database/migrations/000047_deploy_remote_command_guard.up.sql",
+      "backend/pkg/database/migrations/000047_deploy_remote_command_guard.down.sql",
+      "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+      ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/commands.json",
+      ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/summary.md",
+      ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/review.md",
+      ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/pr-body.md"
+    ],
+    "modify": [
+      "backend/modules/business/deploy/deploy.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "backend/modules/business/deploy/deploy_handler.go",
+      "backend/modules/business/deploy/deploy_dto.go",
+      "backend/modules/business/deploy/deploy_model.go",
+      "backend/modules/business/deploy/attempt_ownership.go",
+      "backend/modules/business/deploy/task_command.go",
+      "backend/modules/business/deploy/task_preview.go",
+      "backend/modules/business/deploy/target_selection.go",
+      "backend/modules/business/deploy/credential_scope_options.go",
+      "backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.up.sql",
+      "backend/pkg/database/migrations/000045_ops_business_table_prefix_a.up.sql",
+      "backend/modules/business/opsinit/opsinit.go",
+      "backend/modules/business/bizscope/bizscope_service.go",
+      "backend/modules/business/cmdb/capability.go",
+      "backend/modules/business/cmdb/target_selection.go",
+      "backend/modules/business/cmdb/host/host_service.go",
+      "backend/modules/business/cmdb/host/host_import_export.go",
+      "backend/modules/business/k8s/capability.go",
+      "backend/modules/business/k8s/cluster/cluster_service.go",
+      "backend/modules/business/service/service.go",
+      "backend/modules/business/service/capability.go",
+      "backend/modules/business/service/reader_transaction.go",
+      "backend/modules/business/filedist/module.go",
+      "backend/modules/business/observability/observability.go",
+      "business-overlay.json",
+      "package.json",
+      "scripts/business-overlay/rebuild-from-base.mjs",
+      "tests/scripts/business-overlay/rebuild-from-base.test.mjs",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+      "frontend/src/components/feedback/RouteContentFallback.tsx",
+      "frontend/src/index.css",
+      "frontend/src/modules/business/deploy/api.ts",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/service/api.ts",
+      "frontend/src/modules/business/v12locales/zh-CN.json",
+      "frontend/src/modules/business/v12locales/en-US.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/tests/smoke/README.md",
+      "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts",
+      "frontend/tests/smoke/business/service/service-pages.spec.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "frontend/tests/smoke/business/observability-filedist-pages.spec.ts",
+      "frontend/tests/unit/business/operational/deploy-detail-read.test.tsx",
+      "backend/modules/business/deploy/deploy_consistency_test.go",
+      "backend/modules/business/deploy/deploy_service_test.go",
+      "backend/modules/business/deploy/deploy_ssh_transport_test.go",
+      "backend/modules/business/deploy/deploy_tenant_isolation_test.go",
+      "backend/modules/business/deploy/task_service_filter_test.go",
+      "backend/modules/business/deploy/tenant_async_recovery_test.go"
+    ],
+    "doNotTouch": [
+      "backend/modules/system/**",
+      "backend/internal/**",
+      "frontend/src/core/**",
+      "frontend/src/api/request.ts",
+      "foundation-release.lock.json",
+      "已归档历史 evidence 与原字节"
+    ]
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/TASK_PACKET_OPS_TEMPLATE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md",
+    "business-overlay.json",
+    "foundation-release.lock.json"
+  ],
+  "harnessProfile": {
+    "template": "custom",
+    "overlay": "pantheon-ops",
+    "qualityProfile": "permission-policy",
+    "portableFailureClass": "business-review-gap",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "structuralScope": {
+    "affectedSubgraph": [
+      "任务派发 -> 租约边界(remote_attempt_id) -> 远端执行 -> 结果收敛 -> 任务/主机明细 -> 前端确认入口"
+    ],
+    "boundaryCrossings": [
+      "business/deploy -> cmdb 能力(租户上下文) -> bizscope 归属校验",
+      "前端权限键 -> 服务目录与部署路由"
+    ],
+    "riskNodes": [
+      "T19-REMOTE-CHILD",
+      "越权确认他人主机",
+      "无请求上下文的 worker 租户回退"
+    ],
+    "graphFocus": [
+      "sensitive-input-flow",
+      "call-depth"
+    ]
+  },
+  "implementationNotes": [
+    "Minimal Complexity Rung: reuse。复用既有租约表与 mark-result 权限，不新增远端回收接口与权限键。",
+    "边界必须在派发前落库，RowsAffected != 1 视为并发/越权并返回未知态，不吞错。",
+    "worker 无请求上下文时按任务行 tenant_id 重建租户上下文，tenant0 走 compat。",
+    "受限角色 hostId 过滤先校验主机可见，再匹配冻结行，避免 JSON_CONTAINS 命中不可见主机任务。",
+    "前端仅在 business:service:list 时把服务/实例渲染为链接；agent 执行器不显示启动/恢复/重试。"
+  ],
+  "implementationPlan": [
+    "登记任务包与来源 finding",
+    "加 remote_attempt_id 迁移与 setRemoteCommandInFlight 边界",
+    "收敛 completeOwnedAttempt / reconcileOwnership / 启动与删除路径的未知态语义",
+    "mark-result 绑定 remoteAttemptId 与确认审计，暴露 DTO 字段",
+    "队列对账改 30s 周期并支持 ctx 取消",
+    "主机级任务可见性、agent 执行器拒绝",
+    "服务实例详情抽屉、筛选值、部署入口收敛",
+    "能力边界租户上下文传播与 000045 原子重命名、deploy-assets 失败关闭",
+    "定向测试 + 前端构建 + 隔离库运行态，写 evidence 与自审"
+  ],
+  "acceptanceCriteria": [
+    "远端命令越过派发边界后超时/取消/重启都不会让该主机被新任务复用，错误键以 409 返回",
+    "mark-result 带 remoteAttemptId 时仅匹配的 failed attempt 可清除阻止并写审计",
+    "对账按边界把主机/尝试收敛为 failed，30s 周期持续运行",
+    "受限角色按 hostId 过滤不可见主机返回空集；group 目标任务通过冻结行匹配",
+    "agent 执行器启动/恢复/重试被拒绝，历史任务仍可读",
+    "服务实例详情可深链打开并列出最近部署；筛选 disabled 生效；不可部署实例无部署入口",
+    "能力调用使用调用方租户上下文，worker 按任务租户重建",
+    "go build/vet、受影响包测试、前端 build 与 overlay/boundaries/encoding/ui 门禁通过",
+    "迁移 000047 幂等；000045 原子重命名在真实 MySQL 重放通过"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "go build ./...",
+      "go vet ./modules/business/...",
+      "go test -count=1 ./modules/business/deploy/... ./modules/business/service/... ./modules/business/cmdb/... ./modules/business/bizscope/...",
+      "npm run build",
+      "node scripts/business-overlay/check-business-overlay.mjs",
+      "node scripts/check-business-module-boundaries.mjs",
+      "node scripts/check-encoding.mjs --strict",
+      "node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json",
+      "npm run check:ui-quality-gate"
+    ],
+    "runtimeEvidence": [
+      "隔离库 ops_manual_20261129（88 表、迁移版本 47）上启动后端 8080 与前端 5173，人工验收服务实例详情与部署确认入口",
+      "真实 MySQL/Redis 上跑受影响包测试，PANTHEON_TEST_DSN_REQUIRED=true 时不得静默跳过"
+    ],
+    "commandWorkingDirectories": {
+      "go build ./...": "backend",
+      "go vet ./modules/business/...": "backend",
+      "go test -count=1 ./modules/business/deploy/... ./modules/business/service/... ./modules/business/cmdb/... ./modules/business/bizscope/...": "backend",
+      "npm run build": "frontend",
+      "node scripts/business-overlay/check-business-overlay.mjs": ".",
+      "node scripts/check-business-module-boundaries.mjs": ".",
+      "node scripts/check-encoding.mjs --strict": ".",
+      "node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json": ".",
+      "npm run check:ui-quality-gate": "."
+    },
+    "environmentRequirements": [
+      "在 backend/ 执行 Go 命令",
+      "在 frontend/ 执行 npm 命令",
+      "真实库测试使用隔离 DSN，禁止指向开发库",
+      "完整 -race 由托管 Backend Tests 矩阵执行"
+    ]
+  },
+  "runtimeSensitive": true,
+  "humanGates": [
+    "需求/范围偏好、门禁策略与豁免、最终视觉/功能验收按维护者三触点契约处理",
+    "生产变更与外部凭据操作需已有授权"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-29-ops-deploy-remote-command-boundary.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/",
+    "reviewFile": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/review.md",
+    "summaryFile": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/review.md",
+  "evidenceRequired": [
+    "commands.json 含真实执行状态/cwd/工具版本",
+    "summary.md 记录验收结果、运行态与视觉 gap、来源判定",
+    "review.md 为 findings-first 审查并含机器可读 JSON 块"
+  ],
+  "completionChecklist": [
+    "Layer and boundary declared",
+    "Contract anchors read",
+    "Verification run or exception recorded",
+    "Evidence saved or summarized",
+    "Review completed"
+  ],
+  "rollbackPlan": "000047 有配套 down 且列默认 0，旧代码读取不受影响；应用回滚按提交回退，边界为 0 时行为等同旧版本。"
+}

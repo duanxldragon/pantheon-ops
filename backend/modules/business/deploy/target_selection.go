@@ -6,6 +6,7 @@ import (
 	"errors"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -20,7 +21,7 @@ func (s *DeployService) ResolveTargetSelection(ctx context.Context, req cmdb.Tar
 	if !ok {
 		return nil, errors.New("business.cmdb.selection.notConfigured")
 	}
-	return provider.ResolveTargetSelection(ctx, req, scope, false)
+	return provider.ResolveTargetSelection(s.ownerContext(ctx), req, scope, false)
 }
 
 // CreateTask creates a deployment task from the caller session.
@@ -125,7 +126,7 @@ func (s *DeployService) updateSelectedTask(id uint64, req UpdateTaskRequest, act
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var current DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
+		if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
 			return err
 		}
 		owner := provider.WithTargetTransaction(tx)
@@ -175,7 +176,7 @@ func (s *DeployService) targetTransactionService(tx *gorm.DB, provider cmdb.Depl
 	}); ok {
 		reader = owner.WithBizScopeTransaction(tx)
 	}
-	inner := NewDeployService(tx, provider, reader)
+	inner := s.inheritTenant(NewDeployService(tx, provider, reader))
 	inner.bizScopeReader = reader
 	inner.serviceState = s.serviceState
 	inner.serviceStateTransaction = s.serviceStateTransaction
@@ -234,7 +235,7 @@ func (s *DeployService) targetRequestService(ctx context.Context) *DeployService
 	if s.db == nil {
 		return s
 	}
-	db := s.db.WithContext(ctx)
+	db := s.db.WithContext(s.ownerContext(ctx))
 	provider := s.cmdbCapability
 	if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
 		if bound, ok := owner.WithTargetTransaction(db).(cmdb.DeployCMDBCapability); ok {
@@ -251,12 +252,12 @@ func (s *DeployService) targetDiscoveryService(ctx context.Context) *DeployServi
 	if s.db == nil {
 		return s
 	}
-	db := s.db.WithContext(ctx)
+	db := s.db.WithContext(s.ownerContext(ctx))
 	provider := s.cmdbCapability
 	if provider != nil {
 		provider = cmdb.NewDeployCMDBCapability(db, s.bizScopeReader)
 	}
-	inner := NewDeployService(db, provider, s.bizScopeReader)
+	inner := s.inheritTenant(NewDeployService(db, provider, s.bizScopeReader))
 	// Preserve explicit missing-owner failure, rather than constructor fallback.
 	inner.bizScopeReader = s.bizScopeReader
 	inner.hostReader = s.hostReader
@@ -274,10 +275,10 @@ func (s *DeployService) taskMutationTransaction(ctx context.Context, id uint64, 
 		return nil, errors.New("database.not_initialized")
 	}
 	var taskID uint64
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(s.ownerContext(ctx)).Transaction(func(tx *gorm.DB) error {
 		if id != 0 {
 			var task DeployTask
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
+			if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&task, id).Error; err != nil {
 				return err
 			}
 		}
@@ -301,9 +302,13 @@ func (s *DeployService) taskMutationTransaction(ctx context.Context, id uint64, 
 	}
 	return s.targetRequestService(ctx).GetTask(taskID, scope)
 }
+func (s *DeployService) ownerContext(ctx context.Context) context.Context {
+	return tenantcontext.With(ctx, s.TenantCtx)
+}
+
 func (s *DeployService) requestContext() context.Context {
 	if s.db != nil && s.db.Statement != nil && s.db.Statement.Context != nil {
-		return s.db.Statement.Context
+		return s.ownerContext(s.db.Statement.Context)
 	}
-	return context.Background()
+	return s.ownerContext(context.Background())
 }

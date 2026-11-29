@@ -29,6 +29,8 @@ type HostListQuery struct {
 	OS              string `form:"os" json:"os"`
 	BusinessScopeID uint64 `form:"businessScopeId" json:"businessScopeId"`
 	DeptID          uint64 `form:"deptId" json:"deptId"`
+	LabelKey        string `form:"labelKey" json:"labelKey"`
+	LabelValue      string `form:"labelValue" json:"labelValue"`
 }
 
 type CreateHostRequest struct {

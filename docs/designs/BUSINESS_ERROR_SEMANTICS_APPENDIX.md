@@ -44,6 +44,7 @@ business.<module>.<resource>.<reason>
 - `business.cmdb.collect.sshAuthFailed`
 - `business.deploy.task.invalidStartState`
 - `business.deploy.taskHost.markFailed.reasonRequired`
+- `business.deploy.taskHost.remoteStateUnknown`
 
 约束：
 
@@ -172,11 +173,12 @@ business.<module>.<resource>.<reason>
 
 ### 3.3 TaskHost
 
-| Key                                                  | 说明                       |
-| :--------------------------------------------------- | :------------------------- |
-| `business.deploy.taskHost.notFound`                  | 主机执行明细不存在         |
-| `business.deploy.taskHost.invalidResultState`        | 当前状态不允许标记结果     |
-| `business.deploy.taskHost.markFailed.reasonRequired` | 标记失败时必须填写错误原因 |
+| Key                                                  | 说明                                                                                             |
+| :--------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `business.deploy.taskHost.notFound`                  | 主机执行明细不存在                                                                               |
+| `business.deploy.taskHost.invalidResultState`        | 当前状态不允许标记结果                                                                           |
+| `business.deploy.taskHost.markFailed.reasonRequired` | 标记失败时必须填写错误原因                                                                       |
+| `business.deploy.taskHost.remoteStateUnknown`        | 远端命令结果未知，在持有结果标记权限的操作者核实远端命令及其子进程已停止前，阻止在该主机继续部署 |
 
 ### 3.4 Template
 

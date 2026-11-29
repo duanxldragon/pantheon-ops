@@ -61,17 +61,17 @@ func TestO4_LegacyCiphertextAndIndexUpgrade(t *testing.T) {
 	if _, err := conn.ExecContext(ctx, legacy); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateQueryTable(db, "obs_prometheus_datasource", legacyDatasourceShape(), false); err != nil {
+	if err := validateQueryTable(db, legacyDatasourceTable, legacyDatasourceShape(), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Exec("INSERT INTO obs_prometheus_datasource (id,name,type,url,password,bearer_token) VALUES (42,'legacy-source','prometheus','http://127.0.0.1:1','retained-encrypted-password','retained-encrypted-token')").Error; err != nil {
+	if err := db.Exec("INSERT INTO " + legacyDatasourceTable + " (id,name,type,url,password,bearer_token) VALUES (42,'legacy-source','prometheus','http://127.0.0.1:1','retained-encrypted-password','retained-encrypted-token')").Error; err != nil {
 		t.Fatal(err)
 	}
 	before, err := DatasourceRetentionSHA256(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := executeO4SQL(ctx, conn, up); err != nil {
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
 		t.Fatal(err)
 	}
 	afterHash, err := DatasourceRetentionSHA256(db)
@@ -101,11 +101,7 @@ func TestO4_FreshAndRetainedMigrationRecipe(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	up, err := o4MigrationFiles.ReadFile("migrations/000037_o4_business_tenant_workspace.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := executeO4SQL(ctx, conn, up); err != nil {
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
 		t.Fatal(err)
 	}
 	if err := QueryWorkspaceReady(db); err != nil {
@@ -120,15 +116,32 @@ func TestO4_FreshAndRetainedMigrationRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := executeO4SQL(ctx, conn, up); err != nil {
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
+		t.Fatal(err)
+	}
+	renameDown, err := o4MigrationFiles.ReadFile("migrations/000046_ops_business_table_prefix_b.down.sql")
+	if err != nil {
 		t.Fatal(err)
 	}
 	down, _ := o4MigrationFiles.ReadFile("migrations/000037_o4_business_tenant_workspace.down.sql")
-	if err := executeO4SQL(ctx, conn, down); err != nil {
+	for _, body := range [][]byte{renameDown, down} {
+		if err := executeO4SQL(ctx, conn, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var retained int64
+	if err := db.Table(legacyDatasourceTable).Count(&retained).Error; err != nil || retained != 3 {
+		t.Fatalf("down lost rows: %d (%v)", retained, err)
+	}
+	afterDown, err := DatasourceRetentionSHA256(db)
+	if err != nil || afterDown != before {
+		t.Fatal("down changed legacy data/ciphertext")
+	}
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
 		t.Fatal(err)
 	}
 	if err := QueryWorkspaceReady(db); err != nil {
-		t.Fatal("retained-down lost capability/shape")
+		t.Fatal("re-applied 000046 lost capability/shape")
 	}
 	after, err := DatasourceRetentionSHA256(db)
 	if err != nil || after != before {
@@ -179,7 +192,7 @@ func TestO4_KnownPartialRecoveryAndUnknownRefusal(t *testing.T) {
 			if err := db.Exec("UPDATE schema_migrations SET dirty=true").Error; err != nil {
 				t.Fatal(err)
 			}
-			if err := db.Exec("ALTER TABLE obs_saved_view ADD COLUMN unexpected VARCHAR(8)").Error; err != nil {
+			if err := db.Exec("ALTER TABLE biz_observability_saved_view ADD COLUMN unexpected VARCHAR(8)").Error; err != nil {
 				t.Fatal(err)
 			}
 			if _, err := RecoverO4Migration37(ctx, db, ownership); err == nil {

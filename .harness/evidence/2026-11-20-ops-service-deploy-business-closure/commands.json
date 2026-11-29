@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-20-ops-service-deploy-business-closure",
+  "repo": "pantheon-ops",
+  "status": "in-progress",
+  "testedAt": "2026-11-27T07:01:48Z",
+  "recordedAt": "2026-11-27T07:01:48Z",
+  "agent": {
+    "tool": "other",
+    "implementer": "Freebuff coding agent (re-verification of T20/T21/T22 delivery)",
+    "reviewer": "self review; independent review pending"
+  },
+  "candidate": {
+    "repoHead": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
+    "worktree": "uncommitted T13/T14 changes on feature worktree",
+    "foundation": "pantheon-base-v0.19.0 (cc2fe737)"
+  },
+  "deliveredBy": [
+    "2026-11-25-ops-service-instance-deploy-entry (T20)",
+    "2026-11-25-ops-cmdb-asset-relation-views (T21)",
+    "2026-11-25-ops-install-assets-executor-consistency (T22)"
+  ],
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test -count=1 ./modules/business/service/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok 29.264s"
+    },
+    {
+      "command": "go test -count=1 -timeout=900s -run 'TestServiceLink|TestServiceTransaction|TestServiceRetire|TestDeployTaskRoutesServiceInstanceStateThroughTypedCommand|TestDeployJDKTemplateServiceSemantics' ./modules/business/deploy/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok 301.568s: service-link admission, owner rotation, concurrent delete and rollback regression"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b && node node_modules/eslint/bin/eslint.js src/modules/business/deploy/task/DeployTaskDetail.tsx src/modules/business/deploy/task/DeployTaskList.tsx && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    }
+  ],
+  "acceptance": [
+    {
+      "criterion": "跨服务/业务域/租户引用和目标变化拒绝，并发删除/启动无悬空实例与错误状态回写",
+      "status": "verified-locally",
+      "evidence": "TestServiceLink* / TestServiceTransaction* / TestServiceRetire* green (301.568s)"
+    },
+    {
+      "criterion": "浏览器完成实例 -> 部署 -> 终态/日志/审计主流程，失败/越权与取消可恢复",
+      "status": "open",
+      "evidence": "T20 browser smoke covers entry/create/preview and read-only role; terminal state is blocked by attempt-ownership rejection of manual mark-result when a durable attempt exists."
+    },
+    {
+      "criterion": "真实101+选项、最小角色和桌面/390px 状态覆盖 C01-C03 原标准",
+      "status": "partially-verified",
+      "evidence": "T20 service-pages covers 125 instances, page 6 editing, 1440/390 and read-only controls; real SSH/K8s and least-role provider remain for T19."
+    }
+  ],
+  "knownGaps": [
+    "Manual mark-result on a service-linked task with a durable attempt is rejected as staleReport; the browser flow stops after preview.",
+    "Real SSH/K8s end-to-end, least-role provider, cancel/failure side effects deferred to T19.",
+    "No independent review (reviewFile none)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-service-deploy-business-closure/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-20-ops-service-deploy-business-closure.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-service-deploy-business-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-service-deploy-business-closure/",
+    "evidence": ".harness/evidence/2026-11-20-ops-service-deploy-business-closure/commands.json",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ],
+    "manifest": ".harness/tasks/2026-11-20-ops-service-deploy-business-closure/manifest.json",
+    "summary": ".harness/evidence/2026-11-20-ops-service-deploy-business-closure/summary.md",
+    "relatedEvidence": [
+      ".harness/evidence/2026-11-25-ops-service-instance-deploy-entry/summary.md",
+      ".harness/evidence/2026-11-25-ops-cmdb-asset-relation-views/summary.md",
+      ".harness/evidence/2026-11-25-ops-install-assets-executor-consistency/summary.md"
+    ]
+  }
+}

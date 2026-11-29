@@ -1,0 +1,53 @@
+{
+  "id": "k05",
+  "intent": "owned namespace creation on remote cluster",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "name": "accept-t19-2232",
+    "status": "Active",
+    "labels": {
+      "kubernetes.io/metadata.name": "accept-t19-2232",
+      "pantheon-acceptance": "accept-t19-2232"
+    },
+    "creationTimestamp": "2026-11-27T22:32:31+08:00"
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters/2/namespaces",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 375,
+      "data": {
+        "items": [],
+        "total": 0
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/2/namespaces",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 828,
+      "data": {
+        "name": "accept-t19-2232",
+        "status": "Active",
+        "labels": {
+          "kubernetes.io/metadata.name": "accept-t19-2232",
+          "pantheon-acceptance": "accept-t19-2232"
+        },
+        "creationTimestamp": "2026-11-27T22:32:31+08:00"
+      }
+    }
+  ],
+  "durationMs": 2078,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2232\\k05-20261127-223217.json"
+}

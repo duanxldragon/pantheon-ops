@@ -1,0 +1,27 @@
+{
+  "id": "k02",
+  "intent": "local Ops login",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "tokenIssued": true,
+    "csrfIssued": true
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 172
+    }
+  ],
+  "durationMs": 172,
+  "evidence": ".harness\\evidence\\2026-11-27-ops-ingress-snapshot-collection\\accept-ing-2303\\k02-20261127-230314.json"
+}

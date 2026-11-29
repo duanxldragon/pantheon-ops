@@ -27,7 +27,11 @@ const (
 )
 
 // datasourceTableName is the storage table for Prometheus datasources.
-const datasourceTableName = "obs_prometheus_datasource"
+const datasourceTableName = "biz_observability_datasource"
+
+// legacyDatasourceTable is the pre-000046 name kept only for shape validation
+// and data-retention hashing during upgrade detection and recovery.
+const legacyDatasourceTable = "obs_prometheus_datasource"
 
 // ErrQueryIntent indicates a request failed the query-intent contract validation.
 var ErrQueryIntent = errors.New("param.invalid")

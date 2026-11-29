@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-k8s-common-resources",
+  "title": "K8s 常用资源页面与授权",
+  "goal": "复核常用资源页面与授权矩阵，补齐明确入口。",
+  "dependencies": [
+    "2026-11-27-ops-ingress-snapshot-collection"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "常用资源（Pod/Deployment/Service/ConfigMap 等）页面入口与授权键的一致性。",
+      "复用 #206 已建立的 permission-route 覆盖。"
+    ],
+    "out": [
+      "真实 Helm Chart、Nacos/RocketMQ 与完整 Agent 协议（独立后续范围）。",
+      "集群侧写操作能力扩展。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "每个页面入口对应真实权限键，不存在前端判断了但 seed 里没有的键。",
+    "只读角色可列不可改。",
+    "未挂载或未实现的页面记录为未验证，不以空页面充当完成。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-k8s-common-resources/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "每个页面入口对应真实权限键，不存在前端判断了但 seed 里没有的键。",
+      "只读角色可列不可改。",
+      "未挂载或未实现的页面记录为未验证，不以空页面充当完成。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-k8s-common-resources/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-k8s-common-resources/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-k8s-common-resources/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-k8s-common-resources/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-k8s-common-resources/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-k8s-common-resources/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

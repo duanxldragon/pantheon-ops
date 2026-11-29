@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 	"sync"
 	"time"
 
@@ -36,6 +37,7 @@ type activeTransfer struct {
 // TransferTask represents a file transfer task.
 type TransferTask struct {
 	ID              uint64
+	TenantID        uint64
 	TaskID          uint64
 	FileID          uint64
 	TargetHost      string
@@ -110,13 +112,16 @@ func (e *TransferEngine) SubmitTask(task *TransferTask) error {
 	if e.ctx.Err() != nil {
 		return fmt.Errorf("engine_stopped")
 	}
+	// Block instead of rejecting when the buffer is momentarily full: a task
+	// with more targets than the queue capacity must stay queued, not fail
+	// permanently. Shutdown remains the only rejection reason.
 	select {
 	case e.taskQueue <- task:
 		return nil
 	case <-e.stopCh:
 		return fmt.Errorf("engine_stopped")
-	default:
-		return fmt.Errorf("queue_full")
+	case <-e.ctx.Done():
+		return fmt.Errorf("engine_stopped")
 	}
 }
 
@@ -142,6 +147,14 @@ func (e *TransferEngine) processTask(ctx context.Context, task *TransferTask) {
 	if task == nil {
 		return
 	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.Error("file distribution transfer panicked", "task_id", task.TaskID, "target_id", task.ID, "panic_type", fmt.Sprintf("%T", recovered))
+			if e.db != nil {
+				e.finishTarget(task.ID, statusFailed, 0, "business.filedist.task.transferFailed")
+			}
+		}
+	}()
 	ctx, release, ok := e.beginTransfer(ctx, task)
 	if !ok {
 		return
@@ -197,12 +210,28 @@ func (e *TransferEngine) processTask(ctx context.Context, task *TransferTask) {
 }
 
 func uploadSFTP(ctx context.Context, config SFTPConfig, localPath, remotePath string) error {
+	local, err := os.Stat(localPath)
+	if err != nil {
+		return fmt.Errorf("stat_local_file_failed: %w", err)
+	}
 	client := NewSFTPClient(config)
 	defer func() { _ = client.Close() }()
 	if err := client.ConnectContext(ctx); err != nil {
 		return err
 	}
-	return client.UploadContext(ctx, localPath, remotePath)
+	if err := client.UploadContext(ctx, localPath, remotePath); err != nil {
+		return err
+	}
+	// SSH already authenticates the stream; this confirms the receiver stored
+	// the same number of bytes instead of reporting a truncated upload as done.
+	remote, err := client.Stat(remotePath)
+	if err != nil {
+		return fmt.Errorf("verify_remote_file_failed: %w", err)
+	}
+	if remote.Size() != local.Size() {
+		return fmt.Errorf("verify_remote_size_mismatch: local %d remote %d", local.Size(), remote.Size())
+	}
+	return nil
 }
 
 // Register before claiming the target, so cancellation either sees this
@@ -323,9 +352,13 @@ func (e *TransferEngine) handleTransferErrorContext(ctx context.Context, task *T
 		if release != nil {
 			release()
 		}
-		if err := e.SubmitTask(task); err != nil {
-			e.finishTarget(task.ID, statusFailed, 0, err.Error())
-		}
+		// Requeue without holding this worker: with a single worker and a full
+		// buffer, a blocking submit here could never be drained by anyone.
+		go func() {
+			if err := e.SubmitTask(task); err != nil {
+				e.finishTarget(task.ID, statusFailed, 0, err.Error())
+			}
+		}()
 	} else {
 		e.finishTarget(task.ID, statusFailed, 0, errorMsg)
 	}

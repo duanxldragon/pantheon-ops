@@ -40,6 +40,7 @@ async function installCatalogFixture(page: Page, count = 125) {
   }));
   const instances: ServiceInstanceRow[] = services.map((service) => ({
     id: service.id, serviceId: service.id, serviceCode: service.code, serviceName: service.name,
+    applicationId: service.applicationId, applicationCode: service.applicationCode, businessScopeId: 41,
     environment: 'prod', targetType: 'vm', hostId: service.id, k8sClusterId: 0,
     namespace: '', workloadKind: '', workloadName: '', desiredVersion: '1.2.0', currentVersion: '1.1.0',
     rollbackVersion: '', desiredState: 'running', observedState: 'running', healthState: 'healthy',
@@ -421,6 +422,9 @@ test.describe('Service business module smoke', () => {
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
     const login = await loginByApi(request, adminCredentials);
+    // Login rotates the single active session, so the page must receive the
+    // session just created or it keeps the revoked cookie from beforeEach.
+    await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
     const token = `service-smoke-${Date.now()}`;
     let scopeId = 0;
@@ -549,5 +553,272 @@ test.describe('Service business module smoke', () => {
       .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
     await page.screenshot({ path: testInfo.outputPath('service-list-mobile.png') });
+  });
+});
+
+test.describe('Service instance deploy entry (T20)', () => {
+  test.beforeEach(async ({ page }) => {
+    const login = await loginByApi(page.request, adminCredentials);
+    await installClientSession(page, login);
+    await primeChineseLocale(page);
+  });
+
+  test('instance filters query the server with environment, target and status', async ({ page }) => {
+    const fixture = await installCatalogFixture(page, 3);
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    await expect(panel.locator('tbody tr')).toHaveCount(3);
+    const instanceReads = () => fixture.reads.filter((url) => url.pathname.endsWith('/instances'));
+
+    await panel.locator('.arco-select-view').filter({ hasText: '环境' }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^prod$/ }).click();
+    await expect.poll(() => instanceReads().some((url) => url.searchParams.get('environment') === 'prod')).toBe(true);
+    expect(instanceReads().at(-1)?.searchParams.get('page')).toBe('1');
+
+    await panel.locator('.arco-select-view').filter({ hasText: '目标类型' }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^k8s$/ }).click();
+    await expect.poll(() => instanceReads().some((url) => url.searchParams.get('targetType') === 'k8s')).toBe(true);
+
+    await panel.locator('.arco-select-view').filter({ hasText: '状态' }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^启用$/ }).click();
+    await expect.poll(() => instanceReads().some((url) => url.searchParams.get('status') === 'active')).toBe(true);
+    const last = instanceReads().at(-1)!;
+    expect(last.searchParams.get('environment')).toBe('prod');
+    expect(last.searchParams.get('targetType')).toBe('k8s');
+    expect(last.searchParams.get('status')).toBe('active');
+    expect(last.searchParams.get('page')).toBe('1');
+
+    await panel.locator('.arco-select-view').filter({ hasText: '启用' }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^停用$/ }).click();
+    await expect.poll(() => instanceReads().at(-1)?.searchParams.get('status')).toBe('disabled');
+  });
+
+  test('deployment is offered only for eligible VM instances', async ({ page }) => {
+    const { instances } = await installCatalogFixture(page, 5);
+    Object.assign(instances[1], { targetType: 'k8s', hostId: 0, namespace: 'app' });
+    instances[2].status = 'disabled';
+    instances[3].desiredState = 'retired';
+    instances[4].observedState = 'retired';
+
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    await expect(panel.locator('tbody tr')).toHaveCount(5);
+    const deployActions = panel.getByRole('button', { name: '部署', exact: true });
+    await expect(deployActions).toHaveCount(1);
+    await expect(panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '部署', exact: true })).toBeVisible();
+  });
+
+  test('instance detail shows linked deployments and survives a deep link', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await installCatalogFixture(page, 2);
+    const deploymentReads: URL[] = [];
+    await page.route(/\/api\/v1\/business\/deploy\/tasks(?:\?.*)?$/, async (route) => {
+      deploymentReads.push(new URL(route.request().url()));
+      await route.fulfill({ json: { code: 200, data: {
+        items: [{ id: 94, name: 'catalog-deploy-2', status: 'success', finishedAt: '2026-11-28T08:00:00Z' }],
+        total: 1, page: 1, pageSize: 5,
+      } } });
+    });
+
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'catalog-service-2', exact: true }).click();
+    await expect(page).toHaveURL(/instanceId=2$/);
+    const drawer = page.locator('.app-drawer');
+    await expect(drawer.getByText('服务实例 #2', { exact: true })).toBeVisible();
+    await expect(drawer.getByText('当前版本')).toBeVisible();
+    await expect(drawer.getByText('1.1.0')).toBeVisible();
+    await expect(drawer.getByText('成功', { exact: true })).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'catalog-deploy-2' })).toHaveAttribute('href', '/business/deploy/task/94');
+    expect(fixture.reads.some(({ pathname }) => pathname.endsWith('/instances/2'))).toBe(true);
+    expect(deploymentReads.at(-1)?.searchParams.get('serviceInstanceId')).toBe('2');
+    expect(deploymentReads.at(-1)?.searchParams.get('pageSize')).toBe('5');
+    await captureCatalogState(page, testInfo, 't20-instance-details-1440');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(drawer.getByRole('link', { name: 'catalog-deploy-2' })).toBeVisible();
+    await captureCatalogState(page, testInfo, 't20-instance-details-390');
+  });
+
+  test('a role without deploy permission does not see the instance deploy entry', async ({ page }) => {
+    await installCatalogFixture(page, 2);
+    let deploymentReads = 0;
+    await page.route(/\/api\/v1\/business\/deploy\/tasks(?:\?.*)?$/, async (route) => {
+      deploymentReads += 1;
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 5 } } });
+    });
+    await page.route('**/api/v1/auth/me', async (route) => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      payload.data.roles = [];
+      payload.data.perms = ['business:service:list'];
+      await route.fulfill({ response, json: payload });
+    });
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    await expect(panel.locator('tbody tr')).toHaveCount(2);
+    await expect(panel.getByRole('button', { name: '部署', exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /新增|编辑|删除|协调/ })).toHaveCount(0);
+    await panel.getByRole('link', { name: 'catalog-service-2', exact: true }).click();
+    const drawer = page.locator('.app-drawer');
+    await expect(drawer.getByText('1.1.0')).toBeVisible();
+    await expect(drawer.getByText('最近部署')).toHaveCount(0);
+    expect(deploymentReads).toBe(0);
+  });
+
+  test('deploying from an instance opens the prefilled create task modal once', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installCatalogFixture(page, 1);
+    await page.route(/\/api\/v1\/business\/bizscope\/options(?:\?.*)?$/, async (route) => {
+      await route.fulfill({ json: { code: 200, data: [{ id: 41, name: 'catalog-scope', label: 'catalog-scope', value: 41 }] } });
+    });
+    await page.route(/\/api\/v1\/business\/cmdb\/hosts(?:\?.*)?$/, async (route) => {
+      await route.fulfill({ json: { code: 200, data: { items: [{ id: 1, businessScopeId: 41, hostname: 'catalog-host', ip: '10.0.0.1' }], total: 1, page: 1, pageSize: 25 } } });
+    });
+    await page.route(/\/api\/v1\/business\/cmdb\/groups(?:\?.*)?$/, async (route) => {
+      await route.fulfill({ json: { code: 200, data: [] } });
+    });
+    await page.route(/\/api\/v1\/business\/deploy\/(templates|packages|credentials|tasks)(?:\?.*)?$/, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/templates')) {
+        await route.fulfill({ json: { code: 200, data: { items: [{ id: 1, name: 'catalog-template', version: '1.0.0', description: '', category: 'base', executionMode: 'fixed', defaultAction: 'install', packageId: 2, packageName: 'catalog-package', packageVersion: '1.0.0', status: 'enabled', stepCount: 1, steps: [], createdAt: '', updatedAt: '', createdBy: '', updatedBy: '' }], total: 1, page: 1, pageSize: 100 } } });
+        return;
+      }
+      if (path.endsWith('/packages')) {
+        await route.fulfill({ json: { code: 200, data: { items: [{ id: 2, name: 'catalog-package', version: '1.0.0', description: '', executionMode: 'fixed', status: 'enabled', createdAt: '', updatedAt: '' }], total: 1, page: 1, pageSize: 100 } } });
+        return;
+      }
+      if (path.endsWith('/credentials')) {
+        await route.fulfill({ json: { code: 200, data: [] } });
+        return;
+      }
+      if (path.endsWith('/tasks')) {
+        // A stored agent task is legacy: it must stay readable and be marked
+        // as not executable because no agent protocol is implemented.
+        await route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [
+                {
+                  id: 900,
+                  name: 'legacy-agent-task',
+                  templateId: 0,
+                  templateName: '',
+                  templateVersion: '',
+                  packageId: 2,
+                  packageName: 'catalog-package',
+                  packageVersion: '1.0.0',
+                  businessScopeId: 41,
+                  businessScopeName: 'catalog-scope',
+                  serviceId: 0,
+                  serviceInstanceId: 0,
+                  serviceName: '',
+                  serviceInstanceName: '',
+                  action: 'install',
+                  targetType: 'host',
+                  targetIds: [1],
+                  executorType: 'agent',
+                  executionMode: 'fixed',
+                  status: 'draft',
+                  remark: '',
+                  externalTaskId: '',
+                  hostCount: 1,
+                  successCount: 0,
+                  failedCount: 0,
+                  runningCount: 0,
+                  skippedCount: 0,
+                  durationSeconds: 0,
+                  createdAt: '',
+                  updatedAt: '',
+                  stateVersion: '1',
+                },
+              ],
+              total: 1,
+              page: 1,
+              pageSize: 10,
+            },
+          },
+        });
+        return;
+      }
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 10 } } });
+    });
+
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    await panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '部署', exact: true }).click();
+    await expect(page).toHaveURL(/\/business\/deploy\/task\?/);
+    const intentUrl = new URL(page.url());
+    expect(intentUrl.searchParams.get('createFor')).toBe('service-instance');
+    expect(intentUrl.searchParams.get('serviceInstanceId')).toBe('1');
+    expect(intentUrl.searchParams.get('serviceId')).toBe('1');
+    expect(intentUrl.searchParams.get('businessScopeId')).toBe('41');
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('catalog-scope');
+    await expect
+      .poll(async () => dialog.locator('input').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value)))
+      .toContain('catalog-service-1 部署');
+
+    await page.screenshot({ path: testInfo.outputPath('t20-deploy-entry-1440.png') });
+    // The intent is consumed once: reloading the deploy page must not reopen the editor.
+    expect(new URL(page.url()).searchParams.has('createFor')).toBe(false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('legacy-agent-task')).toBeVisible();
+    await expect(page.getByText('不可执行')).toBeVisible();
+    const legacyTask = page.getByRole('row').filter({ hasText: 'legacy-agent-task' });
+    await expect(legacyTask.getByRole('button', { name: '详情', exact: true })).toBeVisible();
+    await expect(legacyTask.getByRole('button', { name: '启动', exact: true })).toHaveCount(0);
+    await page.getByText('不可执行').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('t20-deploy-list-after-intent.png') });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      '/business/deploy/task?createFor=service-instance&serviceId=1&serviceInstanceId=1&businessScopeId=41&hostId=1&serviceName=catalog-service-1',
+      { waitUntil: 'domcontentloaded' },
+    );
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect
+      .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+      .toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('t20-deploy-entry-390.png') });
+  });
+
+  test('the task create form does not offer the agent executor', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route(/\/api\/v1\/business\/bizscope\/options(?:\?.*)?$/, async (route) => {
+      await route.fulfill({ json: { code: 200, data: [{ id: 41, name: 'catalog-scope', label: 'catalog-scope', value: 41 }] } });
+    });
+    await page.route(/\/api\/v1\/business\/cmdb\/(hosts|groups)(?:\?.*)?$/, async (route) => {
+      if (new URL(route.request().url()).pathname.endsWith('/groups')) {
+        await route.fulfill({ json: { code: 200, data: [] } });
+        return;
+      }
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 25 } } });
+    });
+    await page.route(/\/api\/v1\/business\/deploy\/(templates|packages|credentials|tasks)(?:\?.*)?$/, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/credentials')) {
+        await route.fulfill({ json: { code: 200, data: [] } });
+        return;
+      }
+      await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 100 } } });
+    });
+
+    await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '新增', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const executorItem = dialog.locator('.arco-form-item').filter({ hasText: '执行方式' });
+    await executorItem.locator('.arco-select').click();
+    const options = page.locator('.arco-select-option:visible');
+    await expect(options.filter({ hasText: '手动执行' })).toBeVisible();
+    await expect(options.filter({ hasText: '模拟执行' })).toBeVisible();
+    await expect(options.filter({ hasText: 'SSH 执行' })).toBeVisible();
+    await expect(options.filter({ hasText: 'Agent 执行' })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('t22-executor-options-1440.png') });
   });
 });

@@ -16,6 +16,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -27,6 +28,21 @@ var storageSecretFields = []string{"secretAccessKey", "accessKeySecret"}
 type StorageService struct {
 	db              *gorm.DB
 	defaultBasePath string
+	tenantCtx       *tenant.Context
+}
+
+// WithTenantContext binds the request tenant to a shallow service clone.
+func (s *StorageService) WithTenantContext(ctx *tenant.Context) *StorageService {
+	clone := *s
+	clone.tenantCtx = ctx
+	return &clone
+}
+
+func (s *StorageService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 // NewStorageService creates a new StorageService.
@@ -79,9 +95,9 @@ func (s *StorageService) CreateStorage(dto StorageDTO, createdBy string) (*Stora
 		}
 		dto.BasePath = basePath
 	}
-	// If marking as default, clear other defaults
+	// If marking as default, clear other defaults inside this tenant only.
 	if dto.IsDefault {
-		_ = s.db.Model(&FileStorage{}).Where("is_default = ?", true).Update("is_default", false).Error
+		_ = s.tenantScoped(s.db.Model(&FileStorage{})).Where("is_default = ?", true).Update("is_default", false).Error
 	}
 
 	protectedConfig, err := secrets.EncryptConfigFields(dto.Config, storageSecretFields...)
@@ -94,6 +110,7 @@ func (s *StorageService) CreateStorage(dto StorageDTO, createdBy string) (*Stora
 	}
 
 	record := &FileStorage{
+		TenantID:  tenant.OwnerTenantID(s.tenantCtx),
 		Name:      dto.Name,
 		Type:      dto.Type,
 		BasePath:  dto.BasePath,
@@ -155,7 +172,7 @@ func (s *StorageService) EnsureDefaultStorage(createdBy string) error {
 // ListStorages returns all storage locations.
 func (s *StorageService) ListStorages() (*StorageListResponse, error) {
 	var records []FileStorage
-	if err := s.db.Order("is_default DESC, created_at DESC").Find(&records).Error; err != nil {
+	if err := s.tenantScoped(s.db).Order("is_default DESC, created_at DESC").Find(&records).Error; err != nil {
 		return nil, err
 	}
 
@@ -173,7 +190,7 @@ func (s *StorageService) ListStorages() (*StorageListResponse, error) {
 // GetStorageByID retrieves a storage by ID.
 func (s *StorageService) GetStorageByID(id uint64) (*StorageResponse, error) {
 	var record FileStorage
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toStorageResponse(&record), nil
@@ -182,7 +199,7 @@ func (s *StorageService) GetStorageByID(id uint64) (*StorageResponse, error) {
 // UpdateStorage modifies an existing storage.
 func (s *StorageService) UpdateStorage(id uint64, dto StorageDTO) error {
 	var record FileStorage
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return err
 	}
 	var existingConfig map[string]interface{}
@@ -227,13 +244,17 @@ func (s *StorageService) UpdateStorage(id uint64, dto StorageDTO) error {
 func (s *StorageService) DeleteStorage(id uint64) error {
 	// Check if there are files in this storage
 	var count int64
-	if err := s.db.Model(&FileRecord{}).Where("storage_id = ?", id).Count(&count).Error; err != nil {
+	if err := s.tenantScoped(s.db.Model(&FileRecord{})).Where("storage_id = ?", id).Count(&count).Error; err != nil {
 		return err
 	}
 	if count > 0 {
 		return fmt.Errorf("storage_has_files: %d files exist", count)
 	}
 
+	var storage FileStorage
+	if err := s.tenantScoped(s.db).First(&storage, id).Error; err != nil {
+		return err
+	}
 	return s.db.Delete(&FileStorage{}, id).Error
 }
 
@@ -277,7 +298,7 @@ func sanitizeUploadFileName(name string) (string, error) {
 func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io.Reader, size int64, uploadedBy string, owners ...*common.DataScopeReq) (*FileRecordResponse, error) {
 	// Get storage
 	var storage FileStorage
-	if err := s.db.First(&storage, storageID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&storage, storageID).Error; err != nil {
 		return nil, fmt.Errorf("storage.not_found: %w", err)
 	}
 
@@ -333,6 +354,7 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 
 	// Create file record
 	record := &FileRecord{
+		TenantID:   tenant.OwnerTenantID(s.tenantCtx),
 		StorageID:  storageID,
 		Name:       safeName,
 		Path:       relativePath,
@@ -362,7 +384,7 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 
 // ListFiles returns files with filtering.
 func (s *StorageService) ListFiles(query FileRecordListQuery) (*FileRecordListResponse, error) {
-	db := s.db.Model(&FileRecord{})
+	db := s.tenantScoped(s.db.Model(&FileRecord{}))
 
 	if query.StorageID > 0 {
 		db = db.Where("storage_id = ?", query.StorageID)
@@ -397,7 +419,7 @@ func (s *StorageService) ListFiles(query FileRecordListQuery) (*FileRecordListRe
 	for _, r := range records {
 		if _, exists := storageMap[r.StorageID]; !exists {
 			var storage FileStorage
-			if err := s.db.First(&storage, r.StorageID).Error; err == nil {
+			if err := s.tenantScoped(s.db).First(&storage, r.StorageID).Error; err == nil {
 				storageMap[r.StorageID] = &storage
 			}
 		}
@@ -419,12 +441,12 @@ func (s *StorageService) ListFiles(query FileRecordListQuery) (*FileRecordListRe
 // GetFileByID retrieves a file record by ID.
 func (s *StorageService) GetFileByID(id uint64) (*FileRecordResponse, error) {
 	var record FileRecord
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 
 	var storage FileStorage
-	_ = s.db.First(&storage, record.StorageID).Error
+	_ = s.tenantScoped(s.db).First(&storage, record.StorageID).Error
 
 	return s.toFileRecordResponse(&record, &storage), nil
 }
@@ -432,12 +454,12 @@ func (s *StorageService) GetFileByID(id uint64) (*FileRecordResponse, error) {
 // DeleteFile removes a file record and physical file.
 func (s *StorageService) DeleteFile(id uint64) error {
 	var record FileRecord
-	if err := s.db.First(&record, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
 		return err
 	}
 
 	var storage FileStorage
-	if err := s.db.First(&storage, record.StorageID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&storage, record.StorageID).Error; err != nil {
 		return err
 	}
 
@@ -470,7 +492,7 @@ func (s *StorageService) GetFilePath(id uint64) (string, error) {
 }
 
 func (s *StorageService) getFilePathContext(ctx context.Context, id uint64) (string, error) {
-	db := s.db.WithContext(ctx)
+	db := s.tenantScoped(s.db.WithContext(ctx))
 	var record FileRecord
 	if err := db.First(&record, id).Error; err != nil {
 		return "", err

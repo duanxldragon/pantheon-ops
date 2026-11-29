@@ -1,0 +1,91 @@
+{
+  "roleKey": "k8s_ro_matrix_1795869451538",
+  "roleId": 8,
+  "readCount": 11,
+  "readDenied": 0,
+  "writeCount": 7,
+  "writeAllowed": 0,
+  "reads": [
+    {
+      "path": "/business/k8s/clusters",
+      "code": 200
+    },
+    {
+      "path": "/business/k8s/workloads?clusterId=1",
+      "code": 500
+    },
+    {
+      "path": "/business/k8s/clusters/1/configmaps",
+      "code": 500
+    },
+    {
+      "path": "/business/k8s/clusters/1/secrets",
+      "code": 500
+    },
+    {
+      "path": "/business/k8s/clusters/1/services",
+      "code": 404
+    },
+    {
+      "path": "/business/k8s/ingresses",
+      "code": 500
+    },
+    {
+      "path": "/business/k8s/storage/pvs",
+      "code": 200
+    },
+    {
+      "path": "/business/k8s/releases",
+      "code": 200
+    },
+    {
+      "path": "/business/k8s/backup/velero/status",
+      "code": 400
+    },
+    {
+      "path": "/business/k8s/backup/backups",
+      "code": 400
+    },
+    {
+      "path": "/business/k8s/backup/locations",
+      "code": 200
+    }
+  ],
+  "writes": [
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/sync",
+      "code": 403
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/default/deployment/foo/scale",
+      "code": 403
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/workloads/default/deployment/foo/restart",
+      "code": 403
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/backup/backups",
+      "code": 403
+    },
+    {
+      "method": "DELETE",
+      "path": "/business/k8s/backup/backups/1",
+      "code": 403
+    },
+    {
+      "method": "DELETE",
+      "path": "/business/k8s/clusters/1",
+      "code": 403
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/storage/pvs/sync",
+      "code": 403
+    }
+  ]
+}

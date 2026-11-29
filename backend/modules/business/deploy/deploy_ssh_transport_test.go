@@ -310,8 +310,8 @@ func TestDeploySSHTransportCancelDuringOutput(t *testing.T) {
 	}
 	cancel()
 	result := awaitDeploySSHTransport(t, runner, done)
-	if !errors.Is(result.err, context.Canceled) {
-		t.Fatalf("cancel error = %v", result.err)
+	if !errors.Is(result.err, context.Canceled) || !errors.Is(result.err, errRemoteStateUnknown) {
+		t.Fatalf("in-flight command cancellation = %v", result.err)
 	}
 }
 

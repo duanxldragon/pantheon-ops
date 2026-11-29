@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -12,7 +13,7 @@ import {
   Switch,
   Tag,
 } from '@arco-design/web-react';
-import { IconDelete, IconDownload, IconEdit, IconPlus, IconTags } from '@arco-design/web-react/icon';
+import { IconDelete, IconDownload, IconEdit, IconEye, IconPlus, IconTags } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { TFunction } from 'i18next';
 import {
@@ -59,10 +60,12 @@ function buildLabelSchemaColumns(options: {
   t: TFunction;
   canUpdate: boolean;
   canDelete: boolean;
+  canViewHosts: boolean;
   onEdit: (row: LabelSchemaRow) => void;
+  onViewHosts: (row: LabelSchemaRow) => void;
   removeRow: (row: LabelSchemaRow) => Promise<void>;
 }): ColumnProps<LabelSchemaRow>[] {
-  const { t, canUpdate, canDelete, onEdit, removeRow } = options;
+  const { t, canUpdate, canDelete, canViewHosts, onEdit, onViewHosts, removeRow } = options;
   return [
     {
       title: t('business.cmdb.label.schema.key'),
@@ -145,6 +148,18 @@ function buildLabelSchemaColumns(options: {
       width: TABLE_ACTION_COLUMN_WIDTH.compact,
       render: (_: unknown, row) => (
         <Space className="system-list__actions">
+          {canViewHosts ? (
+            <Button
+              type="text"
+              size="small"
+              icon={<IconEye />}
+              onClick={() => {
+                onViewHosts(row);
+              }}
+            >
+              {t('business.cmdb.label.viewHosts')}
+            </Button>
+          ) : null}
           {canUpdate ? (
             <Button
               type="text"
@@ -346,6 +361,7 @@ function LabelSchemaBatchBar({
 export default function CmdbLabelSchemaList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
+  const navigate = useNavigate();
   const governanceRail = useGovernanceRail();
   const [form] = Form.useForm<LabelFormValues>();
   const [data, setData] = useState<LabelSchemaRow[]>([]);
@@ -367,6 +383,7 @@ export default function CmdbLabelSchemaList() {
   const canDelete = hasPerm('business:cmdb:label:delete');
   const canExport = hasPerm('business:cmdb:label:export');
   const canImport = hasPerm('business:cmdb:label:import');
+  const canViewHosts = hasPerm('business:cmdb:host:view');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -574,9 +591,15 @@ export default function CmdbLabelSchemaList() {
     await loadData();
   }, [loadData, t]);
 
+  const openHosts = useCallback((row: LabelSchemaRow) => {
+    navigate(`/business/cmdb/host?labelKey=${encodeURIComponent(row.key)}`);
+  }, [navigate]);
+
   const columns = useMemo<ColumnProps<LabelSchemaRow>[]>(
-    () => buildLabelSchemaColumns({ t, canUpdate, canDelete, onEdit: openEdit, removeRow }),
-    [canDelete, canUpdate, openEdit, removeRow, t],
+    () => buildLabelSchemaColumns({
+      t, canUpdate, canDelete, canViewHosts, onEdit: openEdit, onViewHosts: openHosts, removeRow,
+    }),
+    [canDelete, canUpdate, canViewHosts, openEdit, openHosts, removeRow, t],
   );
 
   return (

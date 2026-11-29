@@ -1,7 +1,7 @@
 # 部署凭据资源授权与管理页面
 
-- Status: in-progress
-- Updated: 2026-11-25
+- Status: completed
+- Updated: 2026-11-27
 - Baseline: main `cb880eea`（规划基线 a2d69d4a，foundation `pantheon-base-v0.18.9`）
 - Owner: 部署凭据负责人
 - Priority: P1
@@ -10,7 +10,7 @@
 
 ## Next Atomic Action
 
-在有授权部署主机的环境执行 V5：创建业务域凭据 → 真实 SSH 启动 → 轮换密钥后再次启动 → 停用后启动被拒；同时用浏览器在 1440px/390px 截图管理页的 list/create/edit/error 状态，补齐后再置 completed。
+无。V5 与 1440/390px 视觉验收已完成；凭据级 tenant 隔离转 T19 V4。
 
 ## Evidence
 
@@ -22,7 +22,7 @@
 
 ## Known Gaps
 
-1. V5 真实 SSH 凭据使用/轮换未执行（无授权主机）。
-2. 管理页面无浏览器渲染证据（仅 tsc/eslint/build 通过）。
-3. `tenant_id` 仍为 0，凭据级租户隔离待业务路由携带租户声明（T14/T19）。
+1. [closed 2026-11-27] V5 真实 SSH 凭据使用/轮换已在 115.190.251.143 执行（`v5-live/summary.md`）。
+2. [closed 2026-11-27] 1440px/390px 列表/创建错误/创建成功/编辑截图见 `visual/`；明暗主题未单独截图。
+3. [delegated] `tenant_id` 仍为 0，凭据级租户隔离由 T19 V4 验证（T14 负责扩展表租户归属）。
 4. `businessOverlayComponentRegistry.ts` 仅追加页面注册，作为业务 overlay 扩展点记录在 manifest expectedFiles。

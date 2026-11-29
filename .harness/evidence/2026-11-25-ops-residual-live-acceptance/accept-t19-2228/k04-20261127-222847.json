@@ -1,0 +1,123 @@
+{
+  "id": "k04",
+  "intent": "sync real remote nodes and capacity",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "cluster": {
+      "id": 1,
+      "code": "accept-t19-2228",
+      "name": "accept-t19-2228",
+      "environment": "dev",
+      "businessScopeId": 1,
+      "businessScopeName": "accept-t19-2228",
+      "deptId": 0,
+      "apiServer": "https://115.190.251.143:6443",
+      "version": "v1.36.3+k3s1",
+      "status": "healthy",
+      "totalNodes": 1,
+      "readyNodes": 1,
+      "totalPods": 18,
+      "runningPods": 16,
+      "cpuCapacity": 4,
+      "cpuAllocatable": 4,
+      "memoryCapacity": 3.8250770568847656,
+      "memoryAllocatable": 3.8250770568847656,
+      "lastSyncedAt": "2026-11-27T22:29:00+08:00",
+      "remark": "accept-t19-2228",
+      "createdAt": "2026-11-27T22:28:54+08:00",
+      "updatedAt": "2026-11-27T22:29:00+08:00",
+      "createdBy": "1",
+      "updatedBy": "1",
+      "credentialRefId": 1,
+      "credentialVersion": 1,
+      "credentialStatus": "active"
+    },
+    "nodes": {
+      "items": [
+        {
+          "name": "iv-yedenmmwhsqc6iu4z5p6",
+          "status": "ready",
+          "internalIp": "192.168.94.127",
+          "os": "Ubuntu 24.04 LTS",
+          "kubeletVersion": "v1.36.3+k3s1",
+          "cpuCapacity": "4",
+          "memoryCapacity": "4010884Ki",
+          "podCapacity": 110,
+          "allocatablePods": 110
+        }
+      ],
+      "total": 1
+    }
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/sync",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 5859,
+      "data": {
+        "id": 1,
+        "code": "accept-t19-2228",
+        "name": "accept-t19-2228",
+        "environment": "dev",
+        "businessScopeId": 1,
+        "businessScopeName": "accept-t19-2228",
+        "deptId": 0,
+        "apiServer": "https://115.190.251.143:6443",
+        "version": "v1.36.3+k3s1",
+        "status": "healthy",
+        "totalNodes": 1,
+        "readyNodes": 1,
+        "totalPods": 18,
+        "runningPods": 16,
+        "cpuCapacity": 4,
+        "cpuAllocatable": 4,
+        "memoryCapacity": 3.8250770568847656,
+        "memoryAllocatable": 3.8250770568847656,
+        "lastSyncedAt": "2026-11-27T22:29:00+08:00",
+        "remark": "accept-t19-2228",
+        "createdAt": "2026-11-27T22:28:54+08:00",
+        "updatedAt": "2026-11-27T22:29:00+08:00",
+        "createdBy": "1",
+        "updatedBy": "1",
+        "credentialRefId": 1,
+        "credentialVersion": 1,
+        "credentialStatus": "active"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters/1/nodes",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 1719,
+      "data": {
+        "items": [
+          {
+            "name": "iv-yedenmmwhsqc6iu4z5p6",
+            "status": "ready",
+            "internalIp": "192.168.94.127",
+            "os": "Ubuntu 24.04 LTS",
+            "kubeletVersion": "v1.36.3+k3s1",
+            "cpuCapacity": "4",
+            "memoryCapacity": "4010884Ki",
+            "podCapacity": 110,
+            "allocatablePods": 110
+          }
+        ],
+        "total": 1
+      }
+    }
+  ],
+  "durationMs": 7578,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k04-20261127-222847.json"
+}

@@ -1,18 +1,64 @@
 package k8s
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/casbin/casbin/v2"
 	"github.com/casbin/casbin/v2/model"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts/businessauth"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
+var k8sProvidersOnce sync.Once
+
+// ensureK8sBusinessProviders supplies the sealed tenant providers and a
+// non-dialled Redis client that the fail-closed tenant group requires. Route
+// enumeration never issues a request, so the client is never contacted.
+func ensureK8sBusinessProviders(t *testing.T) {
+	t.Helper()
+	k8sProvidersOnce.Do(func() {
+		if err := contracts.RegisterBusinessTenantModeReader(k8sTestMode{}); err != nil {
+			t.Fatalf("register tenant mode reader: %v", err)
+		}
+		if err := contracts.RegisterBusinessAuthorizationReader(k8sTestAuthorization{}); err != nil {
+			t.Fatalf("register authorization reader: %v", err)
+		}
+		if err := contracts.SealBusinessTenantProviders(); err != nil {
+			t.Fatalf("seal business providers: %v", err)
+		}
+	})
+	if database.RDB == nil {
+		database.RDB = redis.NewClient(&redis.Options{Addr: "127.0.0.1:0"})
+		t.Cleanup(func() { database.RDB = nil })
+	}
+}
+
+type k8sTestMode struct{}
+
+func (k8sTestMode) ReadMode(context.Context) (string, error) { return tenant.ModeCompat, nil }
+
+type k8sTestAuthorization struct{}
+
+func (k8sTestAuthorization) RefreshPrincipal(_ context.Context, identity businessauth.Identity) (businessauth.Principal, error) {
+	return businessauth.Principal{Identity: identity}, nil
+}
+
+func (k8sTestAuthorization) Authorize(context.Context, businessauth.Input) (businessauth.Authorization, error) {
+	return businessauth.Authorization{}, nil
+}
+
 func TestK8sPermissionRoutesMatchActualActions(t *testing.T) {
+	ensureK8sBusinessProviders(t)
 	db := testmysql.Open(t)
 	router := gin.New()
 	InitK8sModule(router.Group("/api/v1"), db, nil)
@@ -65,6 +111,7 @@ func TestK8sPermissionRoutesMatchActualActions(t *testing.T) {
 }
 
 func TestK8sServicePermissionRoutesMatchActualActions(t *testing.T) {
+	ensureK8sBusinessProviders(t)
 	db := testmysql.Open(t)
 	router := gin.New()
 	InitK8sModule(router.Group("/api/v1"), db, nil)

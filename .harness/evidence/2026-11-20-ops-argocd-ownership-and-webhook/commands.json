@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-20-ops-argocd-ownership-and-webhook",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28",
+  "status": "in-progress",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/cicd/argocd)",
+    "reviewer": "查无漏 independent read-only review of the bounded patch; did not rerun tests"
+  },
+  "candidate": {
+    "head": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
+    "worktree": "uncommitted",
+    "sourceSha256": {
+      "backend/modules/business/cicd/argocd/argocd_webhook.go": "96bbdddc02cf05cf4243d41def42e2858e81a3a01a5fa36ce8e3ee7191aa739d",
+      "backend/modules/business/cicd/argocd/argocd_webhook_security_test.go": "7f36b323b2981b0f455b2000493b28998b27ebd9b3922c94460fbd237d80e79c",
+      "backend/modules/business/cicd/argocd/argocd_webhook_test.go": "9dd5dedc8d044ad8715f205a671ed65480c322eb2a8666b89b0feeb1ffc5137d",
+      "backend/modules/business/cicd/cicd.go": "fef76a4c5586d787ec4dd42c78e8c1a8054eab09e0f76b3153845875372fb513"
+    }
+  },
+  "commands": [
+    {
+      "command": "go test -count=1 -run ^(TestWebhookAuthenticationFailsClosed|TestWebhookHandlersRejectBeforeDatabaseAccess|TestReadWebhookBodyLimitAndReadFailure)$ ./modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test -count=1 ./modules/business/cicd/argocd/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "2026-11-27 re-run after adding tenant context to ArgoCDService/handlers and tenant_id model/migration: ok 9.500s with local MySQL."
+    },
+    {
+      "command": "go test -race -v -count=1 -timeout=30m ./modules/business/cicd/argocd/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "environment": {
+        "CGO_ENABLED": "1",
+        "compilerPath": "D:/msys64/mingw64/bin",
+        "mysqlHost": "127.0.0.1:3306",
+        "databasePrefix": "ops_t12_20261127",
+        "PANTHEON_TEST_DSN_REQUIRED": "true"
+      },
+      "logSha256": "00e11570987261b6e849d93fd39cb40891c61ee94ce834e315addeb9f52e1dc5",
+      "packages": [
+        "ok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd\t28.640s",
+        "ok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/opsinit\t1.418s"
+      ],
+      "skippedTests": 0,
+      "dataRaceObserved": false
+    },
+    {
+      "command": "grep -rn \"NewWebhookHandler\\|HandleGitWebhook\\|HandleArgoCDWebhook\" --include=*.go backend/ | grep -v _test.go",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Entry-point audit: the only references are the definitions in argocd_webhook.go. No server bootstrap, module registration or route table constructs the handler, so both receivers are unmounted in production."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/cicd/argocd/ -run 'TestClaimDelivery|TestProcessArgoCDEvent' -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Real local MySQL (DSN from .env, no skip allowed): 12 subtests pass. Covers durable replay refusal, cross-source isolation, body-digest fallback for Argo CD, 8-way concurrent replay admitting exactly one copy, older-generation rejection, equal-generation acceptance, foreign-uid refusal, and the unguarded fallback when the payload carries no generation."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Whole package against real MySQL including the tenant suites, 10.0s."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/deploy/ -run TestCICDWebhookReceiptMigration -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Migration 000044 upgrade path on a real MySQL table that predates the columns: adds remote_uid/remote_generation without touching the existing row, provisions both receiver tables with the UNIQUE (source, delivery_id) key, survives a second run, and the down script drops only the receipt table."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN_REQUIRED=1 go test ./pkg/database/ -run TestMigrationChainRollsBackAndReapplies",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "The real migration chain applies 000044 on an empty database and rolls the whole chain back and up again, so the guarded statements are safe before the Argo CD tables exist."
+    },
+    {
+      "command": "go vet ./modules/business/cicd/argocd/ ./modules/business/deploy/",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "No findings after the new receipt, convergence and migration-test files."
+    }
+  ],
+  "knownGaps": [
+    "The two receivers stay unmounted: a webhook delivery carries no authenticated tenant provenance, so in multi mode the legacy-receipt gate refuses it. Enabling them needs a Base-first shared auth/CSRF extension and a per-server tenant binding, which this repository cannot decide alone.",
+    "ArgoCD notifications authenticate with a configured bearer token, not a payload HMAC; per-server/tenant credential binding remains open.",
+    "Real Argo CD provider and two-domain least-role acceptance (E02) were not performed because the receiver is not enabled; the entry state and reason are recorded above instead.",
+    "Repository dual-write remains open.",
+    "The generation guard applies only when the notification payload carries metadata.generation and metadata.uid; a real provider payload fixture is still needed to confirm the field shapes."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/",
+    "evidence": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/review.md",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  },
+  "evidenceState": "outcome-supported"
+}

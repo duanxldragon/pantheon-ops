@@ -17,6 +17,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/storage"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/workload"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -112,13 +113,23 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	ingressSvc := ingress.NewIngressService(db, clusterSvc, namespaceSvc)
 	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
 
-	// Initialize K8s Install module
-	installSvc := install.InitInstallModule(r, db, hostService)
+	// Initialize K8s Install module on a tenant-scoped group. The path stays
+	// /api/v1/install, but token, tenant context, authorization and data scope
+	// now apply; no permission route owns it yet, so it stays admin-only.
+	installGroup, err := contracts.TenantScopedBusinessGroup(r, "/install", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
+	if err != nil {
+		panic(err)
+	}
+	installSvc := install.InitInstallModule(installGroup, db, hostService)
 
 	// Velero Backup module (v1.2 real integration: CRD create/delete, status
-	// reconciler, DataScope on reads). Routes are registered under the
-	// DataScopedGroup so token + Casbin + data-scope middleware apply.
-	backup.InitBackupModule(contracts.DataScopedGroup(r, k8sRoutePath, db), db, clusterSvc, namespaceSvc)
+	// reconciler, tenant + data scope on reads). Routes use the same
+	// fail-closed tenant group as the rest of the k8s module.
+	backupGroup, err := contracts.TenantScopedBusinessGroup(r, k8sRoutePath, contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
+	if err != nil {
+		panic(err)
+	}
+	backup.InitBackupModule(backupGroup, db, clusterSvc, namespaceSvc)
 
 	// Initialize RBAC module
 	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)
@@ -141,7 +152,11 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 		SeedMenusFunc: seedMenus,
 		SeedI18nFunc:  seedI18n,
 		Register: func(r *gin.RouterGroup) {
-			k8s := contracts.DataScopedGroup(r, k8sRoutePath, db)
+			k8s, err := contracts.TenantScopedBusinessGroup(r, k8sRoutePath, contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
+			if err != nil {
+				panic(err)
+			}
+
 			clusterHandler.RegisterRoutes(k8s)
 			namespaceHandler.RegisterRoutes(k8s)
 			workloadHandler.RegisterRoutes(k8s)

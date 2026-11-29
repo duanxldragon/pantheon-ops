@@ -8,6 +8,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -19,11 +20,26 @@ var (
 )
 
 type GroupService struct {
-	db *gorm.DB
+	db        *gorm.DB
+	tenantCtx *tenant.Context
 }
 
 func NewGroupService(db *gorm.DB) *GroupService {
 	return &GroupService{db: db}
+}
+
+// WithTenantContext binds the request tenant to a shallow service clone.
+func (s *GroupService) WithTenantContext(ctx *tenant.Context) *GroupService {
+	clone := *s
+	clone.tenantCtx = ctx
+	return &clone
+}
+
+func (s *GroupService) tenantScoped(db *gorm.DB) *gorm.DB {
+	if s.tenantCtx == nil {
+		return db
+	}
+	return db.Scopes(tenant.WithTenantScope(s.tenantCtx))
 }
 
 func (s *GroupService) Migrate() error {
@@ -38,7 +54,7 @@ func (s *GroupService) List(dataScope *common.DataScopeReq) ([]GroupResponse, er
 		return nil, errors.New("database.not_initialized")
 	}
 	var groups []Group
-	if err := s.db.Order("parent_id ASC, id DESC").Find(&groups).Error; err != nil {
+	if err := s.tenantScoped(s.db).Order("parent_id ASC, id DESC").Find(&groups).Error; err != nil {
 		return nil, err
 	}
 	hosts, err := s.scopedHosts(dataScope)
@@ -64,7 +80,7 @@ func (s *GroupService) GetByID(id uint64, dataScope *common.DataScopeReq) (*Grou
 		return nil, errors.New("database.not_initialized")
 	}
 	var group Group
-	if err := s.db.First(&group, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("cmdbgroup.not_found")
 		}
@@ -94,6 +110,7 @@ func (s *GroupService) Create(req CreateGroupRequest, dataScope *common.DataScop
 	}
 	condJSON, _ := json.Marshal(req.Conditions)
 	group := Group{
+		TenantID:    tenant.OwnerTenantID(s.tenantCtx),
 		ParentID:    req.ParentID,
 		Name:        req.Name,
 		Conditions:  datatypes.JSON(condJSON),
@@ -119,7 +136,7 @@ func (s *GroupService) Update(id uint64, req UpdateGroupRequest, dataScope *comm
 		return nil, errors.New("database.not_initialized")
 	}
 	var group Group
-	if err := s.db.First(&group, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("cmdbgroup.not_found")
 		}
@@ -146,10 +163,10 @@ func (s *GroupService) Update(id uint64, req UpdateGroupRequest, dataScope *comm
 		updates["conditions"] = datatypes.JSON(condJSON)
 	}
 	updates["updated_at"] = time.Now()
-	if err := s.db.Model(&group).Updates(updates).Error; err != nil {
+	if err := s.tenantScoped(s.db).Model(&group).Updates(updates).Error; err != nil {
 		return nil, err
 	}
-	if err := s.db.First(&group, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		return nil, err
 	}
 	hosts, err := s.scopedHosts(dataScope)
@@ -169,13 +186,13 @@ func (s *GroupService) Delete(id uint64) error {
 		return errors.New("database.not_initialized")
 	}
 	var childCount int64
-	if err := s.db.Model(&Group{}).Where("parent_id = ?", id).Count(&childCount).Error; err != nil {
+	if err := s.tenantScoped(s.db.Model(&Group{})).Where("parent_id = ?", id).Count(&childCount).Error; err != nil {
 		return err
 	}
 	if childCount > 0 {
 		return ErrGroupHasChildren
 	}
-	result := s.db.Delete(&Group{}, id)
+	result := s.tenantScoped(s.db).Delete(&Group{}, id)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -190,7 +207,7 @@ func (s *GroupService) GetMembers(id uint64, dataScope *common.DataScopeReq) ([]
 		return nil, nil, errors.New("database.not_initialized")
 	}
 	var group Group
-	if err := s.db.First(&group, id).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil, errors.New("cmdbgroup.not_found")
 		}
@@ -241,7 +258,7 @@ func (s *GroupService) validateParent(currentID, parentID uint64) error {
 		return ErrGroupCycle
 	}
 	var parent Group
-	if err := s.db.First(&parent, parentID).Error; err != nil {
+	if err := s.tenantScoped(s.db).First(&parent, parentID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("cmdbgroup.parent_not_found")
 		}
@@ -255,7 +272,7 @@ func (s *GroupService) validateParent(currentID, parentID uint64) error {
 			return ErrGroupCycle
 		}
 		nextID := parent.ParentID
-		if err := s.db.First(&parent, nextID).Error; err != nil {
+		if err := s.tenantScoped(s.db).First(&parent, nextID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}
@@ -274,7 +291,7 @@ func (s *GroupService) conditionChainForGroup(group Group) ([]datatypes.JSON, er
 			return nil, ErrGroupCycle
 		}
 		var parent Group
-		if err := s.db.First(&parent, parentID).Error; err != nil {
+		if err := s.tenantScoped(s.db).First(&parent, parentID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				break
 			}
@@ -351,7 +368,7 @@ func attachGroupChildren(item GroupResponse, childrenByParent map[uint64][]Group
 
 func (s *GroupService) scopedHosts(dataScope *common.DataScopeReq) ([]Host, error) {
 	var hosts []Host
-	if err := s.db.Model(&Host{}).Scopes(database.WithDataScope(dataScope)).Find(&hosts).Error; err != nil {
+	if err := s.tenantScoped(s.db.Model(&Host{})).Scopes(database.WithDataScope(dataScope)).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
 	return hosts, nil

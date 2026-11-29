@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	corev1 "k8s.io/api/core/v1"
@@ -84,6 +85,18 @@ type SecretService struct {
 // NewSecretService creates a Kubernetes Secret service.
 func NewSecretService(clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *SecretService {
 	return &SecretService{clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
+}
+
+// WithTenantContext rebinds the cluster and namespace services to the request tenant.
+func (s *SecretService) WithTenantContext(ctx *tenant.Context) *SecretService {
+	clone := *s
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
 }
 
 // List returns Secret metadata visible in a namespace.
@@ -241,6 +254,10 @@ func NewSecretHandler(svc *SecretService, rbacSvc *rbac.K8sRBACService) *SecretH
 	return &SecretHandler{svc: svc, rbacSvc: rbacSvc}
 }
 
+func (h *SecretHandler) service(c *gin.Context) *SecretService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers Secret endpoints.
 func (h *SecretHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/clusters/:id/secrets", h.List)
@@ -261,7 +278,7 @@ func (h *SecretHandler) List(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.List(clusterID, query, common.GetDataScope(c))
+	resp, err := h.service(c).List(clusterID, query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.secret.list_failed")
 		return
@@ -276,7 +293,7 @@ func (h *SecretHandler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc.Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
+	resp, err := h.service(c).Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.secret.not_found")
 		return
@@ -307,7 +324,7 @@ func (h *SecretHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	resp, err := h.svc.Create(clusterID, namespace, req, common.GetDataScope(c))
+	resp, err := h.service(c).Create(clusterID, namespace, req, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.secret.create_failed")
 		return
@@ -333,7 +350,7 @@ func (h *SecretHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.svc.DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.secret.delete_failed")
 		return
 	}

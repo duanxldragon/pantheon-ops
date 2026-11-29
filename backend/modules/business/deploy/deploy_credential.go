@@ -56,7 +56,7 @@ func (s *DeployService) credentialVisibleQuery(dataScope *common.DataScopeReq) (
 }
 
 func (s *DeployService) credentialVisibleQueryFrom(db *gorm.DB, dataScope *common.DataScopeReq) (*gorm.DB, error) {
-	db = db.Model(&DeployCredentialRef{})
+	db = s.scoped(db.Model(&DeployCredentialRef{}))
 	if dataScope == nil || dataScope.IsAdmin {
 		return db, nil
 	}
@@ -137,7 +137,9 @@ func (s *DeployService) CreateCredential(req CreateDeployCredentialRequest, acto
 	if err != nil {
 		return nil, err
 	}
-	item := DeployCredentialRef{BusinessScopeID: req.BusinessScopeID, Name: strings.TrimSpace(req.Name), Username: strings.TrimSpace(req.Username), AuthMode: req.AuthMode, SecretEncrypted: secret, Version: 1, Status: bizScopeStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	item := DeployCredentialRef{
+		TenantID:        s.TenantOwnerID(),
+		BusinessScopeID: req.BusinessScopeID, Name: strings.TrimSpace(req.Name), Username: strings.TrimSpace(req.Username), AuthMode: req.AuthMode, SecretEncrypted: secret, Version: 1, Status: bizScopeStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := s.db.Create(&item).Error; err != nil {
 		return nil, err
 	}
@@ -237,7 +239,7 @@ func (s *DeployService) DeleteCredential(id uint64, dataScope *common.DataScopeR
 			return err
 		}
 		var used int64
-		if err := tx.Model(&DeployTask{}).Where("credential_ref_id = ?", id).Count(&used).Error; err != nil {
+		if err := s.scoped(tx.Model(&DeployTask{})).Where("credential_ref_id = ?", id).Count(&used).Error; err != nil {
 			return err
 		}
 		if used > 0 {
@@ -300,7 +302,7 @@ func (s *DeployService) resolveStartCredential(req StartTaskRequest, task Deploy
 		return req, 0, errors.New("business.deploy.credential.required")
 	}
 	var ref DeployCredentialRef
-	if err := s.db.First(&ref, req.CredentialRefID).Error; err != nil {
+	if err := s.scoped(s.db).First(&ref, req.CredentialRefID).Error; err != nil {
 		return req, 0, errors.New("business.deploy.credential.not_found")
 	}
 	if !credentialMatchesTaskScope(ref, task, allowGlobal) {

@@ -1,0 +1,177 @@
+{
+  "id": "k08",
+  "intent": "Service CRUD CAS against remote cluster",
+  "userModel": "authenticated admin unless stated",
+  "setup": "local Ops; pinned SSH to 115.190.251.143; dedicated namespace",
+  "harness": ".local/acceptance-20261121/k8s-live.py",
+  "expected": "assertions hold",
+  "fixesApplied": [],
+  "cleanup": "owned fixtures tracked in checkpoint.json",
+  "actual": {
+    "created": {
+      "name": "accept-service",
+      "namespace": "accept-t19-2228",
+      "type": "ClusterIP",
+      "clusterIP": "10.43.153.161",
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "targetPort": 8080,
+          "nodePort": 0,
+          "protocol": "TCP"
+        }
+      ],
+      "selector": {
+        "app": "accept-workload"
+      },
+      "loadBalancerIP": "",
+      "resourceVersion": "2672044",
+      "uid": "481833b2-83c9-46a9-9a5f-3c092bc0e105"
+    },
+    "current": {
+      "name": "accept-service",
+      "namespace": "accept-t19-2228",
+      "type": "ClusterIP",
+      "clusterIP": "10.43.153.161",
+      "ports": [
+        {
+          "name": "http",
+          "port": 8080,
+          "targetPort": 8080,
+          "nodePort": 0,
+          "protocol": "TCP"
+        }
+      ],
+      "selector": {
+        "app": "accept-workload",
+        "revision": "2"
+      },
+      "loadBalancerIP": "",
+      "resourceVersion": "2672047",
+      "uid": "481833b2-83c9-46a9-9a5f-3c092bc0e105"
+    },
+    "conflictCode": 409
+  },
+  "status": "PASS",
+  "calls": [
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/services?namespace=accept-t19-2228",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 469,
+      "data": {
+        "name": "accept-service",
+        "namespace": "accept-t19-2228",
+        "type": "ClusterIP",
+        "clusterIP": "10.43.153.161",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": 8080,
+            "nodePort": 0,
+            "protocol": "TCP"
+          }
+        ],
+        "selector": {
+          "app": "accept-workload"
+        },
+        "loadBalancerIP": "",
+        "resourceVersion": "2672044",
+        "uid": "481833b2-83c9-46a9-9a5f-3c092bc0e105"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/business/k8s/clusters/1/services/accept-service?namespace=accept-t19-2228",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 1984,
+      "data": {
+        "name": "accept-service",
+        "namespace": "accept-t19-2228",
+        "type": "ClusterIP",
+        "clusterIP": "10.43.153.161",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": 8080,
+            "nodePort": 0,
+            "protocol": "TCP"
+          }
+        ],
+        "selector": {
+          "app": "accept-workload",
+          "revision": "2"
+        },
+        "loadBalancerIP": "",
+        "resourceVersion": "2672047",
+        "uid": "481833b2-83c9-46a9-9a5f-3c092bc0e105"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/business/k8s/clusters/1/services/accept-service?namespace=accept-t19-2228",
+      "httpStatus": 409,
+      "code": 409,
+      "message": "k8s.service.resource_version_conflict",
+      "durationMs": 391,
+      "data": null
+    },
+    {
+      "method": "GET",
+      "path": "/business/k8s/clusters/1/services/accept-service?namespace=accept-t19-2228",
+      "httpStatus": 200,
+      "code": 200,
+      "message": "success",
+      "durationMs": 406,
+      "data": {
+        "name": "accept-service",
+        "namespace": "accept-t19-2228",
+        "type": "ClusterIP",
+        "clusterIP": "10.43.153.161",
+        "ports": [
+          {
+            "name": "http",
+            "port": 8080,
+            "targetPort": 8080,
+            "nodePort": 0,
+            "protocol": "TCP"
+          }
+        ],
+        "selector": {
+          "app": "accept-workload",
+          "revision": "2"
+        },
+        "loadBalancerIP": "",
+        "resourceVersion": "2672047",
+        "uid": "481833b2-83c9-46a9-9a5f-3c092bc0e105"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/business/k8s/clusters/1/services/accept-service?namespace=accept-t19-2228",
+      "httpStatus": 400,
+      "code": 400,
+      "message": "k8s.service.resource_version_required",
+      "durationMs": 0,
+      "data": null
+    },
+    {
+      "method": "POST",
+      "path": "/business/k8s/clusters/1/services?namespace=accept-t19-2228",
+      "httpStatus": 400,
+      "code": 400,
+      "message": "common.param_invalid",
+      "durationMs": 16,
+      "data": null
+    }
+  ],
+  "durationMs": 3266,
+  "evidence": ".harness\\evidence\\2026-11-25-ops-residual-live-acceptance\\accept-t19-2228\\k08-20261127-222847.json"
+}

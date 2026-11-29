@@ -4,8 +4,8 @@ doc_type: Remediation
 layer: platform
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-status: Active
-updated_at: 2026-11-25
+status: Archived
+updated_at: 2026-11-28
 ---
 
 # Task Packet: 2026-11-25-ops-tenant-runtime-enforcement
@@ -117,10 +117,10 @@ business/*
 
 - [x] Layer and boundary declared
 - [x] Contract anchors read
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
 - [ ] Review completed
 
 ## Status
 
-planned。依赖 T14 第一阶段（PR #225）与 CI MySQL 服务。
+in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）、第 4 组（k8s）、第 5 组（filedist）、第 7 组（observability）已落地；第 6 组只剩真实 ArgoCD provider（T19）；独立评审待补。

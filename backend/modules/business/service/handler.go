@@ -3,8 +3,10 @@ package service
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -28,7 +30,7 @@ func (h *Handler) reconcileInstanceState(c *gin.Context) {
 			return
 		}
 	}
-	ref, err := h.manager.ReconcileInstanceState(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
+	ref, err := h.svc(c).ReconcileInstanceState(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.instance_reconcile_failed")
 		return
@@ -38,6 +40,12 @@ func (h *Handler) reconcileInstanceState(c *gin.Context) {
 
 // NewHandler creates the service module HTTP handler.
 func NewHandler(manager *Manager) *Handler { return &Handler{manager: manager} }
+
+// svc binds the request tenant to the manager. Every handler goes through it so
+// a request can never reach the unfiltered manager by calling it directly.
+func (h *Handler) svc(c *gin.Context) *Manager {
+	return h.manager.WithTenantContext(tenant.FromGin(c))
+}
 
 // RegisterRoutes registers the service module endpoints.
 func (h *Handler) RegisterRoutes(r gin.IRoutes) {
@@ -52,6 +60,7 @@ func (h *Handler) RegisterRoutes(r gin.IRoutes) {
 	r.POST("/services", h.createService)
 	r.PUT("/services/:id", h.updateService)
 	r.DELETE("/services/:id", h.deleteService)
+	r.GET("/summary", h.scopeSummary)
 	r.GET("/instances", h.listInstances)
 	r.GET("/instances/:id", h.getInstance)
 	r.POST("/instances", h.createInstance)
@@ -67,7 +76,7 @@ func (h *Handler) listApplications(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.ListApplications(q, common.GetDataScope(c))
+	resp, err := h.svc(c).ListApplications(q, common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.application_list_failed")
 		return
@@ -76,7 +85,7 @@ func (h *Handler) listApplications(c *gin.Context) {
 }
 
 func (h *Handler) applicationOptions(c *gin.Context) {
-	resp, err := h.manager.ListApplicationOptions(common.GetDataScope(c))
+	resp, err := h.svc(c).ListApplicationOptions(common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.application_options_failed")
 		return
@@ -90,7 +99,7 @@ func (h *Handler) createApplication(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.CreateApplication(req, actor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).CreateApplication(req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.application_create_failed")
 		return
@@ -108,7 +117,7 @@ func (h *Handler) updateApplication(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.UpdateApplication(id, req, actor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).UpdateApplication(id, req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.application_update_failed")
 		return
@@ -121,7 +130,7 @@ func (h *Handler) deleteApplication(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.manager.DeleteApplication(id, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).DeleteApplication(id, common.GetDataScope(c)); err != nil {
 		fail(c, err, "business.service.application_delete_failed")
 		return
 	}
@@ -139,7 +148,7 @@ func (h *Handler) transitionInstanceState(c *gin.Context) {
 		return
 	}
 	req.InstanceID = id
-	ref, err := h.manager.TransitionState(c.Request.Context(), req, actor(c), common.GetDataScope(c))
+	ref, err := h.svc(c).TransitionState(c.Request.Context(), req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.instance_state_update_failed")
 		return
@@ -153,7 +162,7 @@ func (h *Handler) listServices(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.ListServices(q, common.GetDataScope(c))
+	resp, err := h.svc(c).ListServices(q, common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.service_list_failed")
 		return
@@ -169,7 +178,7 @@ func (h *Handler) serviceOptions(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.ListServiceOptions(q.ApplicationID, common.GetDataScope(c))
+	resp, err := h.svc(c).ListServiceOptions(q.ApplicationID, common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.service_options_failed")
 		return
@@ -182,7 +191,7 @@ func (h *Handler) getService(c *gin.Context) {
 	if !ok {
 		return
 	}
-	response, err := h.manager.GetServiceDetail(c.Request.Context(), id, common.GetDataScope(c))
+	response, err := h.svc(c).GetServiceDetail(c.Request.Context(), id, common.GetDataScope(c))
 	if err != nil {
 		code := common.CodeError
 		if err.Error() == errServiceNotFound || err.Error() == errApplicationNotFound {
@@ -200,7 +209,7 @@ func (h *Handler) createService(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.CreateService(req, actor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).CreateService(req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.service_create_failed")
 		return
@@ -218,7 +227,7 @@ func (h *Handler) updateService(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.UpdateServiceWithContext(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).UpdateServiceWithContext(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.service_update_failed")
 		return
@@ -231,11 +240,25 @@ func (h *Handler) deleteService(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.manager.DeleteService(id, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).DeleteService(id, common.GetDataScope(c)); err != nil {
 		fail(c, err, "business.service.service_delete_failed")
 		return
 	}
 	common.Success(c, gin.H{"deleted": true})
+}
+
+func (h *Handler) scopeSummary(c *gin.Context) {
+	scopeID, err := strconv.ParseUint(strings.TrimSpace(c.Query("businessScopeId")), 10, 64)
+	if err != nil || scopeID == 0 {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	summary, err := h.svc(c).ScopeSummary(c.Request.Context(), scopeID, common.GetDataScope(c))
+	if err != nil {
+		fail(c, err, "business.service.summary_failed")
+		return
+	}
+	common.Success(c, summary)
 }
 
 func (h *Handler) listInstances(c *gin.Context) {
@@ -244,7 +267,7 @@ func (h *Handler) listInstances(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.ListInstances(q, common.GetDataScope(c))
+	resp, err := h.svc(c).ListInstances(q, common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.instance_list_failed")
 		return
@@ -257,7 +280,7 @@ func (h *Handler) getInstance(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ref, err := h.manager.GetInstance(c.Request.Context(), id, common.GetDataScope(c))
+	ref, err := h.svc(c).GetInstance(c.Request.Context(), id, common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.instance_not_found")
 		return
@@ -271,7 +294,7 @@ func (h *Handler) createInstance(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	ref, err := h.manager.CreateInstance(c.Request.Context(), req, actor(c), common.GetDataScope(c))
+	ref, err := h.svc(c).CreateInstance(c.Request.Context(), req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		fail(c, err, "business.service.instance_create_failed")
 		return
@@ -289,7 +312,7 @@ func (h *Handler) updateInstance(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.manager.UpdateInstanceWithContext(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
+	resp, err := h.svc(c).UpdateInstanceWithContext(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
 	if err != nil {
 		code := common.CodeError
 		switch err.Error() {
@@ -311,7 +334,7 @@ func (h *Handler) deleteInstance(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.manager.DeleteInstance(id, common.GetDataScope(c)); err != nil {
+	if err := h.svc(c).DeleteInstance(id, common.GetDataScope(c)); err != nil {
 		fail(c, err, "business.service.instance_delete_failed")
 		return
 	}

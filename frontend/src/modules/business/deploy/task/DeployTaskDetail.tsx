@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -51,6 +51,7 @@ import {
   isDeployTaskCommandConflict,
   deleteDeployTask,
   getDeployCredentialList,
+  getDeployRollbackTask,
   markDeployHostResult,
   pauseDeployTask,
   resumeDeployTask,
@@ -288,6 +289,11 @@ function buildTaskHostColumns({
       width: 180,
       render: (_: unknown, row) => (
         <Space className="system-list__actions">
+          {canMark && row.remoteAttemptId ? (
+            <Button type="text" size="small" onClick={() => openResult(row)}>
+              {t('business.deploy.taskHost.confirmRemoteStopped')}
+            </Button>
+          ) : null}
           {canMark && ['pending', 'running'].includes(row.status) && (
             <>
               <Popconfirm
@@ -311,7 +317,9 @@ function buildTaskHostColumns({
   ];
 }
 
-function buildTaskProfileItems(task: DeployTaskRow, t: TFunction) {
+function buildTaskProfileItems(task: DeployTaskRow, t: TFunction, canOpenServiceCatalog: boolean, rollbackChildId?: number | null) {
+  const serviceLabel = task.serviceId > 0 ? task.serviceName || `#${task.serviceId}` : '-';
+  const instanceLabel = task.serviceInstanceId > 0 ? task.serviceInstanceName || `#${task.serviceInstanceId}` : '-';
   return [
     {
       label: t('business.deploy.task.source'),
@@ -348,10 +356,50 @@ function buildTaskProfileItems(task: DeployTaskRow, t: TFunction) {
     },
     { label: t('business.deploy.task.businessScope'), value: task.businessScopeName || '-' },
     {
+      label: t('business.deploy.task.service'),
+      value: canOpenServiceCatalog && task.serviceId > 0
+        ? <Link to={`/business/service-catalog/instances?serviceId=${task.serviceId}`}>{serviceLabel}</Link>
+        : serviceLabel,
+    },
+    {
+      label: t('business.deploy.task.serviceInstance'),
+      value: canOpenServiceCatalog && task.serviceInstanceId > 0
+        ? <Link to={`/business/service-catalog/instances?serviceId=${task.serviceId}&instanceId=${task.serviceInstanceId}`}>{instanceLabel}</Link>
+        : instanceLabel,
+    },
+    {
       label: t('business.deploy.task.executorType'),
-      value: t(`business.deploy.task.executorType.${task.executorType}`),
+      value:
+        task.executorType === 'agent' ? (
+          <Space size={4}>
+            <span>{t('business.deploy.task.executorType.agent')}</span>
+            <Tag color="orangered">{t('business.deploy.task.executorType.unsupported')}</Tag>
+          </Space>
+        ) : (
+          t(`business.deploy.task.executorType.${task.executorType}`)
+        ),
     },
     { label: t('business.deploy.task.externalTaskId'), value: task.externalTaskId || '-' },
+    ...(task.rollbackTaskId
+      ? [{
+          label: t('business.deploy.task.rollbackOf'),
+          value: (
+            <Link to={`/business/deploy/task/${task.rollbackTaskId}`}>
+              {`#${task.rollbackTaskId}`}
+            </Link>
+          ),
+        }]
+      : []),
+    ...(rollbackChildId
+      ? [{
+          label: t('business.deploy.task.rollbackTask'),
+          value: (
+            <Link to={`/business/deploy/task/${rollbackChildId}`}>
+              {`#${rollbackChildId}`}
+            </Link>
+          ),
+        }]
+      : []),
   ];
 }
 
@@ -378,8 +426,8 @@ function buildTaskExecutionItems(task: DeployTaskRow, t: TFunction) {
   ];
 }
 
-function buildTaskDetailItems(task: DeployTaskRow, t: TFunction) {
-  return [...buildTaskProfileItems(task, t), ...buildTaskExecutionItems(task, t)];
+function buildTaskDetailItems(task: DeployTaskRow, t: TFunction, canOpenServiceCatalog: boolean, rollbackChildId?: number | null) {
+  return [...buildTaskProfileItems(task, t, canOpenServiceCatalog, rollbackChildId), ...buildTaskExecutionItems(task, t)];
 }
 
 interface TaskActionsCardProps {
@@ -547,12 +595,13 @@ function resolveTaskActionPermissions(
     return noTaskActions;
   }
   const { status } = task;
+  const supportedExecutor = task.executorType !== 'agent';
   return {
-    canStartTask: taskStatusAllowed(perms.canStart, ['draft', 'pending'], status),
+    canStartTask: taskStatusAllowed(perms.canStart && supportedExecutor, ['draft', 'pending'], status),
     canCancelTask: perms.canCancel && (['pending', 'running', 'paused', 'pause_requested'].includes(status) || (status === 'cancel_requested' && task.executorType === 'manual')),
     canPauseTask: taskStatusAllowed(perms.canPause, ['running'], status),
-    canResumeTask: taskStatusAllowed(perms.canResume, ['paused'], status),
-    canRetryTask: taskStatusAllowed(perms.canRetry, ['failed'], status),
+    canResumeTask: taskStatusAllowed(perms.canResume && supportedExecutor, ['paused'], status),
+    canRetryTask: taskStatusAllowed(perms.canRetry && supportedExecutor, ['failed'], status),
     canEditTask: taskStatusAllowed(perms.canUpdate, ['draft', 'pending'], status),
     canDeleteTask:
       perms.canDelete &&
@@ -775,6 +824,7 @@ function HostTraceCards({ t, hosts, processColumns }: HostTraceCardsProps) {
 }
 
 interface MarkResultModalProps {
+  readonly confirmRemote: boolean;
   readonly visible: boolean;
   readonly t: TFunction;
   readonly form: FormInstance<MarkResultFormValues>;
@@ -783,21 +833,27 @@ interface MarkResultModalProps {
   readonly onSubmit: () => void;
 }
 
-function MarkResultModal({ visible, t, form, submitting, onClose, onSubmit }: MarkResultModalProps) {
+function MarkResultModal({ visible, confirmRemote, t, form, submitting, onClose, onSubmit }: MarkResultModalProps) {
   return (
     <AppModal
-      title={t('business.deploy.task.markFailedAction')}
+      title={t(confirmRemote ? 'business.deploy.taskHost.confirmRemoteStopped' : 'business.deploy.task.markFailedAction')}
       visible={visible}
       footer={null}
       onCancel={onClose}
     >
       <Form form={form} layout="vertical">
-        <Form.Item field="stdout" label={t('business.deploy.task.stdout')}>
-          <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
-        </Form.Item>
-        <Form.Item field="stderr" label={t('business.deploy.task.stderr')}>
-          <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
-        </Form.Item>
+        {confirmRemote ? (
+          <Alert type="warning" content={t('business.deploy.taskHost.remoteStoppedInstructions')} />
+        ) : (
+          <>
+            <Form.Item field="stdout" label={t('business.deploy.task.stdout')}>
+              <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
+            </Form.Item>
+            <Form.Item field="stderr" label={t('business.deploy.task.stderr')}>
+              <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
+            </Form.Item>
+          </>
+        )}
         <Form.Item
           field="errorMessage"
           label={t('business.deploy.task.errorMessage')}
@@ -899,6 +955,7 @@ export default function DeployTaskDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [startSubmitting, setStartSubmitting] = useState(false);
   const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
+  const [rollbackChild, setRollbackChild] = useState<{ taskId: number; id: number } | null>(null);
 
   const canMark = hasPerm('business:deploy:task:mark-result');
   const canStart = hasPerm('business:deploy:task:start');
@@ -909,6 +966,7 @@ export default function DeployTaskDetail() {
   const canRollback = hasPerm('business:deploy:task:rollback');
   const canUpdate = hasPerm('business:deploy:task:update');
   const canDelete = hasPerm('business:deploy:task:delete');
+  const canOpenServiceCatalog = hasPerm('business:service:list');
 
   const closeResultModal = useCallback(() => {
     setVisible(false);
@@ -951,6 +1009,22 @@ export default function DeployTaskDetail() {
     }, 5000);
     return () => globalThis.clearInterval(timer);
   }, [loadData, streamConnected, task, detailStale]);
+
+  // Resolve the derived rollback task through the scoped endpoint so the link is
+  // only shown for a task the current reader may already see.
+  useEffect(() => {
+    const taskId = task?.id;
+    if (!taskId || !['success', 'failed'].includes(task?.status ?? '')) return;
+    let cancelled = false;
+    void getDeployRollbackTask(taskId)
+      .then((rollback) => { if (!cancelled) setRollbackChild({ taskId, id: rollback.id }); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [task?.id, task?.status]);
+
+  // A result is only valid for the task it was loaded for; stale ids disappear
+  // when the route changes without an extra state write inside the effect.
+  const rollbackChildId = rollbackChild && rollbackChild.taskId === task?.id ? rollbackChild.id : null;
 
   const handleRollbackTask = async () => {
     if (!task || !canRollback) return;
@@ -1070,8 +1144,12 @@ export default function DeployTaskDetail() {
     ) => {
       setSubmitting(true);
       try {
-        await markDeployHostResult(host.id, { ...payload, executionVersion: host.executionVersion });
-        Message.success(t('business.deploy.task.markSuccess'));
+        await markDeployHostResult(host.id, {
+          ...payload,
+          executionVersion: host.executionVersion,
+          remoteAttemptId: host.remoteAttemptId,
+        });
+        Message.success(t(host.remoteAttemptId ? 'business.deploy.taskHost.confirmRemoteStoppedSuccess' : 'business.deploy.task.markSuccess'));
         closeResultModal();
         await loadData();
       } finally {
@@ -1288,7 +1366,7 @@ export default function DeployTaskDetail() {
           handleDeleteTask={handleDeleteTask}
         />
         <Card className="page-panel">
-          <Descriptions column={2} data={buildTaskDetailItems(task, t)} />
+          <Descriptions column={2} data={buildTaskDetailItems(task, t, canOpenServiceCatalog, rollbackChildId)} />
         </Card>
         <TemplateParamsCard t={t} items={templateParamItems} />
         <Card className="page-panel system-list__table-card">
@@ -1334,6 +1412,7 @@ export default function DeployTaskDetail() {
       </Space>
       {detailStale ? <p role="status">{t('business.deploy.task.refreshStale')}</p> : null}
       <MarkResultModal
+          confirmRemote={Boolean(selectedHost?.remoteAttemptId)}
         visible={visible}
         t={t}
         form={form}

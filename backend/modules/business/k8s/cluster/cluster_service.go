@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	k8spkg "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -24,15 +26,29 @@ import (
 const (
 	idWhereClause = "id = ?"
 	syncTimeout   = 30 * time.Second
+	// credentialStatusActive is the only status a usable kubeconfig credential
+	// ref carries; writes set it and reads compare against it.
+	credentialStatusActive = "active"
 ) // ClusterService manages registered Kubernetes clusters and their clients.
 //
 //nolint:revive // retained as the public service name for this package.
 type ClusterService struct {
+	tenant.Scoper
 	db               *gorm.DB
 	referenceChecker ReferenceChecker
 	bizScopeReader   bizcap.BizScopeReader
 	clientPool       *k8spkg.ClientPool // Thread-safe client pool
 }
+
+// WithTenantContext binds the request tenant to a shallow service clone.
+func (s *ClusterService) WithTenantContext(ctx *tenant.Context) *ClusterService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	return &clone
+}
+
+// scoped applies the tenant read filter to cluster-owned rows.
+func (s *ClusterService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
 
 // ReferenceChecker checks whether a cluster is referenced by another business resource.
 type ReferenceChecker interface {
@@ -70,7 +86,7 @@ func (s *ClusterService) Migrate() error {
 }
 
 func (s *ClusterService) clusterQuery(dataScope *common.DataScopeReq) *gorm.DB {
-	return s.db.Model(&Cluster{}).Scopes(database.WithDataScope(dataScope))
+	return s.scoped(s.db.Model(&Cluster{})).Scopes(database.WithDataScope(dataScope))
 }
 
 // List returns Kubernetes clusters visible in the supplied data scope.
@@ -176,6 +192,7 @@ func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, dept
 	}
 
 	cluster := Cluster{
+		TenantID:          s.TenantOwnerID(),
 		Code:              req.Code,
 		Name:              req.Name,
 		Environment:       req.Environment,
@@ -193,7 +210,7 @@ func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, dept
 		if err := tx.Create(&cluster).Error; err != nil {
 			return err
 		}
-		ref := ClusterCredentialRef{ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+		ref := ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: credentialStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 		if err := tx.Create(&ref).Error; err != nil {
 			return err
 		}
@@ -311,7 +328,7 @@ func (s *ClusterService) Delete(id uint64, dataScope *common.DataScopeReq) error
 				return errors.New("k8s.cluster.has_references")
 			}
 		}
-		result := tx.Where(idWhereClause, id).Delete(&Cluster{})
+		result := s.scoped(tx).Where(idWhereClause, id).Delete(&Cluster{})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -330,7 +347,7 @@ func (s *ClusterService) WithClusterLock(id uint64, dataScope *common.DataScopeR
 		return errors.New("database.not_initialized")
 	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		item, err := lockClusterRow(tx, id, dataScope)
+		item, err := s.lockClusterRow(tx, id, dataScope)
 		if err != nil {
 			return err
 		}
@@ -370,7 +387,7 @@ func (s *ClusterService) WithClientsetLockWithContext(ctx context.Context, id ui
 		ctx = context.Background()
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		item, err := lockClusterRow(tx, id, dataScope)
+		item, err := s.lockClusterRow(tx, id, dataScope)
 		if err != nil {
 			return err
 		}
@@ -384,9 +401,9 @@ func (s *ClusterService) WithClientsetLockWithContext(ctx context.Context, id ui
 	})
 }
 
-func lockClusterRow(tx *gorm.DB, id uint64, dataScope *common.DataScopeReq) (*Cluster, error) {
+func (s *ClusterService) lockClusterRow(tx *gorm.DB, id uint64, dataScope *common.DataScopeReq) (*Cluster, error) {
 	var item Cluster
-	query := tx.Model(&Cluster{}).Scopes(database.WithDataScope(dataScope)).
+	query := s.scoped(tx).Model(&Cluster{}).Scopes(database.WithDataScope(dataScope)).
 		Clauses(clause.Locking{Strength: "UPDATE"}).Where(idWhereClause, id)
 	if err := query.First(&item).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -512,7 +529,7 @@ func (s *ClusterService) clientsetForClusterWithContext(ctx context.Context, clu
 	var encrypted string
 	if cluster.KubeconfigCredentialRefID > 0 {
 		var ref ClusterCredentialRef
-		if err := s.db.WithContext(ctx).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == "active" {
+		if err := s.scoped(s.db.WithContext(ctx)).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == credentialStatusActive {
 			encrypted = ref.Encrypted
 		}
 	}
@@ -551,7 +568,7 @@ func (s *ClusterService) dynamicClientForCluster(cluster *Cluster) (dynamic.Inte
 	var encrypted string
 	if cluster.KubeconfigCredentialRefID > 0 {
 		var ref ClusterCredentialRef
-		if err := s.db.First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == "active" {
+		if err := s.scoped(s.db).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == credentialStatusActive {
 			encrypted = ref.Encrypted
 		}
 	}
@@ -591,7 +608,7 @@ func (s *ClusterService) GetCredential(id uint64, dataScope *common.DataScopeReq
 		return nil, errors.New("k8s.cluster.credential_not_found")
 	}
 	var ref ClusterCredentialRef
-	if err := s.db.First(&ref, cluster.KubeconfigCredentialRefID).Error; err != nil {
+	if err := s.scoped(s.db).First(&ref, cluster.KubeconfigCredentialRefID).Error; err != nil {
 		return nil, errors.New("k8s.cluster.credential_not_found")
 	}
 	result := clusterCredentialResponse(&ref)
@@ -617,7 +634,7 @@ func (s *ClusterService) RotateCredential(id uint64, req RotateClusterCredential
 			return err
 		}
 		var ref ClusterCredentialRef
-		if err := tx.First(&ref, cluster.KubeconfigCredentialRefID).Error; err != nil {
+		if err := s.scoped(tx).First(&ref, cluster.KubeconfigCredentialRefID).Error; err != nil {
 			return err
 		}
 		response = clusterCredentialResponse(&ref)
@@ -638,10 +655,10 @@ func (s *ClusterService) rotateCredentialInTransaction(tx *gorm.DB, cluster *Clu
 	// Update is wrapped by the caller's transaction. The active reference is
 	// versioned in place so queued operations can detect a rotated credential.
 	var ref ClusterCredentialRef
-	if cluster.KubeconfigCredentialRefID > 0 && tx.First(&ref, cluster.KubeconfigCredentialRefID).Error == nil {
-		return tx.Model(&ref).Updates(map[string]any{"encrypted": encrypted, "version": ref.Version + 1, "status": "active", "updated_at": time.Now()}).Error
+	if cluster.KubeconfigCredentialRefID > 0 && s.scoped(tx).First(&ref, cluster.KubeconfigCredentialRefID).Error == nil {
+		return tx.Model(&ref).Updates(map[string]any{"encrypted": encrypted, "version": ref.Version + 1, "status": credentialStatusActive, "updated_at": time.Now()}).Error
 	}
-	ref = ClusterCredentialRef{ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	ref = ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: credentialStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := tx.Create(&ref).Error; err != nil {
 		return err
 	}
@@ -688,7 +705,7 @@ func (s *ClusterService) findClusterWithContext(ctx context.Context, id uint64, 
 
 func (s *ClusterService) codeExists(code string, excludeID uint64) bool {
 	var count int64
-	q := s.db.Model(&Cluster{}).Where("code = ?", code)
+	q := s.scoped(s.db.Model(&Cluster{})).Where("code = ?", code)
 	if excludeID > 0 {
 		q = q.Where("id != ?", excludeID)
 	}
@@ -703,7 +720,7 @@ func (s *ClusterService) getBusinessScope(id uint64, dataScope *common.DataScope
 	if s.bizScopeReader == nil {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.GetActive(context.Background(), id, dataScope)
+	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 }
 
 func toResponse(c *Cluster) ClusterResponse {
@@ -746,7 +763,7 @@ func (s *ClusterService) enrichCredentialMetadata(response *ClusterResponse, ref
 		return
 	}
 	var ref ClusterCredentialRef
-	if s.db.Select("id", "version", "status").First(&ref, refID).Error == nil {
+	if s.scoped(s.db.Select("id", "version", "status")).First(&ref, refID).Error == nil {
 		response.CredentialVersion = ref.Version
 		response.CredentialStatus = ref.Status
 	}

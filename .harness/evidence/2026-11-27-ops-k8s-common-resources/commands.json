@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-k8s-common-resources",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/k8s",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files listed."
+    },
+    {
+      "command": "go vet ./modules/business/k8s/ && go test ./modules/business/k8s/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok github.com/duanxldragon/pantheon-base/backend/modules/business/k8s; includes route suffix and duplicate-binding checks."
+    },
+    {
+      "command": "tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "eslint src/modules/business/k8s/workload/WorkloadList.tsx src/modules/business/cmdb/host/CmdbHostList.tsx src/modules/business/cmdb/label/CmdbLabelSchemaList.tsx",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Includes check:menu-contract; initially failed on missing backup permission title keys, fixed in zh-CN/en-US and re-run green."
+    },
+    {
+      "command": "grep FE/seed/bound permission keys and comm -23 sets",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "FE 48, seeded 48 (Perms+PagePerm), bound 43; FE-not-seeded = empty; seeded-not-bound = 5 keys with no backend route and no UI gating."
+    },
+    {
+      "command": "mysql SELECT permission rows for business:k8s:backup%",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Read-only query on isolated DB pantheon_deploy_t13b_20261128 after 8090 restart; system_menu ids 348-350 carry backup view/create/delete."
+    },
+    {
+      "command": "node .local/k8s-auth-matrix.mjs",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Read-only role (19 read keys): 11 reads, 0 denied; 7 writes, 0 allowed. Artifacts: auth-matrix.json, auth-matrix-summary.json."
+    }
+  ]
+}

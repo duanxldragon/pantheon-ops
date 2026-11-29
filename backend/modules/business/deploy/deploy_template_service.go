@@ -3,6 +3,7 @@ package deploy
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -52,6 +53,7 @@ func (s *DeployService) CreateTemplate(req CreateTemplateRequest, actor string) 
 	if err != nil {
 		return nil, err
 	}
+	item.TenantID = s.TenantOwnerID()
 	if err := s.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(item).Error; err != nil {
 			return err
@@ -81,7 +83,7 @@ func (s *DeployService) ListTemplates(query TemplateQuery) (*TemplateListRespons
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 10
 	}
-	db := s.db.Model(&DeployTemplate{})
+	db := s.scoped(s.db.Model(&DeployTemplate{}))
 	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
 		like := "%" + keyword + "%"
 		db = db.Where("name LIKE ? OR version LIKE ?", like, like)
@@ -120,7 +122,7 @@ func (s *DeployService) ListTemplates(query TemplateQuery) (*TemplateListRespons
 
 func (s *DeployService) GetTemplate(id uint64) (*TemplateResponse, error) {
 	var item DeployTemplate
-	if err := s.db.First(&item, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&item, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New("deploytemplate.not_found")
 		}
@@ -169,7 +171,7 @@ func (s *DeployService) UpdateTemplate(id uint64, req UpdateTemplateRequest, act
 
 func (s *DeployService) loadTemplateForUpdate(id uint64) (DeployTemplate, error) {
 	var current DeployTemplate
-	if err := s.db.First(&current, id).Error; err != nil {
+	if err := s.scoped(s.db).First(&current, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DeployTemplate{}, errors.New("deploytemplate.not_found")
 		}
@@ -325,7 +327,7 @@ func persistTemplateUpdate(tx *gorm.DB, id uint64, item *DeployTemplate, steps [
 
 func (s *DeployService) DeleteTemplate(id uint64) error {
 	var count int64
-	if err := s.db.Model(&DeployTask{}).Where(templateIDWhereClause, id).Count(&count).Error; err != nil {
+	if err := s.scoped(s.db.Model(&DeployTask{})).Where(templateIDWhereClause, id).Count(&count).Error; err != nil {
 		return err
 	}
 	if count > 0 {
@@ -335,7 +337,7 @@ func (s *DeployService) DeleteTemplate(id uint64) error {
 		if err := tx.Where(templateIDWhereClause, id).Delete(&DeployTemplateStep{}).Error; err != nil {
 			return err
 		}
-		result := tx.Delete(&DeployTemplate{}, id)
+		result := s.scoped(tx).Delete(&DeployTemplate{}, id)
 		if result.Error != nil {
 			return result.Error
 		}
@@ -390,7 +392,7 @@ func (s *DeployService) resolveTemplateBasePackage(req CreateTemplateRequest) (t
 		return base, nil
 	}
 	var pkg DeployPackage
-	if err := s.db.First(&pkg, base.ID).Error; err != nil {
+	if err := s.scoped(s.db).First(&pkg, base.ID).Error; err != nil {
 		return templateBasePackage{}, errors.New("deploypackage.not_found")
 	}
 	base.Name = pkg.Name
@@ -470,6 +472,9 @@ func (s *DeployService) resolveTemplateStep(step TemplateStepPayload, req Create
 	if strings.TrimSpace(step.FailurePolicy) != "" {
 		stepConfig["failurePolicy"] = strings.TrimSpace(step.FailurePolicy)
 	}
+	if err := validateStepConfigTypes(stepConfig); err != nil {
+		return DeployTemplateStep{}, fmt.Errorf("%s: step %s: %v", errDeployTaskTemplateInvalid, stepCode, err)
+	}
 	templateParamsJSON, _ := json.Marshal(step.TemplateParams)
 	stepConfigJSON, _ := json.Marshal(stepConfig)
 	return DeployTemplateStep{
@@ -498,7 +503,7 @@ func (s *DeployService) resolveTemplateStepPackage(step TemplateStepPayload, ste
 	}
 	if packageIDForStep > 0 {
 		var pkg DeployPackage
-		if err := s.db.First(&pkg, packageIDForStep).Error; err != nil {
+		if err := s.scoped(s.db).First(&pkg, packageIDForStep).Error; err != nil {
 			return 0, "", "", "", errors.New("deploypackage.not_found")
 		}
 		packageNameForStep = pkg.Name
@@ -590,7 +595,7 @@ func validTemplateStatus(status string) bool {
 
 func (s *DeployService) templateExists(name string, version string, excludeID uint64) bool {
 	var count int64
-	db := s.db.Model(&DeployTemplate{}).Where("name = ? AND version = ?", name, version)
+	db := s.scoped(s.db.Model(&DeployTemplate{})).Where("name = ? AND version = ?", name, version)
 	if excludeID > 0 {
 		db = db.Where("id <> ?", excludeID)
 	}

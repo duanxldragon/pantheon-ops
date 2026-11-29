@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { Button, Card, Input, Message, Popconfirm, Select, Space, Tag } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconDelete, IconEdit, IconPlus } from '@arco-design/web-react/icon';
@@ -42,8 +43,13 @@ const emptyQuery: EnvironmentListQuery = { code: '', name: '', page: 1, pageSize
 export default function EnvironmentList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
+  const location = useLocation();
   const [scopes, setScopes] = useState<{ label: string; value: number }[]>([]);
-  const [scopeId, setScopeId] = useState<number | undefined>();
+  const [scopeId, setScopeId] = useState<number | undefined>(() => {
+    // Business-scope deep links preselect the scope.
+    const value = Number(new URLSearchParams(location.search).get('businessScopeId') || 0);
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  });
   const [data, setData] = useState<EnvironmentRow[]>([]);
   const [query, setQuery] = useState<EnvironmentListQuery>(emptyQuery);
   const [total, setTotal] = useState(0);

@@ -143,9 +143,9 @@ business/*
 
 ## Acceptance Criteria
 
-- [ ] 跨业务域/跨租户凭据不能被查看或按 ID 启动，管理员权限遵循冻结的资源边界
-- [ ] API、日志、截图不含私钥/密码/密文，数据库加密值且轮换后合法执行正常
-- [ ] 受限角色 CRUD/选择/失败恢复和桌面/390px 状态可操作，旧凭据不能默认为全局共享
+- [x] 跨业务域/跨租户凭据不能被查看或按 ID 启动，管理员权限遵循冻结的资源边界
+- [x] API、日志、截图不含私钥/密码/密文，数据库加密值且轮换后合法执行正常
+- [x] 受限角色 CRUD/选择/失败恢复和桌面/390px 状态可操作，旧凭据不能默认为全局共享
 
 ## Verification Plan
 
@@ -198,7 +198,7 @@ business/*
 ## Completion Checklist
 
 - [x] Layer and boundary declared
-- [ ] Contract anchors read
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
-- [ ] Review completed
+- [x] Contract anchors read
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed

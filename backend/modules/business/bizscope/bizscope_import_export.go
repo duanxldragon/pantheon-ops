@@ -41,7 +41,7 @@ func (s *Service) Export(query BizScopeListQuery, dataScope *common.DataScopeReq
 		return nil, common.NewBadRequest("database.not_initialized")
 	}
 
-	db := s.db.Model(&BizScope{}).Scopes(database.WithDataScope(dataScope))
+	db := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope))
 	if code := strings.TrimSpace(query.Code); code != "" {
 		like := "%" + common.EscapeLikePattern(code) + "%"
 		db = db.Where("code LIKE ?", like)
@@ -170,7 +170,7 @@ func (s *Service) Import(records [][]string, createdBy string) (*impexp.ImportRe
 
 func (s *Service) loadBizScopesForImport() (map[string]*BizScope, error) {
 	var scopes []BizScope
-	if err := s.db.Find(&scopes).Error; err != nil {
+	if err := s.Scoped(s.db).Find(&scopes).Error; err != nil {
 		return nil, err
 	}
 	existingByCode := make(map[string]*BizScope, len(scopes))
@@ -244,6 +244,7 @@ func (s *Service) applyBizscopeImportRows(result *impexp.ImportResult, rows []bi
 				status = "active"
 			}
 			scope := BizScope{
+				TenantID:    s.TenantOwnerID(),
 				Code:        rows[i].Code,
 				Name:        rows[i].Name,
 				Owner:       rows[i].Owner,

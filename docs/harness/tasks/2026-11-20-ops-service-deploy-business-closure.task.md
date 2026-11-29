@@ -2,7 +2,7 @@
 title: 服务目录与实例部署关联闭环
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-20
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md

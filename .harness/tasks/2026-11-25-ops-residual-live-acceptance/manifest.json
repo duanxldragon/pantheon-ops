@@ -4,7 +4,7 @@
   "title": "真实环境残余验收（多租户、受限角色、SA 轮换、Ingress、Velero、race Redis）",
   "goal": "承接 T16 已完成同候选验证之后仍不可得的环境类项，在具备环境后逐项执行并留同候选证据，不以推断关闭。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-review-remediation",

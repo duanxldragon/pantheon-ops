@@ -305,6 +305,17 @@ test.describe.serial('Business navigation repair', () => {
       const main = page.locator('main');
       await expect(main.getByRole('button', { name: item.button, exact: true })).toBeVisible({ timeout: 15000 });
       await expect(main.getByRole('tab', { name: item.label, exact: true })).toHaveAttribute('aria-selected', 'true');
+      // Only the selected tab's view is visible: the other two tabs' actions
+      // must not render in the content area.
+      for (const other of catalogCases) {
+        if (other.key !== item.key) {
+          await expect(main.getByRole('button', { name: other.button, exact: true })).toBeHidden();
+        }
+      }
+      // The sidebar entry stays selected and its group stays open after the
+      // navigation — the regression behind the reported "instant return".
+      await expect(sider(page).locator('.arco-menu-selected').getByText(item.label, { exact: true })).toBeVisible({ timeout: 8000 });
+      await expect(await serviceCatalogChild(page, item.label)).toBeVisible({ timeout: 8000 });
     };
 
     // Sidebar: really clicking each of the three level-1 children loads its own page

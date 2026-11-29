@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-service-catalog-navigation",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28T15:50:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/service navigation + seed grant)",
+    "reviewer": "implementer self-review; independent review not requested"
+  },
+  "candidate": {
+    "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+    "worktree": "dirty (uncommitted product fix + tests + evidence)",
+    "backendBinary": ".local/nav-server.exe",
+    "sourceSha256": {
+      "backend/modules/business/service/seed.go": "28ad7e3672fde964",
+      "backend/modules/business/service/seed_migrate_test.go": "3917cfa3080c70df",
+      "frontend/src/modules/business/service/index.ts": "558cc37c298efdb7",
+      "frontend/tests/smoke/business/service/ServiceCatalog.nav.spec.ts": "f26fb6ff98ec21d1",
+      "frontend/tests/smoke/business/service/service-pages.spec.ts": "72205e0037a655eb",
+      "business-overlay.json": "21fe87c872f5c37c"
+    },
+    "deleted": [
+      "frontend/src/modules/business/serviceinstance/ServiceInstanceList.tsx",
+      "frontend/src/modules/business/serviceinstance/api.ts"
+    ]
+  },
+  "environment": {
+    "database": "pantheon_nav_20261128 (isolated MySQL 127.0.0.1:3306, versioned migrations, PANTHEON_AUTO_MIGRATE unset)",
+    "redis": "127.0.0.1:26322 (dedicated)",
+    "backend": "127.0.0.1:8082, .local/nav-server.exe built from candidate worktree",
+    "frontend": "Vite 127.0.0.1:5173 via scripts/run-smoke-suite.mjs, --proxy-target http://127.0.0.1:8082",
+    "admin": "admin / NavSmoke@123456 (isolated DB only; T19 server on 8081 untouched)"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "go1.26.11 windows/amd64"
+    },
+    {
+      "command": "go vet ./modules/business/service/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root:***@tcp(127.0.0.1:3306)/mysql?charset=utf8mb4&parseTime=True&loc=Local' go test ./modules/business/service -run 'TestMergeLegacyServiceMenu|TestSeedMenusGrantsPlatformAdmin' -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "5 legacy-merge tests + new TestSeedMenusGrantsPlatformAdmin (twice-seeded idempotency, 4 menu bindings, 5 permission grants)"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "prebuild gates (menu contract, i18n, shell/UI contracts, smoke coverage) + tsc -b + vite build all passed; one pre-existing INEFFECTIVE_DYNAMIC_IMPORT note for Login.tsx"
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 errors, 1 pre-existing warning in observability/AlertCenter.tsx:159 (unchanged by this task)"
+    },
+    {
+      "command": "PANTHEON_SMOKE_ADMIN_USERNAME=admin PANTHEON_SMOKE_ADMIN_PASSWORD='***' node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts --proxy-target http://127.0.0.1:8082 --api-base-url http://127.0.0.1:8082/api/v1 -- tests/smoke/business/service/service-pages.spec.ts tests/smoke/business/service/ServiceCatalog.nav.spec.ts --workers=1",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "19/19 PASS (2.7m): full service page suite + nav suite (contiguous business block, 30-stop menu walk, three-child highlight/tab/back-forward/deep-link/reload)"
+    },
+    {
+      "command": "PANTHEON_SMOKE_ADMIN_USERNAME=admin PANTHEON_SMOKE_ADMIN_PASSWORD='***' node scripts/run-smoke-suite.mjs ... -- tests/smoke/business/service/service-catalog-visual.evidence.spec.ts --workers=1",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "2/2 PASS at 1440x900 and 390x844; each view asserted add-button visible, tab aria-selected, sidebar child selected, body.scrollWidth <= innerWidth + 1; temporary capture spec deleted after run"
+    },
+    {
+      "command": "git stash-free negative control: re-add activeMenu: '/business/service-catalog' to the three child routes, then run the nav spec",
+      "cwd": "frontend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "Intentional negative control (expected failure). Pre-fix routing fails at ServiceCatalog.nav.spec.ts:317: no .arco-menu-selected entry contains 应用 after clicking the child, i.e. the leaf is not highlighted. Fix source restored afterwards (sha256 558cc37c298efdb7, byte-identical), and the same spec then passed 1/1 (14.5s)."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "OK (53 declared paths). Fixed two pre-existing manifest defects that made the checker throw: duplicated 000042/000043 migration entries, and the now-deleted frontend/src/modules/business/serviceinstance path (already covered by frontend/src/modules/business)."
+    },
+    {
+      "command": "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/api/v1/health",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "200 after rebuilding and restarting the isolated backend so seedMenus re-ran"
+    },
+    {
+      "command": "mysql ... -e \"select count(*) from system_role_permission where permission_key like 'business:service%'\"",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "5 before the fix was 0; fresh admin login then returned business:service:{list,view,create,update,delete}"
+    }
+  ],
+  "visualEvidence": [
+    {
+      "url": "/business/service-catalog/applications",
+      "viewport": "1440x900",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/1440-applications.png",
+      "assertions": [
+        "应用 tab aria-selected=true and 新增应用 visible",
+        "sidebar 服务目录 group open with 应用 child selected",
+        "no page-level horizontal overflow"
+      ]
+    },
+    {
+      "url": "/business/service-catalog/services",
+      "viewport": "1440x900",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/1440-services.png",
+      "assertions": ["服务 tab selected; sidebar 服务 child selected; group open"]
+    },
+    {
+      "url": "/business/service-catalog/instances",
+      "viewport": "1440x900",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/1440-instances.png",
+      "assertions": ["服务实例 tab selected; sidebar 服务实例 child selected; group open"]
+    },
+    {
+      "url": "/business/service-catalog/applications",
+      "viewport": "390x844",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/390-applications.png",
+      "assertions": ["no horizontal scroll/clipping; breadcrumb 首页 / 服务目录 / 应用"]
+    },
+    {
+      "url": "/business/service-catalog/services",
+      "viewport": "390x844",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/390-services.png",
+      "assertions": ["no horizontal scroll/clipping"]
+    },
+    {
+      "url": "/business/service-catalog/instances",
+      "viewport": "390x844",
+      "checkedStates": ["empty"],
+      "screenshot": "rendered/390-instances.png",
+      "assertions": ["no horizontal scroll/clipping; filters stack without overlap"]
+    }
+  ],
+  "knownGaps": [
+    "The human report was 'click a second-level menu and instantly bounce back'. A full user-visible bounce was not reproduced with an unrestricted admin on a freshly migrated DB; the reproducible pre-fix state is that the child route resolves to the parent menu (children carried activeMenu: '/business/service-catalog'), so the group is not held open and no sidebar leaf is selected — proven by the negative control, where the new assertion fails. A restricted-role reproduction is still not recorded.",
+    "The rendered evidence uses a clean empty catalog (no rows) because the isolated DB is task-local; populated-table appearance is covered by the mocked service-pages suite screenshots, not by this evidence set.",
+    "The missing admin grant recorded here was invisible in production-like databases only if an earlier seed version or manual permission-workbench policy had granted the keys; the fresh-DB path was broken and is now covered by TestSeedMenusGrantsPlatformAdmin."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-service-catalog-navigation/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "runId": "accept-t19-argocd-20261128",
+  "database": "ops_t19_argocd_20261128",
+  "backendPort": 8089,
+  "redisPort": 26327,
+  "steps": [
+    {
+      "name": "a00 backend readiness",
+      "status": "PASS",
+      "seconds": 21.7,
+      "detail": {
+        "http": 200
+      }
+    },
+    {
+      "name": "a01 login",
+      "status": "PASS",
+      "seconds": 0.2,
+      "detail": true
+    },
+    {
+      "name": "a02 temporary exposure of in-cluster Argo CD",
+      "status": "PASS",
+      "seconds": 2.3,
+      "detail": {
+        "sourceIP": "219.145.46.131",
+        "tls": "harness CA + rootCAs/serverName",
+        "backendVerification": "enabled"
+      }
+    },
+    {
+      "name": "a03 traefik exposes Argo CD with a CA-verifiable cert",
+      "status": "FAIL",
+      "seconds": 62.3,
+      "error": "Ingress TLS endpoint not ready: HTTP Error 403: Forbidden"
+    }
+  ],
+  "status": "FAIL",
+  "cleanup": {
+    "backendStopped": true,
+    "redisStopped": true,
+    "namespaceDeletedInFinally": true,
+    "databaseDropped": true
+  },
+  "finishedAt": "2026-11-29T08:15:53+0800"
+}

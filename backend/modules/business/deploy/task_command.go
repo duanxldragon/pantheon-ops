@@ -51,7 +51,7 @@ func (s *DeployService) validateActiveExecutionScope(ctx context.Context, task *
 	if s.bizScopeReader == nil {
 		return errors.New("business.bizscope.readerNotConfigured")
 	}
-	owner, err := s.bizScopeReader.GetActive(ctx, task.BusinessScopeID, scope)
+	owner, err := s.bizScopeReader.GetActive(s.ownerContext(ctx), task.BusinessScopeID, scope)
 	if err != nil {
 		return executionScopeError{cause: err}
 	}
@@ -90,7 +90,7 @@ func (s *DeployService) validateExecutionHosts(ctx context.Context, task *Deploy
 	if len(ids) == 0 {
 		return errors.New("business.deploy.task.emptyResolvedTargets")
 	}
-	page, err := s.hostReader.GetByIDs(ctx, bizcap.HostIDsQuery{HostIDs: ids, DataScope: scope})
+	page, err := s.hostReader.GetByIDs(s.ownerContext(ctx), bizcap.HostIDsQuery{HostIDs: ids, DataScope: scope})
 	if err != nil {
 		return err
 	}
@@ -111,6 +111,9 @@ func (s *DeployService) validateExecutionHosts(ctx context.Context, task *Deploy
 }
 
 func (s *DeployService) validateTaskExecutionAdmission(task *DeployTask, scope *common.DataScopeReq) error {
+	if task.ExecutorType == ExecutorTypeAgent {
+		return errors.New(errDeployExecutorTypeUnsupported)
+	}
 	if err := validateRetireTaskIntent(*task); err != nil {
 		return err
 	}
@@ -132,6 +135,13 @@ func (s *DeployService) validateTaskExecutionAdmission(task *DeployTask, scope *
 	}
 	if err := s.validateExecutionHosts(s.requestContext(), task, ids, scope); err != nil {
 		return err
+	}
+	var blocked int64
+	if err := s.db.Model(&DeployHostLease{}).Where("host_id IN ? AND remote_attempt_id <> 0", ids).Count(&blocked).Error; err != nil {
+		return err
+	}
+	if blocked > 0 {
+		return errRemoteStateUnknown
 	}
 	resolved := make([]cmdbHostSnapshot, 0, len(ids))
 	for _, id := range common.NormalizeUint64IDs(ids) {
@@ -165,7 +175,17 @@ func (r *executionScopeSSHRunner) RunScript(ctx context.Context, script string) 
 			return "", "", err
 		}
 	}
-	return runDeployScript(ctx, r.deploySSHRunner, script)
+	if err := ctx.Err(); err != nil {
+		return "", "", err
+	}
+	if err := r.service.setRemoteCommandInFlight(true); err != nil {
+		return "", "", err
+	}
+	stdout, stderr, runErr := runDeployScript(ctx, r.deploySSHRunner, script)
+	if errors.Is(runErr, errRemoteStateUnknown) {
+		return stdout, stderr, runErr
+	}
+	return stdout, stderr, errors.Join(runErr, r.service.setRemoteCommandInFlight(false))
 }
 
 // TaskCommandRequest binds an action to the task facts the caller reviewed.
@@ -216,7 +236,7 @@ func (s *DeployService) ControlTask(ctx context.Context, id uint64, actor string
 	var workerCancel context.CancelFunc
 	err := s.targetRequestService(ctx).deploymentTransaction(func(tx *gorm.DB) error {
 		var task DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
+		if err := s.scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errDeployTaskNotFound
 			}
@@ -254,7 +274,8 @@ func (s *DeployService) ControlTask(ctx context.Context, id uint64, actor string
 			return ErrTaskCommandConflict
 		}
 		if action == TaskActionPause || action == TaskActionCancel {
-			if cancel, ok := s.taskCancels.Load(id); ok {
+			cancels, _ := s.taskMaps()
+			if cancel, ok := cancels.Load(id); ok {
 				workerCancel, _ = cancel.(context.CancelFunc)
 			}
 		}

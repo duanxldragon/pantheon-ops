@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-velero-workflow",
+  "title": "Velero 备份与恢复工作流",
+  "goal": "以真实 provider 验收备份、恢复、计划与存储位置的授权与失败语义。",
+  "dependencies": [],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "备份/恢复/计划/存储位置四条链路的状态与失败语义。",
+      "复用 T14 的租户归属，不另立口径。"
+    ],
+    "out": [
+      "在生产集群执行真实备份或恢复。",
+      "biz_velero_drill 是否建表（独立决定，见 table-inventory 的 INV-DRILL）。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "四条链路各自有真实 provider 或明确记录为未验证。",
+    "失败与超时分类可区分，不把 provider 错误当成功。",
+    "租户归属在后台 reconciler 上成立。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-velero-workflow/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "四条链路各自有真实 provider 或明确记录为未验证。",
+      "失败与超时分类可区分，不把 provider 错误当成功。",
+      "租户归属在后台 reconciler 上成立。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-velero-workflow/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-velero-workflow/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-velero-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-velero-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-velero-workflow/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-velero-workflow/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

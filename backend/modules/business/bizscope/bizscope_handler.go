@@ -5,6 +5,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,13 +23,19 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
 }
 
+// svc binds the request tenant to the service. Every handler goes through it so
+// a request can never reach the unfiltered receiver by calling it directly.
+func (h *Handler) svc(c *gin.Context) *Service {
+	return h.service.WithTenantContext(tenant.FromGin(c))
+}
+
 func (h *Handler) List(c *gin.Context) {
 	var query BizScopeListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, err := h.service.List(&query, common.GetDataScope(c))
+	items, err := h.svc(c).List(&query, common.GetDataScope(c))
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -37,7 +44,7 @@ func (h *Handler) List(c *gin.Context) {
 }
 
 func (h *Handler) Options(c *gin.Context) {
-	items, err := h.service.ListOptions(common.GetDataScope(c))
+	items, err := h.svc(c).ListOptions(common.GetDataScope(c))
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -51,7 +58,7 @@ func (h *Handler) Detail(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.service.Get(id, common.GetDataScope(c))
+	item, serviceErr := h.svc(c).Get(id, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -65,7 +72,7 @@ func (h *Handler) Hosts(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, serviceErr := h.service.ListBoundHosts(id, common.GetDataScope(c))
+	items, serviceErr := h.svc(c).ListBoundHosts(id, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -79,7 +86,7 @@ func (h *Handler) AvailableHosts(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, serviceErr := h.service.ListAvailableHosts(id, common.GetDataScope(c))
+	items, serviceErr := h.svc(c).ListAvailableHosts(id, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -99,7 +106,7 @@ func (h *Handler) BindHosts(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if serviceErr := h.service.BindHosts(id, req.HostIDs, common.GetDataScope(c)); serviceErr != nil {
+	if serviceErr := h.svc(c).BindHosts(id, req.HostIDs, common.GetDataScope(c)); serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
 	}
@@ -118,7 +125,7 @@ func (h *Handler) UnbindHost(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if serviceErr := h.service.UnbindHost(scopeID, hostID, common.GetDataScope(c)); serviceErr != nil {
+	if serviceErr := h.svc(c).UnbindHost(scopeID, hostID, common.GetDataScope(c)); serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
 	}
@@ -132,7 +139,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.service.Create(&req, common.GetDataScope(c))
+	item, serviceErr := h.svc(c).Create(&req, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -152,7 +159,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.service.Update(id, &req, common.GetDataScope(c))
+	item, serviceErr := h.svc(c).Update(id, &req, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -167,7 +174,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if serviceErr := h.service.Delete(id, common.GetDataScope(c)); serviceErr != nil {
+	if serviceErr := h.svc(c).Delete(id, common.GetDataScope(c)); serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
 	}
@@ -183,7 +190,7 @@ func (h *Handler) Export(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	file, err := h.service.Export(query, common.GetDataScope(c))
+	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
 		common.Fail(c, common.CodeError, "bizscope.export_failed")
 		return
@@ -193,7 +200,7 @@ func (h *Handler) Export(c *gin.Context) {
 
 // DownloadImportTemplate writes the business-scope import template.
 func (h *Handler) DownloadImportTemplate(c *gin.Context) {
-	file := h.service.BuildImportTemplate()
+	file := h.svc(c).BuildImportTemplate()
 	_ = impexp.WriteCSV(c, *file)
 }
 
@@ -217,7 +224,7 @@ func (h *Handler) Import(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	result, err := h.service.Import(records, createdBy)
+	result, err := h.svc(c).Import(records, createdBy)
 	if err != nil {
 		common.Fail(c, common.CodeError, "bizscope.import_failed")
 		return

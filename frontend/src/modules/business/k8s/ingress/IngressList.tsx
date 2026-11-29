@@ -17,6 +17,7 @@ import {
   getK8sClusterList,
   getK8sIngressList,
   syncK8sIngress,
+  syncK8sIngresses,
   deleteK8sIngress,
   type K8sIngressRow,
   type K8sClusterRow,
@@ -42,10 +43,14 @@ export default function IngressList() {
   const [name, setName] = useState('');
   const [data, setData] = useState<K8sIngressRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [collecting, setCollecting] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const canDelete = hasPerm('business:k8s:ingress:delete');
-  const canSync = hasPerm('business:k8s:ingress:sync');
+  // Snapshot collection is a write-capable action and shares the seeded update
+  // key. The previously referenced :sync key never existed in the permission
+  // seed, so the entry could never become visible.
+  const canSync = hasPerm('business:k8s:ingress:update');
 
   const loadClusters = useCallback(async () => {
     try {
@@ -115,6 +120,25 @@ export default function IngressList() {
     },
     [loadData, t],
   );
+
+  const handleCollect = useCallback(async () => {
+    if (!clusterId) {
+      return;
+    }
+    setCollecting(true);
+    try {
+      const result = await syncK8sIngresses(clusterId, namespace.trim() || undefined);
+      Message.success(t('business.k8s.ingress.syncSuccess'));
+      await loadData();
+      if (!result.synced) {
+        Message.info(t('business.k8s.ingress.empty'));
+      }
+    } catch {
+      Message.error(t('business.k8s.ingress.syncFailed'));
+    } finally {
+      setCollecting(false);
+    }
+  }, [clusterId, loadData, namespace, t]);
 
   const handleDelete = useCallback(
     async (row: K8sIngressRow) => {
@@ -230,6 +254,18 @@ export default function IngressList() {
             setNamespace('');
             setName('');
           }}
+          extra={
+            canSync ? (
+              <Button
+                icon={<IconSync />}
+                loading={collecting}
+                disabled={!clusterId}
+                onClick={() => void handleCollect()}
+              >
+                {t('business.k8s.ingress.syncAll')}
+              </Button>
+            ) : null
+          }
         />
         <Card className="page-panel system-list__table-card">
           {!clusterId ? <PageEmpty description={t('business.k8s.ingress.selectClusterHint')} /> : null}

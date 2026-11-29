@@ -177,6 +177,18 @@ func TestFileDistOwnershipMigrationPreservesLegacyAndReplays(t *testing.T) {
 	if err := db.AutoMigrate(&FileRecord{}, &DistributionTask{}, &DistributionTarget{}); err != nil {
 		t.Fatal(err)
 	}
+	// 000039 predates the biz_ prefix; model the legacy install it targets and
+	// rename forward again afterwards, mirroring the real upgrade order.
+	legacy := map[string]string{
+		"biz_filedist_file":   "filedist_file",
+		"biz_filedist_task":   "filedist_task",
+		"biz_filedist_target": "filedist_target",
+	}
+	for from, to := range legacy {
+		if err := db.Exec("RENAME TABLE " + from + " TO " + to).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := db.Exec("ALTER TABLE filedist_file DROP COLUMN owner_id, DROP COLUMN dept_id").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -204,6 +216,11 @@ func TestFileDistOwnershipMigrationPreservesLegacyAndReplays(t *testing.T) {
 			if _, err := conn.ExecContext(context.Background(), stmt); err != nil {
 				t.Fatalf("migration %s: %v", path, err)
 			}
+		}
+	}
+	for from, to := range legacy {
+		if err := db.Exec("RENAME TABLE " + to + " TO " + from).Error; err != nil {
+			t.Fatal(err)
 		}
 	}
 	var file FileRecord

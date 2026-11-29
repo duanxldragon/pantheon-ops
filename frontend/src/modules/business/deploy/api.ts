@@ -138,6 +138,7 @@ export interface DeployTemplatePayload {
 }
 
 export interface DeployTaskHostRow {
+  remoteAttemptId?: number;
   executionVersion?: string;
   id: number;
   taskId: number;
@@ -207,6 +208,10 @@ export interface DeployTaskRow {
   packageVersion: string;
   businessScopeId: number;
   businessScopeName: string;
+  serviceId: number;
+  serviceInstanceId: number;
+  serviceName: string;
+  serviceInstanceName: string;
   action: DeployAction;
   targetType: 'host' | 'group';
   targetIds: number[];
@@ -216,6 +221,7 @@ export interface DeployTaskRow {
   status: string;
   remark: string;
   externalTaskId: string;
+  rollbackTaskId?: number | null;
   startedAt?: string;
   finishedAt?: string;
   hostCount: number;
@@ -243,6 +249,8 @@ export interface DeployTaskPayload {
   templateId?: number;
   packageId?: number;
   businessScopeId?: number;
+  serviceId?: number;
+  serviceInstanceId?: number;
   action?: DeployAction;
   targetType: 'host' | 'group';
   targetIds: number[];
@@ -289,6 +297,7 @@ export interface StartDeployTaskPayload {
 }
 
 export interface MarkHostResultPayload {
+  remoteAttemptId?: number;
   executionVersion?: string;
   status: 'success' | 'failed' | 'skipped';
   stdout?: string;
@@ -414,6 +423,14 @@ export function exportDeployTasks(params?: ListQuery) {
 export function getDeployTaskDetail(id: number) {
   return apiRequest<DeployTaskRow>({
     url: `/business/deploy/tasks/${id}`,
+    method: 'get',
+    skipErrorMessage: true,
+  });
+}
+
+export function getDeployRollbackTask(id: number) {
+  return apiRequest<DeployTaskRow>({
+    url: `/business/deploy/tasks/${id}/rollback`,
     method: 'get',
     skipErrorMessage: true,
   });

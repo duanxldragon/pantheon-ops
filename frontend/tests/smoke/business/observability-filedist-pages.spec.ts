@@ -25,6 +25,9 @@ test.describe('Observability and file distribution Web smoke', () => {
   test('observability target, datasource, rule lifecycle is visible in the Web UI', async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const login = await loginByApi(request, adminCredentials);
+    // A fresh login revokes the previous session's business authorization, so
+    // the browser must adopt this one instead of the beforeEach session.
+    await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
     const token = `web-observability-${Date.now()}`;
 
@@ -52,7 +55,9 @@ test.describe('Observability and file distribution Web smoke', () => {
         data: {
           name: `${token}-prometheus`,
           type: 'prometheus',
-          url: 'http://127.0.0.1:1',
+          // Datasource URLs pass the SSRF validator (private IPs and
+          // non-observability ports are rejected); use a documentation IP.
+          url: 'http://203.0.113.10:9090',
           accessMode: 'proxy',
           timeout: 1,
           isDefault: false,
@@ -247,7 +252,7 @@ test.describe('Observability and file distribution Web smoke', () => {
     } else {
       await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
     }
-    await expect(page.locator('.page-container')).toBeVisible();
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     if (task) {
       await expect(page.locator('body')).toContainText('115.190.251.143');
     } else {

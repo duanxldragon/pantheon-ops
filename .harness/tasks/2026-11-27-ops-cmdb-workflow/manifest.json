@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-cmdb-workflow",
+  "title": "CMDB 工作流与资产关系",
+  "goal": "在既有常用资源页面与授权矩阵之上，补齐明确的入口与关系呈现。",
+  "dependencies": [
+    "2026-11-25-ops-cmdb-asset-relation-views"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "主机/分组/标签三条链路的入口与关系呈现。",
+      "复用 T21 的关系查询，不重建关系模型。"
+    ],
+    "out": [
+      "Pod→Node→VM 拓扑（独立后续范围）。",
+      "平台层资产模型变更。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "主机与分组的成员关系在真实数据上可复现。",
+    "授权矩阵：无 update 权限的角色不可改关系。",
+    "租户隔离在关系查询路径上成立。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-cmdb-workflow/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "主机与分组的成员关系在真实数据上可复现。",
+      "授权矩阵：无 update 权限的角色不可改关系。",
+      "租户隔离在关系查询路径上成立。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-cmdb-workflow/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-cmdb-workflow/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-cmdb-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-cmdb-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-cmdb-workflow/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-cmdb-workflow/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

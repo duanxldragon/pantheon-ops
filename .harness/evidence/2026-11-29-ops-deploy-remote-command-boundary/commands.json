@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-29-ops-deploy-remote-command-boundary",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-29T18:20:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/deploy remote command boundary)",
+    "reviewer": "implementer findings review; independent review pending"
+  },
+  "candidate": {
+    "head": "a9395a35 (working tree) + this batch",
+    "worktree": "committed on feature/ops-t20-service-instance-deploy-entry",
+    "backendBinary": ".local/ops-server-20261129.exe",
+    "runtimeDb": "ops_manual_20261129 (88 tables, schema_migrations version 47, dirty=0)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8080",
+      "frontend": "http://127.0.0.1:5173",
+      "mysql": "127.0.0.1:33347",
+      "redis": "127.0.0.1:26347"
+    }
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "go1.26.11 windows/amd64"
+    },
+    {
+      "command": "go vet ./modules/business/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/service/... ./modules/business/bizscope/... ./modules/business/cmdb/... ./modules/business/k8s/... ./modules/business/filedist/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "without PANTHEON_TEST_DSN these packages skip DB-backed cases; superseded by the run below"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<isolated> PANTHEON_TEST_DSN_REQUIRED=true PANTHEON_TEST_REDIS_ADDR=127.0.0.1:26347 PANTHEON_TEST_REDIS_REQUIRED=true go test -count=1 ./modules/business/service/... ./modules/business/cmdb/... ./modules/business/bizscope/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "service 118.6s, cmdb 28.3s, cmdb/host 59.6s, cmdb/label 14.8s, cmdb/group 11.4s, bizscope 27.5s on real MySQL 8.0 + Redis"
+    },
+    {
+      "command": "go test -count=1 -timeout 900s -v -run TestRemoteCommandGuardBlocksReuseUntilConfirmed ./modules/business/deploy/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "3/3 subtests PASS (timeout 8.48s / cancel 8.59s / worker-lost 8.34s) on real MySQL 8.0; total 25.5s"
+    },
+    {
+      "command": "go test -count=1 -timeout 1800s -run 'TestCreateTaskRejectsAgentExecutor|TestUpdateTaskRejectsAgentExecutor|TestLegacyAgentTaskStaysReadableButCannotStart|TestMarkHostResultDefersTerminalTaskUntilActiveAttemptFinishes|TestDeployTaskHostReportIdempotentAndStaleConflict|TestDeployHostLeaseBlocksConcurrentStart|TestDeployTaskExportScopesRows|TestOwnershipCommandRechecksDeadlineAfterScopeRead' ./modules/business/deploy/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "66.7s on real MySQL; covers agent refusal, mark-result deferral, host report conflict, lease exclusivity, export scoping, deadline recheck"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<isolated> PANTHEON_TEST_DSN_REQUIRED=true go test -count=1 -timeout 3600s ./modules/business/deploy/",
+      "cwd": "backend",
+      "exitCode": null,
+      "status": "not-run",
+      "note": "whole-package run exceeds the local 10m default and is several times slower than Linux here; hosted Backend Tests (go test -race ./...) is the authoritative gate for the full suite"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/operational/deploy-detail-read.test.tsx",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "12/12 tests"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=HEAD <touched business packages>",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 issues"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "prebuild contract checks + tsc -b + vite build"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "53 declared paths, rebuilt tree"
+    },
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "node scripts/check-encoding.mjs --strict",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings across 4947 files"
+    },
+    {
+      "command": "node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings, 0 baselined"
+    },
+    {
+      "command": "npm run check:ui-quality-gate",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings (strict)"
+    },
+    {
+      "command": "go run ./cmd/server (PANTHEON_DSN=ops_manual_20261129)",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "versioned migrations no-op at 47; server listening on 8080; POST /api/v1/auth/login = 200"
+    }
+  ],
+  "knownGaps": [
+    "deploy whole-package run exceeds the local default 10m timeout on Windows + Docker MySQL; hosted Backend Tests (go test -race ./...) is the authoritative full-suite gate",
+    "remote process is not killed: the guard only prevents host reuse until an operator confirms",
+    "cancel -> unknown -> confirm was not replayed against a real remote host",
+    "no independent high-risk review (Codex quota exhausted)",
+    "T12 real Argo CD provider authorization boundary remains open"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/",
+    "reviewFile": ".harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  }
+}

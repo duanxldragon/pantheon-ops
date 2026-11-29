@@ -16,6 +16,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
@@ -129,6 +130,7 @@ type ListResponse struct {
 //
 //nolint:revive // retained as the public service name for this package.
 type StorageService struct {
+	tenant.Scoper
 	db           *gorm.DB
 	clusterSvc   *cluster.ClusterService
 	namespaceSvc *namespace.NamespaceService
@@ -138,6 +140,22 @@ type StorageService struct {
 func NewStorageService(db *gorm.DB, clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) *StorageService {
 	return &StorageService{db: db, clusterSvc: clusterSvc, namespaceSvc: namespaceSvc}
 }
+
+// WithTenantContext binds the request tenant and its derived cluster and
+// namespace services to a shallow clone.
+func (s *StorageService) WithTenantContext(ctx *tenant.Context) *StorageService {
+	clone := *s
+	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
+	return &clone
+}
+
+func (s *StorageService) scoped(db *gorm.DB) *gorm.DB { return s.Scoped(db) }
 
 // Migrate creates the storage snapshot tables.
 func (s *StorageService) Migrate() error {
@@ -252,6 +270,7 @@ func (s *StorageService) SyncPVs(clusterID uint64, dataScope *common.DataScopeRe
 	for i := range list.Items {
 		pv := &list.Items[i]
 		rows = append(rows, PV{
+			TenantID:        s.TenantOwnerID(),
 			Name:            pv.Name,
 			ClusterID:       clusterID,
 			BusinessScopeID: scope.businessScopeID,
@@ -285,6 +304,7 @@ func (s *StorageService) SyncPVCs(clusterID uint64, dataScope *common.DataScopeR
 	for i := range list.Items {
 		pvc := &list.Items[i]
 		rows = append(rows, PVC{
+			TenantID:        s.TenantOwnerID(),
 			Name:            pvc.Name,
 			Namespace:       pvc.Namespace,
 			ClusterID:       clusterID,
@@ -326,6 +346,7 @@ func (s *StorageService) SyncStorageClasses(clusterID uint64, dataScope *common.
 			bindingMode = string(*sc.VolumeBindingMode)
 		}
 		rows = append(rows, StorageClass{
+			TenantID:             s.TenantOwnerID(),
 			Name:                 sc.Name,
 			ClusterID:            clusterID,
 			BusinessScopeID:      scope.businessScopeID,
@@ -374,7 +395,7 @@ func (s *StorageService) clientScope(clusterID uint64, dataScope *common.DataSco
 			BusinessScopeID uint64
 			DeptID          uint64
 		}
-		if s.db.Table("biz_k8s_cluster").Select("business_scope_id, dept_id").Where("id = ?", clusterID).Scan(&row).Error == nil {
+		if s.scoped(s.db.Table("biz_k8s_cluster")).Select("business_scope_id, dept_id").Where("id = ?", clusterID).Scan(&row).Error == nil {
 			scope.businessScopeID = row.BusinessScopeID
 			scope.deptID = row.DeptID
 		}
@@ -383,7 +404,7 @@ func (s *StorageService) clientScope(clusterID uint64, dataScope *common.DataSco
 }
 
 func (s *StorageService) snapshotQuery(model interface{}, clusterID uint64, dataScope *common.DataScopeReq) *gorm.DB {
-	db := s.db.Model(model).Scopes(database.WithDataScope(dataScope))
+	db := s.scoped(s.db.Model(model)).Scopes(database.WithDataScope(dataScope))
 	if clusterID > 0 {
 		db = db.Where("cluster_id = ?", clusterID)
 	}
@@ -399,7 +420,7 @@ func (s *StorageService) replaceRows(model interface{}, clusterID uint64, rows i
 	// cluster with a half-destroyed snapshot. An empty cluster is a legitimate
 	// snapshot — delete the stale owned rows and skip the empty INSERT.
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("cluster_id = ?", clusterID).Delete(model).Error; err != nil {
+		if err := s.scoped(tx).Where("cluster_id = ?", clusterID).Delete(model).Error; err != nil {
 			return err
 		}
 		v := reflect.ValueOf(rows)
@@ -420,14 +441,21 @@ func (s *StorageService) deleteSnapshot(model interface{}, id uint64, dataScope 
 			Namespace string
 		}
 		// gorm-sql-literal:allow s.tableName(model) 只回落到入参模型自身声明的 TableName() 字面量，入参由本包调用点固定，不来自请求
-		if err := s.db.Table(s.tableName(model)).Where("id = ?", id).Scan(&row).Error; err != nil {
+		if err := s.scoped(s.db.Table(s.tableName(model))).Where("id = ?", id).Scan(&row).Error; err != nil {
 			return err
 		}
 		if err := s.namespaceSvc.RequireWrite(row.ClusterID, row.Namespace, "delete"); err != nil {
 			return err
 		}
 	}
-	return s.db.Scopes(database.WithDataScope(dataScope)).Delete(model, id).Error
+	result := s.scoped(s.db).Scopes(database.WithDataScope(dataScope)).Delete(model, id)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New("k8s.storage.not_found")
+	}
+	return nil
 }
 
 func (s *StorageService) tableName(model interface{}) string {
@@ -450,6 +478,11 @@ func NewStorageHandler(svc *StorageService, rbacSvc *rbac.K8sRBACService) *Stora
 	return &StorageHandler{svc: svc, rbacSvc: rbacSvc}
 }
 
+// service binds the request tenant to the storage service.
+func (h *StorageHandler) service(c *gin.Context) *StorageService {
+	return h.svc.WithTenantContext(tenant.FromGin(c))
+}
+
 // RegisterRoutes registers storage snapshot endpoints.
 func (h *StorageHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/storage/pvs", h.ListPVs)
@@ -464,17 +497,17 @@ func (h *StorageHandler) RegisterRoutes(r gin.IRoutes) {
 
 // ListPVs handles PV snapshot listing.
 func (h *StorageHandler) ListPVs(c *gin.Context) {
-	h.list(c, h.svc.ListPVs)
+	h.list(c, h.service(c).ListPVs)
 }
 
 // ListPVCs handles PVC snapshot listing.
 func (h *StorageHandler) ListPVCs(c *gin.Context) {
-	h.list(c, h.svc.ListPVCs)
+	h.list(c, h.service(c).ListPVCs)
 }
 
 // ListStorageClasses handles StorageClass snapshot listing.
 func (h *StorageHandler) ListStorageClasses(c *gin.Context) {
-	h.list(c, h.svc.ListStorageClasses)
+	h.list(c, h.service(c).ListStorageClasses)
 }
 
 func (h *StorageHandler) list(c *gin.Context, fn func(ListQuery, *common.DataScopeReq) (*ListResponse, error)) {
@@ -493,17 +526,17 @@ func (h *StorageHandler) list(c *gin.Context, fn func(ListQuery, *common.DataSco
 
 // SyncPVs handles PV snapshot refresh.
 func (h *StorageHandler) SyncPVs(c *gin.Context) {
-	h.sync(c, "k8s.storage.audit.sync_pv", h.svc.SyncPVs)
+	h.sync(c, "k8s.storage.audit.sync_pv", h.service(c).SyncPVs)
 }
 
 // SyncPVCs handles PVC snapshot refresh.
 func (h *StorageHandler) SyncPVCs(c *gin.Context) {
-	h.sync(c, "k8s.storage.audit.sync_pvc", h.svc.SyncPVCs)
+	h.sync(c, "k8s.storage.audit.sync_pvc", h.service(c).SyncPVCs)
 }
 
 // SyncStorageClasses handles StorageClass snapshot refresh.
 func (h *StorageHandler) SyncStorageClasses(c *gin.Context) {
-	h.sync(c, "k8s.storage.audit.sync_storage_class", h.svc.SyncStorageClasses)
+	h.sync(c, "k8s.storage.audit.sync_storage_class", h.service(c).SyncStorageClasses)
 }
 
 func (h *StorageHandler) sync(c *gin.Context, auditTitle string, fn func(uint64, *common.DataScopeReq) (int, error)) {
@@ -528,17 +561,17 @@ func (h *StorageHandler) sync(c *gin.Context, auditTitle string, fn func(uint64,
 
 // DeletePV handles PV snapshot deletion.
 func (h *StorageHandler) DeletePV(c *gin.Context) {
-	h.delete(c, "k8s.storage.audit.delete_pv", h.svc.DeletePV)
+	h.delete(c, "k8s.storage.audit.delete_pv", h.service(c).DeletePV)
 }
 
 // DeletePVC handles PVC snapshot deletion.
 func (h *StorageHandler) DeletePVC(c *gin.Context) {
-	h.delete(c, "k8s.storage.audit.delete_pvc", h.svc.DeletePVC)
+	h.delete(c, "k8s.storage.audit.delete_pvc", h.service(c).DeletePVC)
 }
 
 // DeleteStorageClass handles StorageClass snapshot deletion.
 func (h *StorageHandler) DeleteStorageClass(c *gin.Context) {
-	h.delete(c, "k8s.storage.audit.delete_storage_class", h.svc.DeleteStorageClass)
+	h.delete(c, "k8s.storage.audit.delete_storage_class", h.service(c).DeleteStorageClass)
 }
 
 func (h *StorageHandler) delete(c *gin.Context, auditTitle string, fn func(uint64, *common.DataScopeReq) error) {

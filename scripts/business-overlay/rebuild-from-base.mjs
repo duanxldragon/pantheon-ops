@@ -421,6 +421,7 @@ function mergePackages(baseRoot, opsRoot, targetRoot, manifest) {
   // Ops-only governance scripts: base may not ship them, but their script
   // files are ops repository overlays, so the entries must survive the merge.
   const opsOnlyScripts = [
+    'check:deploy-assets',
     'check:business-boundaries',
     'test:business-boundaries',
     'check:business-foundation',

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-20-ops-deploy-template-and-task-experience",
+  "repo": "pantheon-ops",
+  "status": "in-progress",
+  "testedAt": "2026-11-27T07:01:48Z",
+  "recordedAt": "2026-11-27T07:01:48Z",
+  "agent": {
+    "tool": "other",
+    "implementer": "Freebuff coding agent",
+    "reviewer": "self findings-first review; independent review pending"
+  },
+  "candidate": {
+    "repoHead": "ce8e114f011b2492c755c6bb0b3993827b7fb4d6",
+    "worktree": "uncommitted T13 frontend changes",
+    "foundation": "pantheon-base-v0.19.0 (cc2fe737)",
+    "sourceSha256": {
+      "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx": "bfe360d48a1a032649cd4d7759428037c7aba5714211bbc68b010013eb0cd590",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx": "9130edb00462d7b04b1509aa10eb4e3d0d3034c4056ac12507053e7a969aeef3",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx": "d36f1433b4946c3aafc92836c89e7d0b79ec6a0205f854b98973c73969aba1d6",
+      "frontend/src/modules/business/deploy/api.ts": "b06f946ffd2cd34a5f58db7d2f24c54a4666a3259d4e48c51ae0da1920a13827",
+      "frontend/package.json": "7fd1b10f1bb56f5aa8345be786981981bde39f51275bf537ede1c4ad0c1b51c9"
+    }
+  },
+  "environment": {
+    "node": "v24.14.0",
+    "go": "windows/amd64, CGO_ENABLED=1",
+    "mysql": "local MySQL via pantheon-ops/.env PANTHEON_DSN; testmysql per-test databases",
+    "race": "not run: local Go race link fails on this host (gcc toolchain resolution); hosted CI remains the race gate"
+  },
+  "commands": [
+    {
+      "command": "node node_modules/typescript/bin/tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/deploy/template/DeployTemplateList.tsx src/modules/business/deploy/task/DeployTaskDetail.tsx src/modules/business/deploy/task/DeployTaskList.tsx src/modules/business/deploy/api.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "prebuild smoke coverage/i18n/UI contracts passed; vite build completed in 1.14s"
+    },
+    {
+      "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://localhost:5175 node node_modules/@playwright/test/cli.js test tests/smoke/business/deploy/template-experience.spec.ts --config=playwright.config.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "2 passed (14.1s): keyboard step reorder persisted and re-read through the API; business-scope load failure shows the alert and retry clears it. Screenshots under screenshots/."
+    },
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "go test -count=1 ./modules/business/service/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok 29.264s"
+    },
+    {
+      "command": "go test -count=1 -timeout=900s -run 'TestServiceLink|TestServiceTransaction|TestServiceRetire|TestDeployTaskRoutesServiceInstanceStateThroughTypedCommand|TestDeployJDKTemplateServiceSemantics' ./modules/business/deploy/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok 301.568s: rollback/service-link admission regression set"
+    }
+  ],
+  "acceptance": [
+    {
+      "criterion": "步骤顺序保存/重载/执行一致，JSON与结构化编辑往返保留未知合法字段且错误可定位",
+      "status": "partially-verified",
+      "evidence": "Form.List.move drives the same array serialized with sort=index+1; existing JSON/structured payload builder untouched. No browser save/reload run this round."
+    },
+    {
+      "criterion": "回滚关系可追溯且不能读越界任务，下拉失败可恢复",
+      "status": "implemented-not-runtime-verified",
+      "evidence": "Parent link from rollbackTaskId; child resolved through scoped GET /rollback; business-scope load failure shows retry. Backend rollback visibility is covered by service-link tests; UI path not run in a browser."
+    },
+    {
+      "criterion": "慢接口/重复点击无重复任务，1440px/390px与暗色、键盘主要状态有 rendered evidence",
+      "status": "open",
+      "evidence": "Keyboard-focusable move buttons added; rendered evidence and long-running interaction run remain open."
+    }
+  ],
+  "knownGaps": [
+    "Rollback parent/child links are code- and backend-test-verified but not clicked through in a browser; dark theme not captured.",
+    "No dedicated long-running-operation/repeated-click runtime evidence in this round.",
+    "Local Go race is blocked by the host compiler toolchain; no race claim is made for frontend changes.",
+    "Independent review not performed; review.md is implementer self-review."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-deploy-template-and-task-experience/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-20-ops-deploy-template-and-task-experience.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/",
+    "evidence": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/commands.json",
+    "summaryFile": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ],
+    "manifest": ".harness/tasks/2026-11-20-ops-deploy-template-and-task-experience/manifest.json",
+    "summary": ".harness/evidence/2026-11-20-ops-deploy-template-and-task-experience/summary.md"
+  }
+}

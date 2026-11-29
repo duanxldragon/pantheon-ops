@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -20,7 +21,11 @@ type ApplicationRef struct {
 // ApplyServiceInstanceState exposes the Service-owned state command through the
 // narrow business capability contract consumed by Deploy.
 func (m *Manager) ApplyServiceInstanceState(ctx context.Context, req bizcap.ServiceInstanceStateTransition, actor string, scope *common.DataScopeReq) error {
-	_, err := m.TransitionState(ctx, InstanceStateTransitionRequest{
+	owner := *m
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
+	_, err := owner.TransitionState(ctx, InstanceStateTransitionRequest{
 		InstanceID:               req.InstanceID,
 		Action:                   req.Action,
 		ExpectedLifecycleVersion: req.ExpectedLifecycleVersion,

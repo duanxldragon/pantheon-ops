@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,8 +34,11 @@ const (
 // Signature verification material is read from the environment. The names are
 // environment variables, not credentials.
 const (
-	githubSignEnv = "PANTHEON_CICD_WEBHOOK_SIGN_GITHUB"
-	gitlabSignEnv = "PANTHEON_CICD_WEBHOOK_SIGN_GITLAB"
+	githubSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_GITHUB"
+	gitlabSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_GITLAB"
+	giteaSignEnv        = "PANTHEON_CICD_WEBHOOK_SIGN_GITEA"
+	argocdSignEnv       = "PANTHEON_CICD_WEBHOOK_SIGN_ARGOCD"
+	maxWebhookBodyBytes = 1 << 20
 )
 
 // WebhookEvent represents a webhook event
@@ -93,12 +97,10 @@ func (h *WebhookHandler) HandleGitWebhook(w http.ResponseWriter, r *http.Request
 	}
 
 	// Read body
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	body, ok := readWebhookBody(w, r)
+	if !ok {
 		return
 	}
-	defer func() { _ = r.Body.Close() }()
 
 	// Determine source
 	source := sourceGitHub
@@ -121,6 +123,19 @@ func (h *WebhookHandler) HandleGitWebhook(w http.ResponseWriter, r *http.Request
 	event := h.parseGitEvent(r, body, source)
 	if event == nil {
 		http.Error(w, "Failed to parse event", http.StatusBadRequest)
+		return
+	}
+
+	// Refuse a delivery this receiver already accepted: a retry or a replay must
+	// not write a second event row or trigger a second sync.
+	if err := h.claimDelivery(source, r, body); err != nil {
+		if errors.Is(err, errDuplicateDelivery) {
+			logging.Info("duplicate git webhook delivery ignored",
+				zap.String("source", source), zap.String("repo", event.Repository))
+		} else {
+			logging.Error("failed to record webhook delivery", zap.Error(err))
+		}
+		writeDeliveryRejection(w, err)
 		return
 	}
 
@@ -150,12 +165,19 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Read body
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	body, ok := readWebhookBody(w, r)
+	if !ok {
 		return
 	}
-	defer func() { _ = r.Body.Close() }()
+
+	// Verify the delivery before the payload is trusted: an unauthenticated
+	// notification would otherwise let any caller rewrite the sync and health
+	// status of the application it names.
+	if err := h.verifySignature(r, body, sourceArgoCD); err != nil {
+		logging.Warn("ArgoCD webhook authentication failed", zap.Error(err))
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	// Parse event
 	var payload map[string]interface{}
@@ -182,6 +204,19 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// Refuse a delivery this receiver already accepted before it writes the
+	// event row and hands it to the background processor.
+	if err := h.claimDelivery(sourceArgoCD, r, body); err != nil {
+		if errors.Is(err, errDuplicateDelivery) {
+			logging.Info("duplicate argocd webhook delivery ignored",
+				zap.String("repo", event.Repository))
+		} else {
+			logging.Error("failed to record ArgoCD webhook delivery", zap.Error(err))
+		}
+		writeDeliveryRejection(w, err)
+		return
+	}
+
 	// Save event
 	if err := h.db.Create(event).Error; err != nil {
 		logging.Error("failed to save ArgoCD webhook event", zap.Error(err))
@@ -196,40 +231,57 @@ func (h *WebhookHandler) HandleArgoCDWebhook(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
+// readWebhookBody reads a delivery body under a hard size cap. An oversized or
+// unreadable delivery is answered here and reported as ok=false, so callers
+// never verify or persist a truncated payload.
+func readWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	defer func() { _ = r.Body.Close() }()
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBodyBytes))
+	if err == nil {
+		return body, true
+	}
+	var limitErr *http.MaxBytesError
+	if errors.As(err, &limitErr) {
+		http.Error(w, "Payload too large", http.StatusRequestEntityTooLarge)
+	} else {
+		http.Error(w, "Failed to read body", http.StatusBadRequest)
+	}
+	return nil, false
+}
+
 // verifySignature checks the source-specific signature of a webhook delivery.
 // A source whose verification material is not configured is rejected instead
 // of falling back to a placeholder, so an unconfigured deployment fails closed.
 func (h *WebhookHandler) verifySignature(r *http.Request, body []byte, source string) error {
+	var envName, supplied, prefix string
 	switch source {
 	case sourceGitHub:
-		signature := r.Header.Get("X-Hub-Signature-256")
-		if signature == "" {
-			return fmt.Errorf("missing signature")
-		}
-		want := strings.TrimSpace(os.Getenv(githubSignEnv))
-		if want == "" {
-			return fmt.Errorf("signature verification unavailable: %s is unset", githubSignEnv)
-		}
-		mac := hmac.New(sha256.New, []byte(want))
-		mac.Write(body)
-		expectedMAC := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		if !hmac.Equal([]byte(signature), []byte(expectedMAC)) {
-			return fmt.Errorf("invalid signature")
-		}
+		envName, supplied, prefix = githubSignEnv, r.Header.Get("X-Hub-Signature-256"), "sha256="
+	case sourceGitea:
+		envName, supplied = giteaSignEnv, r.Header.Get("X-Gitea-Signature")
 	case sourceGitLab:
-		token := r.Header.Get("X-Gitlab-Token")
-		if token == "" {
-			return fmt.Errorf("missing token")
-		}
-		want := strings.TrimSpace(os.Getenv(gitlabSignEnv))
-		if want == "" {
-			return fmt.Errorf("signature verification unavailable: %s is unset", gitlabSignEnv)
-		}
-		if !hmac.Equal([]byte(token), []byte(want)) {
-			return fmt.Errorf("invalid token")
-		}
+		envName, supplied = gitlabSignEnv, r.Header.Get("X-Gitlab-Token")
+	case sourceArgoCD:
+		envName, supplied, prefix = argocdSignEnv, r.Header.Get("Authorization"), "Bearer "
+	default:
+		return errors.New("unsupported webhook source")
 	}
-
+	if supplied == "" {
+		return errors.New("missing webhook authentication")
+	}
+	secret := strings.TrimSpace(os.Getenv(envName))
+	if secret == "" {
+		return fmt.Errorf("webhook authentication unavailable: %s is unset", envName)
+	}
+	expected := prefix + secret
+	if source == sourceGitHub || source == sourceGitea {
+		mac := hmac.New(sha256.New, []byte(secret))
+		_, _ = mac.Write(body)
+		expected = prefix + hex.EncodeToString(mac.Sum(nil))
+	}
+	if !hmac.Equal([]byte(supplied), []byte(expected)) {
+		return errors.New("invalid webhook authentication")
+	}
 	return nil
 }
 
@@ -429,14 +481,20 @@ func (h *WebhookHandler) processArgoCDEvent(event *WebhookEvent) {
 		return
 	}
 
-	// Update application status from payload, sync status first and health status second,
-	// exactly as the previous inline extraction did.
+	// Update application status from payload, sync status first and health status
+	// second, exactly as the previous inline extraction did. The write carries the
+	// upstream identity so a delayed event cannot roll a newer observation back.
 	syncStatus, healthStatus := argoCDStatusFields(payload)
+	updates := map[string]interface{}{}
 	if syncStatus != nil {
-		owner.Scoped(h.db).Model(&app).Update("sync_status", *syncStatus)
+		updates["sync_status"] = *syncStatus
 	}
 	if healthStatus != nil {
-		owner.Scoped(h.db).Model(&app).Update("health_status", *healthStatus)
+		updates["health_status"] = *healthStatus
+	}
+	if len(updates) > 0 {
+		remoteUID, remoteGeneration := argoCDRemoteIdentity(payload)
+		applyArgoCDStatusUpdate(owner.Scoped(h.db), app, updates, remoteUID, remoteGeneration)
 	}
 
 	// Mark as processed
@@ -445,6 +503,61 @@ func (h *WebhookHandler) processArgoCDEvent(event *WebhookEvent) {
 		"processed":    true,
 		"processed_at": now,
 	})
+}
+
+// argoCDRemoteIdentity reads the identity and generation of the upstream object
+// a notification describes. Zero values mean the payload carried neither, in
+// which case the caller keeps the historical unguarded write.
+func argoCDRemoteIdentity(payload map[string]interface{}) (uid string, generation int64) {
+	application, ok := payload["application"].(map[string]interface{})
+	if !ok {
+		return "", 0
+	}
+	metadata, ok := application["metadata"].(map[string]interface{})
+	if !ok {
+		return "", 0
+	}
+	if value, ok := metadata["uid"].(string); ok {
+		uid = strings.TrimSpace(value)
+	}
+	if value, ok := metadata["generation"].(float64); ok && value > 0 {
+		generation = int64(value)
+	}
+	return uid, generation
+}
+
+// applyArgoCDStatusUpdate writes the status a notification reports.
+//
+// With a generation in the payload the write only lands while the stored row is
+// not already newer, so a delayed or replayed event cannot roll a newer
+// observation back. A different upstream identity is refused rather than
+// applied: this row describes another object, and the reconciler owns the
+// identity repair. A payload without a generation keeps the historical
+// unguarded write, because nothing in it can be compared.
+func applyArgoCDStatusUpdate(scoped *gorm.DB, app ArgoCDApplication, updates map[string]interface{}, uid string, generation int64) {
+	if generation <= 0 {
+		_ = scoped.Model(&ArgoCDApplication{}).Where(idWhereClause, app.ID).Updates(updates).Error
+		return
+	}
+	updates["remote_generation"] = generation
+	query := scoped.Model(&ArgoCDApplication{}).
+		Where("id = ? AND (remote_generation = 0 OR remote_generation <= ?)", app.ID, generation)
+	if uid != "" {
+		updates["remote_uid"] = uid
+		// A row that never recorded an identity, or recorded this one, is the
+		// same object. NULL is tolerated because the column is nullable on rows
+		// created before the identity was tracked.
+		query = query.Where("(remote_uid IS NULL OR remote_uid = '' OR remote_uid = ?)", uid)
+	}
+	result := query.Updates(updates)
+	if result.Error != nil {
+		logging.Warn("failed to apply webhook status update", zap.Error(result.Error))
+		return
+	}
+	if result.RowsAffected == 0 {
+		logging.Info("stale or foreign argocd webhook event ignored",
+			zap.String("app", app.Name), zap.Int64("generation", generation))
+	}
 }
 
 // argoCDStatusFields reads the sync and health statuses of an Argo CD notification payload.

@@ -93,8 +93,8 @@ func TestSeedMenusAndI18nIsIdempotent(t *testing.T) {
 
 	assertSeedCount(t, db, "system_menu", "module = ? AND type = ?", []any{observabilityModuleKey, "C"}, 4)
 	assertSeedCount(t, db, "system_role_menu", "role_id = ?", []any{uint64(1)}, 4)
-	assertSeedCount(t, db, "system_role_permission", "role_id = ?", []any{uint64(1)}, 11)
-	assertSeedCount(t, db, "system_i18n", "module = ?", []any{observabilityModuleKey}, 84)
+	assertSeedCount(t, db, "system_role_permission", "role_id = ?", []any{uint64(1)}, 12)
+	assertSeedCount(t, db, "system_i18n", "module = ?", []any{observabilityModuleKey}, 86)
 	assertSeedCount(t, db, "system_role_permission", "role_id = ?", []any{uint64(2)}, 0)
 	assertSeedCount(t, db, "system_role_permission", "permission_key LIKE ? OR permission_key LIKE ?", []any{"business:observability:query-history:%", "business:observability:saved-view:%"}, 0)
 	assertSeedCount(t, db, "system_i18n", "module = ? AND `key` = ?", []any{observabilityModuleKey, "operations.observability.logs.menu"}, 2)
