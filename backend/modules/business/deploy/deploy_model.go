@@ -226,14 +226,15 @@ func (DeployTaskHost) TableName() string { return "biz_deploy_task_host" }
 //
 //nolint:revive // Public model names retain the deploy domain prefix for API clarity.
 type DeployHostLease struct {
-	ID        uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID  uint64    `gorm:"column:tenant_id;not null;default:0" json:"-"`
-	HostID    uint64    `gorm:"not null;uniqueIndex:uk_deploy_host_lease_host" json:"hostId"`
-	TaskID    uint64    `gorm:"not null;index" json:"taskId"`
-	Owner     string    `gorm:"size:128;not null" json:"owner"`
-	ExpiresAt time.Time `gorm:"index" json:"expiresAt"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID              uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID        uint64    `gorm:"column:tenant_id;not null;default:0" json:"-"`
+	HostID          uint64    `gorm:"not null;uniqueIndex:uk_deploy_host_lease_host" json:"hostId"`
+	TaskID          uint64    `gorm:"not null;index" json:"taskId"`
+	Owner           string    `gorm:"size:128;not null" json:"owner"`
+	RemoteAttemptID uint64    `gorm:"not null;default:0" json:"-"`
+	ExpiresAt       time.Time `gorm:"index" json:"expiresAt"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // TableName returns the deployment host lease table name.

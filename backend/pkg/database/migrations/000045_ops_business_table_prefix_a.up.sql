@@ -5,60 +5,18 @@
 -- Index names embed the table name (GORM auto-names idx_<table>_<column>), so
 -- they are renamed together; otherwise AutoMigrate would add a second set.
 
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_storage')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_filedist_storage')>0,
-  'SELECT 1',
-  'RENAME TABLE filedist_storage TO biz_filedist_storage');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_file')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_filedist_file')>0,
-  'SELECT 1',
-  'RENAME TABLE filedist_file TO biz_filedist_file');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_task')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_filedist_task')>0,
-  'SELECT 1',
-  'RENAME TABLE filedist_task TO biz_filedist_task');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_target')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_filedist_target')>0,
-  'SELECT 1',
-  'RENAME TABLE filedist_target TO biz_filedist_target');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_alert_rule')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_observability_alert_rule')>0,
-  'SELECT 1',
-  'RENAME TABLE obs_alert_rule TO biz_observability_alert_rule');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_alert_event')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_observability_alert_event')>0,
-  'SELECT 1',
-  'RENAME TABLE obs_alert_event TO biz_observability_alert_event');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_notification_channel')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_observability_notification_channel')>0,
-  'SELECT 1',
-  'RENAME TABLE obs_notification_channel TO biz_observability_notification_channel');
-PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
-
-SET @sql := IF(
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_notification_log')=0 OR
-  (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='biz_observability_notification_log')>0,
-  'SELECT 1',
-  'RENAME TABLE obs_notification_log TO biz_observability_notification_log');
+-- Rename the legacy set in one statement. A duplicate destination fails the
+-- entire rename before any of these tables are moved.
+SET @renames := CONCAT_WS(', ',
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_storage'), 'filedist_storage TO biz_filedist_storage', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_file'), 'filedist_file TO biz_filedist_file', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_task'), 'filedist_task TO biz_filedist_task', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='filedist_target'), 'filedist_target TO biz_filedist_target', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_alert_rule'), 'obs_alert_rule TO biz_observability_alert_rule', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_alert_event'), 'obs_alert_event TO biz_observability_alert_event', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_notification_channel'), 'obs_notification_channel TO biz_observability_notification_channel', NULL),
+  IF(EXISTS (SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='obs_notification_log'), 'obs_notification_log TO biz_observability_notification_log', NULL));
+SET @sql := IF(@renames='', 'SELECT 1', CONCAT('RENAME TABLE ', @renames));
 PREPARE t14stmt FROM @sql; EXECUTE t14stmt; DEALLOCATE PREPARE t14stmt;
 
 -- filedist_storage

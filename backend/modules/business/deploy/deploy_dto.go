@@ -197,12 +197,12 @@ type TaskQuery struct {
 	ServiceInstanceID uint64 `form:"serviceInstanceId"`
 	// HostID matches tasks whose target list contains that CMDB host. It only
 	// narrows the visible set; host data scope is still applied afterwards.
-	HostID   uint64 `form:"hostId"`
-	Page     int    `form:"page"`
-	PageSize          int    `form:"pageSize"`
-	Keyword           string `form:"keyword"`
-	Status            string `form:"status"`
-	ExecutorType      string `form:"executorType"`
+	HostID       uint64 `form:"hostId"`
+	Page         int    `form:"page"`
+	PageSize     int    `form:"pageSize"`
+	Keyword      string `form:"keyword"`
+	Status       string `form:"status"`
+	ExecutorType string `form:"executorType"`
 }
 
 type CreateTaskRequest struct {
@@ -215,14 +215,14 @@ type CreateTaskRequest struct {
 	ServiceID         uint64                `json:"serviceId"`
 	ServiceInstanceID uint64                `json:"serviceInstanceId"`
 	// serviceName is resolved from the linked instance, never bound from input.
-	serviceName       string                `json:"-"`
-	Action            string                `json:"action"`
-	TargetType        string                `json:"targetType"`
-	TargetIDs         []uint64              `json:"targetIds"`
-	ExecutorType      string                `json:"executorType"`
-	TemplateParams    map[string]any        `json:"templateParams"`
-	SecretParams      map[string]string     `json:"secretParams"`
-	Remark            string                `json:"remark"`
+	serviceName    string            `json:"-"`
+	Action         string            `json:"action"`
+	TargetType     string            `json:"targetType"`
+	TargetIDs      []uint64          `json:"targetIds"`
+	ExecutorType   string            `json:"executorType"`
+	TemplateParams map[string]any    `json:"templateParams"`
+	SecretParams   map[string]string `json:"secretParams"`
+	Remark         string            `json:"remark"`
 }
 
 type UpdateTaskRequest struct {
@@ -298,6 +298,7 @@ type DeployCredentialResponse struct {
 }
 
 type MarkHostResultRequest struct {
+	RemoteAttemptID  uint64 `json:"remoteAttemptId"`
 	ExecutionVersion string `json:"executionVersion"`
 	Status           string `json:"status" binding:"required"`
 	Stdout           string `json:"stdout"`
@@ -392,6 +393,7 @@ type TaskResponse struct {
 }
 
 type TaskHostResponse struct {
+	RemoteAttemptID  uint64           `json:"remoteAttemptId,omitempty"`
 	ExecutionVersion string           `json:"executionVersion,omitempty"`
 	ID               uint64           `json:"id"`
 	TaskID           uint64           `json:"taskId"`

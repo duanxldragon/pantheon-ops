@@ -72,12 +72,13 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 		CMDBReader:     cmdbCapability,
 		K8sReader:      k8sReader,
 	})
+	var deployService *deploy.DeployService
 	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
-		deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, manager, manager.WithServiceInstanceStateTransaction, bizScopeService)
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, manager, manager.WithServiceInstanceStateTransaction, bizScopeService)
 	} else if stateApplier, ok := serviceReader.(bizcap.ServiceInstanceStateApplier); ok {
-		deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, stateApplier, nil, bizScopeService)
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, stateApplier, nil, bizScopeService)
 	} else {
-		deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, nil, nil, bizScopeService)
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, nil, nil, bizScopeService)
 	}
 	if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
 		hostService.SetServiceInstanceReferenceReader(referenceReader)
@@ -120,9 +121,15 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	}()
 	fileDistModule.RegisterRoutes(r)
 	routesRegistered = true
+	deployDone := make(chan struct{})
+	go func() {
+		defer close(deployDone)
+		deployService.RunQueueReconciler(extensionCtx)
+	}()
 	go func() {
 		<-extensionCtx.Done()
 		stopExtensions()
+		<-deployDone
 		cancelExtensions()
 	}()
 }

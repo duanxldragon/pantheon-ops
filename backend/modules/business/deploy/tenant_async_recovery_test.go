@@ -12,8 +12,9 @@ import (
 // database, so the tenant must come from the row rather than from a request
 // context that no longer exists.
 func TestAsyncRecoveryKeepsOriginatingTenant(t *testing.T) {
-	db, _, restarted, task, _ := ownershipFixture(t)
+	db, _, restarted, task, host := ownershipFixture(t)
 	const tenantID uint64 = 4242
+	setDeployFixtureTenant(t, db, task.BusinessScopeID, host.HostID, tenantID)
 	if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).Update("tenant_id", tenantID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestAsyncRecoveryKeepsOriginatingTenant(t *testing.T) {
 
 	// A fresh service instance over the same database models the process
 	// restart: no in-memory task state, only the durable queue.
-	configureUnclaimedSSHWorker(t, restarted, task.ID)
+	configureUnclaimedSSHWorker(t, restarted.WithTenantContext(deployMultiTenant(tenantID)), task.ID)
 	executed := make(chan DeployExecutionHostRequest, 1)
 	restarted.SetExecutor(ownershipExecutorFunc(func(_ context.Context, req DeployExecutionHostRequest) error {
 		select {

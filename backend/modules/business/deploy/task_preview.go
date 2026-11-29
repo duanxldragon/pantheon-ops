@@ -268,7 +268,7 @@ func (s *DeployService) validateSelectionForPreview(ctx context.Context, task *D
 	if !ok {
 		return cmdb.ErrTargetSelectionInvalid
 	}
-	resolved, err := provider.ResolveTargetSelection(ctx, *snapshot.Selection, scope, lock)
+	resolved, err := provider.ResolveTargetSelection(s.ownerContext(ctx), *snapshot.Selection, scope, lock)
 	if err != nil {
 		return err
 	}

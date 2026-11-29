@@ -13,6 +13,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	biztx "github.com/duanxldragon/pantheon-base/backend/modules/business/shared/transaction"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -350,7 +351,7 @@ func (s *DeployService) boundCMDB(tx *gorm.DB, hostIDs []uint64) (cmdb.DeployCMD
 	ids := append([]uint64(nil), hostIDs...)
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	if len(ids) > 0 {
-		rows, err := bound.ResolveDeployTargets(cmdb.DeployHostResolveRequest{TargetType: TargetTypeHost, TargetIDs: ids})
+		rows, err := bound.ResolveDeployTargets(cmdb.DeployHostResolveRequest{Tenant: s.TenantCtx, TargetType: TargetTypeHost, TargetIDs: ids})
 		if err != nil {
 			return nil, err
 		}
@@ -381,6 +382,18 @@ func (s *DeployService) ownedService(o *executionOwnership) *DeployService {
 		inner.executor = s.executor
 	}
 	return inner
+}
+
+// Worker ownership comes from the durable task when no request is present.
+func (s *DeployService) forTaskTenant(task DeployTask) *DeployService {
+	if s.TenantCtx != nil {
+		return s
+	}
+	mode := tenant.ModeMulti
+	if task.TenantID == tenant.PlatformGlobalTenantID {
+		mode = tenant.ModeCompat
+	}
+	return s.WithTenantContext(&tenant.Context{TenantID: task.TenantID, Mode: mode})
 }
 
 func tokenForAttempt(a DeployTaskAttempt, h DeployTaskHost) *executionOwnership {
@@ -552,7 +565,7 @@ func (s *DeployService) runOwnedHost(parent context.Context, task DeployTask, ho
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(context.Canceled)
 	o.cancel = cancel
-	inner := s.ownedService(o)
+	inner := s.ownedService(o).forTaskTenant(task)
 	// Confirm both leases before any executor/SSH side effect.
 	if err := inner.renewOwnership(o); err != nil {
 		return false, err
@@ -689,7 +702,7 @@ func (s *DeployService) recomputeTaskStatusTx(tx *gorm.DB, task DeployTask, acto
 		if len(result) > 0 {
 			report = result[0]
 		}
-		if err := s.targetTransactionService(tx, provider).finishServiceInstanceState(completed, report, actor, nil); err != nil {
+		if err := s.forTaskTenant(task).targetTransactionService(tx, provider).finishServiceInstanceState(completed, report, actor, nil); err != nil {
 			return err
 		}
 	}
@@ -802,8 +815,20 @@ func (s *DeployService) completeOwnedAttempt(status string, runErr error, actor 
 			o.mu.Lock()
 			result, summary := o.result, o.summary
 			o.mu.Unlock()
-			switch state.task.Status {
-			case TaskStatusPauseRequested, TaskStatusPaused:
+			remoteUnknown := state.hasRemoteCommand(host.HostID, o.attemptID)
+			switch {
+			case remoteUnknown:
+				status, retry, runErr = TaskHostStatusFailed, false, errRemoteStateUnknown
+				report := MarkHostResultRequest{Status: TaskHostStatusFailed, ErrorMessage: errRemoteStateUnknown.Error()}
+				if result != nil {
+					report.Stdout, report.Stderr = result.Stdout, result.Stderr
+				}
+				result = &report
+				inner := s.targetTransactionService(tx, s.cmdbCapability)
+				if err := inner.commitHostResult(tx, host, &state.task, report, actor, deployExecutionSummary{}, now); err != nil {
+					return err
+				}
+			case state.task.Status == TaskStatusPauseRequested || state.task.Status == TaskStatusPaused:
 				status = TaskStatusPaused
 				retry = false
 				result = nil
@@ -825,14 +850,14 @@ func (s *DeployService) completeOwnedAttempt(status string, runErr error, actor 
 						return err
 					}
 				}
-			case TaskStatusCancelRequested, TaskStatusCanceled:
+			case state.task.Status == TaskStatusCancelRequested || state.task.Status == TaskStatusCanceled:
 				status = TaskStatusCanceled
 				retry = false
 				result = nil
 				if err := tx.Model(&DeployTaskHost{}).Where("id = ? AND status <> ?", host.ID, TaskHostStatusSuccess).Updates(map[string]any{"status": TaskHostStatusSkipped, "finished_at": now}).Error; err != nil {
 					return err
 				}
-			case TaskStatusRunning:
+			case state.task.Status == TaskStatusRunning:
 				if result == nil {
 					req := MarkHostResultRequest{Status: TaskHostStatusSuccess}
 					if runErr != nil {
@@ -963,7 +988,15 @@ func (s *DeployService) reconcileOwnership() (int64, error) {
 				if state.task.Status == TaskStatusCancelRequested || state.task.Status == TaskStatusCanceled {
 					status = TaskStatusCanceled
 				}
-				if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running'", a.ID).Updates(map[string]any{"status": status, "error_message": "worker lease expired", "finished_at": now, "lease_expires_at": nil, "updated_at": now}).Error; err != nil {
+				reason := "worker lease expired"
+				remoteUnknown := state.hasRemoteCommand(host.HostID, a.ID)
+				if remoteUnknown {
+					status, reason = TaskHostStatusFailed, errRemoteStateUnknown.Error()
+					if err := tx.Model(&DeployTaskHost{}).Where("id = ?", host.ID).Updates(map[string]any{"status": status, "error_message": reason, "finished_at": now}).Error; err != nil {
+						return err
+					}
+				}
+				if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running'", a.ID).Updates(map[string]any{"status": status, "error_message": reason, "finished_at": now, "lease_expires_at": nil, "updated_at": now}).Error; err != nil {
 					return err
 				}
 				changed++

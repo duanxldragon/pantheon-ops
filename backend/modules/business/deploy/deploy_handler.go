@@ -650,6 +650,7 @@ func deployTaskConflictError(err error) bool {
 		errDeployTaskInvalidDeleteState,
 		errDeployTaskAlreadyRunning,
 		errDeployTaskLeaseConflict,
+		errRemoteStateUnknown.Error(),
 		errDeployTaskHostStaleReport,
 		errDeployPackageImmutable,
 		errDeployTemplateImmutable,

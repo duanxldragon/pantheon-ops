@@ -1,10 +1,12 @@
 package deploy
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"gorm.io/datatypes"
 )
 
 // T20 S1: the instance detail page needs "recent deployments of this instance".
@@ -191,6 +193,14 @@ func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
 	both := makeTask("a-and-b", scope.ID, []uint64{hostA.ID, hostB.ID})
 	onlyB := makeTask("only-b", scope.ID, []uint64{hostB.ID})
 	foreign := makeTask("foreign", foreignScope.ID, []uint64{foreignHost.ID})
+	grouped := DeployTask{Name: "group-history", TargetType: TargetTypeGroup, Status: TaskStatusSuccess,
+		TargetIDs: datatypes.JSON([]byte(fmt.Sprintf("[%d]", hostB.ID)))}
+	if err := db.Create(&grouped).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&DeployTaskHost{TaskID: grouped.ID, HostID: hostA.ID, Status: TaskHostStatusSuccess}).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	ids := func(resp *TaskListResponse) map[uint64]bool {
 		out := map[uint64]bool{}
@@ -209,7 +219,7 @@ func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
 	}
 
 	gotA := list(hostA.ID, deptScope)
-	if len(gotA) != 2 || !gotA[onlyA] || !gotA[both] {
+	if len(gotA) != 3 || !gotA[onlyA] || !gotA[both] || !gotA[grouped.ID] {
 		t.Fatalf("host A filter returned %v", gotA)
 	}
 	gotB := list(hostB.ID, deptScope)

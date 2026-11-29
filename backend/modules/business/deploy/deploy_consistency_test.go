@@ -1,18 +1,24 @@
 package deploy
 
 import (
+	"flag"
 	"testing"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 )
 
-func TestFixedTemplateAssetCoverage(t *testing.T) {
+var requireFixedTemplateAssets = flag.Bool("require-deploy-assets", false, "verify the packaged deploy asset directory")
+
+func TestFixedTemplateAssetCatalog(t *testing.T) {
 	catalog := FixedTemplateAssets()
 	covered := make(map[string]bool, len(catalog))
 	for _, item := range catalog {
+		if covered[item.TemplateCode] {
+			t.Fatalf("duplicate template %s in the asset catalog", item.TemplateCode)
+		}
 		covered[item.TemplateCode] = true
-		if !item.NeedsOwnPackage && len(item.AssetPrefixes) == 0 {
-			t.Fatalf("template %s declares neither asset prefixes nor a needs-own-package flag", item.TemplateCode)
+		if item.NeedsOwnPackage == (len(item.AssetPrefixes) != 0) {
+			t.Fatalf("template %s must either declare preset asset prefixes or require an operator package", item.TemplateCode)
 		}
 	}
 	for _, code := range fixedTemplateCodes() {
@@ -20,7 +26,15 @@ func TestFixedTemplateAssetCoverage(t *testing.T) {
 			t.Fatalf("fixed template %s is missing from FixedTemplateAssets", code)
 		}
 	}
+	if len(covered) != len(fixedTemplateCodes()) {
+		t.Fatal("asset catalog contains an unknown fixed template")
+	}
+}
 
+func TestFixedTemplateAssetCoverage(t *testing.T) {
+	if !*requireFixedTemplateAssets {
+		t.Skip("archive verification runs through npm run check:deploy-assets")
+	}
 	dir, err := FixedTemplateAssetDir()
 	if err != nil {
 		t.Fatalf("resolve asset dir: %v", err)
@@ -29,7 +43,7 @@ func TestFixedTemplateAssetCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read asset dir %s: %v", dir, err)
 	}
-	if missing := UnbackedFixedTemplates(catalog, names); len(missing) != 0 {
+	if missing := UnbackedFixedTemplates(FixedTemplateAssets(), names); len(missing) != 0 {
 		t.Fatalf("fixed templates declare preset packages missing from %s: %v (ship the archive or mark NeedsOwnPackage)", dir, missing)
 	}
 }

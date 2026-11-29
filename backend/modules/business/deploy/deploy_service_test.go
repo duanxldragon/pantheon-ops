@@ -54,6 +54,7 @@ func setupDeployTestCredential(t *testing.T, svc *DeployService) uint64 {
 }
 
 type deployTestHost struct {
+	TenantID            uint64         `gorm:"column:tenant_id;not null;default:0"`
 	ID                  uint64         `gorm:"primaryKey;autoIncrement"`
 	Hostname            string         `gorm:"size:128;not null"`
 	IP                  string         `gorm:"size:45;not null"`
@@ -73,6 +74,7 @@ type deployTestHost struct {
 func (deployTestHost) TableName() string { return "biz_cmdb_host" }
 
 type deployTestBizScope struct {
+	TenantID  uint64         `gorm:"column:tenant_id;not null;default:0"`
 	ID        uint64         `gorm:"primaryKey;autoIncrement"`
 	Code      string         `gorm:"size:64;not null"`
 	Name      string         `gorm:"size:128;not null"`
@@ -84,6 +86,7 @@ type deployTestBizScope struct {
 func (deployTestBizScope) TableName() string { return "biz_business_scope" }
 
 type deployTestGroup struct {
+	TenantID   uint64         `gorm:"column:tenant_id;not null;default:0"`
 	ID         uint64         `gorm:"primaryKey;autoIncrement"`
 	ParentID   uint64         `gorm:"column:parent_id"`
 	Name       string         `gorm:"size:128;not null"`
