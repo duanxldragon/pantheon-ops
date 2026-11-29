@@ -19,6 +19,7 @@ type HostHandler struct {
 	service *HostService
 }
 
+// NewHostHandler builds the host HTTP handler over the given service.
 func NewHostHandler(service *HostService) *HostHandler {
 	return &HostHandler{service: service}
 }

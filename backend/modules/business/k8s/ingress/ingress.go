@@ -93,15 +93,15 @@ type IngressListQuery struct {
 	Host      string `form:"host"`
 }
 
-// IngressSyncRequest asks for a batch snapshot refresh of one cluster. An empty
+// SyncRequest asks for a batch snapshot refresh of one cluster. An empty
 // namespace collects every namespace the caller can read.
-type IngressSyncRequest struct {
+type SyncRequest struct {
 	ClusterID uint64 `json:"clusterId"`
 	Namespace string `json:"namespace"`
 }
 
-// IngressSyncResult reports the collected snapshot count and scope.
-type IngressSyncResult struct {
+// SyncResult reports the collected snapshot count and scope.
+type SyncResult struct {
 	Synced     int      `json:"synced"`
 	Namespaces []string `json:"namespaces"`
 }
@@ -208,7 +208,7 @@ func (s *IngressService) List(query IngressListQuery, dataScope *common.DataScop
 // The refresh is scoped on purpose: a batch sync must never delete rows that
 // belong to namespaces the caller cannot read, so both the delete and the
 // insert are pinned to the same namespace set.
-func (s *IngressService) SyncIngresses(clusterID uint64, namespace string, dataScope *common.DataScopeReq) (*IngressSyncResult, error) {
+func (s *IngressService) SyncIngresses(clusterID uint64, namespace string, dataScope *common.DataScopeReq) (*SyncResult, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
@@ -228,7 +228,7 @@ func (s *IngressService) SyncIngresses(clusterID uint64, namespace string, dataS
 	if err != nil {
 		return nil, err
 	}
-	result := &IngressSyncResult{Synced: 0, Namespaces: sortedNamespaceNames(scope)}
+	result := &SyncResult{Synced: 0, Namespaces: sortedNamespaceNames(scope)}
 	if len(scope) == 0 {
 		return result, nil
 	}
@@ -446,7 +446,7 @@ func ingressErrorCode(err error) int {
 func (h *IngressHandler) SyncCluster(c *gin.Context) {
 	common.SetAuditMetadata(c, "k8s.ingress.audit.sync", common.BusinessUpdate)
 
-	var req IngressSyncRequest
+	var req SyncRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.ClusterID == 0 {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return

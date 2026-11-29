@@ -33,6 +33,7 @@ type DeployHandler struct {
 	service *DeployService
 }
 
+// NewDeployHandler builds the deploy HTTP handler over the given service.
 func NewDeployHandler(service *DeployService) *DeployHandler {
 	return &DeployHandler{service: service}
 }

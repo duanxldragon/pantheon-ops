@@ -26,6 +26,9 @@ import (
 const (
 	idWhereClause = "id = ?"
 	syncTimeout   = 30 * time.Second
+	// credentialStatusActive is the only status a usable kubeconfig credential
+	// ref carries; writes set it and reads compare against it.
+	credentialStatusActive = "active"
 ) // ClusterService manages registered Kubernetes clusters and their clients.
 //
 //nolint:revive // retained as the public service name for this package.
@@ -207,7 +210,7 @@ func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, dept
 		if err := tx.Create(&cluster).Error; err != nil {
 			return err
 		}
-		ref := ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+		ref := ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: credentialStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 		if err := tx.Create(&ref).Error; err != nil {
 			return err
 		}
@@ -526,7 +529,7 @@ func (s *ClusterService) clientsetForClusterWithContext(ctx context.Context, clu
 	var encrypted string
 	if cluster.KubeconfigCredentialRefID > 0 {
 		var ref ClusterCredentialRef
-		if err := s.scoped(s.db.WithContext(ctx)).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == "active" {
+		if err := s.scoped(s.db.WithContext(ctx)).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == credentialStatusActive {
 			encrypted = ref.Encrypted
 		}
 	}
@@ -565,7 +568,7 @@ func (s *ClusterService) dynamicClientForCluster(cluster *Cluster) (dynamic.Inte
 	var encrypted string
 	if cluster.KubeconfigCredentialRefID > 0 {
 		var ref ClusterCredentialRef
-		if err := s.scoped(s.db).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == "active" {
+		if err := s.scoped(s.db).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == credentialStatusActive {
 			encrypted = ref.Encrypted
 		}
 	}
@@ -653,9 +656,9 @@ func (s *ClusterService) rotateCredentialInTransaction(tx *gorm.DB, cluster *Clu
 	// versioned in place so queued operations can detect a rotated credential.
 	var ref ClusterCredentialRef
 	if cluster.KubeconfigCredentialRefID > 0 && s.scoped(tx).First(&ref, cluster.KubeconfigCredentialRefID).Error == nil {
-		return tx.Model(&ref).Updates(map[string]any{"encrypted": encrypted, "version": ref.Version + 1, "status": "active", "updated_at": time.Now()}).Error
+		return tx.Model(&ref).Updates(map[string]any{"encrypted": encrypted, "version": ref.Version + 1, "status": credentialStatusActive, "updated_at": time.Now()}).Error
 	}
-	ref = ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	ref = ClusterCredentialRef{TenantID: cluster.TenantID, ClusterID: cluster.ID, Encrypted: encrypted, Version: 1, Status: credentialStatusActive, CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := tx.Create(&ref).Error; err != nil {
 		return err
 	}

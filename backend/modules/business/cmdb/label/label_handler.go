@@ -16,6 +16,7 @@ type LabelHandler struct {
 	service *LabelService
 }
 
+// NewLabelHandler builds the label HTTP handler over the given service.
 func NewLabelHandler(service *LabelService) *LabelHandler {
 	return &LabelHandler{service: service}
 }

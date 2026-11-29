@@ -211,7 +211,7 @@ func TestProcessArgoCDEventRefusesUnscopedName(t *testing.T) {
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
 		t.Fatal(err)
 	}
-	var apps []ArgoCDApplication
+	apps := make([]ArgoCDApplication, 0, 2)
 	for _, tenantID := range []uint64{11, 22} {
 		app := ArgoCDApplication{Name: "app", TenantID: tenantID, ServerID: 1, SourceRepoURL: "https://git.test/app",
 			Status: AppStatusUnknown, SyncStatus: AppStatusUnknown, HealthStatus: HealthUnknown}
@@ -246,7 +246,7 @@ func TestProcessArgoCDEventUpdatesOwningTenant(t *testing.T) {
 	if err := db.AutoMigrate(&ArgoCDApplication{}, &WebhookEvent{}); err != nil {
 		t.Fatal(err)
 	}
-	var apps []ArgoCDApplication
+	apps := make([]ArgoCDApplication, 0, 2)
 	for _, tenantID := range []uint64{11, 22} {
 		app := ArgoCDApplication{Name: "app", TenantID: tenantID, ServerID: 1, SourceRepoURL: "https://git.test/app",
 			Status: AppStatusUnknown, SyncStatus: AppStatusUnknown, HealthStatus: HealthUnknown}
