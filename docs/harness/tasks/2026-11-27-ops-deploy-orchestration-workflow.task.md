@@ -2,7 +2,7 @@
 title: Ops 安装部署编排页面与操作流程
 doc_type: Remediation
 layer: business
-status: Completed
+status: Archived
 updated_at: 2026-11-28
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md
