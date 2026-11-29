@@ -1,0 +1,156 @@
+{
+  "runId": "accept-t19-v7-20261128",
+  "database": "ops_t19_v7_20261128",
+  "backendPort": 8087,
+  "redisPort": 26325,
+  "steps": [
+    {
+      "name": "v70 backend readiness",
+      "status": "PASS",
+      "seconds": 26.3,
+      "detail": {
+        "http": 200
+      }
+    },
+    {
+      "name": "v71 login",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": null
+    },
+    {
+      "name": "v72 create restricted user",
+      "status": "PASS",
+      "seconds": 0.5,
+      "detail": {
+        "groups": [
+          "t19v7"
+        ],
+        "uid": 1000
+      }
+    },
+    {
+      "name": "v73 non-root SSH login",
+      "status": "PASS",
+      "seconds": 0.7,
+      "detail": {
+        "loginUser": "t19v7",
+        "uid": 1000,
+        "passwordAuth": true
+      }
+    },
+    {
+      "name": "v74 bizscope + host + credential",
+      "status": "PASS",
+      "seconds": 0.2,
+      "detail": {
+        "scopeId": 1,
+        "hostId": 1,
+        "credentialId": 1,
+        "fingerprint": "SHA256:wGNI4IdTLBLFIs+lwsG1uGbRgJRxZ9bHmU2A/CM9Gb4"
+      }
+    },
+    {
+      "name": "v75 non-root deploy script succeeds",
+      "status": "PASS",
+      "seconds": 2.3,
+      "detail": {
+        "taskId": 1,
+        "status": "success",
+        "remoteUser": "t19v7",
+        "remoteUid": 1000
+      }
+    },
+    {
+      "name": "v76 fixed-template injection rejected at save",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": {
+        "rejected": [
+          {
+            "code": 400,
+            "message": "business.deploy.task.templateParamsInvalid"
+          },
+          {
+            "code": 400,
+            "message": "business.deploy.task.templateParamsInvalid"
+          }
+        ],
+        "injectedPath": "absent"
+      }
+    },
+    {
+      "name": "v77 wrong host fingerprint fails closed",
+      "status": "PASS",
+      "seconds": 2.2,
+      "detail": {
+        "taskId": 2,
+        "status": "failed",
+        "hostErrors": [
+          "business.deploy.task.sshHostKeyMismatch"
+        ],
+        "failClosed": true
+      }
+    },
+    {
+      "name": "v78 remote cancel closes ssh session (remote child observed)",
+      "status": "PASS",
+      "seconds": 34.7,
+      "detail": {
+        "taskId": 3,
+        "status": "canceled",
+        "remoteProcessBefore": "301232 sleep 300",
+        "remoteProcessAfter": "301232 sleep 300",
+        "remoteTerminated": false,
+        "finding": "task cancel closed the ssh session only"
+      }
+    },
+    {
+      "name": "v78b timeout then retry with remote child still running",
+      "status": "PASS",
+      "seconds": 26.2,
+      "detail": {
+        "taskId": 4,
+        "status": "failed",
+        "statusAfterRetry": "failed",
+        "retryPayload": "{\"code\": 409, \"data\": null, \"message\": \"business.deploy.attempt.exhausted\"}",
+        "hostErrors": [
+          "context deadline exceeded; close: close tcp 192.168.3.212:58935->115.190.251.143:22: use of closed network connection"
+        ],
+        "remoteAliveAtRun": true,
+        "remoteAliveAfterTimeout": true,
+        "timeoutIsExplicitUnknownState": false,
+        "retryAccepted": false,
+        "retryCode": 409,
+        "remoteProcessesAfterRetry": "not-observed(2+)"
+      }
+    },
+    {
+      "name": "v79 host lease survives backend restart",
+      "status": "PASS",
+      "seconds": 14.0,
+      "detail": {
+        "leaseTaskId": 5,
+        "taskStatusAfterRestart": "running",
+        "leaseSecondsLeft": 1787,
+        "duplicateRejected": "leaseConflict",
+        "resumeNote": "attempt lease (5m) still fences the abandoned worker; duplicate ownership is refused"
+      }
+    }
+  ],
+  "status": "PASS",
+  "cleanup": {
+    "backendStopped": true,
+    "restrictedUser": "absent",
+    "markersAbsent": true,
+    "remoteSleep": true,
+    "redisStopped": true,
+    "databaseDropped": true
+  },
+  "candidate": {
+    "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+    "binary": "t19-backend-v7.exe",
+    "sha256": "648fcc842e0b6e2821cb3047d439b4faed68c9a8bed92fe841ef0a5f0eb7f6cc"
+  },
+  "finishedAt": "2026-11-28T22:51:55+0800"
+}

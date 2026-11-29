@@ -1,0 +1,172 @@
+{
+  "runId": "accept-t19-ws-20261128",
+  "database": "ops_t19_ws_20261128",
+  "backendPort": 8088,
+  "redisPort": 26326,
+  "steps": [
+    {
+      "name": "w00 backend readiness",
+      "status": "PASS",
+      "seconds": 24.2,
+      "detail": {
+        "httpListenerReady": true,
+        "readinessHttpStatus": 404
+      }
+    },
+    {
+      "name": "w01 login",
+      "status": "PASS",
+      "seconds": 0.2,
+      "detail": {
+        "tokenIssued": true,
+        "csrfIssued": true
+      }
+    },
+    {
+      "name": "w02 pinned SSH + CA-verified kubeconfig",
+      "status": "PASS",
+      "seconds": 0.8,
+      "detail": {
+        "ssh": {
+          "ok": true,
+          "host": "115.190.251.143:22",
+          "user": "root",
+          "password_source": "env:PANTHEON_VERIFY_SSH_PASSWORD",
+          "serverKeyType": "ssh-ed25519",
+          "serverSha256Fingerprint": "SHA256:FhLFRIfRIGotV2tS+sIZWxniie2qG5Xu8H3igYJ8RNU",
+          "knownHostsVerified": true,
+          "knownHostsEntryType": "ssh-ed25519",
+          "knownHostsFiles": [
+            "known_hosts"
+          ]
+        },
+        "provider": "existing k3s",
+        "tlsVerification": true,
+        "server": "https://115.190.251.143:6443",
+        "tlsServerName": "localhost",
+        "kubeconfigPersisted": false
+      }
+    },
+    {
+      "name": "w03 register cluster",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": {
+        "id": 1,
+        "code": "t19ws-1128225918",
+        "name": "t19ws-1128225918",
+        "environment": "dev",
+        "businessScopeId": 1,
+        "businessScopeName": "t19ws-1128225918",
+        "deptId": 0,
+        "apiServer": "https://115.190.251.143:6443",
+        "version": "",
+        "status": "unknown",
+        "totalNodes": 0,
+        "readyNodes": 0,
+        "totalPods": 0,
+        "runningPods": 0,
+        "cpuCapacity": 0,
+        "cpuAllocatable": 0,
+        "memoryCapacity": 0,
+        "memoryAllocatable": 0,
+        "lastSyncedAt": "",
+        "remark": "t19ws-1128225918",
+        "createdAt": "2026-11-28T22:59:43+08:00",
+        "updatedAt": "2026-11-28T22:59:43+08:00",
+        "createdBy": "1",
+        "updatedBy": "1",
+        "credentialRefId": 1,
+        "credentialVersion": 1,
+        "credentialStatus": "active"
+      }
+    },
+    {
+      "name": "w04 owned namespace",
+      "status": "PASS",
+      "seconds": 0.4,
+      "detail": {
+        "name": "t19ws-1128225918",
+        "status": "Active",
+        "labels": {
+          "kubernetes.io/metadata.name": "t19ws-1128225918",
+          "pantheon-acceptance": "t19ws-1128225918"
+        },
+        "creationTimestamp": "2026-11-28T22:59:44+08:00"
+      }
+    },
+    {
+      "name": "w05 Deployment fixture",
+      "status": "PASS",
+      "seconds": 0.6,
+      "detail": {
+        "fixtureOnly": true,
+        "image": "rancher/local-path-provisioner:v0.0.36",
+        "name": "accept-workload",
+        "resourceLimits": {
+          "requests": {
+            "cpu": "5m",
+            "memory": "8Mi"
+          },
+          "limits": {
+            "cpu": "50m",
+            "memory": "32Mi"
+          }
+        }
+      }
+    },
+    {
+      "name": "w06 goroutines released after WS close",
+      "status": "PASS",
+      "seconds": 10.2,
+      "detail": {
+        "pod": "accept-workload-796b55f854-pbwp8",
+        "logFrameRead": true,
+        "baseline": 36,
+        "duringStream": 40,
+        "rightAfterClientClose": 36,
+        "afterRelease": 36,
+        "samples": [
+          36
+        ]
+      }
+    },
+    {
+      "name": "w07 owned resources cleaned up",
+      "status": "PASS",
+      "seconds": 51.7,
+      "detail": {
+        "cleanup": [
+          {
+            "namespace": "t19ws-1128225918",
+            "deletedAndIndependentlyVerified": true
+          },
+          {
+            "clusterId": 1,
+            "deleted": true
+          },
+          {
+            "scopeId": 1,
+            "deleted": true
+          }
+        ]
+      }
+    }
+  ],
+  "goroutines": {
+    "baseline": 36,
+    "duringStream": 40,
+    "rightAfterClientClose": 36,
+    "afterRelease": 36,
+    "samples": [
+      36
+    ]
+  },
+  "status": "PASS",
+  "cleanup": {
+    "backendStopped": true,
+    "redisStopped": true,
+    "databaseDropped": true
+  },
+  "finishedAt": "2026-11-28T23:00:49+0800"
+}

@@ -2,8 +2,8 @@
 title: 真实环境残余验收（多租户、受限角色、SA 轮换、Ingress、Velero、race Redis）
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-11-25
+status: Archived
+updated_at: 2026-11-29
 linked_contracts:
   - docs/contracts/TENANT_CONTRACT_V1.md
   - docs/reviews/pantheon-ops真实环境验证清单-2026-11-20.md

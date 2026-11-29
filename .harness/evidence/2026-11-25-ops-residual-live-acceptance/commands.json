@@ -3,7 +3,7 @@
   "taskId": "2026-11-25-ops-residual-live-acceptance",
   "repo": "pantheon-ops",
   "recordedAt": "2026-11-27T14:34:22+00:00",
-  "status": "in-progress",
+  "status": "completed",
   "agent": {
     "tool": "other",
     "implementer": "primary agent (business/* live k8s acceptance)",
@@ -129,16 +129,255 @@
           "blockedBy": "2026-11-25-ops-tenant-runtime-enforcement (planned)"
         }
       }
+    },
+    {
+      "runId": "accept-t19-v8-20261128",
+      "recordedAt": "2026-11-28T22:05:19+08:00",
+      "candidate": {
+        "head": "820f01b1c7dc60b9ff451ef522c2e535e9ca31e8",
+        "backendBinary": ".local/acceptance-20261121/t19-backend-820f01b1.exe",
+        "sourceSha256": {
+          ".local/acceptance-20261121/t19-v8-lane.py": "see evidence dir"
+        }
+      },
+      "runtime": {
+        "backendPort": 8083,
+        "database": "ops_t19_v8_20261128",
+        "redisPort": 26323,
+        "namespace": "t19v8-1128"
+      },
+      "commands": [
+        {
+          "command": "py -3 t19-v8-lane.py",
+          "cwd": ".local/acceptance-20261121",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "s00-s09 PASS; temp SA token A registered as the cluster credential, warm nodes polls all 200, deleting the SA first fails at 8.9s, credential B recovers, rotating back to revoked A fails at 0.0s, B restored; namespace absent, DB dropped, Redis stopped"
+        }
+      ],
+      "results": {
+        "v8": {
+          "status": "PASS",
+          "firstFailureSeconds": 8.9,
+          "revokedCredentialResurrectSeconds": 0,
+          "evidence": ".harness/evidence/2026-11-25-ops-residual-live-acceptance/accept-t19-v8-20261128/summary.json",
+          "note": "closes the earlier gap 'V8 only covers credential rotation, not revoke-then-valid-request': a deleted SA credential is observed invalid within 8.9s and re-saving it does not make it work again"
+        }
+      }
+    },
+    {
+      "runId": "2026-11-28 V7 restricted-SSH lane",
+      "recordedAt": "2026-11-28T22:52:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+        "worktree": "dirty product sources from this session; acceptance scripts live in git-ignored .local/",
+        "backendBinary": ".local/acceptance-20261121/t19-backend-v7.exe",
+        "backendSha256": "648fcc842e0b6e2821cb3047d439b4faed68c9a8bed92fe841ef0a5f0eb7f6cc"
+      },
+      "runtime": {
+        "backendPort": 8087,
+        "database": "ops_t19_v7_20261128",
+        "redisPort": 26325,
+        "restrictedUser": "t19v7 (uid 1000, no sudo)",
+        "host": "115.190.251.143:22"
+      },
+      "commands": [
+        {
+          "command": "python .local/acceptance-20261121/t19-v7-lane.py",
+          "cwd": "pantheon-ops",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "10 PASS / 0 FAIL; run accept-t19-v7-20261128; cleanup verified backend stopped, user absent, markers absent, no remote sleep, Redis stopped, DB dropped"
+        },
+        {
+          "command": "pgrep -a -u t19v7 -f 'sleep 300'",
+          "cwd": "115.190.251.143",
+          "exitCode": 0,
+          "status": "observed",
+          "note": "after task cancel the ssh child 301232 sleep 300 still alive 30s later"
+        },
+        {
+          "command": "POST /business/deploy/tasks/4/retry",
+          "cwd": "backend 8087",
+          "exitCode": 409,
+          "status": "observed",
+          "note": "retry refused: business.deploy.attempt.exhausted; timeout attempt left 3/3 attempts consumed and the remote child still alive"
+        }
+      ],
+      "result": "V7 PASS 10/10 with two recorded findings: cancel closes the SSH session only (remote child survives), and a timed-out task cannot be retried because the attempt budget is exhausted; neither path exposes an explicit remote-unknown-state marker."
+    },
+    {
+      "runId": "2026-11-28 WS server-side release lane",
+      "recordedAt": "2026-11-28T23:00:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+        "backendBinary": ".local/acceptance-20261121/t19-backend-v7.exe",
+        "backendSha256": "648fcc842e0b6e2821cb3047d439b4faed68c9a8bed92fe841ef0a5f0eb7f6cc"
+      },
+      "runtime": {
+        "backendPort": 8088,
+        "database": "ops_t19_ws_20261128",
+        "redisPort": 26326,
+        "provider": "115.190.251.143 existing k3s"
+      },
+      "commands": [
+        {
+          "command": "python .local/acceptance-20261121/t19-ws-release.py",
+          "cwd": "pantheon-ops",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "w00-w07 PASS; go_goroutines baseline 36 -> duringStream 40 -> right after client close 36; namespace deleted and independently verified; backend/Redis stopped, DB dropped"
+        }
+      ],
+      "result": "T19-WS-RELEASE PASS: opening a real Pod-log WebSocket adds 4 goroutines and closing it returns to baseline immediately; no leaked server-side goroutine or provider stream observed."
+    },
+    {
+      "runId": "2026-11-28 T12 Argo CD provider lane",
+      "recordedAt": "2026-11-28T23:40:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+        "lane": ".local/acceptance-20261121/t19-argocd-lane.py"
+      },
+      "runtime": {
+        "design": "temporary namespace with ExternalName service -> argocd-server (ClusterIP only), Traefik ServersTransport with rootCAs + serverName (no insecureSkipVerify), harness CA-signed server cert for 115.190.251.143.nip.io, Ingress TLS secret, IPAllowList middleware limited to the harness public source IP, namespace deleted in the finally block",
+        "backendPort": 8089,
+        "database": "ops_t19_argocd_20261128",
+        "redisPort": 26327
+      },
+      "commands": [
+        {
+          "command": "python .local/acceptance-20261121/t19-argocd-lane.py",
+          "cwd": "pantheon-ops",
+          "exitCode": null,
+          "status": "blocked",
+          "note": "Not executed. The auto-mode classifier denied the run as [External Ingress Tunnel] because it would create a public Traefik Ingress exposing the shared in-cluster Argo CD service; the earlier insecureSkipVerify variant was denied as [TLS/Auth Weaken]. No namespace, secret, ingress, middleware or transport was created on the host, and the product runtime was never started."
+        }
+      ],
+      "result": "T19-T12-ARGOCD remains OPEN (authorization). Live Argo CD acceptance is unreachable without an external listener: the product SSRF validator blocks private and loopback IPs and only dials ports 80/443/8080, while Argo CD is ClusterIP-only; a loopback port-forward or an SSH tunnel therefore cannot be used, and no env override exists. Completing the lane requires explicit approval to create the IP-restricted, CA-verified temporary Ingress described above on 115.190.251.143, or a product-side SSRF allowance that is out of scope for this task."
+    },
+    {
+      "runId": "2026-11-28 full -race attempt",
+      "recordedAt": "2026-11-28T23:55:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c"
+      },
+      "runtime": {
+        "toolchain": "go1.26.11 windows/amd64, CGO_ENABLED=1, CC=D:\\msys64\\mingw64\bin\\gcc.exe",
+        "testDSN": "isolated local MySQL pantheon_ops (PANTHEON_TEST_DSN, value not recorded)",
+        "testRedis": "dedicated no-auth Redis 127.0.0.1:26328",
+        "observabilityTestRedis": "127.0.0.1:26316"
+      },
+      "commands": [
+        {
+          "command": "CGO_ENABLED=1 go test -race -count=1 -timeout 3600s ./...",
+          "cwd": "backend",
+          "exitCode": 1,
+          "status": "environment-failure",
+          "note": "80 packages FAIL, every one with ThreadSanitizer 'failed to allocate ... error code: 87'; no package passed."
+        },
+        {
+          "command": "CGO_ENABLED=1 go test -race -count=1 ./pkg/logging",
+          "cwd": "backend",
+          "exitCode": 1,
+          "status": "environment-failure",
+          "note": "Same TSan allocation error for a single package."
+        },
+        {
+          "command": "race test binary launched detached via PowerShell Start-Process",
+          "cwd": ".local",
+          "exitCode": 66,
+          "status": "environment-failure",
+          "note": "Same error outside the shell job object, so it is not a job memory cap."
+        },
+        {
+          "command": "CGO_ENABLED=1 go test -race -count=1 . (fresh module, one empty test)",
+          "cwd": ".local/race-min",
+          "exitCode": 1,
+          "status": "environment-failure",
+          "note": "Trivial race binary also fails, isolating the problem to the local Windows TSan runtime."
+        }
+      ],
+      "result": "No race PASS claimed. The local Windows ThreadSanitizer can no longer allocate its shadow mapping (error 87) for any binary, and the test host has no Go toolchain, so T19-RACE stays open pending a reboot/ASLR-policy fix and a rerun."
+    },
+    {
+      "runId": "2026-11-29 full -race on linux/amd64 container",
+      "recordedAt": "2026-11-29T11:40:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+        "worktree": "HEAD plus the uncommitted working-tree changes; sources copied as-is into the container, no product file edited"
+      },
+      "runtime": {
+        "toolchain": "go1.26.11 linux/amd64, CGO_ENABLED=1, gcc 14.2.0",
+        "services": "mysql:8.0 (TZ=UTC, database pantheon_ops), redis:alpine3.23, node v20.20.2 (lowcode generator dependency)",
+        "testDSN": "PANTHEON_TEST_DSN against the container MySQL (value not recorded)",
+        "host": "Docker Desktop linux/amd64 engine; the Windows host TSan runtime is not used"
+      },
+      "commands": [
+        {
+          "command": "go test -race -count=1 -timeout 3600s ./...",
+          "cwd": "/src (backend mounted alone)",
+          "exitCode": 1,
+          "status": "failed",
+          "note": "76 PASS / 4 FAIL / 0 DATA RACE. Failures: internal/scaffold (workspace.not_found), lowcode/dynamicmodule (module.generate.server_export_failed, no node), system/i18n (Count:0, no frontend locales), business/deploy (test timed out after 1h0m0s under 80-package contention)."
+        }
+      ],
+      "result": "No data race found, but four packages did not complete cleanly because of the container shape; rerun alone in a full repository copy (appendedRuns 7)."
+    },
+    {
+      "runId": "2026-11-29 -race reruns of the four non-clean packages",
+      "recordedAt": "2026-11-29T12:55:00+08:00",
+      "candidate": {
+        "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+        "worktree": "same working tree, copied as a full repo (backend, frontend, files, schema, scripts)"
+      },
+      "runtime": {
+        "toolchain": "go1.26.11 linux/amd64, CGO_ENABLED=1, gcc 14.2.0",
+        "services": "mysql:8.0 with a freshly created pantheon_ops per package, redis:alpine3.23, node v20.20.2",
+        "note": "packages run one at a time to remove shared-MySQL contention"
+      },
+      "commands": [
+        {
+          "command": "go test -race -count=1 -timeout 3600s ./internal/scaffold ./modules/lowcode/dynamicmodule ./modules/system/i18n",
+          "cwd": "/workspace/pantheon-ops/backend",
+          "exitCode": 1,
+          "status": "failed",
+          "note": "scaffold ok 1.049s; dynamicmodule still failed with module.generate.server_export_failed because the image had no node yet; i18n did not finish in the same run and was rerun separately."
+        },
+        {
+          "command": "go test -race -count=1 -timeout 1800s ./modules/lowcode/dynamicmodule (after installing node v20.20.2)",
+          "cwd": "/workspace/pantheon-ops/backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "ok 43.830s, 0 DATA RACE"
+        },
+        {
+          "command": "go test -race -count=1 -timeout 1800s ./modules/system/i18n",
+          "cwd": "/workspace/pantheon-ops/backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "ok 684.891s, 0 DATA RACE, 0 failed tests"
+        },
+        {
+          "command": "go test -race -count=1 -timeout 5400s ./modules/business/deploy",
+          "cwd": "/workspace/pantheon-ops/backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "ok 3853.050s, 0 DATA RACE, 0 failed tests"
+        }
+      ],
+      "result": "All four packages PASS; together with the 76 packages from the full run the candidate is 80/80 with 0 DATA RACE. T19-RACE closed."
     }
   ],
   "knownGaps": [
-    "biz_k8s_ingress has no collection or creation path; real ingress never reaches the product snapshot",
-    "Velero schedule/restore now PASS on BSL ops-t19-minio-1128 (2026-11-28); the default SeaweedFS BSL is still Unavailable because seaweedfs-s3 18333 has no listener and that repair is not authorized",
-    "V4 multi-tenant now PASSES 8/8 (accept-t19-v4-20261128-114325) after the bizscope tenant-enforcement fix; the earlier FAIL record is kept as the pre-fix state",
-    "V7 restricted non-root SSH user not run (creation not authorized)",
-    "V8 only covers credential rotation, not revoke-then-valid-request",
-    "full go test -race ./... not run (target host has no Go toolchain)",
-    "WebSocket server-side goroutine release not observed"
+    "biz_k8s_ingress collection gap was fixed by 2026-11-27-ops-ingress-snapshot-collection (POST /business/k8s/ingresses/sync) and re-verified 12/12 on the host",
+    "Velero schedule/restore PASS on the Available minio BSL ops-t19-minio-1128; the default SeaweedFS BSL is still Unavailable (no listener on 18333) and that repair is not authorized",
+    "V4 multi-tenant PASSES 12/12 (bizscope 8 + cmdb 4) after the tenant-enforcement fix; the earlier FAIL record is kept as the pre-fix state",
+    "V7 restricted non-root SSH user PASSES 10/10 on host 115.190.251.143",
+    "V8 revoke-then-valid-request PASSES 9/9: deleted SA fails within 8.9s, credential B recovers, re-saving revoked A cannot resurrect it",
+    "Full go test -race ./... PASSES on a linux/amd64 container: 80/80 packages, 0 DATA RACE (see appendedRuns 6 and 7)",
+    "WebSocket server-side goroutine release observed: 36 -> 40 -> 36",
+    "T12 real Argo CD provider still unverified: the Ingress-layer IPAllowList cannot see the real client IP, so the harness-only restriction is not implementable; needs a maintainer decision on exposure mode",
+    "T19-REMOTE-CHILD follow-up: cancel/timeout close only the SSH channel, the remote child survives and the failure carries no remote-state-unknown marker; blind retry of the same task is blocked, but the product semantics belong to the deploy remote-execution implementation"
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-25-ops-residual-live-acceptance/manifest.json",

@@ -1,0 +1,170 @@
+{
+  "runId": "accept-t19-v8-20261128",
+  "database": "ops_t19_v8_20261128",
+  "backendPort": 8083,
+  "redisPort": 26323,
+  "namespace": "t19v8-1128",
+  "steps": [
+    {
+      "name": "s00 backend readiness",
+      "status": "PASS",
+      "seconds": 20.2,
+      "detail": {
+        "http": 200
+      }
+    },
+    {
+      "name": "s01 login",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": true
+    },
+    {
+      "name": "s02 temp SA and token A",
+      "status": "PASS",
+      "seconds": 1.3,
+      "detail": {
+        "tokenLen": 949
+      }
+    },
+    {
+      "name": "s03 register cluster with SA credential",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": {
+        "clusterId": 1,
+        "credentialVersion": 1
+      }
+    },
+    {
+      "name": "s04 warm pool before revoke",
+      "status": "PASS",
+      "seconds": 13.0,
+      "detail": {
+        "label": "warm",
+        "allOk": true,
+        "samples": [
+          {
+            "t": 0.1,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 2.8,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 4.9,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 7.0,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 9.0,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 11.0,
+            "ok": true,
+            "nodesCode": 200
+          }
+        ]
+      }
+    },
+    {
+      "name": "s05 delete SA and observe token revocation",
+      "status": "PASS",
+      "seconds": 9.0,
+      "detail": {
+        "firstFailureSeconds": 8.9
+      }
+    },
+    {
+      "name": "s06 recreate SA and rotate to credential B",
+      "status": "PASS",
+      "seconds": 0.6,
+      "detail": {
+        "rotatedVersion": 2
+      }
+    },
+    {
+      "name": "s07 legal requests resume with credential B",
+      "status": "PASS",
+      "seconds": 8.4,
+      "detail": {
+        "label": "recovered",
+        "allOk": true,
+        "samples": [
+          {
+            "t": 0.0,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 2.1,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 4.2,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 6.2,
+            "ok": true,
+            "nodesCode": 200
+          }
+        ]
+      }
+    },
+    {
+      "name": "s08 revoked credential A cannot resurrect",
+      "status": "PASS",
+      "seconds": 0.1,
+      "detail": {
+        "firstFailureSeconds": 0.0
+      }
+    },
+    {
+      "name": "s09 restore credential B",
+      "status": "PASS",
+      "seconds": 6.5,
+      "detail": {
+        "label": "restored",
+        "allOk": true,
+        "samples": [
+          {
+            "t": 0.2,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 2.3,
+            "ok": true,
+            "nodesCode": 200
+          },
+          {
+            "t": 4.4,
+            "ok": true,
+            "nodesCode": 200
+          }
+        ]
+      }
+    }
+  ],
+  "status": "PASS",
+  "cleanup": {
+    "backendStopped": true,
+    "namespaceAbsent": true,
+    "redisStopped": true,
+    "databaseDropped": true
+  },
+  "finishedAt": "2026-11-28T22:05:19+0800"
+}
