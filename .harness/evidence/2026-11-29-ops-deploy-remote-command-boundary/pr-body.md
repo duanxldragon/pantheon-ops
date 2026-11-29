@@ -11,7 +11,7 @@
 
 - Task ID：2026-11-29-ops-deploy-remote-command-boundary
 - Task Manifest：.harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/manifest.json
-- Evidence：.harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/
+- Evidence：.harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/commands.json
 - Verification evidence：.harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/summary.md
 - Review Artifact：.harness/evidence/2026-11-29-ops-deploy-remote-command-boundary/review.md
 - OpenSpec change：none
