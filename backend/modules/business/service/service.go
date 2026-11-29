@@ -103,6 +103,9 @@ func (m *Manager) ListApplications(q ApplicationQuery, scope *common.DataScopeRe
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
 	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("business_scope_id = ?", q.BusinessScopeID)
+	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
 		return nil, err
@@ -255,6 +258,9 @@ func (m *Manager) ListServices(q ServiceQuery, scope *common.DataScopeReq) (*Ser
 	}
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
+	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -447,6 +453,10 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 	}
 	if q.Status != "" {
 		db = db.Where(whereStatusEq, q.Status)
+	}
+	if q.BusinessScopeID > 0 {
+		db = db.Where("service_id IN (?)", m.serviceQuery(scope).
+			Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id")).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -768,6 +778,10 @@ func (m *Manager) ensureTargetUnique(row *ServiceInstance) error {
 		return errors.New(errTargetConflict)
 	}
 	return nil
+}
+
+func (m *Manager) applicationsUnderScope(scopeID uint64, scope *common.DataScopeReq) *gorm.DB {
+	return m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Where("business_scope_id = ?", scopeID)
 }
 
 func (m *Manager) serviceQuery(scope *common.DataScopeReq) *gorm.DB {

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-observability-workbench",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "commands": [
+    {
+      "command": "compare FE permission keys vs seed.go Perms/PagePerm vs audit_policy.go routes",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "manifest 20 = seeds 20 = route bindings 20; MetricSourceList used an unseeded key business:observability:list for delete and was corrected to metric_source:delete."
+    },
+    {
+      "command": "gofmt -l modules/business/observability && go vet ./modules/business/observability/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files listed; vet clean."
+    },
+    {
+      "command": "PANTHEON_REDIS_ADDR=127.0.0.1:26316 go test ./modules/business/observability/ -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "PANTHEON_TEST_DSN sourced from .local/test-dsn.sh; ok ... 49.242s. Includes TestAlertEvaluatorWritesEventAndNotificationAcrossRealProvider on real MySQL."
+    },
+    {
+      "command": "./node_modules/.bin/tsc -b",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "./node_modules/.bin/eslint src/modules/business/observability/MetricSourceList.tsx tests/smoke/business/observability-filedist-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Includes check:menu-contract."
+    },
+    {
+      "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://127.0.0.1:5175 PANTHEON_API_BASE_URL=http://127.0.0.1:8090/api/v1 ./node_modules/.bin/playwright test tests/smoke/business/observability-filedist-pages.spec.ts tests/smoke/business/observability-menu.spec.ts",
+      "cwd": "frontend",
+      "status": "partial",
+      "exitCode": 1,
+      "notes": "4 passed, 1 failed. Failure: '115.190.251.143 experiment host is visible across CMDB, business scope, and deployment UI' — isolated DB has no such CMDB host fixture; unrelated to this task. Screenshots written under screens/."
+    },
+    {
+      "command": "manual auth probe: second admin login revokes first session's business authorization",
+      "cwd": "isolated backend 8090",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Login A -> business GET code 200; login B -> same cookie A returns code 403 permission.denied, cookie B 200. Explains the pre-fix page denial in the lifecycle spec."
+    }
+  ]
+}

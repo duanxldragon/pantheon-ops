@@ -17,8 +17,9 @@ export const ServiceModule = defineModule({
       routeName: 'service-applications',
       titleKey: 'operations.service.application.menu',
       icon: 'apps',
-      // Tab anchor of ServiceCatalog; the parent route owns business:service:list.
-      activeMenu: '/business/service-catalog',
+      // Each child route owns the menu highlight so the sidebar entry stays
+      // selected (and its group open) after navigation; the parent route owns
+      // business:service:list.
       componentKey: 'business/service/ServiceCatalog',
     },
     {
@@ -26,7 +27,6 @@ export const ServiceModule = defineModule({
       routeName: 'service-services',
       titleKey: 'operations.service.service.menu',
       icon: 'apps',
-      activeMenu: '/business/service-catalog',
       componentKey: 'business/service/ServiceCatalog',
     },
     {
@@ -34,7 +34,6 @@ export const ServiceModule = defineModule({
       routeName: 'service-instances',
       titleKey: 'operations.service.instance.menu',
       icon: 'apps',
-      activeMenu: '/business/service-catalog',
       componentKey: 'business/service/ServiceCatalog',
     },
   ],

@@ -38,6 +38,8 @@ type BackupService struct {
 	db               *gorm.DB
 	clusterService   *cluster.ClusterService
 	namespaceService *namespace.NamespaceService
+	// veleroClientFor overrides cluster-derived client construction in tests.
+	veleroClientFor func(context.Context, uint64, *common.DataScopeReq) (*VeleroClient, error)
 }
 
 // NewBackupService creates a new BackupService.
@@ -80,7 +82,8 @@ func (s *BackupService) Migrate() error {
 
 // --- Storage Location ---
 
-// CreateStorageLocation persists a Velero backup storage location and pushes it to the cluster.
+// CreateStorageLocation persists a Velero backup storage location in the
+// registry. Locations carry no cluster association, so no CRD is created.
 func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, createdBy string) (*StorageLocationResponse, error) {
 	encAccessKeyID, err := secrets.Encrypt(req.AccessKeyID)
 	if err != nil {
@@ -137,7 +140,7 @@ func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse,
 	return s.toStorageLocationResponse(&record), nil
 }
 
-// UpdateStorageLocation applies req to the stored location and re-applies it on the cluster.
+// UpdateStorageLocation applies req to the stored location in the registry.
 func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocationRequest) error {
 	updates := map[string]interface{}{
 		"name":     req.Name,
@@ -178,7 +181,7 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 	return nil
 }
 
-// DeleteStorageLocation removes the location from the cluster and from the registry.
+// DeleteStorageLocation removes the location from the registry.
 func (s *BackupService) DeleteStorageLocation(id uint64) error {
 	result := s.scoped(s.db).Delete(&VeleroStorageLocation{}, id)
 	if result.Error != nil {
@@ -209,7 +212,7 @@ func (s *BackupService) toStorageLocationResponse(r *VeleroStorageLocation) *Sto
 // CreateBackup starts a Velero backup on the target cluster and records it.
 func (s *BackupService) CreateBackup(ctx context.Context, req CreateBackupRequest, dataScope *common.DataScopeReq, createdBy string) (*BackupResponse, error) {
 	// Validate cluster exists
-	if _, err := s.clusterService.GetClientsetWithContext(ctx, req.ClusterID, dataScope); err != nil {
+	if _, err := s.veleroClient(ctx, req.ClusterID, dataScope); err != nil {
 		return nil, fmt.Errorf("cluster.not_found: %w", err)
 	}
 
@@ -374,7 +377,7 @@ func (s *BackupService) toBackupResponse(r *VeleroBackup) *BackupResponse {
 
 // CreateSchedule registers a recurring backup both on the cluster and in the registry.
 func (s *BackupService) CreateSchedule(ctx context.Context, req CreateScheduleRequest, dataScope *common.DataScopeReq, createdBy string) (*ScheduleResponse, error) {
-	if _, err := s.clusterService.GetClientsetWithContext(ctx, req.ClusterID, dataScope); err != nil {
+	if _, err := s.veleroClient(ctx, req.ClusterID, dataScope); err != nil {
 		return nil, fmt.Errorf("cluster.not_found: %w", err)
 	}
 
@@ -505,14 +508,29 @@ func (s *BackupService) ResumeSchedule(id uint64) error {
 }
 
 func (s *BackupService) updateScheduleEnabled(id uint64, enabled bool) error {
-	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Update("enabled", enabled)
-	if result.Error != nil {
-		return result.Error
+	var record VeleroSchedule
+	if err := s.scoped(s.db).First(&record, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("schedule.not_found")
+		}
+		return err
 	}
-	if result.RowsAffected == 0 {
-		return errors.New("schedule.not_found")
+	// Provider first: a failed suspend/resume must not leave the registry
+	// claiming a state the cluster never adopted.
+	if err := s.setScheduleSuspended(context.Background(), record.ClusterID, record.Name, !enabled); err != nil {
+		return fmt.Errorf("schedule.crd_update_failed: %w", err)
 	}
-	return nil
+	return s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Update("enabled", enabled).Error
+}
+
+func (s *BackupService) setScheduleSuspended(ctx context.Context, clusterID uint64, name string, suspend bool) error {
+	vc, err := s.veleroClient(ctx, clusterID, nil)
+	if err != nil {
+		return err
+	}
+	opCtx, cancel := shared.WithCustomTimeout(ctx, backupOpTimeout)
+	defer cancel()
+	return vc.SetScheduleSuspend(opCtx, name, suspend)
 }
 
 func (s *BackupService) toScheduleResponse(r *VeleroSchedule) *ScheduleResponse {
@@ -732,7 +750,11 @@ func (s *BackupService) GetVeleroStatus(ctx context.Context, clusterID uint64, d
 }
 
 // veleroClient builds a Velero dynamic client for a cluster, scoped by dataScope.
+// It is also the cluster-access gate for create/delete operations.
 func (s *BackupService) veleroClient(ctx context.Context, clusterID uint64, dataScope *common.DataScopeReq) (*VeleroClient, error) {
+	if s.veleroClientFor != nil {
+		return s.veleroClientFor(ctx, clusterID, dataScope)
+	}
 	clientset, err := s.clusterService.GetClientsetWithContext(ctx, clusterID, dataScope)
 	if err != nil {
 		return nil, err

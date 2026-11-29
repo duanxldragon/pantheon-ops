@@ -22,13 +22,13 @@ func TestQueryWorkspaceExactSchemaReadiness(t *testing.T) {
 	if err := QueryWorkspaceReady(db); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Exec("ALTER TABLE obs_saved_view DROP INDEX idx_view_owner").Error; err != nil {
+	if err := db.Exec("ALTER TABLE biz_observability_saved_view DROP INDEX idx_view_owner").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := QueryWorkspaceReady(db); err == nil {
 		t.Fatal("marker masked missing index")
 	}
-	if err := db.Exec("ALTER TABLE obs_saved_view ADD INDEX idx_view_owner (tenant_id,actor_id,updated_at,id)").Error; err != nil {
+	if err := db.Exec("ALTER TABLE biz_observability_saved_view ADD INDEX idx_view_owner (tenant_id,actor_id,updated_at,id)").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Exec("CREATE TABLE schema_migrations (version BIGINT NOT NULL PRIMARY KEY,dirty BOOLEAN NOT NULL)").Error; err != nil {

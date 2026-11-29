@@ -34,7 +34,7 @@ type PrometheusDatasource struct {
 	DeletedAt   gorm.DeletedAt `gorm:"index;index:idx_datasource_tenant_default,priority:3" json:"-"`
 }
 
-// TableName returns the obs_prometheus_datasource table name.
+// TableName returns the biz_observability_datasource table name.
 func (PrometheusDatasource) TableName() string {
 	return datasourceTableName
 }

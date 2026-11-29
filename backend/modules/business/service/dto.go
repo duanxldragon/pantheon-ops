@@ -8,6 +8,9 @@ type ApplicationQuery struct {
 	PageSize int    `form:"pageSize"`
 	Keyword  string `form:"keyword"`
 	Status   string `form:"status"`
+	// BusinessScopeID narrows the list to one business scope. It only filters:
+	// the tenant and data scopes are still applied, so it cannot widen access.
+	BusinessScopeID uint64 `form:"businessScopeId"`
 }
 
 // ReconcileInstanceRequest controls stale service-instance reconciliation.
@@ -66,6 +69,8 @@ type ServiceQuery struct {
 	Keyword       string `form:"keyword"`
 	ApplicationID uint64 `form:"applicationId"`
 	Status        string `form:"status"`
+	// BusinessScopeID narrows to services whose application belongs to that scope.
+	BusinessScopeID uint64 `form:"businessScopeId"`
 }
 
 // CreateServiceRequest contains service creation fields.
@@ -124,6 +129,10 @@ type InstanceQuery struct {
 	Environment string `form:"environment"`
 	TargetType  string `form:"targetType"`
 	Status      string `form:"status"`
+	// BusinessScopeID narrows to instances whose service's application belongs
+	// to that scope. The environment string is scope-defined, so callers filter
+	// both together to get the same set the scope detail counts.
+	BusinessScopeID uint64 `form:"businessScopeId"`
 }
 
 // ScopeSummaryResponse counts the catalog rows under one business scope.

@@ -4,8 +4,8 @@ doc_type: Remediation
 layer: platform
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-status: Active
-updated_at: 2026-11-25
+status: Archived
+updated_at: 2026-11-28
 ---
 
 # Task Packet: 2026-11-25-ops-tenant-runtime-enforcement
@@ -123,4 +123,4 @@ business/*
 
 ## Status
 
-in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）、第 4 组（k8s）已落地，第 5–7 组仍开放；独立评审待补。
+in-progress。PLAN 第 1 组（bizscope）、第 2 组（cmdb）、第 3 组（deploy）、第 4 组（k8s）、第 5 组（filedist）、第 7 组（observability）已落地；第 6 组只剩真实 ArgoCD provider（T19）；独立评审待补。

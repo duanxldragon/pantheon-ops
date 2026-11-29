@@ -90,10 +90,10 @@ func workspaceMaintenanceCandidates(db *gorm.DB, history bool, now time.Time) *g
 	liveSources := db.Session(&gorm.Session{NewDB: true}).Model(&PrometheusDatasource{}).
 		Select("id")
 	if history {
-		liveSources = liveSources.Where("tenant_id = obs_query_history.tenant_id")
+		liveSources = liveSources.Where("tenant_id = biz_observability_query_history.tenant_id")
 		return db.Model(model).Where("expires_at <= ? OR datasource_id NOT IN (?)", now, liveSources)
 	}
-	liveSources = liveSources.Where("tenant_id = obs_saved_view.tenant_id")
+	liveSources = liveSources.Where("tenant_id = biz_observability_saved_view.tenant_id")
 	return db.Model(model).Where("datasource_id NOT IN (?)", liveSources)
 }
 

@@ -18,7 +18,12 @@ import {
 } from '../../../components';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
-import { getBizScopeOptions, type BizScopeOptionItem } from '../bizscope/api';
+import {
+  getBizScopeOptions,
+  getEnvironmentOptions,
+  type BizScopeOptionItem,
+  type EnvironmentOption,
+} from '../bizscope/api';
 import { getHostList, type HostRow } from '../cmdb/host/api';
 import { getK8sClusterList, getK8sNamespaces, getK8sWorkloadList, type K8sClusterRow, type K8sNamespaceRow, type K8sWorkloadRow } from '../k8s/api';
 import {
@@ -86,6 +91,9 @@ interface CatalogQuery {
   environment?: string;
   targetType?: string;
   status?: string;
+  // Page-level context shared by all three tabs; set from the scope filter or
+  // a business-scope deep link.
+  businessScopeId?: number;
 }
 const initialQuery: CatalogQuery = { page: 1, pageSize: 20 };
 
@@ -379,15 +387,24 @@ export default function ServiceCatalog() {
   const navigate = useNavigate();
   const suffix = location.pathname.split('/').pop();
   const activeTab = suffix === 'applications' || suffix === 'services' || suffix === 'instances' ? suffix : 'applications';
+  const urlScopeId = (() => {
+    const value = Number(new URLSearchParams(location.search).get('businessScopeId') || 0);
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  })();
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [instances, setInstances] = useState<ServiceInstanceRow[]>([]);
-  const [applicationQuery, setApplicationQuery] = useState<CatalogQuery>(initialQuery);
-  const [serviceQuery, setServiceQuery] = useState<CatalogQuery>(initialQuery);
+  const [applicationQuery, setApplicationQuery] = useState<CatalogQuery>(() => (urlScopeId ? { ...initialQuery, businessScopeId: urlScopeId } : initialQuery));
+  const [serviceQuery, setServiceQuery] = useState<CatalogQuery>(() => (urlScopeId ? { ...initialQuery, businessScopeId: urlScopeId } : initialQuery));
   const [instanceQuery, setInstanceQuery] = useState<CatalogQuery>(() => {
     const serviceId = Number(new URLSearchParams(location.search).get('serviceId') || 0);
-    return Number.isSafeInteger(serviceId) && serviceId > 0 ? { ...initialQuery, serviceId } : initialQuery;
+    return {
+      ...initialQuery,
+      ...(urlScopeId ? { businessScopeId: urlScopeId } : {}),
+      ...(Number.isSafeInteger(serviceId) && serviceId > 0 ? { serviceId } : {}),
+    };
   });
+  const [scopeEnvOptions, setScopeEnvOptions] = useState<EnvironmentOption[]>([]);
   const [totals, setTotals] = useState({ applications: 0, services: 0, instances: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -419,6 +436,25 @@ export default function ServiceCatalog() {
 
   const scopeLookup = useCallback(() => getBizScopeOptions(), []);
   const scopes = useCatalogOptions(applicationVisible && !editingApplication, scopeLookup);
+  const filterScopes = useCatalogOptions(true, scopeLookup);
+  const selectedScopeId = applicationQuery.businessScopeId;
+  useEffect(() => {
+    if (!selectedScopeId) {
+      queueMicrotask(() => setScopeEnvOptions([]));
+      return undefined;
+    }
+    let active = true;
+    queueMicrotask(() => setScopeEnvOptions([]));
+    getEnvironmentOptions(selectedScopeId, true)
+      .then((items) => { if (active) setScopeEnvOptions(items ?? []); })
+      .catch(() => { if (active) setScopeEnvOptions([]); });
+    return () => { active = false; };
+  }, [selectedScopeId]);
+  // Same vocabulary as the scope's own environment definitions; dev/test/prod
+  // when no scope is chosen or its definitions are unreadable/unset.
+  const environmentFilterOptions = selectedScopeId && scopeEnvOptions.length > 0
+    ? scopeEnvOptions.map((item) => ({ value: item.value, label: item.label || item.name }))
+    : ['dev', 'test', 'prod'].map((value) => ({ value, label: value }));
   const applicationLookup = useCallback((signal: AbortSignal) => getApplicationList({ page: 1, pageSize: 25, status: 'active', keyword: applicationKeyword }, signal).then((result) => result.items), [applicationKeyword]);
   const applicationOptions = useCatalogOptions(serviceVisible && !editingService, applicationLookup);
   const serviceLookup = useCallback((signal: AbortSignal) => getServiceList({ page: 1, pageSize: 25, status: 'active', keyword: serviceKeyword }, signal).then((result) => result.items), [serviceKeyword]);
@@ -439,6 +475,18 @@ export default function ServiceCatalog() {
   const instanceLookups = [serviceOptions, editingServiceOptions, hostOptions, clusterOptions, namespaceOptions, workloadOptions];
   const instanceOptionsError = instanceLookups.find((result) => result.error)?.error;
   const instanceOptionsLoading = instanceLookups.some((result) => result.loading);
+
+  // A scope switch clears the visible rows before the next fetch so the
+  // previous scope's rows never linger under the new filter.
+  const changeScope = useCallback((value?: number) => {
+    setApplicationQuery((query) => ({ ...query, page: 1, businessScopeId: value }));
+    setServiceQuery((query) => ({ ...query, page: 1, businessScopeId: value }));
+    setInstanceQuery((query) => ({ ...query, page: 1, businessScopeId: value, environment: undefined }));
+    setApplications([]);
+    setServices([]);
+    setInstances([]);
+    setTotals({ applications: 0, services: 0, instances: 0 });
+  }, []);
 
   const operationFailed = useCallback((requestError: unknown) => {
     // C03 mutation wrappers keep the shared default error feedback enabled.
@@ -628,7 +676,7 @@ export default function ServiceCatalog() {
         style={{ width: 150 }}
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, environment: value })}
       >
-        {['dev', 'test', 'prod'].map((value) => <Select.Option key={value} value={value}>{value}</Select.Option>)}
+        {environmentFilterOptions.map((option) => <Select.Option key={option.value} value={option.value}>{option.label}</Select.Option>)}
       </Select>
       <Select
         allowClear
@@ -685,6 +733,19 @@ export default function ServiceCatalog() {
           serviceCount={services.length}
           onRetry={() => void load()}
         />
+        {!error ? <Space wrap>
+          <Select
+            allowClear
+            value={selectedScopeId}
+            placeholder={t('business.service.catalog.filter.scope')}
+            style={{ width: 220 }}
+            loading={filterScopes.loading}
+            onChange={(value?: number) => changeScope(value)}
+          >
+            {filterScopes.rows.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}
+          </Select>
+          <CatalogLookupNotice error={filterScopes.error} />
+        </Space> : null}
         {!error ? <Tabs activeTab={activeTab} onChange={(key) => void navigate(`/business/service-catalog/${key}`)}>
           <TabPane key="applications" title={t('business.service.catalog.applicationsTab')}>
             <CatalogTabPanel

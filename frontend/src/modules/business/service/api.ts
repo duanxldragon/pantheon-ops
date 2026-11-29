@@ -22,7 +22,7 @@ export interface ApplicationListResponse {
   pageSize: number;
 }
 
-export function getApplicationList(params?: { keyword?: string; status?: string; page?: number; pageSize?: number }, signal?: AbortSignal) {
+export function getApplicationList(params?: { keyword?: string; status?: string; businessScopeId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
   return apiRequest<ApplicationListResponse>({ url: '/business/service/applications', method: 'get', params, signal });
 }
 
@@ -103,7 +103,7 @@ export function getCatalogScopeSummary(businessScopeId: number, signal?: AbortSi
   });
 }
 
-export function getServiceInstanceList(params?: { serviceId?: number; hostId?: number; environment?: string; targetType?: string; status?: string; page?: number; pageSize?: number }, signal?: AbortSignal) {
+export function getServiceInstanceList(params?: { serviceId?: number; hostId?: number; environment?: string; targetType?: string; status?: string; businessScopeId?: number; page?: number; pageSize?: number }, signal?: AbortSignal) {
   return apiRequest<ServiceInstanceListResponse>({
     url: '/business/service/instances',
     method: 'get',
@@ -124,6 +124,7 @@ export interface ServiceListQuery {
   keyword?: string;
   applicationId?: number;
   status?: string;
+  businessScopeId?: number;
   page?: number;
   pageSize?: number;
 }

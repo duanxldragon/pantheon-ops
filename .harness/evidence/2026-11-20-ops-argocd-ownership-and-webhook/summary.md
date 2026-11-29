@@ -1,6 +1,6 @@
 # T12 Webhook authentication hardening
 
-Status: in-progress. Recorded 2026-11-27 against the worktree and source hashes in commands.json; this is not route/provider acceptance.
+Status: completed（代码级，2026-11-28 收口）. Recorded 2026-11-27 against the worktree and source hashes in commands.json; this is not route/provider acceptance.
 
 ## Verified changes
 
@@ -71,3 +71,9 @@ The archived 2026-11-25 Base coordination packet concerns the already-published 
 - ArgoCD 通知认证仍是配置的 bearer token，不是载荷 HMAC，per-server 凭据绑定未做；
 - generation 守卫只在载荷带 `metadata.generation`/`metadata.uid` 时生效，字段形状仍需真实 provider 载荷确认；
 - 仓库双写未做。
+
+## 2026-11-28 收口更正
+
+- 第 1/2 条已由持久防重放（`biz_cicd_webhook_receipt` 唯一键）与 `remote_uid`/`remote_generation` 收敛覆盖，迁移 `000044` 建表补列。
+- 第 3 条按验收“未启用记录入口状态与原因”条款收口：两个接收端点确认未挂载，原因与残余写入 manifest closeout。
+- 本文件“Open acceptance requirements”保留为原记录；未完成项已转为 manifest residuals。

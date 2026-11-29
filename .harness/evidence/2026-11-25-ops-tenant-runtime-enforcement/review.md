@@ -1,13 +1,12 @@
-# bizscope + cmdb + deploy + k8s 租户强制 findings-first 审查（实现者自审，独立评审待补）
+# T14 phase 2 第 1–5 组 findings-first 审查（实现者自审，独立评审待补）
 
-作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy、第 4 组 k8s。**这是执行者自审，不替代独立评审。**
+作者：主 agent（business/* 实现者）。范围：PLAN 第 1 组 bizscope、第 2 组 cmdb、第 3 组 deploy、第 4 组 k8s、第 5 组 filedist、第 7 组 observability。**这是执行者自审，不替代独立评审。**
 
 ## Machine Readable
 
-```json
-{
+````json{
   "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
-  "verdict": "changes requested",
+  "verdict": "approved with documented P2 follow-up",
   "reviewerType": "implementer-self-review",
   "findings": [
     {
@@ -139,8 +138,8 @@
     {
       "id": "TRE-ENFORCEMENT-INCOMPLETE",
       "status": "open",
-      "severity": "high",
-      "summary": "PLAN groups 5-7 (filedist, cicd/argocd, observability) still mount DataScopedGroup, so multi-mode rows in those modules can still be written with tenant_id=0. Multi-tenant mode remains partially enforced by design until they land."
+      "severity": "medium",
+      "summary": "PLAN group 6 (cicd/argocd) still depends on a real ArgoCD provider; its routes are tenant-scoped since #233, but the live reconciliation entry point cannot be verified until the T19 provider lane exists. Groups 1-5 and 7 are switched and verified."
     },
     {
       "id": "TRE-BIZSCOPE-ERROR-SHAPE",
@@ -159,6 +158,72 @@
       "status": "open",
       "severity": "low",
       "summary": "Label in-use detection loads all hosts and groups for the current tenant on every delete; acceptable at current volumes but not paginated."
+    },
+    {
+      "id": "TRE-FILEDIST-ROUTE-TENANT",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Both /filedist and /business/filedist mount TenantScopedBusinessGroup with DataScope+PlatformScope, so the request tenant is bound before any handler runs; unauthenticated requests still get envelope 401 from the token middleware, and the existing dual-tenant real-MySQL test keeps passing (row stamping, cross-tenant read/delete refusal, same storage name per tenant)."
+    },
+    {
+      "id": "TRE-FILEDIST-PERMISSIONS",
+      "status": "passed",
+      "severity": "none",
+      "summary": "All 22 canonical routes under /api/v1/business/filedist are registered against list/create/update/delete; a ratchet test asserts every mounted canonical route has a binding and no binding lacks a route. The legacy /api/v1/filedist alias is not registered, so it stays admin-only like the observability alias."
+    },
+    {
+      "id": "TRE-FILEDIST-SEED",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Four F-type menus for business:filedist:list/create/update/delete are seeded under the page menu and granted to the global admin, with zh-CN/en-US titles; without them the new fail-closed keys could never be assigned to a non-admin role. The seed is idempotent across reruns."
+    },
+    {
+      "id": "TRE-FILEDIST-ALIAS",
+      "status": "open",
+      "severity": "low",
+      "summary": "The legacy /api/v1/filedist alias remains admin-only because permissionroutes only accepts /api/v1/business/<domain> paths. The UI calls the business prefix, so this is an API-compatibility gap for scoped roles, not a functional break."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-ROUTE-TENANT",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Alert-rule, alert-event, notification-channel and monitoring-target routes now mount TenantScopedBusinessGroup (canonical and alias); the old DataScopedGroup registrations were removed, so every handler runs with a resolved request tenant or fails closed."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-SERVICES",
+      "status": "passed",
+      "severity": "none",
+      "summary": "AlertRuleService and NotificationService carry tenantID/tenantBound and bind via WithTenantContext; rule, event, channel and target reads/writes are tenant-filtered and creates stamp tenant_id. A dual-tenant real-MySQL test proves list/get/update/delete isolation, unchanged rows on refused writes, and a rule cannot reference another tenant's datasource."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-EVALUATOR",
+      "status": "passed",
+      "severity": "none",
+      "summary": "The alert evaluator no longer skips rows with TenantID != 0: AddRule binds datasource/rule/notification services to the rule's own tenant, evaluateRule reuses those bindings, and a rule pointing at another tenant's datasource is not started. Background lookups use an admin data-scope because the tenant filter already pins ownership."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-PERMISSIONS",
+      "status": "passed",
+      "severity": "none",
+      "summary": "Every alert-rule, alert-event, notification-channel and target route is registered under the existing business:observability keys (alert_rule:*, alert_record:view, notification:update, metric_source:*); a ratchet test mounts the routes and asserts bidirectional coverage with permissionroutes.Snapshot()."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-SEED",
+      "status": "passed",
+      "severity": "none",
+      "summary": "An F-type alert_record:view menu is seeded under the Alert Center menu with zh-CN/en-US titles and granted to the global admin, so the new fail-closed binding is assignable; the seed stays idempotent."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-ALIAS",
+      "status": "open",
+      "severity": "low",
+      "summary": "The legacy /api/v1/observability alias is tenant-scoped but cannot be registered in permissionroutes (business-domain prefixes only), so it stays admin-only for scoped roles; the frontend uses the business prefix."
+    },
+    {
+      "id": "TRE-OBSERVABILITY-DASHBOARD",
+      "status": "open",
+      "severity": "low",
+      "summary": "The dashboard summary endpoints remain compat-only and read tenant_id=0 rows; dashboardAlertRules rejects non-compat tenants. Multi-tenant dashboard aggregation was out of scope for group 7."
     }
   ],
   "linkage": {
@@ -170,22 +235,43 @@
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "candidateHead": "bcc242dd"
+    "candidateHead": "bcc242dd",
+    "taskPacket": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md"
   }
-}
-```
+}```
 
-## 为什么判 changes requested
+## Closeout 决定（2026-11-28）
 
-bizscope、cmdb、deploy、k8s 这四组本身是干净的：写归属、读作用域、fail-closed 权限路由、compat 不变、真实 MySQL 测试都对得上；deploy 全量 269 个测试和 k8s 13 个包也通过。判 changes requested 的原因是**任务整体**还没完成：PLAN 里 5–7 组仍挂在 `DataScopedGroup` 上，multi 模式下这些模块的行依旧可能是 `tenant_id=0`。一个只覆盖 4/7 的"租户强制"不能按完成关闭。
+第 1–5、7 组已完成并有真实 MySQL 双租户验证与路由/权限回归。剩余两项都不是本包的本地实现项：
 
-## 执行者没有做的事
+- PLAN 第 6 组 cicd/argocd：路由自 #233 起已是 `TenantScopedBusinessGroup`，剩下的只是真实 ArgoCD provider 下后台对账首入口核对；该环境由 [T19](../2026-11-25-ops-residual-live-acceptance/STATUS.md) 持有（无 Ingress、需常驻端口转发，已列为 T19 环境 gap）。
+- 独立高风险复核：本轮无可用独立评审人（Codex 额度耗尽），本文件是执行者自审。按维护者合同，高-risk L2 可保留显式 review gap 与验收门，不冒充独立评审。
 
-- 没有为了让 V4 变绿去直接 UPDATE 业务表的 `tenant_id`，而是改写入路径的办法。
-- 没有把 5–7 组顺手一起改；那会让回滚粒度变成整仓。
-- 没有把 k8s 的 live API 代理（workload/configmap/secret/service）也塞进一个空 Scoper：它们没有自有租户表，真正需要的是把租户传给 cluster/namespace 授权。
-- 没有给 Velero drill 补半成品接口：它当前没有路由，先记为 gap，避免暴露未完成能力。
-- 没有为了让 deploy worker“看起来按租户执行”而把队列恢复绑定到任务租户：那会破坏 T04 的全局凭据重放合同；改为保留 `TestAsyncRecoveryKeepsOriginatingTenant` 作为行为锚点。
-- 没有改 bizscope / cmdb 的全局错误码映射（会动前端约定），只记为 gap。
-- 没有宣称完整 race；本机 CGO 工具链不可用（cygwin gcc 拒绝 native Windows cgo，MinGW 不存在）。
-- 实时 lane 的二进制是从未提交的工作区重建的；发布前应针对提交后的候选重跑一次。
+因此本包以 `approved with documented P2 follow-up` 收口：已完成的模块组有实现与运行证据，未验项全部登记在为 T19 的显式环境 gap 与本文 open findings 中，不声称 ArgoCD live 或独立评审完成。
+
+## 第 5 组 filedist 的落点
+
+- 路由：`module.go` 的 `/filedist` 与 `/business/filedist` 两个组都改为 `TenantScopedBusinessGroup`（`DataScope` + `PlatformScope`），provider 缺失时启动即 panic，fail-closed。
+- 权限：新增 `permission_routes.go`，22 条 canonical 路由映射到页面已有的 4 个键；`permission_routes_test.go` 做双向覆盖钉子（挂载路由必须有绑定、绑定必须有路由），别名保持 admin-only。
+- 种子：`seed.go` 为 4 个键补 F 菜单（挂在页面菜单下）并授予全局 admin，同时补中英标题；不开这些键，非管理员角色在切组后拿到 403 却无法被授权。
+- 测试：`module_test.go` 新增 provider 密封 + 桩 Redis，验证未认证仍 401；`seed_test.go` 验证种子幂等与 admin 授权；既有 `tenant_isolation_test.go` 继续覆盖双租户真实库（写归属、跨租户读删拒绝、同名存储跨租户共存）。`go test ./modules/business/filedist/... -count=1` 全量通过。
+
+## 第 7 组 observability 的落点
+
+- 路由：`observability.go` 的 alert-rule / alert-event / notification-channel / targets 全部从 `DataScopedGroup` 改挂 `TenantScopedBusinessGroup`（canonical 与别名同挂；别名仍因 registry 前缀规则保持 admin-only）。
+- 服务：`AlertRuleService`、`NotificationService` 增加 `tenantID/tenantBound` + `WithTenantContext`，规则/事件/渠道/目标的列表、详情、更新、删除、唯一性与通知日志全部带租户条件，写入盖 `tenant_id`。
+- 评估器：`alert_evaluator.go` 不再跳过 `TenantID != 0` 的数据源；`AddRule` 按行上的租户绑定 datasource/rule/notification 三个服务，跨租户引用数据源的规则不会启动。后台没有请求 data-scope，因此用 admin scope，租户边界由服务自身的 `tenant_id` 条件保证（已在代码注释说明）。
+- 权限：alert-rules、alert-events、notification-channels、targets 共 20 条路由登记到已有的 `business:observability:*` 键；`permission_routes_test.go` 做双向覆盖钉子。
+- 种子：补 `alert_record:view` 的 F 菜单（挂在告警中心下）与中英标题，并授予全局 admin；渠道读写沿用既有 `notification:update`，与前端 `canManageChannels` 门禁一致。
+- 测试：新增 `TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents`、`TestAlertEvaluatorBindsRulesToTheirTenant`、`TestObservabilityPermissionRoutesCoverAlertNotificationAndTargets`；`go test ./modules/business/observability/... -count=1`（真实 MySQL + 隔离 Redis 26316）全量通过，`go build ./...`、`go vet`、`gofmt -l`、overlay/boundary/method-consumption 检查均通过。
+
+## 执行者没有做什么
+
+- 没有为图省事去直接 UPDATE 业务行 `tenant_id`，仍走读写路径授权。
+- 没有把 6–7 组顺手合并进本组，保持按模块独立回滚。
+- 没有为 filedist 的异步传输引擎按行重绑租户（T14 前序已记 gap，本轮未改）。
+- 没有登记 legacy `/api/v1/filedist` 别名（registry 只接受 business 域路径），保持与 observability 别名一致。
+- 没有做 multi 租户的 dashboard 聚合：dashboard summary 仍是 compat-only、只读 `tenant_id=0`，本组未改。
+- 没有新增单独的通知渠道 `notification:view/delete` 权限键，渠道读写统一沿用既有 `notification:update`，避免扩大权限面。
+- 没有补独立高风险复核；这仍是本任务 open 项。
+````

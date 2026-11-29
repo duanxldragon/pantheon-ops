@@ -26,7 +26,7 @@ func TestTenantDatasourceCRUDDoesNotDetachProbe(t *testing.T) {
 	defer cancel()
 	detached := make(chan struct{}, 2)
 	if err := db.Callback().Query().Before("gorm:query").Register("test:reject-detached-probe", func(tx *gorm.DB) {
-		if tx.Statement.Table == "obs_prometheus_datasource" {
+		if tx.Statement.Table == datasourceTableName {
 			if _, bounded := tx.Statement.Context.Deadline(); !bounded {
 				detached <- struct{}{}
 				tx.AddError(errors.New("detached probe rejected by fixture"))
@@ -182,7 +182,7 @@ func TestExplicitProbeResponseRechecksRevokedActionAfterStatusWrite(t *testing.T
 	authority := &queryTestAuthority{mode: tenant.ModeMulti}
 	router := newQueryTestRouter(t, db, service, QueryOwner{TenantID: 11, ActorID: 31}, authority)
 	if err := db.Callback().Update().After("gorm:update").Register("test:late-probe-revocation", func(tx *gorm.DB) {
-		if tx.Statement.Table == "obs_prometheus_datasource" {
+		if tx.Statement.Table == datasourceTableName {
 			authority.revoke()
 		}
 	}); err != nil {

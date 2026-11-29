@@ -15,8 +15,47 @@ import (
 	"gorm.io/gorm"
 )
 
-//go:embed migrations/000037_o4_business_tenant_workspace.*.sql
+//go:embed migrations/000037_o4_business_tenant_workspace.*.sql migrations/000046_ops_business_table_prefix_b.*.sql
 var o4MigrationFiles embed.FS
+
+// legacyQueryTableNames maps the post-000046 names back to the names 000037
+// still creates. They are used only to validate an upgrade or a recovery
+// before the rename has been applied.
+var legacyQueryTableNames = map[string]string{
+	datasourceTableName:                   legacyDatasourceTable,
+	"biz_observability_query_history":     "obs_query_history",
+	"biz_observability_saved_view":        "obs_saved_view",
+	"biz_observability_query_budget":      "obs_query_owner_budget",
+	"biz_observability_schema_capability": "obs_schema_capability",
+}
+
+var legacyDatasourceIndexNames = map[string]string{
+	"idx_biz_observability_datasource_dept_id":    "idx_obs_prometheus_datasource_dept_id",
+	"idx_biz_observability_datasource_deleted_at": "idx_obs_prometheus_datasource_deleted_at",
+}
+
+func queryWorkspaceLegacyNamedShapes() map[string]tableShape {
+	shapes := queryWorkspaceShapes()
+	out := make(map[string]tableShape, len(shapes))
+	for name, shape := range shapes {
+		oldName, ok := legacyQueryTableNames[name]
+		if !ok {
+			continue
+		}
+		if name == datasourceTableName {
+			indexes := make(map[string]expectedIndex, len(shape.Indexes))
+			for index, expected := range shape.Indexes {
+				if renamed, ok := legacyDatasourceIndexNames[index]; ok {
+					index = renamed
+				}
+				indexes[index] = expected
+			}
+			shape.Indexes = indexes
+		}
+		out[oldName] = shape
+	}
+	return out
+}
 
 // O4RecoveryOwnership records the scope of a migration ownership claim.
 type O4RecoveryOwnership struct {
@@ -43,7 +82,7 @@ var disposableO4Database = regexp.MustCompile(`^ops_p0_acceptance_testo4_[a-z0-9
 var o4DigestPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func legacyDatasourceShape() tableShape {
-	shape := queryWorkspaceShapes()[datasourceTableName]
+	shape := queryWorkspaceLegacyNamedShapes()[legacyDatasourceTable]
 	delete(shape.Columns, "tenant_id")
 	delete(shape.Columns, "revision")
 	delete(shape.Indexes, "idx_datasource_tenant_name")
@@ -55,7 +94,7 @@ func legacyDatasourceShape() tableShape {
 
 // Known partial37 states are whole DDL steps, never guessed column repairs.
 func validateO4PartialSchema(db *gorm.DB) error {
-	for table, shape := range queryWorkspaceShapes() {
+	for table, shape := range queryWorkspaceLegacyNamedShapes() {
 		columns, indexes, err := inspectQueryTable(db, table)
 		if err != nil {
 			return err
@@ -63,7 +102,7 @@ func validateO4PartialSchema(db *gorm.DB) error {
 		if len(columns) == 0 {
 			continue
 		}
-		if table != datasourceTableName {
+		if table != legacyDatasourceTable {
 			if err := validateQueryTable(db, table, shape, true); err != nil {
 				return err
 			}
@@ -101,12 +140,16 @@ func DatasourceRetentionSHA256(db *gorm.DB) (string, error) {
 	if db == nil {
 		return "", ErrQuerySchema
 	}
-	if !db.Migrator().HasTable(datasourceTableName) {
+	table := datasourceTableName
+	if !db.Migrator().HasTable(table) && db.Migrator().HasTable(legacyDatasourceTable) {
+		table = legacyDatasourceTable
+	}
+	if !db.Migrator().HasTable(table) {
 		sum := sha256.Sum256(nil)
 		return hex.EncodeToString(sum[:]), nil
 	}
 	var rows []map[string]interface{}
-	if err := db.Table(datasourceTableName).Select("id,dept_id,name,type,url,access_mode,username,password,bearer_token,timeout,is_default,status,last_checked,created_at,updated_at,created_by,deleted_at").Order("id").Find(&rows).Error; err != nil {
+	if err := db.Table(table).Select("id,dept_id,name,type,url,access_mode,username,password,bearer_token,timeout,is_default,status,last_checked,created_at,updated_at,created_by,deleted_at").Order("id").Find(&rows).Error; err != nil {
 		return "", ErrQuerySchema
 	}
 	hash := sha256.New()
@@ -135,6 +178,42 @@ func executeO4SQL(ctx context.Context, connection *sql.Conn, body []byte) error 
 		}
 		if _, err := connection.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("%w:step_%d", ErrQuerySchema, step)
+		}
+	}
+	return nil
+}
+
+var queryWorkspaceReplayFiles = []string{
+	"migrations/000037_o4_business_tenant_workspace.up.sql",
+	"migrations/000046_ops_business_table_prefix_b.up.sql",
+}
+
+// replayQueryWorkspaceSQL applies 000037 and the 000046 rename in order. The
+// rename is part of every path that replays 000037, otherwise the legacy names
+// would come back without their owning models. Already-renamed schemas return
+// early: replaying 000037 on top of them would create empty legacy duplicates
+// that the guarded 000046 then skips.
+func replayQueryWorkspaceSQL(ctx context.Context, db *gorm.DB, connection *sql.Conn) error {
+	renamed := 0
+	shapes := queryWorkspaceShapes()
+	for table := range shapes {
+		if db.Migrator().HasTable(table) {
+			renamed++
+		}
+	}
+	if renamed == len(shapes) {
+		return nil
+	}
+	if renamed != 0 {
+		return ErrQuerySchema
+	}
+	for _, name := range queryWorkspaceReplayFiles {
+		body, err := o4MigrationFiles.ReadFile(name)
+		if err != nil {
+			return ErrQuerySchema
+		}
+		if err := executeO4SQL(ctx, connection, body); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -185,16 +264,27 @@ func RecoverO4Migration37(ctx context.Context, db *gorm.DB, ownership O4Recovery
 	if err != nil || before != ownership.BeforeDatasourceSHA256 {
 		return receipt, ErrQuerySchema
 	}
+	// Dirty 37 and a renamed table contradict each other; refuse instead of
+	// replaying 000037 into a half-renamed schema.
+	for table := range queryWorkspaceShapes() {
+		if db.Migrator().HasTable(table) {
+			return receipt, ErrQuerySchema
+		}
+	}
 	if err := validateO4PartialSchema(db); err != nil {
 		return receipt, err
 	}
-	body, err := o4MigrationFiles.ReadFile("migrations/000037_o4_business_tenant_workspace.up.sql")
-	if err != nil {
-		return receipt, ErrQuerySchema
+	hash := sha256.New()
+	for _, name := range queryWorkspaceReplayFiles {
+		body, err := o4MigrationFiles.ReadFile(name)
+		if err != nil {
+			return receipt, ErrQuerySchema
+		}
+		_, _ = hash.Write(body)
+		_, _ = hash.Write([]byte{10})
 	}
-	sum := sha256.Sum256(body)
-	receipt.MigrationSHA256 = hex.EncodeToString(sum[:])
-	if err := executeO4SQL(ctx, conn, body); err != nil {
+	receipt.MigrationSHA256 = hex.EncodeToString(hash.Sum(nil))
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
 		return receipt, err
 	}
 	if err := queryWorkspaceShapeReady(db); err != nil {

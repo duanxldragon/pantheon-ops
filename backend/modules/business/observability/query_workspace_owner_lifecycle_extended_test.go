@@ -251,7 +251,7 @@ func TestWorkspaceLifecycleActualSlotStolenAfterCapacityObservation(t *testing.T
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if err := (&QueryWorkspaceService{db: db, owner: owner}).ownedTransaction(ctx, []uint64{source.ID}, func(tx *gorm.DB) error {
-		return tx.Raw("SELECT id FROM obs_query_history WHERE id = ? FOR UPDATE", row.ID).Scan(new(uint64)).Error
+		return tx.Raw("SELECT id FROM biz_observability_query_history WHERE id = ? FOR UPDATE", row.ID).Scan(new(uint64)).Error
 	}); err != nil {
 		t.Fatal("locks/connections not released after rollback")
 	}

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-velero-workflow",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "commands": [
+    {
+      "command": "kubectl config get-contexts; kubectl --request-timeout=5s get nodes",
+      "cwd": ". (repo root)",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Only docker-desktop context; https://127.0.0.1:6443 actively refused. No k3s/k8s33 kubeconfig in workspace or .local. Live provider unreachable -> recorded as unverified."
+    },
+    {
+      "command": "gofmt -l modules/business/k8s/backup/ && go vet ./modules/business/k8s/backup/",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files listed; vet clean."
+    },
+    {
+      "command": "source ../.local/test-dsn.sh && go test ./modules/business/k8s/backup/ -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "ok ... 1.119s. Includes new TestVeleroWorkflowProviderChains and TestVeleroReconcilerSyncsProviderState on real MySQL (testmysql.Open) plus existing client/tenant-isolation tests."
+    },
+    {
+      "command": "source ../.local/test-dsn.sh && go test ./modules/business/k8s/... -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "14 packages ok (backup 3.580s, cluster 3.828s, service 15.197s, ...). No regressions in k8s tree."
+    },
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "BUILD_OK."
+    },
+    {
+      "command": "inspect backend/modules/business/k8s/permission_routes.go backupRead/backupCreate/backupDelete",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All four chains bound: GET backups/restores/schedules/locations, POST backups/restores/schedules/locations + schedules/:id/pause|resume, DELETE same ids. backup create/delete live 403/200 was probed in the earlier k8s permission matrix; restore/schedule restricted-role probe not re-run."
+    }
+  ]
+}

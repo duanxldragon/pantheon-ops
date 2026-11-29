@@ -3,6 +3,7 @@ package deploy
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -470,6 +471,9 @@ func (s *DeployService) resolveTemplateStep(step TemplateStepPayload, req Create
 	}
 	if strings.TrimSpace(step.FailurePolicy) != "" {
 		stepConfig["failurePolicy"] = strings.TrimSpace(step.FailurePolicy)
+	}
+	if err := validateStepConfigTypes(stepConfig); err != nil {
+		return DeployTemplateStep{}, fmt.Errorf("%s: step %s: %v", errDeployTaskTemplateInvalid, stepCode, err)
 	}
 	templateParamsJSON, _ := json.Marshal(step.TemplateParams)
 	stepConfigJSON, _ := json.Marshal(stepConfig)

@@ -4,12 +4,14 @@
   "title": "Tenant runtime enforcement for business modules (phase 2 of T14, split per module)",
   "goal": "Make tenant_id effective at runtime: read scoping, write ownership, tenant-scoped route groups with registered permission routes, and tenant identity carried into background work, one module at a time, with compat-mode behaviour unchanged.",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-20-ops-extension-and-async-tenant-isolation",
   "taskDoc": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
-  "dependencies": ["2026-11-20-ops-extension-and-async-tenant-isolation"],
+  "dependencies": [
+    "2026-11-20-ops-extension-and-async-tenant-isolation"
+  ],
   "scope": {
     "in": [
       "Per-module enforcement in the order of PLAN.md",
@@ -22,15 +24,23 @@
       "Gate waivers"
     ]
   },
-  "dependencyLayers": ["business/*", "inheritance-sync"],
+  "dependencyLayers": [
+    "business/*",
+    "inheritance-sync"
+  ],
   "expectedFiles": {
     "create": [
       "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/manifest.json",
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
     ],
-    "modify": ["backend/modules/business/** (per module, in later tasks)"],
-    "doNotTouch": ["backend/modules/system/**", "foundation-release.lock.json"]
+    "modify": [
+      "backend/modules/business/** (per module, in later tasks)"
+    ],
+    "doNotTouch": [
+      "backend/modules/system/**",
+      "foundation-release.lock.json"
+    ]
   },
   "contractAnchors": [
     "AGENTS.md",
@@ -78,7 +88,9 @@
       "check:business-boundaries",
       "check:business-overlay"
     ],
-    "runtimeEvidence": ["Two-tenant real-database tests per module"]
+    "runtimeEvidence": [
+      "Two-tenant real-database tests per module"
+    ]
   },
   "runtimeSensitive": true,
   "humanGates": [

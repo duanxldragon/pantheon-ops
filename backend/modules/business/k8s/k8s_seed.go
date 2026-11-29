@@ -302,6 +302,33 @@ var seeds = []menuSeed{
 		Module:    k8sModuleKey,
 		Sort:      9,
 	},
+	{
+		Key:       "k8s-backup-view",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermViewKey,
+		Perms:     "business:k8s:backup:view",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      1,
+	},
+	{
+		Key:       "k8s-backup-create",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermCreateKey,
+		Perms:     "business:k8s:backup:create",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      2,
+	},
+	{
+		Key:       "k8s-backup-delete",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermDeleteKey,
+		Perms:     "business:k8s:backup:delete",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      3,
+	},
 	// Action permissions. These used to be generated in init() with a runtime
 	// titleKey, which made them invisible to the menu-contract sensor and gave
 	// them keys no i18n catalogue carried.

@@ -2,7 +2,7 @@
 title: Pantheon Ops 业务审查计划重排与本地交付对账
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-27
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md

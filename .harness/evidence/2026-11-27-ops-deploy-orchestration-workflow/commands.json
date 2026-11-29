@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-deploy-orchestration-workflow",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28T17:17:24+08:00",
+  "status": "completed",
+  "evidenceState": "outcome-supported",
+  "agent": {
+    "tool": "claude-code",
+    "implementer": "primary agent (deploy orchestration page workflow + browser smoke evidence)",
+    "reviewer": "implementer self-review; independent review not performed"
+  },
+  "candidate": {
+    "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+    "worktree": "dirty (uncommitted workflow smoke spec + evidence + task status)",
+    "sourceSha256": {
+      "frontend/tests/smoke/business/deploy/template-experience.spec.ts": "5201b204c0b3d5eb"
+    }
+  },
+  "environment": {
+    "backend": "isolated Go backend on 127.0.0.1:8090, MySQL database pantheon_deploy_t13b_20261128, Redis 127.0.0.1:26322, PANTHEON_AUTO_MIGRATE=true (disposable; T19 8081/ops_t19_20261127/Redis 26321 untouched)",
+    "web": "Vite dev server 127.0.0.1:5175 via scripts/start-smoke-vite.mjs proxying /api to 8090",
+    "browser": "@playwright/test Chromium, one worker",
+    "frontend": "React 19 + Vite, sandbox admin admin/123456, zh-CN locale"
+  },
+  "commands": [
+    {
+      "command": "PANTHEON_API_BASE_URL=http://127.0.0.1:8090/api/v1 PANTHEON_WEB_BASE_URL=http://127.0.0.1:5175 npx playwright test tests/smoke/business/deploy/template-experience.spec.ts --reporter=list",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "durationMs": 22100,
+      "note": "4/4 PASS (22.1s): keyboard reorder + save + preview order (8.8s), scope-options failure retry (4.0s), preview failure retry (3.7s), rollback parent/child navigation (4.2s). Screenshots and console-error captures are the browserEvidence entries below."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "tsc -b clean after the spec changes"
+    },
+    {
+      "command": "npx eslint tests/smoke/business/deploy/template-experience.spec.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "npm run check:smoke-coverage-contract",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "smoke coverage contract passed for 47 smoke specs and 29 script entries"
+    },
+    {
+      "command": "npm run check:smoke-web-base",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "smoke web-base check passed for 111 files"
+    }
+  ],
+  "acceptance": {
+    "keyboard-reorder-saved-order-equals-preview": "Playwright presses Enter on 下移步骤 through the keyboard-accessible control, asserts 第二步/第一步 in the edit form, saves, reads the template back through the list API (steps sorted by sort => [第二步, 第一步]), then opens the frozen preview modal and asserts .deploy-preview-plan headers are 第二步 then 第一步 with 确认并执行 enabled.",
+    "scope-options-retry": "Route aborts **/business/bizscope/options* until the retry click; the 新增 dialog shows `业务域加载失败` alert, 重试 unblocks and the alert disappears.",
+    "preview-failure-retry": "Route aborts **/business/deploy/tasks/*/preview until 刷新预览 is clicked; the modal shows `预览加载失败，请重试`, then recovers to the plan with enabled confirm.",
+    "rollback-parent-child-navigation": "Real manual task runs to success through preview/start + task-host result, POST /rollback creates a draft whose rollbackTaskId is the parent; parent detail shows `回滚任务` + link #child, child detail shows `回滚自任务` + link #parent, and both directions are followed in the browser."
+  },
+  "browserEvidence": [
+    {
+      "url": "/business/deploy/template",
+      "viewport": "1440x900",
+      "checkedStates": ["edit-dialog", "keyboard-reordered"],
+      "screenshot": "screenshots/template-step-reorder-1440.png",
+      "consoleErrors": [],
+      "assertions": [
+        "step inputs show 第一步/第二步 before the move and 第二步/第一步 after Enter on 下移步骤",
+        "上移步骤 on the first row is disabled at the boundary"
+      ]
+    },
+    {
+      "url": "/business/deploy/template",
+      "viewport": "390x844",
+      "checkedStates": ["keyboard-reordered"],
+      "screenshot": "screenshots/template-step-reorder-390.png",
+      "consoleErrors": [],
+      "assertions": [
+        "same reordered values render at the mobile breakpoint"
+      ]
+    },
+    {
+      "url": "/business/deploy/task",
+      "viewport": "1440x900",
+      "checkedStates": ["preview-ready", "confirm-enabled"],
+      "screenshot": "screenshots/template-preview-order-1440.png",
+      "consoleErrors": [],
+      "assertions": [
+        "preview modal contains 执行前预览 and a frozen two-step plan",
+        "plan headers read 第二步 then 第一步, matching the saved order",
+        "确认并执行 is enabled"
+      ]
+    },
+    {
+      "url": "/business/deploy/task",
+      "viewport": "390x844",
+      "checkedStates": ["preview-ready"],
+      "screenshot": "screenshots/template-preview-order-390.png",
+      "consoleErrors": [],
+      "assertions": [
+        "preview plan renders at the mobile breakpoint"
+      ]
+    },
+    {
+      "url": "/business/deploy/task",
+      "viewport": "1440x900",
+      "checkedStates": ["preview-error", "preview-recovered"],
+      "screenshot": "screenshots/template-preview-error-1440.png",
+      "consoleErrors": ["Failed to load resource: net::ERR_FAILED"],
+      "assertions": [
+        "`预览加载失败，请重试` is visible after the aborted preview request and 确认并执行 stays disabled",
+        "刷新预览 after unblocking renders .deploy-preview-plan and enables 确认并执行",
+        "the only console error is the deliberately aborted request (captured in screenshots/preview-console-errors.json)"
+      ]
+    },
+    {
+      "url": "/business/deploy/task/:id",
+      "viewport": "1440x900",
+      "checkedStates": ["task-detail", "rollback-child-linked"],
+      "screenshot": "screenshots/deploy-task-rollback-parent-1440.png",
+      "consoleErrors": [],
+      "assertions": [
+        "parent detail shows 回滚任务 with link #<rollback id> and 创建回滚草稿",
+        "task metadata (task source, package, status 成功, executor 手动执行) is visible next to the rollback section"
+      ]
+    },
+    {
+      "url": "/business/deploy/task/:id",
+      "viewport": "390x844",
+      "checkedStates": ["rollback-child", "safe-area-scrolled"],
+      "screenshot": "screenshots/deploy-task-rollback-child-390.png",
+      "consoleErrors": [],
+      "assertions": [
+        "child detail shows 回滚自任务 #<parent id> and links back to the parent",
+        "mobile sidebar drawer is fully off-canvas before the screenshot (waited for the slide-out transform)"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "The scope-options retry and preview retry states are driven by request abortion in the browser; a real backend 5xx/timeout path is not separately exercised, though the frontend branches on the same error-kind envelope.",
+    "Console-error capture was only made for the two deliberately aborted requests; tests 1 and 4 assert an empty error list, but no pageerror listener is installed.",
+    "Detail-bearing backend validation errors still fall back to generic text in production builds (base-owned translateMessage), recorded by T13A; the browser flows here cannot produce those shapes.",
+    "The full-playwright smoke suite was not re-run; the isolated environment ran this spec (plus adjacent deploy specs previously) and the repo's own smoke coverage/web-base contracts.",
+    "Independent review was not performed; the maintainer final visual/functional acceptance remains the human gate.",
+    "Evidence runs against a dirty worktree whose other changes belong to concurrent tasks in this session; the candidate head is 855969f3 and this task's only product-file change is the smoke spec."
+  ],
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-11-27-ops-deploy-orchestration-workflow.task.md",
+    "taskManifest": ".harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

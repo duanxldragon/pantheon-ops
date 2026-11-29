@@ -117,7 +117,7 @@ func TestWorkspaceMaintenanceRechecksExpiryUnderOwnerGuard(t *testing.T) {
 	// guard, proving its candidate enumeration preceded the simulated poll.
 	for {
 		var waiting int64
-		err := db.WithContext(ctx).Raw("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB=DATABASE() AND STATE='update' AND INFO LIKE ?", "%INSERT INTO `obs_query_owner_budget`%").Scan(&waiting).Error
+		err := db.WithContext(ctx).Raw("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB=DATABASE() AND STATE='update' AND INFO LIKE ?", "%INSERT INTO `biz_observability_query_budget`%").Scan(&waiting).Error
 		if err != nil {
 			t.Fatal(err)
 		}

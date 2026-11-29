@@ -5,7 +5,6 @@ package orchestrator
 
 import (
 	"context"
-	"sort"
 	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/executor"
@@ -74,8 +73,8 @@ func New(registry *executor.Registry) *Orchestrator {
 func ValidateDAG(nodes []DAGNode) DAGValidation {
 	byKey, known, errs := indexDAGNodes(nodes)
 	errs = append(errs, validateDAGReferences(nodes, known)...)
-	if hasDAGCycle(byKey) {
-		errs = append(errs, "cycle detected in step dependencies")
+	if cycleKey := findDAGCycle(byKey); cycleKey != "" {
+		errs = append(errs, "cycle detected in step dependencies at step "+cycleKey)
 	}
 	if len(errs) == 0 {
 		return DAGValidation{Valid: true}
@@ -120,39 +119,40 @@ func validateDAGReferences(nodes []DAGNode, known map[string]bool) []string {
 	return errs
 }
 
-// hasDAGCycle walks the dependency edges depth first and reports a back edge.
-func hasDAGCycle(byKey map[string]DAGNode) bool {
+// findDAGCycle walks the dependency edges depth first and returns the step key
+// where a back edge closes a cycle, or "" when the graph is acyclic.
+func findDAGCycle(byKey map[string]DAGNode) string {
 	const (
 		visiting = 1
 		done     = 2
 	)
 	state := make(map[string]int, len(byKey)) // 0=unvisited 1=visiting 2=done
-	var visit func(key string) bool
-	visit = func(key string) bool {
+	var visit func(key string) string
+	visit = func(key string) string {
 		switch state[key] {
 		case visiting:
-			return true // back edge -> cycle
+			return key // back edge -> cycle
 		case done:
-			return false
+			return ""
 		}
 		state[key] = visiting
 		node, ok := byKey[key]
 		if ok {
 			for _, dep := range node.Dependencies {
-				if visit(dep) {
-					return true
+				if cycleKey := visit(dep); cycleKey != "" {
+					return cycleKey
 				}
 			}
 		}
 		state[key] = done
-		return false
+		return ""
 	}
 	for key := range byKey {
-		if visit(key) {
-			return true
+		if cycleKey := visit(key); cycleKey != "" {
+			return cycleKey
 		}
 	}
-	return false
+	return ""
 }
 
 // RunHostSteps executes the plan against the provider registered for its
@@ -297,14 +297,7 @@ func stepContinueOnFailure(step executor.StepPlan) bool {
 // orderSteps returns plan steps ordered by StepOrder, honoring dependencies
 // loosely (dependencies run before dependents where declared).
 func orderSteps(plan executor.ExecutionPlan) []executor.StepPlan {
-	steps := make([]executor.StepPlan, len(plan.Steps))
-	copy(steps, plan.Steps)
-	sort.SliceStable(steps, func(i, j int) bool {
-		return steps[i].StepKey < steps[j].StepKey
-	})
-	_ = steps // replaced by deterministic dependency-aware ordering below
-	steps = topoOrder(plan.Steps)
-	return steps
+	return topoOrder(plan.Steps)
 }
 
 func topoOrder(steps []executor.StepPlan) []executor.StepPlan {

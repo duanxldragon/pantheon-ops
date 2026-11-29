@@ -4,7 +4,7 @@
   "title": "11月27日 Ops 业务审查与执行计划",
   "goal": "对账审查报告和人工发现、重排活跃任务并延续已验证成果。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
@@ -34,7 +34,7 @@
     "taskDoc": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
     "evidenceDir": ".harness/evidence/2026-11-27-ops-business-audit-replan/",
     "summaryFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-27-ops-business-audit-replan/plan.md",
@@ -45,5 +45,22 @@
     "所有 OPS-UX-01–13 和人工发现能定位到活跃任务",
     "旧目标归档并保留链接、历史与后继",
     "区分托管、本地提交、未提交和未验证，保持现行质量门禁"
-  ]
+  ],
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "执行队列 22 个引用全部可解析（登记前 14/22，本次登记 8 个包后 22/22）。",
+      "四项人工发现各自有包、有依赖、有验收：服务目录导航、T13（两包）、业务域与环境、业务表命名（清点已完成 + 迁移已登记）。",
+      "为 T13 两个包补齐 linkage 五要素，避免其产生证据时过不了 check-evidence。",
+      "补齐本包自身 summary/review/commands，消除 docs 断链。",
+      "对账 GitHub：origin/main 875331ba，含 #233/#232/#231 合入记录。"
+    ],
+    "runtimeBasis": "planning-only；未执行实现、未访问生产。",
+    "residuals": [
+      "登记的 8 个包全部为 planned，无实现代码；范围按队列单行描述反推，实现前需按真实代码复核收窄。",
+      "新包范围与优先级未与维护者确认。",
+      "OPS-UX-01–13 的运行时结论仍由各包证据承担，本包不代为结论。",
+      "队列中旧计划标题清理是否全部落地未逐条比对。"
+    ]
+  }
 }

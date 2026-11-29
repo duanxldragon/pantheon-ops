@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-business-audit-replan",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "workbuddy-windows"
+  },
+  "candidate": {
+    "head": "875331ba",
+    "foundation": "pantheon-base-v0.19.1",
+    "note": "对账基线为 origin/main 875331ba（含 PR #233/#232/#231 合入）"
+  },
+  "commands": [
+    {
+      "command": "gh pr list --state merged --limit 3 --json number,title,mergedAt,headRefName",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "#233 scope ArgoCD runtime to its tenant 2026-11-27T15:07:20Z；#232 deploy credential ownership 13:36:06Z；#231 T14 phase-one closeout 09:22:55Z。"
+    },
+    {
+      "command": "python -c \"re.findall(r'\\.\\./(\\d{4}-\\d{2}-\\d{2}-[a-z0-9-]+)/manifest\\.json', EXECUTION_QUEUE.md) ; isdir check\"",
+      "cwd": ".harness/tasks/2026-11-27-ops-business-audit-replan",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "队列引用 22 个任务包；登记前 resolved=14 missing=8，本包登记 8 个包后 resolved=22 missing=0。"
+    },
+    {
+      "command": "node scripts/harness/check-task-packet.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "90 FAIL 行，与本包无关的既有基线（storage-tenant.task.md 等）；新增两个任务包文档 PASS。"
+    },
+    {
+      "command": "node scripts/harness/check-doc-links.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "登记前报告 docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md 指向缺失的 summary.md；本包证据写入后该条消失。"
+    },
+    {
+      "command": "python -c \"json.load every .harness/tasks/*/manifest.json ; assert linkage\"",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "57 个 manifest 全部可解析；补齐 deploy-orchestration-contract / -workflow 缺失的 linkage。"
+    }
+  ],
+  "knownGaps": [
+    "新登记的 8 个包范围与优先级由实现者按队列一行描述推断，未与维护者逐包确认。",
+    "队列中删除 15 个旧计划标题是否全部落地，本次未逐条比对。",
+    "功能实现仍由各任务包承担：9 个包（8 个新登记 + table-prefix）为 planned，本包不代为实现或运行时结论。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-audit-replan/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-business-audit-replan/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-business-audit-replan/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/plan.md",
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

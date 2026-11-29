@@ -10,9 +10,9 @@ import (
 // NotificationChannel represents a notification channel configuration.
 type NotificationChannel struct {
 	ID        uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID  uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_obs_notification_channel_name,priority:1" json:"-"`
+	TenantID  uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_biz_observability_notification_channel_name,priority:1" json:"-"`
 	DeptID    uint64         `gorm:"column:dept_id;index" json:"deptId"`
-	Name      string         `gorm:"size:128;not null;index:uk_obs_notification_channel_name,unique,priority:2" json:"name"`
+	Name      string         `gorm:"size:128;not null;index:uk_biz_observability_notification_channel_name,unique,priority:2" json:"name"`
 	Type      string         `gorm:"size:32;not null" json:"type"` // email, webhook, slack, dingtalk, feishu
 	Enabled   bool           `gorm:"default:true" json:"enabled"`
 	Config    datatypes.JSON `json:"config"` // Channel-specific configuration
@@ -23,9 +23,9 @@ type NotificationChannel struct {
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the obs_notification_channel table name.
+// TableName returns the biz_observability_notification_channel table name.
 func (NotificationChannel) TableName() string {
-	return "obs_notification_channel"
+	return "biz_observability_notification_channel"
 }
 
 // NotificationChannelDTO for API requests
@@ -112,9 +112,9 @@ type NotificationLog struct {
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the obs_notification_log table name.
+// TableName returns the biz_observability_notification_log table name.
 func (NotificationLog) TableName() string {
-	return "obs_notification_log"
+	return "biz_observability_notification_log"
 }
 
 // NotificationLogResponse is one delivery attempt returned to clients.

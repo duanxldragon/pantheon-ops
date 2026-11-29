@@ -5,7 +5,7 @@
   "goal": "复用 deploy 模板服务与任务预览/快照，明确步骤顺序、依赖、条件及全局/步骤参数的优先级。",
   "primaryLayer": "business/*",
   "deliveryTier": "L2",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "parentTask": "2026-11-20-ops-deploy-template-and-task-experience",
   "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
@@ -51,5 +51,27 @@
     ],
     "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/",
     "reviewPath": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-deploy-orchestration-contract/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "scope": "Step order, dependency, condition and parameter-scope contract hardened on both the template save path and the frozen task snapshot path. Wrong-typed dependencies/condition/failurePolicy are now rejected with the step and field named instead of being silently dropped; cycles name a member; detail-bearing template errors map to HTTP 400 instead of 500. The orchestrator package gained its first test suite and the deploy package gained snapshot/DAG contract tests.",
+    "runtimeBasis": "go1.26.11: go build ./... clean, go vet clean, golangci-lint --new-from-rev=HEAD 0 issues, full deploy package suite PASS (851.734s) against isolated per-test MySQL databases, orchestrator suite PASS.",
+    "residuals": [
+      "The cycle error names one cycle member; which one depends on DFS start order (map iteration).",
+      "validateStepConfigTypes guards only dependencies, condition and failurePolicy; other stepConfig keys pass through unchanged.",
+      "Detail-bearing errors are only visible in dev builds through the base-owned translateMessage; production shows the translated fallback. Left to T13B's UI decision.",
+      "The full deploy suite needs an explicit -timeout on this machine (~14 min, over Go's 10m default)."
+    ],
+    "review": "Implementer self-review only; no independent review was requested for this increment."
   }
 }

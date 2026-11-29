@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-service-catalog-navigation",
+  "title": "服务目录导航与二级菜单唯一内容视图",
+  "goal": "让服务目录的三个二级菜单决定右侧唯一内容视图，消除点击后瞬时返回与内容视图不跟随菜单的问题。",
+  "dependencies": [
+    "2026-11-25-ops-service-instance-deploy-entry"
+  ],
+  "sourceRefs": [
+    "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "复现服务目录二级菜单跳转时的瞬时返回。",
+      "让 applications / services / instances 三个二级菜单各自决定右侧唯一内容视图，刷新与直达链接保持同一视图。"
+    ],
+    "out": [
+      "服务目录的数据模型与接口语义变更。",
+      "共享 UI 组件库与平台层路由规范（归 pantheon-base）。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "三个二级菜单分别直达对应内容视图，不再瞬时退回上一页。",
+    "刷新页面或从外部链接进入时，菜单高亮与内容视图一致。",
+    "前端 type-check / lint / build 通过，且不新增未注册的路由。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-service-catalog-navigation/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "前端构建与路由枚举核对。",
+      "浏览器实机：三个二级菜单互相切换、刷新、外部直达。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-service-catalog-navigation/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-service-catalog-navigation/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "scope": "Each of the three service-catalog children now owns its sidebar highlight, so navigating to it keeps the group open and the leaf selected; parent keeps business:service:list. Found and fixed a real product defect on the way: service seedMenus never granted the platform admin role, so a fresh database returned permission.denied for every catalog read. Deleted the unreachable serviceinstance duplicate and repaired two pre-existing business-overlay.json defects.",
+    "runtimeBasis": "Isolated stack (backend :8082, MySQL pantheon_nav_20261128, Redis 26322) rebuilt from the candidate worktree: go build/vet clean, seed regression tests green, full service smoke 19/19, negative control fails at the new sidebar assertion and passes after restore, six rendered screenshots at 1440x900 and 390x844.",
+    "residuals": [
+      "The reported instant bounce was not reproduced as a full user-visible bounce; the pre-fix state (no leaf selected, group collapsed) is proven by the negative control. No restricted-role reproduction.",
+      "Rendered evidence covers the empty catalog only; populated-table appearance rests on the mocked pages suite.",
+      "business.serviceinstance.* i18n keys are now unreferenced but kept, since a dynamic consumer cannot be ruled out.",
+      ".business-overlay-report.json still lists the deleted serviceinstance files; no checker validates that list and regenerating it needs a full rebuild."
+    ],
+    "review": "Implementer self-review only; no independent review was requested for this increment."
+  }
+}

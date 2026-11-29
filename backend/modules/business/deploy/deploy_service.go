@@ -4445,6 +4445,9 @@ func (s *DeployService) buildTemplateStepSnapshot(step TemplateStepResponse, pkg
 	if !validStepType(stepType) {
 		return deployStepSnapshot{}, errors.New(errDeployTaskTemplateInvalid)
 	}
+	if err := validateStepConfigTypes(step.StepConfig); err != nil {
+		return deployStepSnapshot{}, fmt.Errorf("%s: step %s: %v", errDeployTaskTemplateInvalid, step.StepCode, err)
+	}
 	action := normalizedAction
 	if action == "" {
 		action = normalizeTaskAction(step.Action)
@@ -4512,22 +4515,77 @@ func validateDeploySnapshotDAG(steps []deployStepSnapshot) error {
 			stepKey = fmt.Sprintf("step-%d", index+1)
 		}
 		condition := conditionType(step.Condition)
-		switch condition {
-		case "", deployorchestrator.ConditionAlways, deployorchestrator.ConditionOnSuccess, deployorchestrator.ConditionOnFailure, deployorchestrator.ConditionParamEquals, deployorchestrator.ConditionOnChanged:
-		default:
-			return errors.New(errDeployTaskTemplateInvalid)
+		if !validStepCondition(condition) {
+			return fmt.Errorf("%s: step %s: condition.type is not supported", errDeployTaskTemplateInvalid, stepKey)
 		}
 		failurePolicy := strings.TrimSpace(step.FailurePolicy)
-		switch failurePolicy {
-		case "", FailurePolicyFailFast, FailurePolicyContinueHosts, FailurePolicyContinueSteps:
-		default:
-			return errors.New(errDeployTaskTemplateInvalid)
+		if !validStepFailurePolicy(failurePolicy) {
+			return fmt.Errorf("%s: step %s: failurePolicy is not supported", errDeployTaskTemplateInvalid, stepKey)
 		}
 		nodes = append(nodes, deployorchestrator.DAGNode{StepKey: stepKey, Dependencies: step.Dependencies, Condition: condition, FailurePolicy: failurePolicy, StepOrder: index})
 	}
 	validation := deployorchestrator.ValidateDAG(nodes)
 	if !validation.Valid {
 		return fmt.Errorf("%s: %s", errDeployTaskTemplateInvalid, strings.Join(validation.Errors, "; "))
+	}
+	return nil
+}
+
+func validStepCondition(condition string) bool {
+	switch condition {
+	case "", deployorchestrator.ConditionAlways, deployorchestrator.ConditionOnSuccess, deployorchestrator.ConditionOnFailure, deployorchestrator.ConditionParamEquals, deployorchestrator.ConditionOnChanged:
+		return true
+	}
+	return false
+}
+
+func validStepFailurePolicy(policy string) bool {
+	switch policy {
+	case "", FailurePolicyFailFast, FailurePolicyContinueHosts, FailurePolicyContinueSteps:
+		return true
+	}
+	return false
+}
+
+// validateStepConfigTypes rejects a stored step config whose dependencies,
+// condition or failurePolicy carries the wrong JSON shape. Silently dropping a
+// stringly-typed dependency would change the execution order, so the template
+// is refused before a snapshot is frozen. Values are never echoed.
+func validateStepConfigTypes(config map[string]any) error {
+	if raw, ok := config["dependencies"]; ok && raw != nil {
+		if values, listOK := raw.([]any); listOK {
+			for _, value := range values {
+				if _, ok := value.(string); !ok {
+					return errors.New("dependencies must be an array of strings")
+				}
+			}
+		} else if _, typedOK := raw.([]string); !typedOK {
+			return errors.New("dependencies must be an array of strings")
+		}
+	}
+	if raw, ok := config["condition"]; ok && raw != nil {
+		condition, objectOK := raw.(map[string]any)
+		if !objectOK {
+			return errors.New("condition must be an object")
+		}
+		if rawType, present := condition["type"]; present && rawType != nil {
+			text, textOK := rawType.(string)
+			if !textOK {
+				return errors.New("condition.type must be a string")
+			}
+			if !validStepCondition(strings.TrimSpace(text)) {
+				return errors.New("condition.type is not supported")
+			}
+		}
+	}
+	if raw, ok := config["failurePolicy"]; ok && raw != nil {
+		text, textOK := raw.(string)
+		if !textOK {
+			return errors.New("failurePolicy must be a string")
+		}
+		if !validStepFailurePolicy(strings.TrimSpace(text)) {
+			return errors.New("failurePolicy is not supported")
+		}
 	}
 	return nil
 }

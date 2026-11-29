@@ -49,7 +49,7 @@ export default function MetricSourceList() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const canDelete = hasPerm('business:observability:list');
+  const canDelete = hasPerm('business:observability:metric_source:delete');
 
   const loadData = useCallback(async () => {
     setLoading(true);

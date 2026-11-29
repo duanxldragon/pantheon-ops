@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-bizscope-workbench",
+  "title": "业务域与环境工作台",
+  "goal": "在服务目录路径稳定后，验收业务域与环境工作台的跨模块过滤与关系入口。",
+  "dependencies": [
+    "2026-11-25-ops-cmdb-asset-relation-views",
+    "2026-11-27-ops-service-catalog-navigation"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "复用 T21 的资产关系与入口，不在本包重建关系模型。",
+      "验收业务域与环境在不同模块间的过滤口径一致。"
+    ],
+    "out": [
+      "资产关系模型与 Pod→Node→VM 拓扑（独立后续范围）。",
+      "平台层租户契约变更。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "业务域/环境筛选在服务目录、CMDB、部署三个模块给出同一集合。",
+    "切换业务域不残留上一业务域的行。",
+    "租户隔离在筛选路径上仍成立（沿用 T14 模式）。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-bizscope-workbench/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "真实 MySQL 双租户计数比对。",
+      "浏览器实机：切换业务域与环境。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-bizscope-workbench/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-bizscope-workbench/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-bizscope-workbench/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-bizscope-workbench/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-bizscope-workbench/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-bizscope-workbench/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

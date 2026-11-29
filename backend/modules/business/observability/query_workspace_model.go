@@ -23,7 +23,7 @@ type QueryHistory struct {
 }
 
 // TableName returns the storage table for query history.
-func (QueryHistory) TableName() string { return "obs_query_history" }
+func (QueryHistory) TableName() string { return "biz_observability_query_history" }
 
 // SavedView is a persisted, revisioned saved query view.
 type SavedView struct {
@@ -38,7 +38,7 @@ type SavedView struct {
 }
 
 // TableName returns the storage table for saved views.
-func (SavedView) TableName() string { return "obs_saved_view" }
+func (SavedView) TableName() string { return "biz_observability_saved_view" }
 
 // QueryOwnerBudget is a concurrent-lock guard row. Empty guard rows are
 // retained: deleting one permits a concurrent transaction to lock a different
@@ -51,7 +51,7 @@ type QueryOwnerBudget struct {
 }
 
 // TableName returns the storage table for query owner budget guard rows.
-func (QueryOwnerBudget) TableName() string { return "obs_query_owner_budget" }
+func (QueryOwnerBudget) TableName() string { return "biz_observability_query_budget" }
 
 // SchemaCapability records the capability flag a migrated schema declares.
 type SchemaCapability struct {
@@ -61,4 +61,4 @@ type SchemaCapability struct {
 }
 
 // TableName returns the storage table for schema capability flags.
-func (SchemaCapability) TableName() string { return "obs_schema_capability" }
+func (SchemaCapability) TableName() string { return "biz_observability_schema_capability" }

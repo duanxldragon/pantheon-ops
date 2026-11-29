@@ -42,7 +42,6 @@
     "frontend/src/modules/business",
     "frontend/src/modules/business/k8s/service",
     "frontend/src/modules/business/filedist",
-    "frontend/src/modules/business/serviceinstance",
     "frontend/tests/smoke/business/cmdb",
     "frontend/tests/smoke/business/deploy",
     "docs/designs/BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md",
@@ -336,6 +335,10 @@
     "backend/modules/business/deploy/migrations/000042_deploy_credential_scope.down.sql",
     "backend/modules/business/deploy/migrations/000043_extension_business_tenant_ownership.up.sql",
     "backend/modules/business/deploy/migrations/000043_extension_business_tenant_ownership.down.sql",
+    "backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.up.sql",
+    "backend/modules/business/deploy/migrations/000045_ops_business_table_prefix_a.down.sql",
+    "backend/modules/business/observability/migrations/000046_ops_business_table_prefix_b.up.sql",
+    "backend/modules/business/observability/migrations/000046_ops_business_table_prefix_b.down.sql",
     "backend/modules/business/cmdb/host/migrations/000032_backfill_cmdb_host_state_version.down.sql",
     "backend/modules/business/cmdb/host/migrations/000032_backfill_cmdb_host_state_version.up.sql",
     "backend/modules/business/deploy/migrations/000034_deploy_log_attempt.down.sql",
@@ -347,10 +350,6 @@
     "backend/modules/business/filedist/migrations/000039_filedist_ownership_selection.down.sql",
     "backend/modules/business/filedist/migrations/000039_filedist_ownership_selection.up.sql",
     "backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.down.sql",
-    "backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.up.sql",
-    "backend/modules/business/deploy/migrations/000042_deploy_credential_scope.up.sql",
-    "backend/modules/business/deploy/migrations/000042_deploy_credential_scope.down.sql",
-    "backend/modules/business/deploy/migrations/000043_extension_business_tenant_ownership.up.sql",
-    "backend/modules/business/deploy/migrations/000043_extension_business_tenant_ownership.down.sql"
+    "backend/modules/business/observability/migrations/000037_o4_business_tenant_workspace.up.sql"
   ]
 }

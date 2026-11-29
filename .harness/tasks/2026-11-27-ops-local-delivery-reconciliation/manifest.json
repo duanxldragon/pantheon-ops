@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "875331ba714284300f3c66c7f3d7d10742bf028e",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-local-delivery-reconciliation",
+  "title": "本地交付对账",
+  "goal": "对账 T05/T10/T12/T13/T14 的本地候选与已合入补丁，识别重复提交。",
+  "dependencies": [],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "逐包比对本地候选与 origin/main，标注已合入、重复与仍需补的部分。",
+      "记录每个候选的 SHA 与证据目录。"
+    ],
+    "out": [
+      "新功能代码。",
+      "门禁豁免与生产操作。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "每个被对账的包给出三态结论：已合入 / 部分合入 / 未合入，并附 SHA。",
+    "识别出的重复补丁有明确处置，不重复合并。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-local-delivery-reconciliation/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "每个被对账的包给出三态结论：已合入 / 部分合入 / 未合入，并附 SHA。",
+      "识别出的重复补丁有明确处置，不重复合并。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-local-delivery-reconciliation/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "T05/T10/T12/T13/T14 逐包给出三态结论与 SHA：T05、T10 已合入；T12、T14 部分合入；T13 未合入。",
+      "本地 24 个提交与 origin/main 的重复 patch 为 0；与开放 PR #234/#235 的重复 patch 也为 0。",
+      "识别 T20/T21/T22 为本地与 Codex PR 两条平行实现，交付线留待维护者选择，本轮不推送、不合并。"
+    ],
+    "runtimeBasis": "只读 git/GitHub 对账；未推送、未合并、未访问生产。",
+    "residuals": [
+      "T20/T21/T22 交付线未定（本地 vs #234/#235）。",
+      "T12 webhook 收敛、T13 两项、T14 第 1–4 组未开 PR。",
+      "T14 第 5 组 filedist 仅差路由切租户组与合入（租户绑定已在 b33c551a），第 6 组 cicd/argocd 只剩真实 provider（T19），第 7 组 observability 未实现（alert_evaluator.go:228 仍跳过非全局数据源）。"
+    ]
+  }
+}

@@ -5,7 +5,7 @@
   "goal": "在 T13A 契约上复用模板编辑、任务列表和预览，打通选包/模板→选目标→填参数→预览→确认。",
   "primaryLayer": "business/*",
   "deliveryTier": "L2",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "parentTask": "2026-11-20-ops-deploy-template-and-task-experience",
   "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
@@ -52,5 +52,15 @@
     ],
     "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/",
     "reviewPath": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
   }
 }

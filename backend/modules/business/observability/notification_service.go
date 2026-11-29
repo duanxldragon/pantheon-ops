@@ -16,6 +16,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/security/ssrf"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -27,6 +28,8 @@ var notificationSecretFields = []string{"password", "secret", "webhookUrl"}
 type NotificationService struct {
 	db            *gorm.DB
 	ssrfValidator *ssrf.Validator
+	tenantID      uint64
+	tenantBound   bool
 }
 
 // NewNotificationService creates a new NotificationService.
@@ -38,6 +41,19 @@ func NewNotificationService(db *gorm.DB) *NotificationService {
 		ssrfValidator: validator,
 	}
 }
+
+// WithTenantContext binds a copy for one request or background rule.
+func (s *NotificationService) WithTenantContext(tc *tenant.Context) (*NotificationService, error) {
+	if s == nil || s.db == nil || tc == nil || (tc.Mode != tenant.ModeCompat && tc.Mode != tenant.ModeMulti) || (tc.Mode == tenant.ModeCompat && tc.TenantID != 0) {
+		return nil, ErrWorkspaceDenied
+	}
+	copied := *s
+	copied.tenantID = tc.TenantID
+	copied.tenantBound = true
+	return &copied, nil
+}
+
+func (s *NotificationService) tenantDB() *gorm.DB { return s.db.Where("tenant_id = ?", s.tenantID) }
 
 // Migrate creates or updates database schema.
 func (s *NotificationService) Migrate() error {
@@ -62,6 +78,7 @@ func (s *NotificationService) CreateChannel(dto NotificationChannelDTO, createdB
 	}
 
 	record := &NotificationChannel{
+		TenantID:  s.tenantID,
 		DeptID:    ownedDeptID(firstDataScope(scopes)),
 		Name:      dto.Name,
 		Type:      dto.Type,
@@ -81,7 +98,7 @@ func (s *NotificationService) CreateChannel(dto NotificationChannelDTO, createdB
 // ListChannels returns all notification channels.
 func (s *NotificationService) ListChannels(scopes ...*common.DataScopeReq) (*NotificationChannelListResponse, error) {
 	var records []NotificationChannel
-	if err := s.db.Scopes(database.WithDataScope(firstDataScope(scopes))).Order("created_at DESC").Find(&records).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).Order("created_at DESC").Find(&records).Error; err != nil {
 		return nil, err
 	}
 
@@ -99,7 +116,7 @@ func (s *NotificationService) ListChannels(scopes ...*common.DataScopeReq) (*Not
 // GetChannelByID retrieves a channel by ID.
 func (s *NotificationService) GetChannelByID(id uint64, scopes ...*common.DataScopeReq) (*NotificationChannelResponse, error) {
 	var record NotificationChannel
-	if err := s.db.Scopes(database.WithDataScope(firstDataScope(scopes))).First(&record, id).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toChannelResponse(&record), nil
@@ -108,7 +125,7 @@ func (s *NotificationService) GetChannelByID(id uint64, scopes ...*common.DataSc
 // UpdateChannel modifies an existing channel.
 func (s *NotificationService) UpdateChannel(id uint64, dto NotificationChannelDTO, scopes ...*common.DataScopeReq) error {
 	var record NotificationChannel
-	if err := s.db.Scopes(database.WithDataScope(firstDataScope(scopes))).First(&record, id).Error; err != nil {
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&record, id).Error; err != nil {
 		return err
 	}
 	var storedConfig map[string]interface{}
@@ -132,12 +149,12 @@ func (s *NotificationService) UpdateChannel(id uint64, dto NotificationChannelDT
 		"config":  configJSON,
 	}
 
-	return s.db.Model(&NotificationChannel{}).Where("id = ?", id).Updates(updates).Error
+	return s.tenantDB().Model(&NotificationChannel{}).Where("id = ?", id).Updates(updates).Error
 }
 
 // DeleteChannel removes a channel.
 func (s *NotificationService) DeleteChannel(id uint64, scopes ...*common.DataScopeReq) error {
-	result := s.db.Scopes(database.WithDataScope(firstDataScope(scopes))).Where(idWhereClause, id).Delete(&NotificationChannel{})
+	result := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).Where(idWhereClause, id).Delete(&NotificationChannel{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -150,7 +167,7 @@ func (s *NotificationService) DeleteChannel(id uint64, scopes ...*common.DataSco
 // SendNotification sends an alert notification through a channel.
 func (s *NotificationService) SendNotification(channelID, eventID, ruleID uint64, ruleName, severity string, message map[string]interface{}) error {
 	var channel NotificationChannel
-	if err := s.db.First(&channel, channelID).Error; err != nil {
+	if err := s.tenantDB().First(&channel, channelID).Error; err != nil {
 		return err
 	}
 
@@ -191,6 +208,7 @@ func (s *NotificationService) SendNotification(channelID, eventID, ruleID uint64
 	}
 
 	log := &NotificationLog{
+		TenantID:  s.tenantID,
 		DeptID:    channel.DeptID,
 		ChannelID: channelID,
 		EventID:   eventID,

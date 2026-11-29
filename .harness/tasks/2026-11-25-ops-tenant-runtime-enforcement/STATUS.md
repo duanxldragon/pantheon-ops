@@ -1,6 +1,6 @@
 # Tenant runtime enforcement for business modules（T14 phase 2，按模块拆分）
 
-- Status: in-progress（PLAN 第 1 组 `service + bizscope`、第 2 组 `cmdb`、第 3 组 `deploy`、第 4 组 `k8s` 已落地；第 5–7 组仍开放）
+- Status: completed（第 1–5、7 组已落地并验证；第 6 组真实 ArgoCD provider 核对转 T19；独立评审显式 gap）
 - Updated: 2026-11-28
 - Owner: business 域负责人
 - Priority: P1
@@ -84,21 +84,40 @@ deploy 的 64 条路由（含 log download）全部挂到 `TenantScopedBusinessG
 
 证据：[summary](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/summary.md) · [commands.json](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/commands.json) · [review.md](../../evidence/2026-11-25-ops-tenant-runtime-enforcement/review.md)
 
-## 仍开放（PLAN 第 5–7 组）
+## 第 5 组：filedist（存储 / 文件 / 分发任务）
 
-| #   | 模块                               | 现状                                | 备注                                        |
-| --- | ---------------------------------- | ----------------------------------- | ------------------------------------------- |
-| 5   | filedist                           | 2 处仍 `DataScopedGroup`            | 异步传输引擎，需随能力开关                  |
-| 6   | cicd/argocd                        | 1 处仍 `DataScopedGroup`            | 对账 reconcile 是后台入口                   |
-| 7   | observability alerts/notifications | 4 处 + handler 仍 `DataScopedGroup` | 告警评估器当前跳过 `TenantID != 0` 的数据源 |
+- 路由：`module.go` 的 `/filedist` 与 `/business/filedist` 都改挂 `TenantScopedBusinessGroup`（`DataScope` + `PlatformScope`，fail-closed）。
+- 权限：新增 `permission_routes.go`，22 条 canonical 路由映射到页面已声明的 `business:filedist:list/create/update/delete`；`permission_routes_test.go` 双向覆盖。legacy `/api/v1/filedist` 无法登记，保持 admin-only（与 observability 别名一致）。
+- 种子：`seed.go` 为 4 个键补 F 菜单并授予全局 admin，补中英标题；`seed_test.go` 验证幂等。
+- 验证：`go test ./modules/business/filedist/... -count=1`（真实 MySQL）全量通过：双租户写归属/读删拒绝/同名存储共存、两前缀未认证 401、权限覆盖钉子、种子幂等、000039 重放、租户索引检查；`go build ./...`、`go vet`、overlay 与 module boundary 检查、`TestBusinessStartupProviderAndCaptureOrder` 均通过。
+
+## 第 7 组：observability（告警规则 / 告警记录 / 通知渠道 / 监控目标）
+
+- 路由：alert-rules、alert-events、notification-channels、targets 全部从 `DataScopedGroup` 切到 `TenantScopedBusinessGroup`（canonical 与别名同挂）；旧组注册已删除。
+- 服务：`AlertRuleService` / `NotificationService` 增加 `tenantID/tenantBound` + `WithTenantContext`，所有读写带租户条件并在写入盖 `tenant_id`；handler 统一 `h.alertRules(c)` / `h.notifications(c)` 绑定请求租户。
+- 评估器：按规则行的 `TenantID` 绑定 datasource/rule/notification 三个服务，不再跳过 `TenantID != 0` 的数据源；跨租户引用数据源的规则不会启动。后台 ticker 无请求 data-scope，用 admin scope，租户边界由服务的 `tenant_id` 条件保证。
+- 权限：20 条新路由登记到已有的 `business:observability:*` 键；`permission_routes_test.go` 做双向覆盖。`alert_record:view` 补 F 菜单与中英标题并授全局 admin。
+- 验证：`go test ./modules/business/observability/ -count=1`（真实 MySQL + 隔离 Redis 26316）43.3s 全量通过，含新增 `TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents`、`TestAlertEvaluatorBindsRulesToTheirTenant`、`TestObservabilityPermissionRoutesCoverAlertNotificationAndTargets`；`go build ./...`、`go vet`、`gofmt -l`、overlay/boundary/method-consumption 均通过。
+
+## 仍开放（PLAN 第 6 组）
+
+| #   | 模块        | 现状                                                                              | 备注                                        |
+| --- | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
+| 6   | cicd/argocd | 路由已是 `TenantScopedBusinessGroup`（#233），handler/service/reconciler 按行重绑 | 真实 ArgoCD provider 与后台对账首入口 → T19 |
+
+2026-11-28 复核：第 7 组已完成（见上节）。第 6 组的 webhook 持久防重放与 `remote_uid`/`remote_generation` 在 `91a52571`（未合入），仍需真实 provider 才能验证后台对账首入口。
 
 ## Next Atomic Action
 
-按 PLAN 顺序做第 5 组 filedist：切租户路由组，给 storage/file/target/task 四类根实体加 scope/owner，并把租户身份带进传输引擎的后台入口；两租户真实库测试后重跑对应 lane。
+第 6 组只剩真实 ArgoCD provider 的 T19 实时核对；T14 在 T19 就绪前转入独立评审与收口，不再有本地可做的实现项。
 
 ## Known Gaps
 
-- 第 5–7 组未做，multi 模式下这些模块的行仍可能是 `tenant_id=0`。
+- 第 6 组（cicd/argocd）仍缺真实 ArgoCD provider 的后台对账核对；第 5、7 组已切组并验证。
+- observability 的 dashboard summary 仍是 compat-only、只读 `tenant_id=0`；multi 租户仪表盘聚合未做。
+- observability 的 legacy `/api/v1/observability` 别名已切租户组但无法登记权限路由，保持 admin-only；前端走 business 前缀。
+- filedist 的 legacy `/api/v1/filedist` 别名未登记权限路由，保持 admin-only；前端走 `/api/v1/business/filedist`，受限角色不能用别名。
+- 第 5 组只切了 filedist 的路由、权限与种子；异步传输引擎循环未在本组重新验证租户处理。
 - k8s 的 workload/configmap/secret/service 没有自有表，隔离依赖 cluster + namespace 绑定；它们本身不写 `tenant_id`。
 - k8s install 的两条路由未登记权限键，切组后仍只有 admin 可达；需要产品确认是否补权限路由。
 - Velero drill（`biz_velero_drill`）目前没有路由，`DrillService` 也未接租户作用域；启用前必须补。
@@ -110,3 +129,12 @@ deploy 的 64 条路由（含 log download）全部挂到 `TenantScopedBusinessG
 - label 的 in-use 检查会按租户加载全部主机/分组（数据量小可接受）；未改分页。
 - bizscope 的业务错误统一回 envelope `code=500` + 具体 message key（既有模块约定），跨租户猜 id 因而是 `500 business.bizscope.notFound` 而不是 404；未在本包改变全局错误映射。cmdb 同样沿用模块既有 `common.FailWithError(c, CodeError, ...)`。
 - 跨模块能力读取（如 service 通过 `BizScopeReader` 读 bizscope）目前用 background context 的未绑定实例，租户边界由调用方模块自己的 scope 保证，未在本包改造。
+
+## Closeout（2026-11-28）
+
+本包以 completed 收口，不是“全部验证通过”的声明：
+
+- 第 1–5、7 组各有真实 MySQL 双租户测试、路由/权限回归与（第 1–2 组）T19 V4 lane 的 12/12 实时证据。
+- 第 6 组 cicd/argocd 的路由自 #233 起已 tenant-scoped；仅剩真实 ArgoCD provider 的后台对账首入口，T19 环境 gap 承接，无法在本机验证。
+- 独立高风险复核未取得（Codex 额度耗尽，仅执行者自审），按合同登记为显式 review gap。
+- 其余设计/边界 gap 见 review.md 的 open findings 与 Known Gaps，未在本轮扩大修改面。

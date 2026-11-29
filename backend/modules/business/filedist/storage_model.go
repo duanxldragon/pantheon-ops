@@ -13,8 +13,8 @@ const storageTypeLocal = "local"
 // FileStorage represents a file storage location.
 type FileStorage struct {
 	ID        uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID  uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_filedist_storage_name,priority:1" json:"-"`
-	Name      string         `gorm:"size:128;not null;index:uk_filedist_storage_name,unique,priority:2" json:"name"`
+	TenantID  uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_biz_filedist_storage_name,priority:1" json:"-"`
+	Name      string         `gorm:"size:128;not null;index:uk_biz_filedist_storage_name,unique,priority:2" json:"name"`
 	Type      string         `gorm:"size:32;not null" json:"type"` // local, s3, oss, minio
 	BasePath  string         `gorm:"size:512;not null" json:"basePath"`
 	Config    datatypes.JSON `json:"config"`                             // Storage-specific configuration
@@ -29,9 +29,9 @@ type FileStorage struct {
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the filedist_storage table name.
+// TableName returns the biz_filedist_storage table name.
 func (FileStorage) TableName() string {
-	return "filedist_storage"
+	return "biz_filedist_storage"
 }
 
 // FileRecord represents an uploaded file.
@@ -55,9 +55,9 @@ type FileRecord struct {
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the filedist_file table name.
+// TableName returns the biz_filedist_file table name.
 func (FileRecord) TableName() string {
-	return "filedist_file"
+	return "biz_filedist_file"
 }
 
 // StorageDTO for API requests

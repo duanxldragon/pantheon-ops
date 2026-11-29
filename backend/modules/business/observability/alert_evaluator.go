@@ -9,8 +9,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
+
 	"gorm.io/gorm"
 )
+
+// alertEvaluatorScope skips per-user data scope for background evaluation: the
+// rule and its datasource are already pinned to one tenant, and no request scope
+// exists on a ticker goroutine.
+var alertEvaluatorScope = &common.DataScopeReq{IsAdmin: true}
 
 // AlertEvaluator evaluates alert rules periodically.
 type AlertEvaluator struct {
@@ -26,6 +34,9 @@ type AlertEvaluator struct {
 
 type ruleEvaluator struct {
 	rule   *AlertRule
+	ds     *DatasourceService
+	rules  *AlertRuleService
+	notes  *NotificationService
 	ticker *time.Ticker
 	state  *alertState
 	stopCh chan struct{}
@@ -85,12 +96,29 @@ func (e *AlertEvaluator) Stop() {
 	})
 }
 
-// AddRule starts evaluating a new rule.
+// AddRule starts evaluating a new rule, bound to the tenant recorded on the row.
 func (e *AlertEvaluator) AddRule(rule *AlertRule) {
 	if rule == nil || !rule.Enabled || rule.Interval <= 0 {
 		return
 	}
-	if _, err := e.datasourceService.GetByID(rule.DatasourceID); err != nil {
+	tc := &tenant.Context{TenantID: rule.TenantID, Mode: tenant.ModeCompat, ResolvedBy: tenant.ResolvedByCompatFallback}
+	if rule.TenantID != tenant.PlatformGlobalTenantID {
+		tc.Mode = tenant.ModeMulti
+		tc.ResolvedBy = tenant.ResolvedBySubject
+	}
+	ds, err := e.datasourceService.WithTenantContext(tc)
+	if err != nil {
+		return
+	}
+	rules, err := e.alertRuleService.WithTenantContext(tc)
+	if err != nil {
+		return
+	}
+	notes, err := e.notificationService.WithTenantContext(tc)
+	if err != nil {
+		return
+	}
+	if _, err := ds.GetByID(rule.DatasourceID, alertEvaluatorScope); err != nil {
 		return
 	}
 
@@ -106,6 +134,9 @@ func (e *AlertEvaluator) AddRule(rule *AlertRule) {
 	// Create new evaluator
 	ev := &ruleEvaluator{
 		rule:   rule,
+		ds:     ds,
+		rules:  rules,
+		notes:  notes,
 		ticker: time.NewTicker(time.Duration(rule.Interval) * time.Second),
 		state:  &alertState{},
 		stopCh: make(chan struct{}),
@@ -145,14 +176,14 @@ func (e *AlertEvaluator) evaluateLoop(ev *ruleEvaluator) {
 func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 	rule := ev.rule
 
-	// Get datasource
-	ds, err := e.datasourceService.GetByID(rule.DatasourceID)
+	// Get datasource inside the rule's tenant
+	ds, err := ev.ds.GetByID(rule.DatasourceID, alertEvaluatorScope)
 	if err != nil {
 		return
 	}
 
 	// Execute query
-	value, err := e.executeQuery(ds, rule.Query, rule.ForDuration)
+	value, err := e.executeQuery(ev.ds, ds, rule.Query)
 	if err != nil {
 		// Update rule status to error
 		_ = e.db.Model(rule).Update("status", "error").Error
@@ -181,14 +212,14 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 		firingDuration := time.Since(ev.state.firingSince)
 		if firingDuration >= time.Duration(rule.ForDuration)*time.Second && !ev.state.notified {
 			ev.state.notified = true
-			_ = e.alertRuleService.RecordEvent(rule.ID, value, "firing")
-			e.sendNotifications(rule, value, "firing")
+			_ = ev.rules.RecordEvent(rule.ID, value, "firing")
+			e.sendNotifications(ev, value, "firing")
 		}
 	} else {
 		if ev.state.firing {
 			// Alert resolved
-			_ = e.alertRuleService.RecordEvent(rule.ID, 0, "resolved")
-			e.sendNotifications(rule, 0, "resolved")
+			_ = ev.rules.RecordEvent(rule.ID, 0, "resolved")
+			e.sendNotifications(ev, 0, "resolved")
 			ev.state.firing = false
 			ev.state.consecutiveOK = 0
 			ev.state.notified = false
@@ -200,11 +231,9 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 
 // sendNotifications delivers an alert event to every channel bound to the rule.
 // Delivery is best-effort: a failing channel must not break the evaluator loop.
-func (e *AlertEvaluator) sendNotifications(rule *AlertRule, value float64, status string) {
-	if e.notificationService == nil {
-		return
-	}
-	if _, err := e.datasourceService.GetByID(rule.DatasourceID); err != nil {
+func (e *AlertEvaluator) sendNotifications(ev *ruleEvaluator, value float64, status string) {
+	rule := ev.rule
+	if ev.notes == nil {
 		return
 	}
 	var channelIDs []uint64
@@ -217,18 +246,18 @@ func (e *AlertEvaluator) sendNotifications(rule *AlertRule, value float64, statu
 		"query":    rule.Query,
 	}
 	for _, channelID := range channelIDs {
-		if err := e.notificationService.SendNotification(channelID, 0, rule.ID, rule.Name, rule.Severity, message); err != nil {
+		if err := ev.notes.SendNotification(channelID, 0, rule.ID, rule.Name, rule.Severity, message); err != nil {
 			// Best-effort: record the failure without stopping the loop.
 			_ = e.db.Model(rule).Update("status", "error").Error
 		}
 	}
 }
 
-func (e *AlertEvaluator) executeQuery(ds *DatasourceResponse, query string, lookback int) (float64, error) {
-	if ds == nil || ds.TenantID != 0 {
+func (e *AlertEvaluator) executeQuery(svc *DatasourceService, ds *DatasourceResponse, query string) (float64, error) {
+	if ds == nil {
 		return 0, ErrWorkspaceDenied
 	}
-	result, err := e.datasourceService.Query(ds.ID, query)
+	result, err := svc.Query(ds.ID, query, alertEvaluatorScope)
 	if err != nil {
 		return 0, errors.New("observability.datasource_query_failed")
 	}

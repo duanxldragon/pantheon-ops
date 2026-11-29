@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/maintenance"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -143,10 +144,6 @@ func (m *ObservabilityModule) RegisterRoutes(r *gin.RouterGroup) {
 	if err := RegisterQueryPolicies(); err != nil {
 		panic(err)
 	}
-	canonical := contracts.DataScopedGroup(r, "/business/observability", m.db)
-	alias := contracts.DataScopedGroup(r, "/observability", m.db)
-	m.handler.RegisterLegacyRoutes(canonical)
-	m.handler.RegisterLegacyRoutes(alias)
 	tenantCanonical, err := contracts.TenantScopedBusinessGroup(r, "/business/observability", contracts.BusinessTenantGroupOptions{DB: m.db, RDB: database.RDB, DataScope: true, PlatformScope: true})
 	if err != nil {
 		panic(err)
@@ -155,14 +152,31 @@ func (m *ObservabilityModule) RegisterRoutes(r *gin.RouterGroup) {
 	if err != nil {
 		panic(err)
 	}
+	m.handler.RegisterLegacyRoutes(tenantCanonical)
+	m.handler.RegisterLegacyRoutes(tenantAlias)
 	m.handler.RegisterDatasourceRoutes(tenantCanonical)
 	m.handler.RegisterDatasourceRoutes(tenantAlias)
 	m.handler.RegisterWorkspaceRoutes(tenantCanonical)
-	group := contracts.DataScopedGroup(r, "/business/observability", m.db)
-	group.GET("/targets", m.ListTargets)
-	group.POST("/targets", m.CreateTarget)
-	group.DELETE("/targets/:id", m.DeleteTarget)
+	m.registerTargetRoutes(tenantCanonical)
+	m.registerTargetRoutes(tenantAlias)
 	m.alertEvaluator.Start(context.Background())
+}
+
+// registerTargetRoutes wires the monitoring target endpoints onto obs.
+func (m *ObservabilityModule) registerTargetRoutes(obs gin.IRoutes) {
+	obs.GET("/targets", m.ListTargets)
+	obs.POST("/targets", m.CreateTarget)
+	obs.DELETE("/targets/:id", m.DeleteTarget)
+}
+
+// tenantTargetDB pins target rows to the request tenant; a request without a
+// resolved tenant fails closed.
+func (m *ObservabilityModule) tenantTargetDB(c *gin.Context) (*gorm.DB, uint64, error) {
+	tc := tenant.FromGin(c)
+	if tc == nil || (tc.Mode != tenant.ModeCompat && tc.Mode != tenant.ModeMulti) || (tc.Mode == tenant.ModeCompat && tc.TenantID != 0) {
+		return nil, 0, ErrWorkspaceDenied
+	}
+	return m.db.Where("tenant_id = ?", tc.TenantID), tc.TenantID, nil
 }
 
 // ListTargets returns monitoring targets visible in the caller's data scope.
@@ -183,7 +197,12 @@ func (m *ObservabilityModule) ListTargets(c *gin.Context) {
 	if pageSize > 100 {
 		pageSize = 100
 	}
-	db := m.db.Model(&MonitoringTarget{}).Scopes(database.WithDataScope(common.GetDataScope(c)))
+	base, _, bindErr := m.tenantTargetDB(c)
+	if bindErr != nil {
+		queryFailure(c, bindErr)
+		return
+	}
+	db := base.Model(&MonitoringTarget{}).Scopes(database.WithDataScope(common.GetDataScope(c)))
 	if query.BusinessScopeID > 0 {
 		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
 	}
@@ -219,9 +238,14 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	if req.MetricsPath == "" {
 		req.MetricsPath = "/metrics"
 	}
+	base, tenantID, bindErr := m.tenantTargetDB(c)
+	if bindErr != nil {
+		queryFailure(c, bindErr)
+		return
+	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	var businessScope bizscope.BizScope
-	if err := m.db.Model(&bizscope.BizScope{}).
+	if err := base.Model(&bizscope.BizScope{}).
 		Scopes(database.WithDataScope(common.GetDataScope(c))).
 		Where("id = ? AND status = ?", req.BusinessScopeID, "active").
 		First(&businessScope).Error; err != nil {
@@ -229,6 +253,7 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 		return
 	}
 	target := MonitoringTarget{
+		TenantID:        tenantID,
 		BusinessScopeID: req.BusinessScopeID,
 		DeptID:          businessScope.DeptID,
 		TargetType:      req.TargetType,
@@ -255,7 +280,12 @@ func (m *ObservabilityModule) DeleteTarget(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	result := m.db.Scopes(database.WithDataScope(common.GetDataScope(c))).Where(idWhereClause, id).Delete(&MonitoringTarget{})
+	base, _, bindErr := m.tenantTargetDB(c)
+	if bindErr != nil {
+		queryFailure(c, bindErr)
+		return
+	}
+	result := base.Scopes(database.WithDataScope(common.GetDataScope(c))).Where(idWhereClause, id).Delete(&MonitoringTarget{})
 	if result.Error != nil {
 		common.FailWithError(c, common.CodeError, result.Error, "observability.delete_failed")
 		return

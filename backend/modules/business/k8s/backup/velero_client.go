@@ -224,6 +224,31 @@ func (c *VeleroClient) GetSchedule(ctx context.Context, name string) (*unstructu
 	return c.dynamicClient.Resource(scheduleGVR).Namespace(veleroNamespace).Get(ctx, name, metav1.GetOptions{})
 }
 
+// SetScheduleSuspend updates the Velero Schedule CRD suspend flag.
+func (c *VeleroClient) SetScheduleSuspend(ctx context.Context, name string, suspend bool) error {
+	if c.dynamicClient == nil {
+		return fmt.Errorf("dynamic client is nil")
+	}
+	resource := c.dynamicClient.Resource(scheduleGVR).Namespace(veleroNamespace)
+	schedule, err := resource.Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	spec, found, err := unstructured.NestedMap(schedule.Object, "spec")
+	if err != nil {
+		return err
+	}
+	if !found {
+		spec = map[string]interface{}{}
+	}
+	spec["suspend"] = suspend
+	if err := unstructured.SetNestedMap(schedule.Object, spec, "spec"); err != nil {
+		return err
+	}
+	_, err = resource.Update(ctx, schedule, metav1.UpdateOptions{})
+	return err
+}
+
 // DeleteSchedule deletes a Velero Schedule CRD.
 func (c *VeleroClient) DeleteSchedule(ctx context.Context, name string) error {
 	if c.dynamicClient == nil {

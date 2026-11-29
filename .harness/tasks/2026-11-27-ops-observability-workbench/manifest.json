@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "primaryLayer": "business/*",
+  "deliveryTier": "L2",
+  "status": "completed",
+  "priority": "P1",
+  "parentTask": "2026-11-27-ops-business-audit-replan",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-27-ops-business-audit-replan.task.md",
+  "baseline": {
+    "mainCommit": "ebeeaeb93cac151865ffbea9a199ac2a98ef2efc",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "taskId": "2026-11-27-ops-observability-workbench",
+  "title": "可观测与告警工作台",
+  "goal": "核实告警名单与实际入口，打通数据源、规则、事件、通知的核心链路。",
+  "dependencies": [
+    "2026-11-25-ops-tenant-runtime-enforcement"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+  ],
+  "scope": {
+    "in": [
+      "核实告警规则名单与真实入口是否一一对应。",
+      "打通数据源 → 规则 → 事件 → 通知的核心链路，缺口以真实 provider 验收。"
+    ],
+    "out": [
+      "新增 alerting provider 类型。",
+      "把查询工作台的 obs_* 表改名（见 table-prefix 包）。"
+    ]
+  },
+  "acceptanceCriteria": [
+    "告警规则、事件、通知三张表在真实 MySQL 上有可复现的写入与读取证据。",
+    "租户隔离成立：多租户主体的告警评估不被 compat 数据污染。",
+    "未验证的 provider 单独记录，不并入通过项。"
+  ],
+  "statusDoc": ".harness/tasks/2026-11-27-ops-observability-workbench/STATUS.md",
+  "verificationPlan": {
+    "checks": [
+      "告警规则、事件、通知三张表在真实 MySQL 上有可复现的写入与读取证据。",
+      "租户隔离成立：多租户主体的告警评估不被 compat 数据污染。",
+      "未验证的 provider 单独记录，不并入通过项。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-observability-workbench/",
+    "reviewPath": ".harness/evidence/2026-11-27-ops-observability-workbench/review.md"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-observability-workbench/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-observability-workbench/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-observability-workbench/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-observability-workbench/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

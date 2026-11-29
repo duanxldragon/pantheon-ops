@@ -422,6 +422,9 @@ test.describe('Service business module smoke', () => {
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
     const login = await loginByApi(request, adminCredentials);
+    // Login rotates the single active session, so the page must receive the
+    // session just created or it keeps the revoked cookie from beforeEach.
+    await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
     const token = `service-smoke-${Date.now()}`;
     let scopeId = 0;

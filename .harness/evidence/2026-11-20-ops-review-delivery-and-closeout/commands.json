@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-20-ops-review-delivery-and-closeout",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "windows"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-review-delivery-and-closeout/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-review-delivery-and-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
+    ]
+  },
+  "knownGaps": [
+    "F1: the packaged server does not serve the bundled frontend dist (/ , /index.html, /assets/* are 404); a production install needs an external static host for dist. Base-owned fix or maintainer-approved alternative.",
+    "F2: Dockerfile version ldflags use the wrong module path so images built from the Dockerfile report dev; this package was built with the correct path. Base-owned fix.",
+    "F3: deploy reconciler can log biz_deploy_task_attempt missing before bootstrap creates it; non-fatal startup noise.",
+    "Pinned images mysql:8.0 / redis:7-alpine and the Docker base images were not pulled (registry unreachable offline); drills used local mysql 8.4.11 / redis 8.10.1.",
+    "Production image build, pinned-tag pull, production release and migration window not executed.",
+    "Maintainer functional/visual acceptance not obtained; no independent reviewer (L2 self-review gap)."
+  ],
+  "candidate": {
+    "head": "855969f3",
+    "workingTreeDirty": true,
+    "dirtyFileCount": 113,
+    "foundation": "pantheon-base-v0.19.1"
+  },
+  "baseline": {
+    "head": "875331ba",
+    "worktree": ".local/delivery-baseline-875331ba",
+    "clean": true
+  },
+  "artifact": {
+    "packageDir": ".tmp/delivery-20261128/candidate",
+    "tarball": ".tmp/delivery-20261128/pantheon-ops-0.19.1-855969f3-dirty-linux-amd64.tar.gz",
+    "tarballSha256": "96e2e16398518a07fd0a4754e969c8100fef70fba8fe703d00622e5a7eb56d85",
+    "serverSha256": "4d53313ce5f4ae5d862312248cda4ea63d072c09e42fb4596abab2bae5a2c008",
+    "distIndexSha256": "86bf4599524952b9f9ed618165f479b2cb6591bfc2540d8f71cb48909c630423",
+    "sha256SumsEntries": 169
+  },
+  "commands": [
+    {
+      "command": "git worktree add --detach .local/delivery-baseline-875331ba 875331ba",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Clean baseline worktree at origin/main for the upgrade drill."
+    },
+    {
+      "command": "cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags=\"-w -s -X github.com/duanxldragon/pantheon-base/backend/pkg/version.Version=0.19.1-855969f3-dirty\" -o ../.tmp/delivery-20261128/candidate/server ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Candidate server; runtime log confirmed version 0.19.1-855969f3-dirty. Same command in baseline worktree produced 0.19.1-875331ba."
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "cwd": "frontend (candidate and baseline worktree)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Candidate dist 158 assets; baseline dist 157 assets. Baseline reused the candidate node_modules via a directory junction (offline)."
+    },
+    {
+      "command": "sha256sum over candidate package files > SHA256SUMS && sha256sum -c SHA256SUMS --quiet",
+      "cwd": ".tmp/delivery-20261128/candidate",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "169 entries verified; PACKAGE.json records source identity, build commands and artifact hashes."
+    },
+    {
+      "command": "docker compose -f docker-compose.yml config --quiet (dummy passwords)",
+      "cwd": ". (repo root)",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Shipped compose is syntactically valid. Pinned images mysql:8.0 / redis:7-alpine are not pullable on this offline host."
+    },
+    {
+      "command": "docker pull mysql:8.0 && docker pull redis:7-alpine && docker pull alpine:3.19",
+      "cwd": ". (repo root)",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "registry-1.docker.io unreachable from Docker Desktop (no HTTPS proxy). Drill used local mysql:8.4.11 and redis:8.10.1 (alpine3.23), both above the documented floors."
+    },
+    {
+      "command": "docker compose -p opsdeliv-fresh --env-file env.fresh up -d (mysql 33307 / redis 36381 / app 18080)",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Isolated fresh install with production mode and versioned migrations. App container runs the package server from a read-only /pkg mount."
+    },
+    {
+      "command": "curl /api/v1/health; node api-check.mjs create",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Health 200 with database/migrations/redis ok. Login admin ok; 15 menu roots; 258 system_menu rows; 5 casbin rules; 1 user. CMDB host deliv-fresh-host id=1 created and read back."
+    },
+    {
+      "command": "mysql -N -e \"... information_schema / schema_migrations / biz_cmdb_host ...\"",
+      "cwd": "opsdeliv-fresh-mysql-1",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "88 tables, 50 biz_* tables, schema_migrations version 45 dirty=0, host row present."
+    },
+    {
+      "command": "docker compose -p opsdeliv-upgrade ... up -d (baseline package; 33308/36382/18081)",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Baseline app log version 0.19.1-875331ba; health 200; 86 tables, 250 menus, 40 biz_* tables, schema_migrations 43; host deliv-upgrade-host id=1 created."
+    },
+    {
+      "command": "mysqldump --single-transaction --routines --events <db> | gzip > backup-pre-upgrade.sql.gz",
+      "cwd": "opsdeliv-upgrade-mysql-1",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Pre-upgrade backup 72,224 bytes used by the rollback drill."
+    },
+    {
+      "command": "swap to candidate package, docker compose up -d app; health + api-check verify",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Version 0.19.1-855969f3-dirty; health 200; schema 43->45 dirty=0; tables 86->88; menus 250->258; biz_* 40->50; deliv-upgrade-host preserved; post-upgrade host id=2 created."
+    },
+    {
+      "command": "stop app, stop mysql, docker start app (candidate/baseline)",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 1,
+      "notes": "Expected startup failure: app exits 1 with failed to connect database (lookup mysql: no such host); health HTTP 000. Log saved to .tmp/delivery-20261128/logs/failure-db-down.log."
+    },
+    {
+      "command": "start mysql (healthy), docker start app; curl health + api-check verify",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Recovered without manual repair: health 200, login/list ok, host row intact."
+    },
+    {
+      "command": "start candidate to migrate schema to 45, stop, start baseline package",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 1,
+      "notes": "Binary-only rollback rejected: exit 1, 'migration failed: no migration found for version 45: read down for version 45 migrations: file does not exist'. Log saved to .tmp/delivery-20261128/logs/rollback-old-binary.log."
+    },
+    {
+      "command": "drop/recreate db, gunzip backup | mysql, start baseline package; health + api-check verify",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Restore succeeded; health 200; schema_migrations back to 43; deliv-upgrade-host present; post-upgrade host absent as expected. Log: .tmp/delivery-20261128/logs/rollback-restored.log."
+    },
+    {
+      "command": "curl /, /index.html, /assets/<built-asset>",
+      "cwd": ".tmp/delivery-20261128/drill",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All 404. Confirms F1: the server does not serve the bundled dist; UI needs an external static host."
+    },
+    {
+      "command": "build with -X pantheon-base/pkg/version.Version=TESTBAD and -X github.com/duanxldragon/pantheon-base/backend/pkg/version.Version=TESTGOOD; strings",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "TESTBAD absent from its binary; TESTGOOD present in its binary. Confirms F2: Dockerfile ldflags path is wrong."
+    },
+    {
+      "command": "docker logs app | grep biz_deploy_task_attempt",
+      "cwd": "opsdeliv-fresh-app-1",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Two startup-time missing-table errors before bootstrap, but the table exists afterwards and health/business are unaffected (F3)."
+    }
+  ]
+}

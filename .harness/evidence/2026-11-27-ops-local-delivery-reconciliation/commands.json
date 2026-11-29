@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-local-delivery-reconciliation",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "windows-cli"
+  },
+  "candidate": {
+    "head": "855969f3",
+    "originMain": "875331ba",
+    "foundation": "pantheon-base-v0.19.1",
+    "note": "本地分支 feature/ops-t20-service-instance-deploy-entry 领先 origin/main 24 个提交，远端无同名分支。"
+  },
+  "commands": [
+    {
+      "command": "git rev-parse --short origin/main HEAD",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "origin/main=875331ba，HEAD=855969f3。"
+    },
+    {
+      "command": "git log --oneline origin/main..HEAD",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "24 个本地提交；origin/main 是 HEAD 的祖先，无落后提交。"
+    },
+    {
+      "command": "gh pr list --state merged --limit 25 --json number,title,mergedAt,mergeCommit",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "#231 02088145、#232 960f83c4、#233 875331ba 等合入记录；#225 81b8089e 为 T14 phase 1。"
+    },
+    {
+      "command": "gh pr list --state open --head <branch> --json number,state",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "本地分支无 PR；开放 PR 为 #234（f2afa74c）与 #235（a0361334），各基于 875331ba 1 个提交。"
+    },
+    {
+      "command": "git diff --stat origin/main HEAD -- <package dirs>",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "argocd 本地增量 1007 行（webhook 收敛/回执）；filedist 428 行；T13 模板列表 40 行；deploy_credential.go 6 行。"
+    },
+    {
+      "command": "python patch-id comparison over origin/main..HEAD and the two open PR branches",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "本地 24 个提交与 origin/main 重复 patch=0；与 #234/#235 重复 patch=0。"
+    }
+  ],
+  "knownGaps": [
+    "T20/T21/T22 存在本地与 Codex PR 两条平行实现，交付线未定；本轮不推送、不合并。",
+    "T12 webhook 收敛（91a52571）、T13 两项（5b41af30/820f01b1）、T14 第 1–4 组均未提交 PR。",
+    "T14 第 5–7 组（filedist/cicd/observability）未实现。",
+    "未访问生产环境，未复核 Codex PR #234/#235 的代码质量。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-local-delivery-reconciliation/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-local-delivery-reconciliation/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

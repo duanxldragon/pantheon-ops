@@ -2,20 +2,20 @@
   "schemaVersion": 1,
   "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
   "repo": "pantheon-ops",
-  "recordedAt": "2026-11-28T14:35:00+08:00",
+  "recordedAt": "2026-11-28T20:05:00+08:00",
   "status": "in-progress",
   "agent": {
-    "tool": "other",
-    "implementer": "primary agent (business/* tenant runtime enforcement, PLAN groups 1-4: bizscope + cmdb + deploy + k8s)",
+    "tool": "claude-code",
+    "implementer": "primary agent (business/* tenant runtime enforcement; PLAN groups 1-5 and 7: bizscope + cmdb + deploy + k8s + filedist + observability alerts/notifications)",
     "reviewer": "pending independent review; this file records implementer execution only"
   },
   "candidate": {
     "head": "bcc242dd",
-    "worktree": "groups 1-4 are committed at bcc242dd; the commands below were recorded from that worktree before it was committed, so rerun them against the committed candidate if a release gate needs post-commit proof; acceptance harness lives in git-ignored .local/"
+    "worktree": "groups 1-4 are committed at bcc242dd; groups 5 (filedist) and 7 (observability alerts/notifications/targets) plus the biz_ index-name test fixes are uncommitted in the worktree, so rerun these commands against the committed candidate if a release gate needs post-commit proof"
   },
   "runtime": {
-    "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops); live lane uses ops_t19_v4_20261128",
-    "redisPort": 26321,
+    "database": "disposable per-test schema from pkg/testmysql (local 127.0.0.1:3306, base name pantheon_ops)",
+    "redisPort": "26316 for the observability package tests (isolated test Redis); the T19 live lane keeps its own port. No T19 resource is used by these runs.",
     "provider": "none; this pack is a data-layer change"
   },
   "commands": [
@@ -137,6 +137,76 @@
       "exitCode": 0,
       "status": "passed",
       "note": "business module boundary check still passes with k8s switched"
+    },
+    {
+      "command": "gofmt -l modules/business/filedist && go vet ./modules/business/filedist/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no formatting drift; vet clean for the switched module"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<real MySQL> PANTHEON_TEST_DSN_REQUIRED=1 go test ./modules/business/filedist/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full package 11.0s: dual-tenant isolation, route auth (both prefixes 401 without token), permission-route coverage ratchet, seed idempotency (4 F menus + admin grants), legacy ownership migration replay, tenant schema index check"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<real MySQL> PANTHEON_TEST_DSN_REQUIRED=1 go test ./cmd/server -run TestBusinessStartupProviderAndCaptureOrder -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "module startup order still passes with the filedist tenant groups"
+    },
+    {
+      "command": "go test ./modules/business/observability/... -count=1 (isolated Redis 127.0.0.1:26316 started for the run)",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "observability suite green after updating tenant_schema_test.go to the renamed uk_biz_observability_* keys; requires the test Redis, which the suite dials at 26316"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs && node scripts/check-business-module-boundaries.mjs",
+      "cwd": ". (pantheon-ops)",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "overlay contract and business module boundary checks pass with the filedist changes"
+    },
+    {
+      "command": "gofmt -l modules/business/observability && go build ./... && go vet ./modules/business/observability/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no formatting drift; whole tree compiles and the observability package vets clean after the alert/notification/target tenant switch"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<real MySQL> PANTHEON_TEST_REDIS_ADDR=127.0.0.1:26316 go test ./modules/business/observability/ -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full package 43.3s; includes the new TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents, TestAlertEvaluatorBindsRulesToTheirTenant, TestObservabilityPermissionRoutesCoverAlertNotificationAndTargets and the updated seed idempotency counts"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<real MySQL> PANTHEON_TEST_REDIS_ADDR=127.0.0.1:26316 go test ./cmd/server -run TestBusinessStartupProviderAndCaptureOrder -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "startup provider order unchanged by the observability route-group switch"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs && node scripts/check-business-module-boundaries.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "53 declared overlay paths rebuild; module boundaries pass"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "method consumption 1.5.0, 7 policies"
     }
   ],
   "results": {
@@ -156,10 +226,28 @@
       "writeOwner": "package/template/credential/task rows are stamped with the TenantOwnerID of the creating context (unit test)",
       "readScope": "tenant B lists/details exclude tenant A rows; guessed-id read/update/delete are refused and tenant A rows are unchanged",
       "compat": "a compat context sees only tenant_id=0 packages and never multi-tenant rows"
+    },
+    "filedist": {
+      "writeOwner": "storage/file/task/target rows are stamped with the creating tenant (tenant_isolation_test.go, real MySQL); async task rows keep tenant_id for the worker",
+      "readScope": "tenant B cannot list/read/delete tenant A storage, file, task or task progress; the same storage name is creatable once per tenant",
+      "permissions": "all 22 canonical /api/v1/business/filedist routes are bound to business:filedist:list/create/update/delete; a ratchet test fails on an unbound mounted route or a stale binding",
+      "seeds": "four F menus for the four keys are seeded under the page menu and granted to the global admin, idempotently, with zh-CN/en-US titles"
+    },
+    "observability": {
+      "testsAdded": [
+        "TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents",
+        "TestAlertEvaluatorBindsRulesToTheirTenant",
+        "TestObservabilityPermissionRoutesCoverAlertNotificationAndTargets"
+      ],
+      "testsUpdated": [
+        "TestSeedMenusAndI18nIsIdempotent"
+      ],
+      "routesTenantScoped": 20,
+      "notes": "alert-rules/alert-events/notification-channels/targets moved off DataScopedGroup; services stamp and filter tenant_id; evaluator binds per rule tenant"
     }
   },
   "knownGaps": [
-    "PLAN groups 5-7 (filedist, cicd/argocd, observability) still mount DataScopedGroup",
+    "PLAN group 6 (cicd/argocd) routes are tenant-scoped since #233, but the background reconciliation entry point still needs a real ArgoCD provider (T19 lane); groups 1-5 and 7 are switched and verified",
     "k8s workload/configmap/secret/service are live API proxies without their own tenant tables; they inherit isolation from the rebound cluster and namespace services and write no tenant_id",
     "the k8s install routes stay unregistered in the permission route registry, so they remain admin-only after the tenant group switch",
     "biz_velero_drill and DrillService are not routed and not tenant-bound; they must be finished before the drill feature is exposed",
@@ -167,8 +255,11 @@
     "deploy queue recovery reads the task row without a tenant scope and replays credential/package definitions from that row (T04 contract); it does not re-check credential ownership per tenant at the worker",
     "cmdb still resolves business scopes through an unbound BizScopeReader capability instance; the row itself is tenant-scoped, but a cross-tenant scope reference is not re-checked by the capability",
     "bizscope and cmdb business failures stay envelope code 500 with a message key (module convention); a cross-tenant guessed id answers 500 with a notFound message key, not 404",
-    "background entry points outside deploy/k8s (filedist engine, argocd reconciler, alert evaluator) are not touched by groups 1-4",
-    "the live lane binary is rebuilt from an uncommitted worktree; rerun it against the committed candidate before release"
+    "the live lane binary is rebuilt from an uncommitted worktree; rerun it against the committed candidate before release",
+    "the legacy /api/v1/filedist alias cannot be registered (permissionroutes only accepts /api/v1/business/<domain>) and stays admin-only; scoped roles must use the business prefix, matching the observability alias",
+    "group 5 changed filedist routes, permission bindings and seeds only; its async transfer engine loop, the argocd reconciler and the alert evaluator remain background entry points whose tenant handling is not re-verified here",
+    "observability dashboard summary endpoints remain compat-only and read tenant_id=0 rows; multi-tenant dashboard aggregation was out of scope for group 7",
+    "the legacy /api/v1/observability alias is tenant-scoped but stays admin-only because permissionroutes only accepts /api/v1/business/<domain> prefixes"
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/manifest.json",

@@ -664,7 +664,14 @@ func deployTaskConflictError(err error) bool {
 }
 
 func deployTaskValidationError(err error) bool {
-	switch strings.TrimSpace(errorText(err)) {
+	text := strings.TrimSpace(errorText(err))
+	// Template contract failures append the offending step/field after the code
+	// (e.g. "…templateInvalid: step prepare: cycle detected …"), so the code
+	// prefix still decides the HTTP status.
+	if strings.HasPrefix(text, errDeployTaskTemplateInvalid+":") || strings.HasPrefix(text, errDeployTaskTemplateParamsInvalid+":") {
+		return true
+	}
+	switch text {
 	case ErrTaskCommandVersionRequired.Error(), ErrTaskPreviewRequired.Error(), cmdb.ErrTargetSelectionInvalid.Error(),
 		errDeployServiceLinkInvalid,
 		"business.deploy.task.nameRequired",

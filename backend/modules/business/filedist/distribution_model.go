@@ -46,9 +46,9 @@ type DistributionTask struct {
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the filedist_task table name.
+// TableName returns the biz_filedist_task table name.
 func (DistributionTask) TableName() string {
-	return "filedist_task"
+	return "biz_filedist_task"
 }
 
 // DistributionTarget represents a single target server.
@@ -76,9 +76,9 @@ type DistributionTarget struct {
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the filedist_target table name.
+// TableName returns the biz_filedist_target table name.
 func (DistributionTarget) TableName() string {
-	return "filedist_target"
+	return "biz_filedist_target"
 }
 
 // DistributionTaskDTO for API requests

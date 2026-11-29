@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Card,
   Button,
@@ -277,12 +277,30 @@ export default function CmdbHostList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const navigate = useNavigate();
+  const location = useLocation();
   const governanceRail = useGovernanceRail();
 
   const [data, setData] = useState<HostRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState<HostListQuery>({ page: 1, pageSize: 10 });
+  const [query, setQuery] = useState<HostListQuery>(() => {
+    // Business-scope and label deep links land here with the filter already applied.
+    const params = new URLSearchParams(location.search);
+    const scopeId = Number(params.get('businessScopeId') || 0);
+    const labelKey = (params.get('labelKey') || '').trim();
+    const labelValue = (params.get('labelValue') || '').trim();
+    const next: HostListQuery = { page: 1, pageSize: 10 };
+    if (Number.isSafeInteger(scopeId) && scopeId > 0) {
+      next.businessScopeId = scopeId;
+    }
+    if (labelKey) {
+      next.labelKey = labelKey;
+      if (labelValue) {
+        next.labelValue = labelValue;
+      }
+    }
+    return next;
+  });
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<HostRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -570,6 +588,8 @@ export default function CmdbHostList() {
             <Select
               value={query.businessScopeId}
               onChange={(value) => {
+                setData([]);
+                setTotal(0);
                 updateQuery({ businessScopeId: value || undefined });
               }}
               placeholder={t('business.cmdb.host.businessScope')}
@@ -579,9 +599,19 @@ export default function CmdbHostList() {
             </Select>
           }
           advancedActiveCount={Number(query.businessScopeId !== undefined)}
-          hasActiveFilters={Boolean(query.keyword || query.status || query.os || query.businessScopeId)}
+          hasActiveFilters={Boolean(query.keyword || query.status || query.os || query.businessScopeId || query.labelKey)}
           onClearAll={handleReset}
         />
+        {query.labelKey ? (
+          <Tag
+            closable
+            onClose={() => updateQuery({ labelKey: undefined, labelValue: undefined })}
+          >
+            {t('business.cmdb.host.labelFilter', {
+              label: query.labelValue ? `${query.labelKey}=${query.labelValue}` : query.labelKey,
+            })}
+          </Tag>
+        ) : null}
         <TableBatchActionBar
           selectedCount={selectedRowKeys.length}
           selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}

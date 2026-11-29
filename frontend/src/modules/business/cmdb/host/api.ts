@@ -57,6 +57,8 @@ export interface HostListQuery {
   status?: string;
   os?: string;
   businessScopeId?: number;
+  labelKey?: string;
+  labelValue?: string;
 }
 
 export interface HostListResp {

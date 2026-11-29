@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-27-ops-deploy-orchestration-contract",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-28T16:35:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (deploy orchestration contract hardening + tests)",
+    "reviewer": "implementer self-review; independent review not requested"
+  },
+  "candidate": {
+    "head": "855969f3d32a5c2e39b3d88343eb4caaa8ad1b5c",
+    "worktree": "dirty (uncommitted contract fix + tests + evidence)",
+    "sourceSha256": {
+      "backend/modules/business/deploy/deploy_service.go": "740a1850b8bbe838",
+      "backend/modules/business/deploy/deploy_template_service.go": "6537ab9da5e924dc",
+      "backend/modules/business/deploy/deploy_handler.go": "61e4f21f2af2e4e9",
+      "backend/modules/business/deploy/orchestrator/orchestrator.go": "d53435063b9ac3d3",
+      "backend/modules/business/deploy/orchestrator/orchestrator_test.go": "9ce440e07f0ed15f",
+      "backend/modules/business/deploy/deploy_orchestration_contract_test.go": "01a0ecaadde2305f"
+    }
+  },
+  "environment": {
+    "go": "go1.26.11 windows/amd64",
+    "database": "isolated per-test databases created by pkg/testmysql from MySQL 127.0.0.1:3306 (DSN database name only used as prefix; databases are created and dropped per test)",
+    "golangciLint": "v2.6.2, --new-from-rev=HEAD (same new-issue gate CI applies on pull requests)"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full module build after the orchestrator, snapshot and handler changes"
+    },
+    {
+      "command": "go vet ./modules/business/deploy/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no findings"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=HEAD ./modules/business/deploy/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 issues in the working-tree diff. A full-package run without --new-from-rev reports 76 pre-existing issues (revive/staticcheck/unused/gofmt in untouched files); CI treats full-repository lint as report-only and gates on new issues only."
+    },
+    {
+      "command": "go test ./modules/business/deploy/orchestrator/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "new orchestrator suite: DAG validation (valid/missing dependency/self dependency/duplicate key/empty key/cycle member), dependency-first ordering, condition semantics (always/on_success/on_failure/param_equals), fail-fast vs continue-on-host-failure."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root:***@tcp(127.0.0.1:3306)/pantheon_test?charset=utf8mb4&parseTime=True&loc=Local' go test ./modules/business/deploy/... -count=1",
+      "cwd": "backend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "Go's default 10m test timeout fired in TestServiceLinkAdmissionOwnerMismatchAtEveryMutation after 600s; the same test alone passed in 27s, so this is the slow local MySQL, not a product hang. Re-run with an explicit -timeout below."
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root:***@tcp(127.0.0.1:3306)/pantheon_test?charset=utf8mb4&parseTime=True&loc=Local' go test ./modules/business/deploy/... -count=1 -timeout 60m",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full deploy suite PASS (851.734s) plus orchestrator PASS (0.029s). Covers the existing preview redaction/budget, preview lifecycle, snapshot freeze, fixed-template safety, tenant-scope and worker suites that share these code paths."
+    },
+    {
+      "command": "go test ./modules/business/deploy/ -run 'TestResolveTemplateStepRejectsMalformedConfigWithStepCode|TestBuildExecutionSnapshot|TestValidateStepConfigTypes|TestDeployTaskValidationError' -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "new contract tests: save-path step-config rejection names the step; snapshot build rejects unknown dependency/cycle/duplicate key/unsupported condition/unsupported failure policy/wrong-typed dependencies; legacy template without steps falls back to one template_default step; two steps keep their own parameter defaults while a task override reaches both; detail-bearing template errors classify as HTTP 400."
+    }
+  ],
+  "acceptance": {
+    "missing-dependency-cycle-type-mismatch-rejected-before-execution": "ValidateDAG + validateDeploySnapshotDAG + validateStepConfigTypes, wired into both the template save path (resolveTemplateStep) and the frozen snapshot path (buildTemplateStepSnapshot); every error names the step and offending field, and never echoes values.",
+    "same-parameter-name-scoping": "mergeDeployTemplateParams per step; new test proves step A and step B keep their own defaults and both receive the task-level override.",
+    "sensitive-values": "unchanged preview redaction, re-verified by the existing TestPreviewPlanRedactionAndBudgets / TestPreviewSecretMaterialIsNeverReturned / TestPreviewUnreadableSecretHidesAllNewValues in the full run; new error messages contain only step keys and field names.",
+    "save-preview-snapshot-execution-order": "save path validates step config types; snapshot preserves declared order and frozen dependencies; preview reads the frozen snapshot; orchestrator topo order proves dependency-first execution, with declared order preserved otherwise."
+  },
+  "knownGaps": [
+    "The cycle error names one cycle member; which member depends on DFS start order (map iteration), so the reported key is not stable across runs.",
+    "validateStepConfigTypes guards only dependencies, condition and failurePolicy; other stepConfig keys pass through unchanged.",
+    "Detail-bearing error text (key + ': detail') is visible only in dev builds through the base-owned translateMessage; production shows the translated fallback. Frontend form controls cannot produce these shapes, so it affects API clients and legacy rows; left to T13B.",
+    "The full deploy suite needs an explicit -timeout on this machine (~14 minutes, over Go's 10m default); the default-timeout run is recorded as failed."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-deploy-orchestration-contract/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/review.md",
+    "summaryFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-contract/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md"
+    ]
+  }
+}

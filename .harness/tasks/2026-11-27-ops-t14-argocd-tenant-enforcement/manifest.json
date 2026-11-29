@@ -5,7 +5,7 @@
   "goal": "验证并交付既有 ArgoCD 子模块租户归属与后台执行隔离实现。",
   "primaryLayer": "business/*",
   "deliveryTier": "L2",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "parentTask": "2026-11-25-ops-tenant-runtime-enforcement",
   "parentTaskPacket": "docs/harness/tasks/2026-11-25-ops-tenant-runtime-enforcement.task.md",
@@ -47,6 +47,20 @@
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/PLAN.md"
+    ]
+  },
+  "closeout": {
+    "recordedAt": "2026-11-28",
+    "delivered": [
+      "PR #233 于 2026-11-27T15:07:20Z 合并，merge commit 875331ba；13 个变更文件局限于业务 ArgoCD、测试与业务租户身份辅助包。",
+      "租户内幂等写入、越租户资源遮蔽、权限路由、后台同步与回调均有回归；Windows 全量 go test -race 78 个测试包、15 个无测试包通过，golangci-lint 0 issues。",
+      "托管必过检查通过（Quality/Security/Backend Tests/Go Lint/CodeQL/SonarCloud 等）；Automate Solo PR 为已知非必需外部红。"
+    ],
+    "runtimeBasis": "合并到 main 的代码级验证；未访问生产 ArgoCD。",
+    "residuals": [
+      "独立高风险复核未在 PR 上留痕（merged with no recorded reviews）；作为显式 review gap 保留，替代为维护者最终验收。",
+      "真实 ArgoCD provider 同步/回调未验证，转 T19（2026-11-25-ops-residual-live-acceptance）环境 lane。",
+      "其他 T14 模块组仍由父任务 2026-11-25-ops-tenant-runtime-enforcement 承接。"
     ]
   }
 }

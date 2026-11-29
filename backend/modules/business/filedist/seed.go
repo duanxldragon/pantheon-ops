@@ -13,6 +13,14 @@ const (
 	fileDistRouteName      = "filedist-file-list"
 	fileDistComponentKey   = "business/filedist/FiledistList"
 	fileDistPagePermission = "business:filedist:list"
+
+	fileDistPermListKey   = "business.filedist.permission.list"
+	fileDistPermCreateKey = "business.filedist.permission.create"
+	fileDistPermUpdateKey = "business.filedist.permission.update"
+	fileDistPermDeleteKey = "business.filedist.permission.delete"
+	fileDistPermCreate    = "business:filedist:create"
+	fileDistPermUpdate    = "business:filedist:update"
+	fileDistPermDelete    = "business:filedist:delete"
 )
 
 type fileDistI18nSeed struct {
@@ -23,20 +31,28 @@ type fileDistI18nSeed struct {
 }
 
 type fileDistMenuSeed struct {
-	Key       string
-	TitleKey  string
-	Path      string
-	Component string
-	PagePerm  string
-	Type      string
-	Icon      string
-	RouteName string
-	Module    string
-	Sort      int
+	Key        string
+	TitleKey   string
+	Path       string
+	Component  string
+	PagePerm   string
+	Perms      string
+	ParentPath string
+	Type       string
+	Icon       string
+	RouteName  string
+	Module     string
+	Sort       int
 }
 
 var fileDistMenuSeeds = []fileDistMenuSeed{
 	{Key: "filedist-files", TitleKey: fileDistMenuTitleKey, Path: fileDistMenuPath, Component: fileDistComponentKey, PagePerm: fileDistPagePermission, Type: "C", Icon: "storage", RouteName: fileDistRouteName, Module: fileDistModuleKey, Sort: 5},
+	// Action permissions the page already declares; without them a non-admin
+	// role cannot be granted create/update/delete after the fail-closed switch.
+	{Key: "filedist-list", TitleKey: fileDistPermListKey, Perms: fileDistPagePermission, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 1},
+	{Key: "filedist-create", TitleKey: fileDistPermCreateKey, Perms: fileDistPermCreate, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 2},
+	{Key: "filedist-update", TitleKey: fileDistPermUpdateKey, Perms: fileDistPermUpdate, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 3},
+	{Key: "filedist-delete", TitleKey: fileDistPermDeleteKey, Perms: fileDistPermDelete, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 4},
 }
 
 var fileDistRuntimeI18nSeeds = []fileDistI18nSeed{
@@ -149,16 +165,26 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range fileDistMenuSeeds {
 			var menuID uint64
-			if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+			if seed.Path != "" {
+				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+					return err
+				}
+			} else if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
 				return err
 			}
+			var parentID uint64
+			if seed.ParentPath != "" {
+				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.ParentPath).Limit(1).Pluck("id", &parentID).Error; err != nil {
+					return err
+				}
+			}
 			payload := map[string]any{
-				"parent_id":  0,
+				"parent_id":  parentID,
 				"title_key":  seed.TitleKey,
 				"path":       seed.Path,
 				"component":  seed.Component,
 				"page_perm":  seed.PagePerm,
-				"perms":      "",
+				"perms":      seed.Perms,
 				"type":       seed.Type,
 				"icon":       seed.Icon,
 				"route_name": seed.RouteName,
@@ -173,13 +199,21 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 				if err := tx.Table("system_menu").Create(payload).Error; err != nil {
 					return err
 				}
-				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+				if seed.Path != "" {
+					if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+						return err
+					}
+				} else if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
 					return err
 				}
 			} else if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
 				return err
 			}
-			if err := ensureFileDistAdminBinding(tx, menuID, seed.PagePerm); err != nil {
+			permission := seed.PagePerm
+			if permission == "" {
+				permission = seed.Perms
+			}
+			if err := ensureFileDistAdminBinding(tx, menuID, permission); err != nil {
 				return err
 			}
 		}
@@ -194,6 +228,14 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 		for _, item := range append([]fileDistI18nSeed{
 			{Locale: "zh-CN", Group: "menu", Key: fileDistMenuTitleKey, Value: "文件分发"},
 			{Locale: "en-US", Group: "menu", Key: fileDistMenuTitleKey, Value: "File Distribution"},
+			{Locale: "zh-CN", Group: "permission", Key: fileDistPermListKey, Value: "查看文件分发"},
+			{Locale: "en-US", Group: "permission", Key: fileDistPermListKey, Value: "View file distribution"},
+			{Locale: "zh-CN", Group: "permission", Key: fileDistPermCreateKey, Value: "创建存储/上传/任务"},
+			{Locale: "en-US", Group: "permission", Key: fileDistPermCreateKey, Value: "Create storage, upload and tasks"},
+			{Locale: "zh-CN", Group: "permission", Key: fileDistPermUpdateKey, Value: "执行或取消任务"},
+			{Locale: "en-US", Group: "permission", Key: fileDistPermUpdateKey, Value: "Run or cancel tasks"},
+			{Locale: "zh-CN", Group: "permission", Key: fileDistPermDeleteKey, Value: "删除存储/文件/任务"},
+			{Locale: "en-US", Group: "permission", Key: fileDistPermDeleteKey, Value: "Delete storage, files and tasks"},
 		}, fileDistRuntimeI18nSeeds...) {
 			payload := map[string]any{
 				"module":           fileDistModuleKey,

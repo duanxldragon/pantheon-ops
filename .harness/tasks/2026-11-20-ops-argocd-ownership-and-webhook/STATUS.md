@@ -1,7 +1,7 @@
 # ArgoCD 归属、Webhook 与状态收敛
 
-- Status: in-progress
-- Updated: 2026-11-27
+- Status: completed（代码级；真实 provider/E02 按“未启用记录入口状态与原因”条款收口）
+- Updated: 2026-11-28
 - Owner: ArgoCD 集成负责人
 - Priority: P1
 - Activation: argocd-enabled

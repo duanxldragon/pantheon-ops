@@ -29,3 +29,9 @@
 - Windows MinGW CGO 在隔离 UTC MySQL 和两套独立 Redis 上完整通过 `go test -race ./...`。78 个测试包通过，15 个包无测试，耗时 809 秒。验证树 `21463d9fdf79107fb0d49751ce7fb5cb87a78d0d`，日志 SHA-256 `8f0cb409a234bbcddce7c0ac44f1704cdf0ac0fc9b808db6fed4917bcea7ae71`。
 - golangci-lint v2.6.2 报告 0 issues。GORM SQL 字面量检查与 13 项检查器测试、59 项 overlay 测试、Base v0.19.1 干净重建、共享漂移检查和暂存 Gitleaks 均通过。
 - 通用安全模式扫描在本候选和 `main` 的 `02088145` 都报告 28 项，输出逐行相同。ArgoCD 本次修订的托管质量门和两位非作者独立复核待完成。
+
+### 2026-11-28 合并收尾
+
+- PR #233 已 squash 合并为 `875331ba`（2026-11-27T15:07:20Z）。
+- 托管必过项：Quality/Security/Backend Tests/Go Lint/CodeQL/SonarCloud/Docs Governance 等均通过；`Automate Solo PR` 为已知非必需外部红。
+- 未留痕项：PR 上没有独立高风险 review（reviewDecision 为空）。作为显式 review gap 保留，替代为维护者最终验收；真实 ArgoCD provider 验收转 T19。

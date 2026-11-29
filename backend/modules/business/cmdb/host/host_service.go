@@ -115,6 +115,14 @@ func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) 
 	if query.DeptID > 0 {
 		db = db.Where("dept_id = ?", query.DeptID)
 	}
+	if query.LabelKey != "" {
+		candidate := map[string]string{"key": query.LabelKey}
+		if query.LabelValue != "" {
+			candidate["val"] = query.LabelValue
+		}
+		payload, _ := json.Marshal(candidate)
+		db = db.Where("JSON_CONTAINS(label_values, ?)", string(payload))
+	}
 
 	var total int64
 	if err := db.Count(&total).Error; err != nil {

@@ -10,9 +10,9 @@ import (
 // AlertRule represents an alert rule configuration.
 type AlertRule struct {
 	ID                   uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID             uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_obs_alert_rule_name,priority:1" json:"-"`
+	TenantID             uint64         `gorm:"column:tenant_id;not null;default:0;index:uk_biz_observability_alert_rule_name,priority:1" json:"-"`
 	DeptID               uint64         `gorm:"column:dept_id;index" json:"deptId"`
-	Name                 string         `gorm:"size:128;not null;index:uk_obs_alert_rule_name,unique,priority:2" json:"name"`
+	Name                 string         `gorm:"size:128;not null;index:uk_biz_observability_alert_rule_name,unique,priority:2" json:"name"`
 	DatasourceID         uint64         `gorm:"not null;index" json:"datasourceId"`
 	Enabled              bool           `gorm:"default:true" json:"enabled"`
 	Query                string         `gorm:"type:text;not null" json:"query"`         // PromQL query
@@ -32,9 +32,9 @@ type AlertRule struct {
 	DeletedAt            gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the obs_alert_rule table name.
+// TableName returns the biz_observability_alert_rule table name.
 func (AlertRule) TableName() string {
-	return "obs_alert_rule"
+	return "biz_observability_alert_rule"
 }
 
 // AlertRuleDTO for API requests
@@ -112,9 +112,9 @@ type AlertEvent struct {
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// TableName returns the obs_alert_event table name.
+// TableName returns the biz_observability_alert_event table name.
 func (AlertEvent) TableName() string {
-	return "obs_alert_event"
+	return "biz_observability_alert_event"
 }
 
 // AlertEventResponse is the fired-alert shape returned to clients.
