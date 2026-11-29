@@ -6,7 +6,15 @@ const webBaseUrl = process.env.PANTHEON_WEB_BASE_URL ?? 'http://127.0.0.1:5173';
 export default defineConfig({
   testDir: './tests',
   timeout: 30_000,
-  workers: process.env.CI ? 2 : 1,
+  // Smoke specs all sign in as the same platform administrator, and the
+  // platform keeps one active session per user by default
+  // (authsession.DefaultMaxActiveSessionsPerUser). Every login revokes that
+  // user's other sessions, so a second spec file running in parallel would
+  // silently kill the first one's session and every business route then
+  // answers 403 permission.denied. Cross-file parallelism is therefore not
+  // available to these suites; per-test isolation still comes from separate
+  // browser contexts.
+  workers: 1,
   expect: {
     timeout: 10_000,
   },
