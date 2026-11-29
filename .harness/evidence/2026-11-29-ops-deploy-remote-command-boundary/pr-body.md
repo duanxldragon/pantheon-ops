@@ -2,8 +2,10 @@
 
 - 改动层级：business/*
 - 改动模块：business/deploy（命令边界、对账、可见性、执行器）、business/{bizscope,cmdb,k8s,service,filedist,observability}（租户上下文）、前端 service/deploy 页面、overlay 与门禁脚本
-- 目标问题：关闭 T19 转出的 `T19-REMOTE-CHILD`——远端命令越过派发边界后，取消/超时/进程重启会让同一主机看起来"干净"，新任务可立即复用；并补齐 T20 交付的服务实例详情入口、受限角色主机级可见性、agent 执行器拒绝与能力边界租户上下文
+- 目标问题：本 PR 收完整条交付线——T20 服务实例部署入口、T21 CMDB 关联、T22 安装资产/固定模板/执行器一致性，以及 T19 转出的 `T19-REMOTE-CHILD`：远端命令越过派发边界后，取消/超时/进程重启会让同一主机看起来"干净"，新任务可立即复用。附带补齐受限角色主机级可见性、agent 执行器拒绝与能力边界租户上下文
 - 预期影响：远端未知态的主机在人工确认前拒绝新任务/删除；`mark-result` 增加 `remoteAttemptId` 绑定与确认审计；deploy 对账改 30s 周期；服务实例可深链查看详情与最近部署；接口新增可选字段（向后兼容），无权限键新增
+
+相关任务包：`2026-11-25-ops-service-instance-deploy-entry`（T20）、`2026-11-27-ops-deploy-orchestration-contract` / `-workflow`（T13A/T13B）、`2026-11-25-ops-install-assets-executor-consistency`（T22）；本次新增的收口包见下。
 
 ## Harness 链路
 
