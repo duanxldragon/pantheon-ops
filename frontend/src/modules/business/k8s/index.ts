@@ -158,6 +158,7 @@ export const K8sModule = defineModule({
     'business:k8s:backup:list',
     'business:k8s:backup:view',
     'business:k8s:backup:create',
+    'business:k8s:backup:update',
     'business:k8s:backup:delete',
   ],
   i18nNamespaces: ['business.k8s'],
