@@ -137,6 +137,8 @@
   "business.service.catalog.changeTarget": "Changer la cible liée",
   "business.service.catalog.targetChangeHint": "Le changement vérifie le périmètre métier, l’état et les références de déploiement. Sélectionnez la nouvelle cible complète.",
   "business.service.catalog.targetUnavailable": "La cible sélectionnée n’est plus disponible. Sélectionnez-la à nouveau.",
+  "business.service.catalog.environmentUnavailable": "L’environnement sélectionné n’est plus disponible. Sélectionnez un environnement actif défini dans le périmètre métier de ce service.",
+  "business.service.environment_invalid": "Environnement invalide. Sélectionnez un environnement actif défini dans le périmètre métier de ce service.",
   "business.service.state_stale": "L’état de l’instance a changé. Actualisez la liste et vérifiez-la avant de réessayer.",
   "business.service.state_invalid": "L’état actuel de l’instance ne permet pas cette opération.",
   "business.service.target_invalid": "Cible invalide. Sélectionnez une cible complète compatible avec le service et dans le même périmètre métier.",

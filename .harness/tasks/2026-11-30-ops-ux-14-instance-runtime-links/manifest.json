@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-14-instance-runtime-links",
+  "title": "UX-14 服务实例运行态入口与稳定深链",
+  "goal": "由服务实例在业务上下文中进入真实且有权限的运行态页面。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-10-k8s-release-workbench",
+    "2026-11-30-ops-ux-09-argocd-workspace",
+    "2026-11-30-ops-ux-11-observability-editing",
+    "2026-11-30-ops-ux-08-velero-core-ui"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-14",
+    "SVC-01",
+    "SVC-02"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+    "frontend/src/modules/business/service/ServiceCatalog.tsx",
+    "backend/modules/business/k8s/capability.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "保留 VM 部署入口和最近任务。先接 Workload 与可用的 Release，GitOps/监控/备份按稳定关联和已上线的目标页面逐项接入。"
+    ],
+    "out": [
+      "全局拓扑、默认开放动作和无稳定对象关系的占位链接。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "backend/modules/business/k8s/capability.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "VM 与 K8s 详情可到达对应的受权对象，跨页保持业务域、目标与实例上下文。",
+    "权限不足、对象失效及没有已知关联时，入口状态可预期。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "frontend 运行服务目录深链 smoke、最小角色与构建；验证目标页面收到正确稳定标识。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/review.md"
+}

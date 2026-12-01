@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-09-argocd-workspace",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T18:40:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (ArgoCD workspace + sync pre-flight persistence fix)",
+    "reviewer": "implementer findings-first self-review; independent review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081",
+      "frontend": "http://127.0.0.1:5173"
+    }
+  },
+  "commands": [
+    {
+      "command": "go build ./modules/business/cicd/argocd/ && go vet ./modules/business/cicd/argocd/ && gofmt -l modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "build/vet clean; gofmt no output"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<redacted-isolated-local-dsn> go test -count=1 ./modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "ok 12.199s on isolated MySQL 33321; includes new TestSyncPreflightFailurePersistence and existing sync lifecycle/tenant isolation suites"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=HEAD ./modules/business/cicd/argocd/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 issues"
+    },
+    {
+      "command": "CGO_ENABLED=1 go build -buildvcs=false -mod=readonly -o ../.local/acceptance-20261121/pantheon-ops-ux09.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "BUILD_OK; isolated probe backend restarted on 8081 (ephemeral PANTHEON_ARGOCD_ENCRYPTION_KEY, DSN ops_acceptance_formal_20261121)"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npx eslint src/modules/business/cicd/argocd/",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "password toggle contract 2 findings -> 0 after swapping Input.Password to shared PasswordInput"
+    },
+    {
+      "command": "npm run -s check:encoding && npm run -s check:boundaries && npm run -s check:business-overlay && npm run -s check:ui-quality-gate && npm run -s check:gorm-sql-literal",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "encoding 0/4962, boundaries no findings, overlay 53 declared paths OK, ui-quality strict 0, gorm literal OK"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/acceptance-20261121/run-ux09-browser.ps1",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "UX09 PROBE PASS (18 steps); rerun after the PasswordInput swap so evidence stays on the same candidate; 0 unexpected console errors; cleanup remaining=0"
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-09-argocd-workspace/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "browserEvidence": [
+    {
+      "viewport": "1440x900 light",
+      "url": "http://127.0.0.1:5173/business/cicd/argocd",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/browser/ux09-10-sync-failure-pending-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": ["row status Error", "health Unknown", "localized last error column", "failure toast"]
+    },
+    {
+      "viewport": "390x844 light",
+      "url": "http://127.0.0.1:5173/business/cicd/argocd",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/browser/ux09-11-applications-narrow-390x844.png",
+      "consoleErrors": [],
+      "checkedStates": ["drawer sidebar", "horizontal table scroll hint", "no raw i18n keys"]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/cicd/argocd",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/browser/ux09-12-applications-dark-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": ["dark color mode via pantheon_color_mode", "readable status/error text"]
+    },
+    {
+      "viewport": "1440x900 light (9 additional shots)",
+      "url": "http://127.0.0.1:5173/business/cicd/argocd",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/browser/ (ux09-01..ux09-09)",
+      "consoleErrors": [],
+      "checkedStates": ["server create modal", "server test honest failure", "edit keep hints with blank token", "repository local-registry tag", "application healthy fixture", "sync history modal Succeeded/Failed", "application edit local-only hint", "rollback revision prefill"]
+    }
+  ],
+  "knownGaps": [
+    "no independent L2 review was obtained; review.md records a findings-first self-review and the gap",
+    "maintainer final visual/functional acceptance open (human gate)",
+    "minimal-role permission matrix not exercised live; the list/view/create/delete permission contract is registered in permission_routes.go and restricted-role behavior is deferred to the runtime/release acceptance packages",
+    "real ArgoCD provider success paths (remote sync/delete actually succeeding) are out of scope here and owned by the T12/provider acceptance package",
+    "keyboard step-by-step traversal not scripted beyond the Escape close of the history modal"
+  ]
+}

@@ -1,5 +1,6 @@
 import type { DeployTargetResolution } from '../deploy/api';
 import type { CreateTaskPayload } from './api';
+import { FINGERPRINT_PATTERN, type FingerprintEntry } from './fingerprintReview';
 import { normalizeScheduledAt } from './taskState';
 
 export interface CreateTaskFormValues {
@@ -8,7 +9,7 @@ export interface CreateTaskFormValues {
   businessScopeId: number;
   username: string;
   targetPath: string;
-  hostFingerprints: Record<string, string>;
+  hostFingerprints: Record<string, FingerprintEntry>;
   password?: string;
   privateKey?: string;
   maxRetries: number;
@@ -35,8 +36,13 @@ export function buildCreateTaskPayload(
     throw new Error('business.filedist.create.required');
   const seen = new Set<number>();
   const targets = resolution.hosts.map((host) => {
-    const hostFingerprint = values.hostFingerprints?.[String(host.id)]?.trim();
-    if (!hostFingerprint || !/^SHA256:[A-Za-z0-9+/]{43}$/.test(hostFingerprint))
+    const entry = values.hostFingerprints?.[String(host.id)];
+    // A fingerprint entered for an earlier host state is not a decision about
+    // the target that will actually be contacted.
+    if (entry && entry.stateVersion !== host.stateVersion)
+      throw new Error('business.filedist.create.fingerprintStale');
+    const hostFingerprint = entry?.value.trim();
+    if (!hostFingerprint || !FINGERPRINT_PATTERN.test(hostFingerprint))
       throw new Error('business.filedist.create.invalidFingerprint');
     if (
       !Number.isSafeInteger(host.id) ||

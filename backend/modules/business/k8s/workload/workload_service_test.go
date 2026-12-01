@@ -2,13 +2,17 @@ package workload
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 func TestNormalizeKind(t *testing.T) {
@@ -118,6 +122,72 @@ func TestRestartWorkloadPatchesNamedKindOnly(t *testing.T) {
 	}
 	if gotDep.Spec.Template.Annotations["kubectl.kubernetes.io/restartedAt"] != "" {
 		t.Fatal("restarting the daemonset patched the same-name deployment")
+	}
+}
+
+// TestListDeploymentsPaginatesBeyondFirstPage pins the provider cursor
+// contract behind the workload list: a 120-object provider list is reachable in
+// two pages, the first page carries a continuation token and the last page
+// clears it. The reactor simulates the API server because the fake tracker
+// ignores limit/continue.
+func TestListDeploymentsPaginatesBeyondFirstPage(t *testing.T) {
+	const total = 120
+	clientset := fake.NewSimpleClientset()
+	clientset.PrependReactor("list", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		opts := action.(k8stesting.ListActionImpl).GetListOptions()
+		limit := opts.Limit
+		if limit <= 0 {
+			limit = total
+		}
+		offset := 0
+		if opts.Continue != "" {
+			parsed, err := strconv.Atoi(opts.Continue)
+			if err != nil {
+				return true, nil, err
+			}
+			offset = parsed
+		}
+		end := offset + int(limit)
+		if end > total {
+			end = total
+		}
+		items := make([]appsv1.Deployment, 0, end-offset)
+		for i := offset; i < end; i++ {
+			items = append(items, appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{
+				Name:      fmt.Sprintf("app-%03d", i),
+				Namespace: "default",
+			}})
+		}
+		next := ""
+		if end < total {
+			next = strconv.Itoa(end)
+		}
+		return true, &appsv1.DeploymentList{Items: items, ListMeta: metav1.ListMeta{Continue: next}}, nil
+	})
+
+	first, token, err := listDeployments(context.Background(), clientset, "default", metav1.ListOptions{Limit: 100})
+	if err != nil {
+		t.Fatalf("first page: %v", err)
+	}
+	if len(first) != 100 {
+		t.Fatalf("first page size: got %d want 100", len(first))
+	}
+	if token == "" {
+		t.Fatal("first page must carry a continuation token for the remaining 20 objects")
+	}
+
+	second, next, err := listDeployments(context.Background(), clientset, "default", metav1.ListOptions{Limit: 100, Continue: token})
+	if err != nil {
+		t.Fatalf("second page: %v", err)
+	}
+	if len(second) != 20 {
+		t.Fatalf("second page size: got %d want 20", len(second))
+	}
+	if next != "" {
+		t.Fatalf("last page must clear the token, got %q", next)
+	}
+	if first[len(first)-1].Name == second[0].Name {
+		t.Fatalf("pages overlap at %q", second[0].Name)
 	}
 }
 

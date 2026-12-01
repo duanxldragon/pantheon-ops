@@ -34,6 +34,49 @@ func (emptyScopeHostReader) HasBusinessScopeReferences(context.Context, uint64) 
 // to tenant B, and every guessed-id read, update, and delete is refused. The
 // same test pins the compat behaviour, because compat rows are the tenant_id=0
 // population and must neither see nor be seen by multi-era rows.
+// Environment definitions feed service-instance creation through
+// ActiveEnvironmentCodes, so the same tenant wall must hold for that read:
+// tenant B never sees tenant A's codes, even when it guesses the scope id.
+func TestEnvironmentCodesStayInsideTenant(t *testing.T) {
+	fixture := tenantfixture.Open(t)
+	svc := NewService(fixture.DB, ServiceDependencies{
+		HostReader:       emptyScopeHostReader{},
+		OwnershipCommand: testCMDBOwnershipCommand{},
+	})
+	if err := svc.Migrate(); err != nil {
+		t.Fatalf("migrate bizscope schema: %v", err)
+	}
+	scope := &common.DataScopeReq{Mode: common.DataScopeModeAll}
+	ownerA := svc.WithTenantContext(fixture.TenantA)
+	createdA, err := ownerA.Create(&CreateBizScopeRequest{
+		Code: "env-owned-by-a", Name: "Env Owned by A", Environment: "prod", Status: "active",
+	}, scope)
+	if err != nil {
+		t.Fatalf("tenant A creates scope: %v", err)
+	}
+	if _, err := ownerA.CreateEnvironment(createdA.ID, &CreateEnvironmentRequest{
+		Code: "staging", Name: "Staging", EnvType: "test", Status: "active",
+	}); err != nil {
+		t.Fatalf("tenant A creates environment: %v", err)
+	}
+	codes, defined, err := ownerA.EnvironmentCodes(context.Background(), createdA.ID)
+	if err != nil {
+		t.Fatalf("tenant A reads its codes: %v", err)
+	}
+	if !defined || len(codes) != 1 || codes[0] != "staging" {
+		t.Fatalf("tenant A codes = %v defined=%v, want [staging] defined=true", codes, defined)
+	}
+
+	tenantB := svc.WithTenantContext(fixture.TenantB)
+	codes, defined, err = tenantB.EnvironmentCodes(context.Background(), createdA.ID)
+	if err != nil {
+		t.Fatalf("tenant B reads A's scope codes: %v", err)
+	}
+	if defined || len(codes) != 0 {
+		t.Fatalf("tenant B sees tenant A's environment codes: %v defined=%v", codes, defined)
+	}
+}
+
 func TestBizScopeTenantCannotReadOrWriteAnotherTenant(t *testing.T) {
 	fixture := tenantfixture.Open(t)
 	svc := NewService(fixture.DB, ServiceDependencies{

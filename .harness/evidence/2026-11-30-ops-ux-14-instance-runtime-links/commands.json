@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-14-instance-runtime-links",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T16:00:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (service instance runtime deep links)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "no backend/DB required for this frontend-only change"
+  },
+  "commands": [
+    {
+      "command": "grep -n \"k8s|release|workload|namespace|deploy|link|businessScope|cluster\" frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "baseline: the target row rendered namespace/workloadKind/workloadName as plain text; only deploy-task links existed"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "frontend project build"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/service/ServiceInstanceDetails.tsx src/modules/business/k8s/workload/WorkloadList.tsx",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings"
+    }
+  ],
+  "knownGaps": [
+    "No browser deep-link smoke or minimal-role run was executed in this session.",
+    "Release/GitOps/monitoring/backup instance entries wait for stable relations and shipped target pages.",
+    "No independent L2 review; maintainer visual/functional acceptance is open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-14-instance-runtime-links.task.md"
+  }
+}

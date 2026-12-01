@@ -196,6 +196,17 @@ func (s *ReleaseService) Create(req CreateReleaseRequest, createdBy string, data
 			return nil, err
 		}
 	}
+	// A confirmed preview must still describe the live workload; otherwise the
+	// operator would apply an intent they never saw.
+	if req.ExpectedPreviewHash != "" {
+		clientset, err := s.clientFor(intent.ClusterID, dataScope)
+		if err != nil {
+			return nil, err
+		}
+		if err := ensurePreviewCurrent(context.Background(), clientset, intent, req.ExpectedPreviewHash); err != nil {
+			return nil, err
+		}
+	}
 	record, replay, err := s.persistIntentWithKey(intent, req.IdempotencyKey, createdBy, dataScope)
 	if err != nil {
 		return nil, err

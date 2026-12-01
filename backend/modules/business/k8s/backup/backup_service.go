@@ -83,7 +83,8 @@ func (s *BackupService) Migrate() error {
 // --- Storage Location ---
 
 // CreateStorageLocation persists a Velero backup storage location in the
-// registry. Locations carry no cluster association, so no CRD is created.
+// registry and, when a cluster is bound, projects it as a
+// BackupStorageLocation CRD plus its credential secret.
 func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, createdBy string) (*StorageLocationResponse, error) {
 	encAccessKeyID, err := secrets.Encrypt(req.AccessKeyID)
 	if err != nil {
@@ -96,6 +97,7 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 	record := &VeleroStorageLocation{
 		TenantID:        s.TenantOwnerID(),
 		Name:            req.Name,
+		ClusterID:       req.ClusterID,
 		Provider:        req.Provider,
 		Bucket:          req.Bucket,
 		Region:          req.Region,
@@ -108,9 +110,17 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 		b, _ := json.Marshal(req.Config)
 		record.Config = b
 	}
-	// If marking as default, clear other defaults
+	// Provider first: a failed CRD apply must not leave the registry claiming a
+	// location the cluster never adopted.
+	if req.ClusterID > 0 {
+		if err := s.applyStorageLocationCRD(context.Background(), req.ClusterID, record, req.AccessKeyID, req.SecretAccessKey); err != nil {
+			return nil, err
+		}
+	}
+	// If marking as default, clear other defaults inside the same cluster.
 	if req.IsDefault {
-		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("is_default = ?", true).Update("is_default", false).Error
+		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).
+			Where("is_default = ? AND cluster_id = ?", true, req.ClusterID).Update("is_default", false).Error
 	}
 	if err := s.db.Create(record).Error; err != nil {
 		return nil, err
@@ -131,6 +141,24 @@ func (s *BackupService) ListStorageLocations() ([]StorageLocationResponse, error
 	return items, nil
 }
 
+// ListStorageLocationsByCluster returns the stored locations bound to a cluster.
+// A zero clusterID keeps the previous global listing behaviour.
+func (s *BackupService) ListStorageLocationsByCluster(clusterID uint64) ([]StorageLocationResponse, error) {
+	var records []VeleroStorageLocation
+	query := s.scoped(s.db)
+	if clusterID > 0 {
+		query = query.Where("cluster_id = ?", clusterID)
+	}
+	if err := query.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+		return nil, err
+	}
+	items := make([]StorageLocationResponse, len(records))
+	for i, r := range records {
+		items[i] = *s.toStorageLocationResponse(&r)
+	}
+	return items, nil
+}
+
 // GetStorageLocation returns the storage location identified by id.
 func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse, error) {
 	var record VeleroStorageLocation
@@ -140,14 +168,50 @@ func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse,
 	return s.toStorageLocationResponse(&record), nil
 }
 
-// UpdateStorageLocation applies req to the stored location in the registry.
+// UpdateStorageLocation applies req to the stored location in the registry and
+// re-applies the bound cluster's BackupStorageLocation CRD.
 func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocationRequest) error {
+	var current VeleroStorageLocation
+	if err := s.scoped(s.db).First(&current, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("backup.not_found")
+		}
+		return err
+	}
 	updates := map[string]interface{}{
 		"name":     req.Name,
 		"provider": req.Provider,
 		"bucket":   req.Bucket,
 		"region":   req.Region,
 		"endpoint": req.Endpoint,
+	}
+	clusterID := current.ClusterID
+	if req.ClusterID > 0 {
+		clusterID = req.ClusterID
+		updates["cluster_id"] = req.ClusterID
+	}
+	merged := current
+	merged.Name = req.Name
+	merged.ClusterID = clusterID
+	merged.Provider = req.Provider
+	merged.Bucket = req.Bucket
+	merged.Region = req.Region
+	merged.Endpoint = req.Endpoint
+	accessKey, secretKey := req.AccessKeyID, req.SecretAccessKey
+	if accessKey == "" {
+		accessKey, _ = secrets.Decrypt(current.AccessKeyID)
+	}
+	if secretKey == "" {
+		secretKey, _ = secrets.Decrypt(current.SecretAccessKey)
+	}
+	if req.IsDefault {
+		merged.IsDefault = true
+	}
+	// Provider first: apply the CRD before touching the registry row.
+	if clusterID > 0 {
+		if err := s.applyStorageLocationCRD(context.Background(), clusterID, &merged, accessKey, secretKey); err != nil {
+			return err
+		}
 	}
 	if req.AccessKeyID != "" {
 		enc, err := secrets.Encrypt(req.AccessKeyID)
@@ -168,7 +232,8 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 		updates["config"] = b
 	}
 	if req.IsDefault {
-		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("is_default = ?", true).Update("is_default", false).Error
+		_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).
+			Where("is_default = ? AND cluster_id = ?", true, clusterID).Update("is_default", false).Error
 		updates["is_default"] = true
 	}
 	result := s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("id = ?", id).Updates(updates)
@@ -181,8 +246,20 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 	return nil
 }
 
-// DeleteStorageLocation removes the location from the registry.
+// DeleteStorageLocation removes the bound CRD and then the registry row.
 func (s *BackupService) DeleteStorageLocation(id uint64) error {
+	var record VeleroStorageLocation
+	if err := s.scoped(s.db).First(&record, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("backup.not_found")
+		}
+		return err
+	}
+	if record.ClusterID > 0 {
+		if err := s.removeStorageLocationCRD(context.Background(), record.ClusterID, &record); err != nil {
+			return err
+		}
+	}
 	result := s.scoped(s.db).Delete(&VeleroStorageLocation{}, id)
 	if result.Error != nil {
 		return result.Error
@@ -197,11 +274,14 @@ func (s *BackupService) toStorageLocationResponse(r *VeleroStorageLocation) *Sto
 	return &StorageLocationResponse{
 		ID:        r.ID,
 		Name:      r.Name,
+		ClusterID: r.ClusterID,
 		Provider:  r.Provider,
 		Bucket:    r.Bucket,
 		Region:    r.Region,
 		Endpoint:  r.Endpoint,
 		IsDefault: r.IsDefault,
+		Phase:     r.Phase,
+		Message:   r.Message,
 		CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt,
 	}
@@ -456,11 +536,47 @@ func (s *BackupService) GetSchedule(id uint64, dataScope *common.DataScopeReq) (
 	return s.toScheduleResponse(&record), nil
 }
 
-// UpdateSchedule applies req to the stored schedule and re-applies it on the cluster.
+// UpdateSchedule applies req to the stored schedule and re-applies it on the
+// cluster. A rename moves the CRD as well, so the registry and the cluster never
+// disagree about which schedules exist.
 func (s *BackupService) UpdateSchedule(id uint64, req CreateScheduleRequest) error {
+	var current VeleroSchedule
+	if err := s.scoped(s.db).First(&current, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("schedule.not_found")
+		}
+		return err
+	}
+	clusterID := current.ClusterID
+	if req.ClusterID > 0 {
+		clusterID = req.ClusterID
+	}
+
+	// Provider first: the CRD must adopt the new spec before the registry
+	// reports it, otherwise the UI advertises a schedule the cluster ignores.
+	vc, err := s.veleroClient(context.Background(), clusterID, nil)
+	if err != nil {
+		return fmt.Errorf("schedule.crd_update_failed: %w", err)
+	}
+	opCtx, cancel := shared.WithCustomTimeout(context.Background(), backupOpTimeout)
+	defer cancel()
+	spec := scheduleCRDSpec(req)
+	spec["paused"] = !req.Enabled
+	if err := vc.ReplaceScheduleSpec(opCtx, req.Name, spec); err != nil {
+		return fmt.Errorf("schedule.crd_update_failed: %w", err)
+	}
+	if req.Name != current.Name {
+		if err := vc.DeleteSchedule(opCtx, current.Name); err != nil {
+			// Roll back the new name so the registry keeps matching the cluster.
+			_ = vc.DeleteSchedule(opCtx, req.Name)
+			return fmt.Errorf("schedule.crd_update_failed: %w", err)
+		}
+	}
+
 	tplJSON, _ := json.Marshal(req.BackupTemplate)
 	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Updates(map[string]interface{}{
 		"name":            req.Name,
+		"cluster_id":      clusterID,
 		"cron_expression": req.CronExpression,
 		"enabled":         req.Enabled,
 		"backup_template": tplJSON,
@@ -741,7 +857,14 @@ func (s *BackupService) GetVeleroStatus(ctx context.Context, clusterID uint64, d
 		resp.RunningPods = pods
 	}
 
-	// Count storage locations from DB
+	// Prefer the live CRD count so the summary reflects the cluster, not the
+	// registry; fall back to the registry when listing the CRDs fails.
+	if installed {
+		if locations, err := NewVeleroClient(clientset, dynamicClient).ListBackupStorageLocations(opCtx); err == nil {
+			resp.StorageLocations = len(locations.Items)
+			return resp, nil
+		}
+	}
 	var count int64
 	_ = s.scoped(s.db.Model(&VeleroStorageLocation{})).Count(&count).Error
 	resp.StorageLocations = int(count)
@@ -808,6 +931,7 @@ func parseLabelSelector(selector string) map[string]interface{} {
 func scheduleCRDSpec(req CreateScheduleRequest) map[string]interface{} {
 	return map[string]interface{}{
 		"schedule": req.CronExpression,
+		"paused":   !req.Enabled,
 		"template": backupCRDSpec(req.BackupTemplate),
 	}
 }

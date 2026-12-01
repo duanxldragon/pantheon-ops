@@ -112,9 +112,18 @@ type StateTransitioner interface {
 	TransitionState(ctx context.Context, req InstanceStateTransitionRequest, actor string, scope *common.DataScopeReq) (InstanceRef, error)
 }
 
+// EnvironmentReader reads the environment definitions owned by a business
+// scope: the active codes plus whether the scope defines any at all, so a
+// scope whose definitions are all retired can still reject new codes. The
+// tenant comes from ctx, as with the other owner readers.
+type EnvironmentReader interface {
+	EnvironmentCodes(ctx context.Context, scopeID uint64) (codes []string, defined bool, err error)
+}
+
 // Dependencies contains owner-module readers required by the service module.
 type Dependencies struct {
-	BizScopeReader bizcap.BizScopeReader
-	CMDBReader     bizcap.CMDBHostReader
-	K8sReader      bizcap.K8sTargetReader
+	BizScopeReader    bizcap.BizScopeReader
+	CMDBReader        bizcap.CMDBHostReader
+	K8sReader         bizcap.K8sTargetReader
+	EnvironmentReader EnvironmentReader
 }

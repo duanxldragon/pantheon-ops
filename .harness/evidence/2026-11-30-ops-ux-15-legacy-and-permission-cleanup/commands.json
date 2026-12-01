@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-15-legacy-and-permission-cleanup",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T15:20:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (legacy component and unwired permission cleanup)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "no runtime service required; static contract and compile checks only"
+  },
+  "commands": [
+    {
+      "command": "grep -rn \"AlertRuleList|AlertRecordList|MetricSourceList|AlertManagement|service/ServiceList\" frontend/src backend/modules frontend/tests",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Consumer audit: only the three registries and the overlay declared the three observability pages; AlertManagement and business/service/ServiceList had zero importers. Final re-grep returned no matches outside docs history."
+    },
+    {
+      "command": "grep -rn \"workload:update|configmap:update|secret:update|ingress:create|storage:create\" backend frontend --include=*.go --include=*.ts --include=*.tsx",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "All five keys appeared only in the seed rows, the frontend module permission list and permission i18n labels; no route binding, handler or UI gate consumed them."
+    },
+    {
+      "command": "rm frontend/src/modules/business/service/ServiceList.tsx frontend/src/modules/business/observability/AlertManagement.tsx frontend/src/modules/business/observability/AlertRuleList.tsx frontend/src/modules/business/observability/AlertRecordList.tsx frontend/src/modules/business/observability/MetricSourceList.tsx",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Deleted the two page-level orphans and the three superseded observability pages (AlertCenter/MonitoringCenter already provide rules, events and datasource tabs)."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "OK business overlay contract (53 declared paths, rebuilt tree)"
+    },
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "business module boundary check passed"
+    },
+    {
+      "command": "node scripts/check-menu-contract.mjs",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "manifest / menu seed consistency passed: 46 menus, 56 routes, 245 permissions, 52 component keys"
+    },
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full backend build"
+    },
+    {
+      "command": "go vet ./modules/business/k8s/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "VET_OK"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/k8s/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "ok github.com/duanxldragon/pantheon-base/backend/modules/business/k8s 0.081s"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "frontend project build; npm/npx wrappers fail on this host with a WSL relay error, so the local TypeScript entrypoint was used directly"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/k8s/index.ts src/core/router/businessOverlayComponentRegistry.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings on changed frontend files"
+    },
+    {
+      "command": "grep -rn \"AlertManagement|observability/AlertRuleList|observability/AlertRecordList|observability/MetricSourceList|business/service/ServiceList\" frontend/src backend/modules business-overlay.json",
+      "cwd": ".",
+      "exitCode": 1,
+      "status": "passed",
+      "note": "no remaining references (grep exit 1 = no match)"
+    }
+  ],
+  "knownGaps": [
+    "No independent L2 review was obtained; findings-first self review only.",
+    "The seed upgrade path was not rehearsed on an isolated upgraded database; compatibility rests on ensureMenuSeed upsert semantics.",
+    "Historical review documents still mention the deleted AlertManagement page; they are intentionally not rewritten.",
+    "Maintainer visual/functional acceptance is open (no reachable UI was removed)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup.task.md"
+  }
+}

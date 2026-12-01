@@ -49,6 +49,11 @@ func TestValidateStepConfigTypesRejectsWrongShapes(t *testing.T) {
 		{name: "unknown condition type", config: map[string]any{"condition": map[string]any{"type": "sometimes"}}, want: "condition.type is not supported"},
 		{name: "non-string failure policy", config: map[string]any{"failurePolicy": 1}, want: "failurePolicy must be a string"},
 		{name: "unknown failure policy", config: map[string]any{"failurePolicy": "keep_going"}, want: "failurePolicy is not supported"},
+		{name: "scalar platform scripts", config: map[string]any{"platformScripts": "echo linux"}, want: "platformScripts must be an object mapping OS names to script strings"},
+		{name: "array platform scripts", config: map[string]any{"platformScripts": []any{"echo linux"}}, want: "platformScripts must be an object mapping OS names to script strings"},
+		{name: "non-string platform script", config: map[string]any{"platformScripts": map[string]any{"linux": 1}}, want: "platformScripts must be an object mapping OS names to script strings"},
+		{name: "empty platform script", config: map[string]any{"platformScripts": map[string]any{"linux": "  "}}, want: "platformScripts must be an object mapping OS names to script strings"},
+		{name: "forged invalid marker", config: map[string]any{"platformScripts": map[string]any{"_invalid": "broken json"}}, want: "platformScripts must be an object mapping OS names to script strings"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,11 +64,30 @@ func TestValidateStepConfigTypesRejectsWrongShapes(t *testing.T) {
 		})
 	}
 	if err := validateStepConfigTypes(map[string]any{
-		"dependencies":  []string{"prepare"},
-		"condition":     map[string]any{"type": "on_failure"},
-		"failurePolicy": FailurePolicyContinueHosts,
+		"dependencies":    []string{"prepare"},
+		"condition":       map[string]any{"type": "on_failure"},
+		"failurePolicy":   FailurePolicyContinueHosts,
+		"platformScripts": map[string]any{"linux": "echo linux", "redhat": "echo redhat"},
 	}); err != nil {
 		t.Fatalf("expected valid config, got %v", err)
+	}
+}
+
+func TestBuildTemplateAggregateRejectsInvalidPlatformScripts(t *testing.T) {
+	_, _, err := newSnapshotContractService().buildTemplateAggregate(CreateTemplateRequest{
+		Name:          "bad-scripts",
+		Version:       "v1",
+		ExecutionMode: ExecutionModeOrchestrated,
+		DefaultAction: TaskActionInstall,
+		Steps: []TemplateStepPayload{{
+			StepCode:   "prepare",
+			StepType:   TemplateStepTypeScript,
+			Action:     TaskActionInstall,
+			StepConfig: map[string]any{"platformScripts": "echo linux"},
+		}},
+	}, "tester")
+	if err == nil || !strings.Contains(err.Error(), "step prepare: platformScripts must be an object mapping OS names to script strings") {
+		t.Fatalf("expected step-scoped platformScripts error, got %v", err)
 	}
 }
 
@@ -123,6 +147,22 @@ func TestResolveTemplateStepRejectsMalformedConfigWithStepCode(t *testing.T) {
 	}, CreateTemplateRequest{DefaultAction: TaskActionInstall}, templateBasePackage{}, 0)
 	if err == nil || !strings.Contains(err.Error(), "step prepare: dependencies must be an array of strings") {
 		t.Fatalf("expected step-scoped config error, got %v", err)
+	}
+}
+
+func TestBuildTemplateAggregateRejectsCycleWithStepCode(t *testing.T) {
+	_, _, err := newSnapshotContractService().buildTemplateAggregate(CreateTemplateRequest{
+		Name:          "cycle-template",
+		Version:       "v1",
+		ExecutionMode: ExecutionModeOrchestrated,
+		DefaultAction: TaskActionInstall,
+		Steps: []TemplateStepPayload{
+			{StepCode: "prepare", StepName: "Prepare", StepType: TemplateStepTypeScript, Action: TaskActionInstall, Dependencies: []string{"install"}, StepConfig: map[string]any{"script": "echo prepare"}},
+			{StepCode: "install", StepName: "Install", StepType: TemplateStepTypeScript, Action: TaskActionInstall, Dependencies: []string{"prepare"}, StepConfig: map[string]any{"script": "echo install"}},
+		},
+	}, "tester")
+	if err == nil || !strings.HasPrefix(err.Error(), errDeployTaskTemplateInvalid+": ") || !strings.Contains(err.Error(), "cycle detected in step dependencies at step ") {
+		t.Fatalf("expected stored template cycle to be rejected with template prefix, got %v", err)
 	}
 }
 

@@ -50,5 +50,14 @@
   "business.dashboard.status.unknown": "Unknown",
   "business.dashboard.status.degraded": "Degraded",
   "business.dashboard.status.unhealthy": "Unhealthy",
-  "business.dashboard.status.other": "Other"
+  "business.dashboard.status.other": "Other",
+  "business.shared.taskStatus.pending": "Not started",
+  "business.shared.taskStatus.running": "Running",
+  "business.shared.taskStatus.succeeded": "Succeeded",
+  "business.shared.taskStatus.partial": "Partially succeeded",
+  "business.shared.taskStatus.failed": "Failed",
+  "business.shared.taskStatus.canceled": "Canceled",
+  "business.shared.taskStatus.unknown": "Unknown",
+  "business.shared.taskStatus.retryable": "Retryable",
+  "business.shared.taskStatus.unknownHint": "The remote state is unknown, so the outcome cannot be confirmed. Verify the target manually before retrying or rolling back."
 }

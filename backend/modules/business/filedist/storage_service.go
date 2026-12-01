@@ -383,8 +383,8 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 }
 
 // ListFiles returns files with filtering.
-func (s *StorageService) ListFiles(query FileRecordListQuery) (*FileRecordListResponse, error) {
-	db := s.tenantScoped(s.db.Model(&FileRecord{}))
+func (s *StorageService) ListFiles(query FileRecordListQuery, scopes ...*common.DataScopeReq) (*FileRecordListResponse, error) {
+	db := scopedQuery(s.tenantScoped(s.db.Model(&FileRecord{})), scopesOf(scopes), applyFileScope)
 
 	if query.StorageID > 0 {
 		db = db.Where("storage_id = ?", query.StorageID)
@@ -439,9 +439,9 @@ func (s *StorageService) ListFiles(query FileRecordListQuery) (*FileRecordListRe
 }
 
 // GetFileByID retrieves a file record by ID.
-func (s *StorageService) GetFileByID(id uint64) (*FileRecordResponse, error) {
+func (s *StorageService) GetFileByID(id uint64, scopes ...*common.DataScopeReq) (*FileRecordResponse, error) {
 	var record FileRecord
-	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyFileScope).First(&record, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -452,9 +452,9 @@ func (s *StorageService) GetFileByID(id uint64) (*FileRecordResponse, error) {
 }
 
 // DeleteFile removes a file record and physical file.
-func (s *StorageService) DeleteFile(id uint64) error {
+func (s *StorageService) DeleteFile(id uint64, scopes ...*common.DataScopeReq) error {
 	var record FileRecord
-	if err := s.tenantScoped(s.db).First(&record, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyFileScope).First(&record, id).Error; err != nil {
 		return err
 	}
 
@@ -487,12 +487,12 @@ func (s *StorageService) DeleteFile(id uint64) error {
 }
 
 // GetFilePath returns the full path to a file.
-func (s *StorageService) GetFilePath(id uint64) (string, error) {
-	return s.getFilePathContext(context.Background(), id)
+func (s *StorageService) GetFilePath(id uint64, scopes ...*common.DataScopeReq) (string, error) {
+	return s.getFilePathContext(context.Background(), id, scopes...)
 }
 
-func (s *StorageService) getFilePathContext(ctx context.Context, id uint64) (string, error) {
-	db := s.tenantScoped(s.db.WithContext(ctx))
+func (s *StorageService) getFilePathContext(ctx context.Context, id uint64, scopes ...*common.DataScopeReq) (string, error) {
+	db := scopedQuery(s.tenantScoped(s.db.WithContext(ctx)), scopesOf(scopes), applyFileScope)
 	var record FileRecord
 	if err := db.First(&record, id).Error; err != nil {
 		return "", err

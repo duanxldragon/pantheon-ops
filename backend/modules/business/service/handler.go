@@ -296,7 +296,16 @@ func (h *Handler) createInstance(c *gin.Context) {
 	}
 	ref, err := h.svc(c).CreateInstance(c.Request.Context(), req, actor(c), common.GetDataScope(c))
 	if err != nil {
-		fail(c, err, "business.service.instance_create_failed")
+		code := common.CodeError
+		switch err.Error() {
+		case errTargetInvalid, errEnvironmentInvalid:
+			code = common.CodeParamInvalid
+		case errInstanceNotFound, errServiceNotFound, errTargetNotFound:
+			code = common.CodeNotFound
+		case "business.service.service_inactive", errTargetConflict:
+			code = http.StatusConflict
+		}
+		common.FailWithError(c, code, err, "business.service.instance_create_failed")
 		return
 	}
 	common.Success(c, ref)

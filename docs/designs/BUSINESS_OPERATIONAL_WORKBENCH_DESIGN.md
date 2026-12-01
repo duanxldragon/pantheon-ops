@@ -3,7 +3,7 @@ title: Business Operational Workbench Design
 doc_type: Design
 layer: business/*
 status: Draft
-updated_at: 2026-08-31
+updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md
@@ -57,13 +57,13 @@ Pantheon Ops 已有 CMDB 列表、部署任务详情、Pod 日志和可观测性
 
 ## 4. Base 依赖与 Ops 所有权
 
-| 能力 | 依赖 Base | Ops 实现 |
-| --- | --- | --- |
-| 目标选择 | `ContextSelector` 外壳 | BizScope、CMDB 拓扑/分组/主机、集群 adapter 和 DataScope |
-| 执行详情 | `ExecutionStepRail`、`TaskLogViewer` | Deploy/K8s 状态机、SSE、重试/取消/回滚权限 |
-| 变更预览 | `ChangeDiff` | Deploy/K8s/Argo CD 版本解析、影响对象、风险规则 |
-| 日志查询 | `ConditionBuilder`、表格视图 | Loki 查询 API、字段目录、时间范围和历史 |
-| Dashboard | 新 widget kinds | 业务 widget 注册、数据查询、permission 和 cleanup |
+| 能力      | 依赖 Base                            | Ops 实现                                                 |
+| --------- | ------------------------------------ | -------------------------------------------------------- |
+| 目标选择  | `ContextSelector` 外壳               | BizScope、CMDB 拓扑/分组/主机、集群 adapter 和 DataScope |
+| 执行详情  | `ExecutionStepRail`、`TaskLogViewer` | Deploy/K8s 状态机、SSE、重试/取消/回滚权限               |
+| 变更预览  | `ChangeDiff`                         | Deploy/K8s/Argo CD 版本解析、影响对象、风险规则          |
+| 日志查询  | `ConditionBuilder`、表格视图         | Loki 查询 API、字段目录、时间范围和历史                  |
+| Dashboard | 新 widget kinds                      | 业务 widget 注册、数据查询、permission 和 cleanup        |
 
 如果 Base 组件尚未通过 foundation release，Ops packet 保持 blocked；不得在 Ops 复制共享组件实现。
 
@@ -203,6 +203,16 @@ Pod 日志和 Deploy 日志共用 Base `TaskLogViewer`，但 adapter 分离：
 ## 15. 拆包与完成条件
 
 具体 O1-O7 见 `.harness/tasks/2026-08-31-ops-operational-workbench-design/EXECUTION_QUEUE.md`。
+
+当前整改包状态（2026-11-30，证据与开放项见[能力与验收矩阵](./BUSINESS_QA_ACCEPTANCE_PLAN.md#51-任务级能力与验收矩阵)）：
+
+| 工作台范围                                 | 整改包  | 状态                                           |
+| ------------------------------------------ | ------- | ---------------------------------------------- |
+| 部署执行工作台与失败恢复                   | UX-03   | planned；真实 SSH 与 T19-REMOTE-CHILD 归实现侧 |
+| K8s 发布预览与 rollout                     | UX-10   | planned；Helm 仅登记/快照（K8S-06）            |
+| 实例运行态入口与深链                       | UX-14   | planned                                        |
+| Deploy/FileDist/Release 状态词汇与部分结果 | 5.2     | planned；硬依赖 UX-03/06/10                    |
+| 部署页面组件拆分                           | PERF-04 | planned；硬依赖 UX-01/02/03/04/05              |
 
 每个实现包必须同时证明：
 

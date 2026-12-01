@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
@@ -15,6 +16,74 @@ const errDeployTaskSecretParamInvalid = "business.deploy.task.secretParamInvalid
 // the sentinel is the only form in which a secret value may appear in persisted
 // or logged text.
 const secretSentinelPrefix = "{{secret."
+
+func deploySecretSentinel(key string) string { return secretSentinelPrefix + key + "}}" }
+
+func parseDeploySecretSentinel(value string) (string, bool) {
+	text := strings.TrimSpace(value)
+	if !strings.HasPrefix(text, secretSentinelPrefix) || !strings.HasSuffix(text, "}}") {
+		return "", false
+	}
+	key := strings.TrimSuffix(strings.TrimPrefix(text, secretSentinelPrefix), "}}")
+	return key, key != ""
+}
+
+func cloneDeploySecretMap(source map[string]string) map[string]string {
+	if source == nil {
+		return nil
+	}
+	clone := make(map[string]string, len(source))
+	maps.Copy(clone, source)
+	return clone
+}
+
+// fixedTemplateSecretParamKeys lists the plain parameter names that carry
+// passwords in built-in fixed templates. They must be encrypted like the
+// secret.* convention even though the template contract uses plain keys.
+func fixedTemplateSecretParamKeys(templateCode string) []string {
+	switch strings.TrimSpace(templateCode) {
+	case TemplateCodeMySQLSystemd, TemplateCodeMinIOSystemd:
+		return []string{"rootPassword"}
+	case TemplateCodeRedisSystemd:
+		return []string{"requirePassword"}
+	case TemplateCodeHarborOffline:
+		return []string{"adminPassword"}
+	default:
+		return nil
+	}
+}
+
+// applyDeployTemplateSecretParamSentinels rewrites plaintext fixed-template
+// password params to sentinels and returns the values that must be encrypted.
+// Known secrets only preserve a blank field; plaintext in the request becomes a
+// pending write unless the caller already supplied an explicit value.
+func applyDeployTemplateSecretParamSentinels(params map[string]any, known map[string]string, pending map[string]string, templateCode string) map[string]string {
+	if pending == nil {
+		pending = map[string]string{}
+	}
+	if params == nil {
+		return pending
+	}
+	for _, key := range fixedTemplateSecretParamKeys(templateCode) {
+		text := strings.TrimSpace(anyToString(params[key]))
+		if text == "" {
+			if _, ok := known[key]; ok {
+				params[key] = deploySecretSentinel(key)
+			} else if _, ok := pending[key]; ok {
+				params[key] = deploySecretSentinel(key)
+			}
+			continue
+		}
+		if _, ok := parseDeploySecretSentinel(text); ok {
+			continue
+		}
+		if _, ok := pending[key]; !ok {
+			pending[key] = text
+		}
+		params[key] = deploySecretSentinel(key)
+	}
+	return pending
+}
 
 // SecretPresenceItem reports whether a write-only secret parameter exists for a
 // task without exposing its value.
@@ -69,17 +138,6 @@ func splitDeploySecretParams(templateParams map[string]any) (visible map[string]
 		visible[key] = value
 	}
 	return visible, secrets
-}
-
-// mergeDeploySecretParamsForValidation merges decrypted secrets back into a
-// template params view solely for required-parameter validation. The merged
-// view is never persisted.
-func mergeDeploySecretParamsForValidation(visible map[string]any, secrets map[string]string) {
-	for key, value := range secrets {
-		if _, exists := visible[key]; !exists {
-			visible[key] = value
-		}
-	}
 }
 
 // validateDeploySecretParams validates secret parameter keys. Empty or

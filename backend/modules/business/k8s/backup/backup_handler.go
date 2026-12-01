@@ -32,6 +32,8 @@ func (h *BackupHandler) service(c *gin.Context) *BackupService {
 func (h *BackupHandler) RegisterRoutes(r gin.IRoutes) {
 	// Velero status
 	r.GET("/backup/velero/status", h.GetVeleroStatus)
+	// Import live Velero CRDs into the registry.
+	r.POST("/backup/sync", h.SyncVeleroResources)
 
 	// Storage locations
 	r.POST("/backup/locations", h.CreateStorageLocation)
@@ -80,6 +82,24 @@ func (h *BackupHandler) GetVeleroStatus(c *gin.Context) {
 	common.Success(c, resp)
 }
 
+// SyncVeleroResources imports backups, schedules, restores and storage
+// locations from the target cluster so the workbench reflects Velero itself.
+func (h *BackupHandler) SyncVeleroResources(c *gin.Context) {
+	clusterID, err := strconv.ParseUint(c.Query("clusterId"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
+	common.SetAuditMetadata(c, "同步 Velero 集群资源", common.BusinessUpdate)
+	resp, err := h.service(c).SyncCluster(c.Request.Context(), clusterID, common.GetDataScope(c), createdBy)
+	if err != nil {
+		common.FailWithError(c, common.CodeError, err, "k8s.backup.sync_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
 // --- Storage Location ---
 
 // CreateStorageLocation registers a Velero backup storage location from the request body.
@@ -100,9 +120,19 @@ func (h *BackupHandler) CreateStorageLocation(c *gin.Context) {
 	common.Success(c, resp)
 }
 
-// ListStorageLocations returns the registered Velero backup storage locations.
+// ListStorageLocations returns the registered Velero backup storage locations,
+// optionally scoped to the cluster named by the clusterId query parameter.
 func (h *BackupHandler) ListStorageLocations(c *gin.Context) {
-	resp, err := h.service(c).ListStorageLocations()
+	clusterID := uint64(0)
+	if raw := c.Query("clusterId"); raw != "" {
+		parsed, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+			return
+		}
+		clusterID = parsed
+	}
+	resp, err := h.service(c).ListStorageLocationsByCluster(clusterID)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_list_failed")
 		return

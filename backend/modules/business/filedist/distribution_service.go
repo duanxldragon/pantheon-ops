@@ -11,6 +11,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
@@ -162,8 +163,8 @@ func (s *DistributionService) CreateTask(dto DistributionTaskDTO, createdBy stri
 }
 
 // ListTasks returns distribution tasks with filtering.
-func (s *DistributionService) ListTasks(query TaskListQuery) (*TaskListResponse, error) {
-	db := s.tenantScoped(s.db.Model(&DistributionTask{}))
+func (s *DistributionService) ListTasks(query TaskListQuery, scopes ...*common.DataScopeReq) (*TaskListResponse, error) {
+	db := scopedQuery(s.tenantScoped(s.db.Model(&DistributionTask{})), scopesOf(scopes), applyTaskScope)
 
 	if query.Status != "" {
 		db = db.Where("status = ?", query.Status)
@@ -218,9 +219,9 @@ func (s *DistributionService) ListTasks(query TaskListQuery) (*TaskListResponse,
 }
 
 // GetTaskByID retrieves a task by ID.
-func (s *DistributionService) GetTaskByID(id uint64) (*DistributionTaskResponse, error) {
+func (s *DistributionService) GetTaskByID(id uint64, scopes ...*common.DataScopeReq) (*DistributionTaskResponse, error) {
 	var task DistributionTask
-	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -231,9 +232,9 @@ func (s *DistributionService) GetTaskByID(id uint64) (*DistributionTaskResponse,
 
 // StartTask starts a pending task. Tasks created without a schedule are
 // started automatically; this method is for explicit UI retries/start actions.
-func (s *DistributionService) StartTask(id uint64) error {
+func (s *DistributionService) StartTask(id uint64, scopes ...*common.DataScopeReq) error {
 	var task DistributionTask
-	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 		return err
 	}
 	if task.Status != statusPending {
@@ -252,7 +253,11 @@ func (s *DistributionService) StartTask(id uint64) error {
 }
 
 // GetTaskTargets retrieves all targets for a task.
-func (s *DistributionService) GetTaskTargets(taskID uint64) ([]DistributionTargetResponse, error) {
+func (s *DistributionService) GetTaskTargets(taskID uint64, scopes ...*common.DataScopeReq) ([]DistributionTargetResponse, error) {
+	var visible DistributionTask
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&visible, taskID).Error; err != nil {
+		return nil, err
+	}
 	var targets []DistributionTarget
 	if err := s.tenantScoped(s.db.Model(&DistributionTarget{})).Where(whereTaskByID, taskID).Order("created_at ASC").Find(&targets).Error; err != nil {
 		return nil, err
@@ -267,12 +272,12 @@ func (s *DistributionService) GetTaskTargets(taskID uint64) ([]DistributionTarge
 }
 
 // GetTaskProgress returns a compact progress view used by the task detail UI.
-func (s *DistributionService) GetTaskProgress(taskID uint64) (map[string]interface{}, error) {
+func (s *DistributionService) GetTaskProgress(taskID uint64, scopes ...*common.DataScopeReq) (map[string]interface{}, error) {
 	var task DistributionTask
-	if err := s.tenantScoped(s.db).First(&task, taskID).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, taskID).Error; err != nil {
 		return nil, err
 	}
-	targets, err := s.GetTaskTargets(taskID)
+	targets, err := s.GetTaskTargets(taskID, scopes...)
 	if err != nil {
 		return nil, err
 	}
@@ -295,10 +300,10 @@ func (s *DistributionService) GetTaskProgress(taskID uint64) (map[string]interfa
 }
 
 // CancelTask cancels a running task.
-func (s *DistributionService) CancelTask(id uint64) error {
+func (s *DistributionService) CancelTask(id uint64, scopes ...*common.DataScopeReq) error {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var task DistributionTask
-		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&task, id).Error; err != nil {
+		if err := scopedQuery(s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 			return err
 		}
 		if task.Status == statusCancelled {
@@ -330,9 +335,9 @@ func (s *DistributionService) CancelTask(id uint64) error {
 }
 
 // RetryTask retries a failed task.
-func (s *DistributionService) RetryTask(id uint64) error {
+func (s *DistributionService) RetryTask(id uint64, scopes ...*common.DataScopeReq) error {
 	var task DistributionTask
-	if err := s.tenantScoped(s.db).First(&task, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 		return err
 	}
 
@@ -376,10 +381,10 @@ func (s *DistributionService) RetryTask(id uint64) error {
 // DeleteTask removes a completed, failed, cancelled, or pending task. Running
 // tasks are protected to avoid deleting records while workers are updating
 // targets.
-func (s *DistributionService) DeleteTask(id uint64) error {
+func (s *DistributionService) DeleteTask(id uint64, scopes ...*common.DataScopeReq) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var task DistributionTask
-		if err := s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&task, id).Error; err != nil {
+		if err := scopedQuery(s.tenantScoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 			return err
 		}
 		if task.Status == statusRunning {

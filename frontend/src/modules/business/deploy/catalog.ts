@@ -114,6 +114,19 @@ export function buildDeployTemplateDefaultParameters(templateCode?: string | nul
   return Object.fromEntries(entry.parameters.map((item) => [item.key, item.defaultValue]));
 }
 
+export function getDeployTemplateSecretParamKeys(templateCode?: string | null) {
+  const entry = getDeployFixedTemplateCatalogEntry(templateCode);
+  return entry ? entry.parameters.filter((item) => item.secret).map((item) => item.key) : [];
+}
+
+export function deploySecretSentinel(key: string) {
+  return `{{secret.${key}}}`;
+}
+
+export function isDeploySecretSentinel(value: unknown) {
+  return typeof value === 'string' && /^\{\{secret\.[^{}]+\}\}$/.test(value.trim());
+}
+
 // Declarative component step types. These mirror the backend component registry
 // keys (deploy_component.go) and map one-to-one onto a fixed template code.
 export const deployComponentStepTypes = [

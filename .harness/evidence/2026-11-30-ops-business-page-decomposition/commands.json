@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-business-page-decomposition",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T12:42:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "frontend-only refactor; type-check, lint, unit tests and production build executed; visual contract unchanged by construction (code moved verbatim)"
+  },
+  "commands": [
+    {
+      "command": "node node_modules/typescript/bin/tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "extracted modules and all importers type-check"
+    },
+    {
+      "command": "node node_modules/vitest/vitest.mjs run tests/unit/business/operational/deploy-secret-params.test.ts tests/unit/business/taskStatus.test.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "8 tests pass; secret helpers moved to deployTaskSecretParams.ts and the test import updated"
+    },
+    {
+      "command": "node node_modules/vite/bin/vite.js build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "production build succeeds (1.18s); only the pre-existing INEFFECTIVE_DYNAMIC_IMPORT warning for Login.tsx"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js <changed deploy files>",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings; the extracted column module also fixed the pre-existing react-refresh violation by moving non-component exports out of DeployTaskList"
+    }
+  ],
+  "knownGaps": [
+    "Data loading for DeployTaskList stays in the page; only columns, the template form model, the detail model and secret helpers were extracted. The task allows this fallback, but an explicit useDeployTaskList hook was not created.",
+    "DeployExecutionWorkbench (124 lines) was already small and unchanged.",
+    "No browser screenshot comparison was taken; DOM is unchanged because JSX was moved verbatim, but this was not visually verified.",
+    "Independent L2 review not obtained."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-business-page-decomposition/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-business-page-decomposition.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-business-page-decomposition.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-business-page-decomposition/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-business-page-decomposition/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-business-page-decomposition/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -93,8 +93,9 @@ func TestFiledistTenantIsolationAcrossStorageAndTasks(t *testing.T) {
 	if _, err := distB.GetTaskProgress(created.ID); err == nil {
 		t.Fatal("tenant 22 read tenant 11 task progress")
 	}
-	if targets, err := distB.GetTaskTargets(created.ID); err != nil || len(targets) != 0 {
-		t.Fatalf("tenant 22 task targets = %+v, %v", targets, err)
+	// Cross-tenant target reads now fail closed instead of returning an empty list.
+	if targets, err := distB.GetTaskTargets(created.ID); err == nil {
+		t.Fatalf("tenant 22 read tenant 11 targets: %+v", targets)
 	}
 	if err := distB.CancelTask(created.ID); err == nil {
 		t.Fatal("tenant 22 cancelled tenant 11 task")

@@ -10,5 +10,14 @@
   "business.k8s.namespace.action.configmap": "ConfigMap",
   "business.k8s.namespace.action.secret": "Secret",
   "business.k8s.namespace.action.service": "Service",
-  "business.k8s.namespace.action.workload": "工作负载"
+  "business.k8s.namespace.action.workload": "工作负载",
+  "business.shared.taskStatus.pending": "未开始",
+  "business.shared.taskStatus.running": "执行中",
+  "business.shared.taskStatus.succeeded": "成功",
+  "business.shared.taskStatus.partial": "部分成功",
+  "business.shared.taskStatus.failed": "失败",
+  "business.shared.taskStatus.canceled": "已取消",
+  "business.shared.taskStatus.unknown": "状态未知",
+  "business.shared.taskStatus.retryable": "可重试",
+  "business.shared.taskStatus.unknownHint": "远端状态未知，无法确认执行结果；请先人工核对目标，再进行重试或回滚。"
 }

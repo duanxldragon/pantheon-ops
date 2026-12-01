@@ -1,0 +1,95 @@
+{
+  "token": "ux06-filedist-1796027086198",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T08:24:51.836Z"
+    },
+    {
+      "step": "fixtures",
+      "at": "2026-11-30T08:24:52.254Z",
+      "taskId": null,
+      "hostId": 1,
+      "fileId": 19,
+      "scopeName": "omx_accept_20261121_cmdb02-prod-scope"
+    },
+    {
+      "step": "dialogOpen",
+      "at": "2026-11-30T08:24:54.369Z"
+    },
+    {
+      "step": "initialReview",
+      "at": "2026-11-30T08:24:56.001Z",
+      "inputs": 1,
+      "summary": "共 1 个目标 · 已核对 0 · 待填写 1 · 格式不符 0 · 状态已变化 0"
+    },
+    {
+      "step": "malformedReview",
+      "at": "2026-11-30T08:24:56.739Z",
+      "focusedId": "filedist-fingerprint-1",
+      "summary": "共 1 个目标 · 已核对 0 · 待填写 0 · 格式不符 1 · 状态已变化 0"
+    },
+    {
+      "step": "staleReview",
+      "at": "2026-11-30T08:24:57.454Z",
+      "summary": "共 1 个目标 · 已核对 0 · 待填写 0 · 格式不符 0 · 状态已变化 1"
+    },
+    {
+      "step": "reReviewed",
+      "at": "2026-11-30T08:24:58.904Z"
+    },
+    {
+      "step": "darkReview",
+      "at": "2026-11-30T08:25:02.676Z"
+    },
+    {
+      "step": "createBlocked",
+      "at": "2026-11-30T08:25:07.467Z",
+      "code": 403,
+      "message": "permission.denied"
+    },
+    {
+      "step": "scheduledDetail",
+      "at": "2026-11-30T08:25:13.869Z",
+      "status": "pending"
+    },
+    {
+      "step": "failedDetail",
+      "at": "2026-11-30T08:25:16.013Z",
+      "progress": "50%",
+      "retry": "仅重试失败目标（1）"
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-01-fingerprint-malformed-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-02-fingerprint-stale-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-03-fingerprint-stale-narrow-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-04-fingerprint-dark-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-05-create-blocked-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-05-scheduled-task-detail-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-06-filedist-workflow\\browser\\ux06-06-retry-failed-targets-1440x900.png"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "fixtures": {
+    "taskId": null,
+    "hostId": 1,
+    "fileId": 19,
+    "scopeName": "omx_accept_20261121_cmdb02-prod-scope",
+    "fixtureTaskIds": [
+      6,
+      7
+    ]
+  },
+  "gaps": [
+    {
+      "step": "createTask",
+      "code": 403,
+      "message": "permission.denied"
+    }
+  ],
+  "expectedConsoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

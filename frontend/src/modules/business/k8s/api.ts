@@ -183,12 +183,17 @@ export interface K8sWorkloadRow {
 export interface K8sWorkloadListResp {
   items: K8sWorkloadRow[];
   total: number;
+  // Provider continuation token. Empty means the list is complete; in the
+  // mixed-kind view the backend always clears it, so the count is page-sized.
+  continueToken?: string;
 }
 
 export interface K8sWorkloadListQuery {
   clusterId: number;
   namespace?: string;
   kind?: string;
+  limit?: number;
+  continue?: string;
 }
 
 export interface K8sPodRow {
@@ -202,6 +207,7 @@ export interface K8sPodRow {
 export interface K8sPodListResp {
   items: K8sPodRow[];
   total: number;
+  continueToken?: string;
 }
 
 export function getK8sWorkloadList(params: K8sWorkloadListQuery) {
@@ -212,10 +218,18 @@ export function getK8sWorkloadList(params: K8sWorkloadListQuery) {
   });
 }
 
-export function getK8sWorkloadPods(clusterId: number, namespace: string, kind: string, name: string) {
+export function getK8sWorkloadPods(
+  clusterId: number,
+  namespace: string,
+  kind: string,
+  name: string,
+  limit?: number,
+  continueToken?: string,
+) {
   return apiRequest<K8sPodListResp>({
     url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/pods`,
     method: 'get',
+    params: { limit, continue: continueToken },
   });
 }
 
@@ -295,6 +309,27 @@ export interface K8sReleasePayload {
   image: string;
   strategy?: string;
   idempotencyKey?: string;
+  expectedPreviewHash?: string;
+}
+
+export interface K8sReleasePreview {
+  clusterId: number;
+  namespace: string;
+  workloadType: string;
+  workloadName: string;
+  containerName: string;
+  imageBefore: string;
+  imageAfter: string;
+  imageUnchanged: boolean;
+  desiredReplicas: number;
+  updatedReplicas: number;
+  availableReplicas: number;
+  readyReplicas: number;
+  generation: number;
+  revision: string;
+  conditionSummary: string;
+  warnings: string[];
+  previewHash: string;
 }
 
 export function getK8sReleaseList(params?: K8sReleaseListQuery) {
@@ -302,6 +337,14 @@ export function getK8sReleaseList(params?: K8sReleaseListQuery) {
     url: '/business/k8s/releases',
     method: 'get',
     params,
+  });
+}
+
+export function previewK8sRelease(data: K8sReleasePayload) {
+  return apiRequest<K8sReleasePreview>({
+    url: '/business/k8s/releases/preview',
+    method: 'post',
+    data,
   });
 }
 
@@ -339,13 +382,14 @@ export interface K8sConfigMapRow {
 export interface K8sConfigMapListResp {
   items: K8sConfigMapRow[];
   total: number;
+  continueToken?: string;
 }
 
-export function getK8sConfigMaps(clusterId: number, namespace?: string) {
+export function getK8sConfigMaps(clusterId: number, namespace?: string, limit?: number, continueToken?: string) {
   return apiRequest<K8sConfigMapListResp>({
     url: `/business/k8s/clusters/${clusterId}/configmaps`,
     method: 'get',
-    params: namespace ? { namespace } : undefined,
+    params: { namespace, limit, continue: continueToken },
   });
 }
 
@@ -378,13 +422,14 @@ export interface K8sSecretRow {
 export interface K8sSecretListResp {
   items: K8sSecretRow[];
   total: number;
+  continueToken?: string;
 }
 
-export function getK8sSecrets(clusterId: number, namespace?: string) {
+export function getK8sSecrets(clusterId: number, namespace?: string, limit?: number, continueToken?: string) {
   return apiRequest<K8sSecretListResp>({
     url: `/business/k8s/clusters/${clusterId}/secrets`,
     method: 'get',
-    params: namespace ? { namespace } : undefined,
+    params: { namespace, limit, continue: continueToken },
   });
 }
 
@@ -771,13 +816,24 @@ export interface K8sRestoreListResp {
 export interface K8sStorageLocationRow {
   id: number;
   name: string;
+  clusterId?: number;
   provider: string;
   bucket: string;
   region?: string;
   endpoint?: string;
   isDefault: boolean;
+  phase?: string;
+  message?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface K8sVeleroSyncResult {
+  clusterId: number;
+  backups: number;
+  schedules: number;
+  restores: number;
+  locations: number;
 }
 
 export interface K8sVeleroStatus {
@@ -808,6 +864,13 @@ export function createK8sSchedule(data: { name: string; clusterId: number; cronE
   return apiRequest<K8sScheduleRow>({ url: '/business/k8s/backup/schedules', method: 'post', data });
 }
 
+export function updateK8sSchedule(
+  id: number,
+  data: { name: string; clusterId: number; cronExpression: string; enabled: boolean; backupTemplate: Record<string, unknown> },
+) {
+  return apiRequest<{ updated: boolean }>({ url: `/business/k8s/backup/schedules/${id}`, method: 'put', data });
+}
+
 export function deleteK8sSchedule(id: number) {
   return apiRequest<{ deleted: boolean }>({ url: `/business/k8s/backup/schedules/${id}`, method: 'delete' });
 }
@@ -836,12 +899,27 @@ export function getK8sVeleroStatus(clusterId: number) {
   return apiRequest<K8sVeleroStatus>({ url: '/business/k8s/backup/velero/status', method: 'get', params: { clusterId } });
 }
 
-export function getK8sStorageLocationList() {
-  return apiRequest<K8sStorageLocationRow[]>({ url: '/business/k8s/backup/locations', method: 'get' });
+export function getK8sStorageLocationList(clusterId?: number) {
+  return apiRequest<K8sStorageLocationRow[]>({
+    url: '/business/k8s/backup/locations',
+    method: 'get',
+    params: clusterId ? { clusterId } : undefined,
+  });
 }
 
-export function createK8sStorageLocation(data: { name: string; provider: string; bucket: string; region?: string; endpoint?: string; accessKeyId?: string; secretAccessKey?: string; isDefault: boolean }) {
+export function createK8sStorageLocation(data: { name: string; clusterId?: number; provider: string; bucket: string; region?: string; endpoint?: string; accessKeyId?: string; secretAccessKey?: string; isDefault: boolean }) {
   return apiRequest<K8sStorageLocationRow>({ url: '/business/k8s/backup/locations', method: 'post', data });
+}
+
+export function syncK8sBackupResources(clusterId: number) {
+  // Importing a large cluster touches every CRD, so the request budget is
+  // wider than the default 10s used by list endpoints.
+  return apiRequest<K8sVeleroSyncResult>({
+    url: '/business/k8s/backup/sync',
+    method: 'post',
+    params: { clusterId },
+    timeout: 60_000,
+  });
 }
 
 export function deleteK8sStorageLocation(id: number) {

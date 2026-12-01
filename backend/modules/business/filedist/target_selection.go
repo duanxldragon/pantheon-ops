@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -19,6 +20,24 @@ import (
 // errPermissionDenied is the API message key returned for authorization
 // failures across create/execute/validate paths in this module.
 const errPermissionDenied = "permission.denied"
+
+var hostFingerprintPattern = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
+
+// validateHostFingerprints rejects unsafe targets before any row is written.
+// Execution alone would fail closed, but a task must not be created in a state
+// every target is guaranteed to reject.
+func validateHostFingerprints(targets []TargetConfig) error {
+	for _, target := range targets {
+		fingerprint := strings.TrimSpace(target.HostFingerprint)
+		if fingerprint == "" {
+			return common.NewBadRequest("business.filedist.task.hostFingerprintRequired")
+		}
+		if !hostFingerprintPattern.MatchString(fingerprint) {
+			return common.NewBadRequest("business.filedist.create.invalidFingerprint")
+		}
+	}
+	return nil
+}
 
 // FileDistributionAuthorizer is a composition port for current actor policy and
 // source-file permission. It must refresh authority on every call, including
@@ -45,6 +64,9 @@ func (s *DistributionService) CreateAuthorizedTask(ctx context.Context, dto Dist
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		targets, scope, err := s.resolveAuthorizedTargets(ctx, tx, actorID, dto.FileID, "create", dto.Selection, dto.ScopeVersion, dto.Targets)
 		if err != nil {
+			return err
+		}
+		if err := validateHostFingerprints(targets); err != nil {
 			return err
 		}
 		snapshot := append([]TargetConfig(nil), targets...)

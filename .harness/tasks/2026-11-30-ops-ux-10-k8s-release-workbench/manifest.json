@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-10-k8s-release-workbench",
+  "title": "UX-10 Kubernetes 发布预览与 rollout 工作台",
+  "goal": "从受权的 Kubernetes 对象生成可核对的发布意图，并提供收敛与回滚视图。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-16-capability-matrix"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-10",
+    "K8S-01",
+    "K8S-06"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/k8s/release/ReleaseList.tsx",
+    "frontend/src/modules/business/k8s/api.ts",
+    "backend/modules/business/k8s/release/release_handler.go",
+    "backend/modules/business/k8s/release/release_service.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "复用发布意图、reconcile 和 rollback。按集群、namespace、workload、容器选择，显示当前/目标镜像和执行状态。页面和文档只把 Helm 表述为登记/快照，不提供 Chart 生命周期操作。"
+    ],
+    "out": [
+      "Helm Chart install/upgrade/rollback、Helm 市场与通用 Kubernetes 编辑器。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/k8s/release/ReleaseList.tsx",
+      "frontend/src/modules/business/k8s/api.ts",
+      "backend/modules/business/k8s/release/release_handler.go",
+      "backend/modules/business/k8s/release/release_service.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "发布预览可逐容器核对。目标或版本变化有冲突提示，重复确认有可验证的幂等语义。",
+    "rollout 显示副本和失败条件，支持经授权的 reconcile/回滚，并在真实 K8s 记录终态。",
+    "页面不把 Helm 登记快照表述为部署管理；能力矩阵记录 Helm 的边界定位。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "backend 运行 go test -count=1 ./modules/business/k8s/release/...；frontend 跑 K8s 发布 smoke 与构建；隔离 K8s 复验。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/review.md"
+}

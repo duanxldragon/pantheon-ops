@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-13-instance-environment",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T12:30:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/service instance environment validation)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081",
+      "frontend": "http://127.0.0.1:5173",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/service modules/business/bizscope modules/business/opsinit",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no files listed"
+    },
+    {
+      "command": "go vet ./modules/business/service/... ./modules/business/bizscope/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "VET_OK"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<redacted-isolated-local-dsn> PANTHEON_TEST_REDIS_ADDR=127.0.0.1:26321 go test -count=1 -timeout 30m ./modules/business/service/... ./modules/business/bizscope/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "service 45.318s (includes TestCreateInstanceValidatesEnvironmentAgainstScopeDefinitions, TestCreateInstanceFallsBackToLegacyEnvironmentsWithoutDefinitions, TestCreateInstanceRejectsLegacyCodeWhenAllDefinitionsInactive, TestExistingInstanceSurvivesEnvironmentDefinitionRemoval); bizscope 8.319s (includes TestEnvironmentCodesStayInsideTenant); DSN credential redacted"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/service tests/unit/business/operational",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "18 files / 161 tests"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "built in 1.03s; only pre-existing INEFFECTIVE_DYNAMIC_IMPORT warning for Login.tsx"
+    },
+    {
+      "command": "go build -buildvcs=false -mod=readonly -o ../.local/acceptance-20261121/pantheon-ops-ux13.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "candidate binary for the isolated stack"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/acceptance-20261121/run-ux13-browser.ps1",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "probe ok=true; probe.log and probe-result.json under browser/; backend and Vite launched hidden and stopped afterwards; isolated DB only"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/service-catalog/instances",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/browser/ux13-01-active-environments-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "service selected: environment value cleared (Arco initial prod value removed)",
+        "environment options: only the service scope's active definition is offered",
+        "inactive definition of the same scope and the active definition of the other scope are absent"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/service-catalog/instances",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/browser/ux13-02-service-switch-cleared-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "switching to a service in another business scope clears the chosen environment",
+        "option list refreshes to that scope's own active definition and drops the previous scope's definition"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/service-catalog/instances",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/browser/ux13-03-created-instance-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "create with the active definition succeeds and the instance row shows the selected environment",
+        "backend direct POST with an inactive code or another scope's code returns the environment_invalid envelope code"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5173/business/service-catalog/instances",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/browser/ux13-04-created-instance-390x844.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "narrow viewport after creation: page header, summary cards, toolbar, and horizontally scrollable table remain usable"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/service-catalog/instances",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/browser/ux13-05-active-environments-dark-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "dark mode renders the same active-definition options with token colors"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "Independent L2 review was not obtained; recorded as an explicit review gap.",
+    "Kubernetes namespace binding is not tied to the instance environment; UX-14/UX-10 own runtime link presentation.",
+    "The deploy package suite was run separately (UX-05 evidence); this task's browser journey covers service instances only.",
+    "Instance update does not re-validate the environment by design (UpdateInstanceRequest has no environment field); legacy instances stay maintainable."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-13-instance-environment/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-13-instance-environment.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-13-instance-environment/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-13-instance-environment.task.md"
+  }
+}

@@ -24,7 +24,8 @@ import {
   type DistributionEventRow,
   type DistributionTargetRow,
 } from './api';
-import { canRetryTask, canStartTask, isTaskActive, taskStatusColor } from './taskState';
+import { canRetryTask, canStartTask, isTaskActive } from './taskState';
+import { hasRemoteUnknown, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusLabelKey, taskStatusTone } from '../shared/taskStatus';
 import { useTaskDetail } from './useTaskDetail';
 import './filedist.css';
 import '../../../assets/list-page.css';
@@ -79,15 +80,26 @@ export default function FiledistDetail() {
     }
   };
   const busy = submitting?.taskId === taskId;
+  // Counters derive from the target rows so "not started", "retryable" and
+  // "remote unknown" mean the same thing as in Deploy and K8s Release.
+  const summary = summarizeTaskStatuses('filedist', targets.map((target) => target.status));
+  const remoteUnknown = hasRemoteUnknown('filedist', targets.map((target) => target.status));
   const status = (value: string) => (
-    <Tag color={taskStatusColor(value)}>
+    <Tag color={taskStatusTone(resolveTaskStatusKind('filedist', value))}>
       {t(`business.filedist.status.${value}`, {
         defaultValue: t('business.filedist.status.unknown'),
       })}
     </Tag>
   );
+  // Backend stores i18n keys for known transfer failures; older rows may carry
+  // a mode-prefixed diagnostic, which is shown as-is rather than hidden behind
+  // a generic "transfer failed".
   const errorMessage = (value?: string) =>
-    value ? t(value, { defaultValue: t('business.filedist.task.transferFailed') }) : '-';
+    !value
+      ? '-'
+      : value.startsWith('business.')
+        ? t(value, { defaultValue: t('business.filedist.task.transferFailed') })
+        : value;
   const targetColumns: ColumnProps<DistributionTargetRow>[] = [
     {
       title: t('business.filedist.hostname'),
@@ -215,11 +227,27 @@ export default function FiledistDetail() {
                     )
                   }
                 >
-                  {t('common.retry')}
+                  {task.failedCount
+                    ? t('business.filedist.retryFailedTargets', { count: task.failedCount })
+                    : t('common.retry')}
                 </Button>
               ) : null}
             </Space>
           </div>
+          {remoteUnknown ? (
+            <Alert
+              type="warning"
+              content={t('business.shared.taskStatus.unknownHint')}
+              closable={false}
+            />
+          ) : null}
+          {task.error ? (
+            <Alert
+              type="error"
+              content={errorMessage(task.error)}
+              closable={false}
+            />
+          ) : null}
           {refreshError ? (
             <Alert
               type="warning"
@@ -242,9 +270,13 @@ export default function FiledistDetail() {
                 label: t('business.filedist.overallProgress'),
                 value: <Progress percent={task.progress ?? 0} />,
               },
-              { label: t('business.filedist.totalHosts'), value: task.totalTargets ?? 0 },
-              { label: t('business.filedist.success'), value: task.successCount ?? 0 },
-              { label: t('business.filedist.failed'), value: task.failedCount ?? 0 },
+              { label: t('business.filedist.totalHosts'), value: targets.length ? summary.total : task.totalTargets ?? 0 },
+              { label: t('business.filedist.success'), value: targets.length ? summary.succeeded : task.successCount ?? 0 },
+              { label: t('business.filedist.failed'), value: targets.length ? summary.failed : task.failedCount ?? 0 },
+              { label: t(taskStatusLabelKey('pending')), value: summary.pending },
+              { label: t(taskStatusLabelKey('running')), value: summary.running },
+              { label: t(taskStatusLabelKey('retryable')), value: summary.retryable },
+              { label: t(taskStatusLabelKey('unknown')), value: summary.unknown },
               { label: t('business.filedist.create.scheduledAt'), value: task.scheduledAt || '-' },
               { label: t('business.filedist.startedAt'), value: task.startedAt || '-' },
               { label: t('business.filedist.finishedAt'), value: task.finishedAt || '-' },

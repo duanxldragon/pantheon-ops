@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-16-capability-matrix",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T13:05:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business capability and acceptance matrix docs)",
+    "reviewer": "none required for L1 docs task; maintainer acceptance remains open"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)"
+  },
+  "commands": [
+    {
+      "command": "npm run check:docs-frontmatter",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Frontmatter check passed: 557 docs, 406 with frontmatter"
+    },
+    {
+      "command": "node scripts/harness/check-task-packet.mjs docs/harness/tasks/2026-11-30-*.task.md",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "all 2026-11-30 remediation task packets PASS"
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "pre-existing repo failure: docs/harness/tasks/k8s-recovery.task.md (merged 2026-11-20, outside this plan) lacks the section-based template. The legacy allowlist is intentionally empty and must not absorb template-era docs; history left untouched."
+    },
+    {
+      "command": "npm run check:harness-docs",
+      "cwd": ".",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "after creating this task's summary, the only remaining finding is pre-existing docs/VERSION_MANAGEMENT_GUIDE.md -> ../.github/workflows/foundation-release-cut.yml missing target; all matrix links resolve"
+    }
+  ],
+  "knownGaps": [
+    "planned packages have no summary, browser, or real-provider evidence; the matrix marks them 未提供 instead of passing them.",
+    "Full-repo check:task-packet and check:harness-docs each retain one pre-existing failure unrelated to this task; recorded rather than fixed in history.",
+    "Maintainer visual/functional acceptance remains open; substantive matrix or gate-policy changes follow the maintainer delivery contract."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-16-capability-matrix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-16-capability-matrix.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-16-capability-matrix.task.md"
+  }
+}

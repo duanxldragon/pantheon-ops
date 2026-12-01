@@ -65,6 +65,8 @@ interface ServiceInstanceDetailsProps {
 export default function ServiceInstanceDetails({ id, serviceName, onClose }: ServiceInstanceDetailsProps) {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
+  const canOpenWorkload = hasPerm('business:k8s:workload:list');
+  const canOpenHost = hasPerm('business:cmdb:host:detail');
   const [instance, setInstance] = useState<ServiceInstanceDetail>();
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
@@ -82,6 +84,29 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
     setAttempt((value) => value + 1);
   };
 
+  // The instance keeps the stable identifiers for its runtime object. Links are
+  // only rendered for a permission that can actually open the target page; a
+  // missing target or permission falls back to plain text.
+  const renderTarget = (row: ServiceInstanceDetail) => {
+    if (row.targetType === 'vm') {
+      const label = t('business.service.catalog.hostBinding', { id: row.hostId });
+      return canOpenHost && row.hostId
+        ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link>
+        : label;
+    }
+    const label = `${row.namespace}/${row.workloadKind}/${row.workloadName}`;
+    if (!canOpenWorkload || !row.k8sClusterId || !row.namespace || !row.workloadName) {
+      return label;
+    }
+    const query = new URLSearchParams({
+      clusterId: String(row.k8sClusterId),
+      namespace: row.namespace,
+      kind: row.workloadKind,
+      name: row.workloadName,
+    });
+    return <Link to={`/business/k8s/workload?${query.toString()}`}>{label}</Link>;
+  };
+
   return (
     <AppDrawer visible title={`${t('business.service.instancesTitle')} #${id}`} width="min(720px, 100vw)" footer={null} onCancel={onClose}>
       {error ? (
@@ -93,9 +118,7 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
           <Descriptions column={1} data={[
             { label: t('business.service.instance.service'), value: serviceName || `#${instance.serviceId}` },
             { label: t('business.service.instance.environment'), value: instance.environment },
-            { label: t('business.service.instance.target'), value: instance.targetType === 'vm'
-              ? t('business.service.catalog.hostBinding', { id: instance.hostId })
-              : `${instance.namespace}/${instance.workloadKind}/${instance.workloadName}` },
+            { label: t('business.service.instance.target'), value: renderTarget(instance) },
             { label: t('business.service.instance.currentVersion'), value: instance.currentVersion || '-' },
             { label: t('business.service.instance.observed'), value: instance.observedState },
             { label: t('business.service.instance.health'), value: instance.healthState },

@@ -170,7 +170,7 @@ describe('FileDist intent and schedule', () => {
   };
   const fingerprintA = `SHA256:${'A'.repeat(43)}`;
   const fingerprintB = `SHA256:${'B'.repeat(43)}`;
-  const values = { name: ' release ', fileId: 1, businessScopeId: 7, username: ' ops ', targetPath: ' /opt/app ', hostFingerprints: { 11: fingerprintA, 12: fingerprintB, 99: fingerprintA }, password: ' secret ', privateKey: ' old-key ', maxRetries: 3 };
+  const values = { name: ' release ', fileId: 1, businessScopeId: 7, username: ' ops ', targetPath: ' /opt/app ', hostFingerprints: { 11: { value: fingerprintA, stateVersion: 1 }, 12: { value: fingerprintB, stateVersion: 2 }, 99: { value: fingerprintA, stateVersion: 1 } }, password: ' secret ', privateKey: ' old-key ', maxRetries: 3 };
   it('uses only resolved identities/endpoints, per-host fingerprints and the selected auth mode', () => {
     const payload = buildCreateTaskPayload(values, resolution, 'password', undefined);
     expect(payload.targets.map((target) => [target.hostId, target.host, target.hostFingerprint])).toEqual([[11, '10.0.0.11', fingerprintA], [12, '10.0.0.12', fingerprintB]]);
@@ -184,7 +184,8 @@ describe('FileDist intent and schedule', () => {
     expect(() => buildCreateTaskPayload({ ...values, businessScopeId: 8 }, resolution, 'password', undefined)).toThrow('selectionRequired');
     expect(() => buildCreateTaskPayload(values, { ...resolution, unavailableCount: 1 }, 'password', undefined)).toThrow('selectionRequired');
     expect(() => buildCreateTaskPayload(values, { ...resolution, hosts: [resolution.hosts[0], resolution.hosts[0]] }, 'password', undefined)).toThrow('selectionRequired');
-    expect(() => buildCreateTaskPayload({ ...values, hostFingerprints: { 11: fingerprintA } }, resolution, 'password', undefined)).toThrow('invalidFingerprint');
+    expect(() => buildCreateTaskPayload({ ...values, hostFingerprints: { 11: { value: fingerprintA, stateVersion: 1 } } }, resolution, 'password', undefined)).toThrow('invalidFingerprint');
+    expect(() => buildCreateTaskPayload({ ...values, hostFingerprints: { 11: { value: fingerprintA, stateVersion: 4 }, 12: values.hostFingerprints[12] } }, resolution, 'password', undefined)).toThrow('fingerprintStale');
   });
   it('keeps explicit schedules and refuses malformed dates rather than running immediately', () => {
     expect(normalizeScheduledAt(undefined)).toBeUndefined();

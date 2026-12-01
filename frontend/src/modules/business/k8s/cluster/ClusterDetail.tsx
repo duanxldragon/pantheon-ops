@@ -106,10 +106,11 @@ async function fetchClusterDetail(
 
 async function fetchClusterCollection<T>(
   clusterId: number,
-  request: () => Promise<{ items: T[] }>,
+  request: () => Promise<{ items: T[]; continueToken?: string }>,
   setItems: (value: T[]) => void,
   setLoading: (value: boolean) => void,
   setError: (value: unknown) => void,
+  setToken?: (value: string) => void,
 ): Promise<void> {
   if (!clusterId) {
     return;
@@ -119,9 +120,12 @@ async function fetchClusterCollection<T>(
   try {
     const result = await request();
     setItems(result.items);
+    // A scope switch restarts the provider cursor from page one.
+    setToken?.(result.continueToken || '');
   } catch (requestError) {
     setError(requestError);
     setItems([]);
+    setToken?.('');
   } finally {
     setLoading(false);
   }
@@ -277,7 +281,14 @@ interface ClusterResourceTabProps<T> {
   readonly canManage?: boolean;
   readonly createLabel?: string;
   readonly onCreate?: () => void;
+  // Provider cursor state: a non-empty token means pages remain, even when a
+  // visibility filter leaves the current page empty.
+  readonly hasMore?: boolean;
+  readonly loadingMore?: boolean;
+  readonly onLoadMore?: () => void | Promise<void>;
 }
+
+const RESOURCE_PAGE_SIZE = 100;
 
 function ClusterResourceTab<T>({
   loading,
@@ -291,7 +302,20 @@ function ClusterResourceTab<T>({
   canManage,
   createLabel,
   onCreate,
+  hasMore,
+  loadingMore,
+  onLoadMore,
 }: ClusterResourceTabProps<T>) {
+  const { t } = useTranslation();
+  const loadMoreButton = onLoadMore ? (
+    <Button
+      size="small"
+      loading={loadingMore}
+      onClick={() => void onLoadMore()}
+    >
+      {t('business.k8s.cluster.loadMore')}
+    </Button>
+  ) : null;
   return (
     <>
       {canManage ? (
@@ -305,11 +329,22 @@ function ClusterResourceTab<T>({
       {error && !loading ? (
         <PageError description={errorText} onRetry={onRetry} />
       ) : null}
-      {!loading && !error && data.length === 0 ? (
+      {!loading && !error && data.length === 0 && !hasMore ? (
         <PageEmpty description={emptyText} />
       ) : null}
+      {!loading && !error && data.length === 0 && hasMore ? (
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <PageEmpty description={emptyText} />
+          <Space style={{ justifyContent: 'center', width: '100%' }}>{loadMoreButton}</Space>
+        </Space>
+      ) : null}
       {!loading && !error && data.length > 0 ? (
-        <AppTable rowKey={rowKey} columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
+        <>
+          <AppTable rowKey={rowKey} columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
+          {hasMore ? (
+            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>{loadMoreButton}</Space>
+          ) : null}
+        </>
       ) : null}
     </>
   );
@@ -403,9 +438,13 @@ export default function ClusterDetail() {
   const [configMaps, setConfigMaps] = useState<K8sConfigMapRow[]>([]);
   const [configMapsLoading, setConfigMapsLoading] = useState(false);
   const [configMapsError, setConfigMapsError] = useState<unknown>(null);
+  const [configMapsToken, setConfigMapsToken] = useState('');
+  const [configMapsLoadingMore, setConfigMapsLoadingMore] = useState(false);
   const [secrets, setSecrets] = useState<K8sSecretRow[]>([]);
   const [secretsLoading, setSecretsLoading] = useState(false);
   const [secretsError, setSecretsError] = useState<unknown>(null);
+  const [secretsToken, setSecretsToken] = useState('');
+  const [secretsLoadingMore, setSecretsLoadingMore] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   const [namespaceVisible, setNamespaceVisible] = useState(false);
@@ -435,14 +474,44 @@ export default function ClusterDetail() {
   );
 
   const loadConfigMaps = useCallback(
-    () => fetchClusterCollection(clusterId, () => getK8sConfigMaps(clusterId), setConfigMaps, setConfigMapsLoading, setConfigMapsError),
+    () => fetchClusterCollection(clusterId, () => getK8sConfigMaps(clusterId, undefined, RESOURCE_PAGE_SIZE), setConfigMaps, setConfigMapsLoading, setConfigMapsError, setConfigMapsToken),
     [clusterId],
   );
 
+  const loadMoreConfigMaps = useCallback(async () => {
+    if (!clusterId || !configMapsToken || configMapsLoadingMore) return;
+    setConfigMapsLoadingMore(true);
+    try {
+      const result = await getK8sConfigMaps(clusterId, undefined, RESOURCE_PAGE_SIZE, configMapsToken);
+      const known = new Set(configMaps.map((item) => `${item.namespace}/${item.name}`));
+      setConfigMaps((current) => current.concat(result.items.filter((item) => !known.has(`${item.namespace}/${item.name}`))));
+      setConfigMapsToken(result.continueToken || '');
+    } catch {
+      Message.error(t('business.k8s.cluster.loadMoreFailed'));
+    } finally {
+      setConfigMapsLoadingMore(false);
+    }
+  }, [clusterId, configMaps, configMapsLoadingMore, configMapsToken, t]);
+
   const loadSecrets = useCallback(
-    () => fetchClusterCollection(clusterId, () => getK8sSecrets(clusterId), setSecrets, setSecretsLoading, setSecretsError),
+    () => fetchClusterCollection(clusterId, () => getK8sSecrets(clusterId, undefined, RESOURCE_PAGE_SIZE), setSecrets, setSecretsLoading, setSecretsError, setSecretsToken),
     [clusterId],
   );
+
+  const loadMoreSecrets = useCallback(async () => {
+    if (!clusterId || !secretsToken || secretsLoadingMore) return;
+    setSecretsLoadingMore(true);
+    try {
+      const result = await getK8sSecrets(clusterId, undefined, RESOURCE_PAGE_SIZE, secretsToken);
+      const known = new Set(secrets.map((item) => `${item.namespace}/${item.name}`));
+      setSecrets((current) => current.concat(result.items.filter((item) => !known.has(`${item.namespace}/${item.name}`))));
+      setSecretsToken(result.continueToken || '');
+    } catch {
+      Message.error(t('business.k8s.cluster.loadMoreFailed'));
+    } finally {
+      setSecretsLoadingMore(false);
+    }
+  }, [clusterId, secrets, secretsLoadingMore, secretsToken, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -631,6 +700,9 @@ export default function ClusterDetail() {
                 canManage={canManage}
                 createLabel={t('business.k8s.configmap.create')}
                 onCreate={() => setConfigMapVisible(true)}
+                hasMore={Boolean(configMapsToken)}
+                loadingMore={configMapsLoadingMore}
+                onLoadMore={loadMoreConfigMaps}
               />
             </Tabs.TabPane>
             <Tabs.TabPane key="secrets" title={t('business.k8s.cluster.secretsTab')}>
@@ -646,6 +718,9 @@ export default function ClusterDetail() {
                 canManage={canManage}
                 createLabel={t('business.k8s.secret.create')}
                 onCreate={() => setSecretVisible(true)}
+                hasMore={Boolean(secretsToken)}
+                loadingMore={secretsLoadingMore}
+                onLoadMore={loadMoreSecrets}
               />
             </Tabs.TabPane>
           </Tabs>

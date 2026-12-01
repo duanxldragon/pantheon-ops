@@ -6,6 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
+
 	"gorm.io/gorm"
 )
 
@@ -18,6 +21,7 @@ const (
 	envStatusRequired = "business.bizscope.environment.statusRequired"
 	envTypeInvalid    = "business.bizscope.environment.envTypeInvalid"
 	envTypeRequired   = "business.bizscope.environment.envTypeRequired"
+	activeStatus      = "active"
 )
 
 var validEnvTypes = map[string]bool{"dev": true, "test": true, "prod": true}
@@ -76,7 +80,7 @@ func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool) ([]Env
 	}
 	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)).Order("id asc")
 	if activeOnly {
-		db = db.Where("status = ?", "active")
+		db = db.Where("status = ?", activeStatus)
 	}
 	var rows []BusinessEnvironment
 	if err := db.Find(&rows).Error; err != nil {
@@ -87,6 +91,32 @@ func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool) ([]Env
 		items = append(items, EnvironmentOptionItem{Label: row.Name, Value: row.Code, Code: row.Code, Name: row.Name})
 	}
 	return items, nil
+}
+
+// EnvironmentCodes reads one scope's environment definitions: the active
+// codes plus whether the scope defines any environment at all. Service-instance
+// creation uses it to reject undefined, inactive, foreign-scope, and
+// foreign-tenant environments while keeping the legacy dev/test/prod vocabulary
+// only for scopes that never defined any.
+func (s *Service) EnvironmentCodes(ctx context.Context, scopeID uint64) ([]string, bool, error) {
+	if s.db == nil {
+		return nil, false, errors.New("database.not_initialized")
+	}
+	var rows []BusinessEnvironment
+	err := s.db.WithContext(ctx).
+		Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx)))).
+		Where("business_scope_id = ?", scopeID).
+		Order("id asc").Find(&rows).Error
+	if err != nil {
+		return nil, false, err
+	}
+	codes := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.Status == activeStatus {
+			codes = append(codes, row.Code)
+		}
+	}
+	return codes, len(rows) > 0, nil
 }
 
 // CreateEnvironment validates and creates an environment for a business scope.
@@ -258,7 +288,7 @@ func (s *Service) environmentCodeExists(scopeID uint64, code string, excludeID u
 }
 
 func validEnvironmentStatus(status string) bool {
-	return status == "active" || status == "inactive"
+	return status == activeStatus || status == "inactive"
 }
 
 func toEnvironmentResp(row BusinessEnvironment) EnvironmentListResp {

@@ -137,6 +137,8 @@
   "business.service.catalog.changeTarget": "バインド対象を変更",
   "business.service.catalog.targetChangeHint": "対象の変更では業務スコープ、実行状態、デプロイ参照を検証します。新しい対象をすべて選択してください。",
   "business.service.catalog.targetUnavailable": "選択した対象は利用できません。再選択してください。",
+  "business.service.catalog.environmentUnavailable": "選択した環境は利用できません。このサービスの業務スコープで有効な環境を選択してください。",
+  "business.service.environment_invalid": "環境が無効です。このサービスの業務スコープで有効な環境を選択してください。",
   "business.service.state_stale": "インスタンスの状態が変わりました。一覧を更新し、確認してから再試行してください。",
   "business.service.state_invalid": "現在のインスタンス状態ではこの操作はできません。",
   "business.service.target_invalid": "対象情報が無効です。同じ業務スコープ内でサービスに対応する対象をすべて選択してください。",

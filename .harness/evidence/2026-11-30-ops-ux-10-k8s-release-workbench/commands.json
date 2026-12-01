@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-10-k8s-release-workbench",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T12:10:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "release preview verified with client-go fake + real MySQL; browser journey deferred to unified acceptance"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "release preview endpoint and conflict guard compile"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=... go test -count=1 ./modules/business/k8s/release/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "4.656s; includes TestPreviewReleaseReportsIntentWithoutApplying (read-only preview, degraded warning) and TestCreateRejectsStalePreview (409, no row persisted)"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b --pretty false",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "two-step preview flow and rollout drawer type-check"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/k8s/release/ReleaseList.tsx src/modules/business/k8s/api.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings"
+    }
+  ],
+  "knownGaps": [
+    "Browser acceptance of the two-step preview and rollout drawer is deferred to the unified functional acceptance round.",
+    "Dark theme and 390px rendering for this page were not captured yet.",
+    "Helm remains read-only by contract; no chart editing surface was added."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-10-k8s-release-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-10-k8s-release-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -27,8 +27,6 @@ func TestFileDistRoutesRejectUnsupportedDataScope(t *testing.T) {
 		{"typed-nil", (*common.DataScopeReq)(nil)},
 		{"empty", &common.DataScopeReq{}},
 		{"whitespace", &common.DataScopeReq{Mode: " "}},
-		{"self-numeric-username", &common.DataScopeReq{UserID: 1, Mode: common.DataScopeModeSelf}},
-		{"dept", &common.DataScopeReq{DeptID: 1, Mode: common.DataScopeModeDept}},
 		{"children", &common.DataScopeReq{DeptID: 1, DeptIDs: []uint64{1, 2}, Mode: common.DataScopeModeDeptAndChildren}},
 		{"custom", &common.DataScopeReq{DeptIDs: []uint64{1, 2}, Mode: common.DataScopeModeCustom}},
 		{"unknown", &common.DataScopeReq{Mode: "tenant"}},
@@ -87,7 +85,7 @@ func TestFileDistExplicitUnrestrictedScope(t *testing.T) {
 		router.GET("/allowed", func(c *gin.Context) {
 			c.Set(common.DataScopeContextKey, scope)
 			c.Next()
-		}, requireFileDistUnrestrictedScope, func(c *gin.Context) {
+		}, requireFileDistScope, func(c *gin.Context) {
 			calls++
 			c.Status(http.StatusNoContent)
 		})
@@ -173,15 +171,34 @@ func TestFileDistScopedHandlerPersistence(t *testing.T) {
 		for _, path := range []string{"/storages", "/files", "/tasks", "/tasks/" + id, "/tasks/" + id + "/targets", "/tasks/" + id + "/hosts", "/tasks/" + id + "/events", "/tasks/" + id + "/progress"} {
 			decode(request(http.MethodGet, path, nil), http.StatusOK)
 		}
+		// A restricted scope may not fall back to the legacy target-blind create
+		// path, and cannot manage storages or files it does not own.
 		scope = &common.DataScopeReq{UserID: 7, DeptID: 1, Mode: common.DataScopeModeSelf}
 		decode(request(http.MethodPost, "/tasks", strings.NewReader(string(raw))), http.StatusForbidden)
-		for _, path := range []string{"/tasks/" + id + "/start", "/tasks/" + id + "/cancel", "/tasks/" + id + "/retry"} {
-			decode(request(http.MethodPost, path, nil), http.StatusForbidden)
-		}
-		decode(request(http.MethodDelete, "/tasks/"+id, nil), http.StatusForbidden)
-		decode(request(http.MethodDelete, "/files/"+strconv.FormatUint(file.ID, 10), nil), http.StatusForbidden)
+		decode(request(http.MethodGet, "/storages", nil), http.StatusForbidden)
 		decode(request(http.MethodDelete, "/storages/"+strconv.FormatUint(storage.ID, 10), nil), http.StatusForbidden)
-		decode(request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10)+"/download", nil), http.StatusForbidden)
+		if recorder := request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10), nil); recorder.Code == http.StatusOK {
+			t.Fatalf("self scope read a file it does not own: %s", recorder.Body.String())
+		}
+		if recorder := request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10)+"/download", nil); recorder.Code == http.StatusOK {
+			t.Fatalf("self scope downloaded a file it does not own")
+		}
+		for _, path := range []string{"/tasks/" + id, "/tasks/" + id + "/targets", "/tasks/" + id + "/events", "/tasks/" + id + "/progress"} {
+			if recorder := request(http.MethodGet, path, nil); recorder.Code == http.StatusOK {
+				t.Fatalf("self scope read a task it does not own: %s", path)
+			}
+		}
+		for _, path := range []string{"/tasks/" + id + "/start", "/tasks/" + id + "/cancel", "/tasks/" + id + "/retry"} {
+			if recorder := request(http.MethodPost, path, nil); recorder.Code == http.StatusOK {
+				t.Fatalf("self scope mutated a task it does not own: %s", path)
+			}
+		}
+		if recorder := request(http.MethodDelete, "/tasks/"+id, nil); recorder.Code == http.StatusOK {
+			t.Fatalf("self scope deleted a task it does not own")
+		}
+		if recorder := request(http.MethodDelete, "/files/"+strconv.FormatUint(file.ID, 10), nil); recorder.Code == http.StatusOK {
+			t.Fatalf("self scope deleted a file it does not own")
+		}
 		var persisted DistributionTask
 		if err := db.First(&persisted, created.ID).Error; err != nil || persisted.Status != statusPending || persisted.StartedAt != nil {
 			t.Fatalf("denial changed task: %+v %v", persisted, err)

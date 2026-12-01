@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-06-filedist-workflow",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T16:30:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/filedist bounded fingerprint review + failure localization)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081 (pantheon-ops-ux06.exe built from current working tree)",
+      "frontend": "http://127.0.0.1:5173 (Vite from current working tree, --proxy-target http://127.0.0.1:8081)",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "go test -count=1 ./modules/business/filedist/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "ok github.com/duanxldragon/pantheon-base/backend/modules/business/filedist 2.232s; incl. TestTransferFailureKeyNeverLeaksRawDiagnostics and TestAuthorizedDistributionRejectsUnsafeFingerprintsBeforeRows"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/filedist/FiledistLifetime.test.ts tests/unit/business/filedist/fingerprint-review.test.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "2 files / 30 tests passed in 5.95s; fingerprint-review covers ok/invalid/stale plus 120-host bounded pagination"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "tsc -b && vite build succeeded in 856ms; prebuild contract checks (i18n hardcode/generated scope, shell visual, UI contract, smoke coverage, import path) all passed"
+    },
+    {
+      "command": "npx eslint src/modules/business/filedist tests/unit/business/filedist",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "zero findings on touched frontend files; repository-wide lint baseline remains 4 pre-existing unrelated findings"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File run-ux06-browser.ps1",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Playwright probe PASS on isolated stack: bounded review (1 input for 1 host, <=10 enforced), malformed tag + locate focus, stale tag/Alert/disabled submit, restore + re-resolve, 390x844 and dark screenshots, 7 screenshots, fixtures cleaned (0 task rows, 0 uploaded file rows), only expected console entry is the recorded create 403"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "method consumption receipt verified at closeout"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/commands.json",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Evidence check (strict): 1 file, 0 errors, 0 warnings"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/review.md",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Review check (strict): 1 file, 0 errors"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-11-30-ops-ux-06-filedist-workflow.task.md",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Task packet: 1 file, 0 errors, 0 warnings"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-doc-frontmatter.mjs --root .",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "report-only: 0 errors, 2 pre-existing legacy-metadata warnings"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "OK business overlay contract (53 declared paths, rebuilt tree)"
+    }
+  ],
+  "knownGaps": [
+    "P1 (deferred to UX-07): authorized create path is fail-closed in this acceptance stack — POST /api/v1/business/filedist/tasks returned 403 permission.denied because the current-job/source FileDistributionAuthorizer is not wired (documented in opsinit.go). Wiring that contract is UX-07 scope (fail-closed route strategy and DataScope across create/start/retry); UX-06 did not verify scheduled-task creation through the wizard and does not claim it.",
+    "P1: maintainer final visual/functional acceptance remains the human gate.",
+    "P2: no independent L2 review; findings-first self-review only.",
+    "P3: the scheduled pending task and failed/retry state in the detail screenshots are SQL fixtures; they verify rendering of status/progress/retry count, not a dispatched transfer.",
+    "P3: target fingerprint pagination is unit-tested with 120 hosts, but the browser journey only had one eligible host; the >10-input page slice is not browser-exercised.",
+    "P3: no real SFTP provider or isolated SFTP end-to-end lane was used; fail-closed fingerprint behavior is covered by unit tests, not a live SSH PASS.",
+    "P3: GetTaskEvents returns an empty list by contract, so the events tab stays empty and cannot show execution history."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-06-filedist-workflow/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-06-filedist-workflow.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-06-filedist-workflow.task.md"
+  }
+}

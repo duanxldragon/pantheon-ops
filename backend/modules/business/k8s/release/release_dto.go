@@ -15,6 +15,9 @@ type CreateReleaseRequest struct {
 	Image               string `json:"image" binding:"required"`
 	Strategy            string `json:"strategy"`
 	IdempotencyKey      string `json:"idempotencyKey"`
+	// ExpectedPreviewHash is the hash returned by /releases/preview. When set,
+	// the create is rejected if the live workload changed since the preview.
+	ExpectedPreviewHash string `json:"expectedPreviewHash"`
 }
 
 // RollbackReleaseRequest requests a release rollback.

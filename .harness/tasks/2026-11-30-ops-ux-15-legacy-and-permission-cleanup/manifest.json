@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-15-legacy-and-permission-cleanup",
+  "title": "UX-15 遗留业务组件和未接线权限键清理",
+  "goal": "按真实消费者清理遗留页面和权限声明，保持现有租户升级兼容。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P3",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-15",
+    "SVC-03",
+    "K8S-04",
+    "OBS-05",
+    "AUTH-02"
+  ],
+  "sourceRefs": [
+    "business-overlay.json",
+    "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+    "backend/modules/system/iam/menu/business_overlay_component_registry.go",
+    "frontend/src/modules/business/k8s/index.ts",
+    "backend/modules/business/k8s/k8s_seed.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "business-overlay.json"
+  ],
+  "scope": {
+    "in": [
+      "检查 ServiceList、AlertManagement 与三项观测旧注册的动态消费者；核对 workload:update、configmap:update、secret:update、ingress:create、storage:create。",
+      "确认处置后从源清单更新并重新生成，按实际升级合同处理声明、种子和旧角色。"
+    ],
+    "out": [
+      "平台、IAM 权限机制或生成注册表的本地覆盖。已删除的 serviceinstance 模块以历史记录为准。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/review.md"
+    ],
+    "modify": [
+      "business-overlay.json",
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "backend/modules/system/iam/menu/business_overlay_component_registry.go",
+      "frontend/src/modules/business/k8s/index.ts",
+      "backend/modules/business/k8s/k8s_seed.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness"
+    ]
+  },
+  "acceptanceCriteria": [
+    "每个候选有消费结论。现有种子和历史菜单/角色升级后仍可用；生成注册、路由、权限和 i18n 对齐。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "仓库根运行 npm run check:business-overlay、npm run check:business-boundaries；frontend 跑菜单、权限契约和构建；复验升级样本。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。"
+  ],
+  "humanGates": [
+    "权限与发布策略按现行维护者交付契约处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-15-legacy-and-permission-cleanup.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-15-legacy-and-permission-cleanup/review.md"
+}

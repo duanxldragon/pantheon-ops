@@ -68,9 +68,10 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	hostService := cmdb.InitCmdbModule(r, db, bizScopeService)
 	k8sReader := k8s.InitK8sModule(r, db, hostService, bizScopeService)
 	serviceReader := opsservice.InitServiceModule(r, db, opsservice.Dependencies{
-		BizScopeReader: bizScopeService,
-		CMDBReader:     cmdbCapability,
-		K8sReader:      k8sReader,
+		BizScopeReader:    bizScopeService,
+		CMDBReader:        cmdbCapability,
+		K8sReader:         k8sReader,
+		EnvironmentReader: bizScopeService,
 	})
 	var deployService *deploy.DeployService
 	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {

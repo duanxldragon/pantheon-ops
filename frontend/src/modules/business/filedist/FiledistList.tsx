@@ -18,6 +18,7 @@ import {
   Space,
   Tabs,
   Tag,
+  Typography,
   Upload,
 } from '@arco-design/web-react';
 import { IconDelete, IconPlus, IconUpload } from '@arco-design/web-react/icon';
@@ -44,6 +45,11 @@ import PasswordInput from '../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../shared/SecretTextArea';
 import { isTaskActive, TASK_STATUSES, taskStatusColor } from './taskState';
 import { buildCreateTaskPayload, type CreateTaskFormValues } from './createTaskPayload';
+import {
+  FINGERPRINT_PAGE_SIZE,
+  reviewHostFingerprints,
+  type FingerprintEntry,
+} from './fingerprintReview';
 import { FILE_CHOICE_PAGE_SIZE, useFileChoices } from './useFileChoices';
 import { useFiledistListQuery } from './useFiledistListQuery';
 import {
@@ -112,6 +118,8 @@ export default function FiledistList() {
   const [groups, setGroups] = useState<Array<{ id: number; label: string }>>([]);
   const [selectedScopeId, setSelectedScopeId] = useState<number>();
   const [targetResolution, setTargetResolution] = useState<DeployTargetResolution | null>(null);
+  const [fingerprints, setFingerprints] = useState<Record<string, FingerprintEntry>>({});
+  const [fingerprintPage, setFingerprintPage] = useState(1);
   const [scheduledAtRaw, setScheduledAtRaw] = useState<unknown>(undefined);
   const [authMode, setAuthMode] = useState<'password' | 'privateKey'>('password');
   const [createOptionsLoading, setCreateOptionsLoading] = useState(false);
@@ -237,6 +245,8 @@ export default function FiledistList() {
     createController.current = controller;
     createForm.resetFields();
     setTargetResolution(null);
+    setFingerprints({});
+    setFingerprintPage(1);
     setSelectedScopeId(undefined);
     setCreateError(null);
     setScheduledAtRaw(undefined);
@@ -276,10 +286,26 @@ export default function FiledistList() {
     setCreateSubmitting(false);
     setCreateError(null);
     setTargetResolution(null);
+    setFingerprints({});
+    setFingerprintPage(1);
     setSelectedScopeId(undefined);
     setScheduledAtRaw(undefined);
     createForm.resetFields();
   }, [createForm]);
+
+  const fingerprintReview = useMemo(
+    () => reviewHostFingerprints(targetResolution?.hosts ?? [], fingerprints),
+    [targetResolution, fingerprints],
+  );
+  const locateFingerprint = useCallback(
+    (index: number) => {
+      const host = targetResolution?.hosts[index];
+      if (!host) return;
+      setFingerprintPage(Math.floor(index / FINGERPRINT_PAGE_SIZE) + 1);
+      setTimeout(() => document.getElementById(`filedist-fingerprint-${host.id}`)?.focus());
+    },
+    [targetResolution],
+  );
 
   const submitCreate = async () => {
     if (createInFlight.current) return;
@@ -302,6 +328,13 @@ export default function FiledistList() {
       Message.warning(t('business.filedist.create.selectionRequired'));
       return;
     }
+    const review = reviewHostFingerprints(targetResolution.hosts, fingerprints);
+    if (review.problemCount > 0) {
+      setCreateError(t('business.filedist.create.fingerprintIncomplete'));
+      locateFingerprint(review.firstProblemIndex);
+      return;
+    }
+    values = { ...values, hostFingerprints: fingerprints };
     let payload: CreateTaskPayload;
     try {
       payload = buildCreateTaskPayload(values, targetResolution, authMode, scheduledAtRaw);
@@ -360,7 +393,8 @@ export default function FiledistList() {
     targetResolution.selection.businessScopeId !== selectedScopeId ||
     targetResolution.hosts.length === 0 ||
     targetResolution.unavailableCount > 0 ||
-    targetResolution.ineligibleCount > 0,
+    targetResolution.ineligibleCount > 0 ||
+    fingerprintReview.problemCount > 0,
   );
 
   const fileColumns = useMemo<ColumnProps<FileRecordRow>[]>(
@@ -766,6 +800,8 @@ export default function FiledistList() {
                   createGeneration.current += 1;
                   setSelectedScopeId(value);
                   setTargetResolution(null);
+                  setFingerprints({});
+                  setFingerprintPage(1);
                 }}
               >
                 {scopeOptions.map((item) => (
@@ -783,7 +819,10 @@ export default function FiledistList() {
                   groups={groups}
                   onChange={(resolution) => {
                     createGeneration.current += 1;
+                    // Keep fingerprints for unchanged hosts; state-version
+                    // changes are flagged stale and block submission.
                     setTargetResolution(resolution);
+                    setFingerprintPage(1);
                   }}
                 />
               </Form.Item>
@@ -857,29 +896,90 @@ export default function FiledistList() {
                       onChange={setScheduledAtRaw}
                     />
                   </Form.Item>
-                  {targetResolution.hosts.map((host) => (
-                    <Form.Item
-                      className="filedist-target-config__fingerprint"
-                      key={host.id}
-                      field={`hostFingerprints.${host.id}`}
-                      label={t('business.filedist.create.hostFingerprintFor', {
-                        host: `${host.hostname} · ${host.ip}`,
-                      })}
-                      rules={[
-                        { required: true },
-                        {
-                          match: /^SHA256:[A-Za-z0-9+/]{43}$/,
-                          message: t('business.filedist.create.invalidFingerprint'),
-                        },
-                      ]}
-                    >
-                      <Input
-                        autoComplete="off"
-                        placeholder={t('business.filedist.create.fingerprintPlaceholder')}
-                      />
-                    </Form.Item>
-                  ))}
                 </div>
+                <Divider orientation="left">
+                  {t('business.filedist.create.fingerprintReview', {
+                    count: targetResolution.hosts.length,
+                  })}
+                </Divider>
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  <Typography.Text type="secondary">
+                    {t('business.filedist.create.fingerprintSummary', {
+                      total: targetResolution.hosts.length,
+                      ok: fingerprintReview.okCount,
+                      missing: fingerprintReview.missingCount,
+                      invalid: fingerprintReview.invalidCount,
+                      stale: fingerprintReview.staleCount,
+                    })}
+                  </Typography.Text>
+                  {fingerprintReview.staleCount > 0 ? (
+                    <Alert
+                      type="warning"
+                      content={t('business.filedist.create.fingerprintRefresh')}
+                    />
+                  ) : null}
+                  <div className="filedist-fingerprint-review">
+                    {fingerprintReview.items
+                      .slice(
+                        (fingerprintPage - 1) * FINGERPRINT_PAGE_SIZE,
+                        fingerprintPage * FINGERPRINT_PAGE_SIZE,
+                      )
+                      .map(({ host, status }) => (
+                        <div className="filedist-fingerprint-row" key={host.id}>
+                          <span className="filedist-fingerprint-row__host">
+                            {host.hostname} · {host.ip}
+                          </span>
+                          <Input
+                            id={`filedist-fingerprint-${host.id}`}
+                            className="filedist-fingerprint-row__input"
+                            autoComplete="off"
+                            value={fingerprints[String(host.id)]?.value ?? ''}
+                            aria-invalid={status !== 'ok'}
+                            aria-label={t('business.filedist.create.hostFingerprintFor', {
+                              host: `${host.hostname} · ${host.ip}`,
+                            })}
+                            placeholder={t('business.filedist.create.fingerprintPlaceholder')}
+                            onChange={(value) =>
+                              setFingerprints((previous) => ({
+                                ...previous,
+                                [String(host.id)]: { value, stateVersion: host.stateVersion },
+                              }))
+                            }
+                          />
+                          <Tag
+                            color={
+                              status === 'ok'
+                                ? 'green'
+                                : status === 'stale'
+                                  ? 'orange'
+                                  : status === 'invalid'
+                                    ? 'red'
+                                    : 'gray'
+                            }
+                          >
+                            {t(`business.filedist.create.fingerprintStatus.${status}`)}
+                          </Tag>
+                        </div>
+                      ))}
+                  </div>
+                  {targetResolution.hosts.length > FINGERPRINT_PAGE_SIZE ? (
+                    <Pagination
+                      simple
+                      current={fingerprintPage}
+                      pageSize={FINGERPRINT_PAGE_SIZE}
+                      total={targetResolution.hosts.length}
+                      onChange={setFingerprintPage}
+                    />
+                  ) : null}
+                  {fingerprintReview.problemCount > 0 ? (
+                    <Button
+                      type="text"
+                      onClick={() => locateFingerprint(fingerprintReview.firstProblemIndex)}
+                    >
+                      {t('business.filedist.create.fingerprintLocate')}
+                    </Button>
+                  ) : null}
+                </Space>
                 <Alert type="warning" content={t('business.filedist.create.endpointHint')} />
               </>
             ) : null}

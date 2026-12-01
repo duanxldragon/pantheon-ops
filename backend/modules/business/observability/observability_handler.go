@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -129,6 +130,7 @@ func (h *ObservabilityHandler) RegisterLegacyRoutes(obs gin.IRoutes) {
 	obs.GET("/notification-channels/:id", h.GetNotificationChannel)
 	obs.PUT("/notification-channels/:id", h.UpdateNotificationChannel)
 	obs.DELETE("/notification-channels/:id", h.DeleteNotificationChannel)
+	obs.POST("/notification-channels/:id/test", h.TestNotificationChannel)
 }
 
 // Datasource handlers
@@ -363,6 +365,10 @@ func (h *ObservabilityHandler) CreateAlertRule(c *gin.Context) {
 	}
 	createdBy := c.GetString("username")
 	resp, err := svc.Create(dto, createdBy, common.GetDataScope(c))
+	if errors.Is(err, errAlertRuleInvalid) {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "create_failed")
 		return
@@ -435,6 +441,10 @@ func (h *ObservabilityHandler) UpdateAlertRule(c *gin.Context) {
 		return
 	}
 	if err := svc.Update(id, dto, common.GetDataScope(c)); err != nil {
+		if errors.Is(err, errAlertRuleInvalid) {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
 		common.FailWithCode(c, http.StatusInternalServerError, "update_failed")
 		return
 	}
@@ -622,6 +632,27 @@ func (h *ObservabilityHandler) UpdateNotificationChannel(c *gin.Context) {
 	}
 
 	common.Success(c, gin.H{"message": "updated"})
+}
+
+// TestNotificationChannel sends a synthetic notification so an operator can
+// verify a channel without waiting for a real alert.
+func (h *ObservabilityHandler) TestNotificationChannel(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.notification.audit.test", common.BusinessUpdate)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	svc, ok := h.notifications(c)
+	if !ok {
+		return
+	}
+	if err := svc.SendTest(id, common.GetDataScope(c)); err != nil {
+		// The channel keeps its stored secret; only the delivery error is surfaced.
+		common.FailWithError(c, common.CodeError, err, "observability.channel_test_failed")
+		return
+	}
+	common.Success(c, gin.H{"sent": true})
 }
 
 // DeleteNotificationChannel removes the channel identified by the path id.

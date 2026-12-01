@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-16-capability-matrix",
+  "title": "UX-16 业务能力和验收矩阵",
+  "goal": "让业务能力状态、对应任务和证据在同一候选上可追溯。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-16-capability-matrix.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-cmdb-asset-lifecycle",
+    "2026-11-30-ops-business-page-decomposition",
+    "2026-11-30-ops-async-task-status-presentation"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-16",
+    "DOC-01",
+    "DOC-02",
+    "DOC-03",
+    "DOC-04"
+  ],
+  "sourceRefs": [
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "启动时更新能力与验收矩阵，覆盖 UX-01 至 UX-16、补充包（CMDB 资产生命周期、部署大页面拆分、异步任务状态表现）及独立治理项。每行记录入口、权限、验证类型、SHA 和开放项。"
+    ],
+    "out": [
+      "Sonar 配置由独立包处置；历史结果保留适用候选。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/commands.json"
+    ],
+    "modify": [
+      "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+      "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "UX-01 至 UX-16、补充包、候选验证、代码/CI/浏览器/真实 provider/独立评审/人工终验均可追踪。",
+    "缺失证据明确标注，T13B 测试范围和 T19 真实环境范围可以从矩阵回查。",
+    "CMDB-01/02、PERF-04、K8S-06 与 5.2 状态词汇的处置状态可从矩阵回查。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "仓库根运行 npm run check:docs-frontmatter 和 npm run check:task-packet；核查任务、候选、证据链接。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "根据实际风险记录检查结果与复核结论。"
+  ],
+  "humanGates": [
+    "验收矩阵或门禁策略有实质变更时按维护者交付契约处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-16-capability-matrix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-16-capability-matrix.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-16-capability-matrix/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

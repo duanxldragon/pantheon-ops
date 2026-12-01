@@ -37,6 +37,18 @@ export function addArgoCDServer(data: {
   return apiRequest<ArgoCDServerRow>({ url: '/business/cicd/argocd/servers', method: 'post', data });
 }
 
+// The auth token and CA bundle keep/replace semantics match the backend: an omitted
+// authToken keeps the stored token, and caCert is tri-state — omitted keeps the bundle,
+// an empty string clears it back to system trust, a value replaces it.
+export function updateArgoCDServer(id: number, data: {
+  name: string;
+  endpoint: string;
+  authToken?: string;
+  caCert?: string;
+}) {
+  return apiRequest<{ updated: boolean }>({ url: `/business/cicd/argocd/servers/${id}`, method: 'put', data });
+}
+
 export function deleteArgoCDServer(id: number) {
   return apiRequest<{ deleted: boolean }>({ url: `/business/cicd/argocd/servers/${id}`, method: 'delete' });
 }
@@ -75,6 +87,10 @@ export function getArgoCDRepositoryList(serverId?: number) {
 
 export function addArgoCDRepository(data: { serverId: number; repoUrl: string; name?: string; branch?: string; type: string; username?: string; password?: string }) {
   return apiRequest<ArgoCDRepositoryRow>({ url: '/business/cicd/argocd/repositories', method: 'post', data });
+}
+
+export function updateArgoCDRepository(id: number, data: { serverId: number; repoUrl: string; name?: string; branch?: string; type: string; username?: string; password?: string }) {
+  return apiRequest<{ updated: boolean }>({ url: `/business/cicd/argocd/repositories/${id}`, method: 'put', data });
 }
 
 export function deleteArgoCDRepository(id: number) {
@@ -126,6 +142,17 @@ export function createArgoCDApplication(data: {
   destinationNamespace?: string;
 }) {
   return apiRequest<ArgoCDApplicationRow>({ url: '/business/cicd/argocd/applications', method: 'post', data });
+}
+
+export function updateArgoCDApplication(id: number, data: {
+  project?: string;
+  sourceRepoUrl?: string;
+  sourcePath?: string;
+  sourceTargetRev?: string;
+  destinationServer?: string;
+  destinationNamespace?: string;
+}) {
+  return apiRequest<{ updated: boolean }>({ url: `/business/cicd/argocd/applications/${id}`, method: 'put', data });
 }
 
 export function deleteArgoCDApplication(id: number) {

@@ -109,6 +109,9 @@ export default function EnvironmentList() {
   );
 
   const updateQuery = (patch: Partial<EnvironmentListQuery>) => setQuery((current) => ({ ...current, ...patch }));
+  // Any scope or filter change invalidates the current page: restarting from
+  // page one avoids landing past the end of a smaller filtered result.
+  const updateQueryFromStart = (patch: Partial<EnvironmentListQuery>) => setQuery((current) => ({ ...current, page: 1, ...patch }));
 
   const handleSubmit = async (values: EnvironmentPayload) => {
     if (!scopeId) {
@@ -201,13 +204,16 @@ export default function EnvironmentList() {
         <SearchToolbar
           keyword={query.code ?? ''}
           keywordPlaceholder={t(key('keywordPlaceholder'))}
-          onKeywordChange={(code) => updateQuery({ code })}
+          onKeywordChange={(code) => updateQueryFromStart({ code })}
           inlineFilters={
             <Select
               allowClear
               placeholder={t(key('field.scope'))}
               value={scopeId}
-              onChange={(value) => setScopeId(value as number | undefined)}
+              onChange={(value) => {
+                setScopeId(value as number | undefined);
+                updateQueryFromStart({});
+              }}
               style={{ minWidth: 180 }}
             >
               {(scopes ?? []).map((scope) => (
@@ -218,7 +224,7 @@ export default function EnvironmentList() {
             </Select>
           }
           advancedFilters={
-            <Input allowClear placeholder={t(key('field.name'))} value={query.name} onChange={(name) => updateQuery({ name })} />
+            <Input allowClear placeholder={t(key('field.name'))} value={query.name} onChange={(name) => updateQueryFromStart({ name })} />
           }
           advancedActiveCount={Number(Boolean(query.name))}
           hasActiveFilters={Boolean(query.code || query.name)}

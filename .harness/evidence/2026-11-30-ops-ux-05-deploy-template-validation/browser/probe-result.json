@@ -1,0 +1,70 @@
+{
+  "token": "ux05-template-1796010620633",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T03:50:28.944Z"
+    },
+    {
+      "step": "backendRejectsScalarPlatformScripts",
+      "at": "2026-11-30T03:50:29.522Z",
+      "status": 400,
+      "code": 400,
+      "message": "business.deploy.task.templateInvalid: step prepare: platformScripts must be an object mapping OS names to script strings"
+    },
+    {
+      "step": "fixturesCreated",
+      "at": "2026-11-30T03:50:29.910Z",
+      "templateId": 4
+    },
+    {
+      "step": "editOpened",
+      "at": "2026-11-30T03:50:33.849Z"
+    },
+    {
+      "step": "invalidParameterJsonBlocked",
+      "at": "2026-11-30T03:50:34.472Z"
+    },
+    {
+      "step": "storedConfigUnchangedAfterInvalidSchema",
+      "at": "2026-11-30T03:50:34.715Z",
+      "appPort": "8080"
+    },
+    {
+      "step": "invalidPlatformScriptsBlocked",
+      "at": "2026-11-30T03:50:35.452Z"
+    },
+    {
+      "step": "storedConfigUnchangedAfterInvalidScripts",
+      "at": "2026-11-30T03:50:35.658Z"
+    },
+    {
+      "step": "narrowViewport",
+      "at": "2026-11-30T03:50:36.854Z"
+    },
+    {
+      "step": "darkViewport",
+      "at": "2026-11-30T03:50:41.233Z"
+    },
+    {
+      "step": "validEditSaved",
+      "at": "2026-11-30T03:50:43.102Z",
+      "appPort": "9090",
+      "platformScripts": {
+        "linux": "echo linux"
+      }
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-05-deploy-template-validation\\browser\\ux05-01-invalid-parameter-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-05-deploy-template-validation\\browser\\ux05-02-invalid-platform-scripts-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-05-deploy-template-validation\\browser\\ux05-03-invalid-platform-scripts-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-05-deploy-template-validation\\browser\\ux05-04-invalid-platform-scripts-dark-1440x900.png"
+  ],
+  "consoleErrors": [],
+  "ok": true,
+  "fixtures": [
+    "/business/deploy/packages/14",
+    "/business/deploy/templates/4"
+  ]
+}

@@ -1,6 +1,9 @@
 package filedist
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -29,5 +32,33 @@ func TestUploadContextRemoteDirUsesPathPins(t *testing.T) {
 	}
 	if strings.Contains(body, "localDir := path.Dir") {
 		t.Fatalf("sftp_client.go must keep %q for the local download directory (host separator), not path.Dir", local)
+	}
+}
+
+func TestTransferFailureKeyNeverLeaksRawDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"nil", nil, "business.filedist.task.transferFailed"},
+		{"cancel", fmt.Errorf("ssh_dial_failed: %w", context.Canceled), executionInterruptedKey},
+		{"mismatch", errors.New("filedist.host_key_mismatch"), "business.filedist.task.hostKeyMismatch"},
+		{"missing", errors.New("filedist.host_fingerprint_required"), "business.filedist.task.hostFingerprintRequired"},
+		{"private-key", fmt.Errorf("parse_private_key_failed: %w", errors.New("ssh: no key found")), "business.filedist.task.privateKeyInvalid"},
+		{"dial", fmt.Errorf("ssh_dial_failed: %w", errors.New("dial tcp 10.0.0.9:22: connection refused")), "business.filedist.task.sshDialFailed"},
+		{"remote-size", errors.New("verify_remote_size_mismatch: local 10 remote 4"), "business.filedist.task.verifyFailed"},
+		{"unknown", errors.New("unexpected backend diagnostic"), "business.filedist.task.transferFailed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			key := transferFailureKey(tc.err)
+			if key != tc.want {
+				t.Fatalf("transferFailureKey(%v) = %q, want %q", tc.err, key, tc.want)
+			}
+			if strings.ContainsAny(key, ":/ ") || strings.Contains(key, "10.0.0.9") {
+				t.Fatalf("key %q leaks raw diagnostics or is not an i18n key", key)
+			}
+		})
 	}
 }

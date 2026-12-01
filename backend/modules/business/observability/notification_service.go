@@ -164,6 +164,20 @@ func (s *NotificationService) DeleteChannel(id uint64, scopes ...*common.DataSco
 	return nil
 }
 
+// SendTest delivers a synthetic notification through one channel so operators
+// can verify connectivity without waiting for a real alert. It never returns
+// or echoes channel credentials.
+func (s *NotificationService) SendTest(channelID uint64, scopes ...*common.DataScopeReq) error {
+	if _, err := s.GetChannelByID(channelID, scopes...); err != nil {
+		return err
+	}
+	return s.SendNotification(channelID, 0, 0, "Pantheon test notification", "info", map[string]interface{}{
+		"text":    "This is a test notification sent from the Pantheon observability console.",
+		"source":  "manual_test",
+		"channel": channelID,
+	})
+}
+
 // SendNotification sends an alert notification through a channel.
 func (s *NotificationService) SendNotification(channelID, eventID, ruleID uint64, ruleName, severity string, message map[string]interface{}) error {
 	var channel NotificationChannel

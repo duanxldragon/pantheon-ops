@@ -27,14 +27,28 @@ const (
 	HostConnectivityReachable   = "reachable"
 	HostConnectivityUnreachable = "unreachable"
 
-	HostTransitionAssign       = "assign"
-	HostTransitionMaintenance  = "maintenance"
-	HostTransitionRetire       = "retire"
+	HostTransitionAssign      = "assign"
+	HostTransitionMaintenance = "maintenance"
+	HostTransitionRetire      = "retire"
+	// HostSourceManual marks inventory maintained by hand; HostSourceImport marks
+	// rows materialised by a CSV import. Collection does not change provenance.
+	HostSourceManual = "manual"
+	HostSourceImport = "import"
+
 	HostTransitionConnectivity = "connectivity"
 
 	errHostStateInvalid = "cmdbhost.state.invalid"
 	errHostStateStale   = "cmdbhost.state.stale"
 )
+
+// normalizedHostSource keeps legacy rows (created before source_type existed)
+// readable as manual inventory.
+func normalizedHostSource(source string) string {
+	if strings.EqualFold(strings.TrimSpace(source), HostSourceImport) {
+		return HostSourceImport
+	}
+	return HostSourceManual
+}
 
 // TransitionState applies one validated host lifecycle or connectivity transition.
 func (s *HostService) TransitionState(id uint64, req HostStateTransitionRequest, actor string, dataScope *common.DataScopeReq) (*HostResponse, error) {

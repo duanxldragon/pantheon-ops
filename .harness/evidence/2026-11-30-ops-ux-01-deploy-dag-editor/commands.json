@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-01-deploy-dag-editor",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T15:55:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/deploy template DAG editor + save-time DAG validation)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081 (pantheon-ops-ux02.exe, deploy backend source unchanged except template validation)",
+      "frontend": "http://127.0.0.1:5173 (Vite from current working tree)",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Method consumption verified at closeout: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md"
+    },
+    {
+      "command": "go build ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "current working tree backend builds with template save-time DAG validation"
+    },
+    {
+      "command": "go test ./modules/business/deploy/... -count=1",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0.105s; deploy package incl. TestBuildTemplateAggregateRejectsCycleWithStepCode and imported orchestrator DAG tests"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "includes template/dag.ts extraction"
+    },
+    {
+      "command": "npx vitest run",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "56 files / 442 tests passed in 102.02s; includes the new deploy-template-dag suite (4 tests)"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/operational/deploy-template-dag.test.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "4/4 PASS in 1.98s: branched layering order, legacy linear order, cycle location, and self/unknown/duplicate/empty set"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "vite build succeeded in 1.02s; gates check:i18n-generated-scope, check:system-datetime-presentation, check:shell-visual-contract and check:ui-contract all passed"
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "4 problems (3 errors/1 warning), all pre-existing and unrelated: DeployTaskList fast-refresh exports x2, ServiceCatalog effect setState, AlertCenter ref warning. The new fast-refresh error from exporting analyzeTemplateDag was fixed by moving it to template/dag.ts"
+    },
+    {
+      "command": "node ./scripts/check-shell-visual-contract.mjs && node ./scripts/check-ui-contract.mjs",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "shell visual contract passed; UI contract 0 findings across 409 files (raw Arco token replaced with Pantheon surface tokens)"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/acceptance-20261121/run-ux01-browser.ps1",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Playwright probe against 5173+8081 on the isolated DB: API-created 4-step script template; initial prepare→install→verify→notify order, valid tag, 4 nodes; UI adds prepare as second dependency of verify and PUT persists both; reorder notify above verify PUT persists sort; delete persists 3 steps; injected prepare→verify edge shows localized cycle message and Save issues zero PUT; 1440/390 widths and dark theme captured. Fixtures API+SQL deleted afterwards; 0 unexpected console errors"
+    }
+  ],
+  "environment": {
+    "notes": [
+      "Isolated acceptance DB and Redis; synthetic template only, no production credentials or secrets used.",
+      "Vite started hidden via frontend/scripts/start-smoke-vite.mjs and stopped by the run script."
+    ]
+  },
+  "knownGaps": [
+    "P1 human gate: maintainer final visual and functional acceptance has not been performed.",
+    "No independent L2 reviewer; recorded as an explicit review gap.",
+    "The browser probe uses an API-created script template on the isolated acceptance DB; it verifies UI/API persistence of dependencies, ordering and deletion, not execution on real hosts.",
+    "Execution order mirrors the orchestrator topoOrder and is unit-tested, but no task was created and executed from the edited template to compare task-preview order live.",
+    "Keyboard-only traversal and focus order of the graph panel were not scripted; controls are standard Arco Buttons.",
+    "npm run lint is red on pre-existing unrelated findings (DeployTaskList exports x2, ServiceCatalog effect, AlertCenter warning)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor.task.md"
+  }
+}

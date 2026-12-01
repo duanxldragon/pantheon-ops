@@ -293,18 +293,6 @@
       "importPath": "../../modules/business/observability/TraceExplorer"
     },
     {
-      "key": "business/observability/MetricSourceList",
-      "importPath": "../../modules/business/observability/MetricSourceList"
-    },
-    {
-      "key": "business/observability/AlertRuleList",
-      "importPath": "../../modules/business/observability/AlertRuleList"
-    },
-    {
-      "key": "business/observability/AlertRecordList",
-      "importPath": "../../modules/business/observability/AlertRecordList"
-    },
-    {
       "key": "business/filedist/FiledistList",
       "importPath": "../../modules/business/filedist/FiledistList"
     },

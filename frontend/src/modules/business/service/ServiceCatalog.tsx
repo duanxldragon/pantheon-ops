@@ -52,6 +52,10 @@ import { useCatalogOptions } from './useCatalogOptions';
 const { TabPane } = Tabs;
 const FormItem = Form.Item;
 
+// Scopes without environment definitions keep the legacy dev/test/prod
+// vocabulary that instance creation shipped with.
+const legacyEnvironmentOptions: EnvironmentOption[] = ['dev', 'test', 'prod'].map((value) => ({ value, label: value, code: value, name: value }));
+
 const instanceTargetTypeColor = (value: string) => (value === 'k8s' ? 'purple' : 'cyan');
 
 const instanceObservedStateColor = (value: string) => {
@@ -297,6 +301,9 @@ interface InstanceFormModalProps {
   readonly submitting: boolean;
   readonly form: FormInstance<InstanceFormValues>;
   readonly services: ServiceRow[];
+  readonly environmentOptions: EnvironmentOption[];
+  readonly environmentDefined: boolean;
+  readonly environmentLoading: boolean;
   readonly clusters: K8sClusterRow[];
   readonly hosts: HostRow[];
   readonly namespaces: K8sNamespaceRow[];
@@ -327,6 +334,9 @@ function InstanceFormModal({
   submitting,
   form,
   services,
+  environmentOptions,
+  environmentDefined,
+  environmentLoading,
   clusters,
   hosts,
   namespaces,
@@ -365,7 +375,8 @@ function InstanceFormModal({
         </> : null}
         {!editing ? <>
         <FormItem field="serviceId" label={t('business.service.catalog.field.service')} rules={[{ required: true }]}><Select showSearch filterOption={false} onSearch={onServiceSearch} onChange={onServiceChange} loading={optionsLoading}>{services.map((item) => <Select.Option key={item.id} value={item.id}>{item.applicationName} / {item.name}</Select.Option>)}</Select></FormItem>
-        <FormItem field="environment" label={t('business.service.instance.environment')} rules={[{ required: true }]}><Select><Select.Option value="dev">Dev</Select.Option><Select.Option value="test">Test</Select.Option><Select.Option value="prod">Prod</Select.Option></Select></FormItem>
+        <FormItem field="environment" label={t('business.service.instance.environment')} rules={[{ required: true }]}><Select loading={environmentLoading}>{(environmentDefined ? environmentOptions : legacyEnvironmentOptions).map((option) => <Select.Option key={option.value} value={option.value}>{option.label || option.value}</Select.Option>)}</Select></FormItem>
+        {environmentDefined && environmentOptions.length === 0 ? <Alert type="error" content={t('business.service.catalog.environmentUnavailable')} /> : null}
         </> : null}
         {!editing || changingTarget ? <>
         <FormItem field="targetType" label={t('business.service.instance.target')} rules={[{ required: true }]}><Select onChange={onTargetTypeChange}>{allowedTargetTypes.map((value) => <Select.Option key={value} value={value}>{t(`business.service.catalog.runtime.${value}`)}</Select.Option>)}</Select></FormItem>
@@ -413,6 +424,10 @@ export default function ServiceCatalog() {
     };
   });
   const [scopeEnvOptions, setScopeEnvOptions] = useState<EnvironmentOption[]>([]);
+  const [instanceEnvironmentOptions, setInstanceEnvironmentOptions] = useState<EnvironmentOption[]>([]);
+  const [instanceEnvironmentDefined, setInstanceEnvironmentDefined] = useState(false);
+  const [instanceEnvironmentLoading, setInstanceEnvironmentLoading] = useState(false);
+  const [instanceEnvironmentError, setInstanceEnvironmentError] = useState<unknown>(null);
   const [totals, setTotals] = useState({ applications: 0, services: 0, instances: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -466,11 +481,37 @@ export default function ServiceCatalog() {
       .catch(() => { if (active) setScopeEnvOptions([]); });
     return () => { active = false; };
   }, [selectedScopeId]);
+  // Instance creation follows the selected service's own scope definitions.
+  // Switching services clears both the option list and the chosen value.
+  useEffect(() => {
+    queueMicrotask(() => {
+      setInstanceEnvironmentOptions([]);
+      setInstanceEnvironmentDefined(false);
+      setInstanceEnvironmentError(null);
+      setInstanceEnvironmentLoading(Boolean(instanceVisible && selectedService));
+    });
+    if (!instanceVisible || !selectedService) {
+      return undefined;
+    }
+    let active = true;
+    Promise.all([
+      getEnvironmentOptions(selectedService.businessScopeId, true),
+      getEnvironmentOptions(selectedService.businessScopeId, false),
+    ])
+      .then(([activeOptions, allOptions]) => {
+        if (!active) return;
+        setInstanceEnvironmentDefined((allOptions ?? []).length > 0);
+        setInstanceEnvironmentOptions(activeOptions ?? []);
+      })
+      .catch((error) => { if (active) setInstanceEnvironmentError(error); })
+      .finally(() => { if (active) setInstanceEnvironmentLoading(false); });
+    return () => { active = false; };
+  }, [instanceVisible, selectedService]);
   // Same vocabulary as the scope's own environment definitions; dev/test/prod
   // when no scope is chosen or its definitions are unreadable/unset.
   const environmentFilterOptions = selectedScopeId && scopeEnvOptions.length > 0
     ? scopeEnvOptions.map((item) => ({ value: item.value, label: item.label || item.name }))
-    : ['dev', 'test', 'prod'].map((value) => ({ value, label: value }));
+    : legacyEnvironmentOptions.map((item) => ({ value: item.value, label: item.label }));
   const applicationLookup = useCallback((signal: AbortSignal) => getApplicationList({ page: 1, pageSize: 25, status: 'active', keyword: applicationKeyword }, signal).then((result) => result.items), [applicationKeyword]);
   const applicationOptions = useCatalogOptions(serviceVisible && !editingService, applicationLookup);
   const serviceLookup = useCallback((signal: AbortSignal) => getServiceList({ page: 1, pageSize: 25, status: 'active', keyword: serviceKeyword }, signal).then((result) => result.items), [serviceKeyword]);
@@ -606,7 +647,7 @@ export default function ServiceCatalog() {
   const submitInstance = useCallback(async () => {
     const values = await instanceForm.validate();
     if ((!editingInstance || changingInstanceTarget) && (
-      instanceOptionsLoading || instanceOptionsError || !targetService ||
+      instanceOptionsLoading || instanceOptionsError || instanceEnvironmentLoading || instanceEnvironmentError || !targetService ||
       !resolveAllowedTargetTypes(targetService.runtimeType).includes(values.targetType) ||
       (values.targetType === 'vm' ? !hostOptions.rows.some((item) => item.id === values.hostId) :
         !clusterOptions.rows.some((item) => item.id === values.k8sClusterId) ||
@@ -615,6 +656,13 @@ export default function ServiceCatalog() {
     )) {
       Message.error(t('business.service.catalog.targetUnavailable'));
       return;
+    }
+    if (!editingInstance) {
+      const allowedEnvironments = instanceEnvironmentDefined ? instanceEnvironmentOptions : legacyEnvironmentOptions;
+      if (!allowedEnvironments.some((option) => option.value === values.environment)) {
+        Message.error(t('business.service.catalog.environmentUnavailable'));
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -633,7 +681,7 @@ export default function ServiceCatalog() {
     } finally {
       setSubmitting(false);
     }
-  }, [changingInstanceTarget, clusterOptions.rows, editingInstance, hostOptions.rows, instanceForm, instanceOptionsError, instanceOptionsLoading, load, namespaceOptions.rows, operationFailed, t, targetService, workloadOptions.rows]);
+  }, [changingInstanceTarget, clusterOptions.rows, editingInstance, hostOptions.rows, instanceEnvironmentDefined, instanceEnvironmentError, instanceEnvironmentLoading, instanceEnvironmentOptions, instanceForm, instanceOptionsError, instanceOptionsLoading, load, namespaceOptions.rows, operationFailed, t, targetService, workloadOptions.rows]);
 
   const toggleApplication = useCallback(async (row: ApplicationRow, active: boolean) => {
     try { await updateApplication(row.id, { status: active ? 'active' : 'inactive' }); await load(); }
@@ -764,7 +812,7 @@ export default function ServiceCatalog() {
     setSelectedService(service);
     setInstanceTargetType(targetType);
     clearTarget();
-    instanceForm.setFieldsValue({ serviceId, targetType });
+    instanceForm.setFieldsValue({ serviceId, targetType, environment: undefined });
   };
 
   return (
@@ -884,6 +932,9 @@ export default function ServiceCatalog() {
         submitting={submitting}
         form={instanceForm}
         services={serviceOptions.rows}
+        environmentOptions={instanceEnvironmentOptions}
+        environmentDefined={instanceEnvironmentDefined}
+        environmentLoading={instanceEnvironmentLoading}
         clusters={clusterOptions.rows}
         hosts={hostOptions.rows}
         namespaces={namespaceOptions.rows}
@@ -891,8 +942,8 @@ export default function ServiceCatalog() {
         editing={editingInstance}
         changingTarget={changingInstanceTarget}
         onChangingTarget={(enabled) => { clearTarget(); setChangingInstanceTarget(enabled); const targetType = editingInstance?.targetType === 'k8s' ? 'k8s' : 'vm'; setInstanceTargetType(targetType); instanceForm.setFieldsValue({ targetType }); }}
-        optionsLoading={instanceOptionsLoading}
-        optionsError={instanceOptionsError}
+        optionsLoading={instanceOptionsLoading || instanceEnvironmentLoading}
+        optionsError={instanceOptionsError || instanceEnvironmentError}
         clusterId={selectedClusterId}
         namespace={selectedNamespace}
         workloadKind={selectedWorkloadKind}

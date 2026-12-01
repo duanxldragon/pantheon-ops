@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-02-deploy-wizard",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T14:10:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/deploy task wizard + instance deep link)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081 (current tree build pantheon-ops-ux02.exe)",
+      "frontend": "http://127.0.0.1:5173",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md"
+    },
+    {
+      "command": "CGO_ENABLED=0 go build -o ../.local/acceptance-20261121/pantheon-ops-ux02.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "current working tree backend binary used by the smoke stack"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root@tcp(127.0.0.1:33321)/ops_acceptance_formal_20261121?charset=utf8mb4&parseTime=True&loc=Local' go test ./modules/business/deploy/ -run 'Preview|Selected' -count=1 -v",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "16 preview/ticket/selection tests passed in 47.624s, including forgery+expiry+budget, replay idempotency, actor/request/persisted drift, credential-version invalidation, secret non-disclosure"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no output after the wizard/select fixes"
+    },
+    {
+      "command": "npx vitest run",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "55 files / 438 tests passed; includes deploy-secret-params unit tests"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "vite build succeeded in 1.16s"
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "3 errors / 1 warning, none introduced by this task: DeployTaskList exports two UX-04 secret helpers (pre-existing uncommitted work), ServiceCatalog has a pre-existing set-state-in-effect error, AlertCenter has a ref-deps warning"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts --api-base-url http://127.0.0.1:8081/api/v1 --proxy-target http://127.0.0.1:8081 -- tests/smoke/business/deploy/deploy-pages.spec.ts -g wizard",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "wizard smoke passed in 25.9s: empty-required stays on step 1, step gate, back/forward keeps values, target resolution, context switch clears stale resolution, review summary, instance deep link prefills scope/host/name; 4 screenshots captured"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts --api-base-url http://127.0.0.1:8081/api/v1 --proxy-target http://127.0.0.1:8081 -- tests/smoke/business/deploy/deploy-pages.spec.ts -g 'edit action routes back'",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "the edited existing smoke now walks 下一步 -> edit remark -> resolve -> 下一步 -> 保存修改 and passes in 11.3s"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/deploy/task",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-review-1440.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "review step shows source, package version, action, business scope, resolved target, executor, and a masked-secret policy hint",
+        "step indicator marks 预览与确认 active and the footer offers 上一步 / 创建任务",
+        "back navigation kept the entered name, package, scope and target resolution"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5173/business/deploy/task",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-review-390.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "narrow viewport keeps the three-step indicator, review rows, alert and footer buttons readable",
+        "body scrollWidth stays within the viewport"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/deploy/task?createFor=service-instance",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-deep-link.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "instance deep link opens the wizard with 已关联服务实例 alert, prefilled name, business scope and the instance host already selected",
+        "dark mode renders the wizard, alert and target selector with token colors"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/deploy/task",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-step-source.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "source step keeps the entered name and package after walking through the target step and back"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "Keyboard-only traversal of the wizard was not scripted separately; the step buttons are ordinary Arco buttons and Enter reorder/keyboard smoke exists elsewhere.",
+    "Loading/empty/error/rejected states of the whole wizard were not re-shot; UX-05 already records those for the deploy forms, and this task's error path is the existing form validation plus preview ticket tests.",
+    "The duplicate-confirm/expiry behavior is proven by backend preview tests, not by a second browser confirm; the frontend preview modal was unchanged by this task.",
+    "npm run lint is red on pre-existing uncommitted UX-04 exports and unrelated ServiceCatalog/AlertCenter findings.",
+    "Maintainer final visual and functional acceptance remains the human gate."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-02-deploy-wizard/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-02-deploy-wizard.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-02-deploy-wizard.task.md"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-velero-storage-location",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T11:28:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent on real k3s + Velero + MinIO",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "k3s v1.36.3+k3s1 at 115.190.251.143:6443, Velero namespace velero, MinIO 192.168.94.127:9000 bucket ops-t19-minio-1128"
+  },
+  "commands": [
+    {
+      "command": "POST /api/v1/business/k8s/backup/locations {name pantheon-bsl-verify, provider minio, bucket ops-t19-minio-1128, endpoint http://192.168.94.127:9000, clusterId 1}",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "200; the product wrote the credential secret and the BSL, then the registry row"
+    },
+    {
+      "command": "kubectl -n velero get bsl pantheon-bsl-verify -o yaml",
+      "cwd": "115.190.251.143",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "provider aws, s3Url http://192.168.94.127:9000, credential pantheon-bsl-pantheon-bsl-verify, status.phase Available"
+    },
+    {
+      "command": "kubectl -n velero get secret pantheon-bsl-pantheon-bsl-verify",
+      "cwd": "115.190.251.143",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "secret present, key cloud holds the [default] aws credentials"
+    },
+    {
+      "command": "GET /api/v1/business/k8s/backup/locations?clusterId=1",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "3 locations; pantheon-bsl-verify + ops-t19-minio-1128 Available, stale default Unavailable with provider message"
+    },
+    {
+      "command": "GET /api/v1/business/k8s/backup/velero/status?clusterId=1",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "storageLocations = 3 from the live CRD list"
+    },
+    {
+      "command": "go build ./... ; go test -count=1 ./modules/business/k8s/backup/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/backup-workbench.spec.ts --workers=1",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "locations tab renders phase tags and the create action against live data"
+    }
+  ],
+  "knownGaps": [
+    "Independent L2 review not obtained.",
+    "No delete/recreate browser journey was executed.",
+    "Only the S3/MinIO provider was exercised.",
+    "Verification BSL remains on the cluster pending maintainer sign-off."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-velero-storage-location/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-velero-storage-location.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-velero-storage-location.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-velero-storage-location/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-velero-storage-location/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-velero-storage-location/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

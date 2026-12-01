@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-sonarcloud-scan",
+  "title": "CI 恢复 SonarCloud 扫描与门禁结果",
+  "goal": "恢复扫描器访问 SonarCloud，并记录当前候选的真实质量门禁结果。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-sonarcloud-scan.task.md",
+  "activation": "sonar-project-access",
+  "dependencies": [],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "CI",
+    "SonarCloud HTTP 403"
+  ],
+  "sourceRefs": [
+    ".github/workflows/sonarcloud.yml",
+    "sonar-project.properties"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "检查工作流和 SonarCloud 项目权限，凭据可用性由具备项目授权的维护者核验；记录扫描链接及合并规则适用情况。"
+    ],
+    "out": [
+      "凭据值、生产配置与质量阈值变更交由已有授权及门禁策略决定。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-sonarcloud-scan/summary.md",
+      ".harness/evidence/2026-11-30-ops-sonarcloud-scan/commands.json"
+    ],
+    "modify": [
+      ".github/workflows/sonarcloud.yml",
+      "sonar-project.properties"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "目标候选扫描越过 JRE 引导并产出分析和质量门禁结果。",
+    "有权限时查证合并规则；若仍受限记录缺口。扫描通过与质量通过分别报告。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "读取 Actions 扫描日志和 SonarCloud 门禁结果，固定 SHA 与验证时间。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-sonarcloud-scan/"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "根据实际风险记录检查结果与复核结论。"
+  ],
+  "humanGates": [
+    "凭据修复或扫描配置变更按项目授权与维护者门禁策略处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-sonarcloud-scan/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-sonarcloud-scan.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-sonarcloud-scan/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-sonarcloud-scan/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

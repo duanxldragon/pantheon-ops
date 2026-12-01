@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -43,6 +44,9 @@ const kindColor: Record<string, string> = {
   DaemonSet: 'cyan',
 };
 
+// Page size for each provider cursor request; the backend normalizes the bound.
+const WORKLOAD_PAGE_SIZE = 100;
+
 interface WorkloadTablePanelProps {
   readonly clusterId: number | undefined;
   readonly loading: boolean;
@@ -50,10 +54,20 @@ interface WorkloadTablePanelProps {
   readonly data: K8sWorkloadRow[];
   readonly columns: ColumnProps<K8sWorkloadRow>[];
   readonly onRetry: () => void | Promise<void>;
+  // A non-empty provider continuation token: more pages exist beyond the ones
+  // already rendered, even when visibility filters leave this page empty.
+  readonly hasMore: boolean;
+  readonly loadingMore: boolean;
+  readonly onLoadMore: () => void | Promise<void>;
 }
 
-function WorkloadTablePanel({ clusterId, loading, error, data, columns, onRetry }: WorkloadTablePanelProps) {
+function WorkloadTablePanel({ clusterId, loading, error, data, columns, onRetry, hasMore, loadingMore, onLoadMore }: WorkloadTablePanelProps) {
   const { t } = useTranslation();
+  const loadMoreButton = (
+    <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
+      {t('business.k8s.workload.loadMore')}
+    </Button>
+  );
   return (
     <Card className="page-panel system-list__table-card">
       {!clusterId ? (
@@ -63,38 +77,77 @@ function WorkloadTablePanel({ clusterId, loading, error, data, columns, onRetry 
       {clusterId && error && !loading ? (
         <PageError onRetry={onRetry} />
       ) : null}
-      {clusterId && !loading && !error && data.length === 0 ? (
+      {clusterId && !loading && !error && data.length === 0 && !hasMore ? (
         <PageEmpty description={t('business.k8s.workload.empty')} />
       ) : null}
+      {/* A filtered-out page can still carry a valid cursor for a restricted user. */}
+      {clusterId && !loading && !error && data.length === 0 && hasMore ? (
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <PageEmpty description={t('business.k8s.workload.emptyPageHint')} />
+          <Space style={{ justifyContent: 'center', width: '100%' }}>{loadMoreButton}</Space>
+        </Space>
+      ) : null}
       {clusterId && !loading && !(error && data.length === 0) && data.length > 0 ? (
-        <AppTable
-          rowKey={(record) => `${record.kind}/${record.namespace}/${record.name}`}
-          columns={columns}
-          data={data}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-        />
+        <>
+          <AppTable
+            rowKey={(record) => `${record.kind}/${record.namespace}/${record.name}`}
+            columns={columns}
+            data={data}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+          {hasMore ? (
+            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>{loadMoreButton}</Space>
+          ) : null}
+        </>
       ) : null}
     </Card>
   );
 }
 
-interface WorkloadPodsPanelProps {
-  readonly podsLoading: boolean;
-  readonly pods: K8sPodRow[];
-  readonly podColumns: ColumnProps<K8sPodRow>[];
-}
-
-function WorkloadPodsPanel({ podsLoading, pods, podColumns }: WorkloadPodsPanelProps) {
+function WorkloadPodsPanel({
+  podsLoading,
+  pods,
+  podColumns,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: {
+  podsLoading: boolean;
+  pods: K8sPodRow[];
+  podColumns: ColumnProps<K8sPodRow>[];
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void | Promise<void>;
+}) {
   const { t } = useTranslation();
   return (
     <>
       {podsLoading ? <PageLoading /> : null}
-      {!podsLoading && pods.length === 0 ? (
+      {!podsLoading && pods.length === 0 && !hasMore ? (
         <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
       ) : null}
+      {!podsLoading && pods.length === 0 && hasMore ? (
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
+          <Space style={{ justifyContent: 'center', width: '100%' }}>
+            <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
+              {t('business.k8s.workload.loadMore')}
+            </Button>
+          </Space>
+        </Space>
+      ) : null}
       {!podsLoading && pods.length > 0 ? (
-        <AppTable rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
+        <>
+          <AppTable rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
+          {hasMore ? (
+            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>
+              <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
+                {t('business.k8s.workload.loadMore')}
+              </Button>
+            </Space>
+          ) : null}
+        </>
       ) : null}
     </>
   );
@@ -104,11 +157,31 @@ export default function WorkloadList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
-  const [clusterId, setClusterId] = useState<number | undefined>();
-  const [namespace, setNamespace] = useState('');
-  const [kind, setKind] = useState('');
+  // Stable deep link from a service instance: ?clusterId=&namespace=&kind=&name=.
+  // The selection is tagged with the link signature so a new link (or any user
+  // change) is honoured without a setState-in-effect reset.
+  const [searchParams] = useSearchParams();
+  const linkSignature = `${searchParams.get('clusterId') ?? ''}|${searchParams.get('namespace') ?? ''}|${searchParams.get('kind') ?? ''}`;
+  const linkedClusterId = Number(searchParams.get('clusterId')) || undefined;
+  const linkedNamespace = searchParams.get('namespace') ?? '';
+  const linkedKindRaw = (searchParams.get('kind') ?? '').toLowerCase();
+  const linkedKind = ['deployment', 'statefulset', 'daemonset'].includes(linkedKindRaw) ? linkedKindRaw : '';
+  const [selection, setSelection] = useState({ signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind });
+  const clusterId = selection.signature === linkSignature ? selection.clusterId : linkedClusterId;
+  const namespace = selection.signature === linkSignature ? selection.namespace : linkedNamespace;
+  const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
+  const updateSelection = useCallback((patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string }>) => {
+    setSelection((current) => {
+      const base = current.signature === linkSignature
+        ? current
+        : { signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind };
+      return { ...base, ...patch, signature: linkSignature };
+    });
+  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind]);
   const [data, setData] = useState<K8sWorkloadRow[]>([]);
+  const [continueToken, setContinueToken] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const [scaleTarget, setScaleTarget] = useState<K8sWorkloadRow | null>(null);
@@ -118,6 +191,8 @@ export default function WorkloadList() {
   const [podsTarget, setPodsTarget] = useState<K8sWorkloadRow | null>(null);
   const [pods, setPods] = useState<K8sPodRow[]>([]);
   const [podsLoading, setPodsLoading] = useState(false);
+  const [podsToken, setPodsToken] = useState('');
+  const [podsLoadingMore, setPodsLoadingMore] = useState(false);
 
   const [logTarget, setLogTarget] = useState<{ clusterId: number; namespace: string; podName: string } | null>(null);
 
@@ -142,6 +217,7 @@ export default function WorkloadList() {
   const loadData = useCallback(async () => {
     if (!clusterId) {
       setData([]);
+      setContinueToken('');
       return;
     }
     setLoading(true);
@@ -151,16 +227,45 @@ export default function WorkloadList() {
         clusterId,
         namespace: namespace || undefined,
         kind: kind || undefined,
+        limit: WORKLOAD_PAGE_SIZE,
       });
       setData(result.items);
+      // A scope/filter/kind switch always restarts the cursor from page one.
+      setContinueToken(result.continueToken || '');
     } catch (requestError) {
       setError(requestError);
       setData([]);
+      setContinueToken('');
       Message.error(t('common.loadFailed'));
     } finally {
       setLoading(false);
     }
   }, [clusterId, kind, namespace, t]);
+
+  const loadMore = useCallback(async () => {
+    if (!clusterId || !continueToken || loadingMore) {
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const result = await getK8sWorkloadList({
+        clusterId,
+        namespace: namespace || undefined,
+        kind: kind || undefined,
+        limit: WORKLOAD_PAGE_SIZE,
+        continue: continueToken,
+      });
+      const known = new Set(data.map((item) => `${item.kind}/${item.namespace}/${item.name}`));
+      setData((current) => current.concat(result.items.filter((item) => !known.has(`${item.kind}/${item.namespace}/${item.name}`))));
+      // An expired provider token fails the request; the error keeps the old
+      // cursor so the retry can run again, and a fresh reload restarts it.
+      setContinueToken(result.continueToken || '');
+    } catch {
+      Message.error(t('business.k8s.workload.loadMoreFailed'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [clusterId, continueToken, data, kind, loadingMore, namespace, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -168,9 +273,11 @@ export default function WorkloadList() {
     });
   }, [loadData]);
 
+  const hasMore = Boolean(continueToken);
   const heroMetrics = useMemo(
     () => [
-      { key: 'total', label: t('business.k8s.workload.hero.total'), value: data.length },
+      // With an open cursor the loaded count is page-sized, never the full total.
+      { key: 'total', label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'), value: data.length },
       {
         key: 'ready',
         label: t('business.k8s.workload.hero.ready'),
@@ -182,7 +289,7 @@ export default function WorkloadList() {
         value: data.filter((item) => item.status === 'progressing').length,
       },
     ],
-    [data, t],
+    [data, hasMore, t],
   );
 
   const handleScale = useCallback(async () => {
@@ -216,14 +323,38 @@ export default function WorkloadList() {
     setPodsTarget(row);
     setPodsLoading(true);
     try {
-      const result = await getK8sWorkloadPods(clusterId, row.namespace, row.kind.toLowerCase(), row.name);
+      const result = await getK8sWorkloadPods(clusterId, row.namespace, row.kind.toLowerCase(), row.name, WORKLOAD_PAGE_SIZE);
       setPods(result.items);
+      setPodsToken(result.continueToken || '');
     } catch {
       setPods([]);
+      setPodsToken('');
     } finally {
       setPodsLoading(false);
     }
   }, [clusterId]);
+
+  const loadMorePods = useCallback(async () => {
+    if (!clusterId || !podsTarget || !podsToken || podsLoadingMore) return;
+    setPodsLoadingMore(true);
+    try {
+      const result = await getK8sWorkloadPods(
+        clusterId,
+        podsTarget.namespace,
+        podsTarget.kind.toLowerCase(),
+        podsTarget.name,
+        WORKLOAD_PAGE_SIZE,
+        podsToken,
+      );
+      const known = new Set(pods.map((item) => item.name));
+      setPods((current) => current.concat(result.items.filter((item) => !known.has(item.name))));
+      setPodsToken(result.continueToken || '');
+    } catch {
+      Message.error(t('business.k8s.workload.loadMoreFailed'));
+    } finally {
+      setPodsLoadingMore(false);
+    }
+  }, [clusterId, podsLoadingMore, podsTarget, podsToken, pods, t]);
 
   const columns = useMemo<ColumnProps<K8sWorkloadRow>[]>(
     () => [
@@ -347,15 +478,16 @@ export default function WorkloadList() {
         <SearchToolbar
           keyword={namespace}
           keywordPlaceholder={t('business.k8s.workload.field.namespacePlaceholder')}
-          onKeywordChange={(value) => setNamespace(value)}
+          onKeywordChange={(value) => updateSelection({ namespace: value })}
           inlineFilters={
             <>
               <Select
                 placeholder={t('business.k8s.workload.field.cluster')}
                 value={clusterId}
                 onChange={(value) => {
-                  setClusterId(value);
+                  updateSelection({ clusterId: value });
                   setData([]);
+                  setContinueToken('');
                 }}
                 style={{ width: 220 }}
               >
@@ -369,7 +501,7 @@ export default function WorkloadList() {
                 allowClear
                 placeholder={t('business.k8s.workload.field.kind')}
                 value={kind || undefined}
-                onChange={(value) => setKind(value || '')}
+                onChange={(value) => updateSelection({ kind: value || '' })}
               >
                 {['deployment', 'statefulset', 'daemonset'].map((item) => (
                   <Select.Option key={item} value={item}>
@@ -381,8 +513,7 @@ export default function WorkloadList() {
           }
           hasActiveFilters={Boolean(namespace || kind)}
           onClearAll={() => {
-            setNamespace('');
-            setKind('');
+            updateSelection({ namespace: '', kind: '' });
           }}
         />
         <WorkloadTablePanel
@@ -392,6 +523,9 @@ export default function WorkloadList() {
           data={data}
           columns={columns}
           onRetry={loadData}
+          hasMore={hasMore}
+          loadingMore={loadingMore}
+          onLoadMore={loadMore}
         />
       </Space>
       <AppModal
@@ -422,7 +556,14 @@ export default function WorkloadList() {
         size="lg"
         footer={null}
       >
-        <WorkloadPodsPanel podsLoading={podsLoading} pods={pods} podColumns={podColumns} />
+        <WorkloadPodsPanel
+          podsLoading={podsLoading}
+          pods={pods}
+          podColumns={podColumns}
+          hasMore={Boolean(podsToken)}
+          loadingMore={podsLoadingMore}
+          onLoadMore={loadMorePods}
+        />
       </AppDrawer>
       <AppDrawer
         visible={Boolean(logTarget)}

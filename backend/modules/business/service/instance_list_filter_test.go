@@ -12,11 +12,11 @@ import (
 func TestListInstancesFiltersByEnvironmentWithExactTotal(t *testing.T) {
 	m, prod, scope := serviceInstanceUpdateFixture(t)
 	m.cmdbReader = fakeHostReader{ref: bizcap.HostRef{ID: 56, BusinessScopeID: 10}}
-	staging, err := m.CreateInstance(context.Background(), CreateInstanceRequest{
-		ServiceID: prod.ServiceID, Environment: "staging", TargetType: TargetTypeVM, HostID: 56,
+	dev, err := m.CreateInstance(context.Background(), CreateInstanceRequest{
+		ServiceID: prod.ServiceID, Environment: "dev", TargetType: TargetTypeVM, HostID: 56,
 	}, "1", scope)
 	if err != nil {
-		t.Fatalf("create staging instance: %v", err)
+		t.Fatalf("create dev instance: %v", err)
 	}
 
 	list := func(q InstanceQuery) *InstanceListResponse {
@@ -32,8 +32,8 @@ func TestListInstancesFiltersByEnvironmentWithExactTotal(t *testing.T) {
 	if resp := list(InstanceQuery{}); resp.Total != 2 {
 		t.Fatalf("no filter should return both instances, got %d", resp.Total)
 	}
-	if resp := list(InstanceQuery{Environment: "staging"}); resp.Total != 1 || resp.Items[0].ID != staging.ID {
-		t.Fatalf("staging filter returned %+v", resp)
+	if resp := list(InstanceQuery{Environment: "dev"}); resp.Total != 1 || resp.Items[0].ID != dev.ID {
+		t.Fatalf("dev filter returned %+v", resp)
 	}
 	if resp := list(InstanceQuery{Environment: "  prod  "}); resp.Total != 1 || resp.Items[0].ID != prod.ID {
 		t.Fatalf("environment filter must trim whitespace, got %+v", resp)

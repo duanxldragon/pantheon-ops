@@ -805,6 +805,34 @@ test.describe('Service instance deploy entry (T20)', () => {
         await route.fulfill({ json: { code: 200, data: [] } });
         return;
       }
+      if (path.endsWith('/templates')) {
+        await route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [{ id: 1, name: 'smoke-template', version: '1.0.0', executionMode: 'orchestrated', defaultAction: 'install', packageId: 1, packageName: 'smoke-package', packageVersion: '1.0.0', status: 'enabled', stepCount: 1, steps: [], parameterSchema: {} }],
+              total: 1,
+              page: 1,
+              pageSize: 100,
+            },
+          },
+        });
+        return;
+      }
+      if (path.endsWith('/packages')) {
+        await route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [{ id: 1, name: 'smoke-package', version: '1.0.0', description: '', installCommand: '', uninstallCommand: '', executionMode: 'orchestrated', status: 'enabled', createdAt: '', updatedAt: '' }],
+              total: 1,
+              page: 1,
+              pageSize: 100,
+            },
+          },
+        });
+        return;
+      }
       await route.fulfill({ json: { code: 200, data: { items: [], total: 0, page: 1, pageSize: 100 } } });
     });
 
@@ -812,6 +840,10 @@ test.describe('Service instance deploy entry (T20)', () => {
     await page.getByRole('button', { name: '新增', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    await dialog.getByLabel('任务名称').fill('smoke-wizard-task');
+    await dialog.locator('.arco-form-item:has(label:text-is("任务模板"))').locator('.arco-select-view').click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: 'smoke-template' }).click();
+    await dialog.getByRole('button', { name: '下一步' }).click();
     const executorItem = dialog.locator('.arco-form-item').filter({ hasText: '执行方式' });
     await executorItem.locator('.arco-select').click();
     const options = page.locator('.arco-select-option:visible');

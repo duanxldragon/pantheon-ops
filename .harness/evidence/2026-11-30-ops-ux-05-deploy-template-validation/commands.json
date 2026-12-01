@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-05-deploy-template-validation",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T12:52:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/deploy template JSON validation)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081",
+      "frontend": "http://127.0.0.1:5173",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "gofmt -l modules/business/deploy",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no files listed"
+    },
+    {
+      "command": "go vet ./modules/business/deploy/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=<redacted-isolated-local-dsn> PANTHEON_TEST_REDIS_ADDR=127.0.0.1:26321 go test -count=1 -timeout 45m ./modules/business/deploy/...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "deploy 915.425s (includes the template config-type and error-classification contract tests); orchestrator 0.022s; executor no test files. An earlier run started while the browser probes held the same isolated MySQL failed TestOwnershipStartDiscoveryDoesNotLockCMDBBeforeAdmission/legacy with context deadline exceeded (34.94s); that test passed alone in 5.354s and the contention-free rerun above is the recorded result. DSN credential redacted"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/service tests/unit/business/operational",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "18 files / 161 tests; regression set around the touched business UI and API modules"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "built in 1.06s; only pre-existing INEFFECTIVE_DYNAMIC_IMPORT warning for Login.tsx"
+    },
+    {
+      "command": "go build -buildvcs=false -mod=readonly -o ../.local/acceptance-20261121/pantheon-ops-ux05.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "candidate binary for the isolated stack"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/acceptance-20261121/run-ux05-browser.ps1",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "probe ok=true; probe.log and probe-result.json under browser/; backend and Vite launched hidden and stopped afterwards; isolated DB only"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/deploy/templates",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/browser/ux05-01-invalid-parameter-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "invalid parameter schema JSON is blocked in the edit form with a field-level message",
+        "the stored config stays unchanged after the refused save (appPort still 8080)"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/deploy/templates",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/browser/ux05-02-invalid-platform-scripts-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "scalar platformScripts is rejected in the form and by the backend with step-located templateInvalid",
+        "the stored config is unchanged after the refused save"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5173/business/deploy/templates",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/browser/ux05-03-invalid-platform-scripts-390x844.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "narrow viewport keeps the rejected step visible and the form remains operable"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/deploy/templates",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/browser/ux05-04-invalid-platform-scripts-dark-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "dark mode renders the same rejected state with token colors"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "Independent L2 review was not obtained; recorded as an explicit review gap.",
+    "DAG canvas editing is UX-01 scope; template creation is exercised through the browser form plus API probe, with full CRUD covered by the deploy suite.",
+    "Maintainer final visual/functional acceptance remains open per humanGates."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-05-deploy-template-validation/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-05-deploy-template-validation.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-05-deploy-template-validation/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-05-deploy-template-validation.task.md"
+  }
+}

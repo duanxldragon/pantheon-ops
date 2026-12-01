@@ -56,6 +56,9 @@ func TestCreateHost(t *testing.T) {
 	if resp.LifecycleState != HostLifecyclePending || resp.ConnectivityState != HostConnectivityUnknown {
 		t.Fatalf("expected split initial state, got %+v", resp)
 	}
+	if resp.SourceType != HostSourceManual {
+		t.Fatalf("manual create must record source manual, got %q", resp.SourceType)
+	}
 	if resp.StateVersion != 1 {
 		t.Fatalf("expected initial state version 1, got %d", resp.StateVersion)
 	}

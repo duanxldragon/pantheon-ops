@@ -10,5 +10,14 @@
   "business.k8s.namespace.action.configmap": "ConfigMaps",
   "business.k8s.namespace.action.secret": "Secrets",
   "business.k8s.namespace.action.service": "Services",
-  "business.k8s.namespace.action.workload": "Workloads"
+  "business.k8s.namespace.action.workload": "Workloads",
+  "business.shared.taskStatus.pending": "Not started",
+  "business.shared.taskStatus.running": "Running",
+  "business.shared.taskStatus.succeeded": "Succeeded",
+  "business.shared.taskStatus.partial": "Partially succeeded",
+  "business.shared.taskStatus.failed": "Failed",
+  "business.shared.taskStatus.canceled": "Canceled",
+  "business.shared.taskStatus.unknown": "Unknown",
+  "business.shared.taskStatus.retryable": "Retryable",
+  "business.shared.taskStatus.unknownHint": "The remote state is unknown, so the outcome cannot be confirmed. Verify the target manually before retrying or rolling back."
 }

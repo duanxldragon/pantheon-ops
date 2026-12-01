@@ -38,6 +38,7 @@ func (h *ReleaseHandler) serviceFor(c *gin.Context) *ReleaseService {
 // RegisterRoutes registers release endpoints.
 func (h *ReleaseHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/releases", h.List)
+	r.POST("/releases/preview", h.Preview)
 	r.POST("/releases", h.Create)
 	r.POST("/releases/:id/rollback", h.Rollback)
 	r.POST("/releases/:id/reconcile", h.Reconcile)
@@ -56,6 +57,22 @@ func (h *ReleaseHandler) List(c *gin.Context) {
 		return
 	}
 	common.Success(c, resp)
+}
+
+// Preview observes the live workload and returns the intent evidence without
+// applying anything.
+func (h *ReleaseHandler) Preview(c *gin.Context) {
+	var req CreateReleaseRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	preview, err := h.serviceFor(c).PreviewRelease(c.Request.Context(), req, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, releaseErrorCode(err), err, "k8s.release.preview_failed")
+		return
+	}
+	common.Success(c, preview)
 }
 
 // Create handles release creation.
@@ -120,7 +137,7 @@ func (h *ReleaseHandler) Reconcile(c *gin.Context) {
 // to code 409 so callers retry with a fresh resourceVersion; every other
 // provider failure stays generic code 500 under the same message key.
 func releaseErrorCode(err error) int {
-	if errors.Is(err, common.ErrConflict) {
+	if errors.Is(err, common.ErrConflict) || errors.Is(err, errReleasePreviewStale) {
 		return codeConflict
 	}
 	return common.CodeError

@@ -512,10 +512,7 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 		return nil, fmt.Errorf("decryption_failed: %w", err)
 	}
 
-	client, err := s.newClient(server.Endpoint, authToken, server.CACert)
-	if err != nil {
-		return nil, err
-	}
+	client, clientErr := s.newClient(server.Endpoint, authToken, server.CACert)
 	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 30*time.Second)
 	defer cancel()
 	history := &ArgoCDSyncHistory{}
@@ -545,11 +542,18 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 		updates := map[string]interface{}{"status": appStatusProgressing, "sync_status": AppStatusUnknown, "health_status": HealthUnknown, "last_error": ""}
 		// Leave time to persist the request result after the HTTP budget expires.
 		requestCtx, requestCancel := withCustomTimeout(opCtx, 10*time.Second)
-		requestErr = client.SyncApplication(requestCtx, current.Name, revision)
+		// A client construction failure is a pre-flight rejection: the sync request
+		// never left this host, so the outcome is definitive and is recorded as a
+		// failed request instead of leaving the previous status painted as current.
+		if clientErr != nil {
+			requestErr = clientErr
+		} else {
+			requestErr = client.SyncApplication(requestCtx, current.Name, revision)
+		}
 		requestCancel()
 		if requestErr != nil {
 			history.Message = appSyncFailedKey
-			if errors.Is(requestErr, errSyncRequestRejected) {
+			if clientErr != nil || errors.Is(requestErr, errSyncRequestRejected) {
 				finished := time.Now().UTC()
 				history.Status, history.FinishedAt = syncHistoryFailed, &finished
 				updates["status"] = AppStatusError
@@ -565,6 +569,9 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 	})
 	if err != nil {
 		return nil, err
+	}
+	if clientErr != nil {
+		return nil, clientErr
 	}
 	if requestErr != nil {
 		return nil, errors.New(appSyncFailedKey)
