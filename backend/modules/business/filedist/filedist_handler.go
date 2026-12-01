@@ -43,14 +43,14 @@ func (h *FileDistHandler) distributionServiceFor(c *gin.Context) *DistributionSe
 
 // RegisterRoutes registers all file distribution routes on a protected group.
 func (h *FileDistHandler) RegisterRoutes(filedist gin.IRoutes) {
-	filedist.Use(requireFileDistUnrestrictedScope)
+	filedist.Use(requireFileDistScope)
 	{
 		// Storage
-		filedist.POST("/storages", h.CreateStorage)
-		filedist.GET("/storages", h.ListStorages)
-		filedist.GET("/storages/:id", h.GetStorage)
-		filedist.PUT("/storages/:id", h.UpdateStorage)
-		filedist.DELETE("/storages/:id", h.DeleteStorage)
+		filedist.POST("/storages", requireFileDistStorageAccess, h.CreateStorage)
+		filedist.GET("/storages", requireFileDistStorageAccess, h.ListStorages)
+		filedist.GET("/storages/:id", requireFileDistStorageAccess, h.GetStorage)
+		filedist.PUT("/storages/:id", requireFileDistStorageAccess, h.UpdateStorage)
+		filedist.DELETE("/storages/:id", requireFileDistStorageAccess, h.DeleteStorage)
 
 		// Files
 		filedist.POST("/files/upload", h.UploadFile)
@@ -216,7 +216,7 @@ func (h *FileDistHandler) ListFiles(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.storageServiceFor(c).ListFiles(query)
+	resp, err := h.storageServiceFor(c).ListFiles(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "list_failed")
 		return
@@ -229,7 +229,7 @@ func (h *FileDistHandler) ListFiles(c *gin.Context) {
 func (h *FileDistHandler) GetFile(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	resp, err := h.storageServiceFor(c).GetFileByID(id)
+	resp, err := h.storageServiceFor(c).GetFileByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -243,14 +243,14 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
 	// Get file info
-	fileInfo, err := h.storageServiceFor(c).GetFileByID(id)
+	fileInfo, err := h.storageServiceFor(c).GetFileByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
 	}
 
 	// Get file path
-	filePath, err := h.storageServiceFor(c).GetFilePath(id)
+	filePath, err := h.storageServiceFor(c).GetFilePath(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "get_path_failed")
 		return
@@ -278,7 +278,7 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 func (h *FileDistHandler) DeleteFile(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	if err := h.storageServiceFor(c).DeleteFile(id); err != nil {
+	if err := h.storageServiceFor(c).DeleteFile(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "delete_failed")
 		return
 	}
@@ -301,9 +301,12 @@ func (h *FileDistHandler) CreateTask(c *gin.Context) {
 	var err error
 	if dto.Selection != nil {
 		resp, err = h.distributionServiceFor(c).CreateAuthorizedTask(c.Request.Context(), dto, common.GetUserID(c), createdBy)
+	} else if !fileDistScopeUnrestricted(common.GetDataScope(c)) {
+		// Restricted roles must authorise targets through the CMDB selection
+		// contract; the legacy path has no ownership or scope checks.
+		common.FailWithCode(c, http.StatusForbidden, "permission.denied")
+		return
 	} else {
-		// Preserve the existing all/admin workflow until the released job-policy
-		// contract is consumed. Restricted scopes remain denied by the route gate.
 		resp, err = h.distributionServiceFor(c).CreateTask(dto, createdBy)
 	}
 	if err != nil {
@@ -322,7 +325,7 @@ func (h *FileDistHandler) ListTasks(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.distributionServiceFor(c).ListTasks(query)
+	resp, err := h.distributionServiceFor(c).ListTasks(query, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "list_failed")
 		return
@@ -335,7 +338,7 @@ func (h *FileDistHandler) ListTasks(c *gin.Context) {
 func (h *FileDistHandler) GetTask(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	resp, err := h.distributionServiceFor(c).GetTaskByID(id)
+	resp, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -347,7 +350,7 @@ func (h *FileDistHandler) GetTask(c *gin.Context) {
 // StartTask begins distributing the file of the task identified by the path id.
 func (h *FileDistHandler) StartTask(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err := h.distributionServiceFor(c).StartTask(id); err != nil {
+	if err := h.distributionServiceFor(c).StartTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusConflict, "start_failed")
 		return
 	}
@@ -358,7 +361,7 @@ func (h *FileDistHandler) StartTask(c *gin.Context) {
 func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	targets, err := h.distributionServiceFor(c).GetTaskTargets(id)
+	targets, err := h.distributionServiceFor(c).GetTaskTargets(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "get_targets_failed")
 		return
@@ -370,7 +373,7 @@ func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
 // GetTaskEvents returns the recorded events of a distribution task.
 func (h *FileDistHandler) GetTaskEvents(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if _, err := h.distributionServiceFor(c).GetTaskByID(id); err != nil {
+	if _, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
 	}
@@ -380,7 +383,7 @@ func (h *FileDistHandler) GetTaskEvents(c *gin.Context) {
 // GetTaskProgress streams task progress updates to the caller.
 func (h *FileDistHandler) GetTaskProgress(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	resp, err := h.distributionServiceFor(c).GetTaskProgress(id)
+	resp, err := h.distributionServiceFor(c).GetTaskProgress(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
 		return
@@ -392,7 +395,7 @@ func (h *FileDistHandler) GetTaskProgress(c *gin.Context) {
 // reached a terminal state. Active transfers must be cancelled first.
 func (h *FileDistHandler) DeleteTask(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err := h.distributionServiceFor(c).DeleteTask(id); err != nil {
+	if err := h.distributionServiceFor(c).DeleteTask(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusConflict, "delete_failed")
 		return
 	}
@@ -403,7 +406,7 @@ func (h *FileDistHandler) DeleteTask(c *gin.Context) {
 func (h *FileDistHandler) CancelTask(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	if err := h.distributionServiceFor(c).CancelTask(id); err != nil {
+	if err := h.distributionServiceFor(c).CancelTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusInternalServerError, "cancel_failed")
 		return
 	}
@@ -415,7 +418,7 @@ func (h *FileDistHandler) CancelTask(c *gin.Context) {
 func (h *FileDistHandler) RetryTask(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 
-	if err := h.distributionServiceFor(c).RetryTask(id); err != nil {
+	if err := h.distributionServiceFor(c).RetryTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusInternalServerError, "retry_failed")
 		return
 	}

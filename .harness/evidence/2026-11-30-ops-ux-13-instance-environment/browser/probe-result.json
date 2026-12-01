@@ -1,0 +1,98 @@
+{
+  "token": "ux13-1796012653420",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T04:24:19.373Z"
+    },
+    {
+      "step": "fixturesCreated",
+      "at": "2026-11-30T04:24:20.248Z",
+      "scopeA": 62,
+      "scopeB": 63,
+      "serviceA": 17,
+      "serviceB": 18,
+      "host": 22,
+      "spareHost": 23
+    },
+    {
+      "step": "inactiveEnvironmentRejected",
+      "at": "2026-11-30T04:24:20.311Z",
+      "status": 200,
+      "code": 400,
+      "message": "business.service.environment_invalid"
+    },
+    {
+      "step": "foreignScopeEnvironmentRejected",
+      "at": "2026-11-30T04:24:20.420Z",
+      "status": 200,
+      "code": 400,
+      "message": "business.service.environment_invalid"
+    },
+    {
+      "step": "scopeAEnvironmentOptions",
+      "at": "2026-11-30T04:24:25.339Z",
+      "options": [
+        "ux13-1796012653420-生产"
+      ]
+    },
+    {
+      "step": "serviceSwitchRefreshedOptions",
+      "at": "2026-11-30T04:24:27.179Z",
+      "options": [
+        "ux13-1796012653420-预发"
+      ],
+      "clearedValue": ""
+    },
+    {
+      "step": "createdInstanceVisible",
+      "at": "2026-11-30T04:24:31.172Z",
+      "row": "ux13-1796012653420-svca prod vm 主机 #22 - unknown unknown 部署 编辑协调卡住状态"
+    },
+    {
+      "step": "narrowViewport",
+      "at": "2026-11-30T04:24:32.250Z"
+    },
+    {
+      "step": "darkViewport",
+      "at": "2026-11-30T04:24:37.705Z",
+      "options": [
+        "ux13-1796012653420-生产"
+      ]
+    },
+    {
+      "step": "legacyInstanceEditableAfterDeactivation",
+      "at": "2026-11-30T04:24:38.386Z",
+      "instanceId": 11,
+      "environment": "prod",
+      "desiredVersion": "1.1"
+    },
+    {
+      "step": "deactivatedEnvironmentRejected",
+      "at": "2026-11-30T04:24:38.447Z",
+      "status": 200,
+      "code": 400,
+      "message": "business.service.environment_invalid"
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-13-instance-environment\\browser\\ux13-01-active-environments-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-13-instance-environment\\browser\\ux13-02-service-switch-cleared-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-13-instance-environment\\browser\\ux13-03-created-instance-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-13-instance-environment\\browser\\ux13-04-created-instance-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-13-instance-environment\\browser\\ux13-05-active-environments-dark-1440x900.png"
+  ],
+  "consoleErrors": [],
+  "ok": true,
+  "fixtures": [
+    "/business/bizscope/62",
+    "/business/bizscope/63",
+    "/business/service/applications/18",
+    "/business/service/services/17",
+    "/business/service/applications/19",
+    "/business/service/services/18",
+    "/business/cmdb/hosts/22",
+    "/business/cmdb/hosts/23",
+    "/business/service/instances/11"
+  ]
+}

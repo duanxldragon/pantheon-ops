@@ -1,0 +1,53 @@
+{
+  "token": "ux04-secret-1796009227450",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T03:27:12.809Z"
+    },
+    {
+      "step": "fixturesCreated",
+      "at": "2026-11-30T03:27:13.746Z",
+      "taskId": 13
+    },
+    {
+      "step": "taskRowVisible",
+      "at": "2026-11-30T03:27:16.403Z"
+    },
+    {
+      "step": "editPasswordState",
+      "at": "2026-11-30T03:27:18.977Z",
+      "empty": true,
+      "hintVisible": true,
+      "inputType": "password"
+    },
+    {
+      "step": "narrowViewport",
+      "at": "2026-11-30T03:27:20.205Z"
+    },
+    {
+      "step": "darkThemePasswordState",
+      "at": "2026-11-30T03:27:24.518Z",
+      "empty": true,
+      "hintVisible": true
+    },
+    {
+      "step": "darkViewport",
+      "at": "2026-11-30T03:27:24.625Z"
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-04-deploy-secrets\\browser\\ux04-01-task-list.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-04-deploy-secrets\\browser\\ux04-02-edit-desktop-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-04-deploy-secrets\\browser\\ux04-03-edit-narrow-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-04-deploy-secrets\\browser\\ux04-04-edit-dark-1440x900.png"
+  ],
+  "consoleErrors": [],
+  "ok": true,
+  "fixtures": [
+    "/business/bizscope/53",
+    "/business/cmdb/hosts/16",
+    "/business/deploy/packages/10",
+    "/business/deploy/tasks/13"
+  ]
+}

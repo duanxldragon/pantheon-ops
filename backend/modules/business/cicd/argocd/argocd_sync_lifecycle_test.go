@@ -3,6 +3,7 @@ package argocd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -109,6 +110,26 @@ func TestSyncRequestFailurePersistence(t *testing.T) {
 				t.Fatalf("uncertain response incorrectly finalized: %+v %+v", stored, histories)
 			}
 		})
+	}
+}
+
+func TestSyncPreflightFailurePersistence(t *testing.T) {
+	db, app := newObservationFixture(t)
+	preflightErr := fmt.Errorf("cicd.argocd_invalid_endpoint: ssrf: DNS resolution failed: no such host")
+	service := NewArgoCDService(db)
+	service.newClient = func(string, string, string) (*ArgoCDClient, error) {
+		return nil, preflightErr
+	}
+	response, err := service.SyncApplication(app.ID, "main")
+	if response != nil || !errors.Is(err, preflightErr) {
+		t.Fatalf("pre-flight error hidden/replaced: %+v, %v", response, err)
+	}
+	stored, histories := readObservationFixture(t, db, app.ID)
+	if len(histories) != 1 || histories[0].Status != syncHistoryFailed || histories[0].FinishedAt == nil || histories[0].Message != appSyncFailedKey {
+		t.Fatalf("pre-flight rejection left history unresolved: %+v", histories)
+	}
+	if stored.Status != AppStatusError || stored.LastError != appSyncFailedKey || stored.SyncStatus != AppStatusUnknown || stored.HealthStatus != HealthUnknown || stored.LastSyncedAt != nil {
+		t.Fatalf("stale success state survived a pre-flight rejection: %+v", stored)
 	}
 }
 

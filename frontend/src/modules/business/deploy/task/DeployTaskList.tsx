@@ -19,9 +19,8 @@ import {
   Tag,
   Typography,
 } from '@arco-design/web-react';
-import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
-import { IconClose, IconDelete, IconDownload, IconEdit, IconEye, IconPlayArrow, IconPlus, IconTool } from '@arco-design/web-react/icon';
+import { IconClose, IconDownload, IconPlus, IconTool } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -65,7 +64,14 @@ import {
   type DeployTemplateRow,
   type StartDeployTaskPayload,
 } from '../api';
-import { buildDeployTemplateDefaultParameters, getDeployFixedTemplateCatalogEntry } from '../catalog';
+import {
+  buildDeployTemplateDefaultParameters,
+  getDeployFixedTemplateCatalogEntry,
+  isDeploySecretSentinel,
+} from '../catalog';
+import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
+import { buildTaskColumns, statusColorMap } from './deployTaskListColumns';
+import { buildTaskSecretFieldMap, buildTaskSecretSubmission } from './deployTaskSecretParams';
 import { credentialsForTask } from './taskCredentials';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import '../../../../assets/list-page.css';
@@ -83,15 +89,6 @@ type TaskFormValues = {
   executorType: 'manual' | 'simulated' | 'agent' | 'ssh';
   templateParams?: Record<string, string>;
   remark?: string;
-};
-
-const statusColorMap: Record<string, string> = {
-  draft: 'gray',
-  pending: 'gray',
-  running: 'arcoblue',
-  success: 'green',
-  failed: 'red',
-  canceled: 'orange',
 };
 
 export default function DeployTaskList() {
@@ -122,6 +119,7 @@ export default function DeployTaskList() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [visible, setVisible] = useState(false);
+  const [formStep, setFormStep] = useState(0);
   const [targetResolution, setTargetResolution] = useState<DeployTargetResolution | null>(null);
   const [editingTask, setEditingTask] = useState<DeployTaskRow | null>(null);
   const [commandFeedback, setCommandFeedback] = useState<'conflict' | 'partial' | null>(null);
@@ -191,6 +189,15 @@ export default function DeployTaskList() {
   const selectedRuntimePackage = sourceKind === 'template'
     ? resolveTemplatePackage(selectedTemplate)
     : selectedPackage;
+
+  const targetReady = targetType === 'host' && Boolean(
+    targetResolution &&
+    selectedBusinessScopeId &&
+    targetResolution.selection?.businessScopeId === selectedBusinessScopeId &&
+    targetResolution.unavailableCount === 0 &&
+    targetResolution.ineligibleCount === 0 &&
+    targetResolution.hosts.length > 0,
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -348,6 +355,12 @@ export default function DeployTaskList() {
     [groups, hosts, t, targetType],
   );
 
+  const resolvedTargetLabels = targetResolution?.hosts.map((host) => `${host.hostname} (${host.ip})`) ?? [];
+  const selectedTargetIds = (form.getFieldValue('targetIds') as number[] | undefined) ?? [];
+  const targetSummary = resolvedTargetLabels.length > 0
+    ? resolvedTargetLabels.join(', ')
+    : targetOptions.filter((option) => selectedTargetIds.includes(option.id)).map((option) => option.label).join(', ');
+
   const selectedRuntimeIsNginxTemplate =
     selectedRuntimePackage?.executionMode === 'fixed' &&
     selectedRuntimePackage?.templateCode === 'nginx_systemd';
@@ -365,6 +378,11 @@ export default function DeployTaskList() {
     }
     return {};
   }, [selectedRuntimeTemplateEntry, selectedTemplate, sourceKind]);
+
+  const runtimeSecretFieldMap = useMemo(
+    () => buildTaskSecretFieldMap(runtimeParameterSchema, selectedRuntimePackage?.templateCode),
+    [runtimeParameterSchema, selectedRuntimePackage?.templateCode],
+  );
 
   const clearTaskEditIntent = useCallback(() => {
     if (!searchParams.has('editId')) {
@@ -389,6 +407,7 @@ export default function DeployTaskList() {
 
   const closeTaskModal = useCallback(() => {
     setTargetResolution(null);
+    setFormStep(0);
     setVisible(false);
     setEditingTask(null);
     setSelectedBusinessScopeId(undefined);
@@ -403,6 +422,7 @@ export default function DeployTaskList() {
 
   const openCreate = async () => {
     setTargetResolution(null);
+    setFormStep(0);
     setServiceLink(null);
     setPrefillHostIds([]);
     setEditingTask(null);
@@ -437,6 +457,7 @@ export default function DeployTaskList() {
 
   const openEdit = useCallback(async (row: DeployTaskRow, isCurrent: () => boolean = () => true) => {
     setTargetResolution(null);
+    setFormStep(0);
     setEditingTask(row);
     setTargetType(row.targetType || 'host');
     setTaskAction((row.action as TaskFormValues['action']) || 'install');
@@ -460,6 +481,14 @@ export default function DeployTaskList() {
       setHosts([]);
     }
     if (!isCurrent()) return;
+    const initialParams = buildInitialTaskTemplateParams((row.templateParams as Record<string, unknown>) || {});
+    const nextSchema = nextTemplate?.parameterSchema
+      ? (nextTemplate.parameterSchema as Record<string, unknown>)
+      : nextPackage
+        ? buildDeployTemplateDefaultParameters(nextPackage.templateCode)
+        : {};
+    const nextSecretFields = buildTaskSecretFieldMap(nextSchema, nextPackage?.templateCode || nextTemplate?.templateCode);
+    Object.keys(nextSecretFields).forEach((key) => { initialParams[key] = ''; });
     form.setFieldsValue({
       name: row.name,
       sourceKind: nextSourceKind,
@@ -470,7 +499,7 @@ export default function DeployTaskList() {
       businessScopeId: row.targetType === 'host' ? row.businessScopeId || undefined : undefined,
       targetIds: row.targetIds || [],
       executorType: row.executorType,
-      templateParams: buildInitialTaskTemplateParams((row.templateParams as Record<string, unknown>) || {}),
+      templateParams: initialParams,
       remark: row.remark || '',
     });
     setVisible(true);
@@ -575,6 +604,22 @@ export default function DeployTaskList() {
       };
     } else if (editingTask) {
       payload.templateParams = {};
+    }
+    if (payload.templateParams) {
+      const secretSubmission = buildTaskSecretSubmission(
+        values.templateParams,
+        runtimeSecretFieldMap,
+        editingTask,
+      );
+      Object.keys(runtimeSecretFieldMap).forEach((key) => {
+        delete payload.templateParams![key];
+      });
+      Object.keys(secretSubmission.templateParams).forEach((key) => {
+        payload.templateParams![key] = secretSubmission.templateParams[key];
+      });
+      if (Object.keys(secretSubmission.secretParams).length > 0) {
+        payload.secretParams = secretSubmission.secretParams;
+      }
     }
     setSubmitting(true);
     try {
@@ -904,10 +949,16 @@ export default function DeployTaskList() {
         selectedRuntimePackage={selectedRuntimePackage}
         selectedTemplate={selectedTemplate}
         runtimeParameterSchema={runtimeParameterSchema}
+        runtimeSecretFieldMap={runtimeSecretFieldMap}
         selectedRuntimeIsNginxTemplate={selectedRuntimeIsNginxTemplate}
         taskAction={taskAction}
+        step={formStep}
+        setStep={setFormStep}
+        targetReady={targetReady}
+        targetSummary={targetSummary}
+        serviceLink={serviceLink}
         targetType={targetType}
-        setTargetType={setTargetType}
+        setTargetType={(type) => { setTargetResolution(null); setTargetType(type); }}
         setSelectedBusinessScopeId={(id) => { setTargetResolution(null); setSelectedBusinessScopeId(id); }}
         setHosts={setHosts}
         loadScopedHosts={loadScopedHosts}
@@ -939,150 +990,6 @@ export default function DeployTaskList() {
       </AsyncContentState>
     </PageContainer>
   );
-}
-
-interface BuildTaskColumnsOptions {
-  t: TFunction;
-  canDetail: boolean;
-  canUpdate: boolean;
-  canStart: boolean;
-  canCancel: boolean;
-  canDelete: boolean;
-  openDetail: (id: number) => void;
-  openEdit: (row: DeployTaskRow) => void;
-  openStart: (row: DeployTaskRow) => void;
-  handleCancel: (task: DeployTaskRow) => void;
-  handleDelete: (id: number) => void;
-}
-
-function buildTaskColumns({
-  t,
-  canDetail,
-  canUpdate,
-  canStart,
-  canCancel,
-  canDelete,
-  openDetail,
-  openEdit,
-  openStart,
-  handleCancel,
-  handleDelete,
-}: BuildTaskColumnsOptions): ColumnProps<DeployTaskRow>[] {
-  return [
-    { title: t('business.deploy.task.name'), dataIndex: 'name', width: 180 },
-    {
-      title: t('business.deploy.task.source'),
-      width: 240,
-      render: (_: unknown, row) => (
-        <Space direction="vertical" size={2}>
-          {row.templateName ? (
-            <span>{`${row.templateName} ${row.templateVersion}`}</span>
-          ) : (
-            <span>{t('business.deploy.task.sourcePackage')}</span>
-          )}
-          <Typography.Text type="secondary">
-            {`${row.packageName} ${row.packageVersion}`}
-          </Typography.Text>
-        </Space>
-      ),
-    },
-    {
-      title: t('business.deploy.task.action'),
-      dataIndex: 'action',
-      width: 120,
-      render: (_: unknown, row) => t(`business.deploy.task.action.${row.action || 'install'}`),
-    },
-    {
-      title: t('business.deploy.task.targetType'),
-      dataIndex: 'targetType',
-      width: 120,
-      render: (_: unknown, row) => t(`business.deploy.task.targetType.${row.targetType}`),
-    },
-    {
-      title: t('business.deploy.task.businessScope'),
-      dataIndex: 'businessScopeName',
-      width: 160,
-      render: (_: unknown, row) => row.businessScopeName || '-',
-    },
-    {
-      title: t('business.deploy.task.executorType'),
-      dataIndex: 'executorType',
-      width: 120,
-      render: (_: unknown, row) =>
-        row.executorType === 'agent' ? (
-          <Space size={4}>
-            <span>{t('business.deploy.task.executorType.agent')}</span>
-            <Tag color="orangered">{t('business.deploy.task.executorType.unsupported')}</Tag>
-          </Space>
-        ) : (
-          t(`business.deploy.task.executorType.${row.executorType}`)
-        ),
-    },
-    {
-      title: t('business.deploy.task.status'),
-      dataIndex: 'status',
-      width: 120,
-      render: (_: unknown, row) => (
-        <Tag color={statusColorMap[row.status] || 'gray'}>
-          {t(`business.deploy.task.status.${row.status}`)}
-        </Tag>
-      ),
-    },
-    {
-      title: t('business.deploy.task.hostCount'),
-      dataIndex: 'hostCount',
-      width: 100,
-    },
-    {
-      title: t('common.action'),
-      fixed: 'right',
-      width: 340,
-      render: (_: unknown, row) => (
-        <Space className="system-list__actions">
-          {canDetail && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEye />}
-              onClick={() => {
-                openDetail(row.id);
-              }}
-            >
-              {t('common.detail')}
-            </Button>
-          )}
-          {canUpdate && ['draft', 'pending'].includes(row.status) && (
-            <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
-              {t('common.edit')}
-            </Button>
-          )}
-          {canStart && row.executorType !== 'agent' && ['draft', 'pending'].includes(row.status) && (
-            row.executorType === 'ssh' ? (
-              <Button type="text" size="small" icon={<IconPlayArrow />} onClick={() => openStart(row)}>
-                {t('business.deploy.task.start')}
-              </Button>
-            ) : (
-              <Popconfirm title={t('business.deploy.task.startConfirm')} onOk={() => openStart(row)}>
-                <Button type="text" size="small" icon={<IconPlayArrow />}>{t('business.deploy.task.start')}</Button>
-              </Popconfirm>
-            )
-          )}
-          {canCancel && ['pending', 'running'].includes(row.status) && (
-            <Popconfirm title={t('business.deploy.task.cancelConfirm')} onOk={() => handleCancel(row)}>
-              <Button type="text" size="small" status="danger" icon={<IconClose />}>{t('business.deploy.task.cancel')}</Button>
-            </Popconfirm>
-          )}
-          {canDelete && !['running', 'pause_requested', 'cancel_requested'].includes(row.status) && (
-            <Popconfirm title={t('business.deploy.task.deleteConfirm')} onOk={() => handleDelete(row.id)}>
-              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-      ),
-    },
-  ];
 }
 
 interface AsyncContentStateProps {
@@ -1285,8 +1192,14 @@ interface DeployTaskFormModalProps {
   selectedRuntimePackage: DeployPackageRow | null;
   selectedTemplate: DeployTemplateRow | null;
   runtimeParameterSchema: Record<string, unknown>;
+  runtimeSecretFieldMap: Record<string, string>;
   selectedRuntimeIsNginxTemplate: boolean;
   taskAction: DeployAction;
+  step: number;
+  setStep: (step: number) => void;
+  targetReady: boolean;
+  targetSummary: string;
+  serviceLink: { serviceId: number; serviceInstanceId: number } | null;
   targetType: 'host' | 'group';
   setTargetType: (type: 'host' | 'group') => void;
   setSelectedBusinessScopeId: (id: number | undefined) => void;
@@ -1318,8 +1231,14 @@ function DeployTaskFormModal({
   selectedRuntimePackage,
   selectedTemplate,
   runtimeParameterSchema,
+  runtimeSecretFieldMap,
   selectedRuntimeIsNginxTemplate,
   taskAction,
+  step,
+  setStep,
+  targetReady,
+  targetSummary,
+  serviceLink,
   targetType,
   setTargetType,
   setSelectedBusinessScopeId,
@@ -1331,6 +1250,35 @@ function DeployTaskFormModal({
   executorTypeDisabled,
   targetSelector,
 }: Readonly<DeployTaskFormModalProps>) {
+  const stepTitles = [
+    t('business.deploy.task.wizard.stepSource'),
+    t('business.deploy.task.wizard.stepTargets'),
+    t('business.deploy.task.wizard.stepReview'),
+  ];
+  const validateStep = async (): Promise<boolean> => {
+    if (step === 0) {
+      const fields = [
+        'name',
+        'sourceKind',
+        sourceKind === 'template' ? 'templateId' : 'packageId',
+        'action',
+        ...Object.keys(runtimeParameterSchema).map((key) => `templateParams.${key}`),
+      ];
+      try { await form.validate(fields as (keyof TaskFormValues)[]); } catch { return false; }
+    }
+    if (step === 1) {
+      try { await form.validate(['targetType', 'businessScopeId', 'targetIds', 'executorType']); } catch { return false; }
+      if (targetType === 'host' && !targetReady) { Message.warning(t('business.deploy.selection.required')); return false; }
+    }
+    return true;
+  };
+  const goToStep = async (next: number) => {
+    if (next > step && !(await validateStep())) return;
+    setStep(next);
+  };
+  const values = form.getFieldsValue() as Partial<TaskFormValues>;
+  const summarySource = selectedRuntimePackage;
+  const parameterKeys = Object.keys(runtimeParameterSchema);
   return (
     <AppModal
       title={editingTask ? t('business.deploy.task.editTitle') : t('business.deploy.task.createTitle')}
@@ -1339,6 +1287,16 @@ function DeployTaskFormModal({
       onCancel={onClose}
     >
       <Form form={form} layout="vertical">
+        <ol className="deploy-wizard-steps" aria-label={t('business.deploy.task.wizard.progress')}>
+          {stepTitles.map((title, index) => (
+            <li key={title} className={index === step ? 'is-active' : index < step ? 'is-complete' : undefined} aria-current={index === step ? 'step' : undefined}>
+              <span className="deploy-wizard-steps__index" aria-hidden="true">{index + 1}</span>
+              <span>{title}</span>
+            </li>
+          ))}
+        </ol>
+        {serviceLink && <Alert type="success" content={t('business.deploy.task.wizard.instanceLinked', { id: serviceLink.serviceInstanceId })} />}
+        <div hidden={step !== 0}>
         <Form.Item field="name" label={t('business.deploy.task.name')} rules={[{ required: true }]}>
           <Input />
         </Form.Item>
@@ -1443,18 +1401,32 @@ function DeployTaskFormModal({
                 ? t('business.deploy.task.templateParams.nginxHint')
                 : t('business.deploy.task.templateParams.dynamicHint')}
             </div>
-            {Object.entries(runtimeParameterSchema).map(([key, value]) => (
-              <Form.Item
-                key={key}
-                field={`templateParams.${key}`}
-                label={buildTemplateParamLabel(t, key)}
-                rules={taskAction === 'uninstall' ? [] : [{ required: true }]}
-              >
-                <Input placeholder={stringifyValue(value, '')} />
-              </Form.Item>
-            ))}
+            {Object.entries(runtimeParameterSchema).map(([key, value]) => {
+              const secretKey = runtimeSecretFieldMap[key];
+              const persisted = editingTask?.templateParams?.[key];
+              const hasExistingSecret = Boolean(secretKey && (
+                editingTask?.secretPresence?.some((item) => item.key === secretKey && item.present) ||
+                isDeploySecretSentinel(persisted) ||
+                (typeof persisted === 'string' && persisted.trim() !== '')
+              ));
+              return (
+                <Form.Item
+                  key={key}
+                  field={`templateParams.${key}`}
+                  label={buildTemplateParamLabel(t, key)}
+                  rules={taskAction === 'uninstall' || hasExistingSecret ? [] : [{ required: true }]}
+                  extra={hasExistingSecret ? t('business.deploy.task.templateParams.secretKeepHint') : undefined}
+                >
+                  {secretKey
+                    ? <PasswordInput autoComplete="new-password" />
+                    : <Input placeholder={stringifyValue(value, '')} />}
+                </Form.Item>
+              );
+            })}
           </>
         ) : null}
+        </div>
+        <div hidden={step !== 1}>
         <Form.Item field="targetType" label={t('business.deploy.task.targetType')} initialValue="host">
           <Select
             onChange={(value) => {
@@ -1523,7 +1495,69 @@ function DeployTaskFormModal({
         <Form.Item field="remark" label={t('business.deploy.task.remark')}>
           <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
         </Form.Item>
-        <SubmitBar loading={submitting} onCancel={onClose} onSubmit={onSubmit} />
+        </div>
+        <div hidden={step !== 2}>
+          <Descriptions
+            column={1}
+            data={[
+              // Review step intentionally omits a wrapper title; the step indicator names it.
+              { label: t('business.deploy.task.name'), value: values.name || '—' },
+              { label: t('business.deploy.task.source'), value: t(`business.deploy.task.source${sourceKind === 'template' ? 'Template' : 'Package'}`) },
+              {
+                label: sourceKind === 'template' ? t('operations.deploy.template.menu') : t('business.deploy.task.package'),
+                value: summarySource ? `${summarySource.name} ${summarySource.version}` : '—',
+              },
+              { label: t('business.deploy.task.action'), value: t(`business.deploy.task.action.${values.action || 'install'}`) },
+              {
+                label: t('business.deploy.task.businessScope'),
+                value: targetType === 'host' ? scopeOptions.find((item) => item.id === selectedBusinessScopeId)?.name || '—' : '—',
+              },
+              {
+                label: t('business.deploy.task.targets'),
+                value: (
+                  <Space direction="vertical" size={2}>
+                    <span>{targetSummary || '—'}</span>
+                    {targetType === 'host' && !targetReady ? <Typography.Text type="warning">{t('business.deploy.selection.required')}</Typography.Text> : null}
+                  </Space>
+                ),
+              },
+              {
+                label: t('business.deploy.task.executorType'),
+                value: values.executorType ? t(`business.deploy.task.executorType.${values.executorType}`) : '—',
+              },
+              ...(parameterKeys.length > 0 ? [{
+                label: t('business.deploy.task.wizard.parameters'),
+                value: (
+                  <Space direction="vertical" size={2}>
+                    {parameterKeys.map((key) => {
+                      const secretKey = runtimeSecretFieldMap[key];
+                      const current = (values.templateParams as Record<string, string> | undefined)?.[key];
+                      const existing = editingTask?.secretPresence?.some((item) => item.key === secretKey && item.present);
+                      const display = secretKey
+                        ? (current?.trim() ? t('business.deploy.task.wizard.maskedSecret') : existing ? t('business.deploy.task.wizard.keptSecret') : '—')
+                        : (current ?? '—');
+                      return <span key={key}>{`${buildTemplateParamLabel(t, key)}：${display}`}</span>;
+                    })}
+                  </Space>
+                ),
+              }] : []),
+              ...(values.remark ? [{ label: t('business.deploy.task.remark'), value: values.remark }] : []),
+            ]}
+          />
+          <Alert type="info" content={t('business.deploy.task.wizard.previewHint')} />
+        </div>
+        <div className="deploy-wizard-actions">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Space>
+            {step > 0 ? <Button onClick={() => setStep(step - 1)}>{t('business.deploy.task.wizard.back')}</Button> : null}
+            {step < 2 ? <Button type="primary" onClick={() => void goToStep(step + 1)}>{t('business.deploy.task.wizard.next')}</Button> : null}
+            {step === 2 ? (
+              <Button type="primary" loading={submitting} onClick={onSubmit}>
+                {editingTask ? t('business.deploy.task.wizard.submitUpdate') : t('business.deploy.task.wizard.submitCreate')}
+              </Button>
+            ) : null}
+          </Space>
+        </div>
       </Form>
     </AppModal>
   );
@@ -1638,8 +1672,23 @@ function buildTemplateParamLabel(t: (key: string) => string, key: string) {
   if (key === 'serviceName') {
     return t('business.deploy.task.templateParams.serviceName');
   }
+  if (key === 'dataRoot') {
+    return t('business.deploy.task.templateParams.dataRoot');
+  }
+  if (key === 'port') {
+    return t('business.deploy.task.templateParams.port');
+  }
   if (key === 'version') {
     return t('business.deploy.task.templateParams.version');
+  }
+  if (key === 'rootPassword') {
+    return t('business.deploy.task.templateParams.rootPassword');
+  }
+  if (key === 'requirePassword') {
+    return t('business.deploy.task.templateParams.requirePassword');
+  }
+  if (key === 'adminPassword') {
+    return t('business.deploy.task.templateParams.adminPassword');
   }
   return key;
 }

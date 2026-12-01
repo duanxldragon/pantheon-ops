@@ -201,7 +201,7 @@ func (e *TransferEngine) processTask(ctx context.Context, task *TransferTask) {
 	}
 
 	if err := e.upload(ctx, sftpConfig, filePath, task.TargetPath); err != nil {
-		e.handleTransferErrorContext(ctx, task, "business.filedist.task.transferFailed", release)
+		e.handleTransferErrorContext(ctx, task, transferFailureKey(err), release)
 		return
 	}
 	if ctx.Err() == nil {

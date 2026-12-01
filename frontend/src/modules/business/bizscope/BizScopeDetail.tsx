@@ -21,6 +21,7 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  buildStandardPagination,
 } from '../../../components';
 import BusinessPageHeader from '../shared/BusinessPageHeader';
 import { FormSection, usePermission } from '@duanxldragon/pantheon-base-ui';
@@ -39,6 +40,9 @@ import {
 import { getCatalogScopeSummary, type CatalogScopeSummary } from '../service/api';
 import '../../../assets/list-page.css';
 import '../cmdb/cmdb.css';
+
+// Page size for the server-paginated environment summary card.
+const ENVIRONMENT_PAGE_SIZE = 10;
 
 function bizScopeHostStatusColor(status: string) {
   switch (status) {
@@ -120,6 +124,9 @@ export default function BizScopeDetail() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState<unknown>(null);
   const [environments, setEnvironments] = useState<EnvironmentRow[]>([]);
+  const [environmentsPage, setEnvironmentsPage] = useState(1);
+  const [environmentsPageSize, setEnvironmentsPageSize] = useState(ENVIRONMENT_PAGE_SIZE);
+  const [environmentsTotal, setEnvironmentsTotal] = useState(0);
   const [environmentsLoading, setEnvironmentsLoading] = useState(false);
   const [environmentsError, setEnvironmentsError] = useState<unknown>(null);
 
@@ -197,29 +204,34 @@ export default function BizScopeDetail() {
     }
   }, [canViewCatalog, scopeId]);
 
-  const loadEnvironments = useCallback(async () => {
+  const loadEnvironments = useCallback(async (page = environmentsPage, pageSize = environmentsPageSize) => {
     if (!scopeId || !canViewEnvironments) {
       return;
     }
     setEnvironmentsLoading(true);
     setEnvironmentsError(null);
     try {
-      const result = await getEnvironmentList(scopeId, { page: 1, pageSize: 100 });
+      const result = await getEnvironmentList(scopeId, { page, pageSize });
       setEnvironments(result.items);
+      setEnvironmentsTotal(result.total);
+      setEnvironmentsPage(page);
+      setEnvironmentsPageSize(pageSize);
     } catch (requestError) {
       setEnvironmentsError(requestError);
       setEnvironments([]);
+      setEnvironmentsTotal(0);
     } finally {
       setEnvironmentsLoading(false);
     }
-  }, [canViewEnvironments, scopeId]);
+  }, [canViewEnvironments, environmentsPage, environmentsPageSize, scopeId]);
 
   useEffect(() => {
     queueMicrotask(() => {
       void loadDetail();
       void loadHosts();
       void loadSummary();
-      void loadEnvironments();
+      // A scope switch always restarts the environment page from one.
+      void loadEnvironments(1);
     });
   }, [loadDetail, loadHosts, loadSummary, loadEnvironments]);
 
@@ -591,8 +603,13 @@ export default function BizScopeDetail() {
                 className="system-list__table"
                 columns={environmentColumns}
                 data={environments}
-                pagination={false}
                 scroll={{ x: 'max-content' }}
+                pagination={buildStandardPagination(t, {
+                  current: environmentsPage,
+                  pageSize: ENVIRONMENT_PAGE_SIZE,
+                  total: environmentsTotal,
+                  onChange: (page, pageSize) => void loadEnvironments(page, pageSize),
+                })}
               />
             )}
           </Card>

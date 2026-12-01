@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-04-deploy-secrets",
+  "title": "UX-04 部署秘密参数与持久化边界",
+  "goal": "统一固定模板与自定义模板的秘密参数语义，保护现有任务和历史执行链。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-04-deploy-secrets.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-04",
+    "DEP-04"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/catalog.ts",
+    "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+    "backend/modules/business/deploy/deploy_helpers.go",
+    "backend/modules/business/deploy/deploy_service.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "scope": {
+    "in": [
+      "复用受保护存储，将参数识别、写入/保留/替换与可持久化数据分离。任务表单按语义渲染密码控件。",
+      "在受控授权内评估历史存量，只记录计数和必要元数据。按证据另行决定修复、清理和轮换策略。"
+    ],
+    "out": [
+      "部署向导与 DAG 编辑器由 UX-02/01 承接；生产数据处置和凭据轮换需已有授权。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/review.md",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/browser/probe-result.json",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/browser/ux04-01-task-list.png",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/browser/ux04-02-edit-desktop-1440x900.png",
+      ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/browser/ux04-03-edit-narrow-390x844.png",
+      "backend/modules/business/deploy/deploy_task_secrets_test.go",
+      "frontend/tests/unit/business/operational/deploy-secret-params.test.ts"
+    ],
+    "modify": [
+      "backend/modules/business/deploy/deploy_helpers.go",
+      "backend/modules/business/deploy/deploy_rollback.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "frontend/src/modules/business/deploy/api.ts",
+      "frontend/src/modules/business/deploy/catalog.ts",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "固定模板与自定义模板的合成秘密仅进入加密存储。任务模型、执行快照、预览、列表、详情、导出、日志与审计均通过脱敏断言。",
+    "执行、重试、回滚可解析合成秘密；编辑可保留或替换，失败回滚保持任务与秘密一致。",
+    "历史任务读写兼容及存量处置决策留证，UI 屏蔽秘密回显。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "backend 运行 go test -count=1 ./modules/business/deploy/...，使用隔离 MySQL 及合成值。",
+      "frontend 运行部署定向单测、npm run build 与创建/编辑浏览器 smoke。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-04-deploy-secrets/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-04-deploy-secrets.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-04-deploy-secrets/review.md"
+}

@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-business-audit-remediation",
+  "title": "11 月 29 日业务审查整改父计划",
+  "goal": "按已复核的业务审查拆解独立交付包，以明确范围、依赖和候选验收证据收口。",
+  "primaryLayer": "business/*",
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "childTasks": [
+    "2026-11-30-ops-ux-04-deploy-secrets",
+    "2026-11-30-ops-ux-05-deploy-template-validation",
+    "2026-11-30-ops-ux-13-instance-environment",
+    "2026-11-30-ops-ux-16-capability-matrix",
+    "2026-11-30-ops-sonarcloud-scan",
+    "2026-11-30-ops-ux-02-deploy-wizard",
+    "2026-11-30-ops-ux-03-deploy-workbench",
+    "2026-11-30-ops-ux-01-deploy-dag-editor",
+    "2026-11-30-ops-ux-06-filedist-workflow",
+    "2026-11-30-ops-ux-08-velero-core-ui",
+    "2026-11-30-ops-velero-schedule-sync",
+    "2026-11-30-ops-velero-storage-location",
+    "2026-11-30-ops-ux-07-filedist-restricted-scope",
+    "2026-11-30-ops-ux-09-argocd-workspace",
+    "2026-11-30-ops-argocd-provider-acceptance",
+    "2026-11-30-ops-ux-12-business-pagination",
+    "2026-11-30-ops-ux-11-observability-editing",
+    "2026-11-30-ops-observability-provider-acceptance",
+    "2026-11-30-ops-ux-10-k8s-release-workbench",
+    "2026-11-30-ops-ux-14-instance-runtime-links",
+    "2026-11-30-ops-ux-15-legacy-and-permission-cleanup",
+    "2026-11-30-ops-release-candidate-acceptance",
+    "2026-11-30-ops-cmdb-asset-lifecycle",
+    "2026-11-30-ops-business-page-decomposition",
+    "2026-11-30-ops-async-task-status-presentation"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-04",
+    "UX-05",
+    "UX-13",
+    "UX-16",
+    "CI",
+    "UX-02",
+    "UX-03",
+    "UX-01",
+    "UX-06",
+    "UX-08",
+    "UX-08/Schedule",
+    "UX-08/BSL",
+    "UX-07",
+    "UX-09",
+    "T12/T19",
+    "UX-12",
+    "UX-11",
+    "OBS runtime",
+    "UX-10",
+    "UX-14",
+    "UX-15",
+    "Release",
+    "CMDB-01",
+    "CMDB-02",
+    "PERF-04",
+    "K8S-06",
+    "5.2 异步任务状态与可恢复性"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md",
+    ".harness/TASK_INDEX.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "调度 UX-01 至 UX-16，以及单独登记的扫描、Velero 合同、真实 provider 和发布验收。",
+      "补充 CMDB 资产生命周期、部署大页面拆分和异步任务状态表现三个包，覆盖原计划未分配的审计项。",
+      "保留 T13B、T19、T17 与 #236 的适用范围，按验收矩阵核对交付状态。"
+    ],
+    "out": [
+      "通用平台或系统域改造、扩大产品范围、对外发布及生产操作。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-11-30-ops-business-audit-remediation/summary.md",
+      ".harness/evidence/2026-11-30-ops-business-audit-remediation/commands.json",
+      ".harness/evidence/2026-11-30-ops-business-audit-remediation/review.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness"
+    ]
+  },
+  "acceptanceCriteria": [
+    "所有 16 项 UX 及三个补充包有独立任务、依赖、验收和证据路径；所有授权或环境条件有归属。",
+    "当前发布范围和最终结果以验收矩阵记录。按候选区分代码、浏览器、provider、CI 和人工验收。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "仓库根运行任务索引、任务包、文档 frontmatter 和结构检查；关闭父包前核对选定范围的子包与候选证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-business-audit-remediation/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-business-audit-remediation/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。"
+  ],
+  "humanGates": [
+    "权限与发布策略按现行维护者交付契约处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-business-audit-remediation/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-business-audit-remediation/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-business-audit-remediation/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-business-audit-remediation/review.md"
+}

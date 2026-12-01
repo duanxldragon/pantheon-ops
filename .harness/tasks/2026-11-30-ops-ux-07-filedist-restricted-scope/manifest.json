@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-07-filedist-restricted-scope",
+  "title": "UX-07 文件分发受限角色授权合同",
+  "goal": "评审部门/本人角色的分发需求，并为授权后的可用范围建立完整权限合同。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope.task.md",
+  "activation": "filedist-restricted-role-approved",
+  "dependencies": [],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-07",
+    "FD-03",
+    "AUTH-01"
+  ],
+  "sourceRefs": [
+    "backend/modules/business/filedist/filedist_handler.go",
+    "backend/modules/business/filedist/target_selection.go",
+    "backend/modules/business/filedist/distribution_service.go",
+    ".harness/tasks/2026-11-20-ops-filedist-durable-lifecycle/manifest.json"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "scope": {
+    "in": [
+      "界定文件/任务/目标/凭据归属以及 DataScope，在创建、读、启动、重试和后台恢复一致应用；明确角色回收后的行为。"
+    ],
+    "out": [
+      "审批前保留现有 fail-closed 路由策略；界面重构属于 UX-06。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/filedist/filedist_handler.go",
+      "backend/modules/business/filedist/target_selection.go",
+      "backend/modules/business/filedist/distribution_service.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "双租户、部门/本人及权限撤销矩阵全部符合合同；后台重启恢复按原租户及最新权限处理。",
+    "最小授权用户能处理自身范围，下载、目标详情、任务事件与执行结果符合可见性限制。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "backend 运行 go test -count=1 ./modules/business/filedist/...；隔离 MySQL/SFTP 与受限角色回归，完成独立 L2 评审。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "由维护者确认是否开放部门/本人角色及允许资源范围。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/review.md"
+}

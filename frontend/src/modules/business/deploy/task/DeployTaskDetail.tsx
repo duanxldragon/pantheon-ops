@@ -3,7 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  buildTaskDetailItems,
+  buildTraceRows,
+  isTaskNotFoundError,
+  isTaskStatusReached,
+  resolveDeployMessage,
+  resolveTaskActionPermissions,
+  type DeployTaskStatus,
+  type DeployTraceRow,
+} from './DeployTaskDetailSections';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -30,6 +40,7 @@ import {
   IconRefresh,
 } from '@arco-design/web-react/icon';
 import { isForbiddenRequestError, isRequestError } from '../../../../api/request';
+import { hasRemoteUnknown, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusLabelKey, taskStatusTone } from '../../shared/taskStatus';
 import {
   AppModal,
   buildStandardPagination,
@@ -107,8 +118,6 @@ type MarkResultFormValues = {
   errorMessage?: string;
 };
 
-type DeployTaskStatus = 'draft' | 'pending' | 'running' | 'success' | 'failed' | 'canceled';
-
 const taskStatusFlow: Array<{ key: DeployTaskStatus; kind: 'primary' | 'terminal' | 'cancel' }> = [
   { key: 'draft', kind: 'primary' },
   { key: 'pending', kind: 'primary' },
@@ -118,33 +127,6 @@ const taskStatusFlow: Array<{ key: DeployTaskStatus; kind: 'primary' | 'terminal
   { key: 'canceled', kind: 'cancel' },
 ];
 
-const taskStatusReachedPredecessors: Partial<Record<DeployTaskStatus, DeployTaskStatus[]>> = {
-  running: ['draft', 'pending'],
-  success: ['draft', 'pending', 'running'],
-  failed: ['draft', 'pending', 'running'],
-  canceled: ['draft', 'pending', 'running'],
-};
-
-function isTaskStatusReached(key: DeployTaskStatus, active: DeployTaskStatus): boolean {
-  if (key === active) {
-    return true;
-  }
-  return (taskStatusReachedPredecessors[active] || []).includes(key);
-}
-
-const isTaskNotFoundError = (error: unknown) =>
-  isRequestError(error) &&
-  (error.status === 404 ||
-    error.code === 404 ||
-    error.messageKey === 'business.deploy.task.notFound');
-
-function resolveDeployMessage(t: (key: string) => string, value?: string) {
-  if (!value) {
-    return '-';
-  }
-  return value.startsWith('business.deploy.') ? t(value) : value;
-}
-
 interface AsyncContentStateProps {
   readonly loading: boolean;
   readonly error: unknown;
@@ -153,17 +135,6 @@ interface AsyncContentStateProps {
   readonly failedText: string;
   readonly onRetry: () => void;
   readonly children: ReactNode;
-}
-
-type DeployTraceRow = NonNullable<DeployTaskHostRow['traceSteps']>[number] & {
-  traceKey: string;
-};
-
-function buildTraceRows(host: DeployTaskHostRow): DeployTraceRow[] {
-  return (host.traceSteps || []).map((item, index) => ({
-    ...item,
-    traceKey: `${host.id}-${item.phase || ''}-${item.at || ''}-${index}`,
-  }));
 }
 
 function AsyncContentState({
@@ -317,119 +288,6 @@ function buildTaskHostColumns({
   ];
 }
 
-function buildTaskProfileItems(task: DeployTaskRow, t: TFunction, canOpenServiceCatalog: boolean, rollbackChildId?: number | null) {
-  const serviceLabel = task.serviceId > 0 ? task.serviceName || `#${task.serviceId}` : '-';
-  const instanceLabel = task.serviceInstanceId > 0 ? task.serviceInstanceName || `#${task.serviceInstanceId}` : '-';
-  return [
-    {
-      label: t('business.deploy.task.source'),
-      value: task.templateName
-        ? `${task.templateName} ${task.templateVersion}`
-        : t('business.deploy.task.sourcePackage'),
-    },
-    {
-      label: t('business.deploy.task.package'),
-      value: `${task.packageName} ${task.packageVersion}`,
-    },
-    {
-      label: t('business.deploy.task.action'),
-      value: t(`business.deploy.task.action.${task.action || 'install'}`),
-    },
-    {
-      label: t('business.deploy.package.executionMode'),
-      value: t(`business.deploy.package.executionMode.${task.executionMode}`),
-    },
-    {
-      label: t('business.deploy.task.templateParams'),
-      value:
-        task.templateParams && Object.keys(task.templateParams).length > 0
-          ? t('business.deploy.task.templateParams.present')
-          : '-',
-    },
-    {
-      label: t('business.deploy.task.status'),
-      value: t(`business.deploy.task.status.${task.status}`),
-    },
-    {
-      label: t('business.deploy.task.targetType'),
-      value: t(`business.deploy.task.targetType.${task.targetType}`),
-    },
-    { label: t('business.deploy.task.businessScope'), value: task.businessScopeName || '-' },
-    {
-      label: t('business.deploy.task.service'),
-      value: canOpenServiceCatalog && task.serviceId > 0
-        ? <Link to={`/business/service-catalog/instances?serviceId=${task.serviceId}`}>{serviceLabel}</Link>
-        : serviceLabel,
-    },
-    {
-      label: t('business.deploy.task.serviceInstance'),
-      value: canOpenServiceCatalog && task.serviceInstanceId > 0
-        ? <Link to={`/business/service-catalog/instances?serviceId=${task.serviceId}&instanceId=${task.serviceInstanceId}`}>{instanceLabel}</Link>
-        : instanceLabel,
-    },
-    {
-      label: t('business.deploy.task.executorType'),
-      value:
-        task.executorType === 'agent' ? (
-          <Space size={4}>
-            <span>{t('business.deploy.task.executorType.agent')}</span>
-            <Tag color="orangered">{t('business.deploy.task.executorType.unsupported')}</Tag>
-          </Space>
-        ) : (
-          t(`business.deploy.task.executorType.${task.executorType}`)
-        ),
-    },
-    { label: t('business.deploy.task.externalTaskId'), value: task.externalTaskId || '-' },
-    ...(task.rollbackTaskId
-      ? [{
-          label: t('business.deploy.task.rollbackOf'),
-          value: (
-            <Link to={`/business/deploy/task/${task.rollbackTaskId}`}>
-              {`#${task.rollbackTaskId}`}
-            </Link>
-          ),
-        }]
-      : []),
-    ...(rollbackChildId
-      ? [{
-          label: t('business.deploy.task.rollbackTask'),
-          value: (
-            <Link to={`/business/deploy/task/${rollbackChildId}`}>
-              {`#${rollbackChildId}`}
-            </Link>
-          ),
-        }]
-      : []),
-  ];
-}
-
-function buildTaskExecutionItems(task: DeployTaskRow, t: TFunction) {
-  return [
-    {
-      label: t('business.deploy.task.startedAt'),
-      value: task.startedAt ? formatDateTime(task.startedAt) : '-',
-    },
-    {
-      label: t('business.deploy.task.finishedAt'),
-      value: task.finishedAt ? formatDateTime(task.finishedAt) : '-',
-    },
-    {
-      label: t('business.deploy.task.duration'),
-      value: task.durationSeconds ? `${task.durationSeconds}s` : '-',
-    },
-    { label: t('business.deploy.task.hostCount'), value: task.hostCount || 0 },
-    { label: t('business.deploy.task.successCount'), value: task.successCount || 0 },
-    { label: t('business.deploy.task.failedCount'), value: task.failedCount || 0 },
-    { label: t('business.deploy.task.runningCount'), value: task.runningCount || 0 },
-    { label: t('business.deploy.task.skippedCount'), value: task.skippedCount || 0 },
-    { label: t('business.deploy.task.remark'), value: task.remark || '-' },
-  ];
-}
-
-function buildTaskDetailItems(task: DeployTaskRow, t: TFunction, canOpenServiceCatalog: boolean, rollbackChildId?: number | null) {
-  return [...buildTaskProfileItems(task, t, canOpenServiceCatalog, rollbackChildId), ...buildTaskExecutionItems(task, t)];
-}
-
 interface TaskActionsCardProps {
   readonly task: DeployTaskRow;
   readonly t: TFunction;
@@ -554,61 +412,6 @@ function TaskActionsCard({
   );
 }
 
-interface TaskBasePermissions {
-  readonly canStart: boolean;
-  readonly canCancel: boolean;
-  readonly canPause: boolean;
-  readonly canResume: boolean;
-  readonly canRetry: boolean;
-  readonly canUpdate: boolean;
-  readonly canDelete: boolean;
-}
-
-interface TaskActionPermissions {
-  readonly canStartTask: boolean;
-  readonly canCancelTask: boolean;
-  readonly canPauseTask: boolean;
-  readonly canResumeTask: boolean;
-  readonly canRetryTask: boolean;
-  readonly canEditTask: boolean;
-  readonly canDeleteTask: boolean;
-}
-
-const noTaskActions: TaskActionPermissions = {
-  canStartTask: false,
-  canCancelTask: false,
-  canPauseTask: false,
-  canResumeTask: false,
-  canRetryTask: false,
-  canEditTask: false,
-  canDeleteTask: false,
-};
-
-const taskStatusAllowed = (permitted: boolean, statuses: string[], status: string) =>
-  permitted && statuses.includes(status);
-
-function resolveTaskActionPermissions(
-  task: DeployTaskRow | null,
-  perms: TaskBasePermissions,
-): TaskActionPermissions {
-  if (!task) {
-    return noTaskActions;
-  }
-  const { status } = task;
-  const supportedExecutor = task.executorType !== 'agent';
-  return {
-    canStartTask: taskStatusAllowed(perms.canStart && supportedExecutor, ['draft', 'pending'], status),
-    canCancelTask: perms.canCancel && (['pending', 'running', 'paused', 'pause_requested'].includes(status) || (status === 'cancel_requested' && task.executorType === 'manual')),
-    canPauseTask: taskStatusAllowed(perms.canPause, ['running'], status),
-    canResumeTask: taskStatusAllowed(perms.canResume && supportedExecutor, ['paused'], status),
-    canRetryTask: taskStatusAllowed(perms.canRetry && supportedExecutor, ['failed'], status),
-    canEditTask: taskStatusAllowed(perms.canUpdate, ['draft', 'pending'], status),
-    canDeleteTask:
-      perms.canDelete &&
-      !['running', 'pause_requested', 'cancel_requested'].includes(status),
-  };
-}
-
 interface TaskDetailHeaderProps {
   readonly task: DeployTaskRow;
   readonly streamConnected: boolean;
@@ -660,7 +463,7 @@ function TaskHeroCard({ task, t, heroStats }: TaskHeroCardProps) {
             {t('business.deploy.task.detailLead')}
           </Typography.Paragraph>
         </div>
-        <Tag color={statusColorMap[task.status] || 'gray'}>
+        <Tag color={taskStatusTone(resolveTaskStatusKind('deploy', task.status))}>
           {t(`business.deploy.task.status.${task.status}`)}
         </Tag>
       </div>
@@ -777,7 +580,7 @@ function HostTraceCards({ t, hosts, processColumns }: HostTraceCardsProps) {
                   {host.durationSeconds ? ` / ${host.durationSeconds}s` : ''}
                 </Typography.Text>
               </Space>
-              <Tag color={statusColorMap[host.status] || 'gray'}>
+              <Tag color={taskStatusTone(resolveTaskStatusKind('deploy', host.status))}>
                 {t(`business.deploy.task.hostStatus.${host.status}`)}
               </Tag>
             </div>
@@ -1065,36 +868,15 @@ export default function DeployTaskDetail() {
   );
 
   const hostSummaryItems = useMemo(() => {
-    const counts = (task?.hosts || []).reduce<Record<string, number>>((acc, item) => {
-      acc[item.status] = (acc[item.status] || 0) + 1;
-      return acc;
-    }, {});
+    const summary = summarizeTaskStatuses('deploy', (task?.hosts || []).map((item) => item.status));
     return [
-      {
-        key: 'pending',
-        label: t('business.deploy.task.hostStatus.pending'),
-        value: counts.pending || 0,
-      },
-      {
-        key: 'running',
-        label: t('business.deploy.task.hostStatus.running'),
-        value: counts.running || 0,
-      },
-      {
-        key: 'success',
-        label: t('business.deploy.task.hostStatus.success'),
-        value: counts.success || 0,
-      },
-      {
-        key: 'failed',
-        label: t('business.deploy.task.hostStatus.failed'),
-        value: counts.failed || 0,
-      },
-      {
-        key: 'skipped',
-        label: t('business.deploy.task.hostStatus.skipped'),
-        value: counts.skipped || 0,
-      },
+      { key: 'pending', label: t('business.deploy.task.hostStatus.pending'), value: summary.pending },
+      { key: 'running', label: t('business.deploy.task.hostStatus.running'), value: summary.running },
+      { key: 'success', label: t('business.deploy.task.hostStatus.success'), value: summary.succeeded },
+      { key: 'failed', label: t('business.deploy.task.hostStatus.failed'), value: summary.failed },
+      { key: 'skipped', label: t('business.deploy.task.hostStatus.skipped'), value: summary.canceled },
+      { key: 'retryable', label: t(taskStatusLabelKey('retryable')), value: summary.retryable },
+      { key: 'unknown', label: t(taskStatusLabelKey('unknown')), value: summary.unknown },
     ];
   }, [task, t]);
 
@@ -1381,6 +1163,9 @@ export default function DeployTaskDetail() {
                 </Typography.Text>
               </Space>
             </div>
+            {hasRemoteUnknown('deploy', (task.hosts || []).map((item) => item.status)) ? (
+              <Alert type="warning" content={t('business.shared.taskStatus.unknownHint')} closable={false} />
+            ) : null}
             <div className="deploy-page__host-summary">
               {hostSummaryItems.map((item) => (
                 <div key={item.key} className="deploy-page__host-summary-item">

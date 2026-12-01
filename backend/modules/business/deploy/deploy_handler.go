@@ -275,7 +275,7 @@ func (h *DeployHandler) CreateTemplate(c *gin.Context) {
 	}
 	resp, err := h.svc(c).CreateTemplate(req, currentActor(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploytemplate.create_failed")
+		failDeployTemplateError(c, err, "deploytemplate.create_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -307,7 +307,7 @@ func (h *DeployHandler) UpdateTemplate(c *gin.Context) {
 	}
 	resp, err := h.svc(c).UpdateTemplate(id, req, currentActor(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploytemplate.update_failed")
+		failDeployTemplateError(c, err, "deploytemplate.update_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -320,7 +320,7 @@ func (h *DeployHandler) DeleteTemplate(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).DeleteTemplate(id); err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploytemplate.delete_failed")
+		failDeployTemplateError(c, err, "deploytemplate.delete_failed")
 		return
 	}
 	common.Success(c, nil)
@@ -621,6 +621,21 @@ func failDeployTaskError(c *gin.Context, err error, fallback string) {
 		common.FailWithCode(c, 409, err.Error())
 	case deployTaskValidationError(err):
 		common.FailWithCode(c, common.CodeParamInvalid, err.Error())
+	default:
+		common.FailWithError(c, common.CodeError, err, fallback)
+	}
+}
+
+func failDeployTemplateError(c *gin.Context, err error, fallback string) {
+	text := strings.TrimSpace(errorText(err))
+	switch {
+	case strings.HasPrefix(text, errDeployTaskTemplateInvalid+":") ||
+		strings.HasPrefix(text, errDeployTaskTemplateParamsInvalid+":"):
+		common.FailWithCode(c, common.CodeParamInvalid, err.Error())
+	case text == "deploytemplate.not_found" || text == "deploypackage.not_found":
+		common.FailWithCode(c, common.CodeNotFound, err.Error())
+	case text == "deploytemplate.exists" || text == "deploytemplate.in_use" || text == errDeployTemplateImmutable:
+		common.FailWithCode(c, 409, err.Error())
 	default:
 		common.FailWithError(c, common.CodeError, err, fallback)
 	}

@@ -61,9 +61,12 @@ func registerK8sPermissionRoutes() error {
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/restores/:id"},
 	}
 	backupCreate := []permissionroutes.Route{
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/sync"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/locations"},
+		{Method: "PUT", Path: "/api/v1/business/k8s/backup/locations/:id"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/backups"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules"},
+		{Method: "PUT", Path: "/api/v1/business/k8s/backup/schedules/:id"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/pause"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/resume"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/restores"},
@@ -142,6 +145,7 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:release:view", Routes: releaseRead},
 		{Permission: "business:k8s:release:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/releases"},
+			{Method: "POST", Path: "/api/v1/business/k8s/releases/preview"},
 		}},
 		{Permission: "business:k8s:release:rollback", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/releases/:id/rollback"},

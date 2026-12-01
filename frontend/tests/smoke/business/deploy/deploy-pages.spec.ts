@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { DeployTaskPreviewResponse, StartDeployTaskPayload } from '../../../../src/modules/business/deploy/api';
 import {
@@ -694,13 +694,15 @@ test.describe('Deploy business module smoke', () => {
       await expect(modal).toBeVisible();
       await expect(modal).toContainText('编辑任务');
       await expect(modal.locator('input').first()).toHaveValue(`${token}-task`);
+      await modal.getByRole('button', { name: '下一步' }).click();
       await modal.getByLabel('备注', { exact: true }).fill('detail edit smoke updated');
       // handleSubmit requires a fresh target resolution for host targets before
       // saving; the editor re-validates the selection instead of trusting the
-      // persisted one. Resolve so the 保存 PUT actually fires.
+      // persisted one. Resolve so the save PUT actually fires.
       await modal.getByRole('button', { name: '解析并核对目标' }).click();
       await expect(modal.getByRole('status')).toBeVisible();
-      await modal.getByRole('button', { name: '保存' }).click();
+      await modal.getByRole('button', { name: '下一步' }).click();
+      await modal.getByRole('button', { name: '保存修改' }).click();
       await expect(modal).toBeHidden();
       await expect(page).toHaveURL(/\/business\/deploy\/task$/);
 
@@ -868,6 +870,124 @@ test.describe('Deploy business module smoke', () => {
     await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
     await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
     await request.delete(`${apiBaseUrl}/business/deploy/credentials/${credential.id}`, { headers }).catch(() => undefined);
+  });
+
+  test('deploy task wizard steps, context reset, and service instance deep link', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `deploy-wizard-${Date.now()}`;
+    const ip = `10.249.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
+
+    const scope = await expectSuccess<BizScopeRow>(await request.post(`${apiBaseUrl}/business/bizscope`, {
+      headers,
+      data: { code: token, name: `${token}-scope`, environment: 'dev', status: 'active' },
+    }));
+    const host = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+      headers,
+      data: { hostname: `${token}-host`, ip, os: 'linux', status: 'online', businessScopeId: scope.id, labels: [{ key: 'biz', val: token }] },
+    }));
+    const pkg = await expectSuccess<PackageRow>(await request.post(`${apiBaseUrl}/business/deploy/packages`, {
+      headers,
+      data: { name: token, version: '1.0.0', installCommand: 'echo install', status: 'enabled' },
+    }));
+    const application = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/applications`, {
+      headers,
+      data: { code: `${token}-app`, name: `${token}-application`, businessScopeId: scope.id },
+    }));
+    const service = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/services`, {
+      headers,
+      data: { applicationId: application.id, code: `${token}-svc`, name: `${token}-service`, runtimeType: 'vm' },
+    }));
+    const instance = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/instances`, {
+      headers,
+      data: { serviceId: service.id, environment: 'prod', targetType: 'vm', hostId: host.id, desiredVersion: '1.0.0' },
+    }));
+
+    // Arco Select inputs are not labelable, so drive them through the form item.
+    const pickSelectOption = async (container: Locator, label: string, option: string) => {
+      await container.locator(`.arco-form-item:has(label:text-is("${label}"))`).locator('.arco-select-view').first().click();
+      await page.locator('.arco-select-option').filter({ hasText: option }).click();
+    };
+
+    try {
+      await page.goto('/business/deploy/task', { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: '新增', exact: true }).click();
+      const modal = page.locator('.arco-modal:visible').last();
+      await expect(modal).toContainText('新增任务');
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('来源与配置');
+
+      // Step 1 gates the form: an empty required field keeps the wizard here.
+      await modal.getByRole('button', { name: '下一步' }).click();
+      await expect(modal.getByLabel('任务名称')).toBeVisible();
+      await expect(modal.locator('.arco-form-item:has(label:text-is("目标来源"))')).toBeHidden();
+
+      await modal.getByLabel('任务名称').fill(`${token}-task`);
+      await pickSelectOption(modal, '任务来源', '软件组件');
+      await pickSelectOption(modal, '软件组件', `${token} 1.0.0`);
+      await modal.getByRole('button', { name: '下一步' }).click();
+      await expect(modal.locator('.arco-form-item:has(label:text-is("目标来源"))')).toBeVisible();
+
+      await pickSelectOption(modal, '业务域', `${token}-scope`);
+      await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
+      await modal.getByRole('button', { name: '解析并核对目标' }).click();
+      await expect(modal.getByRole('status')).toContainText('1');
+
+      // Switching context clears the stale resolution instead of carrying it over.
+      await pickSelectOption(modal, '目标来源', '分组');
+      await expect(modal.getByRole('status')).toHaveCount(0);
+      await expect(modal.locator('.context-selector')).toBeHidden();
+      await pickSelectOption(modal, '目标来源', '主机');
+      await pickSelectOption(modal, '业务域', `${token}-scope`);
+      await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
+      await modal.getByRole('button', { name: '解析并核对目标' }).click();
+      await expect(modal.getByRole('status')).toContainText('1');
+      await modal.getByRole('button', { name: '下一步' }).click();
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('预览与确认');
+      await expect(modal).toContainText('创建任务后可在任务列表发起安全预览');
+      await expect(modal).toContainText(`${token}-host`);
+      await expect(modal).toContainText(`${token}-scope`);
+      await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-1440.png'), fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-390.png'), fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      // Back navigation keeps the form values; step 1 is re-rendered, not reset.
+      await modal.getByRole('button', { name: '上一步' }).click();
+      await modal.getByRole('button', { name: '上一步' }).click();
+      await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-task`);
+      await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-step-source.png'), fullPage: true });
+      await modal.getByRole('button', { name: '取消' }).click();
+      await expect(modal).toBeHidden();
+
+      // Service instance deep link prefills scope, host intent, and task name.
+      await page.addInitScript(() => globalThis.localStorage?.setItem('pantheon_color_mode', 'dark'));
+      await page.goto(
+        `/business/deploy/task?createFor=service-instance&serviceId=${service.id}&serviceInstanceId=${instance.id}`
+        + `&businessScopeId=${scope.id}&hostId=${host.id}&serviceName=${encodeURIComponent(`${token}-service`)}`,
+        { waitUntil: 'networkidle' },
+      );
+      const linked = page.locator('.arco-modal:visible').last();
+      await expect(linked).toContainText(`已关联服务实例 #${instance.id}`);
+      await expect(linked.getByLabel('任务名称')).toHaveValue(`${token}-service 部署`);
+      await pickSelectOption(linked, '任务来源', '软件组件');
+      await pickSelectOption(linked, '软件组件', `${token} 1.0.0`);
+      await linked.getByRole('button', { name: '下一步' }).click();
+      await expect(linked.getByText(`${token}-scope`).first()).toBeVisible();
+      await linked.getByRole('button', { name: '解析并核对目标' }).click();
+      await expect(linked.getByRole('status')).toContainText('1');
+      await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-deep-link.png'), fullPage: true });
+      await linked.getByRole('button', { name: '取消' }).click();
+      await expect(linked).toBeHidden();
+    } finally {
+      await request.delete(`${apiBaseUrl}/business/service/instances/${instance.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/service/services/${service.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/service/applications/${application.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
+    }
   });
 
   test('deploy pages stay within a phone viewport', async ({ page }, testInfo) => {

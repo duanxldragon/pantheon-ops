@@ -105,6 +105,7 @@ type HostResponse struct {
 	LifecycleState         string              `json:"lifecycleState"`
 	ConnectivityState      string              `json:"connectivityState"`
 	ConnectivityObservedAt string              `json:"connectivityObservedAt"`
+	SourceType             string              `json:"sourceType"`
 	StateVersion           uint64              `json:"stateVersion"`
 	BusinessScopeID        uint64              `json:"businessScopeId"`
 	BusinessScopeCode      string              `json:"businessScopeCode"`

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-velero-schedule-sync",
+  "title": "UX-08/Schedule Velero 计划编辑与 CRD 一致性",
+  "goal": "让计划编辑结果反映集群实际生效的配置。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-velero-schedule-sync.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-08-velero-core-ui"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-08/Schedule",
+    "K8S-05"
+  ],
+  "sourceRefs": [
+    "backend/modules/business/k8s/backup/backup_service.go",
+    "backend/modules/business/k8s/backup/backup_handler.go",
+    ".harness/tasks/2026-11-27-ops-velero-workflow/STATUS.md"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/contracts/TENANT_CONTRACT_V1.md"
+  ],
+  "scope": {
+    "in": [
+      "同步计划修改到所属集群的 Schedule CRD，定义重命名与失败重试规则。后端行为验证后接前端编辑。"
+    ],
+    "out": [
+      "跨集群迁移与 BSL 管理。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-velero-schedule-sync/summary.md",
+      ".harness/evidence/2026-11-30-ops-velero-schedule-sync/commands.json",
+      ".harness/evidence/2026-11-30-ops-velero-schedule-sync/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/backup/backup_service.go",
+      "backend/modules/business/k8s/backup/backup_handler.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "修改 cron 或模板后 CRD 与数据库值一致；provider 失败时 UI 不显示成功。",
+    "重试、并发修改、暂停/恢复和租户/DataScope 负例有定向回归。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "backend 运行 go test -count=1 ./modules/business/k8s/backup/...；隔离真实 Velero 验证更新及失败；frontend 测编辑结果。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-velero-schedule-sync/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-velero-schedule-sync.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/review.md"
+}

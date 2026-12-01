@@ -3,39 +3,322 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   Card,
+  Form,
+  Input,
   Message,
   Popconfirm,
+  Select,
   Space,
+  Switch,
   Tabs,
   Tag,
+  Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconSync, IconDelete } from '@arco-design/web-react/icon';
 import {
+  IconDelete,
+  IconEdit,
+  IconHistory,
+  IconPlus,
+  IconRefresh,
+  IconSync,
+  IconUndo,
+} from '@arco-design/web-react/icon';
+import {
+  AppModal,
   AppTable,
-  SearchToolbar,
   GovernanceSummaryBar,
+  ListHeaderActions,
   PageContainer,
   PageEmpty,
   PageError,
   PageLoading,
+  SearchToolbar,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import {
-  getArgoCDServerList,
+  addArgoCDRepository,
+  addArgoCDServer,
+  createArgoCDApplication,
+  deleteArgoCDApplication,
+  deleteArgoCDRepository,
+  deleteArgoCDServer,
   getArgoCDApplicationList,
   getArgoCDRepositoryList,
+  getArgoCDServerList,
+  getArgoCDSyncHistory,
+  refreshArgoCDApplication,
+  rollbackArgoCDApplication,
   syncArgoCDApplication,
-  deleteArgoCDServer,
-  deleteArgoCDRepository,
-  deleteArgoCDApplication,
-  type ArgoCDServerRow,
+  testArgoCDServer,
+  updateArgoCDApplication,
+  updateArgoCDRepository,
+  updateArgoCDServer,
   type ArgoCDApplicationRow,
   type ArgoCDRepositoryRow,
+  type ArgoCDServerRow,
+  type ArgoCDSyncHistoryRow,
 } from './api';
 import '../../../../assets/list-page.css';
 
 type ArgoCDTab = 'servers' | 'repositories' | 'applications';
+
+const key = (suffix: string) => `business.cicd.argocd.${suffix}`;
+
+interface ServerFormValues {
+  name: string;
+  endpoint: string;
+  authToken?: string;
+  caCert?: string;
+  clearCaCert?: boolean;
+}
+
+interface RepositoryFormValues {
+  serverId: number;
+  repoUrl: string;
+  name?: string;
+  branch?: string;
+  type: string;
+  username?: string;
+  password?: string;
+}
+
+interface ApplicationFormValues {
+  serverId: number;
+  name: string;
+  project?: string;
+  sourceRepoUrl: string;
+  sourcePath?: string;
+  sourceTargetRev?: string;
+  destinationServer?: string;
+  destinationNamespace?: string;
+}
+
+function ServerForm({
+  initial,
+  submitting,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: ArgoCDServerRow;
+  submitting?: boolean;
+  onSubmit: (values: ServerFormValues) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<ServerFormValues>();
+  const editing = Boolean(initial);
+
+  useEffect(() => {
+    form.setFieldsValue(
+      initial
+        ? { name: initial.name, endpoint: initial.endpoint, authToken: '', caCert: '', clearCaCert: false }
+        : { authToken: '', caCert: '', clearCaCert: false },
+    );
+  }, [form, initial]);
+
+  return (
+    <Form form={form} layout="vertical" onSubmit={onSubmit}>
+      <Form.Item label={t(key('field.name'))} field="name" rules={[{ required: true, message: t('common.required') }]}>
+        <Input maxLength={128} placeholder={t(key('field.name'))} />
+      </Form.Item>
+      <Form.Item label={t(key('field.endpoint'))} field="endpoint" rules={[{ required: true, message: t('common.required') }]}>
+        <Input maxLength={256} placeholder="https://argocd.example.com" />
+      </Form.Item>
+      <Form.Item
+        label={t(key('field.token'))}
+        field="authToken"
+        extra={editing ? t(key('field.tokenKeep')) : undefined}
+        rules={editing ? [] : [{ required: true, message: t('common.required') }]}
+      >
+        <PasswordInput placeholder={editing ? t(key('field.tokenKeep')) : t(key('field.token'))} autoComplete="new-password" />
+      </Form.Item>
+      <Form.Item
+        label={t(key('field.caCert'))}
+        field="caCert"
+        extra={editing ? t(key('field.caCertKeep')) : undefined}
+      >
+        <Input.TextArea rows={3} placeholder="-----BEGIN CERTIFICATE-----" />
+      </Form.Item>
+      {editing && initial?.hasCaCert ? (
+        <Form.Item label={t(key('field.clearCaCert'))} field="clearCaCert" triggerPropName="checked">
+          <Switch />
+        </Form.Item>
+      ) : null}
+      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button type="primary" htmlType="submit" loading={submitting}>
+          {t('common.save')}
+        </Button>
+      </Space>
+    </Form>
+  );
+}
+
+function RepositoryForm({
+  initial,
+  servers,
+  submitting,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: ArgoCDRepositoryRow;
+  servers: ArgoCDServerRow[];
+  submitting?: boolean;
+  onSubmit: (values: RepositoryFormValues) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<RepositoryFormValues>();
+  const editing = Boolean(initial);
+
+  useEffect(() => {
+    form.setFieldsValue(
+      initial
+        ? {
+            serverId: initial.serverId,
+            repoUrl: initial.repoUrl,
+            name: initial.name,
+            branch: initial.branch,
+            type: initial.type,
+            username: initial.username,
+            password: '',
+          }
+        : { serverId: servers[0]?.id, type: 'git', branch: 'main', password: '' },
+    );
+  }, [form, initial, servers]);
+
+  return (
+    <Form form={form} layout="vertical" onSubmit={onSubmit}>
+      <Form.Item label={t(key('field.server'))} field="serverId" rules={[{ required: true, message: t('common.required') }]}>
+        <Select disabled={editing}>
+          {servers.map((server) => (
+            <Select.Option key={server.id} value={server.id}>
+              {server.name}
+            </Select.Option>
+          ))}
+        </Select>
+      </Form.Item>
+      <Form.Item label={t(key('field.repoUrl'))} field="repoUrl" rules={[{ required: true, message: t('common.required') }]}>
+        <Input maxLength={512} placeholder="https://git.example.com/group/repo.git" />
+      </Form.Item>
+      <Form.Item label={t(key('field.name'))} field="name">
+        <Input maxLength={128} />
+      </Form.Item>
+      <Form.Item label={t(key('field.branch'))} field="branch">
+        <Input maxLength={128} />
+      </Form.Item>
+      <Form.Item label={t(key('field.type'))} field="type" rules={[{ required: true, message: t('common.required') }]}>
+        <Select>
+          <Select.Option value="git">{t(key('repoType.git'))}</Select.Option>
+          <Select.Option value="helm">{t(key('repoType.helm'))}</Select.Option>
+        </Select>
+      </Form.Item>
+      <Form.Item label={t(key('field.username'))} field="username">
+        <Input maxLength={128} autoComplete="off" />
+      </Form.Item>
+      <Form.Item label={t(key('field.password'))} field="password" extra={editing ? t(key('field.passwordKeep')) : undefined}>
+        <PasswordInput autoComplete="new-password" />
+      </Form.Item>
+      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button type="primary" htmlType="submit" loading={submitting}>
+          {t('common.save')}
+        </Button>
+      </Space>
+    </Form>
+  );
+}
+
+function ApplicationForm({
+  initial,
+  servers,
+  submitting,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: ArgoCDApplicationRow;
+  servers: ArgoCDServerRow[];
+  submitting?: boolean;
+  onSubmit: (values: ApplicationFormValues) => void | Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<ApplicationFormValues>();
+  const editing = Boolean(initial);
+
+  useEffect(() => {
+    form.setFieldsValue(
+      initial
+        ? {
+            serverId: initial.serverId,
+            name: initial.name,
+            project: initial.project,
+            sourceRepoUrl: initial.sourceRepoUrl,
+            sourcePath: initial.sourcePath,
+            sourceTargetRev: initial.sourceTargetRev,
+            destinationServer: initial.destinationServer,
+            destinationNamespace: initial.destinationNamespace,
+          }
+        : { serverId: servers[0]?.id, project: 'default', sourceTargetRev: 'HEAD' },
+    );
+  }, [form, initial, servers]);
+
+  return (
+    <Form form={form} layout="vertical" onSubmit={onSubmit}>
+      {editing ? null : (
+        <>
+          <Form.Item label={t(key('field.server'))} field="serverId" rules={[{ required: true, message: t('common.required') }]}>
+            <Select>
+              {servers.map((server) => (
+                <Select.Option key={server.id} value={server.id}>
+                  {server.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item label={t(key('field.name'))} field="name" rules={[{ required: true, message: t('common.required') }]}>
+            <Input maxLength={128} />
+          </Form.Item>
+        </>
+      )}
+      <Form.Item label={t(key('field.project'))} field="project">
+        <Input maxLength={128} placeholder="default" />
+      </Form.Item>
+      <Form.Item
+        label={t(key('field.sourceRepoUrl'))}
+        field="sourceRepoUrl"
+        rules={[{ required: true, message: t('common.required') }]}
+      >
+        <Input placeholder="https://git.example.com/group/repo.git" />
+      </Form.Item>
+      <Form.Item label={t(key('field.sourcePath'))} field="sourcePath">
+        <Input maxLength={256} placeholder="manifests/" />
+      </Form.Item>
+      <Form.Item label={t(key('field.revision'))} field="sourceTargetRev">
+        <Input maxLength={128} placeholder="HEAD" />
+      </Form.Item>
+      <Form.Item label={t(key('field.destinationServer'))} field="destinationServer">
+        <Input maxLength={256} placeholder="https://kubernetes.default.svc" />
+      </Form.Item>
+      <Form.Item label={t(key('field.destinationNamespace'))} field="destinationNamespace">
+        <Input maxLength={128} />
+      </Form.Item>
+      {editing ? (
+        <Form.Item label="">
+          <Typography.Text type="secondary">{t(key('hint.localOnly'))}</Typography.Text>
+        </Form.Item>
+      ) : null}
+      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button type="primary" htmlType="submit" loading={submitting}>
+          {t('common.save')}
+        </Button>
+      </Space>
+    </Form>
+  );
+}
 
 export default function ArgoCDList() {
   const { t } = useTranslation();
@@ -46,7 +329,15 @@ export default function ArgoCDList() {
   const [repositories, setRepositories] = useState<ArgoCDRepositoryRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [serverForm, setServerForm] = useState<{ row?: ArgoCDServerRow } | null>(null);
+  const [repositoryForm, setRepositoryForm] = useState<{ row?: ArgoCDRepositoryRow } | null>(null);
+  const [applicationForm, setApplicationForm] = useState<{ row?: ArgoCDApplicationRow } | null>(null);
+  const [history, setHistory] = useState<{ app: ArgoCDApplicationRow; items: ArgoCDSyncHistoryRow[] } | null>(null);
+  const [rollback, setRollback] = useState<ArgoCDApplicationRow | null>(null);
+  const [rollbackRevision, setRollbackRevision] = useState('');
 
+  const canManage = hasPerm('business:cicd:argocd:create');
   const canDelete = hasPerm('business:cicd:argocd:delete');
 
   const loadData = useCallback(async () => {
@@ -78,67 +369,23 @@ export default function ArgoCDList() {
     });
   }, [loadData]);
 
-  const heroMetrics = useMemo(
-    () => [
-      { key: 'servers', label: 'Servers', value: servers.length },
-      { key: 'apps', label: 'Applications', value: applications.length },
-      { key: 'repos', label: 'Repositories', value: repositories.length },
-    ],
-    [servers, applications, repositories],
+  const serverName = useCallback(
+    (id: number) => servers.find((server) => server.id === id)?.name ?? `#${id}`,
+    [servers],
   );
 
-  const handleSyncApp = useCallback(
-    async (row: ArgoCDApplicationRow) => {
-      try {
-        await syncArgoCDApplication(row.id);
-        Message.success(t('business.cicd.argocd.syncSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('business.cicd.argocd.syncFailed'));
+  const serverStatusLabel = useCallback(
+    (status: string) => {
+      switch (status) {
+        case 'connected':
+          return t(key('serverStatus.connected'));
+        case 'disconnected':
+          return t(key('serverStatus.disconnected'));
+        default:
+          return t(key('serverStatus.unknown'));
       }
     },
-    [loadData, t],
-  );
-
-
-
-  const handleDeleteServer = useCallback(
-    async (row: ArgoCDServerRow) => {
-      try {
-        await deleteArgoCDServer(row.id);
-        Message.success(t('common.deleteSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('common.deleteFailed'));
-      }
-    },
-    [loadData, t],
-  );
-
-  const handleDeleteRepo = useCallback(
-    async (row: ArgoCDRepositoryRow) => {
-      try {
-        await deleteArgoCDRepository(row.id);
-        Message.success(t('common.deleteSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('common.deleteFailed'));
-      }
-    },
-    [loadData, t],
-  );
-
-  const handleDeleteApp = useCallback(
-    async (row: ArgoCDApplicationRow) => {
-      try {
-        await deleteArgoCDApplication(row.id);
-        Message.success(t('common.deleteSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('common.deleteFailed'));
-      }
-    },
-    [loadData, t],
+    [t],
   );
 
   const statusColor = useCallback((status: string) => {
@@ -160,29 +407,198 @@ export default function ArgoCDList() {
     }
   }, []);
 
+  const runAction = useCallback(
+    async (action: () => Promise<unknown>, successText: string) => {
+      try {
+        await action();
+        Message.success(successText);
+      } catch {
+        Message.error(t(key('operationFailed')));
+      } finally {
+        // A failed provider action can still persist a pending/error state; reload it.
+        await loadData();
+      }
+    },
+    [loadData, t],
+  );
+
+  const handleTestServer = useCallback(
+    (row: ArgoCDServerRow) =>
+      runAction(async () => {
+        const result = await testArgoCDServer(row.id);
+        if (!result.connected) throw new Error('disconnected');
+      }, t(key('testSuccess'))),
+    [runAction, t],
+  );
+
+  const handleSubmitServer = useCallback(
+    async (values: ServerFormValues) => {
+      setSubmitting(true);
+      const caCert = values.clearCaCert ? '' : values.caCert?.trim() || undefined;
+      try {
+        if (serverForm?.row) {
+          await updateArgoCDServer(serverForm.row.id, {
+            name: values.name,
+            endpoint: values.endpoint,
+            authToken: values.authToken || undefined,
+            caCert,
+          });
+          Message.success(t('common.updateSuccess'));
+        } else {
+          await addArgoCDServer({
+            name: values.name,
+            endpoint: values.endpoint,
+            authToken: values.authToken ?? '',
+            caCert: caCert || undefined,
+          });
+          Message.success(t('common.createSuccess'));
+        }
+        setServerForm(null);
+        await loadData();
+      } catch {
+        Message.error(t(key('operationFailed')));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [loadData, serverForm, t],
+  );
+
+  const handleSubmitRepository = useCallback(
+    async (values: RepositoryFormValues) => {
+      setSubmitting(true);
+      try {
+        if (repositoryForm?.row) {
+          await updateArgoCDRepository(repositoryForm.row.id, values);
+          Message.success(t('common.updateSuccess'));
+        } else {
+          await addArgoCDRepository(values);
+          Message.success(t('common.createSuccess'));
+        }
+        setRepositoryForm(null);
+        await loadData();
+      } catch {
+        Message.error(t(key('operationFailed')));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [loadData, repositoryForm, t],
+  );
+
+  const handleSubmitApplication = useCallback(
+    async (values: ApplicationFormValues) => {
+      setSubmitting(true);
+      try {
+        if (applicationForm?.row) {
+          await updateArgoCDApplication(applicationForm.row.id, {
+            project: values.project,
+            sourceRepoUrl: values.sourceRepoUrl,
+            sourcePath: values.sourcePath,
+            sourceTargetRev: values.sourceTargetRev,
+            destinationServer: values.destinationServer,
+            destinationNamespace: values.destinationNamespace,
+          });
+          Message.success(t('common.updateSuccess'));
+        } else {
+          await createArgoCDApplication(values);
+          Message.success(t('common.createSuccess'));
+        }
+        setApplicationForm(null);
+        await loadData();
+      } catch {
+        Message.error(t(key('operationFailed')));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [applicationForm, loadData, t],
+  );
+
+  const openHistory = useCallback(
+    async (row: ArgoCDApplicationRow) => {
+      try {
+        const items = await getArgoCDSyncHistory(row.id);
+        setHistory({ app: row, items });
+      } catch {
+        Message.error(t(key('operationFailed')));
+      }
+    },
+    [t],
+  );
+
+  const handleRollback = useCallback(async () => {
+    if (!rollback || !rollbackRevision.trim()) {
+      Message.error(t(key('rollbackRevisionRequired')));
+      return;
+    }
+    try {
+      await rollbackArgoCDApplication(rollback.id, rollbackRevision.trim());
+      Message.success(t(key('syncAccepted')));
+      setRollback(null);
+      setRollbackRevision('');
+      await loadData();
+    } catch {
+      Message.error(t(key('operationFailed')));
+    }
+  }, [loadData, rollback, rollbackRevision, t]);
+
+  const heroMetrics = useMemo(
+    () => [
+      { key: 'servers', label: t(key('metrics.servers')), value: servers.length },
+      { key: 'apps', label: t(key('metrics.applications')), value: applications.length },
+      { key: 'repos', label: t(key('metrics.repositories')), value: repositories.length },
+    ],
+    [applications.length, repositories.length, servers.length, t],
+  );
+
   const serverColumns = useMemo<ColumnProps<ArgoCDServerRow>[]>(
     () => [
-      { title: t('business.cicd.argocd.field.name'), dataIndex: 'name', width: 200 },
-      { title: 'Endpoint', dataIndex: 'endpoint', width: 300, ellipsis: true },
+      { title: t(key('field.name')), dataIndex: 'name', width: 200 },
+      { title: t(key('field.endpoint')), dataIndex: 'endpoint', width: 280, ellipsis: true },
       {
-        title: t('business.cicd.argocd.field.status'),
+        title: t(key('field.status')),
         dataIndex: 'status',
-        width: 120,
+        width: 110,
         render: (_: unknown, row) => (
-          <Tag color={statusColor(row.status)}>{row.status}</Tag>
+          <Tag color={statusColor(row.status)}>{serverStatusLabel(row.status)}</Tag>
         ),
       },
-      { title: 'Version', dataIndex: 'version', width: 140 },
+      { title: t(key('field.version')), dataIndex: 'version', width: 130, render: (_: unknown, row) => row.version || '-' },
+      {
+        title: t(key('field.lastChecked')),
+        dataIndex: 'lastChecked',
+        width: 170,
+        render: (_: unknown, row) => row.lastChecked || '-',
+      },
+      {
+        title: t(key('field.caCert')),
+        dataIndex: 'hasCaCert',
+        width: 120,
+        render: (_: unknown, row) => (row.hasCaCert ? <Tag color="arcoblue">{t(key('caConfigured'))}</Tag> : '-'),
+      },
       {
         title: t('common.action'),
-        width: 100,
+        width: 240,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
+            {canManage ? (
+              <Button type="text" size="small" onClick={() => void handleTestServer(row)}>
+                {t(key('action.test'))}
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button type="text" size="small" icon={<IconEdit />} onClick={() => setServerForm({ row })}>
+                {t('common.edit')}
+              </Button>
+            ) : null}
             {canDelete ? (
               <Popconfirm
-                title={t('business.cicd.argocd.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteServer(row)}
+                title={t(key('deleteConfirm'), { name: row.name })}
+                onOk={() =>
+                  void runAction(() => deleteArgoCDServer(row.id), t('common.deleteSuccess'))
+                }
               >
                 <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                   {t('common.delete')}
@@ -193,69 +609,23 @@ export default function ArgoCDList() {
         ),
       },
     ],
-    [canDelete, handleDeleteServer, t, statusColor],
+    [canDelete, canManage, handleTestServer, runAction, serverStatusLabel, statusColor, t],
   );
 
-  const repoColumns = useMemo<ColumnProps<ArgoCDRepositoryRow>[]>(
+  const repositoryColumns = useMemo<ColumnProps<ArgoCDRepositoryRow>[]>(
     () => [
-      { title: t('business.cicd.argocd.field.name'), dataIndex: 'name', width: 200 },
-      { title: 'URL', dataIndex: 'repoUrl', width: 300, ellipsis: true },
-      { title: 'Branch', dataIndex: 'branch', width: 120 },
-      { title: 'Type', dataIndex: 'type', width: 80 },
+      { title: t(key('field.name')), dataIndex: 'name', width: 180 },
+      { title: t(key('field.server')), dataIndex: 'serverId', width: 180, render: (_: unknown, row) => serverName(row.serverId) },
+      { title: t(key('field.repoUrl')), dataIndex: 'repoUrl', width: 280, ellipsis: true },
+      { title: t(key('field.branch')), dataIndex: 'branch', width: 110 },
+      { title: t(key('field.type')), dataIndex: 'type', width: 80 },
+      { title: t(key('field.username')), dataIndex: 'username', width: 120, render: (_: unknown, row) => row.username || '-' },
       {
-        title: t('business.cicd.argocd.field.status'),
+        title: t(key('field.status')),
         dataIndex: 'status',
-        width: 120,
-        render: (_: unknown, row) => (
-          <Tag color={statusColor(row.status)}>{row.status}</Tag>
-        ),
-      },
-      {
-        title: t('common.action'),
-        width: 100,
-        fixed: 'right',
-        render: (_: unknown, row) => (
-          <Space className="system-list__actions">
-            {canDelete ? (
-              <Popconfirm
-                title={t('business.cicd.argocd.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteRepo(row)}
-              >
-                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
-        ),
-      },
-    ],
-    [canDelete, handleDeleteRepo, t, statusColor],
-  );
-
-  const appColumns = useMemo<ColumnProps<ArgoCDApplicationRow>[]>(
-    () => [
-      { title: t('business.cicd.argocd.field.name'), dataIndex: 'name', width: 200 },
-      { title: 'Project', dataIndex: 'project', width: 100 },
-      { title: 'Source', dataIndex: 'sourceRepoUrl', width: 240, ellipsis: true },
-      { title: 'Path', dataIndex: 'sourcePath', width: 140, ellipsis: true },
-      { title: 'Rev', dataIndex: 'sourceTargetRev', width: 80 },
-      { title: 'Namespace', dataIndex: 'destinationNamespace', width: 120 },
-      {
-        title: t('business.cicd.argocd.field.status'),
-        dataIndex: 'status',
-        width: 100,
-        render: (_: unknown, row) => (
-          <Tag color={statusColor(row.status)}>{row.status}</Tag>
-        ),
-      },
-      {
-        title: 'Health',
-        dataIndex: 'healthStatus',
-        width: 100,
-        render: (_: unknown, row) => (
-          <Tag color={statusColor(row.healthStatus)}>{row.healthStatus}</Tag>
-        ),
+        width: 110,
+        // Repositories are registered in the local registry only; nothing probes them remotely.
+        render: () => <Tag color="gray">{t(key('localRegistered'))}</Tag>,
       },
       {
         title: t('common.action'),
@@ -263,18 +633,17 @@ export default function ArgoCDList() {
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
-            <Button
-              type="text"
-              size="small"
-              icon={<IconSync />}
-              onClick={() => void handleSyncApp(row)}
-            >
-              {t('common.sync', 'Sync')}
-            </Button>
+            {canManage ? (
+              <Button type="text" size="small" icon={<IconEdit />} onClick={() => setRepositoryForm({ row })}>
+                {t('common.edit')}
+              </Button>
+            ) : null}
             {canDelete ? (
               <Popconfirm
-                title={t('business.cicd.argocd.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteApp(row)}
+                title={t(key('deleteConfirm'), { name: row.name || row.repoUrl })}
+                onOk={() =>
+                  void runAction(() => deleteArgoCDRepository(row.id), t('common.deleteSuccess'))
+                }
               >
                 <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                   {t('common.delete')}
@@ -285,60 +654,293 @@ export default function ArgoCDList() {
         ),
       },
     ],
-    [canDelete, handleDeleteApp, handleSyncApp, t, statusColor],
+    [canDelete, canManage, runAction, serverName, t],
   );
 
+  const applicationColumns = useMemo<ColumnProps<ArgoCDApplicationRow>[]>(
+    () => [
+      { title: t(key('field.name')), dataIndex: 'name', width: 180 },
+      { title: t(key('field.server')), dataIndex: 'serverId', width: 160, render: (_: unknown, row) => serverName(row.serverId) },
+      { title: t(key('field.project')), dataIndex: 'project', width: 100 },
+      { title: t(key('field.sourceRepoUrl')), dataIndex: 'sourceRepoUrl', width: 240, ellipsis: true },
+      {
+        title: t(key('field.sourcePath')),
+        width: 190,
+        render: (_: unknown, row) => [row.sourcePath, row.sourceTargetRev].filter(Boolean).join(' · ') || '-',
+      },
+      {
+        title: t(key('field.destinationServer')),
+        width: 200,
+        render: (_: unknown, row) =>
+          [row.destinationNamespace, row.destinationServer].filter(Boolean).join(' · ') || '-',
+      },
+      {
+        title: t(key('field.status')),
+        dataIndex: 'status',
+        width: 110,
+        render: (_: unknown, row) => <Tag color={statusColor(row.status)}>{row.status}</Tag>,
+      },
+      {
+        title: t(key('field.health')),
+        dataIndex: 'healthStatus',
+        width: 110,
+        render: (_: unknown, row) => (
+          <Tag color={statusColor(row.healthStatus)}>{row.healthStatus || '-'}</Tag>
+        ),
+      },
+      {
+        title: t(key('field.lastError')),
+        dataIndex: 'lastError',
+        width: 200,
+        ellipsis: true,
+        render: (_: unknown, row) =>
+          row.lastError
+            ? <Typography.Text type="error">{t(row.lastError, { defaultValue: row.lastError })}</Typography.Text>
+            : '-',
+      },
+      {
+        title: t(key('field.lastSyncedAt')),
+        dataIndex: 'lastSyncedAt',
+        width: 170,
+        render: (_: unknown, row) => row.lastSyncedAt || '-',
+      },
+      {
+        title: t('common.action'),
+        width: 320,
+        fixed: 'right',
+        render: (_: unknown, row) => (
+          <Space className="system-list__actions" wrap>
+            {canManage ? (
+              <>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<IconSync />}
+                  onClick={() => void runAction(() => syncArgoCDApplication(row.id), t(key('syncAccepted')))}
+                >
+                  {t(key('action.sync'))}
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<IconRefresh />}
+                  onClick={() => void runAction(() => refreshArgoCDApplication(row.id), t(key('refreshSuccess')))}
+                >
+                  {t(key('action.refresh'))}
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<IconUndo />}
+                  onClick={() => {
+                    setRollback(row);
+                    setRollbackRevision(row.sourceTargetRev || '');
+                  }}
+                >
+                  {t(key('action.rollback'))}
+                </Button>
+                <Button type="text" size="small" icon={<IconHistory />} onClick={() => void openHistory(row)}>
+                  {t(key('action.history'))}
+                </Button>
+                <Button type="text" size="small" icon={<IconEdit />} onClick={() => setApplicationForm({ row })}>
+                  {t('common.edit')}
+                </Button>
+              </>
+            ) : null}
+            {canDelete ? (
+              <Popconfirm
+                title={t(key('deleteConfirm'), { name: row.name })}
+                onOk={() =>
+                  void runAction(() => deleteArgoCDApplication(row.id), t('common.deleteSuccess'))
+                }
+              >
+                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+                  {t('common.delete')}
+                </Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        ),
+      },
+    ],
+    [canDelete, canManage, openHistory, runAction, serverName, statusColor, t],
+  );
+
+  const historyColumns = useMemo<ColumnProps<ArgoCDSyncHistoryRow>[]>(
+    () => [
+      { title: t(key('field.revision')), dataIndex: 'revision', width: 160 },
+      {
+        title: t(key('field.status')),
+        dataIndex: 'status',
+        width: 110,
+        render: (_: unknown, row) => (
+          <Tag color={row.status === 'Succeeded' ? 'green' : row.status === 'Failed' ? 'red' : 'blue'}>
+            {row.status}
+          </Tag>
+        ),
+      },
+      { title: t(key('field.message')), dataIndex: 'message', ellipsis: true, render: (_: unknown, row) => row.message || '-' },
+      { title: t(key('field.startedAt')), dataIndex: 'startedAt', width: 170 },
+      { title: t(key('field.finishedAt')), dataIndex: 'finishedAt', width: 170, render: (_: unknown, row) => row.finishedAt || '-' },
+    ],
+    [t],
+  );
+
+  const tabToolbar = useMemo(() => {
+    if (!canManage) return null;
+    const open = () => {
+      if (tab === 'servers') setServerForm({});
+      if (tab === 'repositories') setRepositoryForm({});
+      if (tab === 'applications') setApplicationForm({});
+    };
+    return (
+      <ListHeaderActions
+        primary={
+          <Button type="primary" icon={<IconPlus />} onClick={open}>
+            {t(key('action.create'))}
+          </Button>
+        }
+      />
+    );
+  }, [canManage, tab, t]);
+
   const tabContent = useMemo(() => {
-    if (loading) return <PageLoading />;
-    if (error && !loading) return <PageError onRetry={loadData} />;
+    if (loading && servers.length === 0 && applications.length === 0 && repositories.length === 0) {
+      return <PageLoading />;
+    }
+    if (error) return <PageError onRetry={loadData} />;
 
     if (tab === 'servers') {
-      if (servers.length === 0) return <PageEmpty description={t('business.cicd.argocd.empty')} />;
+      if (servers.length === 0) return <PageEmpty description={t(key('empty'))} />;
       return <AppTable rowKey="id" columns={serverColumns} data={servers} pagination={false} scroll={{ x: 'max-content' }} />;
     }
     if (tab === 'repositories') {
-      if (repositories.length === 0) return <PageEmpty description={t('business.cicd.argocd.empty')} />;
-      return <AppTable rowKey="id" columns={repoColumns} data={repositories} pagination={false} scroll={{ x: 'max-content' }} />;
+      if (repositories.length === 0) return <PageEmpty description={t(key('empty'))} />;
+      return <AppTable rowKey="id" columns={repositoryColumns} data={repositories} pagination={false} scroll={{ x: 'max-content' }} />;
     }
-    // applications
-    if (applications.length === 0) return <PageEmpty description={t('business.cicd.argocd.empty')} />;
-    return <AppTable rowKey="id" columns={appColumns} data={applications} pagination={false} scroll={{ x: 'max-content' }} />;
-  }, [tab, loading, error, servers, repositories, applications, serverColumns, repoColumns, appColumns, loadData, t]);
+    if (applications.length === 0) return <PageEmpty description={t(key('empty'))} />;
+    return <AppTable rowKey="id" columns={applicationColumns} data={applications} pagination={false} scroll={{ x: 'max-content' }} />;
+  }, [
+    applications,
+    applicationColumns,
+    error,
+    loadData,
+    loading,
+    repositories,
+    repositoryColumns,
+    servers,
+    serverColumns,
+    tab,
+    t,
+  ]);
 
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.cicd.argocd.hero.eyebrow')}
-          title={t('business.cicd.argocd.hero.title')}
+          eyebrow={t(key('hero.eyebrow'))}
+          title={t(key('hero.title'))}
           metrics={heroMetrics}
         />
         <SearchToolbar
           onClearAll={() => undefined}
           inlineFilters={
-            <Button icon={<IconSync />} onClick={() => void loadData()} disabled={loading}>
-              {t('business.k8s.storage.sync')}
+            <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
+              {t(key('action.refreshList'))}
             </Button>
           }
         />
         <Card className="page-panel system-list__table-card">
-          <Tabs activeTab={tab} onChange={(key) => setTab(key as ArgoCDTab)}>
-            <Tabs.TabPane
-              key="applications"
-              title={`${t('business.cicd.argocd.tab.applications')} (${applications.length})`}
-            />
-            <Tabs.TabPane
-              key="servers"
-              title={`${t('business.cicd.argocd.tab.servers')} (${servers.length})`}
-            />
-            <Tabs.TabPane
-              key="repositories"
-              title={`${t('business.cicd.argocd.tab.repositories')} (${repositories.length})`}
-            />
+          <Tabs activeTab={tab} onChange={(value) => setTab(value as ArgoCDTab)}>
+            <Tabs.TabPane key="applications" title={`${t(key('tab.applications'))} (${applications.length})`} />
+            <Tabs.TabPane key="servers" title={`${t(key('tab.servers'))} (${servers.length})`} />
+            <Tabs.TabPane key="repositories" title={`${t(key('tab.repositories'))} (${repositories.length})`} />
           </Tabs>
-          <div style={{ marginTop: 16 }}>{tabContent}</div>
+          {tabToolbar ? <div style={{ paddingBottom: 12 }}>{tabToolbar}</div> : null}
+          {tabContent}
         </Card>
       </Space>
+      <AppModal
+        visible={serverForm !== null}
+        footer={null}
+        title={serverForm?.row ? t(key('editTitle')) : t(key('createTitle'))}
+        onCancel={() => setServerForm(null)}
+      >
+        <ServerForm
+          initial={serverForm?.row}
+          submitting={submitting}
+          onSubmit={handleSubmitServer}
+          onCancel={() => setServerForm(null)}
+        />
+      </AppModal>
+      <AppModal
+        visible={repositoryForm !== null}
+        footer={null}
+        title={repositoryForm?.row ? t(key('editTitle')) : t(key('createTitle'))}
+        onCancel={() => setRepositoryForm(null)}
+      >
+        <RepositoryForm
+          initial={repositoryForm?.row}
+          servers={servers}
+          submitting={submitting}
+          onSubmit={handleSubmitRepository}
+          onCancel={() => setRepositoryForm(null)}
+        />
+      </AppModal>
+      <AppModal
+        visible={applicationForm !== null}
+        footer={null}
+        title={applicationForm?.row ? t(key('editTitle')) : t(key('createTitle'))}
+        onCancel={() => setApplicationForm(null)}
+      >
+        <ApplicationForm
+          initial={applicationForm?.row}
+          servers={servers}
+          submitting={submitting}
+          onSubmit={handleSubmitApplication}
+          onCancel={() => setApplicationForm(null)}
+        />
+      </AppModal>
+      <AppModal
+        visible={history !== null}
+        footer={null}
+        title={t(key('historyTitle'))}
+        style={{ width: 760 }}
+        onCancel={() => setHistory(null)}
+      >
+        {history ? (
+          history.items.length === 0 ? (
+            <PageEmpty description={t(key('historyEmpty'))} />
+          ) : (
+            <AppTable
+              rowKey="id"
+              columns={historyColumns}
+              data={history.items}
+              pagination={false}
+              scroll={{ x: 'max-content' }}
+            />
+          )
+        ) : null}
+      </AppModal>
+      <AppModal
+        visible={rollback !== null}
+        title={t(key('rollbackTitle'))}
+        okText={t(key('action.rollback'))}
+        onOk={() => void handleRollback()}
+        onCancel={() => {
+          setRollback(null);
+          setRollbackRevision('');
+        }}
+      >
+        <Space direction="vertical" size={8} style={{ width: '100%' }}>
+          <Typography.Text type="secondary">{t(key('rollbackHint'))}</Typography.Text>
+          <Input
+            value={rollbackRevision}
+            onChange={setRollbackRevision}
+            placeholder={t(key('field.revision'))}
+          />
+        </Space>
+      </AppModal>
     </PageContainer>
   );
 }

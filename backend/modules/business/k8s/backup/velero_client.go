@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -216,6 +217,14 @@ func (c *VeleroClient) CreateSchedule(ctx context.Context, name string, spec map
 	return err
 }
 
+// ListSchedules lists all Velero Schedule CRDs.
+func (c *VeleroClient) ListSchedules(ctx context.Context) (*unstructured.UnstructuredList, error) {
+	if c.dynamicClient == nil {
+		return nil, fmt.Errorf("dynamic client is nil")
+	}
+	return c.dynamicClient.Resource(scheduleGVR).Namespace(veleroNamespace).List(ctx, metav1.ListOptions{})
+}
+
 // GetSchedule retrieves a Velero Schedule CRD.
 func (c *VeleroClient) GetSchedule(ctx context.Context, name string) (*unstructured.Unstructured, error) {
 	if c.dynamicClient == nil {
@@ -224,7 +233,31 @@ func (c *VeleroClient) GetSchedule(ctx context.Context, name string) (*unstructu
 	return c.dynamicClient.Resource(scheduleGVR).Namespace(veleroNamespace).Get(ctx, name, metav1.GetOptions{})
 }
 
-// SetScheduleSuspend updates the Velero Schedule CRD suspend flag.
+// ReplaceScheduleSpec replaces the stored Schedule spec so registry edits reach
+// the cluster. A missing Schedule is created from the same spec.
+func (c *VeleroClient) ReplaceScheduleSpec(ctx context.Context, name string, spec map[string]interface{}) error {
+	if c.dynamicClient == nil {
+		return fmt.Errorf("dynamic client is nil")
+	}
+	resource := c.dynamicClient.Resource(scheduleGVR).Namespace(veleroNamespace)
+	schedule, err := resource.Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return c.CreateSchedule(ctx, name, spec)
+	}
+	if err != nil {
+		return err
+	}
+	if err := unstructured.SetNestedMap(schedule.Object, normalizeUnstructuredJSONValue(spec).(map[string]interface{}), "spec"); err != nil {
+		return err
+	}
+	_, err = resource.Update(ctx, schedule, metav1.UpdateOptions{})
+	return err
+}
+
+// SetScheduleSuspend updates the Velero Schedule CRD paused flag.
+//
+// Velero names the field `spec.paused`; a `suspend` key is not part of the CRD
+// schema and is silently pruned by the API server.
 func (c *VeleroClient) SetScheduleSuspend(ctx context.Context, name string, suspend bool) error {
 	if c.dynamicClient == nil {
 		return fmt.Errorf("dynamic client is nil")
@@ -241,7 +274,7 @@ func (c *VeleroClient) SetScheduleSuspend(ctx context.Context, name string, susp
 	if !found {
 		spec = map[string]interface{}{}
 	}
-	spec["suspend"] = suspend
+	spec["paused"] = suspend
 	if err := unstructured.SetNestedMap(schedule.Object, spec, "spec"); err != nil {
 		return err
 	}
@@ -287,6 +320,14 @@ func (c *VeleroClient) GetRestore(ctx context.Context, name string) (*unstructur
 	return c.dynamicClient.Resource(restoreGVR).Namespace(veleroNamespace).Get(ctx, name, metav1.GetOptions{})
 }
 
+// ListRestores lists every Velero Restore CRD.
+func (c *VeleroClient) ListRestores(ctx context.Context) (*unstructured.UnstructuredList, error) {
+	if c.dynamicClient == nil {
+		return nil, fmt.Errorf("dynamic client is nil")
+	}
+	return c.dynamicClient.Resource(restoreGVR).Namespace(veleroNamespace).List(ctx, metav1.ListOptions{})
+}
+
 // DeleteRestore deletes a Velero Restore CRD.
 func (c *VeleroClient) DeleteRestore(ctx context.Context, name string) error {
 	if c.dynamicClient == nil {
@@ -323,4 +364,65 @@ func (c *VeleroClient) GetBackupStorageLocation(ctx context.Context, name string
 		return nil, fmt.Errorf("dynamic client is nil")
 	}
 	return c.dynamicClient.Resource(backupStorageLocationGVR).Namespace(veleroNamespace).Get(ctx, name, metav1.GetOptions{})
+}
+
+// ListBackupStorageLocations lists every BackupStorageLocation CRD.
+func (c *VeleroClient) ListBackupStorageLocations(ctx context.Context) (*unstructured.UnstructuredList, error) {
+	if c.dynamicClient == nil {
+		return nil, fmt.Errorf("dynamic client is nil")
+	}
+	return c.dynamicClient.Resource(backupStorageLocationGVR).Namespace(veleroNamespace).List(ctx, metav1.ListOptions{})
+}
+
+// UpdateBackupStorageLocation replaces the stored location spec so registry
+// edits reach the cluster. A missing location is created from the same spec.
+func (c *VeleroClient) UpdateBackupStorageLocation(ctx context.Context, name string, spec map[string]interface{}) error {
+	if c.dynamicClient == nil {
+		return fmt.Errorf("dynamic client is nil")
+	}
+	resource := c.dynamicClient.Resource(backupStorageLocationGVR).Namespace(veleroNamespace)
+	location, err := resource.Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return c.CreateBackupStorageLocation(ctx, name, spec)
+	}
+	if err != nil {
+		return err
+	}
+	if err := unstructured.SetNestedMap(location.Object, normalizeUnstructuredJSONValue(spec).(map[string]interface{}), "spec"); err != nil {
+		return err
+	}
+	_, err = resource.Update(ctx, location, metav1.UpdateOptions{})
+	return err
+}
+
+// DeleteBackupStorageLocation deletes a BackupStorageLocation CRD.
+func (c *VeleroClient) DeleteBackupStorageLocation(ctx context.Context, name string) error {
+	if c.dynamicClient == nil {
+		return fmt.Errorf("dynamic client is nil")
+	}
+	return c.dynamicClient.Resource(backupStorageLocationGVR).Namespace(veleroNamespace).Delete(ctx, name, metav1.DeleteOptions{})
+}
+
+// UpsertCredentialSecret writes the object-storage credential secret referenced
+// by a BackupStorageLocation. The secret lives in the Velero namespace so the
+// Velero server can read it without extra RBAC.
+func (c *VeleroClient) UpsertCredentialSecret(ctx context.Context, name string, data map[string][]byte) error {
+	if c.clientset == nil {
+		return fmt.Errorf("clientset is nil")
+	}
+	secrets := c.clientset.CoreV1().Secrets(veleroNamespace)
+	existing, err := secrets.Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		_, err = secrets.Create(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: veleroNamespace},
+			Data:       data,
+		}, metav1.CreateOptions{})
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	existing.Data = data
+	_, err = secrets.Update(ctx, existing, metav1.UpdateOptions{})
+	return err
 }

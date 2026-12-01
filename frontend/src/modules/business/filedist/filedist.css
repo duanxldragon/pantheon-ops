@@ -17,8 +17,30 @@
   gap: var(--space-md);
 }
 
-.filedist-target-config__fingerprint {
-  grid-column: 1 / -1;
+.filedist-fingerprint-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: var(--space-md);
+}
+
+.filedist-fingerprint-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.filedist-fingerprint-row__host {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filedist-fingerprint-row__input {
+  flex: 2 1 320px;
 }
 
 @media (max-width: 768px) {

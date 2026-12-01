@@ -1,0 +1,91 @@
+{
+  "token": "ux01-dag-1796024222257",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T07:37:08.745Z"
+    },
+    {
+      "step": "fixtureCreated",
+      "at": "2026-11-30T07:37:09.097Z",
+      "templateId": 19
+    },
+    {
+      "step": "initialLinearGraph",
+      "at": "2026-11-30T07:37:14.209Z",
+      "initialOrder": "执行顺序：prepare → install → verify → notify"
+    },
+    {
+      "step": "branchAdded",
+      "at": "2026-11-30T07:37:15.899Z",
+      "verifyNode": "3. Verify\n定位\nverify\ninstall\nprepare"
+    },
+    {
+      "step": "branchPersisted",
+      "at": "2026-11-30T07:37:17.137Z",
+      "dependencies": [
+        "install",
+        "prepare"
+      ]
+    },
+    {
+      "step": "reordered",
+      "at": "2026-11-30T07:37:20.024Z",
+      "reorderedOrder": "执行顺序：prepare → install → verify → notify"
+    },
+    {
+      "step": "reorderPersisted",
+      "at": "2026-11-30T07:37:21.200Z",
+      "beforeSort": "prepare:1,install:2,verify:3,notify:4",
+      "afterSort": "prepare:1,install:2,notify:3,verify:4"
+    },
+    {
+      "step": "editorAfterReorder",
+      "at": "2026-11-30T07:37:23.264Z",
+      "editorSteps": [
+        "Prepare",
+        "Install",
+        "Notify",
+        "Verify"
+      ],
+      "apiSteps": [
+        "prepare",
+        "install",
+        "notify",
+        "verify"
+      ]
+    },
+    {
+      "step": "deletePersisted",
+      "at": "2026-11-30T07:37:25.606Z",
+      "stepCodes": [
+        "prepare",
+        "install",
+        "verify"
+      ]
+    },
+    {
+      "step": "cycleBlockedBeforeApi",
+      "at": "2026-11-30T07:37:30.429Z",
+      "saveRequests": 0
+    },
+    {
+      "step": "narrowErrorGraph",
+      "at": "2026-11-30T07:37:31.413Z"
+    },
+    {
+      "step": "darkGraph",
+      "at": "2026-11-30T07:37:37.307Z"
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-01-deploy-dag-editor\\browser\\ux01-01-dag-branch-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-01-deploy-dag-editor\\browser\\ux01-02-dag-cycle-error-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-01-deploy-dag-editor\\browser\\ux01-03-dag-cycle-narrow-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-01-deploy-dag-editor\\browser\\ux01-04-dag-branch-dark-1440x900.png"
+  ],
+  "consoleErrors": [],
+  "fixtures": {
+    "templateId": 19
+  }
+}

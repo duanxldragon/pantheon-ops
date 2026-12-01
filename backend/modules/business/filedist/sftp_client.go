@@ -57,6 +57,38 @@ func NewSFTPClient(config SFTPConfig) *SFTPClient {
 	}
 }
 
+// transferFailureKey maps an upload failure to a user-safe i18n key. Raw
+// errors can carry endpoint and path details, so only known failure classes
+// are surfaced; everything else stays generic.
+func transferFailureKey(err error) string {
+	if err == nil {
+		return "business.filedist.task.transferFailed"
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return executionInterruptedKey
+	}
+	message := err.Error()
+	for _, mapping := range []struct{ prefix, key string }{
+		{"filedist.host_key_mismatch", "business.filedist.task.hostKeyMismatch"},
+		{"filedist.host_fingerprint_required", "business.filedist.task.hostFingerprintRequired"},
+		{"parse_private_key_failed", "business.filedist.task.privateKeyInvalid"},
+		{"ssh_dial_failed", "business.filedist.task.sshDialFailed"},
+		{"sftp_session_failed", "business.filedist.task.sftpSessionFailed"},
+		{"create_remote_dir_failed", "business.filedist.task.remotePathFailed"},
+		{"create_remote_file_failed", "business.filedist.task.remoteFileFailed"},
+		{"copy_failed", "business.filedist.task.copyFailed"},
+		{"verify_remote_file_failed", "business.filedist.task.verifyFailed"},
+		{"verify_remote_size_mismatch", "business.filedist.task.verifyFailed"},
+		{"open_local_file_failed", "business.filedist.task.localFileFailed"},
+		{"stat_local_file_failed", "business.filedist.task.localFileFailed"},
+	} {
+		if strings.Contains(message, mapping.prefix) {
+			return mapping.key
+		}
+	}
+	return "business.filedist.task.transferFailed"
+}
+
 // hostFingerprintCallback verifies the remote SSH host key against the
 // expected SHA256 fingerprint, preventing man-in-the-middle attacks.
 func hostFingerprintCallback(expectedFingerprint string) ssh.HostKeyCallback {

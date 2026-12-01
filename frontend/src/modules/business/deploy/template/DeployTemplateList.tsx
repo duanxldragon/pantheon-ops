@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -15,7 +15,7 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconArrowDown, IconArrowUp, IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
+import { IconArrowDown, IconArrowUp, IconClose, IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -55,44 +55,27 @@ import {
   getDeployComponentTemplateEntry,
   getDeployFixedTemplateCatalogEntry,
   isDeployComponentStepType,
-  type DeployComponentStepType,
 } from '../catalog';
+import { analyzeTemplateDag, type TemplateDagIssue } from './dag';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import '../../../../assets/list-page.css';
 import '../deploy.css';
 
-type TemplateStepType = 'package' | 'script' | DeployComponentStepType;
-
-type TemplateFormValues = {
-  name: string;
-  version: string;
-  category?: string;
-  status: 'enabled' | 'disabled';
-  executionMode: 'fixed' | 'orchestrated';
-  defaultAction: 'install' | 'uninstall' | 'upgrade' | 'reinstall';
-  packageId?: number;
-  description?: string;
-  parameterValues?: Record<string, string>;
-  parameterSchemaJson?: string;
-  steps?: Array<{
-    stepCode?: string;
-    stepName?: string;
-    stepType?: TemplateStepType;
-    packageId?: number;
-    action?: 'install' | 'uninstall' | 'upgrade' | 'reinstall';
-    parameterValues?: Record<string, string>;
-    scriptContent?: string;
-    precheckCommand?: string;
-    postcheckCommand?: string;
-    dependencies?: string[];
-    conditionType?: string;
-    conditionParamKey?: string;
-    conditionParamValue?: string;
-    failurePolicy?: string;
-    continueOnHostFailure?: boolean;
-    platformScriptsJson?: string;
-  }>;
-};
+import {
+  buildInitialTemplateValues,
+  buildTemplateDefaultParams,
+  buildTemplateStepCondition,
+  buildTemplateStepConfig,
+  buildTemplateStepParams,
+  parseTemplateJsonObject,
+  parseTemplateVariables,
+  platformScriptsShapeValid,
+  readConfigField,
+  stringArrayValue,
+  stringifyValue,
+  type TemplateFormValues,
+  type TemplateStepType,
+} from './deployTemplateListForm';
 
 const templateStatusColorMap: Record<string, string> = {
   enabled: 'green',
@@ -134,6 +117,9 @@ export default function DeployTemplateList() {
   // step's `stepType` (or package) changes — Form.List alone only re-renders on
   // structural add/remove, not nested value edits.
   const watchedSteps = Form.useWatch('steps', form);
+  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
+  const dagCheck = useMemo(() => analyzeTemplateDag(watchedSteps), [watchedSteps]);
   const [data, setData] = useState<DeployTemplateRow[]>([]);
   const [packages, setPackages] = useState<DeployPackageRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -156,6 +142,39 @@ export default function DeployTemplateList() {
   const canImport = hasPerm('business:deploy:template:import');
   const canUpdate = hasPerm('business:deploy:template:update');
   const canDelete = hasPerm('business:deploy:template:delete');
+
+  const focusStep = (index: number) => {
+    setActiveStepIndex(index);
+    const node = stepRefs.current[index];
+    node?.scrollIntoView?.({ block: 'center' });
+    node?.focus?.();
+  };
+
+  const removeStepDependency = (stepIndex: number, dependency: string) => {
+    const formApi = form as unknown as {
+      getFieldValue: (path: string) => unknown;
+      setFieldValue: (path: string, value: unknown) => void;
+    };
+    const current = formApi.getFieldValue(`steps[${stepIndex}].dependencies`);
+    const next = (Array.isArray(current) ? current : []).filter((item) => String(item) !== dependency);
+    formApi.setFieldValue(`steps[${stepIndex}].dependencies`, next);
+    setActiveStepIndex(stepIndex);
+  };
+
+  const formatDagIssue = (issue: TemplateDagIssue): string => {
+    switch (issue.kind) {
+      case 'empty':
+        return t('business.deploy.template.dag.error.empty', { index: issue.index + 1 });
+      case 'duplicate':
+        return t('business.deploy.template.dag.error.duplicate', { step: issue.code });
+      case 'self':
+        return t('business.deploy.template.dag.error.self', { step: issue.code });
+      case 'unknown':
+        return t('business.deploy.template.dag.error.unknown', { step: issue.code, dependency: issue.dependency });
+      case 'cycle':
+        return t('business.deploy.template.dag.error.cycle', { step: issue.code });
+    }
+  };
 
   const packageMap = useMemo(
     () => new Map(packages.map((item) => [item.id, item])),
@@ -246,6 +265,7 @@ export default function DeployTemplateList() {
 
   const openCreate = () => {
     setEditing(null);
+    setActiveStepIndex(null);
     setSelectedDefaultPackageId(undefined);
     form.resetFields();
     form.setFieldsValue({
@@ -261,6 +281,7 @@ export default function DeployTemplateList() {
 
   const openEdit = (row: DeployTemplateRow) => {
     setEditing(row);
+    setActiveStepIndex(null);
     setSelectedDefaultPackageId(row.packageId || undefined);
     form.setFieldsValue({
       name: row.name,
@@ -298,7 +319,20 @@ export default function DeployTemplateList() {
   };
 
   const handleSubmit = async () => {
-    const values = await form.validate();
+    let values;
+    try {
+      values = await form.validate();
+    } catch {
+      // Field errors are already rendered; the rejected promise must not escape
+      // as an unhandled rejection.
+      return;
+    }
+    const dag = analyzeTemplateDag(values.steps);
+    if (dag.issues.length > 0) {
+      Message.error(formatDagIssue(dag.issues[0]));
+      focusStep(dag.firstErrorIndex);
+      return;
+    }
     const parameterSchema = {
       ...parseTemplateVariables(values.parameterSchemaJson),
       ...buildTemplateDefaultParams(values.parameterValues),
@@ -696,6 +730,16 @@ export default function DeployTemplateList() {
             field="parameterSchemaJson"
             label={t('business.deploy.template.variables')}
             extra={t('business.deploy.template.variablesHint')}
+            rules={[{
+              validator: (value, callback) => {
+                const parsed = parseTemplateJsonObject(value, true);
+                if (parsed.ok) {
+                  callback();
+                  return;
+                }
+                callback(`${t('business.deploy.template.parameterSchemaInvalid')} (${parsed.error})`);
+              },
+            }]}
           >
             <Input.TextArea autoSize={{ minRows: 5, maxRows: 12 }} placeholder='{"appPort":"8080","installRoot":"/opt/app"}' />
           </Form.Item>
@@ -703,7 +747,110 @@ export default function DeployTemplateList() {
             <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
           </Form.Item>
           <Form.Item label={t('business.deploy.template.steps')}>
-            <Form.List field="steps">
+            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+              <div style={{ border: '1px solid var(--panel-border)', borderRadius: 8, padding: 12 }}>
+                <Space style={{ width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.template.dag.title')}</Typography.Text>
+                  {dagCheck.issues.length > 0 ? (
+                    <Tag color="red">{t('business.deploy.template.dag.issueCount', { count: dagCheck.issues.length })}</Tag>
+                  ) : dagCheck.nodes.length > 0 ? (
+                    <Tag color="green">{t('business.deploy.template.dag.valid')}</Tag>
+                  ) : null}
+                </Space>
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
+                  {t('business.deploy.template.dag.hint')}
+                </Typography.Text>
+                {dagCheck.issues.length > 0 ? (
+                  <Space direction="vertical" size={2} style={{ marginTop: 8 }}>
+                    {dagCheck.issues.map((issue, issueIndex) => (
+                      <Space key={`${issue.kind}-${issue.index}-${issueIndex}`} size={4}>
+                        <Typography.Text type="error" style={{ fontSize: 12 }}>{formatDagIssue(issue)}</Typography.Text>
+                        <Button size="mini" type="text" onClick={() => focusStep(issue.index)}>
+                          {t('business.deploy.template.dag.locate')}
+                        </Button>
+                      </Space>
+                    ))}
+                  </Space>
+                ) : null}
+                {dagCheck.nodes.length > 0 ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginTop: 10 }}>
+                    {dagCheck.layers.map((layer, depth) => layer.length === 0 ? null : (
+                      <div key={`dag-layer-${depth}`} style={{ border: '1px solid var(--panel-border)', borderRadius: 6, padding: 8 }}>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {t('business.deploy.template.dag.layer', { depth: depth + 1 })}
+                        </Typography.Text>
+                        {layer.map((node) => (
+                          <div
+                            key={`dag-node-${node.index}`}
+                            data-dag-node-index={node.index}
+                            style={{
+                              marginTop: 8,
+                              border: `1px solid ${node.issues.length > 0 ? 'var(--danger-6)' : 'var(--panel-border)'}`,
+                              borderRadius: 6,
+                              padding: 8,
+                              background: activeStepIndex === node.index
+                                ? 'color-mix(in srgb, var(--brand-primary) 8%, var(--surface-lift))'
+                                : 'var(--surface-lift)',
+                            }}
+                          >
+                            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+                              <Typography.Text style={{ fontWeight: 600, fontSize: 12 }}>
+                                {node.index + 1}. {node.label}
+                              </Typography.Text>
+                              <Button
+                                size="mini"
+                                type="text"
+                                aria-label={t('business.deploy.template.dag.locateNode', { index: node.index + 1 })}
+                                onClick={() => focusStep(node.index)}
+                              >
+                                {t('business.deploy.template.dag.locate')}
+                              </Button>
+                            </Space>
+                            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                              {node.code || '-'}
+                            </Typography.Text>
+                            <Space wrap size={4} style={{ marginTop: 4 }}>
+                              {node.dependencies.length > 0 ? node.dependencies.map((dependency) => (
+                                <span
+                                  key={`dag-dep-${node.index}-${dependency}`}
+                                  style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 4, border: '1px solid var(--panel-border)', padding: '0 2px 0 6px', fontSize: 12 }}
+                                >
+                                  {dependency}
+                                  <Button
+                                    size="mini"
+                                    type="text"
+                                    aria-label={t('business.deploy.template.dag.removeDependency', { dependency })}
+                                    onClick={() => removeStepDependency(node.index, dependency)}
+                                  ><IconClose /></Button>
+                                </span>
+                              )) : (
+                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                                  {t('business.deploy.template.dag.noDependencies')}
+                                </Typography.Text>
+                              )}
+                            </Space>
+                            {node.issues.map((issue, issueIndex) => (
+                              <Typography.Text
+                                key={`dag-node-issue-${node.index}-${issue.kind}-${issueIndex}`}
+                                type="error"
+                                style={{ fontSize: 12, display: 'block', marginTop: 4 }}
+                              >
+                                {formatDagIssue(issue)}
+                              </Typography.Text>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {dagCheck.order.length > 1 ? (
+                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+                    {t('business.deploy.template.dag.order', { order: dagCheck.order.join(' → ') })}
+                  </Typography.Text>
+                ) : null}
+              </div>
+              <Form.List field="steps">
               {(fields, { add, remove, move }) => (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                   {fields.map((field, index) => {
@@ -728,8 +875,13 @@ export default function DeployTemplateList() {
                     return (
                       <div
                         key={field.key}
+                        id={`deploy-template-step-${index}`}
+                        ref={(node) => {
+                          stepRefs.current[index] = node;
+                        }}
+                        tabIndex={-1}
                         style={{
-                          border: '1px solid var(--panel-border)',
+                          border: `1px solid ${activeStepIndex === index ? 'rgb(var(--primary-6))' : 'var(--panel-border)'}`,
                           borderRadius: 8,
                           padding: 12,
                         }}
@@ -885,6 +1037,17 @@ export default function DeployTemplateList() {
                                 field={`steps[${index}].platformScriptsJson`}
                                 label={t('business.deploy.template.stepPlatformScripts')}
                                 extra={t('business.deploy.template.stepPlatformScriptsHint')}
+                                rules={[{
+                                  validator: (value, callback) => {
+                                    const parsed = parseTemplateJsonObject(value, true);
+                                    if (parsed.ok && platformScriptsShapeValid(parsed.value)) {
+                                      callback();
+                                      return;
+                                    }
+                                    const detail = parsed.ok ? 'object values must be non-empty strings' : parsed.error;
+                                    callback(`${t('business.deploy.template.platformScriptsInvalid', { index: index + 1 })} (${detail})`);
+                                  },
+                                }]}
                               >
                                 <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} placeholder='{"linux":"...","redhat":"...","debian":"..."}' />
                               </Form.Item>
@@ -908,6 +1071,7 @@ export default function DeployTemplateList() {
                     );
                   })}
                   <Button
+                    key="add-step"
                     type="dashed"
                     icon={<IconPlus />}
                     onClick={() => add({ stepName: '', stepCode: `step_${fields.length + 1}`, stepType: 'script', action: form.getFieldValue('defaultAction') || 'install', dependencies: [], failurePolicy: 'fail_fast', continueOnHostFailure: false })}
@@ -916,32 +1080,14 @@ export default function DeployTemplateList() {
                   </Button>
                 </Space>
               )}
-            </Form.List>
+              </Form.List>
+            </Space>
           </Form.Item>
           <SubmitBar loading={submitting} onCancel={() => setVisible(false)} onSubmit={handleSubmit} />
         </Form>
       </AppModal>
     </PageContainer>
   );
-}
-
-function stringifyValue(value: unknown, fallback: string): string {
-  if (value == null) {
-    return fallback;
-  }
-  if (typeof value === 'object' || typeof value === 'function') {
-    return JSON.stringify(value) ?? fallback;
-  }
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    typeof value === 'bigint' ||
-    typeof value === 'symbol'
-  ) {
-    return String(value);
-  }
-  return fallback;
 }
 
 function TemplateDetailModal({
@@ -1041,116 +1187,4 @@ function TemplateDetailModal({
       )}
     </AppModal>
   );
-}
-
-function buildTemplateDefaultParams(values?: Record<string, string>) {
-  const result: Record<string, unknown> = {};
-  Object.entries(values || {}).forEach(([key, value]) => {
-    if ((value || '').trim()) {
-      result[key] = value.trim();
-    }
-  });
-  return result;
-}
-
-function parseTemplateVariables(value?: string): Record<string, unknown> {
-  const raw = (value || '').trim();
-  if (!raw) {
-    return {};
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch {
-    return {};
-  }
-  return {};
-}
-
-function buildTemplateStepParams(
-  step: NonNullable<TemplateFormValues['steps']>[number],
-  pkg: DeployPackageRow | undefined,
-  defaults: Record<string, unknown>,
-) {
-  const stepType = step.stepType || 'package';
-  if (stepType === 'script') {
-    return { ...defaults };
-  }
-  const entry = isDeployComponentStepType(stepType)
-    ? getDeployComponentTemplateEntry(stepType)
-    : getDeployFixedTemplateCatalogEntry(pkg?.templateCode);
-  if (!entry) {
-    return {};
-  }
-  const result: Record<string, unknown> = { ...defaults };
-  Object.entries(step.parameterValues || {}).forEach(([key, value]) => {
-    if ((value || '').trim()) {
-      result[key] = value.trim();
-    }
-  });
-  return result;
-}
-
-function buildTemplateStepConfig(
-  step: NonNullable<TemplateFormValues['steps']>[number],
-  stepType: TemplateStepType,
-) {
-  if (stepType !== 'script') {
-    return {};
-  }
-  const result: Record<string, unknown> = {};
-  if ((step.scriptContent || '').trim()) {
-    result.script = step.scriptContent?.trim();
-  }
-  if ((step.precheckCommand || '').trim()) {
-    result.precheckCommand = step.precheckCommand?.trim();
-  }
-  if ((step.postcheckCommand || '').trim()) {
-    result.postcheckCommand = step.postcheckCommand?.trim();
-  }
-  if ((step.platformScriptsJson || '').trim()) {
-    try {
-      const parsed = JSON.parse(step.platformScriptsJson || '{}');
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        result.platformScripts = parsed;
-      }
-    } catch {
-      result.platformScripts = { _invalid: step.platformScriptsJson?.trim() };
-    }
-  }
-  return result;
-}
-
-function buildTemplateStepCondition(step: NonNullable<TemplateFormValues['steps']>[number]) {
-  const type = (step.conditionType || 'always').trim();
-  const condition: Record<string, unknown> = { type };
-  if (type === 'param_equals') {
-    condition.key = (step.conditionParamKey || '').trim();
-    condition.value = (step.conditionParamValue || '').trim();
-  }
-  return condition;
-}
-
-function stringArrayValue(value: unknown): string[] {
-  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
-}
-
-function readConfigField(value: unknown, key: string): unknown {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined;
-  }
-  return (value as Record<string, unknown>)[key];
-}
-
-function buildInitialTemplateValues(values: Record<string, unknown>) {
-  const result: Record<string, string> = {};
-  Object.entries(values || {}).forEach(([key, value]) => {
-    if (value == null) {
-      return;
-    }
-    result[key] = stringifyValue(value, '');
-  });
-  return result;
 }

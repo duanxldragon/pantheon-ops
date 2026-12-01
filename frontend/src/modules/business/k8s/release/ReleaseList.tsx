@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   Button,
   Card,
+  Descriptions,
+  Drawer,
   Form,
   Input,
   Message,
@@ -12,7 +15,7 @@ import {
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconPlus, IconUndo } from '@arco-design/web-react/icon';
+import { IconPlus, IconUndo, IconEye, IconRefresh } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -27,25 +30,31 @@ import {
   buildStandardPagination,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import { canRetryFromStatus, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusTone, taskStatusLabelKey } from '../../shared/taskStatus';
 import {
   createK8sRelease,
   getK8sClusterList,
   getK8sReleaseList,
+  previewK8sRelease,
+  reconcileK8sRelease,
   rollbackK8sRelease,
   type K8sClusterRow,
   type K8sReleaseListQuery,
+  type K8sReleasePayload,
+  type K8sReleasePreview,
   type K8sReleaseRow,
 } from '../api';
 import '../../../../assets/list-page.css';
 
 const FormItem = Form.Item;
 
-const statusColor: Record<string, string> = {
-  success: 'green',
-  failed: 'red',
-  pending: 'orange',
-  rollback_success: 'cyan',
-};
+// Status values come from the backend release lifecycle; tone and grouping are
+// resolved by the shared task-status vocabulary so they match Deploy/FileDist.
+
+function formatTime(value?: string): string {
+  if (!value) return '-';
+  return value.replace('T', ' ').replace(/(\.\d+)?(Z|[+-]\d{2}:\d{2})$/, '');
+}
 
 export default function ReleaseList() {
   const { t } = useTranslation();
@@ -58,11 +67,20 @@ export default function ReleaseList() {
 
   const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
   const [visible, setVisible] = useState(false);
+  const [step, setStep] = useState<'form' | 'preview'>('form');
+  const [preview, setPreview] = useState<K8sReleasePreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [stale, setStale] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingPayload, setPendingPayload] = useState<K8sReleasePayload | null>(null);
+  const [detail, setDetail] = useState<K8sReleaseRow | null>(null);
   const [form] = Form.useForm();
+  // A retry reuses the recorded target image but always goes through preview
+  // first, so the operator confirms the live workload again.
 
   const canCreate = hasPerm('business:k8s:release:create');
   const canRollback = hasPerm('business:k8s:release:rollback');
+  const canReconcile = hasPerm('business:k8s:release:reconcile');
 
   const loadClusters = useCallback(async () => {
     try {
@@ -100,45 +118,99 @@ export default function ReleaseList() {
     });
   }, [loadData]);
 
+  const summary = useMemo(
+    () => summarizeTaskStatuses('release', data.map((item) => item.status)),
+    [data],
+  );
   const heroMetrics = useMemo(
     () => [
       { key: 'total', label: t('business.k8s.release.hero.total'), value: total },
-      {
-        key: 'success',
-        label: t('business.k8s.release.hero.success'),
-        value: data.filter((item) => item.status === 'success').length,
-      },
-      {
-        key: 'failed',
-        label: t('business.k8s.release.hero.failed'),
-        value: data.filter((item) => item.status === 'failed').length,
-      },
+      { key: 'success', label: t('business.k8s.release.hero.success'), value: summary.succeeded },
+      { key: 'failed', label: t('business.k8s.release.hero.failed'), value: summary.failed },
+      { key: 'pending', label: t(taskStatusLabelKey('pending')), value: summary.pending + summary.running },
+      { key: 'unknown', label: t(taskStatusLabelKey('unknown')), value: summary.unknown },
     ],
-    [data, t, total],
+    [summary, t, total],
   );
 
-  const handleSubmit = useCallback(async () => {
+  const closeCreate = useCallback(() => {
+    setVisible(false);
+    setStep('form');
+    setPreview(null);
+    setPendingPayload(null);
+    setStale(false);
+    form.resetFields();
+  }, [form]);
+
+  const openRetry = useCallback((row: K8sReleaseRow) => {
+    setStep('form');
+    setPreview(null);
+    setPendingPayload(null);
+    setStale(false);
+    form.setFieldsValue({
+      name: `${row.name}-retry`,
+      clusterId: row.clusterId,
+      namespace: row.namespace,
+      workloadType: row.workloadType,
+      workloadName: row.workloadName,
+      containerName: row.containerName,
+      image: row.imageAfter,
+    });
+    setVisible(true);
+  }, [form]);
+
+  // Step 1: observe the live workload and show the intent that would be applied.
+  const handlePreview = useCallback(async () => {
+    setPreviewLoading(true);
+    setStale(false);
+    try {
+      const values = (await form.validate()) as K8sReleasePayload;
+      const payload: K8sReleasePayload = { ...values };
+      const observed = await previewK8sRelease(payload);
+      setPendingPayload(payload);
+      setPreview(observed);
+      setStep('preview');
+    } catch {
+      Message.error(t('business.k8s.release.preview.failed'));
+    } finally {
+      setPreviewLoading(false);
+    }
+  }, [form, t]);
+
+  // Step 2: apply exactly the previewed intent.
+  const handleConfirm = useCallback(async () => {
+    if (!pendingPayload || !preview) return;
     setSubmitting(true);
     try {
-      const values = await form.validate();
-      await createK8sRelease(values as {
-        name: string;
-        clusterId: number;
-        namespace: string;
-        workloadType: string;
-        workloadName: string;
-        containerName?: string;
-        image: string;
-        strategy?: string;
-      });
+      await createK8sRelease({ ...pendingPayload, expectedPreviewHash: preview.previewHash });
       Message.success(t('common.createSuccess'));
-      setVisible(false);
-      form.resetFields();
+      closeCreate();
       await loadData(query);
+    } catch (requestError) {
+      const status = (requestError as { response?: { status?: number } })?.response?.status;
+      if (status === 409) {
+        setStale(true);
+        Message.error(t('business.k8s.release.preview.stale'));
+      } else {
+        Message.error(t('business.k8s.release.preview.failed'));
+      }
     } finally {
       setSubmitting(false);
     }
-  }, [form, loadData, query, t]);
+  }, [closeCreate, loadData, pendingPayload, preview, query, t]);
+
+  const warningText = useCallback(
+    (key: string) => {
+      if (key === 'release.preview.image_unchanged') {
+        return t('business.k8s.release.preview.unchanged');
+      }
+      if (key === 'release.preview.degraded') {
+        return t('business.k8s.release.preview.degraded');
+      }
+      return key;
+    },
+    [t],
+  );
 
   const columns = useMemo<ColumnProps<K8sReleaseRow>[]>(
     () => [
@@ -161,20 +233,31 @@ export default function ReleaseList() {
         title: t('business.k8s.release.field.status'),
         dataIndex: 'status',
         width: 120,
-        render: (_: unknown, row) => (
-          <Tag color={statusColor[row.status] || 'gray'}>
-            {t(`business.k8s.release.status.${row.status}`)}
-          </Tag>
-        ),
+        render: (_: unknown, row) => {
+          const kind = resolveTaskStatusKind('release', row.status);
+          return (
+            <Tag color={taskStatusTone(kind)}>
+              {t(`business.k8s.release.status.${row.status}`)}
+            </Tag>
+          );
+        },
       },
       { title: t('business.k8s.release.field.createdAt'), dataIndex: 'createdAt', width: 180 },
       {
         title: t('common.action'),
-        width: 180,
+        width: 240,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
-            {canRollback && row.status === 'success' && row.imageBefore ? (
+            <Button type="text" size="small" icon={<IconEye />} onClick={() => setDetail(row)}>
+              {t('business.k8s.release.action.detail')}
+            </Button>
+            {canCreate && canRetryFromStatus('release', row.status) ? (
+              <Button type="text" size="small" onClick={() => openRetry(row)}>
+                {t('common.retry')}
+              </Button>
+            ) : null}
+            {canRollback && row.status === 'succeeded' && row.imageBefore ? (
               <Popconfirm
                 title={t('business.k8s.release.rollbackConfirm')}
                 onOk={async () => {
@@ -192,7 +275,7 @@ export default function ReleaseList() {
         ),
       },
     ],
-    [canRollback, loadData, query, t],
+    [canCreate, canRollback, loadData, openRetry, query, t],
   );
 
   return (
@@ -261,56 +344,177 @@ export default function ReleaseList() {
           ) : null}
         </Card>
       </Space>
+
       <AppModal
         visible={visible}
         footer={null}
-        title={t('business.k8s.release.createTitle')}
-        onCancel={() => {
-          setVisible(false);
-          form.resetFields();
-        }}
+        title={
+          step === 'form'
+            ? t('business.k8s.release.createTitle')
+            : t('business.k8s.release.preview.title')
+        }
+        onCancel={closeCreate}
       >
-        <Form form={form} layout="vertical">
-          <FormItem field="name" label={t('business.k8s.release.field.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.release.field.namePlaceholder')} />
-          </FormItem>
-          <FormItem field="clusterId" label={t('business.k8s.release.field.cluster')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select>
-              {clusters.map((cluster) => (
-                <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
-              ))}
-            </Select>
-          </FormItem>
-          <FormItem field="namespace" label={t('business.k8s.release.field.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.release.field.namespacePlaceholder')} />
-          </FormItem>
-          <FormItem field="workloadType" label={t('business.k8s.release.field.workloadType')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select>
-              {['deployment', 'statefulset'].map((item) => (
-                <Select.Option key={item} value={item}>{item}</Select.Option>
-              ))}
-            </Select>
-          </FormItem>
-          <FormItem field="workloadName" label={t('business.k8s.release.field.workloadName')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.release.field.workloadNamePlaceholder')} />
-          </FormItem>
-          <FormItem field="containerName" label={t('business.k8s.release.field.containerName')}>
-            <Input placeholder={t('business.k8s.release.field.containerNamePlaceholder')} />
-          </FormItem>
-          <FormItem field="image" label={t('business.k8s.release.field.image')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.release.field.imagePlaceholder')} />
-          </FormItem>
-          <SubmitBar
-            loading={submitting}
-            onCancel={() => {
-              setVisible(false);
-              form.resetFields();
-            }}
-            submitText={t('common.create')}
-            onSubmit={handleSubmit}
-          />
-        </Form>
+        {step === 'form' ? (
+          <Form form={form} layout="vertical">
+            <FormItem field="name" label={t('business.k8s.release.field.name')} rules={[{ required: true, message: t('common.required') }]}>
+              <Input placeholder={t('business.k8s.release.field.namePlaceholder')} />
+            </FormItem>
+            <FormItem field="clusterId" label={t('business.k8s.release.field.cluster')} rules={[{ required: true, message: t('common.required') }]}>
+              <Select>
+                {clusters.map((cluster) => (
+                  <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
+                ))}
+              </Select>
+            </FormItem>
+            <FormItem field="namespace" label={t('business.k8s.release.field.namespace')} rules={[{ required: true, message: t('common.required') }]}>
+              <Input placeholder={t('business.k8s.release.field.namespacePlaceholder')} />
+            </FormItem>
+            <FormItem field="workloadType" label={t('business.k8s.release.field.workloadType')} rules={[{ required: true, message: t('common.required') }]}>
+              <Select>
+                {['deployment', 'statefulset'].map((item) => (
+                  <Select.Option key={item} value={item}>{item}</Select.Option>
+                ))}
+              </Select>
+            </FormItem>
+            <FormItem field="workloadName" label={t('business.k8s.release.field.workloadName')} rules={[{ required: true, message: t('common.required') }]}>
+              <Input placeholder={t('business.k8s.release.field.workloadNamePlaceholder')} />
+            </FormItem>
+            <FormItem field="containerName" label={t('business.k8s.release.field.containerName')}>
+              <Input placeholder={t('business.k8s.release.field.containerNamePlaceholder')} />
+            </FormItem>
+            <FormItem field="image" label={t('business.k8s.release.field.image')} rules={[{ required: true, message: t('common.required') }]}>
+              <Input placeholder={t('business.k8s.release.field.imagePlaceholder')} />
+            </FormItem>
+            <SubmitBar
+              loading={previewLoading}
+              onCancel={closeCreate}
+              submitText={t('business.k8s.release.preview.open')}
+              onSubmit={handlePreview}
+            />
+          </Form>
+        ) : (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            {stale ? (
+              <Alert
+                type="error"
+                content={t('business.k8s.release.preview.stale')}
+                closable={false}
+              />
+            ) : null}
+            {preview?.warnings.map((warning) => (
+              <Alert
+                key={warning}
+                type="warning"
+                content={warningText(warning)}
+                closable={false}
+              />
+            ))}
+            <Descriptions
+              column={1}
+              colon=" "
+              data={[
+                {
+                  label: t('business.k8s.release.field.workload'),
+                  value: `${preview?.workloadType}/${preview?.workloadName} · ${preview?.namespace}`,
+                },
+                {
+                  label: t('business.k8s.release.preview.currentImage'),
+                  value: preview?.imageBefore || '-',
+                },
+                {
+                  label: t('business.k8s.release.preview.targetImage'),
+                  value: preview?.imageAfter ? <Tag color="arcoblue">{preview.imageAfter}</Tag> : '-',
+                },
+                {
+                  label: t('business.k8s.release.preview.replicas'),
+                  value: `${preview?.availableReplicas ?? 0}/${preview?.desiredReplicas ?? 0}`,
+                },
+                {
+                  label: t('business.k8s.release.preview.generation'),
+                  value: String(preview?.generation ?? 0),
+                },
+                {
+                  label: t('business.k8s.release.preview.boundary'),
+                  value: t('business.k8s.release.preview.boundaryHint'),
+                },
+              ]}
+            />
+            <Space>
+              <Button onClick={() => setStep('form')}>{t('business.k8s.release.preview.back')}</Button>
+              <Button type="primary" loading={submitting} onClick={() => void handleConfirm()}>
+                {t('business.k8s.release.preview.confirm')}
+              </Button>
+            </Space>
+          </Space>
+        )}
       </AppModal>
+
+      <Drawer
+        width={520}
+        visible={detail !== null}
+        title={t('business.k8s.release.rollout.title')}
+        footer={null}
+        onCancel={() => setDetail(null)}
+      >
+        {detail ? (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            {resolveTaskStatusKind('release', detail.status) === 'unknown' ? (
+              <Alert
+                type="warning"
+                content={t('business.shared.taskStatus.unknownHint')}
+                closable={false}
+              />
+            ) : null}
+            <Descriptions
+              column={1}
+              colon=" "
+              title={t('business.k8s.release.rollout.intent')}
+              data={[
+                { label: t('business.k8s.release.field.name'), value: detail.name },
+                { label: t('business.k8s.release.field.workload'), value: `${detail.workloadType}/${detail.workloadName}` },
+                { label: t('business.k8s.release.field.imageBefore'), value: detail.imageBefore || '-' },
+                { label: t('business.k8s.release.field.imageAfter'), value: detail.imageAfter },
+                { label: t('business.k8s.release.field.status'), value: t(`business.k8s.release.status.${detail.status}`) },
+                { label: t('business.k8s.release.rollout.targetGeneration'), value: String(detail.targetGeneration ?? 0) },
+                { label: t('business.k8s.release.rollout.targetRevision'), value: detail.targetRevision || '-' },
+                { label: t('business.k8s.release.field.createdBy'), value: detail.createdBy || '-' },
+                { label: t('business.k8s.release.rollout.startedAt'), value: formatTime(detail.startedAt) },
+                { label: t('business.k8s.release.rollout.finishedAt'), value: formatTime(detail.finishedAt) },
+              ]}
+            />
+            <Descriptions
+              column={1}
+              colon=" "
+              title={t('business.k8s.release.rollout.observed')}
+              data={[
+                { label: t('business.k8s.release.rollout.observedGeneration'), value: String(detail.observedGeneration ?? 0) },
+                { label: t('business.k8s.release.rollout.observedRevision'), value: detail.observedRevision || '-' },
+                { label: t('business.k8s.release.rollout.desiredReplicas'), value: String(detail.desiredReplicas ?? 0) },
+                { label: t('business.k8s.release.rollout.updatedReplicas'), value: String(detail.updatedReplicas ?? 0) },
+                { label: t('business.k8s.release.rollout.availableReplicas'), value: String(detail.availableReplicas ?? 0) },
+                { label: t('business.k8s.release.rollout.readyReplicas'), value: String(detail.readyReplicas ?? 0) },
+                { label: t('business.k8s.release.rollout.condition'), value: detail.conditionSummary || '-' },
+                { label: t('business.k8s.release.rollout.error'), value: detail.errorMessage || '-' },
+                { label: t('business.k8s.release.rollout.lastReconciledAt'), value: formatTime(detail.lastReconciledAt) },
+              ]}
+            />
+            {canReconcile ? (
+              <Button
+                icon={<IconRefresh />}
+                onClick={async () => {
+                  const next = await reconcileK8sRelease(detail.id);
+                  setDetail(next);
+                  Message.success(t('business.k8s.release.rollout.reconcileSuccess'));
+                  await loadData(query);
+                }}
+              >
+                {t('business.k8s.release.rollout.reconcile')}
+              </Button>
+            ) : null}
+          </Space>
+        ) : null}
+      </Drawer>
     </PageContainer>
   );
 }

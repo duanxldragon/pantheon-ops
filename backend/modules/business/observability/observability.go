@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
@@ -35,21 +36,26 @@ const msgParamInvalid = "common.param_invalid"
 // MonitoringTarget is a DB-recorded monitoring target bound to a business
 // scope. It is the seed for file_sd generation in v1.1.
 type MonitoringTarget struct {
-	ID              uint64     `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID        uint64     `gorm:"column:tenant_id;not null;default:0" json:"-"`
-	BusinessScopeID uint64     `gorm:"column:business_scope_id;index" json:"businessScopeId"`
-	DeptID          uint64     `gorm:"column:dept_id;index" json:"deptId"`
-	TargetType      string     `gorm:"size:32;not null" json:"targetType"`
-	TargetName      string     `gorm:"size:128;not null" json:"targetName"`
-	Endpoint        string     `gorm:"size:255" json:"endpoint"`
-	MetricsPath     string     `gorm:"size:255;default:/metrics" json:"metricsPath"`
-	Enabled         bool       `gorm:"not null;default:true" json:"enabled"`
-	Status          string     `gorm:"size:32;default:pending" json:"status"`
-	LastScrapedAt   *time.Time `gorm:"column:last_scraped_at" json:"lastScrapedAt,omitempty"`
-	Remark          string     `gorm:"size:512" json:"remark"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
-	CreatedBy       string     `gorm:"size:64" json:"createdBy"`
+	ID              uint64 `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID        uint64 `gorm:"column:tenant_id;not null;default:0" json:"-"`
+	BusinessScopeID uint64 `gorm:"column:business_scope_id;index" json:"businessScopeId"`
+	// HostID links the target to a CMDB host so the scrape endpoint is derived
+	// from a real managed object instead of a hand-typed address. 0 = manual.
+	HostID        uint64     `gorm:"column:host_id;index;default:0" json:"hostId"`
+	HostName      string     `gorm:"-" json:"hostName,omitempty"`
+	HostIP        string     `gorm:"-" json:"hostIp,omitempty"`
+	DeptID        uint64     `gorm:"column:dept_id;index" json:"deptId"`
+	TargetType    string     `gorm:"size:32;not null" json:"targetType"`
+	TargetName    string     `gorm:"size:128;not null" json:"targetName"`
+	Endpoint      string     `gorm:"size:255" json:"endpoint"`
+	MetricsPath   string     `gorm:"size:255;default:/metrics" json:"metricsPath"`
+	Enabled       bool       `gorm:"not null;default:true" json:"enabled"`
+	Status        string     `gorm:"size:32;default:pending" json:"status"`
+	LastScrapedAt *time.Time `gorm:"column:last_scraped_at" json:"lastScrapedAt,omitempty"`
+	Remark        string     `gorm:"size:512" json:"remark"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
+	CreatedBy     string     `gorm:"size:64" json:"createdBy"`
 }
 
 // TableName returns the monitoring target table name.
@@ -73,9 +79,11 @@ type TargetListResponse struct {
 
 // CreateTargetRequest contains monitoring target creation fields.
 type CreateTargetRequest struct {
-	BusinessScopeID uint64 `json:"businessScopeId" binding:"required"`
-	TargetType      string `json:"targetType" binding:"required"`
-	TargetName      string `json:"targetName" binding:"required"`
+	// BusinessScopeID may be omitted when HostID is set; the host's scope wins.
+	BusinessScopeID uint64 `json:"businessScopeId"`
+	HostID          uint64 `json:"hostId"`
+	TargetType      string `json:"targetType"`
+	TargetName      string `json:"targetName"`
 	Endpoint        string `json:"endpoint"`
 	MetricsPath     string `json:"metricsPath"`
 	Remark          string `json:"remark"`
@@ -175,6 +183,23 @@ func (m *ObservabilityModule) registerTargetRoutes(obs gin.IRoutes) {
 	obs.DELETE("/targets/:id", m.DeleteTarget)
 }
 
+// cmdbHostForTarget loads the CMDB host referenced by a monitoring target in
+// the caller's tenant and data scope. A host outside scope is indistinguishable
+// from a missing host so the endpoint cannot be probed by id.
+func (m *ObservabilityModule) cmdbHostForTarget(c *gin.Context, hostID uint64) (*host.Host, error) {
+	base, _, bindErr := m.tenantTargetDB(c)
+	if bindErr != nil {
+		return nil, bindErr
+	}
+	var record host.Host
+	if err := base.Model(&host.Host{}).
+		Scopes(database.WithDataScope(common.GetDataScope(c))).
+		First(&record, hostID).Error; err != nil {
+		return nil, ErrWorkspaceDenied
+	}
+	return &record, nil
+}
+
 // tenantTargetDB pins target rows to the request tenant; a request without a
 // resolved tenant fails closed.
 func (m *ObservabilityModule) tenantTargetDB(c *gin.Context) (*gorm.DB, uint64, error) {
@@ -225,7 +250,42 @@ func (m *ObservabilityModule) ListTargets(c *gin.Context) {
 		common.FailWithError(c, common.CodeError, err, "observability.list_failed")
 		return
 	}
+	m.attachHostIdentity(c, items)
 	common.Success(c, TargetListResponse{Items: items, Total: total, Page: page, PageSize: pageSize})
+}
+
+// attachHostIdentity fills the linked CMDB host name/IP for list rendering
+// without a per-row query.
+func (m *ObservabilityModule) attachHostIdentity(c *gin.Context, items []MonitoringTarget) {
+	ids := make([]uint64, 0, len(items))
+	for i := range items {
+		if items[i].HostID > 0 {
+			ids = append(ids, items[i].HostID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	base, _, bindErr := m.tenantTargetDB(c)
+	if bindErr != nil {
+		return
+	}
+	var hosts []host.Host
+	if err := base.Model(&host.Host{}).
+		Scopes(database.WithDataScope(common.GetDataScope(c))).
+		Where("id IN ?", ids).Find(&hosts).Error; err != nil {
+		return
+	}
+	byID := make(map[uint64]host.Host, len(hosts))
+	for _, item := range hosts {
+		byID[item.ID] = item
+	}
+	for i := range items {
+		if record, ok := byID[items[i].HostID]; ok {
+			items[i].HostName = record.Hostname
+			items[i].HostIP = record.IP
+		}
+	}
 }
 
 // CreateTarget creates a monitoring target bound to a business scope.
@@ -250,6 +310,34 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
+
+	// A linked CMDB host is the source of truth for name, address and scope.
+	if req.HostID > 0 {
+		record, hostErr := m.cmdbHostForTarget(c, req.HostID)
+		if hostErr != nil {
+			common.FailWithError(c, common.CodeForbidden, hostErr, "observability.cmdb_host_forbidden")
+			return
+		}
+		if req.BusinessScopeID == 0 {
+			req.BusinessScopeID = record.BusinessScopeID
+		}
+		if req.BusinessScopeID != 0 && req.BusinessScopeID != record.BusinessScopeID {
+			common.FailWithCode(c, common.CodeParamInvalid, "observability.cmdb_host_scope_mismatch")
+			return
+		}
+		if strings.TrimSpace(req.TargetName) == "" {
+			req.TargetName = record.Hostname
+		}
+		if strings.TrimSpace(req.Endpoint) == "" {
+			req.Endpoint = "http://" + record.IP + ":9100"
+		}
+		req.TargetType = TargetTypeHost
+	}
+	if strings.TrimSpace(req.TargetName) == "" {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+
 	var businessScope bizscope.BizScope
 	if err := base.Model(&bizscope.BizScope{}).
 		Scopes(database.WithDataScope(common.GetDataScope(c))).
@@ -261,6 +349,7 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	target := MonitoringTarget{
 		TenantID:        tenantID,
 		BusinessScopeID: req.BusinessScopeID,
+		HostID:          req.HostID,
 		DeptID:          businessScope.DeptID,
 		TargetType:      req.TargetType,
 		TargetName:      strings.TrimSpace(req.TargetName),

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -14,6 +15,10 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// errAlertRuleInvalid marks a rule whose name or expression is empty after
+// trimming so the handler can answer 400 instead of a provider failure.
+var errAlertRuleInvalid = errors.New("observability.alert_rule_invalid")
 
 // AlertRuleService manages alert rules.
 type AlertRuleService struct {
@@ -51,6 +56,11 @@ func (s *AlertRuleService) Migrate() error {
 
 // Create adds a new alert rule.
 func (s *AlertRuleService) createLocked(dto AlertRuleDTO, createdBy string, scopes ...*common.DataScopeReq) (*AlertRuleResponse, error) {
+	dto.Name = strings.TrimSpace(dto.Name)
+	dto.Query = strings.TrimSpace(dto.Query)
+	if dto.Name == "" || dto.Query == "" {
+		return nil, errAlertRuleInvalid
+	}
 	scope := firstDataScope(scopes)
 	// Verify datasource exists in the caller's tenant.
 	var ds PrometheusDatasource
@@ -170,6 +180,11 @@ func (s *AlertRuleService) GetByID(id uint64, scopes ...*common.DataScopeReq) (*
 
 // Update modifies an existing alert rule.
 func (s *AlertRuleService) updateLocked(id uint64, dto AlertRuleDTO, scopes ...*common.DataScopeReq) error {
+	dto.Name = strings.TrimSpace(dto.Name)
+	dto.Query = strings.TrimSpace(dto.Query)
+	if dto.Name == "" || dto.Query == "" {
+		return errAlertRuleInvalid
+	}
 	scope := firstDataScope(scopes)
 	var record AlertRule
 	if err := s.tenantDB().Scopes(database.WithDataScope(scope)).First(&record, id).Error; err != nil {

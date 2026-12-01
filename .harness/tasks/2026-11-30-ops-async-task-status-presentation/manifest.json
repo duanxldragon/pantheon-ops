@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-async-task-status-presentation",
+  "title": "异步任务状态词汇与部分结果展示",
+  "goal": "统一 Deploy、FileDist 和 K8s Release 的任务状态语义，显式展示部分成功/失败计数和远端未知态。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-async-task-status-presentation.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-11-30-ops-ux-03-deploy-workbench",
+    "2026-11-30-ops-ux-06-filedist-workflow",
+    "2026-11-30-ops-ux-10-k8s-release-workbench"
+  ],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-03-deploy-workbench",
+    "2026-11-30-ops-ux-06-filedist-workflow",
+    "2026-11-30-ops-ux-10-k8s-release-workbench",
+    "2026-11-30-ops-ux-16-capability-matrix"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "5.2 异步任务状态与可恢复性"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/task/DeployExecutionWorkbench.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+    "frontend/src/modules/business/filedist/FiledistDetail.tsx",
+    "frontend/src/modules/business/k8s/release/ReleaseList.tsx",
+    "frontend/src/modules/business/shared/OperationalLogPanel.tsx"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "定义 pending/running/partial/failed/retryable/unknown/stale/succeeded 的统一产品语义，并在 Deploy、FileDist、K8s Release 页面展示总数、成功、失败、未开始和可重试计数；远端 unknown 明确提示需人工确认。"
+    ],
+    "out": [
+      "改变后端执行、取消或重试语义，自动终止远端进程，新增 provider 或新增任务状态。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-async-task-status-presentation/summary.md",
+      ".harness/evidence/2026-11-30-ops-async-task-status-presentation/commands.json",
+      ".harness/evidence/2026-11-30-ops-async-task-status-presentation/review.md",
+      "frontend/src/modules/business/shared/taskStatus.ts"
+    ],
+    "modify": [
+      "frontend/src/modules/business/deploy/task/DeployExecutionWorkbench.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+      "frontend/src/modules/business/filedist/FiledistDetail.tsx",
+      "frontend/src/modules/business/k8s/release/ReleaseList.tsx",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "frontend/src/modules/business/k8s/locales/en-US.json",
+      "frontend/src/modules/business/v12locales/zh-CN.json",
+      "frontend/src/modules/business/v12locales/en-US.json"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "同一状态词在 Deploy、FileDist 和 K8s Release 中含义一致；部分成功/失败显式显示总数、成功、失败、未开始和可重试计数。",
+    "远端 unknown 不显示为成功或可直接重试，页面提示远端状态未知和人工确认要求。",
+    "FileDist 与 K8s Release 的错误恢复入口可操作，不再只弹 toast；不改变后端执行或取消语义。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "frontend 用合成状态覆盖单目标、部分成功、远端 unknown、过期和可重试场景，运行相关单测/smoke、type-check 和 build；如计数字段需扩展，跑对应 backend DTO 测试。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-async-task-status-presentation/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-async-task-status-presentation/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-async-task-status-presentation/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-async-task-status-presentation.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-async-task-status-presentation/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-async-task-status-presentation/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-async-task-status-presentation/review.md"
+}

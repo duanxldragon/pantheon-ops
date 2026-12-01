@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-release-candidate-acceptance",
+  "title": "Release 同候选部署、安装升级与发布验收",
+  "goal": "对选定发布范围记录同一候选的真实功能、兼容性和交付证据。",
+  "primaryLayer": "business/*",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-release-candidate-acceptance.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-11-30-ops-ux-04-deploy-secrets",
+    "2026-11-30-ops-ux-16-capability-matrix"
+  ],
+  "coordinatesWith": [],
+  "conditionalDependencies": [
+    {
+      "taskId": "2026-11-30-ops-argocd-provider-acceptance",
+      "when": "发布范围包含真实 ArgoCD provider"
+    },
+    {
+      "taskId": "2026-11-30-ops-observability-provider-acceptance",
+      "when": "发布承诺真实可观测 provider"
+    },
+    {
+      "taskId": "2026-11-30-ops-velero-storage-location",
+      "when": "发布范围包含 Velero BSL 管理"
+    },
+    {
+      "taskId": "2026-11-30-ops-ux-07-filedist-restricted-scope",
+      "when": "发布范围开放 FileDist 受限角色"
+    }
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "Release",
+    "T17",
+    "T19",
+    "DOC-04"
+  ],
+  "sourceRefs": [
+    ".harness/tasks/2026-11-20-ops-review-delivery-and-closeout/STATUS.md",
+    ".harness/tasks/2026-11-25-ops-residual-live-acceptance/STATUS.md",
+    ".harness/tasks/2026-11-29-ops-deploy-remote-command-boundary/STATUS.md",
+    "foundation-release.lock.json"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "按候选的实际启用范围检查安装、升级、回滚、CGO race、业务 smoke、provider 以及维护者终验。复核 T17 F1/F2 的适用性，并在矩阵记录其 Base 归属与远端终止是否纳入发布。"
+    ],
+    "out": [
+      "正式发布、生产迁移、远端进程终止机制和 Base 通用修复。涉及上游缺口时先走 Base 正式 release。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/summary.md",
+      ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/commands.json",
+      ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "已选范围的任务与证据成对可查，验证候选 SHA 和 Base lock 一致；历史证据的适用范围清楚。",
+    "清洁安装、升级和回滚有隔离证据，未验证或不启用的 provider、Sonar 及独立评审状态明确列出。",
+    "T17 F1/F2 的 Base 归属和远端进程终止是否纳入发布有明确记录；未纳入项保持显式 gap。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "执行候选的 overlay 重建、完整 CGO race、frontend build、匹配 smoke 与已选运行场景；提交最终验收矩阵。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md",
+    "visualEvidence": {
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "states": [
+        "light",
+        "dark"
+      ],
+      "routes": [
+        "/business/business-scope",
+        "/business/business-scope/environments",
+        "/business/business-scope/host-binding",
+        "/business/cicd/argocd",
+        "/business/cmdb/group",
+        "/business/cmdb/host",
+        "/business/cmdb/host/1",
+        "/business/cmdb/label",
+        "/business/deploy/credential",
+        "/business/deploy/task",
+        "/business/deploy/task/20",
+        "/business/deploy/template",
+        "/business/filedist/files",
+        "/business/filedist/tasks/5",
+        "/business/k8s/backup",
+        "/business/k8s/cluster",
+        "/business/k8s/release",
+        "/business/k8s/workload",
+        "/business/observability/alerts",
+        "/business/observability/logs",
+        "/business/observability/monitoring",
+        "/business/observability/traces",
+        "/business/service-catalog",
+        "/business/service-catalog/applications",
+        "/business/service-catalog/instances",
+        "/business/service-catalog/services",
+        "/dashboard"
+      ]
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按已选候选做终验，发布与生产变更沿用现有授权。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-release-candidate-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md"
+}

@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-sonarcloud-scan",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T14:20:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (SonarCloud scan diagnostics)",
+    "reviewer": "none required for L1 diagnostics; maintainer rotated the credential and switched the Base project to manual analysis"
+  },
+  "candidate": {
+    "head": "26b5f098 (main ref dispatch; local working tree remains uncommitted and was not part of the scan)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)"
+  },
+  "commands": [
+    {
+      "command": "read .github/workflows/sonarcloud.yml and sonar-project.properties",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "scan action pinned by SHA; SONAR_TOKEN and SONAR_HOST_URL wired; exclusions match the documented rationale; no required edit identified"
+    },
+    {
+      "command": "gh run list --workflow sonarcloud.yml -L 5",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "five most recent runs all failure: main 46258885466 plus three dependabot PR runs and one feature PR run"
+    },
+    {
+      "command": "gh run view 46258885466 --log-failed",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "scanner 8.1.0 exits 1 after 2.4s: Failed to query JRE metadata: GET https://api.sonarcloud.io/analysis/jres?... failed with HTTP 403 Forbidden. Please check the property sonar.token or the environment variable SONAR_TOKEN."
+    },
+    {
+      "command": "gh api repos/duanxldragon/pantheon-ops/actions/secrets --jq '.secrets[].name'",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "SONAR_HOST_URL and SONAR_TOKEN exist as secret names; values are not readable"
+    },
+    {
+      "command": "curl -s https://sonarcloud.io/api/qualitygates/project_status?projectKey=duanxldragon_pantheon-ops",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "anonymous API before rotation: gate ERROR; new_security_rating actual 3.0 > 1; period previous_version dated 2026-08-10"
+    },
+    {
+      "command": "curl -s https://sonarcloud.io/api/measures/component?component=duanxldragon_pantheon-ops&metricKeys=bugs,vulnerabilities,code_smells,security_rating,alert_status",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "old-scan readings before rotation: bugs 0, vulnerabilities 5, code_smells 294, security_rating 3.0, alert_status ERROR"
+    },
+    {
+      "command": "curl -s -u \"$SONAR_TOKEN:\" https://sonarcloud.io/api/authentication/validate",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "rotated token validates: {\"valid\":true}"
+    },
+    {
+      "command": "gh secret set SONAR_TOKEN --repo duanxldragon/pantheon-ops --body <token>",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "repo secret updated at 2026-11-30T06:10:34Z; SONAR_HOST_URL unchanged"
+    },
+    {
+      "command": "gh workflow run sonarcloud.yml --ref main",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "dispatched run 46364520486 on 26b5f098"
+    },
+    {
+      "command": "gh run view 46364520486 --json status,conclusion,jobs",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "completed success; SonarCloud Scan step success (previous 2.4s JRE 403 no longer reproduces)"
+    },
+    {
+      "command": "sonarcloud.io/api/project_analyses/search?project=duanxldragon_pantheon-ops&branch=main",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "new analysis b081747a-2713-412a-9f5e-cf25baaa8946 at 2026-11-30T06:11:08Z, revision 26b5f098"
+    },
+    {
+      "command": "sonarcloud.io/api/qualitygates/project_status?analysisId=b081747a-2713-412a-9f5e-cf25baaa8946",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "gate ERROR: new_security_rating 5.0 > 1; reliability 1, maintainability 1, duplication 1.3%, hotspots reviewed 100% all OK; branch readings 0 bugs / 16 vulnerabilities / 338 code smells"
+    },
+    {
+      "command": "gh api repos/duanxldragon/pantheon-ops/rulesets",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "two active rulesets (default-branch Copilot review, release branch governance); SonarCloud is not a required status check"
+    },
+    {
+      "command": "sonarcloud.io/api/settings/values?component=duanxldragon_pantheon-base&keys=sonar.autoscan.enabled",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "maintainer switched Base to manual analysis: sonar.autoscan.enabled=false (value no longer inherited true)"
+    },
+    {
+      "command": "gh secret set SONAR_TOKEN --repo duanxldragon/pantheon-base --body <token>",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Base repo secret updated at 2026-11-30T06:18:40Z; SONAR_HOST_URL unchanged"
+    },
+    {
+      "command": "gh workflow list --repo duanxldragon/pantheon-base --all",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "no SonarCloud workflow exists on Base, so manual mode currently has no CI entrypoint; latest Base analysis remains 2026-11-27T05:07Z on c0cd6a25"
+    }
+  ],
+  "knownGaps": [
+    "Quality gate is ERROR on the new analysis: new_security_rating 5.0 (16 vulnerabilities). Scan restoration passed; gate remediation is a separate maintainer-assigned task.",
+    "Base project was switched to manual analysis by the maintainer but has no SonarCloud workflow, so no on-demand CI scan exists there yet; latest Base analysis predates the switch.",
+    "SonarCloud is not a required status check in the Ops rulesets; the red gate does not block ordinary merges but remains a release/acceptance input.",
+    "Credential values are not recorded in the repository; rotation stays under the maintainer gate."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-sonarcloud-scan/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-sonarcloud-scan.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-sonarcloud-scan/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-sonarcloud-scan/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-sonarcloud-scan.task.md"
+  }
+}

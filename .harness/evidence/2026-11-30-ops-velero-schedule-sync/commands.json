@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-velero-schedule-sync",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T11:25:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent on real k3s + Velero",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "k3s v1.36.3+k3s1 at 115.190.251.143:6443, namespace velero, BSL ops-t19-minio-1128"
+  },
+  "commands": [
+    {
+      "command": "POST /api/v1/business/k8s/backup/schedules",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "created pantheon-sched-verify (*/5 * * * *), CRD created on the live cluster"
+    },
+    {
+      "command": "PUT /api/v1/business/k8s/backup/schedules/2 {cron */10, ttl 48, enabled false}",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "200 {updated:true}"
+    },
+    {
+      "command": "kubectl -n velero get schedule pantheon-sched-verify -o yaml",
+      "cwd": "115.190.251.143",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "spec.schedule */10 * * * *, ttl 48h, includedNamespaces [default], spec.paused true"
+    },
+    {
+      "command": "POST /backup/schedules/2/resume ; POST /backup/schedules/2/pause",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "spec.paused false then true on the cluster (the previous spec.suspend key was pruned)"
+    },
+    {
+      "command": "go build ./... ; go test -count=1 ./modules/business/k8s/backup/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "workflow test updated to assert spec.paused"
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/backup-workbench.spec.ts --workers=1",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "schedule tab rows + edit dialog against the live backend"
+    }
+  ],
+  "knownGaps": [
+    "Independent L2 review not obtained.",
+    "Rename rollback branch has no automated test.",
+    "Verification schedule remains on the test cluster for maintainer sign-off."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-velero-schedule-sync/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-velero-schedule-sync.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-velero-schedule-sync.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-velero-schedule-sync/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

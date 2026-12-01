@@ -5,16 +5,33 @@ layer: business
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-11-16
+updated_at: 2026-11-30
 ---
 
 # Pantheon Ops 全局业务功能设计
 
-目标是 CMDB → BizScope → Application/Service/Instance → Deploy → SSH/K8s 的试点闭环。当前执行与退出条件以[审查整改父计划](../../.harness/tasks/2026-11-20-ops-review-remediation/plan.md)、[执行队列](../../.harness/tasks/2026-11-20-ops-review-remediation/EXECUTION_QUEUE.md)和[当前状态](../../.harness/STATUS.md)为准；原试点计划仅作历史与未验收 residual 来源。业务审查基线为 691dd455（当时 Base v0.18.7）；本轮计划基线 07d53988 已提交 Base v0.18.9 消费，不能把旧审查结果视为新版验收。
+更新日 2026-11-30。当前执行与退出条件以[11/29 审查整改父计划](../../.harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md)、[执行队列](../../.harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md)和[当前状态](../../.harness/STATUS.md)为准；基线 `26b5f098`、消费 Base `pantheon-base-v0.19.1`（`7f5cc804`）。任务级能力、证据与开放项见[能力与验收矩阵](./BUSINESS_QA_ACCEPTANCE_PLAN.md#51-任务级能力与验收矩阵)。原试点计划与更早审查结果仅作历史来源，不能视为新版验收。
+
+## 2026-11-30 能力矩阵（摘要）
+
+“已有能力”只描述源码与装配；交付状态以 manifest 和同候选证据为准（详见[能力与验收矩阵](./BUSINESS_QA_ACCEPTANCE_PLAN.md#51-任务级能力与验收矩阵)）。
+
+| 业务模块      | 对应整改包                                 | 当前状态                                  |
+| ------------- | ------------------------------------------ | ----------------------------------------- |
+| CMDB          | CMDB-01/02                                 | planned；资产来源范围确认后启动           |
+| BizScope      | UX-13                                      | UX-13 completed（环境定义与创建校验）     |
+| Service       | UX-13、UX-14                               | UX-13 completed；UX-14 运行态深链 planned |
+| Deploy        | UX-04、UX-05、UX-01、UX-02、UX-03、PERF-04 | UX-04/UX-05 completed；其余 planned       |
+| K8s           | UX-10、UX-12、K8S-06                       | planned；Helm 只登记/快照                 |
+| Observability | UX-11、OBS runtime                         | planned；四类 provider 各自举证           |
+| FileDist      | UX-06、UX-07                               | planned；受限角色范围待产品确认           |
+| ArgoCD/GitOps | UX-09、ArgoCD provider                     | planned；生产 webhook 沿用 T12 合同       |
+| Velero/Backup | UX-08、Schedule、BSL                       | planned；真实 MinIO 基线复用              |
+| 治理与发布    | UX-15、UX-16、Release、Sonar、5.2          | UX-16 本任务；其余 planned                |
 
 ## 11/16 能力检查点与历史任务归属
 
-“已有实现”描述源码与装配；只有同一交付候选的真实业务证据才能证明可交付。
+以下为 2026-11-16 检查点，保留历史口径；当前状态以上节矩阵为准。
 
 | 业务模块      | 已有能力                                                  | 剩余交付条件                                                                                     |
 | ------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

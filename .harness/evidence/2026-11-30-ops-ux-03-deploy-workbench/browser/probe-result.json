@@ -1,0 +1,112 @@
+{
+  "token": "ux03-wb-1796020750680",
+  "steps": [
+    {
+      "step": "uiLogin",
+      "at": "2026-11-30T06:39:15.953Z"
+    },
+    {
+      "step": "fixturesCreated",
+      "at": "2026-11-30T06:39:16.685Z",
+      "taskId": 24,
+      "hostIds": [
+        54,
+        55,
+        56
+      ]
+    },
+    {
+      "step": "seededFailedState",
+      "at": "2026-11-30T06:39:18.306Z",
+      "successStep": "17",
+      "failedStep": "18",
+      "unknownStep": "19",
+      "attemptId": "13"
+    },
+    {
+      "step": "rollbackDraftCreated",
+      "at": "2026-11-30T06:39:18.483Z",
+      "rollbackTaskId": 25
+    },
+    {
+      "step": "defaultFailedHost",
+      "at": "2026-11-30T06:39:20.972Z",
+      "firstHostText": "ux03-wb-1796020750680-failed / 10.246.123.99",
+      "attemptText": "#1",
+      "failedRail": 1
+    },
+    {
+      "step": "jumpToFailure",
+      "at": "2026-11-30T06:39:21.907Z",
+      "params": "host=18&attempt=1&step=18&stream=stderr&firstError=1",
+      "rows": 1
+    },
+    {
+      "step": "sourceSwitchNoCrossing",
+      "at": "2026-11-30T06:39:23.806Z",
+      "successRows": 1,
+      "backSequences": [
+        "#2",
+        "#3"
+      ]
+    },
+    {
+      "step": "reconnectCursorNoDuplicate",
+      "at": "2026-11-30T06:39:24.357Z",
+      "reconnectSequences": [
+        "#2",
+        "#3"
+      ]
+    },
+    {
+      "step": "narrowViewport",
+      "at": "2026-11-30T06:39:25.709Z"
+    },
+    {
+      "step": "darkViewport",
+      "at": "2026-11-30T06:39:29.558Z"
+    },
+    {
+      "step": "remoteUnknownGuardUi",
+      "at": "2026-11-30T06:39:31.869Z",
+      "unknownState": 1,
+      "attemptId": 13
+    },
+    {
+      "step": "rollbackAndRetryOffer",
+      "at": "2026-11-30T06:39:31.895Z",
+      "rollbackTaskId": 25,
+      "retryEnabled": true
+    },
+    {
+      "step": "forbiddenLogState",
+      "at": "2026-11-30T06:39:32.583Z"
+    }
+  ],
+  "shots": [
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-03-deploy-workbench\\browser\\ux03-01-workbench-failure-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-03-deploy-workbench\\browser\\ux03-02-workbench-narrow-390x844.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-03-deploy-workbench\\browser\\ux03-03-workbench-dark-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-03-deploy-workbench\\browser\\ux03-04-remote-unknown-confirm-1440x900.png",
+    "D:\\workspace\\go\\pantheon-platform\\pantheon-ops\\.harness\\evidence\\2026-11-30-ops-ux-03-deploy-workbench\\browser\\ux03-05-log-forbidden-1440x900.png"
+  ],
+  "consoleErrors": [],
+  "fixtures": {
+    "hosts": [
+      54,
+      55,
+      56
+    ],
+    "packageId": 33,
+    "scopeId": 82,
+    "taskId": 24,
+    "rollbackTaskId": 25,
+    "taskHosts": {
+      "success": 17,
+      "failed": 18,
+      "unknown": 19
+    },
+    "attemptId": 13
+  },
+  "ok": true
+}

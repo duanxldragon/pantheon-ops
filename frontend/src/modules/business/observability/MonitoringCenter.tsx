@@ -16,6 +16,7 @@ import {
 } from '../../../components';
 import { usePermission, isForbiddenRequestError } from '@duanxldragon/pantheon-base-ui';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../bizscope/api';
+import { getHostList, type HostRow } from '../cmdb/host/api';
 import {
   createDatasource,
   createMonitoringTarget,
@@ -42,7 +43,8 @@ const { TabPane } = Tabs;
 const FormItem = Form.Item;
 
 interface TargetFormValues {
-  businessScopeId: number;
+  businessScopeId?: number;
+  hostId?: number;
   targetType: 'host' | 'k8s_cluster' | 'other';
   targetName: string;
   endpoint?: string;
@@ -179,6 +181,8 @@ export default function MonitoringCenter() {
   const [targets, setTargets] = useState<MonitoringTargetRow[]>([]);
   const [datasources, setDatasources] = useState<DatasourceRow[]>([]);
   const [bizScopes, setBizScopes] = useState<BizScopeOptionItem[]>([]);
+  const [hosts, setHosts] = useState<HostRow[]>([]);
+  const [hostsLoading, setHostsLoading] = useState(false);
   const [targetsLoading, setTargetsLoading] = useState(false);
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
   const [scopesLoading, setScopesLoading] = useState(false);
@@ -247,6 +251,18 @@ export default function MonitoringCenter() {
     queueMicrotask(() => { if (active) void load(); });
     return () => { active = false; cancelLists(); };
   }, [load, epoch, cancelLists]);
+  const loadHosts = useCallback(async () => {
+    setHostsLoading(true);
+    try {
+      const response = await getHostList({ page: 1, pageSize: 100 });
+      setHosts(response.items);
+    } catch {
+      // The picker is optional; manual endpoint entry still works without it.
+      setHosts([]);
+    } finally {
+      setHostsLoading(false);
+    }
+  }, []);
   const loadScopes = useCallback(async () => {
     scopesRequest.current?.abort();
     const controller = new AbortController(); scopesRequest.current = controller;
@@ -268,8 +284,13 @@ export default function MonitoringCenter() {
   const submitTarget = useCallback(async () => {
     if (scopesLoading || scopesError) return;
     const values = await targetForm.validate();
+    if (!values.hostId && !values.businessScopeId) {
+      Message.error(t('business.observability.monitoring.field.scopeOrHostRequired'));
+      return;
+    }
     setSubmitting(true);
     try {
+      // A linked CMDB host supplies name, endpoint and scope on the server.
       await createMonitoringTarget({ ...values, metricsPath: values.metricsPath || '/metrics' });
       Message.success(t('business.observability.monitoring.targetCreateSuccess'));
       setTargetVisible(false);
@@ -301,6 +322,7 @@ export default function MonitoringCenter() {
   const targetColumns = useMemo<ColumnProps<MonitoringTargetRow>[]>(
     () => [
       { title: t('observability.metric_source.name'), dataIndex: 'targetName', width: 200 },
+      { title: t('business.observability.monitoring.field.cmdbHost'), dataIndex: 'hostName', width: 200, render: (_: unknown, row) => row.hostName ? `${row.hostName} (${row.hostIp ?? '-'})` : '-' },
       { title: t('observability.metric_source.type'), dataIndex: 'targetType', width: 140 },
       { title: t('observability.metric_source.endpoint'), dataIndex: 'endpoint', width: 260, ellipsis: true },
       { title: t('business.observability.metricSource.metricsPath'), dataIndex: 'metricsPath', width: 150 },
@@ -363,7 +385,7 @@ export default function MonitoringCenter() {
               {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
             </TabPane>
             <TabPane key="targets" title={t('business.observability.monitoring.targetsTab')}>
-              <SearchToolbar onClearAll={() => undefined} extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined} />
+              <SearchToolbar onClearAll={() => undefined} extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined} />
               <Card className="page-panel system-list__table-card">
                 {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : targets.length === 0 ? <PageEmpty description={t('business.observability.metricSource.empty')} /> : <AppTable rowKey="id" columns={targetColumns} data={targets} pagination={false} scroll={{ x: 'max-content' }} />}
               </Card>
@@ -382,7 +404,27 @@ export default function MonitoringCenter() {
         {scopesError === 'denied' && <PageEmpty description={t('business.observability.workspace.forbidden')} />}
         {scopesError === 'unavailable' && <PageError onRetry={() => void loadScopes()} />}
         <Form form={targetForm} layout="vertical" initialValues={{ targetType: 'host', metricsPath: '/metrics' }}>
-          <FormItem field="businessScopeId" label={t('business.observability.monitoring.field.scope')} rules={[{ required: true }]}><Select disabled={scopesLoading || Boolean(scopesError)}>{bizScopes.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
+          <FormItem field="hostId" label={t('business.observability.monitoring.field.cmdbHost')} extra={t('business.observability.monitoring.field.cmdbHostHint')}>
+            <Select
+              allowClear
+              showSearch
+              loading={hostsLoading}
+              placeholder={t('business.observability.monitoring.field.cmdbHostPlaceholder')}
+              onChange={(hostId?: number) => {
+                const host = hosts.find((item) => item.id === hostId);
+                if (!host) return;
+                targetForm.setFieldsValue({
+                  businessScopeId: host.businessScopeId || undefined,
+                  targetType: 'host',
+                  targetName: host.hostname,
+                  endpoint: `http://${host.ip}:9100`,
+                });
+              }}
+            >
+              {hosts.map((item) => <Select.Option key={item.id} value={item.id}>{`${item.hostname} (${item.ip})`}</Select.Option>)}
+            </Select>
+          </FormItem>
+          <FormItem field="businessScopeId" label={t('business.observability.monitoring.field.scope')}><Select allowClear disabled={scopesLoading || Boolean(scopesError)}>{bizScopes.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
           <FormItem field="targetType" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}><Select><Select.Option value="host">Host</Select.Option><Select.Option value="k8s_cluster">Kubernetes</Select.Option><Select.Option value="other">Other</Select.Option></Select></FormItem>
           <FormItem field="targetName" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}><Input /></FormItem>
           <FormItem field="endpoint" label={t('business.observability.monitoring.field.endpoint')}><Input placeholder={t('business.observability.monitoring.field.endpointPlaceholder')} /></FormItem>

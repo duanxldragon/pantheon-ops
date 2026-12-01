@@ -26,6 +26,9 @@ export interface DatasourcePayload {
 export interface MonitoringTargetRow {
   id: number;
   businessScopeId: number;
+  hostId?: number;
+  hostName?: string;
+  hostIp?: string;
   deptId: number;
   targetType: string;
   targetName: string;
@@ -47,6 +50,9 @@ export interface AlertRuleRow {
   interval: number;
   forDuration: number;
   severity: string;
+  labels?: Record<string, string>;
+  annotations?: Record<string, string>;
+  notificationChannels?: number[];
   firedCount: number;
   lastFired?: string;
   createdAt: string;
@@ -69,7 +75,28 @@ export interface NotificationChannelRow {
   type: string;
   enabled: boolean;
   status: string;
+  config?: Record<string, unknown>;
   createdAt: string;
+}
+
+export interface AlertRulePayload {
+  name: string;
+  datasourceId: number;
+  enabled: boolean;
+  query: string;
+  interval: number;
+  forDuration: number;
+  severity: 'critical' | 'warning' | 'info';
+  labels?: Record<string, string>;
+  annotations?: Record<string, string>;
+  notificationChannels?: number[];
+}
+
+export interface NotificationChannelPayload {
+  name: string;
+  type: 'email' | 'webhook' | 'slack' | 'dingtalk' | 'feishu';
+  enabled: boolean;
+  config: Record<string, unknown>;
 }
 
 export const getDatasourceList = (signal?: AbortSignal) => {
@@ -99,9 +126,10 @@ export const getMonitoringTargetList = (signal?: AbortSignal) => {
 };
 
 export const createMonitoringTarget = (data: {
-  businessScopeId: number;
-  targetType: 'host' | 'k8s_cluster' | 'other';
-  targetName: string;
+  businessScopeId?: number;
+  hostId?: number;
+  targetType?: 'host' | 'k8s_cluster' | 'other';
+  targetName?: string;
   endpoint?: string;
   metricsPath?: string;
   remark?: string;
@@ -181,19 +209,12 @@ export const getAlertRuleList = (params: {
   });
 };
 
-export const createAlertRule = (data: {
-  name: string;
-  datasourceId: number;
-  enabled: boolean;
-  query: string;
-  interval: number;
-  forDuration: number;
-  severity: 'critical' | 'warning' | 'info';
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-  notificationChannels?: number[];
-}) => {
+export const createAlertRule = (data: AlertRulePayload) => {
   return apiRequest<AlertRuleRow>({ url: '/business/observability/alert-rules', method: 'POST', data });
+};
+
+export const updateAlertRule = (id: number, data: AlertRulePayload) => {
+  return apiRequest<{ message: string }>({ url: `/business/observability/alert-rules/${id}`, method: 'PUT', data });
 };
 
 export const getAlertEventList = (params: {
@@ -217,13 +238,16 @@ export const getNotificationChannelList = () => {
   });
 };
 
-export const createNotificationChannel = (data: {
-  name: string;
-  type: 'email' | 'webhook' | 'slack' | 'dingtalk' | 'feishu';
-  enabled: boolean;
-  config: Record<string, unknown>;
-}) => {
+export const createNotificationChannel = (data: NotificationChannelPayload) => {
   return apiRequest<NotificationChannelRow>({ url: '/business/observability/notification-channels', method: 'POST', data });
+};
+
+export const updateNotificationChannel = (id: number, data: NotificationChannelPayload) => {
+  return apiRequest<{ message: string }>({ url: `/business/observability/notification-channels/${id}`, method: 'PUT', data });
+};
+
+export const testNotificationChannel = (id: number) => {
+  return apiRequest<{ sent: boolean }>({ url: `/business/observability/notification-channels/${id}/test`, method: 'POST' });
 };
 
 export const testDatasourceConnection = (id: number) => {

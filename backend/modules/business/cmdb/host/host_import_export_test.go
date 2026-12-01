@@ -153,6 +153,13 @@ func TestHostServiceImportCreatesAndUpdatesByIP(t *testing.T) {
 	if created.SSHPort != 2222 || created.CreatedBy != "99" || created.UpdatedBy != "99" {
 		t.Fatalf("unexpected created host metadata: %+v", created)
 	}
+	if created.SourceType != HostSourceImport {
+		t.Fatalf("imported host must record source import, got %q", created.SourceType)
+	}
+	// Re-importing an existing manual row must not rewrite its provenance.
+	if updated.SourceType != HostSourceManual {
+		t.Fatalf("re-import changed manual provenance to %q", updated.SourceType)
+	}
 }
 
 func TestHostServiceImportRejectsDuplicateIP(t *testing.T) {

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-11-observability-editing",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T12:20:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "backend logic verified with real MySQL; browser walkthrough deferred to unified acceptance"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "alert-rule validation, channel test endpoint and CMDB host binding compile"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=... go test -count=1 -run TestCreateTarget ./modules/business/observability/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "host-derived endpoint/name/scope plus scope-mismatch 400 and foreign-tenant 403 with zero persisted rows"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=... go test -count=1 -run TestAlertRuleRejectsBlank ./modules/business/observability/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "blank name/query rejected on create and update; whitespace trimmed; rejected update leaves stored query intact"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=... go test -count=1 ./modules/business/observability/ ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "cmdb packages pass; observability fails only in Redis-dependent query-permit tests because PANTHEON_TEST_REDIS_ADDR 127.0.0.1:26316 is not running (pre-existing environment prerequisite, unrelated to this change)"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b --pretty false",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "rule/channel edit dialogs, builder presets and CMDB host picker type-check"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/observability/AlertCenter.tsx src/modules/business/observability/MonitoringCenter.tsx src/modules/business/observability/api.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 errors/warnings"
+    }
+  ],
+  "knownGaps": [
+    "Browser walkthrough of rule edit, channel edit/test and host-linked target is deferred to unified acceptance.",
+    "Redis-dependent observability suite could not run: local Redis 127.0.0.1:26316 is not available.",
+    "Notification test-send against a real Slack/DingTalk/Feishu/email endpoint was not executed; only the delivery path is wired.",
+    "Independent L2 review not obtained."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-11-observability-editing/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-11-observability-editing.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-11-observability-editing.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

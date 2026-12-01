@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-03-deploy-workbench",
+  "title": "UX-03 部署执行工作台与失败恢复",
+  "goal": "让操作者从目标和步骤定位失败、恢复日志上下文并完成有权限的后续操作。",
+  "primaryLayer": "business",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-03-deploy-workbench.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-02-deploy-wizard"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-03",
+    "DEP-03",
+    "T19-REMOTE-CHILD"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/task/DeployExecutionWorkbench.tsx",
+    "frontend/src/modules/business/deploy/task/useDeployTaskLogs.ts",
+    "frontend/src/modules/business/deploy/task/useDeployTaskStream.ts",
+    "backend/modules/business/deploy/remote_state.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "复用目标、attempt、步骤轨、日志/下载及审计。增加适合宽屏与窄屏的联动布局，补端到端与候选真实 SSH 复验。"
+    ],
+    "out": [
+      "终止远端进程需要独立的取消语义决定。现有远端状态未知与人工确认保护适用于本包。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/review.md",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-01-workbench-failure-1440x900.png",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-02-workbench-narrow-390x844.png",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-03-workbench-dark-1440x900.png",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-04-remote-unknown-confirm-1440x900.png",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-05-log-forbidden-1440x900.png",
+      ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/live/ux03-live-result.json"
+    ],
+    "modify": [
+      "frontend/src/modules/business/deploy/task/DeployExecutionWorkbench.tsx",
+      "backend/modules/business/deploy/deploy_service_test.go",
+      "frontend/src/modules/business/deploy/task/useDeployTaskLogs.ts",
+      "frontend/src/modules/business/deploy/task/useDeployTaskStream.ts",
+      "backend/modules/business/deploy/remote_state.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "多目标失败可定位到正确主机、attempt、步骤和日志；重连不串目标或重复记录。",
+    "覆盖预览确认后定位失败、仅失败目标重试、终态/回滚关联和权限不足状态。",
+    "隔离 SSH 复核取消/超时后的未知态、阻止复用和有权确认，保留候选证据。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "frontend 运行部署日志/上下文测试、浏览器用户旅程和构建；按候选记录隔离 SSH 观察。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-03-deploy-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-03-deploy-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/review.md"
+}

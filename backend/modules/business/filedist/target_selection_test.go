@@ -88,7 +88,7 @@ func TestAuthorizedDistributionPersistsCanonicalTargetsAndRechecksAuthority(t *t
 	service.SetTargetSelectionCapability(provider)
 	service.SetFileDistributionAuthorizer(authority)
 	scheduled := time.Now().Add(time.Hour)
-	dto := DistributionTaskDTO{Name: "stable", FileID: file.ID, ScheduledAt: &scheduled, ScopeVersion: provider.version, Selection: &cmdb.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, Targets: []TargetConfig{{HostID: 11, StateVersion: 4, TargetPath: "/tmp/payload", Username: "ssh-user", HostFingerprint: "SHA256:fixture", Password: "fixture-secret"}}}
+	dto := DistributionTaskDTO{Name: "stable", FileID: file.ID, ScheduledAt: &scheduled, ScopeVersion: provider.version, Selection: &cmdb.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, Targets: []TargetConfig{{HostID: 11, StateVersion: 4, TargetPath: "/tmp/payload", Username: "ssh-user", HostFingerprint: "SHA256:" + strings.Repeat("A", 43), Password: "fixture-secret"}}}
 	created, err := service.CreateAuthorizedTask(context.Background(), dto, 7, "display-name")
 	if err != nil {
 		t.Fatal(err)
@@ -169,6 +169,43 @@ func TestAuthorizedDistributionRejectsForgedAndLegacyFactsWithoutRows(t *testing
 	}
 	if err := db.Model(&DistributionTarget{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatal("rejection persisted target")
+	}
+}
+
+func TestAuthorizedDistributionRejectsUnsafeFingerprintsBeforeRows(t *testing.T) {
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&FileRecord{}, &DistributionTask{}, &DistributionTarget{}); err != nil {
+		t.Fatal(err)
+	}
+	file := FileRecord{Name: "owned", UploadedBy: "7", OwnerID: 7, DeptID: 3, UploadedAt: time.Now()}
+	if err := db.Create(&file).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := NewDistributionService(db, NewStorageService(db), nil)
+	a := &distributionAuthorityStub{scope: &common.DataScopeReq{UserID: 7, DeptID: 3, Mode: common.DataScopeModeSelf}}
+	p := &distributionSelectionStub{version: "v1", host: cmdb.DeployHostTarget{ID: 11, IP: "127.0.0.1", StateVersion: 1}}
+	s.SetTargetSelectionCapability(p)
+	s.SetFileDistributionAuthorizer(a)
+	base := DistributionTaskDTO{Name: "unsafe", FileID: file.ID, Selection: &cmdb.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, ScopeVersion: "v1", Targets: []TargetConfig{{HostID: 11, StateVersion: 1, TargetPath: "/tmp/payload", Username: "ssh-user", Password: "fixture-secret"}}}
+	for _, tc := range []struct{ name, fingerprint string }{
+		{"missing", ""},
+		{"malformed", "SHA256:fixture"},
+		{"md5", "MD5:aa:bb:cc"},
+	} {
+		dto := base
+		dto.Targets = []TargetConfig{base.Targets[0]}
+		dto.Targets[0].HostFingerprint = tc.fingerprint
+		_, err := s.CreateAuthorizedTask(context.Background(), dto, 7, "display-name")
+		if !errors.Is(err, common.ErrBadRequest) {
+			t.Fatalf("%s fingerprint accepted: %v", tc.name, err)
+		}
+	}
+	var count int64
+	if err := db.Model(&DistributionTask{}).Count(&count).Error; err != nil || count != 0 {
+		t.Fatal("unsafe fingerprint persisted task")
+	}
+	if err := db.Model(&DistributionTarget{}).Count(&count).Error; err != nil || count != 0 {
+		t.Fatal("unsafe fingerprint persisted target")
 	}
 }
 

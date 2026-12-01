@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-02-deploy-wizard",
+  "title": "UX-02 部署任务向导与预览确认",
+  "goal": "从服务实例或独立入口分步创建任务，确认最终执行意图。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-02-deploy-wizard.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-11-30-ops-ux-04-deploy-secrets"
+  ],
+  "coordinatesWith": [],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-02",
+    "DEP-02"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskPreview.tsx",
+    "backend/modules/business/deploy/task_preview.go"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "复用服务实例深链、模板/包、目标选择、参数与凭据、安全预览票据。按来源、配置、目标/策略、预览与确认组织流程。"
+    ],
+    "out": [
+      "DAG 编辑和执行视图各由独立包交付。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/review.md",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-step-source.png",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-review-1440.png",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-review-390.png",
+      ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/browser/deploy-task-wizard-deep-link.png"
+    ],
+    "modify": [
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+      "frontend/src/modules/business/deploy/deploy.css",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "实例入口自动带入业务域和目标。分步可回退或前进，切换上下文时清除已失效选择。",
+    "修改预览输入后旧票据不得启动。过期与超时可重试，重复确认只产生预期执行。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "frontend 运行部署向导及实例深链 Playwright smoke、预览单测和 npm run build。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-02-deploy-wizard/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-02-deploy-wizard.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-02-deploy-wizard/review.md"
+}

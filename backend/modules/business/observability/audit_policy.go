@@ -79,7 +79,7 @@ func RegisterQueryPolicies() error {
 			{"alert_rule:update", []permissionroutes.Route{{Method: "PUT", Path: "/alert-rules/:id"}, {Method: "PATCH", Path: "/alert-rules/:id/toggle"}}},
 			{"alert_rule:delete", []permissionroutes.Route{{Method: "DELETE", Path: "/alert-rules/:id"}}},
 			{"alert_record:view", []permissionroutes.Route{{Method: "GET", Path: "/alert-events"}, {Method: "GET", Path: "/alert-events/:id"}}},
-			{"notification:update", []permissionroutes.Route{{Method: "POST", Path: "/notification-channels"}, {Method: "GET", Path: "/notification-channels"}, {Method: "GET", Path: "/notification-channels/:id"}, {Method: "PUT", Path: "/notification-channels/:id"}, {Method: "DELETE", Path: "/notification-channels/:id"}}},
+			{"notification:update", []permissionroutes.Route{{Method: "POST", Path: "/notification-channels"}, {Method: "GET", Path: "/notification-channels"}, {Method: "GET", Path: "/notification-channels/:id"}, {Method: "PUT", Path: "/notification-channels/:id"}, {Method: "DELETE", Path: "/notification-channels/:id"}, {Method: "POST", Path: "/notification-channels/:id/test"}}},
 			{"logs:view", []permissionroutes.Route{{Method: "POST", Path: "/datasources/:id/logs"}, {Method: "GET", Path: "/datasources/:id/logs"}, {Method: "GET", Path: "/datasources/:id/query-fields"}}},
 			{"traces:view", []permissionroutes.Route{{Method: "POST", Path: "/datasources/:id/traces"}, {Method: "GET", Path: "/datasources/:id/traces"}, {Method: "GET", Path: "/datasources/:id/traces/:traceId"}, {Method: "GET", Path: "/datasources/:id/query-fields"}}},
 			{"query-history:view", []permissionroutes.Route{{Method: "GET", Path: "/query-history"}, {Method: "GET", Path: "/query-history/:id"}}},

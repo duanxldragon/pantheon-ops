@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-11-observability-editing",
+  "title": "UX-11 可观测规则、通知与监控目标",
+  "goal": "补全告警与通知生命周期，并用真实的业务对象身份关联监控目标。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-11-30-ops-business-audit-remediation",
+  "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
+  "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-11-observability-editing.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "coordinatesWith": [
+    "2026-11-30-ops-ux-12-business-pagination",
+    "2026-11-30-ops-observability-provider-acceptance"
+  ],
+  "baseline": {
+    "mainCommit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-11",
+    "OBS-01",
+    "OBS-02",
+    "OBS-03"
+  ],
+  "sourceRefs": [
+    "frontend/src/modules/business/observability/AlertCenter.tsx",
+    "frontend/src/modules/business/observability/MonitoringCenter.tsx",
+    "frontend/src/modules/business/observability/api.ts",
+    "backend/modules/business/observability/observability_handler.go",
+    ".harness/evidence/2026-11-27-ops-observability-workbench/summary.md"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "优先接规则/渠道编辑与合法性校验，明确测试发送的权限与业务接口。增加常用告警构建，并在 MonitoringCenter 接 CMDB/实例目标映射，保留高级表达式。"
+    ],
+    "out": [
+      "四类真实 provider 验收归独立包；告警规则和事件分页归 UX-12。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/summary.md",
+      ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/commands.json",
+      ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/observability/AlertCenter.tsx",
+      "frontend/src/modules/business/observability/MonitoringCenter.tsx",
+      "frontend/src/modules/business/observability/api.ts",
+      "backend/modules/business/observability/observability_handler.go"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享源码与已发布迁移",
+      "历史任务证据原件",
+      "生产环境与凭据，按已有授权处理"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "规则和渠道能读回、编辑、保存与反馈错误；通知凭据可保留/替换且不回显。",
+    "覆盖测试发送授权和失败；目标展示关联对象、登记状态与实际采集状态。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "backend 运行 go test -count=1 ./modules/business/observability/...；frontend 跑可观测 smoke、客户端及构建。",
+      "按锁定 Base 设计合同使用 impeccable 验收；同一候选记录 1440×900 和 390×844、明暗主题、可键盘操作、加载/空态/拒绝/冲突/错误和成功的适用场景。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/",
+    "reviewPath": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录实际命令、工作目录、环境与状态。summary.md 按候选 SHA 记录结果和缺口。",
+    "review.md 留 findings-first 独立评审，或按适用合同记录明确缺口。",
+    "记录关键状态的桌面/窄屏渲染、业务旅程与控制台观察。",
+    "记录隔离环境、实际运行场景、provider 和最小角色证据。"
+  ],
+  "humanGates": [
+    "维护者按实际候选做最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-11-observability-editing/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-11-observability-editing.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-ux-11-observability-editing/review.md"
+}

@@ -58,6 +58,7 @@ import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api'
 import { showImportResult } from '../../../../api/importExport';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { hostReliability } from './reliability';
 import CmdbHostForm from './CmdbHostForm';
 import '../../../../assets/list-page.css';
 import '../cmdb.css';
@@ -149,6 +150,36 @@ function buildHostColumns({
           {t(`business.cmdb.host.status.${row.status}`)}
         </Tag>
       ),
+    },
+    {
+      title: t('business.cmdb.host.source'),
+      dataIndex: 'sourceType',
+      width: 110,
+      render: (_: unknown, row: HostRow) => (
+        <Tag color={row.sourceType === 'import' ? 'purple' : 'gray'}>
+          {t(`business.cmdb.host.source.${row.sourceType === 'import' ? 'import' : 'manual'}`)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('business.cmdb.host.reliability'),
+      dataIndex: 'connectivityState',
+      width: 150,
+      render: (_: unknown, row: HostRow) => {
+        const reliability = hostReliability(row);
+        return (
+          <Space direction="vertical" size={2}>
+            <Tag color={reliability.tone}>
+              {t(`business.cmdb.host.reliability.${reliability.level}`)}
+            </Tag>
+            <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+              {row.connectivityObservedAt
+                ? formatDateTime(row.connectivityObservedAt)
+                : t('business.cmdb.host.reliability.unknown')}
+            </span>
+          </Space>
+        );
+      },
     },
     {
       title: t('business.cmdb.host.businessScope'),

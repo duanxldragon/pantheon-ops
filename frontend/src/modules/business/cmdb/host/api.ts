@@ -38,6 +38,10 @@ export interface HostRow {
   matchedGroups: MatchedGroupEntry[];
   matchedGroupCount: number;
   status: string;
+  lifecycleState?: string;
+  connectivityState?: string;
+  connectivityObservedAt?: string;
+  sourceType?: 'manual' | 'import';
   businessScopeId: number;
   businessScopeCode: string;
   businessScopeName: string;

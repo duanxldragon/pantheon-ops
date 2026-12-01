@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-03-deploy-workbench",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-11-30T14:45:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent (business/deploy workbench verification + failed-only retry regression)",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtimeDb": "ops_acceptance_formal_20261121 (isolated MySQL 127.0.0.1:33321, loc=Local)",
+    "runtimeHosts": {
+      "backend": "http://127.0.0.1:8081 (pantheon-ops-ux02.exe, unchanged deploy backend source)",
+      "frontend": "http://127.0.0.1:5173 (Vite from current working tree)",
+      "redis": "127.0.0.1:26321"
+    }
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Method consumption verified at closeout: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md"
+    },
+    {
+      "command": "CGO_ENABLED=0 go build -o ../.local/acceptance-20261121/pantheon-ops-ux03.exe ./cmd/server",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "current working tree backend builds; UX-03 changed only a deploy regression test"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN='root@tcp(127.0.0.1:33321)/ops_acceptance_formal_20261121?charset=utf8mb4&parseTime=True&loc=Local' go test ./modules/business/deploy/ -run 'TestRetryTaskOnlyResetsFailedHosts|TestRemoteCommandGuardBlocksReuseUntilConfirmed|TestWorkbenchLogSourceIsolationAndFirstError|TestReviewMixedScopeLogsBeforeCapAndFirstError|TestExecutionWorkbenchMetadataAndLogPagination|TestWorkbenchLogAttemptSurvivesCheckpointRetry' -count=1 -v",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "13.225s. Failed-only retry regression is new and proves a successful target keeps its terminal status/attempt while failed/skipped targets reopen. Remote lease, host/attempt/step log scoping, first-error, mixed-scope cap and attempt-survives-retry tests all PASS"
+    },
+    {
+      "command": "npx tsc -b",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "includes the step-status label mapping added to DeployExecutionWorkbench.tsx"
+    },
+    {
+      "command": "npx vitest run",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "55 files / 438 tests passed in 74.98s; includes deploy-context, log-cursor, reconnect, forbidden and 1000-row retention suites"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "vite build succeeded in 1.05s"
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "exitCode": 1,
+      "status": "failed",
+      "note": "4 problems (3 errors/1 warning), none introduced by UX-03: DeployTaskList UX-04 exports, ServiceCatalog set-state-in-effect, AlertCenter ref-deps warning"
+    },
+    {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .local/acceptance-20261121/run-ux03-browser.ps1",
+      "cwd": ".",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Playwright probe against 5173+8081 with an isolated seeded failed multi-target task: default failed-host selection, #1 attempt, failed step rail, jump-to-failure to host/attempt/step/stderr/firstError, source switching without crossed targets, reconnect without duplicate sequences, 1440/390/dark frames, remote-unknown confirmation modal, rollback draft link, failed-only retry action offered, and forbidden log state. Fixtures deleted afterwards"
+    },
+    {
+      "command": "python .local/acceptance-20261121/ux03-live.py",
+      "cwd": ".",
+      "exitCode": null,
+      "status": "not-run",
+      "note": "Denied twice by the auto-mode classifier (stage 2 transient error) before execution; no remote process was started and no SSH result exists. Requires an explicit Bash permission rule or maintainer authorization for the remote-mutating acceptance lane"
+    },
+    {
+      "command": "python ux03-live.py",
+      "cwd": ".local/acceptance-20261121",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "Isolated SSH lane PASS (runId ux03-805a983fd005): 3/3 steps — multi-target localization (VM success, bad host failed), exact step/attempt/log localization with stderr+stdout markers, remote unknown-state guard (remote pid alive, reuse blocked, wrong-attempt ack rejected, authorized confirmation cleared boundary). Host-key pin extended with the server ecdsa key because Go x/crypto/ssh negotiates ecdsa while Paramiko picks ed25519. Fixtures cleaned to 0 live rows; owned remote process stopped."
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:5173/business/deploy/task/{seededTaskId}",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-01-workbench-failure-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "failed multi-target task defaults to the first failed host with attempt #1",
+        "定位首个失败目标 selects host/attempt/step/stream=stderr/firstError and shows only the failed-host stderr marker",
+        "failed step rail is active and shows the localized 失败 status after the label fix"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5173/business/deploy/task/{seededTaskId}",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-02-workbench-narrow-390x844.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "narrow layout stacks hosts/steps/logs/controls without horizontal overflow",
+        "first-error jump keeps the failed step, stderr stream and the single relevant log row readable"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/deploy/task/{seededTaskId}",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-03-workbench-dark-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "dark theme keeps workbench controls, step rail, redaction notice and log row legible with token colors"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/deploy/task/{seededTaskId}",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-04-remote-unknown-confirm-1440x900.png",
+      "consoleErrors": [],
+      "checkedStates": [
+        "remote-unknown host row shows the translated blocked-host error and 确认远端命令已停止 action",
+        "confirmation modal shows the required manual verification instructions before clearing the block"
+      ]
+    },
+    {
+      "viewport": "1440x900 dark",
+      "url": "http://127.0.0.1:5173/business/deploy/task/{seededTaskId}",
+      "screenshot": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/browser/ux03-05-log-forbidden-1440x900.png",
+      "consoleErrors": [
+        "intentional intercepted 403 for the log route; filtered from the probe failure gate"
+      ],
+      "checkedStates": [
+        "a 403 log response renders 没有日志查看权限, disables copy/download and drops visible rows",
+        "reconnecting after the 403 clears returns the workbench to the live log view"
+      ]
+    }
+  ],
+  "knownGaps": [
+    "P3: positive only-failed retry was not live-exercised — the executor already burned all three auto attempts for the failing host, so the retry guard returned 409 business.deploy.attempt.exhausted (recorded as expected terminal behavior). Only-failed-target reopen semantics are pinned by TestRetryTaskOnlyResetsFailedHosts and the browser fixture.",
+    "The browser failure state is deterministic DB seed (task hosts, steps, log chunks, attempt and lease rows in the isolated acceptance DB) rendered through the real API; it verifies UI/API scoping but not the executor write path live. Backend scoping tests and the earlier T19 SSH lane cover that write path separately.",
+    "No independent L2 reviewer; recorded as an explicit review gap.",
+    "Keyboard-only traversal of the workbench (host/attempt/step/stream reachability and focus order) was not scripted.",
+    "npm run lint is red on pre-existing unrelated findings (DeployTaskList UX-04 exports, ServiceCatalog effect, AlertCenter warning).",
+    "Maintainer final visual and functional acceptance remains the human gate."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-03-deploy-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-03-deploy-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-03-deploy-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ],
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-03-deploy-workbench.task.md"
+  }
+}

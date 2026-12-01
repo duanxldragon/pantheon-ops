@@ -7,6 +7,7 @@ import "time"
 // CreateStorageLocationRequest 创建存储位置请求
 type CreateStorageLocationRequest struct {
 	Name            string                 `json:"name" binding:"required,max=128"`
+	ClusterID       uint64                 `json:"clusterId"`
 	Provider        string                 `json:"provider" binding:"required,oneof=aws azure gcp minio"`
 	Bucket          string                 `json:"bucket" binding:"required,max=128"`
 	Region          string                 `json:"region,omitempty"`
@@ -21,13 +22,28 @@ type CreateStorageLocationRequest struct {
 type StorageLocationResponse struct {
 	ID        uint64    `json:"id"`
 	Name      string    `json:"name"`
+	ClusterID uint64    `json:"clusterId"`
 	Provider  string    `json:"provider"`
 	Bucket    string    `json:"bucket"`
 	Region    string    `json:"region,omitempty"`
 	Endpoint  string    `json:"endpoint,omitempty"`
 	IsDefault bool      `json:"isDefault"`
+	Phase     string    `json:"phase,omitempty"`
+	Message   string    `json:"message,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// VeleroSyncResponse summarises how many live Velero resources were imported
+// from the cluster into the registry.
+//
+//nolint:revive // exported DTO keeps the backup domain prefix for API clarity.
+type VeleroSyncResponse struct {
+	ClusterID uint64 `json:"clusterId"`
+	Backups   int    `json:"backups"`
+	Schedules int    `json:"schedules"`
+	Restores  int    `json:"restores"`
+	Locations int    `json:"locations"`
 }
 
 // --- 备份 ---

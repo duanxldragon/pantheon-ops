@@ -103,6 +103,11 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
       </div> : null}
       {selectedAttempt !== undefined && steps.length === 0 ? <Tag>{t('business.deploy.logs.historicalAttempt')}</Tag> : null}
       {steps.length > 0 ? <ExecutionStepRail title={t('business.deploy.logs.steps')} steps={rail} labels={labels}
+        statusLabels={{
+          pending: t('business.deploy.task.status.pending'), running: t('business.deploy.task.status.running'),
+          success: t('business.deploy.task.status.success'), failed: t('business.deploy.task.status.failed'),
+          canceled: t('business.deploy.task.status.canceled'),
+        }}
         activeStepId={selectedStep ? String(selectedStep.id) : undefined}
         onStepClick={(step) => setSelection({ host: String(selectedHost.id), attempt: selectedAttempt === undefined ? 'all' : String(selectedAttempt), step: step.id, stream: undefined })} /> : null}
       {params.get('firstError') === '1' ? <Button onClick={() => setSelection({ firstError: undefined })}>{t('business.deploy.logs.showStepLogs')}</Button> : null}

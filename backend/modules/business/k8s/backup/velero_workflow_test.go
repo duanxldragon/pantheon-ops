@@ -126,7 +126,7 @@ func TestVeleroWorkflowProviderChains(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read paused CRD: %v", err)
 	}
-	if suspend, found, _ := unstructured.NestedBool(paused.Object, "spec", "suspend"); !found || !suspend {
+	if suspend, found, _ := unstructured.NestedBool(paused.Object, "spec", "paused"); !found || !suspend {
 		t.Fatal("pause did not suspend the schedule CRD")
 	}
 	if err := svc.ResumeSchedule(schedule.ID); err != nil {
@@ -136,7 +136,7 @@ func TestVeleroWorkflowProviderChains(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read resumed CRD: %v", err)
 	}
-	if suspend, _, _ := unstructured.NestedBool(resumed.Object, "spec", "suspend"); suspend {
+	if suspend, _, _ := unstructured.NestedBool(resumed.Object, "spec", "paused"); suspend {
 		t.Fatal("resume did not clear the schedule CRD suspend flag")
 	}
 

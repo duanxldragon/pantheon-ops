@@ -521,7 +521,6 @@ func (s *DeployService) createTask(req CreateTaskRequest, actor string, dataScop
 	// FZ-02: split write-only secret params out of the persisted template
 	// params. Secret values live in biz_deploy_task_secret only.
 	req.TemplateParams, req.SecretParams = splitDeploySecretParams(req.TemplateParams)
-	mergeDeploySecretParamsForValidation(req.TemplateParams, req.SecretParams)
 	template, err := s.applyTemplateToCreateRequest(&req)
 	if err != nil {
 		return nil, err
@@ -534,12 +533,6 @@ func (s *DeployService) createTask(req CreateTaskRequest, actor string, dataScop
 	if metadata && (req.ExecutorType != ExecutorTypeManual || req.ServiceID == 0 || req.ServiceInstanceID == 0 || retireParamsHaveExecution(req.TemplateParams)) {
 		return nil, errors.New(errDeployTaskTemplateInvalid)
 	}
-	if err := validateDeployStructuralParams(req.TemplateParams); err != nil {
-		return nil, err
-	}
-	if err := validateDeploySecretParams(req.SecretParams); err != nil {
-		return nil, err
-	}
 	var pkg DeployPackage
 	if metadata {
 		pkg, err = s.loadTaskPackageReference(req.PackageID)
@@ -547,6 +540,13 @@ func (s *DeployService) createTask(req CreateTaskRequest, actor string, dataScop
 		pkg, err = s.loadTaskPackage(req.PackageID, template, req.TemplateParams)
 	}
 	if err != nil {
+		return nil, err
+	}
+	req.SecretParams = applyDeployTemplateSecretParamSentinels(req.TemplateParams, nil, req.SecretParams, pkg.TemplateCode)
+	if err := validateDeployStructuralParams(req.TemplateParams); err != nil {
+		return nil, err
+	}
+	if err := validateDeploySecretParams(req.SecretParams); err != nil {
 		return nil, err
 	}
 	scopeName, err := s.resolveCreateTaskScopeName(&req, targetIDs, action, dataScope)
@@ -913,17 +913,28 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 		return nil, errors.New(errDeployTaskInvalidUpdateState)
 	}
 	// FZ-02: task updates may carry write-only secret params while the task is
-	// still draft/pending; a started task is rejected above.
-	secretParams := map[string]string{}
+	// still draft/pending; a started task is rejected above. A nil SecretParams
+	// means "keep existing secrets"; only an explicit map replaces supplied keys.
+	var newSecretParams map[string]string
 	if req.SecretParams != nil {
 		if err := validateDeploySecretParams(*req.SecretParams); err != nil {
 			return nil, err
 		}
-		secretParams = *req.SecretParams
+		newSecretParams = cloneDeploySecretMap(*req.SecretParams)
 	}
 	if req.TemplateParams != nil {
-		stripped, _ := splitDeploySecretParams(*req.TemplateParams)
+		stripped, embedded := splitDeploySecretParams(*req.TemplateParams)
 		req.TemplateParams = &stripped
+		if len(embedded) > 0 {
+			if newSecretParams == nil {
+				newSecretParams = map[string]string{}
+			}
+			for key, value := range embedded {
+				if _, exists := newSecretParams[key]; !exists {
+					newSecretParams[key] = value
+				}
+			}
+		}
 	}
 	values, err := s.buildTaskUpdateValues(task, req)
 	if err != nil {
@@ -968,10 +979,22 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 	if err := s.validateServiceLink(serviceLinkTask(values.businessScopeID, values.serviceID, values.serviceInstanceID, values.targetType, values.targetIDs), dataScope, nil); err != nil {
 		return nil, err
 	}
-	if err := s.persistTaskUpdate(task, &values, pkg, template, scopeName, actor); err != nil {
+	existingSecrets, _, err := s.loadDeployTaskSecretMaterial(task.ID)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.persistDeployTaskSecrets(task.ID, secretParams); err != nil {
+	pendingSecrets := applyDeployTemplateSecretParamSentinels(values.templateParams, existingSecrets, newSecretParams, pkg.TemplateCode)
+	effectiveSecrets := cloneDeploySecretMap(existingSecrets)
+	if effectiveSecrets == nil {
+		effectiveSecrets = map[string]string{}
+	}
+	for key, value := range pendingSecrets {
+		effectiveSecrets[key] = value
+	}
+	if err := s.persistTaskUpdate(task, &values, pkg, template, scopeName, actor, effectiveSecrets); err != nil {
+		return nil, err
+	}
+	if err := s.persistDeployTaskSecrets(task.ID, pendingSecrets); err != nil {
 		return nil, err
 	}
 	return s.GetTask(id, dataScope)
@@ -1159,7 +1182,7 @@ func (s *DeployService) resolveTaskUpdateScopeName(values *taskUpdateValues, dat
 	return s.resolveDeployScopeName(values.businessScopeID, values.targetIDs, values.action, dataScope)
 }
 
-func (s *DeployService) persistTaskUpdate(task *DeployTask, values *taskUpdateValues, pkg DeployPackage, template *TemplateResponse, scopeName, actor string) error {
+func (s *DeployService) persistTaskUpdate(task *DeployTask, values *taskUpdateValues, pkg DeployPackage, template *TemplateResponse, scopeName, actor string, secretParams map[string]string) error {
 	targetJSON, _ := json.Marshal(values.targetIDs)
 	templateParamsJSON, _ := json.Marshal(values.templateParams)
 	var executionSnapshot deployExecutionSnapshot
@@ -1173,6 +1196,7 @@ func (s *DeployService) persistTaskUpdate(task *DeployTask, values *taskUpdateVa
 			return err
 		}
 	}
+	redactExecutionSnapshotSecrets(&executionSnapshot, secretParams)
 	executionSnapshotJSON, _ := json.Marshal(executionSnapshot)
 	updates := map[string]interface{}{
 		"name":                values.name,
@@ -4636,7 +4660,43 @@ func validateStepConfigTypes(config map[string]any) error {
 			return errors.New("failurePolicy is not supported")
 		}
 	}
+	if raw, ok := config["platformScripts"]; ok && raw != nil {
+		if !validPlatformScripts(raw) {
+			return errors.New("platformScripts must be an object mapping OS names to script strings")
+		}
+	}
 	return nil
+}
+
+// validPlatformScripts mirrors what execution can consume: a flat object of
+// OS name -> script. Anything else would be silently dropped at run time.
+func validPlatformScripts(raw any) bool {
+	var values map[string]any
+	switch typed := raw.(type) {
+	case map[string]any:
+		values = typed
+	case map[string]string:
+		for key, value := range typed {
+			if !validPlatformScriptEntry(key, value) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+	for key, value := range values {
+		text, ok := value.(string)
+		if !ok || !validPlatformScriptEntry(key, text) {
+			return false
+		}
+	}
+	return true
+}
+
+func validPlatformScriptEntry(key string, value string) bool {
+	key = strings.TrimSpace(key)
+	return key != "" && key != "_invalid" && strings.TrimSpace(value) != ""
 }
 
 func stringConfig(config map[string]any, key string) string {

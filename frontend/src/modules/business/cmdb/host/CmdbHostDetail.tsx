@@ -28,6 +28,7 @@ import { getDeployTaskList } from '../../deploy/api';
 import type { DeployTaskRow } from '../../deploy/api';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { hostReliability } from './reliability';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../../shared/SecretTextArea';
 import '../../../../assets/list-page.css';
@@ -85,6 +86,14 @@ export default function CmdbHostDetail() {
               label: t('business.cmdb.host.installedComponents'),
               value: host.installedComponents?.length || 0,
               hint: t('business.cmdb.host.hero.componentsHint'),
+            },
+            {
+              key: 'reliability',
+              label: t('business.cmdb.host.reliability'),
+              value: t(`business.cmdb.host.reliability.${hostReliability(host).level}`),
+              hint: host.connectivityObservedAt
+                ? `${t('business.cmdb.host.lastObserved')}: ${formatDateTime(host.connectivityObservedAt)}`
+                : t('business.cmdb.host.reliabilityHint'),
             },
             {
               key: 'groups',
@@ -278,6 +287,14 @@ export default function CmdbHostDetail() {
                 {
                   label: t('business.cmdb.host.businessScope'),
                   value: host.businessScopeName || '-',
+                },
+                {
+                  label: t('business.cmdb.host.source'),
+                  value: t(`business.cmdb.host.source.${host.sourceType === 'import' ? 'import' : 'manual'}`),
+                },
+                {
+                  label: t('business.cmdb.host.lastObserved'),
+                  value: host.connectivityObservedAt ? formatDateTime(host.connectivityObservedAt) : '-',
                 },
                 { label: t('business.cmdb.host.owner'), value: host.owner || '-' },
                 { label: t('business.cmdb.host.remark'), value: host.remark || '-' },

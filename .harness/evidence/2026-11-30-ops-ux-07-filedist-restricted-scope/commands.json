@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-07-filedist-restricted-scope",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T13:25:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "MySQL-backed service and handler tests; no real IAM/Casbin/SFTP matrix"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "new scope helpers and scoped service queries compile"
+    },
+    {
+      "command": "PANTHEON_TEST_DSN=... go test -count=1 ./modules/business/filedist/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "11.2s; includes the new self/dept/all visibility test, gate admission/denial matrix and updated route/persistence tests"
+    },
+    {
+      "command": "go vet ./modules/business/filedist/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings"
+    }
+  ],
+  "knownGaps": [
+    "Production JWT/Casbin/IAM role revocation is not exercised; the contract is enforced on the trusted DataScope context, as before.",
+    "No real SFTP execution with a restricted role; existing transfer tests cover the execution engine separately.",
+    "Independent L2 review not obtained."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-07-filedist-restricted-scope.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

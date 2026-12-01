@@ -1,0 +1,52 @@
+{
+  "runId": "ux03-805a983fd005",
+  "database": "ops_acceptance_formal_20261121",
+  "backend": "http://127.0.0.1:8081/api/v1",
+  "steps": [
+    {
+      "name": "multi-target localization and failed-only retry",
+      "status": "PASS",
+      "seconds": 5.4,
+      "detail": {
+        "taskId": 31,
+        "vmHost": "omx_accept_20261121_cmdb02-ssh-host",
+        "failedHost": "ux03-805a983fd005-bad-host",
+        "retriedTaskStatus": "failed",
+        "successFinishedAt": "2026-11-30T17:23:45.947+08:00",
+        "exhaustedBudgetRefused": true,
+        "retryLiveGap": "auto attempts already exhausted; positive only-failed retry covered by regression test"
+      }
+    },
+    {
+      "name": "step/attempt/log failure localization",
+      "status": "PASS",
+      "seconds": 4.6,
+      "detail": {
+        "taskId": 32,
+        "hostId": 32,
+        "attemptNo": 3,
+        "stepId": 32,
+        "stepKey": "run",
+        "logSequences": [
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "name": "remote unknown state, blocked reuse and authorized confirmation",
+      "status": "PASS",
+      "seconds": 11.6,
+      "detail": {
+        "taskId": 33,
+        "hostId": 33,
+        "remoteAttemptId": 47,
+        "remotePidObserved": "698449",
+        "reuseBlocked": true,
+        "wrongAttemptRejected": true,
+        "confirmed": true
+      }
+    }
+  ],
+  "status": "PASS"
+}

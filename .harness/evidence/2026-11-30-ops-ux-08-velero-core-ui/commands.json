@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-11-30-ops-ux-08-velero-core-ui",
+  "repo": "pantheon-ops",
+  "recordedAt": "2026-12-01T11:20:00+08:00",
+  "status": "completed",
+  "agent": {
+    "tool": "other",
+    "implementer": "primary agent on real k3s + Velero + MinIO",
+    "reviewer": "implementer findings-first self-review; independent L2 review not obtained"
+  },
+  "candidate": {
+    "head": "26b5f098 (working tree, uncommitted)",
+    "foundation": "pantheon-base-v0.19.1 (7f5cc804)",
+    "runtime": "k3s v1.36.3+k3s1 at 115.190.251.143:6443 (cluster id 1), Velero namespace velero, MinIO S3 192.168.94.127:9000"
+  },
+  "commands": [
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "full backend build after the Velero client/sync/service changes"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/k8s/backup/",
+      "cwd": "backend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "backup package incl. pause/resume workflow assertions updated to spec.paused"
+    },
+    {
+      "command": "POST /api/v1/business/k8s/clusters (register k3s-live-115) then POST /business/k8s/clusters/1/sync",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "cluster healthy, version v1.36.3+k3s1, 1/1 node, CPU 4, memory 3.83GiB"
+    },
+    {
+      "command": "POST /api/v1/business/k8s/backup/sync?clusterId=1",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "200 {backups:160, schedules:2, restores:1, locations:3} against the live cluster"
+    },
+    {
+      "command": "kubectl -n velero get bsl pantheon-bsl-verify -o yaml",
+      "cwd": "115.190.251.143",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "created by the product; status.phase Available, credential secret pantheon-bsl-pantheon-bsl-verify"
+    },
+    {
+      "command": "POST /business/k8s/backup/backups (pantheon-verify-backup) + POST /business/k8s/backup/restores (pantheon-verify-restore)",
+      "cwd": "workspace",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "backup Completed; restore Completed with namespaceMapping to pantheon-restore-verify"
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc -b --pretty false",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "type-check for the rebuilt workbench and api types"
+    },
+    {
+      "command": "node node_modules/eslint/bin/eslint.js src/modules/business/k8s/backup/BackupList.tsx src/modules/business/k8s/api.ts tests/smoke/business/k8s/backup-workbench.spec.ts",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "0 findings"
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/backup-workbench.spec.ts --workers=1",
+      "cwd": "frontend",
+      "exitCode": 0,
+      "status": "passed",
+      "note": "1 passed (27.4s) against the live backend; sync, schedules, locations, mobile view"
+    }
+  ],
+  "artifacts": [
+    ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/velero-backups-desktop.png",
+    ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/velero-schedules-desktop.png",
+    ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/velero-locations-desktop.png",
+    ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/velero-workbench-mobile.png"
+  ],
+  "knownGaps": [
+    "Independent L2 review not obtained; findings-first self-review recorded.",
+    "Dark theme rendering was not captured for the workbench.",
+    "No restricted-role browser journey for backup create/delete permissions.",
+    "Verification Velero artefacts remain on the test cluster pending maintainer sign-off."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-08-velero-core-ui/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-ux-08-velero-core-ui.task.md",
+    "taskPacket": "docs/harness/tasks/2026-11-30-ops-ux-08-velero-core-ui.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-08-velero-core-ui/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
+    ]
+  }
+}

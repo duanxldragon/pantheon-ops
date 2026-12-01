@@ -218,6 +218,7 @@ export interface DeployTaskRow {
   executorType: 'manual' | 'simulated' | 'agent' | 'ssh';
   executionMode: 'fixed' | 'orchestrated';
   templateParams?: Record<string, unknown>;
+  secretPresence?: Array<{ key: string; present: boolean }>;
   status: string;
   remark: string;
   externalTaskId: string;
@@ -256,6 +257,7 @@ export interface DeployTaskPayload {
   targetIds: number[];
   executorType: 'manual' | 'simulated' | 'agent' | 'ssh';
   templateParams?: Record<string, unknown>;
+  secretParams?: Record<string, string>;
   remark?: string;
 }
 

@@ -9,6 +9,8 @@ import (
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+
+	deployorchestrator "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/orchestrator"
 )
 
 const templateIDWhereClause = "template_id = ?"
@@ -383,7 +385,30 @@ func (s *DeployService) buildTemplateAggregate(req CreateTemplateRequest, actor 
 		}
 		steps = append(steps, resolved)
 	}
+	if err := validateTemplateStepDAG(steps); err != nil {
+		return nil, nil, err
+	}
 	return item, steps, nil
+}
+
+// validateTemplateStepDAG rejects a template whose saved dependency graph is
+// already unrunnable, so the editor cannot persist a cycle or a dangling edge
+// that only fails later at task preview. The step key is included to let the
+// caller point at the offending node.
+func validateTemplateStepDAG(steps []DeployTemplateStep) error {
+	nodes := make([]deployorchestrator.DAGNode, 0, len(steps))
+	for index, step := range steps {
+		nodes = append(nodes, deployorchestrator.DAGNode{
+			StepKey:      step.StepCode,
+			Dependencies: stringSliceConfig(decodeJSONMap(step.StepConfig), "dependencies"),
+			StepOrder:    index,
+		})
+	}
+	validation := deployorchestrator.ValidateDAG(nodes)
+	if validation.Valid {
+		return nil
+	}
+	return fmt.Errorf("%s: %s", errDeployTaskTemplateInvalid, strings.Join(validation.Errors, "; "))
 }
 
 func (s *DeployService) resolveTemplateBasePackage(req CreateTemplateRequest) (templateBasePackage, error) {

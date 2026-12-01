@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ const (
 	errTargetNotFound       = "business.service.target_not_found"
 	errTargetConflict       = "business.service.target_conflict"
 	errScopeInvalid         = "business.service.scope_invalid"
+	errEnvironmentInvalid   = "business.service.environment_invalid"
 )
 
 const (
@@ -52,6 +54,7 @@ type Manager struct {
 	bizScope                    bizcap.BizScopeReader
 	cmdbReader                  bizcap.CMDBHostReader
 	k8sReader                   bizcap.K8sTargetReader
+	environmentReader           EnvironmentReader
 	lockReads                   bool
 	deploymentReader            bizcap.DeploymentReferenceReader
 	deploymentReaderTransaction func(*gorm.DB) bizcap.DeploymentReferenceReader
@@ -60,10 +63,11 @@ type Manager struct {
 // NewManager creates the service domain manager with its cross-module readers.
 func NewManager(db *gorm.DB, deps Dependencies) *Manager {
 	return &Manager{
-		db:         db,
-		bizScope:   deps.BizScopeReader,
-		cmdbReader: deps.CMDBReader,
-		k8sReader:  deps.K8sReader,
+		db:                db,
+		bizScope:          deps.BizScopeReader,
+		cmdbReader:        deps.CMDBReader,
+		k8sReader:         deps.K8sReader,
+		environmentReader: deps.EnvironmentReader,
 	}
 }
 
@@ -549,6 +553,9 @@ func (m *Manager) createInstance(ctx context.Context, req CreateInstanceRequest,
 	if req.Environment == "" {
 		return InstanceRef{}, errors.New(errTargetInvalid)
 	}
+	if err := m.validateInstanceEnvironment(ctx, req.Environment, serviceRef.BusinessScopeID); err != nil {
+		return InstanceRef{}, err
+	}
 	row := ServiceInstance{
 		TenantID:  m.TenantOwnerID(),
 		ServiceID: req.ServiceID, Environment: req.Environment, TargetType: strings.TrimSpace(req.TargetType),
@@ -572,6 +579,33 @@ func (m *Manager) createInstance(ctx context.Context, req CreateInstanceRequest,
 		return InstanceRef{}, err
 	}
 	return m.instanceRef(&row, serviceRef), nil
+}
+
+// validateInstanceEnvironment requires a code from the service scope's active
+// environment definitions. Inactive and foreign-scope codes are absent from
+// that list. Scopes without definitions keep the legacy dev/test/prod
+// vocabulary; existing instances are never re-validated.
+func (m *Manager) validateInstanceEnvironment(ctx context.Context, code string, scopeID uint64) error {
+	var codes []string
+	defined := false
+	if m.environmentReader != nil {
+		var err error
+		codes, defined, err = m.environmentReader.EnvironmentCodes(tenantcontext.With(ctx, m.TenantCtx), scopeID)
+		if err != nil {
+			return err
+		}
+	}
+	if !defined {
+		switch code {
+		case "dev", "test", "prod":
+			return nil
+		}
+		return errors.New(errEnvironmentInvalid)
+	}
+	if slices.Contains(codes, code) {
+		return nil
+	}
+	return errors.New(errEnvironmentInvalid)
 }
 
 func validRuntimeType(runtimeType string) bool {

@@ -137,15 +137,15 @@ func buildComponentUninstallHealthCheck(templateCode string, params map[string]a
 }
 
 // persistDeployTaskSecrets encrypts and stores the write-only secret params of
-// a task. Existing secrets for the task are replaced atomically.
+// a task. Only supplied keys are written; untouched keys stay encrypted.
 func (s *DeployService) persistDeployTaskSecrets(taskID uint64, secretParams map[string]string) error {
 	if taskID == 0 {
 		return errors.New(errDeployTaskSecretParamInvalid)
 	}
+	if len(secretParams) == 0 {
+		return nil
+	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where(taskIDWhereClause, taskID).Delete(&DeployTaskSecret{}).Error; err != nil {
-			return err
-		}
 		for key, value := range secretParams {
 			if strings.TrimSpace(key) == "" || strings.TrimSpace(value) == "" {
 				return errors.New(errDeployTaskSecretParamInvalid)
@@ -154,12 +154,20 @@ func (s *DeployService) persistDeployTaskSecrets(taskID uint64, secretParams map
 			if err != nil {
 				return err
 			}
-			if err := tx.Create(&DeployTaskSecret{
-				TaskID:          taskID,
-				SecretKey:       strings.TrimSpace(key),
-				SecretEncrypted: encrypted,
-			}).Error; err != nil {
-				return err
+			result := tx.Model(&DeployTaskSecret{}).
+				Where("task_id = ? AND secret_key = ?", taskID, strings.TrimSpace(key)).
+				Update("secret_encrypted", encrypted)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				if err := tx.Create(&DeployTaskSecret{
+					TaskID:          taskID,
+					SecretKey:       strings.TrimSpace(key),
+					SecretEncrypted: encrypted,
+				}).Error; err != nil {
+					return err
+				}
 			}
 		}
 		return nil

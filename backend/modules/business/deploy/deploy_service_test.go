@@ -4311,6 +4311,78 @@ func TestRetryTaskTransition(t *testing.T) {
 	}
 }
 
+// TestRetryTaskOnlyResetsFailedHosts proves a successful target keeps its
+// terminal result while failed/skipped targets are reopened for re-execution.
+func TestRetryTaskOnlyResetsFailedHosts(t *testing.T) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	scopeID, hostID := seedDeployReliabilityFixture(t, db, "retry-success-host", "10.40.0.244")
+	pkg, err := svc.CreatePackage(CreatePackageRequest{
+		Name: "retry-partial-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
+	}, "1")
+	if err != nil {
+		t.Fatalf("create package: %v", err)
+	}
+	task, err := svc.CreateTask(CreateTaskRequest{
+		Name: "Retry Partial Task", PackageID: pkg.ID, BusinessScopeID: scopeID,
+		TargetType: TargetTypeHost, TargetIDs: []uint64{hostID}, ExecutorType: ExecutorTypeSSH,
+	}, "1", nil)
+	if err != nil {
+		t.Fatalf("create task: %v", err)
+	}
+	now := time.Now()
+	if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).Updates(map[string]interface{}{
+		"status": TaskStatusFailed, "finished_at": &now, "updated_at": now,
+	}).Error; err != nil {
+		t.Fatalf("mark task failed: %v", err)
+	}
+	extraHosts := []deployTestHost{
+		{Hostname: "retry-failed-host", IP: "10.40.0.245", SSHPort: 22, OS: "linux", Status: "assigned", BusinessScopeID: scopeID},
+		{Hostname: "retry-skipped-host", IP: "10.40.0.246", SSHPort: 22, OS: "linux", Status: "assigned", BusinessScopeID: scopeID},
+	}
+	for i := range extraHosts {
+		if err := db.Create(&extraHosts[i]).Error; err != nil {
+			t.Fatalf("seed extra host: %v", err)
+		}
+	}
+	hosts := []DeployTaskHost{
+		{TaskID: task.ID, HostID: hostID, Hostname: "retry-success-host", HostIP: "10.40.0.244", Status: TaskHostStatusSuccess, UpdatedBy: "1"},
+		{TaskID: task.ID, HostID: extraHosts[0].ID, Hostname: "retry-failed-host", HostIP: "10.40.0.245", Status: TaskHostStatusFailed, UpdatedBy: "1"},
+		{TaskID: task.ID, HostID: extraHosts[1].ID, Hostname: "retry-skipped-host", HostIP: "10.40.0.246", Status: TaskHostStatusSkipped, UpdatedBy: "1"},
+	}
+	for i := range hosts {
+		if err := db.Create(&hosts[i]).Error; err != nil {
+			t.Fatalf("seed task host: %v", err)
+		}
+	}
+	attempts := []DeployTaskAttempt{{TaskID: task.ID, TaskHostID: hosts[0].ID, AttemptNo: 1, Status: TaskStatusSuccess}}
+	if err := db.Create(&attempts[0]).Error; err != nil {
+		t.Fatalf("seed success attempt: %v", err)
+	}
+	if _, err := svc.RetryTask(task.ID, "1", nil); err != nil {
+		t.Fatalf("retry task: %v", err)
+	}
+	var retriedHosts []DeployTaskHost
+	if err := db.Where("task_id = ?", task.ID).Order("id ASC").Find(&retriedHosts).Error; err != nil {
+		t.Fatalf("read retried hosts: %v", err)
+	}
+	if retriedHosts[0].Status != TaskHostStatusSuccess {
+		t.Fatalf("successful host must keep success, got %s", retriedHosts[0].Status)
+	}
+	for _, index := range []int{1, 2} {
+		if retriedHosts[index].Status != TaskHostStatusRunning {
+			t.Fatalf("host %d must reopen as running, got %s", index, retriedHosts[index].Status)
+		}
+	}
+	var attemptCount int64
+	if err := db.Model(&DeployTaskAttempt{}).Where("task_id = ?", task.ID).Count(&attemptCount).Error; err != nil {
+		t.Fatalf("count attempts: %v", err)
+	}
+	if attemptCount != 1 {
+		t.Fatalf("retry must not invent attempts for successful hosts, got %d", attemptCount)
+	}
+}
+
 // TestCancelTaskCAS proves that concurrent cancel calls are serialized by CAS.
 func TestCancelTaskCAS(t *testing.T) {
 	db := setupDeployTestDB(t)
