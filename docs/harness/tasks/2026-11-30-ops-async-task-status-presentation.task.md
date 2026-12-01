@@ -2,7 +2,7 @@
 title: "异步任务状态词汇与部分结果展示"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

@@ -1583,6 +1583,7 @@ const generatedzhCNFallback = {
   "business.k8s.backup.empty": "暂无备份记录",
   "business.k8s.backup.permission.view": "查看备份",
   "business.k8s.backup.permission.create": "创建备份",
+  "business.k8s.backup.permission.update": "编辑备份",
   "business.k8s.backup.permission.delete": "删除备份",
 
   "business.k8s.backup.sync.action": "同步集群资源",

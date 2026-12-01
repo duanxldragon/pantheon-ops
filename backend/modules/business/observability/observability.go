@@ -194,7 +194,8 @@ func (m *ObservabilityModule) cmdbHostForTarget(c *gin.Context, hostID uint64) (
 	var record host.Host
 	if err := base.Model(&host.Host{}).
 		Scopes(database.WithDataScope(common.GetDataScope(c))).
-		First(&record, hostID).Error; err != nil {
+		Where("id = ?", hostID).
+		First(&record).Error; err != nil {
 		return nil, ErrWorkspaceDenied
 	}
 	return &record, nil
@@ -329,7 +330,7 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 			req.TargetName = record.Hostname
 		}
 		if strings.TrimSpace(req.Endpoint) == "" {
-			req.Endpoint = "http://" + record.IP + ":9100"
+			req.Endpoint = "http://" + record.IP + ":9100" // NOSONAR gosecurity:S5332 - node_exporter listens on HTTP inside the management network; operators can override the endpoint.
 		}
 		req.TargetType = TargetTypeHost
 	}

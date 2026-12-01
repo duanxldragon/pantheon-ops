@@ -63,13 +63,15 @@ func registerK8sPermissionRoutes() error {
 	backupCreate := []permissionroutes.Route{
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/sync"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/locations"},
-		{Method: "PUT", Path: "/api/v1/business/k8s/backup/locations/:id"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/backups"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules"},
+		{Method: "POST", Path: "/api/v1/business/k8s/backup/restores"},
+	}
+	backupUpdate := []permissionroutes.Route{
+		{Method: "PUT", Path: "/api/v1/business/k8s/backup/locations/:id"},
 		{Method: "PUT", Path: "/api/v1/business/k8s/backup/schedules/:id"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/pause"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/resume"},
-		{Method: "POST", Path: "/api/v1/business/k8s/backup/restores"},
 	}
 	backupDelete := []permissionroutes.Route{
 		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/locations/:id"},
@@ -176,6 +178,7 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:backup:list", Routes: backupRead},
 		{Permission: "business:k8s:backup:view", Routes: backupRead},
 		{Permission: "business:k8s:backup:create", Routes: backupCreate},
+		{Permission: "business:k8s:backup:update", Routes: backupUpdate},
 		{Permission: "business:k8s:backup:delete", Routes: backupDelete},
 	})
 }

@@ -125,6 +125,7 @@ export default function BackupList() {
   const [locationForm] = Form.useForm<LocationFormValues>();
 
   const canCreate = hasPerm('business:k8s:backup:create');
+  const canUpdate = hasPerm('business:k8s:backup:update');
   const canDelete = hasPerm('business:k8s:backup:delete');
 
   const loadClusters = useCallback(async () => {
@@ -480,7 +481,7 @@ export default function BackupList() {
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
-            {canCreate ? (
+            {canUpdate ? (
               <>
                 <Button
                   type="text"
@@ -528,7 +529,7 @@ export default function BackupList() {
         ),
       },
     ],
-    [canCreate, canDelete, openScheduleModal, runAction, t],
+    [canDelete, canUpdate, openScheduleModal, runAction, t],
   );
 
   const restoreColumns = useMemo<ColumnProps<K8sRestoreRow>[]>(
@@ -960,7 +961,7 @@ export default function BackupList() {
             <Input placeholder="us-east-1" />
           </Form.Item>
           <Form.Item label="Endpoint" field="endpoint">
-            <Input placeholder="http://192.168.94.127:9000" />
+            <Input placeholder="https://minio.example.com:9000" />
           </Form.Item>
           <Form.Item label="AccessKey" field="accessKeyId">
             <Input autoComplete="off" />

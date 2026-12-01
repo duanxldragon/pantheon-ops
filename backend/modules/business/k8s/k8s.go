@@ -84,6 +84,7 @@ const (
 	operationsK8sBackupMenu = "operations.k8s.backup.menu"
 	k8sBackupPermViewKey    = "business.k8s.backup.permission.view"
 	k8sBackupPermCreateKey  = "business.k8s.backup.permission.create"
+	k8sBackupPermUpdateKey  = "business.k8s.backup.permission.update"
 	k8sBackupPermDeleteKey  = "business.k8s.backup.permission.delete"
 	menuPathWhereClause     = "path = ?"
 )

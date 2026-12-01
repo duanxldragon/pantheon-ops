@@ -6,8 +6,6 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
 )
 
-const activeStatus = "active"
-
 func TestBizScopeServiceExportHonorsRowCap(t *testing.T) {
 	db := setupBizScopeTestDB(t)
 	svc := NewService(db)

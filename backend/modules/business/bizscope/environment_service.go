@@ -21,6 +21,7 @@ const (
 	envStatusRequired = "business.bizscope.environment.statusRequired"
 	envTypeInvalid    = "business.bizscope.environment.envTypeInvalid"
 	envTypeRequired   = "business.bizscope.environment.envTypeRequired"
+	activeStatus      = "active"
 )
 
 var validEnvTypes = map[string]bool{"dev": true, "test": true, "prod": true}
@@ -79,7 +80,7 @@ func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool) ([]Env
 	}
 	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)).Order("id asc")
 	if activeOnly {
-		db = db.Where("status = ?", "active")
+		db = db.Where("status = ?", activeStatus)
 	}
 	var rows []BusinessEnvironment
 	if err := db.Find(&rows).Error; err != nil {
@@ -111,7 +112,7 @@ func (s *Service) EnvironmentCodes(ctx context.Context, scopeID uint64) ([]strin
 	}
 	codes := make([]string, 0, len(rows))
 	for _, row := range rows {
-		if row.Status == "active" {
+		if row.Status == activeStatus {
 			codes = append(codes, row.Code)
 		}
 	}
@@ -287,7 +288,7 @@ func (s *Service) environmentCodeExists(scopeID uint64, code string, excludeID u
 }
 
 func validEnvironmentStatus(status string) bool {
-	return status == "active" || status == "inactive"
+	return status == activeStatus || status == "inactive"
 }
 
 func toEnvironmentResp(row BusinessEnvironment) EnvironmentListResp {

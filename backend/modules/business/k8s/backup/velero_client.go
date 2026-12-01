@@ -247,7 +247,11 @@ func (c *VeleroClient) ReplaceScheduleSpec(ctx context.Context, name string, spe
 	if err != nil {
 		return err
 	}
-	if err := unstructured.SetNestedMap(schedule.Object, normalizeUnstructuredJSONValue(spec).(map[string]interface{}), "spec"); err != nil {
+	normalizedSpec, ok := normalizeUnstructuredJSONValue(spec).(map[string]interface{})
+	if !ok {
+		return fmt.Errorf("velero schedule spec is not an object")
+	}
+	if err := unstructured.SetNestedMap(schedule.Object, normalizedSpec, "spec"); err != nil {
 		return err
 	}
 	_, err = resource.Update(ctx, schedule, metav1.UpdateOptions{})
@@ -388,7 +392,11 @@ func (c *VeleroClient) UpdateBackupStorageLocation(ctx context.Context, name str
 	if err != nil {
 		return err
 	}
-	if err := unstructured.SetNestedMap(location.Object, normalizeUnstructuredJSONValue(spec).(map[string]interface{}), "spec"); err != nil {
+	normalizedSpec, ok := normalizeUnstructuredJSONValue(spec).(map[string]interface{})
+	if !ok {
+		return fmt.Errorf("velero storage location spec is not an object")
+	}
+	if err := unstructured.SetNestedMap(location.Object, normalizedSpec, "spec"); err != nil {
 		return err
 	}
 	_, err = resource.Update(ctx, location, metav1.UpdateOptions{})

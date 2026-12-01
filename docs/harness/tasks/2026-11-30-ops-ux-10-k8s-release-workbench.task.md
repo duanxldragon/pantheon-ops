@@ -2,7 +2,7 @@
 title: "Kubernetes 发布预览与 rollout 工作台"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

@@ -2,7 +2,7 @@
 title: "部署大页面组件拆分与可维护性收敛"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

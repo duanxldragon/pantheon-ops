@@ -76,3 +76,6 @@ frontend/tmp-icon-audit.js
 backend/cmd/server/uploads/
 backend/uploads/
 uploads/
+
+# Agent tool state
+.workbuddy/

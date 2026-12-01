@@ -2,7 +2,7 @@
 title: "可观测规则、通知与监控目标"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

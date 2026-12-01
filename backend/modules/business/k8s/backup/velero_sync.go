@@ -21,7 +21,7 @@ const (
 	veleroUnavailableMessage = "velero.not_installed"
 	// bslSecretPrefix names the object-storage credential secret owned by the
 	// platform. Velero reads it from its own namespace.
-	bslSecretPrefix = "pantheon-bsl-"
+	bslSecretPrefix = "pantheon-bsl-" //nolint:gosec // secret object name prefix, not credential material.
 	// bslSecretKey is the key Velero expects inside the credential secret.
 	bslSecretKey = "cloud"
 )

@@ -21,7 +21,9 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
+	msgParamInvalid           = "common.param_invalid"
+	errDeployTemplateNotFound = "deploytemplate.not_found"
+	errDeployPackageNotFound  = "deploypackage.not_found"
 	// msgTaskEventsFailed is the visible error key for event-log retrieval.
 	msgTaskEventsFailed = "deploytask.events_failed"
 	packageIDRoute      = "/packages/:id"
@@ -288,7 +290,7 @@ func (h *DeployHandler) GetTemplate(c *gin.Context) {
 	}
 	resp, err := h.svc(c).GetTemplate(id)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploytemplate.not_found")
+		common.FailWithError(c, common.CodeError, err, errDeployTemplateNotFound)
 		return
 	}
 	common.Success(c, resp)
@@ -362,7 +364,7 @@ func (h *DeployHandler) GetPackage(c *gin.Context) {
 	}
 	resp, err := h.svc(c).GetPackage(id)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploypackage.not_found")
+		common.FailWithError(c, common.CodeError, err, errDeployPackageNotFound)
 		return
 	}
 	common.Success(c, resp)
@@ -632,7 +634,7 @@ func failDeployTemplateError(c *gin.Context, err error, fallback string) {
 	case strings.HasPrefix(text, errDeployTaskTemplateInvalid+":") ||
 		strings.HasPrefix(text, errDeployTaskTemplateParamsInvalid+":"):
 		common.FailWithCode(c, common.CodeParamInvalid, err.Error())
-	case text == "deploytemplate.not_found" || text == "deploypackage.not_found":
+	case text == errDeployTemplateNotFound || text == errDeployPackageNotFound:
 		common.FailWithCode(c, common.CodeNotFound, err.Error())
 	case text == "deploytemplate.exists" || text == "deploytemplate.in_use" || text == errDeployTemplateImmutable:
 		common.FailWithCode(c, 409, err.Error())

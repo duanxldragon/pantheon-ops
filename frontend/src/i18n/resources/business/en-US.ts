@@ -1583,6 +1583,7 @@ const generatedenUSFallback = {
   "business.k8s.backup.empty": "No backup records",
   "business.k8s.backup.permission.view": "View backups",
   "business.k8s.backup.permission.create": "Create backup",
+  "business.k8s.backup.permission.update": "Edit backup",
   "business.k8s.backup.permission.delete": "Delete backup",
 
   "business.k8s.backup.sync.action": "Sync cluster resources",

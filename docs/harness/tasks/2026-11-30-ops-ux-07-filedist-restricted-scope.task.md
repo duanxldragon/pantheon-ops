@@ -2,7 +2,7 @@
 title: "文件分发受限角色授权合同"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

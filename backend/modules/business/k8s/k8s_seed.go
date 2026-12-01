@@ -294,13 +294,22 @@ var seeds = []menuSeed{
 		Sort:      2,
 	},
 	{
+		Key:       "k8s-backup-update",
+		ParentKey: "k8s-backup",
+		TitleKey:  k8sBackupPermUpdateKey,
+		Perms:     "business:k8s:backup:update",
+		Type:      "F",
+		Module:    k8sModuleKey,
+		Sort:      3,
+	},
+	{
 		Key:       "k8s-backup-delete",
 		ParentKey: "k8s-backup",
 		TitleKey:  k8sBackupPermDeleteKey,
 		Perms:     "business:k8s:backup:delete",
 		Type:      "F",
 		Module:    k8sModuleKey,
-		Sort:      3,
+		Sort:      4,
 	},
 	// Action permissions. These used to be generated in init() with a runtime
 	// titleKey, which made them invisible to the menu-contract sensor and gave
@@ -1028,6 +1037,8 @@ var i18nSeeds = []i18nSeed{
 	{Module: k8sModuleKey, Locale: "en-US", Group: "permission", Key: k8sBackupPermViewKey, Value: "View backup"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "permission", Key: k8sBackupPermCreateKey, Value: "创建备份"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "permission", Key: k8sBackupPermCreateKey, Value: "Create backup"},
+	{Module: k8sModuleKey, Locale: "zh-CN", Group: "permission", Key: k8sBackupPermUpdateKey, Value: "编辑备份"},
+	{Module: k8sModuleKey, Locale: "en-US", Group: "permission", Key: k8sBackupPermUpdateKey, Value: "Edit backup"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "permission", Key: k8sBackupPermDeleteKey, Value: "删除备份"},
 	{Module: k8sModuleKey, Locale: "en-US", Group: "permission", Key: k8sBackupPermDeleteKey, Value: "Delete backup"},
 	{Module: k8sModuleKey, Locale: "zh-CN", Group: "page", Key: "business.k8s.backup.hero.eyebrow", Value: "运维平台 / Velero 备份"},

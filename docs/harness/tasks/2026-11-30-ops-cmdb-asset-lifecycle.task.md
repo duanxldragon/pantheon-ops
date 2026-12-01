@@ -2,7 +2,7 @@
 title: "CMDB 资产生命周期与邻接关系"
 doc_type: Remediation
 layer: business
-status: Done
+status: Archived
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
