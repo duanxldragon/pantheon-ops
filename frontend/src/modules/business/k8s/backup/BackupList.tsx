@@ -3,15 +3,28 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   Card,
+  Form,
+  Input,
+  InputNumber,
   Message,
+  Modal,
   Popconfirm,
   Select,
   Space,
+  Switch,
   Tabs,
   Tag,
+  Tooltip,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconSync, IconDelete } from '@arco-design/web-react/icon';
+import {
+  IconSync,
+  IconDelete,
+  IconPlus,
+  IconEdit,
+  IconPause,
+  IconPlayArrow,
+} from '@arco-design/web-react/icon';
 import {
   AppTable,
   SearchToolbar,
@@ -21,6 +34,7 @@ import {
   PageError,
   PageLoading,
 } from '../../../../components';
+import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import { usePermission } from '../../../../hooks/usePermission';
 import {
   getK8sClusterList,
@@ -29,9 +43,17 @@ import {
   getK8sRestoreList,
   getK8sStorageLocationList,
   getK8sVeleroStatus,
-  deleteK8sBackup,
+  createK8sSchedule,
+  updateK8sSchedule,
   deleteK8sSchedule,
+  pauseK8sSchedule,
+  resumeK8sSchedule,
+  createK8sRestore,
+  deleteK8sBackup,
   deleteK8sRestore,
+  createK8sStorageLocation,
+  deleteK8sStorageLocation,
+  syncK8sBackupResources,
   type K8sClusterRow,
   type K8sBackupRow,
   type K8sScheduleRow,
@@ -42,6 +64,40 @@ import {
 import '../../../../assets/list-page.css';
 
 type BackupTab = 'backups' | 'schedules' | 'restores' | 'locations';
+
+interface ScheduleFormValues {
+  name: string;
+  cronExpression: string;
+  enabled: boolean;
+  namespaces: string;
+  ttl: number;
+  storageLocation?: string;
+}
+
+interface RestoreFormValues {
+  name: string;
+  backupName: string;
+  restorePvs: boolean;
+}
+
+interface LocationFormValues {
+  name: string;
+  provider: string;
+  bucket: string;
+  region?: string;
+  endpoint?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  isDefault: boolean;
+}
+
+function splitNamespaces(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[\s,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export default function BackupList() {
   const { t } = useTranslation();
@@ -55,8 +111,20 @@ export default function BackupList() {
   const [locationData, setLocationData] = useState<K8sStorageLocationRow[]>([]);
   const [veleroStatus, setVeleroStatus] = useState<K8sVeleroStatus | null>(null);
   const [loading, setLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  const [scheduleModal, setScheduleModal] = useState<{ open: boolean; editing?: K8sScheduleRow }>({
+    open: false,
+  });
+  const [restoreModal, setRestoreModal] = useState(false);
+  const [locationModal, setLocationModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [scheduleForm] = Form.useForm<ScheduleFormValues>();
+  const [restoreForm] = Form.useForm<RestoreFormValues>();
+  const [locationForm] = Form.useForm<LocationFormValues>();
+
+  const canCreate = hasPerm('business:k8s:backup:create');
   const canDelete = hasPerm('business:k8s:backup:delete');
 
   const loadClusters = useCallback(async () => {
@@ -88,10 +156,10 @@ export default function BackupList() {
     try {
       const [backupResult, scheduleResult, restoreResult, locationResult, veleroResult] =
         await Promise.all([
-          getK8sBackupList({ clusterId }),
-          getK8sScheduleList({ clusterId }),
-          getK8sRestoreList({ clusterId }),
-          getK8sStorageLocationList(),
+          getK8sBackupList({ clusterId, pageSize: 200 }),
+          getK8sScheduleList({ clusterId, pageSize: 200 }),
+          getK8sRestoreList({ clusterId, pageSize: 200 }),
+          getK8sStorageLocationList(clusterId),
           getK8sVeleroStatus(clusterId),
         ]);
       setBackupData(backupResult.items);
@@ -118,49 +186,61 @@ export default function BackupList() {
     });
   }, [loadData]);
 
+  const handleSync = useCallback(async () => {
+    if (!clusterId) return;
+    setSyncing(true);
+    try {
+      const result = await syncK8sBackupResources(clusterId);
+      Message.success(
+        t('business.k8s.backup.sync.success', {
+          backups: result.backups,
+          schedules: result.schedules,
+          restores: result.restores,
+          locations: result.locations,
+        }),
+      );
+      await loadData();
+    } catch {
+      Message.error(t('business.k8s.backup.sync.failed'));
+    } finally {
+      setSyncing(false);
+    }
+  }, [clusterId, loadData, t]);
+
   const heroMetrics = useMemo(
     () => [
-      { key: 'backup', label: 'Backups', value: backupData.length },
-      { key: 'schedule', label: 'Schedules', value: scheduleData.length },
-      { key: 'restore', label: 'Restores', value: restoreData.length },
+      {
+        key: 'backup',
+        label: t('business.k8s.backup.tab.backups'),
+        value: backupData.length,
+      },
+      {
+        key: 'schedule',
+        label: t('business.k8s.backup.tab.schedules'),
+        value: scheduleData.length,
+      },
+      {
+        key: 'restore',
+        label: t('business.k8s.backup.tab.restores'),
+        value: restoreData.length,
+      },
+      {
+        key: 'location',
+        label: t('business.k8s.backup.tab.locations'),
+        value: locationData.length,
+      },
     ],
-    [backupData, scheduleData, restoreData],
+    [backupData.length, scheduleData.length, restoreData.length, locationData.length, t],
   );
 
-  const handleDeleteBackup = useCallback(
-    async (row: K8sBackupRow) => {
+  const runAction = useCallback(
+    async (action: () => Promise<unknown>, successKey: string, failureKey: string) => {
       try {
-        await deleteK8sBackup(row.id);
-        Message.success(t('business.k8s.backup.deleteSuccess'));
+        await action();
+        Message.success(t(successKey));
         await loadData();
       } catch {
-        Message.error(t('common.deleteFailed'));
-      }
-    },
-    [loadData, t],
-  );
-
-  const handleDeleteSchedule = useCallback(
-    async (row: K8sScheduleRow) => {
-      try {
-        await deleteK8sSchedule(row.id);
-        Message.success(t('business.k8s.backup.deleteSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('common.deleteFailed'));
-      }
-    },
-    [loadData, t],
-  );
-
-  const handleDeleteRestore = useCallback(
-    async (row: K8sRestoreRow) => {
-      try {
-        await deleteK8sRestore(row.id);
-        Message.success(t('business.k8s.backup.deleteSuccess'));
-        await loadData();
-      } catch {
-        Message.error(t('common.deleteFailed'));
+        Message.error(t(failureKey));
       }
     },
     [loadData, t],
@@ -174,31 +254,171 @@ export default function BackupList() {
         return 'blue';
       case 'Failed':
         return 'red';
+      case 'New':
+        return 'gray';
       default:
         return 'gray';
     }
   }, []);
 
+  const phaseColor = useCallback((phase?: string) => {
+    switch (phase) {
+      case 'Available':
+        return 'green';
+      case 'Unavailable':
+        return 'red';
+      case 'InProgress':
+        return 'blue';
+      case 'Completed':
+        return 'green';
+      case 'Failed':
+      case 'PartiallyFailed':
+        return 'red';
+      default:
+        return 'gray';
+    }
+  }, []);
+
+  const openScheduleModal = useCallback(
+    (row?: K8sScheduleRow) => {
+      setScheduleModal({ open: true, editing: row });
+      const template = (row?.backupTemplate ?? {}) as {
+        includedNamespaces?: string[];
+        ttl?: number;
+        storageLocation?: string;
+      };
+      scheduleForm.setFieldsValue({
+        name: row?.name ?? '',
+        cronExpression: row?.cronExpression ?? '0 2 * * *',
+        enabled: row?.enabled ?? true,
+        namespaces: (template.includedNamespaces ?? []).join(','),
+        ttl: template.ttl ?? 24,
+        storageLocation: template.storageLocation ?? '',
+      });
+    },
+    [scheduleForm],
+  );
+
+  const submitSchedule = useCallback(
+    async (values: ScheduleFormValues) => {
+      if (!clusterId) return;
+      setSubmitting(true);
+      try {
+        const payload = {
+          name: values.name,
+          clusterId,
+          cronExpression: values.cronExpression,
+          enabled: values.enabled,
+          backupTemplate: {
+            name: values.name,
+            clusterId,
+            backupType: 'namespace',
+            includedNamespaces: splitNamespaces(values.namespaces),
+            includePvs: true,
+            ttl: values.ttl ?? 24,
+            storageLocation: values.storageLocation || undefined,
+          },
+        };
+        if (scheduleModal.editing) {
+          await updateK8sSchedule(scheduleModal.editing.id, payload);
+        } else {
+          await createK8sSchedule(payload);
+        }
+        Message.success(t('business.k8s.backup.schedule.saveSuccess'));
+        setScheduleModal({ open: false });
+        await loadData();
+      } catch {
+        Message.error(t('business.k8s.backup.schedule.saveFailed'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [clusterId, loadData, scheduleModal.editing, t],
+  );
+
+  const submitRestore = useCallback(
+    async (values: RestoreFormValues) => {
+      if (!clusterId) return;
+      setSubmitting(true);
+      try {
+        await createK8sRestore({
+          name: values.name,
+          clusterId,
+          backupName: values.backupName,
+          restorePvs: values.restorePvs,
+        });
+        Message.success(t('business.k8s.backup.restore.createSuccess'));
+        setRestoreModal(false);
+        await loadData();
+      } catch {
+        Message.error(t('business.k8s.backup.restore.createFailed'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [clusterId, loadData, t],
+  );
+
+  const submitLocation = useCallback(
+    async (values: LocationFormValues) => {
+      if (!clusterId) return;
+      setSubmitting(true);
+      try {
+        await createK8sStorageLocation({
+          name: values.name,
+          clusterId,
+          provider: values.provider,
+          bucket: values.bucket,
+          region: values.region,
+          endpoint: values.endpoint,
+          accessKeyId: values.accessKeyId,
+          secretAccessKey: values.secretAccessKey,
+          isDefault: values.isDefault,
+        });
+        Message.success(t('business.k8s.backup.location.createSuccess'));
+        setLocationModal(false);
+        await loadData();
+      } catch {
+        Message.error(t('business.k8s.backup.location.createFailed'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [clusterId, loadData, t],
+  );
+
   const backupColumns = useMemo<ColumnProps<K8sBackupRow>[]>(
     () => [
-      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 200 },
-      { title: t('business.k8s.backup.field.type'), dataIndex: 'backupType', width: 120 },
+      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 260 },
+      {
+        title: t('business.k8s.backup.field.storageLocation'),
+        dataIndex: 'storageLocation',
+        width: 180,
+        render: (value?: string) => value || '-',
+      },
       {
         title: t('business.k8s.backup.field.status'),
         dataIndex: 'status',
-        width: 120,
+        width: 140,
         render: (_: unknown, row) => (
-          <Tag color={statusColor(row.status)}>{row.status}</Tag>
+          <Tooltip content={row.phase ?? row.status}>
+            <Tag color={statusColor(row.status)}>{row.phase ?? row.status}</Tag>
+          </Tooltip>
         ),
       },
       { title: 'TTL', dataIndex: 'ttl', width: 80, render: (v: number) => `${v}h` },
       {
-        title: 'PVs',
-        dataIndex: 'includePvs',
-        width: 60,
-        render: (v: boolean) => (v ? t('common.yes') : t('common.no')),
+        title: t('business.k8s.backup.field.errors'),
+        dataIndex: 'errors',
+        width: 110,
+        render: (_: unknown, row) => `${row.errors}/${row.warnings}`,
       },
-      { title: t('business.k8s.backup.field.createdAt'), dataIndex: 'createdAt', width: 180 },
+      {
+        title: t('business.k8s.backup.field.createdAt'),
+        dataIndex: 'createdAt',
+        width: 190,
+        render: (value: string) => formatTime(value),
+      },
       {
         title: t('common.action'),
         width: 100,
@@ -208,7 +428,13 @@ export default function BackupList() {
             {canDelete ? (
               <Popconfirm
                 title={t('business.k8s.backup.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteBackup(row)}
+                onOk={() =>
+                  void runAction(
+                    () => deleteK8sBackup(row.id),
+                    'business.k8s.backup.deleteSuccess',
+                    'common.deleteFailed',
+                  )
+                }
               >
                 <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                   {t('common.delete')}
@@ -219,32 +445,79 @@ export default function BackupList() {
         ),
       },
     ],
-    [canDelete, handleDeleteBackup, t, statusColor],
+    [canDelete, runAction, statusColor, t],
   );
 
   const scheduleColumns = useMemo<ColumnProps<K8sScheduleRow>[]>(
     () => [
-      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 200 },
+      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 240 },
       { title: 'Cron', dataIndex: 'cronExpression', width: 140 },
       {
-        title: t('common.status'),
+        title: t('business.k8s.backup.field.status'),
         dataIndex: 'enabled',
-        width: 100,
-        render: (v: boolean) => (
-          <Tag color={v ? 'green' : 'gray'}>{v ? 'Active' : 'Paused'}</Tag>
+        width: 110,
+        render: (value: boolean) => (
+          <Tag color={value ? 'green' : 'gray'}>
+            {value ? t('business.k8s.backup.schedule.active') : t('business.k8s.backup.schedule.paused')}
+          </Tag>
         ),
       },
-      { title: t('business.k8s.backup.lastBackup'), dataIndex: 'lastBackupStatus', width: 120 },
+      {
+        title: t('business.k8s.backup.lastBackup'),
+        dataIndex: 'lastBackupStatus',
+        width: 140,
+        render: (value?: string) => value || '-',
+      },
+      {
+        title: t('business.k8s.backup.field.lastBackupTime'),
+        dataIndex: 'lastBackupTime',
+        width: 190,
+        render: (value?: string) => (value ? formatTime(value) : '-'),
+      },
       {
         title: t('common.action'),
-        width: 100,
+        width: 240,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
+            {canCreate ? (
+              <>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<IconEdit />}
+                  onClick={() => openScheduleModal(row)}
+                >
+                  {t('common.edit')}
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={row.enabled ? <IconPause /> : <IconPlayArrow />}
+                  onClick={() =>
+                    void runAction(
+                      () => (row.enabled ? pauseK8sSchedule(row.id) : resumeK8sSchedule(row.id)),
+                      'business.k8s.backup.schedule.toggleSuccess',
+                      'business.k8s.backup.schedule.toggleFailed',
+                    )
+                  }
+                >
+                  {row.enabled
+                    ? t('business.k8s.backup.schedule.pause')
+                    : t('business.k8s.backup.schedule.resume')}
+                </Button>
+              </>
+            ) : null}
             {canDelete ? (
               <Popconfirm
                 title={t('business.k8s.backup.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteSchedule(row)}
+                onOk={() =>
+                  void runAction(
+                    () => deleteK8sSchedule(row.id),
+                    'business.k8s.backup.deleteSuccess',
+                    'common.deleteFailed',
+                  )
+                }
               >
                 <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                   {t('common.delete')}
@@ -255,28 +528,33 @@ export default function BackupList() {
         ),
       },
     ],
-    [canDelete, handleDeleteSchedule, t],
+    [canCreate, canDelete, openScheduleModal, runAction, t],
   );
 
   const restoreColumns = useMemo<ColumnProps<K8sRestoreRow>[]>(
     () => [
-      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 200 },
-      { title: 'Backup', dataIndex: 'backupName', width: 200 },
+      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 240 },
+      { title: 'Backup', dataIndex: 'backupName', width: 260 },
       {
         title: t('business.k8s.backup.field.status'),
         dataIndex: 'status',
-        width: 120,
+        width: 140,
         render: (_: unknown, row) => (
-          <Tag color={statusColor(row.status)}>{row.status}</Tag>
+          <Tag color={statusColor(row.status)}>{row.phase ?? row.status}</Tag>
         ),
       },
       {
         title: 'PVs',
         dataIndex: 'restorePvs',
-        width: 60,
-        render: (v: boolean) => (v ? t('common.yes') : t('common.no')),
+        width: 70,
+        render: (value: boolean) => (value ? t('common.yes') : t('common.no')),
       },
-      { title: t('business.k8s.backup.field.createdAt'), dataIndex: 'createdAt', width: 180 },
+      {
+        title: t('business.k8s.backup.field.createdAt'),
+        dataIndex: 'createdAt',
+        width: 190,
+        render: (value: string) => formatTime(value),
+      },
       {
         title: t('common.action'),
         width: 100,
@@ -286,7 +564,13 @@ export default function BackupList() {
             {canDelete ? (
               <Popconfirm
                 title={t('business.k8s.backup.deleteConfirm', { name: row.name })}
-                onOk={() => void handleDeleteRestore(row)}
+                onOk={() =>
+                  void runAction(
+                    () => deleteK8sRestore(row.id),
+                    'business.k8s.backup.deleteSuccess',
+                    'common.deleteFailed',
+                  )
+                }
               >
                 <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                   {t('common.delete')}
@@ -297,34 +581,77 @@ export default function BackupList() {
         ),
       },
     ],
-    [canDelete, handleDeleteRestore, t, statusColor],
+    [canDelete, runAction, statusColor, t],
   );
 
   const locationColumns = useMemo<ColumnProps<K8sStorageLocationRow>[]>(
     () => [
-      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 200 },
+      { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 220 },
       { title: 'Provider', dataIndex: 'provider', width: 100 },
       { title: 'Bucket', dataIndex: 'bucket', width: 200 },
       { title: 'Region', dataIndex: 'region', width: 120 },
       {
+        title: t('business.k8s.backup.field.phase'),
+        dataIndex: 'phase',
+        width: 130,
+        render: (value: string | undefined, row) =>
+          value ? (
+            <Tooltip content={row.message || value}>
+              <Tag color={phaseColor(value)}>{value}</Tag>
+            </Tooltip>
+          ) : (
+            '-'
+          ),
+      },
+      {
         title: 'Default',
         dataIndex: 'isDefault',
-        width: 80,
-        render: (v: boolean) => (v ? <Tag color="blue">Default</Tag> : null),
+        width: 90,
+        render: (value: boolean) => (value ? <Tag color="blue">Default</Tag> : null),
+      },
+      {
+        title: t('common.action'),
+        width: 100,
+        fixed: 'right',
+        render: (_: unknown, row) => (
+          <Space className="system-list__actions">
+            {canDelete ? (
+              <Popconfirm
+                title={t('business.k8s.backup.deleteConfirm', { name: row.name })}
+                onOk={() =>
+                  void runAction(
+                    () => deleteK8sStorageLocation(row.id),
+                    'business.k8s.backup.deleteSuccess',
+                    'common.deleteFailed',
+                  )
+                }
+              >
+                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+                  {t('common.delete')}
+                </Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        ),
       },
     ],
-    [t],
+    [canDelete, phaseColor, runAction, t],
   );
 
+  const emptyText = useMemo(() => {
+    if (tab === 'schedules') return t('business.k8s.backup.emptySchedules');
+    if (tab === 'restores') return t('business.k8s.backup.emptyRestores');
+    if (tab === 'locations') return t('business.k8s.backup.emptyLocations');
+    return t('business.k8s.backup.empty');
+  }, [t, tab]);
+
   const tabContent = useMemo(() => {
-    if (!clusterId)
-      return <PageEmpty description={t('business.k8s.backup.selectClusterHint')} />;
+    if (!clusterId) return <PageEmpty description={t('business.k8s.backup.selectClusterHint')} />;
     if (loading) return <PageLoading />;
-    if (error && !loading) return <PageError onRetry={loadData} />;
+    if (error) return <PageError onRetry={loadData} />;
 
     if (tab === 'backups') {
-      if (backupData.length === 0)
-        return <PageEmpty description={t('business.k8s.backup.empty')} />;
+      if (backupData.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
           rowKey="id"
@@ -336,8 +663,7 @@ export default function BackupList() {
       );
     }
     if (tab === 'schedules') {
-      if (scheduleData.length === 0)
-        return <PageEmpty description={t('business.k8s.backup.empty')} />;
+      if (scheduleData.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
           rowKey="id"
@@ -349,8 +675,7 @@ export default function BackupList() {
       );
     }
     if (tab === 'restores') {
-      if (restoreData.length === 0)
-        return <PageEmpty description={t('business.k8s.backup.empty')} />;
+      if (restoreData.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
           rowKey="id"
@@ -361,9 +686,7 @@ export default function BackupList() {
         />
       );
     }
-    // locations
-    if (locationData.length === 0)
-      return <PageEmpty description={t('business.k8s.backup.empty')} />;
+    if (locationData.length === 0) return <PageEmpty description={emptyText} />;
     return (
       <AppTable
         rowKey="id"
@@ -374,9 +697,74 @@ export default function BackupList() {
       />
     );
   }, [
-    clusterId, loading, error, tab, backupData, scheduleData, restoreData, locationData,
-    backupColumns, scheduleColumns, restoreColumns, locationColumns, loadData, t,
+    clusterId,
+    loading,
+    error,
+    tab,
+    backupData,
+    scheduleData,
+    restoreData,
+    locationData,
+    backupColumns,
+    scheduleColumns,
+    restoreColumns,
+    locationColumns,
+    emptyText,
+    loadData,
+    t,
   ]);
+
+  const primaryAction = useMemo(() => {
+    if (!canCreate || !clusterId) return null;
+    if (tab === 'schedules') {
+      return (
+        <Button type="primary" icon={<IconPlus />} onClick={() => openScheduleModal()}>
+          {t('business.k8s.backup.schedule.create')}
+        </Button>
+      );
+    }
+    if (tab === 'restores') {
+      return (
+        <Button
+          type="primary"
+          icon={<IconPlus />}
+          disabled={backupData.length === 0}
+          onClick={() => {
+            restoreForm.setFieldsValue({
+              name: `restore-${Date.now()}`,
+              backupName: backupData[0]?.name,
+              restorePvs: true,
+            });
+            setRestoreModal(true);
+          }}
+        >
+          {t('business.k8s.backup.restore.create')}
+        </Button>
+      );
+    }
+    if (tab === 'locations') {
+      return (
+        <Button
+          type="primary"
+          icon={<IconPlus />}
+          onClick={() => {
+            locationForm.setFieldsValue({
+              name: '',
+              provider: 'minio',
+              bucket: '',
+              region: 'us-east-1',
+              endpoint: '',
+              isDefault: false,
+            });
+            setLocationModal(true);
+          }}
+        >
+          {t('business.k8s.backup.location.create')}
+        </Button>
+      );
+    }
+    return null;
+  }, [backupData, canCreate, clusterId, locationForm, openScheduleModal, restoreForm, t, tab]);
 
   return (
     <PageContainer>
@@ -386,7 +774,7 @@ export default function BackupList() {
           title={t('business.k8s.backup.hero.title')}
           description={
             veleroStatus
-              ? `${t('business.k8s.backup.veleroStatus')}: ${veleroState(veleroStatus)}`
+              ? `${t('business.k8s.backup.veleroStatus')}: ${veleroState(veleroStatus, t)}`
               : undefined
           }
           metrics={heroMetrics}
@@ -398,14 +786,7 @@ export default function BackupList() {
               <Select
                 placeholder={t('business.k8s.storage.field.cluster')}
                 value={clusterId}
-                onChange={(value) => {
-                  setClusterId(value);
-                  setBackupData([]);
-                  setScheduleData([]);
-                  setRestoreData([]);
-                  setLocationData([]);
-                  setVeleroStatus(null);
-                }}
+                onChange={(value) => setClusterId(value)}
                 style={{ width: 220 }}
               >
                 {clusters.map((cluster) => (
@@ -416,11 +797,13 @@ export default function BackupList() {
               </Select>
               <Button
                 icon={<IconSync />}
-                onClick={() => void loadData()}
+                loading={syncing}
+                onClick={() => void handleSync()}
                 disabled={!clusterId || loading}
               >
-                {t('business.k8s.storage.sync')}
+                {t('business.k8s.backup.sync.action')}
               </Button>
+              {primaryAction}
             </>
           }
         />
@@ -446,12 +829,158 @@ export default function BackupList() {
           <div style={{ marginTop: 16 }}>{tabContent}</div>
         </Card>
       </Space>
+
+      <Modal
+        title={
+          scheduleModal.editing
+            ? t('business.k8s.backup.schedule.editTitle')
+            : t('business.k8s.backup.schedule.createTitle')
+        }
+        visible={scheduleModal.open}
+        confirmLoading={submitting}
+        onOk={() => scheduleForm.submit()}
+        onCancel={() => setScheduleModal({ open: false })}
+        unmountOnExit
+      >
+        <Form form={scheduleForm} layout="vertical" onSubmit={submitSchedule}>
+          <Form.Item
+            label={t('business.k8s.backup.field.name')}
+            field="name"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Input placeholder="nightly-backup" />
+          </Form.Item>
+          <Form.Item
+            label="Cron"
+            field="cronExpression"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+            extra={t('business.k8s.backup.schedule.cronHint')}
+          >
+            <Input placeholder="0 2 * * *" />
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.field.namespaces')} field="namespaces">
+            <Input placeholder="default,app" />
+          </Form.Item>
+          <Form.Item label="TTL (h)" field="ttl">
+            <InputNumber min={1} max={8760} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            label={t('business.k8s.backup.field.storageLocation')}
+            field="storageLocation"
+          >
+            <Select allowClear placeholder={t('business.k8s.backup.form.defaultLocation')}>
+              {locationData.map((location) => (
+                <Select.Option key={location.id} value={location.name}>
+                  {location.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item
+            label={t('business.k8s.backup.schedule.enabled')}
+            field="enabled"
+            triggerPropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={t('business.k8s.backup.restore.createTitle')}
+        visible={restoreModal}
+        confirmLoading={submitting}
+        onOk={() => restoreForm.submit()}
+        onCancel={() => setRestoreModal(false)}
+        unmountOnExit
+      >
+        <Form form={restoreForm} layout="vertical" onSubmit={submitRestore}>
+          <Form.Item
+            label={t('business.k8s.backup.field.name')}
+            field="name"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            label="Backup"
+            field="backupName"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Select showSearch>
+              {backupData.map((backup) => (
+                <Select.Option key={backup.id} value={backup.name}>
+                  {`${backup.name} (${backup.phase ?? backup.status})`}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item
+            label={t('business.k8s.backup.restore.restorePvs')}
+            field="restorePvs"
+            triggerPropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={t('business.k8s.backup.location.createTitle')}
+        visible={locationModal}
+        confirmLoading={submitting}
+        onOk={() => locationForm.submit()}
+        onCancel={() => setLocationModal(false)}
+        unmountOnExit
+      >
+        <Form form={locationForm} layout="vertical" onSubmit={submitLocation}>
+          <Form.Item
+            label={t('business.k8s.backup.field.name')}
+            field="name"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Input placeholder="minio-primary" />
+          </Form.Item>
+          <Form.Item label="Provider" field="provider" rules={[{ required: true }]}>
+            <Select>
+              <Select.Option value="minio">MinIO</Select.Option>
+              <Select.Option value="aws">AWS S3</Select.Option>
+              <Select.Option value="azure">Azure Blob</Select.Option>
+              <Select.Option value="gcp">GCS</Select.Option>
+            </Select>
+          </Form.Item>
+          <Form.Item
+            label="Bucket"
+            field="bucket"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item label="Region" field="region">
+            <Input placeholder="us-east-1" />
+          </Form.Item>
+          <Form.Item label="Endpoint" field="endpoint">
+            <Input placeholder="http://192.168.94.127:9000" />
+          </Form.Item>
+          <Form.Item label="AccessKey" field="accessKeyId">
+            <Input autoComplete="off" />
+          </Form.Item>
+          <Form.Item label="SecretKey" field="secretAccessKey">
+            <PasswordInput autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item label="Default" field="isDefault" triggerPropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
     </PageContainer>
   );
 }
 
-function veleroState(status: K8sVeleroStatus): string {
-  const phase = status.installed ? 'Installed' : 'Not Installed';
+function veleroState(status: K8sVeleroStatus, t: (key: string) => string): string {
+  const phase = status.installed
+    ? t('business.k8s.backup.velero.installed')
+    : t('business.k8s.backup.velero.notInstalled');
   return status.version ? `${phase} (${veleroVersion(status.version)})` : phase;
 }
 
@@ -459,4 +988,9 @@ function veleroVersion(image: string): string {
   // Extract version from image tag like velero/velero:v1.12.0
   const parts = image.split(':');
   return parts.at(-1) ?? image;
+}
+
+function formatTime(value?: string): string {
+  if (!value) return '-';
+  return value.replace('T', ' ').replace(/(\.\d+)?(Z|[+-]\d{2}:\d{2})$/, '');
 }
