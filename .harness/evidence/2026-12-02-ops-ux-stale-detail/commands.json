@@ -96,6 +96,13 @@
       "status": "passed",
       "exitCode": 0,
       "notes": "No errors or warnings."
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/k8s-pages.spec.ts --output ../.tmp/ops-global-ux/ci-role-local",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "CI=true, isolated local API and Vite. All 18 tests passed, including both role-scoped keyboard exits. The profile read now uses the same restricted role as auth bootstrap and must settle before continuing. First GitHub failure: https://github.com/duanxldragon/pantheon-ops/actions/runs/46815334218/job/143235498847"
     }
   ],
   "knownGaps": [

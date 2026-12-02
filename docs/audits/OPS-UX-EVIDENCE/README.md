@@ -16,4 +16,4 @@
 - [文件分发桌面暗色](filedist-desktop-dark.png) · [集群中间宽度](k8s-intermediate.png) · [业务域手机暗色](bizscope-narrow-dark.png)
 - [集群仅详情权限 403](k8s-detail-view-only.png) · [业务域仅详情权限 403](bizscope-detail-view-only.png)
 
-受限路径通过 Playwright 继承真实登录壳体，替换浏览器所见权限和业务响应。实际数据范围用 Gin、MySQL 集成测试核验。文件分发正向 smoke 完成上传、任务详情、列表及清理。隔离管理员、Vite 与 API 环境变量和回执见[实现证据](../../../.harness/evidence/2026-12-02-ops-ux-stale-detail/commands.json)。
+受限路径通过 Playwright 继承真实登录壳体，替换身份查询和个人中心响应中的权限，并模拟业务详情 403。两张受限场景截图来自本地 CI 模式的 K8s smoke 复测。实际数据范围用 Gin、MySQL 集成测试核验。文件分发正向 smoke 完成上传、任务详情、列表及清理。隔离管理员、Vite 与 API 环境变量和回执见[实现证据](../../../.harness/evidence/2026-12-02-ops-ux-stale-detail/commands.json)。

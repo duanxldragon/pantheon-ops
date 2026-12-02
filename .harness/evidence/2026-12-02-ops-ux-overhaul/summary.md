@@ -19,4 +19,5 @@ Base 锁定 v0.19.1 / 7f5cc804b86394724d42a60dbbb559b610fa2279，起点 cad21479
 - 前端 453 个单测、lint、类型检查和构建，业务 overlay 合同与锁定 Base 重建通过。
 - 初轮扩展 smoke 62 通过、3 失败。文件删除断言因提前 reload 取消本地请求，补了等待并复测。另两个场景依赖隔离环境未注册的 Velero 集群及既有实验主机，保持原验收归属。
 - Windows MinGW CGO 全量 race 已跑完，文件分发和 Kubernetes 集群测试通过。部署包的 `TestOwnershipBlockedMySQLLockCancelsBeforeRunnerReturns` 在初次获取锁时超时，全量测试退出码为 1。部署模块、测试及 Go 依赖无本轮差异，该用例定向 race 重跑 5 次均通过。
+- 首轮 GitHub CI 的 K8s smoke 暴露了测试权限夹具不一致。进入个人中心后，资料接口会更新会话权限。两处接口对齐受限角色并等待资料请求后，本地 CI 模式下 K8s smoke 18 项全通过，两条 403 回访截图已重采。 [首轮 CI 日志](https://github.com/duanxldragon/pantheon-ops/actions/runs/46815334218/job/143235498847)
 - [独立复核](review.md) · [命令回执](commands.json)

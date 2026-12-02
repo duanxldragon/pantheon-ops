@@ -66,7 +66,8 @@ test.describe('K8s business module smoke', () => {
 
   test('stale business details give view-only users an authorized exit', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.route('**/api/v1/auth/me', async (route) => {
+    // Visiting the profile refreshes the same session user as auth bootstrap.
+    await page.route(/\/api\/v1\/(?:auth\/me|system\/profile)$/, async (route) => {
       const response = await route.fetch();
       const payload = await response.json();
       payload.data.roles = [];
@@ -87,11 +88,16 @@ test.describe('K8s business module smoke', () => {
       await expect(result).toContainText('403');
       await expect(result.getByRole('button', { name: '重试' })).toHaveCount(0);
       const profile = result.getByRole('button', { name: '个人中心', exact: true });
+      await expect(profile).toBeVisible();
       await profile.focus();
       await expect(profile).toBeFocused();
       await page.screenshot({ path: testInfo.outputPath(scenario.image + '-detail-view-only.png') });
+      const profileResponse = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === '/api/v1/system/profile',
+      );
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/system\/profile$/);
+      expect((await profileResponse).ok()).toBe(true);
       await expect(page.locator('main .page-result')).toHaveCount(0);
       expect(reads).toEqual(['/api/v1' + scenario.api]);
     }
