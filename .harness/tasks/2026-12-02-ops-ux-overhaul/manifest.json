@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-overhaul",
+  "title": "OPS-UX-OVERHAUL 全局视觉与交互改造父计划",
+  "goal": "按同候选审查、设计、分包实施和最终验收改善 Pantheon Ops 现有运维体验。",
+  "primaryLayer": "business/*",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "childTasks": [
+    "2026-12-02-ops-ux-audit-baseline",
+    "2026-12-02-ops-ux-audit-shell",
+    "2026-12-02-ops-ux-audit-resources",
+    "2026-12-02-ops-ux-audit-deploy",
+    "2026-12-02-ops-ux-audit-k8s",
+    "2026-12-02-ops-ux-audit-obs",
+    "2026-12-02-ops-ux-audit-synthesis",
+    "2026-12-02-ops-ux-design-and-scope",
+    "2026-12-02-ops-ux-final-acceptance",
+    "2026-12-02-ops-ux-stale-detail"
+  ],
+  "taskDoc": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "baseline": {
+    "mainCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+    ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md",
+    ".harness/tasks/2026-12-02-ops-ux-overhaul/IMPLEMENTATION_TASK_TEMPLATE.md",
+    ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
+    ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/summary.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "覆盖现有业务路由及相关平台层、系统域入口，建立可重放的证据和问题台账。",
+      "按审查确定页面及旅程任务，设计合同通过后实施，最后按同一真实候选完成跨模块回归与维护者验收。"
+    ],
+    "out": [
+      "新增未获批准的业务能力、共享底座在 Ops 本地改写及生产操作。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-02-ops-ux-overhaul/summary.md",
+      ".harness/evidence/2026-12-02-ops-ux-overhaul/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-overhaul/review.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "业务/共享产品源码、已发布迁移、历史证据原件和现有环境授权。"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness"
+    ]
+  },
+  "acceptanceCriteria": [
+    "所有审查范围内页面有处置。已核实的问题全部有责任归属，纳入批次的任务与证据可追溯，本轮回归证据可定位到上一轮交付基线。",
+    "审查、设计、代码、浏览器、视觉、独立审查和维护者验收均符合父计划关闭条件。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "运行方法消费、任务包和任务索引检查。对照 plan.md 及最终验收包逐项验收。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-overhaul/",
+    "reviewPath": ".harness/evidence/2026-12-02-ops-ux-overhaul/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。",
+    "附独立审查及 findings 处置记录。"
+  ],
+  "humanGates": [
+    "维护者确认任务树和本轮范围，再于最终真实候选完成视觉和操作验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-overhaul/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-overhaul/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-overhaul/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-overhaul/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-02-ops-ux-overhaul/review.md"
+}

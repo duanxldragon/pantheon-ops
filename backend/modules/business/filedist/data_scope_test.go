@@ -183,9 +183,14 @@ func TestFileDistScopedHandlerPersistence(t *testing.T) {
 		if recorder := request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10)+"/download", nil); recorder.Code == http.StatusOK {
 			t.Fatalf("self scope downloaded a file it does not own")
 		}
-		for _, path := range []string{"/tasks/" + id, "/tasks/" + id + "/targets", "/tasks/" + id + "/events", "/tasks/" + id + "/progress"} {
-			if recorder := request(http.MethodGet, path, nil); recorder.Code == http.StatusOK {
-				t.Fatalf("self scope read a task it does not own: %s", path)
+		for _, unavailableID := range []string{id, "999999"} {
+			for _, suffix := range []string{"", "/targets", "/hosts", "/events", "/progress"} {
+				path := "/tasks/" + unavailableID + suffix
+				recorder := request(http.MethodGet, path, nil)
+				if recorder.Code != http.StatusNotFound {
+					t.Fatalf("GET %s: expected HTTP 404, got %d: %s", path, recorder.Code, recorder.Body.String())
+				}
+				decode(recorder, http.StatusNotFound)
 			}
 		}
 		for _, path := range []string{"/tasks/" + id + "/start", "/tasks/" + id + "/cancel", "/tasks/" + id + "/retry"} {

@@ -38,6 +38,7 @@ vi.mock('@arco-design/web-react', () => {
   const Container = ({ children }: { children?: React.ReactNode }) => createElement('div', {}, children);
   const Tabs = Object.assign(Container, { TabPane: Container });
   return {
+    Result: ({ subTitle, extra }: { subTitle: React.ReactNode; extra: React.ReactNode }) => createElement('div', {}, subTitle, extra),
     Alert: ({ content }: { content?: React.ReactNode }) => createElement('div', {}, content), Card: Container, Descriptions: Container, Space: Container, Tag: Container, Progress: Container, Tabs,
     Form: Object.assign(Container, { Item: Container, useForm: () => [{ resetFields: vi.fn(), setFieldsValue: vi.fn(), validate: vi.fn() }] }),
     Input: Object.assign(Container, { TextArea: Container }), Select: Object.assign(Container, { Option: Container }), DatePicker: Container, Divider: Container, InputNumber: Container, Pagination: Container, Modal: () => null, Upload: Container,
@@ -56,7 +57,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('FileDist detail request lifetime', () => {
   it('does not restart polling while a sibling GET remains unsettled after early failure', async () => {
     const slow = deferred<{ items: [] }>();
-    api.getTaskDetail.mockRejectedValueOnce(new Error('offline'));
+    api.getTaskEvents.mockRejectedValueOnce(new Error('offline'));
     api.getTaskTargets.mockReturnValueOnce(slow.promise);
     const view = renderHook(() => useTaskDetail(1));
     await advance(); await advance(10000);
@@ -64,6 +65,19 @@ describe('FileDist detail request lifetime', () => {
     await act(async () => { slow.resolve({ items: [] }); await slow.promise; });
     expect(view.result.current.error).toBeTruthy();
     await advance(5000);
+    expect(api.getTaskDetail).toHaveBeenCalledTimes(2);
+  });
+  it('clears the previous task and stops polling when its scoped identity disappears', async () => {
+    const missing = Object.assign(new Error('missing'), { kind: 'not-found', status: 404 });
+    api.getTaskDetail.mockResolvedValueOnce(task()).mockRejectedValueOnce(missing);
+    const view = renderHook(() => useTaskDetail(1));
+    await advance();
+    await advance(5000);
+    expect(view.result.current.task).toBeNull();
+    expect(view.result.current.error).toBe(missing);
+    expect(api.getTaskTargets).toHaveBeenCalledTimes(1);
+    expect(api.getTaskEvents).toHaveBeenCalledTimes(1);
+    await advance(10000);
     expect(api.getTaskDetail).toHaveBeenCalledTimes(2);
   });
   it('drops old task content immediately and ignores an aborted late response', async () => {
@@ -124,13 +138,17 @@ describe('FileDist detail request lifetime', () => {
 describe('FileDist detail action mutual exclusion', () => {
   it.each([
     { kind: 'not-found', status: 404, key: 'business.filedist.taskMissing' },
-    { kind: 'forbidden', status: 403, key: 'business.filedist.createForbidden' },
+    { kind: 'forbidden', status: 403, key: 'common.forbidden' },
     { kind: 'server', status: 503, key: 'common.loadFailedDesc' },
   ])('classifies $status without mixing forbidden, missing and generic errors', async ({ kind, status, key }) => {
     api.getTaskDetail.mockRejectedValueOnce(Object.assign(new Error('failure'), { kind, status }));
     render(createElement(FiledistDetail)); await advance();
     expect(screen.getByText(key)).toBeTruthy();
-    for (const other of ['business.filedist.taskMissing', 'business.filedist.createForbidden', 'common.loadFailedDesc']) {
+    expect(screen.getByText('business.filedist.backToTasks')).toBeTruthy();
+    expect(Boolean(screen.queryByText('common.retry'))).toBe(status === 503);
+    expect(api.getTaskTargets).not.toHaveBeenCalled();
+    expect(api.getTaskEvents).not.toHaveBeenCalled();
+    for (const other of ['business.filedist.taskMissing', 'common.forbidden', 'common.loadFailedDesc']) {
       if (other !== key) expect(screen.queryByText(other)).toBeNull();
     }
   });

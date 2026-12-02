@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-k8s",
+  "title": "UX-00-AUDIT-K8S Kubernetes 资源排查、发布、备份恢复与 GitOps 审查",
+  "goal": "验证集群上下文可辨、对象状态和诊断入口可追，常见操作能展示前置条件、结果及异常。",
+  "primaryLayer": "business/*",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-k8s/2026-12-02-ops-ux-audit-k8s.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-audit-baseline"
+  ],
+  "baseline": {
+    "mainCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "frontend/src/modules/business/k8s/index.ts",
+    "frontend/src/modules/business/k8s/cluster/ClusterDetail.tsx",
+    "frontend/src/modules/business/k8s/workload/WorkloadList.tsx",
+    "frontend/src/modules/business/k8s/workload/PodLogViewer.tsx",
+    "frontend/src/modules/business/k8s/release/ReleaseList.tsx",
+    "frontend/src/modules/business/cicd/index.ts",
+    "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts",
+    "frontend/tests/smoke/business/k8s/backup-workbench.spec.ts"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "核对集群、节点、Namespace、工作负载、Pod、Service、Ingress、Storage 和相关深链。审查集群总览、健康、跨集群切换、事件/日志、操作权限和失败反馈。",
+      "覆盖发布预览与 rollout、Velero 备份/恢复和 Argo CD Application 操作。核对只读、异常、冲突和可执行状态，并注明已实现的数据源。"
+    ],
+    "out": [
+      "产品实现和生产操作。已发现的产品缺口进入问题台账。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-02-ops-ux-audit-k8s/coverage.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-k8s/journeys.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-k8s/findings.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-k8s/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-k8s/summary.md"
+    ],
+    "modify": [
+      "任务状态与证据索引按实际进展更新。"
+    ],
+    "doNotTouch": [
+      "业务/共享产品源码、已发布迁移、历史证据原件和现有环境授权。"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "逐路由与资源子视图有归账，能在重点旅程观察集群→Namespace→工作负载/Pod→事件/日志的上下文及相关权限。桌面与窄屏能定位主操作或形成可复测问题。",
+    "对每个发布/恢复/GitOps 操作记录前置检查、确认、执行反馈和因权限、数据或 provider 无法验证的阶段。复用既有真实证据时核对候选；Argo CD provider 搁置期间保留原验收包的归属。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "复跑适用的 K8s 与 backup-workbench smoke；以已完成的 UX-08/09/10 为基线复查当前候选的页面和旅程。真实 provider 按现有任务和环境条件记录。"
+    ],
+    "runtimeEvidence": [
+      "对适用页保留 1440×900、390×844、实际中间断点、支持主题与关键状态证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。"
+  ],
+  "humanGates": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-k8s/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-k8s/2026-12-02-ops-ux-audit-k8s.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

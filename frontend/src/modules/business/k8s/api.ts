@@ -79,10 +79,12 @@ export function getK8sClusterList(params?: K8sClusterListQuery) {
   });
 }
 
-export function getK8sClusterDetail(id: number) {
+export function getK8sClusterDetail(id: number, signal?: AbortSignal) {
   return apiRequest<K8sClusterRow>({
     url: `/business/k8s/clusters/${id}`,
     method: 'get',
+    signal,
+    skipErrorMessage: true,
   });
 }
 
@@ -120,6 +122,7 @@ export function getK8sClusterNodes(id: number) {
   return apiRequest<K8sNodeListResp>({
     url: `/business/k8s/clusters/${id}/nodes`,
     method: 'get',
+    skipErrorMessage: true,
   });
 }
 
@@ -137,10 +140,11 @@ export interface K8sNamespaceListResp {
   total: number;
 }
 
-export function getK8sNamespaces(clusterId: number) {
+export function getK8sNamespaces(clusterId: number, skipErrorMessage = false) {
   return apiRequest<K8sNamespaceListResp>({
     url: `/business/k8s/clusters/${clusterId}/namespaces`,
     method: 'get',
+    skipErrorMessage,
   });
 }
 
@@ -390,6 +394,7 @@ export function getK8sConfigMaps(clusterId: number, namespace?: string, limit?: 
     url: `/business/k8s/clusters/${clusterId}/configmaps`,
     method: 'get',
     params: { namespace, limit, continue: continueToken },
+    skipErrorMessage: true,
   });
 }
 
@@ -430,6 +435,7 @@ export function getK8sSecrets(clusterId: number, namespace?: string, limit?: num
     url: `/business/k8s/clusters/${clusterId}/secrets`,
     method: 'get',
     params: { namespace, limit, continue: continueToken },
+    skipErrorMessage: true,
   });
 }
 

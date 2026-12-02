@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-stale-detail",
+  "title": "业务详情失效深链与返回路径",
+  "goal": "过期或不可见的对象链接在一次主对象读取后给出明确状态和模块内返回入口。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-02-ops-ux-stale-detail/2026-12-02-ops-ux-stale-detail.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-design-and-scope"
+  ],
+  "baseline": {
+    "mainCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "frontend/src/modules/business/filedist/useTaskDetail.ts",
+    "frontend/src/modules/business/k8s/cluster/ClusterDetail.tsx",
+    "frontend/src/modules/business/bizscope/BizScopeDetail.tsx"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "out": [
+      "Base 共享组件、鉴权合同、菜单、Provider 和执行语义。"
+    ],
+    "in": [
+      "文件分发任务、K8s 集群和业务域详情的失效深链、局部错误与模块列表返回。"
+    ]
+  },
+  "expectedFiles": {
+    "modify": [
+      "frontend/src/modules/business/filedist/useTaskDetail.ts",
+      "frontend/src/modules/business/k8s/cluster/ClusterDetail.tsx",
+      "frontend/src/modules/business/bizscope/BizScopeDetail.tsx"
+    ],
+    "create": [
+      ".harness/evidence/2026-12-02-ops-ux-stale-detail/summary.md",
+      ".harness/evidence/2026-12-02-ops-ux-stale-detail/review.md"
+    ],
+    "doNotTouch": [
+      "共享 Base 源码、迁移、真实 provider 数据"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "失效和无权限详情不发起子对象读取，展示本地化状态及键盘可达的列表入口。",
+    "临时错误可重试。存在的详情继续加载子视图，路由切换时不会展示旧对象。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "Run targeted Vitest, Playwright, frontend quality checks and full CGO race."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-stale-detail/",
+    "runtimeEvidence": [
+      "Before and after screenshots at desktop, intermediate and narrow widths, with light and dark themes."
+    ],
+    "reviewPath": ".harness/evidence/2026-12-02-ops-ux-stale-detail/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。",
+    "附独立审查及 findings 处置记录。"
+  ],
+  "humanGates": [
+    "维护者对同一运行候选进行最终视觉和操作验收，并记录结论。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-stale-detail/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-stale-detail/2026-12-02-ops-ux-stale-detail.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-stale-detail/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-stale-detail/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-stale-detail/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-02-ops-ux-stale-detail/review.md"
+}

@@ -1,0 +1,22 @@
+# 失效详情深链改造
+
+## Candidate
+
+Base 锁定 v0.19.1 / 7f5cc804b86394724d42a60dbbb559b610fa2279，起点 cad21479。运行栈、视口、角色和进程验证见[浏览器证据](../../../docs/audits/OPS-UX-EVIDENCE/README.md)。
+
+## Verification
+
+本地生效的业务详情恢复修复，签入后可复验。详情许可与列表许可分别判断，仅有详情权限时可进入个人中心。文件分发保留作用域过滤。 [审查产物](../../../docs/audits/OPS-UX-EVIDENCE/README.md)
+
+## Open acceptance
+
+维护者验收留在最终验收包。 [任务包](../../tasks/2026-12-02-ops-ux-stale-detail/manifest.json)
+
+## 本地候选结果
+
+- 五种组合各三条失效深链，共 15 个样本。桌面 1440×900、中间 768×1024、手机 390×844，覆盖浅色和暗色。只发主对象请求、无重复 toast、键盘可返回。 [截图与回执](../../../docs/audits/OPS-UX-EVIDENCE/README.md)
+- 仅详情许可的两条 403 分支均用 Playwright 断言个人中心出口。文件分发上传、存在的任务详情和删除清理的定向重跑均通过。实际文件分发数据范围由 MySQL handler 测试验证。
+- 前端 453 个单测、lint、类型检查和构建，业务 overlay 合同与锁定 Base 重建通过。
+- 初轮扩展 smoke 62 通过、3 失败。文件删除断言因提前 reload 取消本地请求，补了等待并复测。另两个场景依赖隔离环境未注册的 Velero 集群及既有实验主机，保持原验收归属。
+- Windows MinGW CGO 全量 race 已跑完，文件分发和 Kubernetes 集群测试通过。部署包的 `TestOwnershipBlockedMySQLLockCancelsBeforeRunnerReturns` 在初次获取锁时超时，全量测试退出码为 1。部署模块、测试及 Go 依赖无本轮差异，该用例定向 race 重跑 5 次均通过。
+- [独立复核](review.md) · [命令回执](commands.json)

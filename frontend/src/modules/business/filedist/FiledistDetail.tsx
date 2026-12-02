@@ -14,7 +14,7 @@ import {
   Tabs,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { AppTable, PageContainer, PageEmpty, PageError, PageLoading } from '../../../components';
+import { AppTable, PageContainer, PageEmpty, PageLoading } from '../../../components';
 import { usePermission } from '../../../hooks/usePermission';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
 import {
@@ -27,6 +27,8 @@ import {
 import { canRetryTask, canStartTask, isTaskActive } from './taskState';
 import { hasRemoteUnknown, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusLabelKey, taskStatusTone } from '../shared/taskStatus';
 import { useTaskDetail } from './useTaskDetail';
+import BusinessDetailError from '../shared/BusinessDetailError';
+import { isMissingDetail } from '../shared/detailRequestError';
 import './filedist.css';
 import '../../../assets/list-page.css';
 
@@ -147,18 +149,12 @@ export default function FiledistDetail() {
   if (error || !task)
     return (
       <PageContainer>
-        <PageError
-          description={
-            isForbiddenRequestError(error)
-              ? t('business.filedist.createForbidden')
-              : t(
-                  !Number.isSafeInteger(taskId) ||
-                    taskId <= 0 ||
-                    (isRequestError(error) && error.status === 404)
-                    ? 'business.filedist.taskMissing'
-                    : 'common.loadFailedDesc',
-                )
-          }
+        <BusinessDetailError
+          error={error}
+          missing={!Number.isSafeInteger(taskId) || taskId <= 0 || isMissingDetail(error)}
+          missingText={t('business.filedist.taskMissing')}
+          listPath="/business/filedist/tasks"
+          listLabel={t('business.filedist.backToTasks')}
           onRetry={refresh}
         />
       </PageContainer>

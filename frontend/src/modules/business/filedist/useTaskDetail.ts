@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isForbiddenRequestError } from '../../../api/request';
+import { isMissingDetail } from '../shared/detailRequestError';
 import { getTaskDetail, getTaskEvents, getTaskTargets } from './api';
 import type { DistributionEventRow, DistributionTargetRow, TaskDetailResponse } from './api';
 import { isTaskActive } from './taskState';
@@ -47,47 +49,34 @@ export function useTaskDetail(taskId: number) {
             : initialState(taskId),
         );
       let active = true;
+      let loadedTask = false;
       try {
-        let failed = false;
-        let firstError: unknown;
-        const observe = <T>(request: Promise<T>) =>
-          request.catch((error: unknown) => {
-            if (!failed) {
-              failed = true;
-              firstError = error;
-            }
-            throw error;
-          });
-        const [taskResult, targetResult, eventResult] = await Promise.allSettled([
-          observe(getTaskDetail(taskId, controller.signal)),
-          observe(getTaskTargets(taskId, controller.signal)),
-          observe(getTaskEvents(taskId, controller.signal)),
+        const task = await getTaskDetail(taskId, controller.signal);
+        if (controller.signal.aborted) return;
+        loadedTask = true;
+        const [targets, events] = await Promise.allSettled([
+          getTaskTargets(taskId, controller.signal),
+          getTaskEvents(taskId, controller.signal),
         ]);
         if (controller.signal.aborted) return;
-        if (failed) throw firstError;
-        if (
-          taskResult.status !== 'fulfilled' ||
-          targetResult.status !== 'fulfilled' ||
-          eventResult.status !== 'fulfilled'
-        )
-          return;
-        const task = taskResult.value,
-          targets = targetResult.value,
-          events = eventResult.value;
+        if (targets.status === 'rejected') throw targets.reason;
+        if (events.status === 'rejected') throw events.reason;
         active = isTaskActive(task.status);
         setState({
           taskId,
           task,
-          targets: targets.items || [],
-          events: events || [],
+          targets: targets.value.items || [],
+          events: events.value || [],
           loading: false,
           error: null,
           refreshError: null,
         });
       } catch (error) {
         if (controller.signal.aborted) return;
+        const terminal = !loadedTask && (isMissingDetail(error) || isForbiddenRequestError(error));
+        if (terminal) active = false;
         setState((previous) =>
-          Object.is(previous.taskId, taskId) && previous.task
+          !terminal && Object.is(previous.taskId, taskId) && previous.task
             ? { ...previous, loading: false, refreshError: error }
             : { ...initialState(taskId), loading: false, error },
         );

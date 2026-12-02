@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "worktree": "local product and test diff",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "npm run lint && npm run type-check && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Vite emits the inherited login dynamic-import warning."
+    },
+    {
+      "command": "npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "59 files, 453 tests."
+    },
+    {
+      "command": "npm run check:business-overlay && npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Locked business/source governance."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/verify-ux-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Clean Base snapshot rebuilt at pinned 7f5cc804."
+    },
+    {
+      "command": "go test -race ./modules/business/filedist -run TestFileDistScopedHandlerPersistence -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Windows MinGW CGO and real isolated MySQL. Successful owner reads and 404 for other owners or missing ids, including targets/hosts/events."
+    },
+    {
+      "command": "go test -race -p 4 -timeout 40m ./...",
+      "cwd": "backend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Completed with Windows MinGW CGO_ENABLED=1. The only failing package was business/deploy. TestOwnershipBlockedMySQLLockCancelsBeforeRunnerReturns timed out during its initial claim. FileDist and Kubernetes cluster packages passed. The Deploy code, tests and Go dependencies have no changes in this candidate."
+    },
+    {
+      "command": "go test -race ./modules/business/deploy -run \"^TestOwnershipBlockedMySQLLockCancelsBeforeRunnerReturns$\" -count=5",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All five targeted repeats passed under Windows MinGW CGO. The full local race result remains failed."
+    },
+    {
+      "command": "Playwright Chromium local URL sweep, 37 routes in five viewport/theme combinations",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "185 baseline screenshot samples. Initial sweep can include transient loading."
+    },
+    {
+      "command": "Playwright Chromium local stale data probe, 3 real business paths in five viewport/theme combinations",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "15/15 results display 404 and one primary request, no global message, no overflow; keyboard return passed."
+    },
+    {
+      "command": "Playwright business CMDB, Deploy, Service, K8s, Backup, Observability and FileDist regression",
+      "cwd": "frontend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "62 initially passed. Live Velero lacked a registered cluster and experiment host was absent. File delete test issued reload before DELETE settled, cancelling the browser request; fixed and rerun."
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/k8s-pages.spec.ts tests/smoke/business/observability-filedist-pages.spec.ts -g stale-or-upload",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Two targeted tests. View-only permission and 403 stubs over real logged-in shell, keyboard exit to profile; file upload, positive task detail, cleanup all pass."
+    },
+    {
+      "command": "node scripts/harness/check-task-packet.mjs --root . <11 new packets>",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No errors or warnings."
+    }
+  ],
+  "knownGaps": [
+    "Live provider and full role inventory assessments remain in their existing acceptance tasks. Formal maintainer visual acceptance remains pending.",
+    "Full Windows CGO race exited 1 on an unchanged Deploy lock test. The focused 5/5 rerun passed."
+  ],
+  "taskId": "2026-12-02-ops-ux-overhaul",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-overhaul/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-overhaul/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-overhaul/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
+    ]
+  }
+}

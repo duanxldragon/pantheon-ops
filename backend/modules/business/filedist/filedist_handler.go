@@ -13,6 +13,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // FileDistHandler handles file distribution API endpoints.
@@ -340,7 +341,7 @@ func (h *FileDistHandler) GetTask(c *gin.Context) {
 
 	resp, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		failFileDistTaskRead(c, err, "get_task_failed")
 		return
 	}
 
@@ -363,7 +364,7 @@ func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
 
 	targets, err := h.distributionServiceFor(c).GetTaskTargets(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithCode(c, http.StatusInternalServerError, "get_targets_failed")
+		failFileDistTaskRead(c, err, "get_targets_failed")
 		return
 	}
 
@@ -374,10 +375,18 @@ func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
 func (h *FileDistHandler) GetTaskEvents(c *gin.Context) {
 	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
 	if _, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c)); err != nil {
-		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		failFileDistTaskRead(c, err, "get_events_failed")
 		return
 	}
 	common.Success(c, []interface{}{})
+}
+
+func failFileDistTaskRead(c *gin.Context, err error, fallback string) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		return
+	}
+	common.FailWithCode(c, http.StatusInternalServerError, fallback)
 }
 
 // GetTaskProgress streams task progress updates to the caller.

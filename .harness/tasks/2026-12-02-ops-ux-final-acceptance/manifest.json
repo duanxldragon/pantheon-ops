@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "title": "UX-06-FINAL-ACCEPTANCE 跨模块回归、独立审查与维护者终验",
+  "goal": "用同一真实候选证明跨模块旅程、视觉、功能和业务契约均符合确认的设计与范围。",
+  "primaryLayer": "business/*",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-design-and-scope",
+    "2026-12-02-ops-ux-stale-detail"
+  ],
+  "baseline": {
+    "mainCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "frontend/playwright.config.ts",
+    ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md",
+    ".harness/tasks/2026-12-02-ops-ux-overhaul/IMPLEMENTATION_TASK_TEMPLATE.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "D0 把确认的全部实现包加入本包依赖。按同一候选复验全局一致性、桌面与窄屏、实际中间断点、支持主题、键盘与核心用户旅程。",
+      "比对前后截图、Playwright trace、权限/租户/审计和执行语义，由独立审查人复核各设计合同。维护者在真实候选上完成视觉和操作验收。"
+    ],
+    "out": [
+      "产品实现和生产操作。已发现的产品缺口进入问题台账。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-02-ops-ux-final-acceptance/acceptance-matrix.md",
+      ".harness/evidence/2026-12-02-ops-ux-final-acceptance/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+      ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md"
+    ],
+    "modify": [
+      "docs/audits/OPS-UX-ISSUES.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/manifest.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "业务/共享产品源码、已发布迁移、历史证据原件和现有环境授权。"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "各重点改动有改造前及 1440×900/390×844 改造后截图、适用主题和关键状态。核心 Playwright 旅程通过，证据可追到 SHA、角色、数据与无权限/异常等适用状态。",
+    "所有审查页有处置，P0/P1 修复或维护者书面接受风险，本轮 P2 完成，独立审查无未处理阻断。六维状态和维护者验收记录齐备后关闭 Epic。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "按选定批次跑相关自动化、Playwright、当前候选视口/主题比较，核对本轮变更证据及已完成旅程的回归结果。"
+    ],
+    "runtimeEvidence": [
+      "对适用页保留 1440×900、390×844、实际中间断点、支持主题与关键状态证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。",
+    "附独立审查及 findings 处置记录。"
+  ],
+  "humanGates": [
+    "维护者对同一运行候选进行最终视觉和操作验收，并记录结论。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md"
+}
