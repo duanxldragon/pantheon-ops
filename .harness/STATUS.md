@@ -4,6 +4,8 @@
 
 ## 当前工作
 
+- 12/02 PR #242 已合并为 `033f9d26`。UX-06 同候选复验通过 15 个视觉终态、2 个定向 smoke 与 3 条真实部门角色深链。维护者终验和 provider 旅程继续按验收矩阵跟踪。 [UX-06 验收证据](./evidence/2026-12-02-ops-ux-final-acceptance/summary.md)
+
 - 12/02 登记 [OPS-UX-OVERHAUL 全局视觉与交互改造](./tasks/2026-12-02-ops-ux-overhaul/plan.md)。[执行队列](./tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md) 从同候选基线开始，随后审查五个模块范围并汇总问题台账。上一轮 UX-01 至 UX-16 均已完成，作为本轮回归基线。新实现任务以本轮确认的问题为依据；完成 33 条业务路由及 4 条共享入口的首轮采样。三个失效深链纳入实现与本地回归，真实 provider、全量角色与维护者终验仍有待验收项。 [审查报告](../docs/audits/OPS-UX-GLOBAL-AUDIT.md)
 
 - 12/01 已完成任务视觉/运行态验收切片（本轮回写）：在隔离栈（候选后端 `127.0.0.1:8081` + Vite `127.0.0.1:5173` + 隔离库 `ops_acceptance_formal_20261122_codex`）对 27 条桌面路由、6 条窄屏、6 条暗色加登录共 **40 检查 / 39 截图 / 0 问题**（明细与截图见 [release-candidate evidence](./evidence/2026-11-30-ops-release-candidate-acceptance/)）。首轮抓到并修复 CMDB 主机列表/详情的 6 个原始 i18n key（模块 locale 有翻译但后端 seed 与前端运行时 fallback 均未带），同步补齐后端 `cmdb` i18n seed；同轮修掉 Velero 备份工作台的 `Input.Password` 合同红灯和 `backup-workbench.spec.ts` 的 smoke 覆盖孤岛。候选门禁：`go build ./...`、`go vet ./...`、`tsc -b`、前端单测 59 文件/452 测试、`npm run build`、overlay/boundaries/encoding/ui-quality/method-consumption 均 PASS。**该轮只是视觉/运行态切片**：清洁安装、升级、回滚与完整 CGO `-race` 未重跑；Release 同候选任务转 in-progress，真实 provider 与维护者终验保持开放；仓库既有 `check:harness-evidence`/`check:task-packet` 红未改写历史证据。**ArgoCD provider 验收按维护者 12/01 指示搁置**（当前现场见下条）。

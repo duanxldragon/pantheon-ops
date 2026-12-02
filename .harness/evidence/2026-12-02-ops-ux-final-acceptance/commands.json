@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "033f9d2676fe1d071e79f6528cd703c3daa76a58",
+    "tree": "c174d4c6e8d170efe43c60f6bed80a653d09438a",
+    "testedPrHead": "bfe32d1908b2b0d9090db8eb15c2becdbb44d4cb",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256": "C4319B3B0AE0AFE4E43625F69E6564AB7D07BEF84424718F6306CF151C6F6246",
+    "environment": "Isolated local API 127.0.0.1:18081, Vite 127.0.0.1:15173, isolated MySQL and Redis."
+  },
+  "commands": [
+    {
+      "command": "node .tmp/ops-global-ux/stale-after.mjs .tmp/ops-global-ux/ux06-final-acceptance",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "OPS_UX_ROUTE set to the three business detail patterns. 15/15 terminal screens and keyboard exits. Local probe and originals are in the ignored evidence directory."
+    },
+    {
+      "command": "node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/k8s-pages.spec.ts tests/smoke/business/observability-filedist-pages.spec.ts -g \"authorized exit|upload\" --output ../.tmp/ops-global-ux/ux06-final-smoke",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "CI=true against the local stack. 2/2 tests passed. Two 403 cases use browser response fixtures. File upload, read and removal use the local API."
+    },
+    {
+      "command": "node .tmp/ops-global-ux/ux06-real-role.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "A temporary department-scoped role and user called the real local API. No response interception. Three missing-object results and keyboard exits verified. User and role removed."
+    },
+    {
+      "command": "gh pr checks 242 --required",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "https://github.com/duanxldragon/pantheon-ops/pull/242/checks"
+    },
+    {
+      "command": "gh run view 46823413983 --exit-status",
+      "cwd": ".",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Post-merge Security Gates failed at the frontend npm audit. The dependency report has 13 high-severity package entries propagated from glob and minimatch advisories. Go, root npm audit, OSV and CodeQL passed. The frontend lock blob 0cec3ba39f4fdfedf50bb5bf9d241f2d0122a32a is identical before and after the merge. https://github.com/duanxldragon/pantheon-ops/actions/runs/46823413983/job/143262453082"
+    },
+    {
+      "command": "gh run view 46823413936 --exit-status",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Main Quality Gates succeeded, including backend race and Smoke Sanity. https://github.com/duanxldragon/pantheon-ops/actions/runs/46823413936"
+    }
+  ],
+  "knownGaps": [
+    "Maintainer visual and operational sign-off remains pending.",
+    "One real department-scoped role was exercised. The full role, tenant, provider and subview matrix stays with the corresponding acceptance tasks.",
+    "The prior implementation CODE and ARCH reviews are linked in the summary. No separate independent review of this final acceptance slice.",
+    "The main push dependency vulnerability gate remains failed because of the unchanged frontend dependency tree."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

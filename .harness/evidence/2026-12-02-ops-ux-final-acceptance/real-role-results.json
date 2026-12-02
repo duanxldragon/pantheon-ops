@@ -1,0 +1,64 @@
+{
+  "target": "local isolated Ops",
+  "identity": "temporary department-scoped live role",
+  "checks": [
+    {
+      "path": "/business/k8s/cluster/999999",
+      "httpStatus": 200,
+      "appCode": 500,
+      "reads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "link": "个人中心",
+      "destination": "/system/profile",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "file": "k8s-real-role.png"
+    },
+    {
+      "path": "/business/business-scope/999999",
+      "httpStatus": 200,
+      "appCode": 500,
+      "reads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "link": "个人中心",
+      "destination": "/system/profile",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "file": "bizscope-real-role.png"
+    },
+    {
+      "path": "/business/filedist/tasks/999999",
+      "httpStatus": 404,
+      "appCode": 404,
+      "reads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "link": "返回任务列表",
+      "destination": "/business/filedist/tasks",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "file": "filedist-real-role.png"
+    }
+  ],
+  "cleanup": [
+    {
+      "kind": "user",
+      "removed": true
+    },
+    {
+      "kind": "role",
+      "removed": true
+    }
+  ],
+  "permissions": [
+    "business:k8s:cluster:view",
+    "business:bizscope:view",
+    "business:filedist:list"
+  ],
+  "browser": "158.0.8127.18"
+}
