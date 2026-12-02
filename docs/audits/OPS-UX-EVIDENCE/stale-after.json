@@ -1,0 +1,645 @@
+{
+  "browser": "158.0.8127.18",
+  "results": [
+    {
+      "mode": "desktop",
+      "registeredPath": "/business/business-scope/:id",
+      "route": "/business/business-scope/999999",
+      "name": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 15,
+      "type": "light",
+      "main": [
+        248,
+        1440,
+        109,
+        839
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/business-scope/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "desktop_business-business-scope-999999.png",
+      "detailReads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/bizscope/999999",
+          "status": 200,
+          "code": 500,
+          "key": "business.bizscope.notFound"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n业务域不存在\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "desktop",
+      "registeredPath": "/business/k8s/cluster/:id",
+      "route": "/business/k8s/cluster/999999",
+      "name": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 12,
+      "type": "light",
+      "main": [
+        248,
+        1440,
+        109,
+        1107
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/k8s/cluster/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "desktop_business-k8s-cluster-999999.png",
+      "detailReads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/k8s/clusters/999999",
+          "status": 200,
+          "code": 500,
+          "key": "k8s.cluster.not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404 未找到\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "desktop",
+      "registeredPath": "/business/filedist/tasks/:id",
+      "route": "/business/filedist/tasks/999999",
+      "name": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 18,
+      "type": "light",
+      "main": [
+        248,
+        1440,
+        109,
+        839
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/filedist/tasks/999999",
+      "consoleErrors": [],
+      "failures": [
+        "404 /api/v1/business/filedist/tasks/999999"
+      ],
+      "file": "desktop_business-filedist-tasks-999999.png",
+      "detailReads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/filedist/tasks/999999",
+          "status": 404,
+          "code": 404,
+          "key": "not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n任务不存在\n返回任务列表",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow",
+      "registeredPath": "/business/business-scope/:id",
+      "route": "/business/business-scope/999999",
+      "name": "narrow",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 15,
+      "type": "light",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/business-scope/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "narrow_business-business-scope-999999.png",
+      "detailReads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/bizscope/999999",
+          "status": 200,
+          "code": 500,
+          "key": "business.bizscope.notFound"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n业务域不存在\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow",
+      "registeredPath": "/business/k8s/cluster/:id",
+      "route": "/business/k8s/cluster/999999",
+      "name": "narrow",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 12,
+      "type": "light",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/k8s/cluster/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "narrow_business-k8s-cluster-999999.png",
+      "detailReads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/k8s/clusters/999999",
+          "status": 200,
+          "code": 500,
+          "key": "k8s.cluster.not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404 未找到\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow",
+      "registeredPath": "/business/filedist/tasks/:id",
+      "route": "/business/filedist/tasks/999999",
+      "name": "narrow",
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 18,
+      "type": "light",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/filedist/tasks/999999",
+      "consoleErrors": [],
+      "failures": [
+        "404 /api/v1/business/filedist/tasks/999999"
+      ],
+      "file": "narrow_business-filedist-tasks-999999.png",
+      "detailReads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/filedist/tasks/999999",
+          "status": 404,
+          "code": 404,
+          "key": "not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n任务不存在\n返回任务列表",
+      "keyboardBack": true
+    },
+    {
+      "mode": "desktop-dark",
+      "registeredPath": "/business/business-scope/:id",
+      "route": "/business/business-scope/999999",
+      "name": "desktop-dark",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 15,
+      "type": "dark",
+      "main": [
+        248,
+        1440,
+        109,
+        839
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/business-scope/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "desktop-dark_business-business-scope-999999.png",
+      "detailReads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/bizscope/999999",
+          "status": 200,
+          "code": 500,
+          "key": "business.bizscope.notFound"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n业务域不存在\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "desktop-dark",
+      "registeredPath": "/business/k8s/cluster/:id",
+      "route": "/business/k8s/cluster/999999",
+      "name": "desktop-dark",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 12,
+      "type": "dark",
+      "main": [
+        248,
+        1440,
+        109,
+        1107
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/k8s/cluster/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "desktop-dark_business-k8s-cluster-999999.png",
+      "detailReads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/k8s/clusters/999999",
+          "status": 200,
+          "code": 500,
+          "key": "k8s.cluster.not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404 未找到\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "desktop-dark",
+      "registeredPath": "/business/filedist/tasks/:id",
+      "route": "/business/filedist/tasks/999999",
+      "name": "desktop-dark",
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 18,
+      "type": "dark",
+      "main": [
+        248,
+        1440,
+        109,
+        839
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/filedist/tasks/999999",
+      "consoleErrors": [],
+      "failures": [
+        "404 /api/v1/business/filedist/tasks/999999"
+      ],
+      "file": "desktop-dark_business-filedist-tasks-999999.png",
+      "detailReads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/filedist/tasks/999999",
+          "status": 404,
+          "code": 404,
+          "key": "not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n任务不存在\n返回任务列表",
+      "keyboardBack": true
+    },
+    {
+      "mode": "intermediate",
+      "registeredPath": "/business/business-scope/:id",
+      "route": "/business/business-scope/999999",
+      "name": "intermediate",
+      "theme": "light",
+      "width": 768,
+      "height": 1024,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 15,
+      "type": "light",
+      "main": [
+        0,
+        768,
+        152,
+        963
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/business-scope/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "intermediate_business-business-scope-999999.png",
+      "detailReads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/bizscope/999999",
+          "status": 200,
+          "code": 500,
+          "key": "business.bizscope.notFound"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n业务域不存在\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "intermediate",
+      "registeredPath": "/business/k8s/cluster/:id",
+      "route": "/business/k8s/cluster/999999",
+      "name": "intermediate",
+      "theme": "light",
+      "width": 768,
+      "height": 1024,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 12,
+      "type": "light",
+      "main": [
+        0,
+        768,
+        152,
+        963
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/k8s/cluster/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "intermediate_business-k8s-cluster-999999.png",
+      "detailReads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/k8s/clusters/999999",
+          "status": 200,
+          "code": 500,
+          "key": "k8s.cluster.not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404 未找到\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "intermediate",
+      "registeredPath": "/business/filedist/tasks/:id",
+      "route": "/business/filedist/tasks/999999",
+      "name": "intermediate",
+      "theme": "light",
+      "width": 768,
+      "height": 1024,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 18,
+      "type": "light",
+      "main": [
+        0,
+        768,
+        152,
+        963
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/filedist/tasks/999999",
+      "consoleErrors": [],
+      "failures": [
+        "404 /api/v1/business/filedist/tasks/999999"
+      ],
+      "file": "intermediate_business-filedist-tasks-999999.png",
+      "detailReads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/filedist/tasks/999999",
+          "status": 404,
+          "code": 404,
+          "key": "not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n任务不存在\n返回任务列表",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow-dark",
+      "registeredPath": "/business/business-scope/:id",
+      "route": "/business/business-scope/999999",
+      "name": "narrow-dark",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 15,
+      "type": "dark",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/business-scope/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "narrow-dark_business-business-scope-999999.png",
+      "detailReads": [
+        "/api/v1/business/bizscope/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/bizscope/999999",
+          "status": 200,
+          "code": 500,
+          "key": "business.bizscope.notFound"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n业务域不存在\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow-dark",
+      "registeredPath": "/business/k8s/cluster/:id",
+      "route": "/business/k8s/cluster/999999",
+      "name": "narrow-dark",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 12,
+      "type": "dark",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/k8s/cluster/999999",
+      "consoleErrors": [],
+      "failures": [],
+      "file": "narrow-dark_business-k8s-cluster-999999.png",
+      "detailReads": [
+        "/api/v1/business/k8s/clusters/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/k8s/clusters/999999",
+          "status": 200,
+          "code": 500,
+          "key": "k8s.cluster.not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404 未找到\n返回",
+      "keyboardBack": true
+    },
+    {
+      "mode": "narrow-dark",
+      "registeredPath": "/business/filedist/tasks/:id",
+      "route": "/business/filedist/tasks/999999",
+      "name": "narrow-dark",
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "title": "Pantheon Base",
+      "headings": [],
+      "textLength": 18,
+      "type": "dark",
+      "main": [
+        0,
+        390,
+        152,
+        783
+      ],
+      "mainOverflow": 0,
+      "rootOverflow": 0,
+      "rawKeys": [],
+      "overflowActions": [],
+      "denied": false,
+      "actualPath": "/business/filedist/tasks/999999",
+      "consoleErrors": [],
+      "failures": [
+        "404 /api/v1/business/filedist/tasks/999999"
+      ],
+      "file": "narrow-dark_business-filedist-tasks-999999.png",
+      "detailReads": [
+        "/api/v1/business/filedist/tasks/999999"
+      ],
+      "appCodes": [
+        {
+          "pathname": "/api/v1/business/filedist/tasks/999999",
+          "status": 404,
+          "code": 404,
+          "key": "not_found"
+        }
+      ],
+      "toasts": 0,
+      "result": "?\n404\n任务不存在\n返回任务列表",
+      "keyboardBack": true
+    }
+  ]
+}

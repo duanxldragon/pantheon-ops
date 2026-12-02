@@ -220,7 +220,12 @@ test.describe('Observability and file distribution Web smoke', () => {
     await page.screenshot({ path: testInfo.outputPath('filedist-files-mobile.png') });
     await page.setViewportSize({ width: 1440, height: 900 });
     await row.getByRole('button', { name: '删除' }).click();
+    const deletion = page.waitForResponse((response) =>
+      response.request().method() === 'DELETE' &&
+      new URL(response.url()).pathname === `/api/v1/business/filedist/files/${uploaded!.id}`
+    );
     await page.getByRole('button', { name: '确定' }).last().click();
+    expect((await deletion).ok()).toBe(true);
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.locator('.system-list__table-card')).not.toContainText(filename);
   });

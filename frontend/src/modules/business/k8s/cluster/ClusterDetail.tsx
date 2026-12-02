@@ -28,6 +28,8 @@ import {
   PageLoading,
 } from '../../../../components';
 import BusinessPageHeader from '../../shared/BusinessPageHeader';
+import BusinessDetailError from '../../shared/BusinessDetailError';
+import { isMissingDetail } from '../../shared/detailRequestError';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -87,20 +89,26 @@ async function fetchClusterDetail(
   setDetail: (value: K8sClusterRow | null) => void,
   setLoading: (value: boolean) => void,
   setError: (value: unknown) => void,
-): Promise<void> {
-  if (!clusterId) {
-    return;
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (!Number.isSafeInteger(clusterId) || clusterId <= 0 || signal?.aborted) {
+    return false;
   }
   setLoading(true);
   setError(null);
   try {
-    const result = await getK8sClusterDetail(clusterId);
+    const result = await getK8sClusterDetail(clusterId, signal);
+    if (signal?.aborted) return false;
     setDetail(result);
+    return true;
   } catch (requestError) {
-    setError(requestError);
-    setDetail(null);
+    if (!signal?.aborted) {
+      setError(requestError);
+      setDetail(null);
+    }
+    return false;
   } finally {
-    setLoading(false);
+    if (!signal?.aborted) setLoading(false);
   }
 }
 
@@ -423,11 +431,16 @@ function ClusterSummaryCard({ detail }: Readonly<{ detail: K8sClusterRow }>) {
 
 export default function ClusterDetail() {
   const { id } = useParams<{ id: string }>();
+  return <ClusterDetailView key={id} clusterId={Number(id)} />;
+}
+
+function ClusterDetailView({ clusterId }: { clusterId: number }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const [detail, setDetail] = useState<K8sClusterRow | null>(null);
-  const [loading, setLoading] = useState(true);
+  const validId = Number.isSafeInteger(clusterId) && clusterId > 0;
+  const [loading, setLoading] = useState(validId);
   const [error, setError] = useState<unknown>(null);
   const [nodes, setNodes] = useState<K8sNodeRow[]>([]);
   const [nodesLoading, setNodesLoading] = useState(true);
@@ -436,12 +449,12 @@ export default function ClusterDetail() {
   const [namespacesLoading, setNamespacesLoading] = useState(true);
   const [namespacesError, setNamespacesError] = useState<unknown>(null);
   const [configMaps, setConfigMaps] = useState<K8sConfigMapRow[]>([]);
-  const [configMapsLoading, setConfigMapsLoading] = useState(false);
+  const [configMapsLoading, setConfigMapsLoading] = useState(true);
   const [configMapsError, setConfigMapsError] = useState<unknown>(null);
   const [configMapsToken, setConfigMapsToken] = useState('');
   const [configMapsLoadingMore, setConfigMapsLoadingMore] = useState(false);
   const [secrets, setSecrets] = useState<K8sSecretRow[]>([]);
-  const [secretsLoading, setSecretsLoading] = useState(false);
+  const [secretsLoading, setSecretsLoading] = useState(true);
   const [secretsError, setSecretsError] = useState<unknown>(null);
   const [secretsToken, setSecretsToken] = useState('');
   const [secretsLoadingMore, setSecretsLoadingMore] = useState(false);
@@ -455,11 +468,11 @@ export default function ClusterDetail() {
   const [configMapForm] = Form.useForm();
   const [secretForm] = Form.useForm();
 
-  const clusterId = id ? Number(id) : 0;
   const canManage = hasPerm('business:k8s:cluster:update');
+  const canViewList = hasPerm('business:k8s:cluster:list');
 
   const loadDetail = useCallback(
-    () => fetchClusterDetail(clusterId, setDetail, setLoading, setError),
+    (signal?: AbortSignal) => fetchClusterDetail(clusterId, setDetail, setLoading, setError, signal),
     [clusterId],
   );
 
@@ -469,7 +482,7 @@ export default function ClusterDetail() {
   );
 
   const loadNamespaces = useCallback(
-    () => fetchClusterCollection(clusterId, () => getK8sNamespaces(clusterId), setNamespaces, setNamespacesLoading, setNamespacesError),
+    () => fetchClusterCollection(clusterId, () => getK8sNamespaces(clusterId, true), setNamespaces, setNamespacesLoading, setNamespacesError),
     [clusterId],
   );
 
@@ -513,15 +526,20 @@ export default function ClusterDetail() {
     }
   }, [clusterId, secrets, secretsLoadingMore, secretsToken, t]);
 
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadDetail();
+  const loadPage = useCallback(async (signal?: AbortSignal) => {
+    if (await loadDetail(signal) && !signal?.aborted) {
       void loadNodes();
       void loadNamespaces();
       void loadConfigMaps();
       void loadSecrets();
-    });
+    }
   }, [loadConfigMaps, loadDetail, loadNamespaces, loadNodes, loadSecrets]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    queueMicrotask(() => void loadPage(controller.signal));
+    return () => controller.abort();
+  }, [loadPage]);
 
   const handleSync = useCallback(async () => {
     if (!clusterId) return;
@@ -634,7 +652,13 @@ export default function ClusterDetail() {
   if (error || !detail) {
     return (
       <PageContainer>
-        <PageError description={t('common.loadFailedDesc')} onRetry={loadDetail} />
+        <BusinessDetailError
+          error={error}
+          missing={!validId || isMissingDetail(error, 'k8s.cluster.not_found')}
+          listPath={canViewList ? '/business/k8s/cluster' : '/system/profile'}
+          listLabel={t(canViewList ? 'common.back' : 'system.profile.title')}
+          onRetry={() => void loadPage()}
+        />
       </PageContainer>
     );
   }

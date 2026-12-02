@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-resources",
+  "title": "UX-00-AUDIT-RESOURCES CMDB、业务域、服务目录与资源关系审查",
+  "goal": "验证操作者能沿业务归属定位实例、真实资源和关联变更，区分空关系、未知和受限状态。",
+  "primaryLayer": "business/*",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-resources/2026-12-02-ops-ux-audit-resources.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-audit-baseline"
+  ],
+  "baseline": {
+    "mainCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "frontend/src/modules/business/cmdb/index.ts",
+    "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+    "frontend/src/modules/business/bizscope/index.ts",
+    "frontend/src/modules/business/bizscope/BizScopeDetail.tsx",
+    "frontend/src/modules/business/service/index.ts",
+    "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+    "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+    "frontend/tests/smoke/business/service/service-pages.spec.ts"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "覆盖主机目录与详情、动态分组、标签和真实可见的其他资源类型，核对检索、筛选、自定义属性、健康与生命周期、变更、关系和操作。集群、中间件、数据库等范围项标注其真实落点或缺失证据。",
+      "从业务域和应用/服务追到实例、环境、主机或集群与部署任务，再核对正反向入口。Pod→Node→VM 等关系仅核对当前数据能证明的链路。"
+    ],
+    "out": [
+      "产品实现和生产操作。已发现的产品缺口进入问题台账。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/coverage.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/journeys.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/findings.md",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md"
+    ],
+    "modify": [
+      "任务状态与证据索引按实际进展更新。"
+    ],
+    "doNotTouch": [
+      "业务/共享产品源码、已发布迁移、历史证据原件和现有环境授权。"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "每条资源/归属路由及关键子视图记录来源、页面模式、已建模关系和正反向入口。受限角色的链接和数据范围有实际证据或复验条件。",
+    "真实桌面与窄屏覆盖筛选→详情→关联入口→返回，以及无关系、不可访问和错误状态。区分 API 有数据但 UI 未展示与数据源缺失。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "从现有 CMDB 和服务 smoke 扩展审查记录，核对已登记 CMDB 生命周期、UX-13/14 的候选证据。"
+    ],
+    "runtimeEvidence": [
+      "对适用页保留 1440×900、390×844、实际中间断点、支持主题与关键状态证据。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-resources/"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。"
+  ],
+  "humanGates": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-resources/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-resources/2026-12-02-ops-ux-audit-resources.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-resources/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

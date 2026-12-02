@@ -24,6 +24,8 @@ import {
   buildStandardPagination,
 } from '../../../components';
 import BusinessPageHeader from '../shared/BusinessPageHeader';
+import BusinessDetailError from '../shared/BusinessDetailError';
+import { isMissingDetail } from '../shared/detailRequestError';
 import { FormSection, usePermission } from '@duanxldragon/pantheon-base-ui';
 import { formatDateTime } from '../../../core/format/dateTime';
 import {
@@ -102,11 +104,16 @@ function HostTableSection({
 
 export default function BizScopeDetail() {
   const { id } = useParams<{ id: string }>();
+  return <BizScopeDetailView key={id} scopeId={Number(id)} />;
+}
+
+function BizScopeDetailView({ scopeId }: { scopeId: number }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const [detail, setDetail] = useState<BizScopeDetailType | null>(null);
-  const [loading, setLoading] = useState(true);
+  const validId = Number.isSafeInteger(scopeId) && scopeId > 0;
+  const [loading, setLoading] = useState(validId);
   const [error, setError] = useState<unknown>(null);
   const [hosts, setHosts] = useState<BizScopeHostRow[]>([]);
   const [hostsLoading, setHostsLoading] = useState(true);
@@ -130,8 +137,8 @@ export default function BizScopeDetail() {
   const [environmentsLoading, setEnvironmentsLoading] = useState(false);
   const [environmentsError, setEnvironmentsError] = useState<unknown>(null);
 
-  const scopeId = id ? Number(id) : 0;
   const canUpdate = hasPerm('business:bizscope:update');
+  const canViewList = hasPerm('business:bizscope:list');
   const canViewCatalog = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewEnvironments = hasPerm('business:bizscope:environment') || hasPerm('business:bizscope:environment:view');
   const canViewAssets = hasPerm('business:cmdb:host:view');
@@ -144,7 +151,7 @@ export default function BizScopeDetail() {
     setHostsLoading(true);
     setHostsError(null);
     try {
-      const result = await getBizScopeHosts(scopeId);
+      const result = await getBizScopeHosts(scopeId, true);
       setHosts(result.items);
     } catch (requestError) {
       setHostsError(requestError);
@@ -171,22 +178,27 @@ export default function BizScopeDetail() {
     }
   }, [scopeId]);
 
-  const loadDetail = useCallback(async () => {
-    if (!scopeId) {
-      return;
+  const loadDetail = useCallback(async (signal?: AbortSignal) => {
+    if (!validId || signal?.aborted) {
+      return false;
     }
     setLoading(true);
     setError(null);
     try {
-      const result = await getBizScopeDetail(scopeId);
+      const result = await getBizScopeDetail(scopeId, signal);
+      if (signal?.aborted) return false;
       setDetail(result);
+      return true;
     } catch (requestError) {
-      setError(requestError);
-      setDetail(null);
+      if (!signal?.aborted) {
+        setError(requestError);
+        setDetail(null);
+      }
+      return false;
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [scopeId]);
+  }, [scopeId, validId]);
 
   const loadSummary = useCallback(async () => {
     if (!scopeId || !canViewCatalog) {
@@ -204,14 +216,14 @@ export default function BizScopeDetail() {
     }
   }, [canViewCatalog, scopeId]);
 
-  const loadEnvironments = useCallback(async (page = environmentsPage, pageSize = environmentsPageSize) => {
+  const loadEnvironments = useCallback(async (page: number, pageSize: number) => {
     if (!scopeId || !canViewEnvironments) {
       return;
     }
     setEnvironmentsLoading(true);
     setEnvironmentsError(null);
     try {
-      const result = await getEnvironmentList(scopeId, { page, pageSize });
+      const result = await getEnvironmentList(scopeId, { page, pageSize }, true);
       setEnvironments(result.items);
       setEnvironmentsTotal(result.total);
       setEnvironmentsPage(page);
@@ -223,17 +235,21 @@ export default function BizScopeDetail() {
     } finally {
       setEnvironmentsLoading(false);
     }
-  }, [canViewEnvironments, environmentsPage, environmentsPageSize, scopeId]);
+  }, [canViewEnvironments, scopeId]);
 
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadDetail();
+  const loadPage = useCallback(async (signal?: AbortSignal) => {
+    if (await loadDetail(signal) && !signal?.aborted) {
       void loadHosts();
       void loadSummary();
-      // A scope switch always restarts the environment page from one.
-      void loadEnvironments(1);
-    });
+      void loadEnvironments(1, ENVIRONMENT_PAGE_SIZE);
+    }
   }, [loadDetail, loadHosts, loadSummary, loadEnvironments]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    queueMicrotask(() => void loadPage(controller.signal));
+    return () => controller.abort();
+  }, [loadPage]);
 
   const catalogTiles = useMemo(
     () =>
@@ -477,7 +493,14 @@ export default function BizScopeDetail() {
   if (error || !detail) {
     return (
       <PageContainer>
-        <PageError description={t('common.loadFailedDesc')} onRetry={loadDetail} />
+        <BusinessDetailError
+          error={error}
+          missing={!validId || isMissingDetail(error, 'business.bizscope.notFound')}
+          missingText={t('business.bizscope.notFound')}
+          listPath={canViewList ? '/business/business-scope' : '/system/profile'}
+          listLabel={t(canViewList ? 'common.back' : 'system.profile.title')}
+          onRetry={() => void loadPage()}
+        />
       </PageContainer>
     );
   }
@@ -593,7 +616,7 @@ export default function BizScopeDetail() {
             ) : environmentsError ? (
               <PageError
                 description={t('business.bizscope.environmentsFailed')}
-                onRetry={() => void loadEnvironments()}
+                onRetry={() => void loadEnvironments(environmentsPage, environmentsPageSize)}
               />
             ) : environments.length === 0 ? (
               <PageEmpty description={t('business.bizscope.environmentsEmpty')} />

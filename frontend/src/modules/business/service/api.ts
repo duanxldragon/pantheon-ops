@@ -105,6 +105,7 @@ export function getCatalogScopeSummary(businessScopeId: number, signal?: AbortSi
     method: 'get',
     params: { businessScopeId },
     signal,
+    skipErrorMessage: true,
   });
 }
 

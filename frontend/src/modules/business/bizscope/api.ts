@@ -74,17 +74,20 @@ export function getBizScopeList(params?: BizScopeListQuery) {
   });
 }
 
-export function getBizScopeDetail(id: number) {
+export function getBizScopeDetail(id: number, signal?: AbortSignal) {
   return apiRequest<BizScopeDetail>({
     url: `/business/bizscope/${id}`,
     method: 'get',
+    signal,
+    skipErrorMessage: true,
   });
 }
 
-export function getBizScopeHosts(id: number) {
+export function getBizScopeHosts(id: number, skipErrorMessage = false) {
   return apiRequest<BizScopeHostListResp>({
     url: `/business/bizscope/${id}/hosts`,
     method: 'get',
+    skipErrorMessage,
   });
 }
 
@@ -92,6 +95,7 @@ export function getBizScopeAvailableHosts(id: number) {
   return apiRequest<BizScopeHostListResp>({
     url: `/business/bizscope/${id}/available-hosts`,
     method: 'get',
+    skipErrorMessage: true,
   });
 }
 
@@ -209,11 +213,12 @@ export interface EnvironmentOption {
   name: string;
 }
 
-export function getEnvironmentList(scopeId: number, params?: EnvironmentListQuery) {
+export function getEnvironmentList(scopeId: number, params?: EnvironmentListQuery, skipErrorMessage = false) {
   return apiRequest<EnvironmentListResp>({
     url: `/business/bizscope/${scopeId}/environments`,
     method: 'get',
     params,
+    skipErrorMessage,
   });
 }
 

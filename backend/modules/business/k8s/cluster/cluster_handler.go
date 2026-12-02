@@ -104,7 +104,7 @@ func (h *ClusterHandler) GetByID(c *gin.Context) {
 	}
 	resp, err := h.service(c).GetByID(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.cluster.not_found")
+		common.FailWithError(c, common.CodeError, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
