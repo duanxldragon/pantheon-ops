@@ -53,6 +53,7 @@ import {
   type K8sSecretRow,
 } from '../api';
 import '../../../../assets/list-page.css';
+import '../../cmdb/cmdb.css';
 
 const FormItem = Form.Item;
 
