@@ -37,6 +37,14 @@
 - 产品 `POST /business/k8s/backup/sync?clusterId=1` 返回 `backups:2, schedules:1, restores:1, locations:1`；`backup-workbench.spec.ts` **1/1** 通过。
 - 说明：首次恢复包含 Services 时因 NodePort 30080/30222 已分配出现 2 个错误，属于同集群 NodePort 冲突；排除 Services 后恢复干净完成。
 
+### Kubernetes events 子视图
+
+- 新增只读接口 `GET /business/k8s/clusters/:id/workloads/:namespace/:kind/:name/events`，返回工作负载自身及其 Pod / ReplicaSet 的事件，按最近发生时间倒序，最多 200 条；复用 namespace read + `business:k8s:workload:view` 权限。
+- 工作负载页新增“事件”入口与抽屉，展示类型、原因、对象、消息、次数、最近发生；zh-CN/en-US 键已补。
+- 真实环境验证（115 cluster 1 / `kube-system` / `metrics-server`）：接口返回 9 条真实事件（含 `Pod/metrics-server-...` 的 `Unhealthy` Warning）；页面抽屉渲染 9 条。
+- 一次性最小角色 `events_viewer_role` / 用户 `events_viewer`：workload list 200、events 200（9 条）、scale 403 `permission.denied`；验收后删除，剩余仅 admin。
+- `k8s-pages.spec.ts` 新增事件抽屉用例，套件 **19/19** 通过。
+
 ### Deploy SSH
 
 - 在 115 集群部署 `ssh-target`（OpenSSH 10.3，NodePort 30222，用户 `pantheon`，SFTP 可用）。
@@ -61,8 +69,8 @@
 
 ## 自动化
 
-- `npm run test:smoke:all` **exit 0**：Platform 195/195、System 119/119、Business 82/82，共 **396 passed / 0 failed**。
-- 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。最终代码（含 K8s i18n/CSS 与 CMDB 修复、临时角色已删除）重新执行同一命令仍为 396/396。
+- `npm run test:smoke:all` **exit 0**：Platform 195/195、System 119/119、Business 83/83，共 **397 passed / 0 failed**。
+- 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。最终代码（含 K8s i18n/CSS 与 CMDB 修复、临时角色已删除）重新执行同一命令仍为 397/397。
 - 关键子套件：K8s 18/18、Velero 1/1、Deploy 17/17 + API 5/5、Observability 5/5、Service 21/21、CMDB 10/10、Platform full 77/77。
 - `go test ./modules/business/filedist/...`、`go build ./...`、前端 `tsc -b` 通过（见 commands.json）。
 
@@ -74,16 +82,16 @@
 4. FileDist 手动 start 与 due dispatcher 竞争返回 409；running 状态改为幂等成功。
 5. K8s cluster detail 缺 i18n 键（CPU/内存/API Server/节点表头/状态）与 CMDB hero CSS；补齐 zh-CN/en-US 并复用 `cmdb.css`。
 6. CMDB smoke 的 host detail 用例硬编码 `/host/1`，在验收库与真实 host 冲突；改为缺失 ID `987654321`。
+7. Kubernetes 无 events 产品子视图；新增只读 events 接口、工作负载事件抽屉与最小角色验证。
 
 ## 截图
 
-32 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
+33 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/事件/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
 
 - Argo CD：server 注册/连接 `connected:true`；应用 `accept-live-app` create/refresh/sync/rollback/refresh 均通过，sync history 7/9/10/11 全部 Succeeded，live 与产品本地状态均为 Synced/Healthy，ConfigMap 随 sync/rollback 更新；viewer/operator 最小角色矩阵通过，临时角色已删除。
-- 最终代码复跑 `k8s-pages.spec.ts` 18/18、`cmdb-pages.spec.ts` 10/10。
+- 最终代码复跑 `k8s-pages.spec.ts` 19/19、`cmdb-pages.spec.ts` 10/10。
 
 ## 显式 gap
 
-- Kubernetes events 子视图在产品中不存在（当前只有 workload 状态、Pod 列表与 Pod 日志）；作为产品能力缺口记录，不是测试失败。
 - 维护者最终视觉/功能确认由用户在运行栈上完成；本记录不替代人工签字。
 - 全仓 `check:harness-evidence` / `check:task-packet` 历史红灯未改写。

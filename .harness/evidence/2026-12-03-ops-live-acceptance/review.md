@@ -27,18 +27,18 @@
 
 - Argo CD：connection、app create/refresh/sync/rollback、reconciliation、viewer/operator 最小角色矩阵全部通过；临时角色已删除。产品本地 `Progressing/Unknown` 状态机问题已修复（resolved branch、OutOfSync-after-success、UpdatedAt 守卫、action menu 权限）。
 - Velero：真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0；恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning；计划 `accept-real-schedule` 已产生 Completed 备份；产品同步与工作台 smoke 1/1 通过。
+- Kubernetes events：新增只读接口与工作负载事件抽屉，真实 `metrics-server` 返回 9 条事件；一次性 viewer 角色 events 200 / scale 403，验收后删除；`k8s-pages.spec.ts` 19/19。
 
 ## 未关闭
 
 | ID      | 事项                               | 状态                                                 |
 | ------- | ---------------------------------- | ---------------------------------------------------- |
-| LIVE-R2 | Kubernetes events 子视图           | 产品当前无该功能；记录为能力缺口，不是测试失败。     |
 | LIVE-R4 | 独立人工评审                       | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。 |
 | LIVE-R5 | 全仓历史 evidence/task-packet 红灯 | 未改写历史文件。                                     |
 
 ## 结论
 
-本轮证据支持 12 个 in-progress 任务、OBS provider、Argo CD provider（含 rollback/对账/最小角色）与 Velero 真实 S3 备份/恢复的产品/运行态收口。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果；Kubernetes events 子视图与人工终验仍是显式 gap。
+本轮证据支持 12 个 in-progress 任务、OBS provider、Argo CD provider（含 rollback/对账/最小角色）、Velero 真实 S3 备份/恢复与 Kubernetes events 只读子视图的产品/运行态收口。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果；独立人工终验仍是显式 gap，由用户在运行栈上完成。
 
 ## Machine Readable
 
@@ -94,8 +94,8 @@
     {
       "id": "LIVE-R2",
       "severity": "P2",
-      "status": "open",
-      "summary": "Kubernetes events subview is not implemented."
+      "status": "closed",
+      "summary": "Read-only workload events endpoint and drawer implemented; real metrics-server events and viewer/operator matrix verified; k8s-pages 19/19."
     },
     {
       "id": "LIVE-R3",

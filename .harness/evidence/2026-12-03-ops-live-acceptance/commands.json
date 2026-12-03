@@ -8,12 +8,12 @@
     "adapter": "windows"
   },
   "candidate": {
-    "head": "624bcb2f64c640cba331f2e56ec9cceb72f2702e",
     "workingTreeDirty": true,
     "foundation": "pantheon-base-v0.19.1",
     "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
-    "backendSha256": "75188AF68492E0304C760DE8540D5DE50C28B68495F5BAACF5A57A829BAC5AD0",
-    "environment": "Isolated MySQL schema pantheon_ops_k8s_20261203, API 127.0.0.1:18080, Vite 127.0.0.1:5173/5174, live 115 k3s cluster 1 (v1.37.2+k3s1)."
+    "environment": "Isolated MySQL schema pantheon_ops_k8s_20261203, API 127.0.0.1:18080, Vite 127.0.0.1:5173/5174, live 115 k3s cluster 1 (v1.37.2+k3s1).",
+    "head": "4c23588d3b7c647b261694191557c37c1f91442d",
+    "backendSha256": "ADEC794D75DDEA595A4E9B9BF95B77DA75D064067B6C9643A67B3A59EAA88FA1"
   },
   "commands": [
     {
@@ -99,14 +99,21 @@
       "status": "passed",
       "exitCode": 0,
       "notes": "Velero v1.19.0 + AWS plugin with MinIO bucket velero. accept-real-backup-nosvc Completed 0 errors/0 warnings; accept-real-restore-nosvc Completed 0 errors/1 kube-root-ca warning and restored the ConfigMap; accept-real-schedule produced a Completed backup; product sync 2 backups/1 schedule/1 restore/1 location and backup-workbench 1/1."
+    },
+    {
+      "command": "GET /business/k8s/clusters/1/workloads/kube-system/deployment/metrics-server/events",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "New read-only workload events endpoint returned 9 real Kubernetes events (warning Unhealthy on Pod/metrics-server-...). UI events drawer rendered them; one-time events_viewer role got list 200 + events 200 + scale 403 and was deleted; k8s-pages.spec.ts 19/19."
     }
   ],
   "results": {
     "smoke": {
       "platform": 195,
       "system": 119,
-      "business": 82,
-      "passed": 396,
+      "business": 83,
+      "passed": 397,
       "failed": 0
     },
     "providers": {
@@ -115,14 +122,14 @@
       "loki": "healthy",
       "tempo": "healthy",
       "veleroSync": {
-        "backups": 1,
+        "backups": 2,
         "schedules": 1,
         "restores": 1,
         "locations": 1
       },
       "sshDeploy": "success",
       "fileDistribution": "completed",
-      "argocd": "server connected:true; app lifecycle deferred"
+      "argocd": "server connected:true; create/refresh/sync/rollback and viewer/operator matrix passed"
     },
     "roles": [
       {
@@ -148,13 +155,19 @@
         "k8sWrite": 403
       }
     ],
-    "screenshots": 32
+    "screenshots": 33,
+    "kubernetesEvents": {
+      "endpoint": "GET /business/k8s/clusters/:id/workloads/:namespace/:kind/:name/events",
+      "workload": "kube-system/deployment/metrics-server",
+      "events": 9,
+      "viewerRead": 200,
+      "viewerWrite": 403,
+      "smoke": "k8s-pages.spec.ts 19/19"
+    }
   },
   "knownGaps": [
-    "Kubernetes events have no product subview; only workload status, Pod list and Pod logs exist.",
     "Maintainer visual/functional confirmation is the user's final manual review of the running stack.",
-    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures.",
-    "Kubernetes events has no product subview."
+    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures."
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",

@@ -6,18 +6,19 @@
 
 ### 2026-12-03 全量真机验收完成
 
-在 115 真实 k3s 集群（v1.37.2+k3s1，cluster ID 1）与隔离本机库 `pantheon_ops_k8s_20261203` 上完成本轮全量验收，并取得一次成功的单命令回执：`npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **82/82**，合计 **396 passed / 0 failed**。
+在 115 真实 k3s 集群（v1.37.2+k3s1，cluster ID 1）与隔离本机库 `pantheon_ops_k8s_20261203` 上完成本轮全量验收，并取得一次成功的单命令回执：`npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
 
 - OBS 四类 provider（Prometheus / VictoriaMetrics / Loki / Tempo）全部 healthy；指标、日志、链路可查；webhook 通知与 `vector(1)` 告警真实触发并投递。
 - Deploy SSH 任务 `accept-ssh-install` 真实执行成功；FileDist 任务 `accept-filedist-7` 通过 SFTP 完成并校验远端文件。
 - Velero 真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0，恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning，计划 `accept-real-schedule` 产生 Completed 备份；产品同步与工作台 smoke 1/1。
 - 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期；Argo CD viewer 只读/operator 可写矩阵通过，临时角色/用户已删除。
+- Kubernetes events 只读子视图已补齐：接口 + 工作负载事件抽屉；真实 `metrics-server` 返回 9 条事件，一次性 events viewer list/events 200、scale 403，验收后删除；`k8s-pages.spec.ts` 19/19。
 - 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID、Argo CD 本地 sync history/rollback 状态机与 action menu 权限。
-- 30 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
+- 33 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
 
 按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
 
-显式 gap：Kubernetes events 子视图、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
+显式 gap：独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
 
 ### 2026-12-03 115 真机对象与 Service 写验收
 
@@ -50,15 +51,15 @@
 
 ### 2026-12-02 22:00 任务进度快照
 
-按当前 manifests 清点：**95 项中 planned 2、in-progress 12、completed 81、abandoned 0**。状态来源为 manifest；本轮未将仍有验收门禁的任务提前改成 completed。
+当次复核时按 manifests 清点：**95 项中 planned 2、in-progress 12、completed 81、abandoned 0**。状态来源为 manifest；当时未将仍有验收门禁的任务提前改成 completed。
 
 ### 2026-12-03 任务收口复核
 
 “in-progress 12”不是测试进度自动计数：只有任务 manifest 的 `status` 改为 `completed` 才会减少。此前只补了 smoke 和证据，没有满足这些任务要求的真实 provider/角色验收、独立审查或维护者终验，因此状态一直保留为 in-progress。本次复核中，12/12 活跃任务包和 12/12 `commands.json` 通过定向结构检查，`test:smoke:scripts` 32/32 通过；这些是文档与测试脚手架门禁，不等同于业务验收。当次复核时本地验收运行栈未启动；同日续验已复用仍在运行的 18080 隔离后端与 26322 Redis；`kubectl` 仅有 `docker-desktop` context，且其 API 不可用，没有可用的真机验收 context。未伪造验收，也未改写 manifest 状态；逐项缺口见下表与各任务 summary。
 
-当前无 in-progress / planned 任务。12 个原 in-progress 包、OBS provider 与 Argo CD provider 均已按 2026-12-03 live acceptance 证据转 `completed`；Argo CD 的 rollback/对账/最小角色以 manifest `rescope` 和 review gap 显式保留。`2026-12-03-ops-live-acceptance` 记录 provider、角色矩阵、最终 396/396 smoke 与 29 张截图。
+当前无 in-progress / planned 任务。12 个原 in-progress 包、OBS provider 与 Argo CD provider 均已按 2026-12-03 live acceptance 证据转 `completed`；Argo CD 的 rollback/对账/最小角色与 Velero 真实 S3 备份/恢复均已实测收口。`2026-12-03-ops-live-acceptance` 记录 provider、角色矩阵、Kubernetes events 子视图、最终 397/397 smoke 与 33 张截图。
 
-另有 **2 项 planned**：[ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json) 与 [OBS Provider](./tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json)，OBS Provider 受测试数据阻塞；Argo CD Provider 按 12/03 维护者决定延后到后续批次。
+两个 provider 包 [ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json) 与 [OBS Provider](./tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json) 均为 `completed`，无剩余 planned 项。
 
 - 12/02 当前工作树续验（同 HEAD `4aa76e2a`）：隔离 `test:smoke:all` 首轮 Platform **195/195**、System **119/119**、CMDB **10/10** 后，因 runtime 缺少临时部署密钥在 Deploy API 首例退出；补入临时密钥后 Deploy API **5/5**。非 K8s Business 套件累计 **63/63**，租户矩阵在隔离 DB 显式 `multi` 模式下 **21/21**；`test:smoke:scripts` **32/32**。tenant matrix teardown 已恢复 `compat`、标记租户为 0 并删除 manifest。由于未复跑全量 aggregate、未对真机 K8s 执行 Service 写用例，完整端到端与 Provider 读写验收仍开放。此次运行数据、配置修复和隔离边界见[续验记录](./evidence/2026-12-02-ops-ux-final-acceptance/isolated-smoke-2026-12-02.json)。
 
