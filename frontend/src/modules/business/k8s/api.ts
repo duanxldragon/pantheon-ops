@@ -214,6 +214,22 @@ export interface K8sPodListResp {
   continueToken?: string;
 }
 
+export interface K8sEventRow {
+  type: string;
+  reason: string;
+  message: string;
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
+  source: string;
+  object: string;
+}
+
+export interface K8sEventListResp {
+  items: K8sEventRow[];
+  total: number;
+}
+
 export function getK8sWorkloadList(params: K8sWorkloadListQuery) {
   return apiRequest<K8sWorkloadListResp>({
     url: '/business/k8s/workloads',
@@ -234,6 +250,13 @@ export function getK8sWorkloadPods(
     url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/pods`,
     method: 'get',
     params: { limit, continue: continueToken },
+  });
+}
+
+export function getK8sWorkloadEvents(clusterId: number, namespace: string, kind: string, name: string) {
+  return apiRequest<K8sEventListResp>({
+    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/events`,
+    method: 'get',
   });
 }
 

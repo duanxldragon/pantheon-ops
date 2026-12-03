@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -261,6 +262,143 @@ func (s *WorkloadService) GetPods(clusterID uint64, namespace, kind, name string
 		})
 	}
 	return &PodListResponse{Items: items, Total: len(items), ContinueToken: podList.Continue}, nil
+}
+
+// maxWorkloadEvents bounds the read-only event subview. Events are not
+// paginated by the product, so an old noisy namespace is clipped to the most
+// recent entries rather than returning an unbounded payload.
+const maxWorkloadEvents = 200
+
+// GetEvents returns the Kubernetes events attached to the named workload and
+// its child pods/replicasets. The namespace read check is the same one used by
+// pods, so a restricted role cannot read events outside its bound namespaces.
+func (s *WorkloadService) GetEvents(clusterID uint64, namespace, kind, name string, dataScope *common.DataScopeReq) (*EventListResponse, error) {
+	normalizedKind := normalizeKind(kind)
+	if normalizedKind == "" {
+		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+	}
+	if s.namespaceSvc == nil {
+		return nil, errors.New("k8s.namespace.binding_required")
+	}
+	if err := s.namespaceSvc.RequireReadForClusterWithContext(context.Background(), clusterID, namespace, dataScope); err != nil {
+		return nil, err
+	}
+	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
+	defer cancel()
+
+	selector, err := s.workloadSelector(ctx, clientset, namespace, kind, name)
+	if err != nil {
+		return nil, err
+	}
+	targets := eventTargets{
+		workloadKind: normalizedKind,
+		workloadName: name,
+		pods:         map[string]struct{}{},
+		replicaSets:  map[string]struct{}{},
+	}
+	podList, err := clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: selector})
+	if err != nil {
+		return nil, errors.New("k8s.workload.events_failed")
+	}
+	for i := range podList.Items {
+		targets.pods[podList.Items[i].Name] = struct{}{}
+	}
+	if normalizedKind == workloadKindDeployment {
+		rsList, rsErr := clientset.AppsV1().ReplicaSets(namespace).List(ctx, metav1.ListOptions{LabelSelector: selector})
+		if rsErr != nil {
+			return nil, errors.New("k8s.workload.events_failed")
+		}
+		for i := range rsList.Items {
+			targets.replicaSets[rsList.Items[i].Name] = struct{}{}
+		}
+	}
+
+	// Filter in Go instead of a field selector so a workload name is never
+	// interpolated into a selector expression.
+	eventList, err := clientset.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, errors.New("k8s.workload.events_failed")
+	}
+
+	items := workloadEvents(eventList, targets)
+	return &EventListResponse{Items: items, Total: len(items)}, nil
+}
+
+// eventTargets is the set of objects whose events belong to one workload:
+// the workload itself plus the pods (and deployment replicasets) it owns.
+type eventTargets struct {
+	workloadKind string
+	workloadName string
+	pods         map[string]struct{}
+	replicaSets  map[string]struct{}
+}
+
+// workloadEvents maps and sorts the namespace event list down to events of the
+// workload and its child objects.
+func workloadEvents(eventList *corev1.EventList, targets eventTargets) []EventItem {
+	items := make([]EventItem, 0, len(eventList.Items))
+	for i := range eventList.Items {
+		e := &eventList.Items[i]
+		if !eventBelongsToWorkload(e, targets) {
+			continue
+		}
+		firstSeen := e.FirstTimestamp
+		lastSeen := e.LastTimestamp
+		if e.EventTime.Time.After(lastSeen.Time) {
+			lastSeen = metav1.NewTime(e.EventTime.Time)
+		}
+		if firstSeen.IsZero() {
+			firstSeen = lastSeen
+		}
+		count := e.Count
+		if count == 0 && e.Series != nil {
+			count = e.Series.Count
+		}
+		items = append(items, EventItem{
+			Type:      e.Type,
+			Reason:    e.Reason,
+			Message:   e.Message,
+			Count:     count,
+			FirstSeen: formatEventTime(firstSeen),
+			LastSeen:  formatEventTime(lastSeen),
+			Source:    e.Source.Component,
+			Object:    e.InvolvedObject.Kind + "/" + e.InvolvedObject.Name,
+		})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		return items[i].LastSeen > items[j].LastSeen
+	})
+	if len(items) > maxWorkloadEvents {
+		items = items[:maxWorkloadEvents]
+	}
+	return items
+}
+
+func eventBelongsToWorkload(e *corev1.Event, targets eventTargets) bool {
+	switch strings.ToLower(e.InvolvedObject.Kind) {
+	case targets.workloadKind:
+		return e.InvolvedObject.Name == targets.workloadName
+	case "pod":
+		_, ok := targets.pods[e.InvolvedObject.Name]
+		return ok
+	case "replicaset":
+		_, ok := targets.replicaSets[e.InvolvedObject.Name]
+		return ok
+	default:
+		return false
+	}
+}
+
+func formatEventTime(t metav1.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
 }
 
 // Scale adjusts the replica count of a deployment or statefulset.

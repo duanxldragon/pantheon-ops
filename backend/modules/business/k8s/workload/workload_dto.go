@@ -51,6 +51,24 @@ type PodListResponse struct {
 	ContinueToken string    `json:"continueToken"`
 }
 
+// EventItem summarizes a Kubernetes event attached to a workload.
+type EventItem struct {
+	Type      string `json:"type"`
+	Reason    string `json:"reason"`
+	Message   string `json:"message"`
+	Count     int32  `json:"count"`
+	FirstSeen string `json:"firstSeen"`
+	LastSeen  string `json:"lastSeen"`
+	Source    string `json:"source"`
+	Object    string `json:"object"`
+}
+
+// EventListResponse contains Kubernetes event summaries for one workload.
+type EventListResponse struct {
+	Items []EventItem `json:"items"`
+	Total int         `json:"total"`
+}
+
 // ScaleRequest requests a new workload replica count.
 type ScaleRequest struct {
 	// Replicas is a pointer so an explicit 0 (scale-to-zero) survives the

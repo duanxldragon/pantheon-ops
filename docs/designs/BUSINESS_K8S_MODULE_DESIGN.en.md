@@ -24,6 +24,9 @@ protection remain Base system capabilities and are not duplicated here.
 - The Kubernetes API is the runtime source of truth for Namespace, Node,
   Workload, Service, ConfigMap, and Secret objects. The module returns live DTOs and
   does not mirror those objects into CMDB.
+- Workload events are read-only, include the workload and its child Pods and
+  ReplicaSets, sort newest first, and cap at 200 entries behind the existing
+  namespace read plus `business:k8s:workload:view`.
 - `Release` is an immutable image-change intent and rollout observation record,
   not a Workload copy.
 - VM Deploy and K8s Release share future Service identity and audit semantics,

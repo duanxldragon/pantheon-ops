@@ -40,6 +40,7 @@ func (h *WorkloadHandler) service(c *gin.Context) *WorkloadService {
 func (h *WorkloadHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/workloads", h.List)
 	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/pods", h.GetPods)
+	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/events", h.GetEvents)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/scale", h.Scale)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/restart", h.Restart)
 	r.GET("/clusters/:id/pods/:namespace/:podName/logs", h.PodLogs)
@@ -71,6 +72,21 @@ func (h *WorkloadHandler) GetPods(c *gin.Context) {
 	resp, err := h.service(c).GetPods(clusterID, namespace, kind, name, limit, c.Query("continue"), common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.pods_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// GetEvents returns Kubernetes events attached to a workload.
+func (h *WorkloadHandler) GetEvents(c *gin.Context) {
+	clusterID, namespace, kind, name, ok := parseWorkloadParams(c)
+	if !ok {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	resp, err := h.service(c).GetEvents(clusterID, namespace, kind, name, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.events_failed")
 		return
 	}
 	common.Success(c, resp)

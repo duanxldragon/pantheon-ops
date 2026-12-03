@@ -203,3 +203,66 @@ func TestAge(t *testing.T) {
 		t.Fatalf("expected empty age for zero time, got %q", got)
 	}
 }
+
+// TestWorkloadEventsFiltersKindAndName pins the read-only events subview:
+// same-name objects of another kind, unrelated pods and events of other
+// workloads must not leak into the list, child pod events must be included,
+// and the most recent event sorts first.
+func TestWorkloadEventsFiltersKindAndName(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	eventList := &corev1.EventList{Items: []corev1.Event{
+		{InvolvedObject: corev1.ObjectReference{Kind: "Deployment", Name: "web"}, Type: "Normal", Reason: "ScalingReplicaSet", Message: "Scaled up", Count: 2, LastTimestamp: metav1.NewTime(now.Add(-time.Minute))},
+		{InvolvedObject: corev1.ObjectReference{Kind: "Deployment", Name: "web"}, Type: "Warning", Reason: "FailedScheduling", Message: "unschedulable", LastTimestamp: metav1.NewTime(now)},
+		{InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "web-abc"}, Type: "Normal", Reason: "Started", Message: "Container started", LastTimestamp: metav1.NewTime(now.Add(-2 * time.Minute))},
+		{InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "other-abc"}, Type: "Warning", Reason: "OtherPod", LastTimestamp: metav1.NewTime(now)},
+		{InvolvedObject: corev1.ObjectReference{Kind: "StatefulSet", Name: "web"}, Type: "Warning", Reason: "OtherKind"},
+		{InvolvedObject: corev1.ObjectReference{Kind: "Deployment", Name: "api"}, Type: "Warning", Reason: "OtherWorkload"},
+	}}
+	targets := eventTargets{
+		workloadKind: "deployment",
+		workloadName: "web",
+		pods:         map[string]struct{}{"web-abc": {}},
+	}
+	items := workloadEvents(eventList, targets)
+	if len(items) != 3 {
+		t.Fatalf("got %d events want 3: %+v", len(items), items)
+	}
+	if items[0].Reason != "FailedScheduling" || items[1].Reason != "ScalingReplicaSet" || items[2].Reason != "Started" {
+		t.Fatalf("events are not newest first: %+v", items)
+	}
+	if items[1].Count != 2 {
+		t.Fatalf("event count: got %d want 2", items[1].Count)
+	}
+	if items[0].LastSeen != now.Format(time.RFC3339) {
+		t.Fatalf("lastSeen: got %q want %q", items[0].LastSeen, now.Format(time.RFC3339))
+	}
+	if items[2].Object != "Pod/web-abc" {
+		t.Fatalf("child object: got %q want Pod/web-abc", items[2].Object)
+	}
+}
+
+// TestWorkloadEventsUsesEventTimeAndSeriesCount covers the modern event shape,
+// where first/last timestamps are empty and the repeated count lives on series.
+func TestWorkloadEventsUsesEventTimeAndSeriesCount(t *testing.T) {
+	seen := time.Now().UTC().Truncate(time.Second)
+	eventList := &corev1.EventList{Items: []corev1.Event{
+		{
+			InvolvedObject: corev1.ObjectReference{Kind: "DaemonSet", Name: "agent"},
+			Type:           "Normal",
+			Reason:         "Pulled",
+			EventTime:      metav1.NewMicroTime(seen),
+			Series:         &corev1.EventSeries{Count: 7},
+		},
+	}}
+	targets := eventTargets{workloadKind: "daemonset", workloadName: "agent", pods: map[string]struct{}{}}
+	items := workloadEvents(eventList, targets)
+	if len(items) != 1 {
+		t.Fatalf("got %d events want 1", len(items))
+	}
+	if items[0].FirstSeen != seen.Format(time.RFC3339) || items[0].LastSeen != seen.Format(time.RFC3339) {
+		t.Fatalf("eventTime fallback: %+v", items[0])
+	}
+	if items[0].Count != 7 {
+		t.Fatalf("series count: got %d want 7", items[0].Count)
+	}
+}

@@ -38,7 +38,7 @@ English version: [BUSINESS_K8S_MODULE_DESIGN.en.md](./BUSINESS_K8S_MODULE_DESIGN
 | --------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Cluster   | list/get/create/update/delete、sync、nodes、credential metadata/rotate | 并发安全 ClientPool、凭据不回显、外部连接证据                                    |
 | Namespace | list/create/delete + NamespaceBinding                                  | ownership/action 校验，Delete 使用 resourceVersion                               |
-| Workload  | list、pods、logs、scale、restart                                       | scale/restart stale write 返回 409                                               |
+| Workload  | list、pods、events、logs、scale、restart                               | scale/restart stale write 返回 409                                               |
 | ConfigMap | 结构化读取/写入                                                        | scope、audit、resourceVersion 一致                                               |
 | Secret    | 结构化管理                                                             | API/日志/审计永不返回 value                                                      |
 | Release   | create、rollback、reconcile、rollout 观测                              | 幂等、不可变 intent、超时后只 reconcile                                          |
@@ -75,6 +75,7 @@ NamespaceBinding 至少包含：`cluster_id`、`namespace`、`business_scope_id`
 - Scale 只允许 Deployment/StatefulSet，并要求 expected resourceVersion。
 - Restart 在 apply 前验证 expected resourceVersion，记录目标和审计。
 - Pod logs 只在授权 namespace 内读取，设置大小/时间限制并执行统一脱敏。
+- Workload events 只读返回工作负载自身及其 Pod / ReplicaSet 的事件，按最近发生时间倒序，单次最多 200 条；复用 namespace read 与 `business:k8s:workload:view`，不新增写权限。
 - API timeout、forbidden、not found、conflict 和 rollout failure 使用不同错误 key。
 
 ## 7. ConfigMap、Secret 与 Service
