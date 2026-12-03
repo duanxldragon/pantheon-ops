@@ -237,6 +237,11 @@ func (s *DistributionService) StartTask(id uint64, scopes ...*common.DataScopeRe
 	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, id).Error; err != nil {
 		return err
 	}
+	if task.Status == statusRunning {
+		// The due dispatcher can claim a manual task between the UI's create and
+		// start calls. Treat start as idempotent while it is already running.
+		return nil
+	}
 	if task.Status != statusPending {
 		return fmt.Errorf("task_not_pending")
 	}
@@ -406,7 +411,7 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 	if ctx.Err() != nil {
 		return
 	}
-	db := s.tenantScoped(s.db.WithContext(ctx))
+	db := s.tenantScoped(s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx))
 	var subject DistributionTask
 	if err := db.First(&subject, taskID).Error; err != nil {
 		return
@@ -421,6 +426,11 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 		}
 	}
 	now := time.Now()
+	// Build the target query from its own session before the task claim mutates
+	// the task-scoped statement. GORM keeps the claimed model and WHERE clauses
+	// on a chained DB, so reusing it for targets would query biz_filedist_task
+	// for a task_id column.
+	targetDB := s.tenantScoped(s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx))
 	claim := db.Model(&DistributionTask{}).Where("id = ? AND status = ? AND (scheduled_at IS NULL OR scheduled_at <= ?)", taskID, statusPending, now).Updates(map[string]interface{}{
 		"status":     statusRunning,
 		"started_at": now,
@@ -429,9 +439,9 @@ func (s *DistributionService) executeTaskContext(ctx context.Context, taskID uin
 		return
 	}
 
-	// Get all pending targets
+	// Get all pending targets.
 	var targets []DistributionTarget
-	if err := db.Where(whereTaskAndStatus, taskID, statusPending).Find(&targets).Error; err != nil {
+	if err := targetDB.Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusPending).Find(&targets).Error; err != nil {
 		s.markTaskFailed(taskID, err.Error())
 		return
 	}
@@ -499,9 +509,12 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 			return
 		}
 
-		// Check if task is still running
+		// Check if task is still running. Use a fresh session: the shared DB
+		// carries no task_id clause, but a chained statement from another
+		// goroutine must not leak into this monitor.
 		var task DistributionTask
-		if err := s.tenantScoped(s.db.WithContext(ctx)).First(&task, taskID).Error; err != nil {
+		taskDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
+		if err := s.tenantScoped(taskDB).First(&task, taskID).Error; err != nil {
 			return
 		}
 
@@ -516,11 +529,12 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 			Failed    int64
 		}
 
-		db := s.tenantScoped(s.db.WithContext(ctx))
+		db := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
+		db = s.tenantScoped(db)
 		for _, query := range []*gorm.DB{
-			db.Model(&DistributionTarget{}).Where(whereTaskByID, taskID).Count(&stats.Total),
-			db.Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusCompleted).Count(&stats.Completed),
-			db.Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusFailed).Count(&stats.Failed),
+			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskByID, taskID).Count(&stats.Total),
+			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusCompleted).Count(&stats.Completed),
+			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusFailed).Count(&stats.Failed),
 		} {
 			if query.Error != nil {
 				return
@@ -553,17 +567,21 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 				updates["status"] = "partial"
 			}
 
-			_ = db.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
+			taskUpdateDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
+			taskUpdateDB = s.tenantScoped(taskUpdateDB)
+			_ = taskUpdateDB.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
 			return
 		}
 
-		_ = db.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
+		taskUpdateDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
+		taskUpdateDB = s.tenantScoped(taskUpdateDB)
+		_ = taskUpdateDB.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
 	}
 }
 
 func (s *DistributionService) markTaskFailed(taskID uint64, errorMsg string) {
 	now := time.Now()
-	_ = s.tenantScoped(s.db.Model(&DistributionTask{})).Where("id = ? AND status IN ?", taskID, []string{statusPending, statusRunning}).Updates(map[string]interface{}{
+	_ = s.tenantScoped(s.db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTask{})).Where("id = ? AND status IN ?", taskID, []string{statusPending, statusRunning}).Updates(map[string]interface{}{
 		"status":      statusFailed,
 		"error":       errorMsg,
 		"finished_at": now,
