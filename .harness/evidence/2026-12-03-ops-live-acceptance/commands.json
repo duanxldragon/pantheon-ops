@@ -141,7 +141,7 @@
         "k8sWrite": 403
       }
     ],
-    "screenshots": 29
+    "screenshots": 30
   },
   "knownGaps": [
     "Argo CD server registration/connection, app create, refresh and initial sync passed (live Argo CD Synced/Healthy); rollback, background reconciliation and the minimal-role matrix remain open (product sync history stayed Running and the reconciler logged network errors).",

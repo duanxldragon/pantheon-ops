@@ -74,7 +74,7 @@
 
 ## 截图
 
-29 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403。
+30 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
 
 - Argo CD：115 集群 `argocd` namespace 的 server 已通过 Traefik `/argocd` 暴露并注册，产品测试连接 `connected:true`；应用 `accept-live-app` 创建、refresh、首次 sync 通过，live Argo CD 为 Synced/Healthy，目标 ConfigMap 已落地。rollback 因产品本地 sync history 停在 Running 返回 409，后台 reconciler 记录 network 错误；rollback/对账/最小角色按 manifest `rescope` 保留为后续 gap。
 - 最终代码复跑 `k8s-pages.spec.ts` 18/18、`cmdb-pages.spec.ts` 10/10。
