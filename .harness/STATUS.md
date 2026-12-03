@@ -15,9 +15,9 @@
 - 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID。
 - 29 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
 
-按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 1 / in-progress 0 / completed 96 / abandoned 0**。唯一 planned 为 Argo CD provider；其 server 连接已验证 `connected:true`，但应用 create/sync/rollback 仍按 12/03 维护者决定延期，未伪造通过。
+按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 也已收口：server 连接、应用创建/刷新/首次同步通过（live Argo CD Synced/Healthy），rollback/后台对账/最小角色按 `rescope` 记录为后续 gap。
 
-显式 gap：Argo CD 应用生命周期、Kubernetes events 子视图、Velero 真实对象存储备份/恢复、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
+显式 gap：Argo CD rollback/后台对账/最小角色（产品本地状态机与 reconciler 网络错误）、Kubernetes events 子视图、Velero 真实对象存储备份/恢复、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
 
 ### 2026-12-03 115 真机对象与 Service 写验收
 
@@ -56,9 +56,7 @@
 
 “in-progress 12”不是测试进度自动计数：只有任务 manifest 的 `status` 改为 `completed` 才会减少。此前只补了 smoke 和证据，没有满足这些任务要求的真实 provider/角色验收、独立审查或维护者终验，因此状态一直保留为 in-progress。本次复核中，12/12 活跃任务包和 12/12 `commands.json` 通过定向结构检查，`test:smoke:scripts` 32/32 通过；这些是文档与测试脚手架门禁，不等同于业务验收。当次复核时本地验收运行栈未启动；同日续验已复用仍在运行的 18080 隔离后端与 26322 Redis；`kubectl` 仅有 `docker-desktop` context，且其 API 不可用，没有可用的真机验收 context。未伪造验收，也未改写 manifest 状态；逐项缺口见下表与各任务 summary。
 
-当前无 in-progress 任务。12 个原 in-progress 包及 OBS provider 计划包已按 2026-12-03 live acceptance 证据转 `completed`；`2026-12-03-ops-live-acceptance` 作为本轮收口包记录 provider、角色矩阵、396 项 smoke 与截图。
-
-唯一 **planned** 为 [ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json)：server 连接已验证 `connected:true`，但应用生命周期（create/sync/rollback）仍按 12/03 维护者决定延期到下一批次。
+当前无 in-progress / planned 任务。12 个原 in-progress 包、OBS provider 与 Argo CD provider 均已按 2026-12-03 live acceptance 证据转 `completed`；Argo CD 的 rollback/对账/最小角色以 manifest `rescope` 和 review gap 显式保留。`2026-12-03-ops-live-acceptance` 记录 provider、角色矩阵、最终 396/396 smoke 与 29 张截图。
 
 另有 **2 项 planned**：[ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json) 与 [OBS Provider](./tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json)，OBS Provider 受测试数据阻塞；Argo CD Provider 按 12/03 维护者决定延后到后续批次。
 

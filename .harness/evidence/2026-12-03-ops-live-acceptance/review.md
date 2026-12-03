@@ -25,17 +25,17 @@
 
 ## 未关闭
 
-| ID      | 事项                               | 状态                                                 |
-| ------- | ---------------------------------- | ---------------------------------------------------- |
-| LIVE-R1 | Argo CD provider 真实操作验收      | 按 12/03 维护者决定延期；未在本轮伪造通过。          |
-| LIVE-R2 | Kubernetes events 子视图           | 产品当前无该功能；记录为能力缺口。                   |
-| LIVE-R3 | Velero 真实对象存储备份/恢复       | 本轮使用 CRD 级样本验证同步/工作台；未执行真实备份。 |
-| LIVE-R4 | 独立人工评审                       | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。 |
-| LIVE-R5 | 全仓历史 evidence/task-packet 红灯 | 未改写历史文件。                                     |
+| ID      | 事项                                   | 状态                                                                                                                                                    |
+| ------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LIVE-R1 | Argo CD rollback / 后台对账 / 最小角色 | server 连接、应用 create/refresh/首次 sync 已通过；rollback 返回 `syncInProgress`、reconciler 记录 network 错误，按 manifest `rescope` 保留为后续 gap。 |
+| LIVE-R2 | Kubernetes events 子视图               | 产品当前无该功能；记录为能力缺口。                                                                                                                      |
+| LIVE-R3 | Velero 真实对象存储备份/恢复           | 本轮使用 CRD 级样本验证同步/工作台；未执行真实备份。                                                                                                    |
+| LIVE-R4 | 独立人工评审                           | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。                                                                                                    |
+| LIVE-R5 | 全仓历史 evidence/task-packet 红灯     | 未改写历史文件。                                                                                                                                        |
 
 ## 结论
 
-本轮证据支持 12 个 in-progress 任务与 OBS provider 计划任务的产品/运行态收口；Argo CD 保持延期，人工终验由用户完成。`test:smoke:all` 单命令成功回执是本轮最关键的 release 门禁结果。
+本轮证据支持 12 个 in-progress 任务、OBS provider 与 Argo CD provider（connection/create/refresh/initial sync）的产品/运行态收口；Argo CD rollback/对账/最小角色按 rescope 保留，人工终验由用户完成。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果。
 
 ## Machine Readable
 
@@ -86,7 +86,7 @@
       "id": "LIVE-R1",
       "severity": "P2",
       "status": "open",
-      "summary": "Argo CD provider acceptance remains deferred."
+      "summary": "Argo CD rollback, background reconciliation and minimal-role matrix remain open; connection, app create, refresh and initial sync passed."
     },
     {
       "id": "LIVE-R2",

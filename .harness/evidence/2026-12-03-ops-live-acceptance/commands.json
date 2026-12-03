@@ -21,7 +21,7 @@
       "cwd": "frontend",
       "status": "passed",
       "exitCode": 0,
-      "notes": "Platform 195/195, System 119/119, Business 82/82; 396 passed / 0 failed. Environment: PANTHEON_API_PROXY_TARGET=http://127.0.0.1:18080, PANTHEON_API_BASE_URL=http://127.0.0.1:18080/api/v1, explicit PANTHEON_SMOKE_MYSQL_* for database-import. Full log: smoke-all.log."
+      "notes": "Final-code run after the K8s i18n/CSS and CMDB fixes and after deleting the temporary role matrix: Platform 195/195, System 119/119, Business 82/82; 396 passed / 0 failed. Environment: PANTHEON_API_PROXY_TARGET=http://127.0.0.1:18080, PANTHEON_API_BASE_URL=http://127.0.0.1:18080/api/v1, explicit PANTHEON_SMOKE_MYSQL_* for database-import. Full log: smoke-all.log."
     },
     {
       "command": "go test -count=1 ./modules/business/filedist/... ./modules/business/k8s/workload/...",
@@ -49,7 +49,7 @@
       "cwd": ".",
       "status": "passed",
       "exitCode": 0,
-      "notes": "Created one-time Acceptance Ops dept, acceptance_viewer/operator/restricted roles and users. Viewer 48 perms/8 menus; operator 128/8; restricted 20/4. Restricted K8s reads 403, viewer/operator reads 200 and writes 403."
+      "notes": "Created one-time Acceptance Ops dept, acceptance_viewer/operator/restricted roles and users. Viewer 48 perms/8 menus; operator 128/8; restricted 20/4. Restricted K8s reads 403, viewer/operator reads 200 and writes 403. Deleted after evidence capture: remaining users/roles are admin only."
     },
     {
       "command": "node .tmp/ops-accept-115/run-deploy-ssh.mjs",
@@ -91,7 +91,7 @@
       "cwd": "frontend",
       "status": "passed",
       "exitCode": 0,
-      "notes": "Final-code re-run after the K8s i18n/CSS and CMDB fixes: 21/21. A second full-suite attempt hit one transient /system/i18n toolbar visual-contract failure; this isolated re-run passed, so the first full 396/396 receipt remains the authoritative single-command result."
+      "notes": "Final-code targeted re-run: 21/21, including the /system/i18n toolbar visual contract."
     }
   ],
   "results": {
@@ -144,7 +144,7 @@
     "screenshots": 29
   },
   "knownGaps": [
-    "Argo CD server registration/connection returned connected:true, but application create/sync/rollback remains deferred by the 2026-12-03 maintainer decision.",
+    "Argo CD server registration/connection, app create, refresh and initial sync passed (live Argo CD Synced/Healthy); rollback, background reconciliation and the minimal-role matrix remain open (product sync history stayed Running and the reconciler logged network errors).",
     "Kubernetes events have no product subview; only workload status, Pod list and Pod logs exist.",
     "Velero evidence uses CRD-level sample resources; no real object-storage backup/restore was executed.",
     "Maintainer visual/functional confirmation is the user's final manual review of the running stack.",

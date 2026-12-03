@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-11-30-ops-argocd-provider-acceptance",
+  "evidenceState": "exercised",
+  "agent": { "tool": "other", "adapter": "windows" },
+  "candidate": {
+    "head": "302fa787fa672f95cda08c51969a6b5d31b67e53",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256": "67A92D6041F4AB8158E257007984CAE7174CAF8AE80E9C1EAF9A66528DE38ED1"
+  },
+  "commands": [
+    {
+      "command": "POST /business/cicd/argocd/servers + /test",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Server id 3 endpoint http://115.190.251.143/argocd; test returned connected:true."
+    },
+    {
+      "command": "POST /business/cicd/argocd/applications + /refresh + /sync",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Application id 2 accept-live-app from gitea.argocd.svc repo; create/refresh/sync returned 200. Live Argo CD reports Synced/Healthy and the ConfigMap exists in pantheon-accept."
+    },
+    {
+      "command": "POST /business/cicd/argocd/applications/2/rollback",
+      "cwd": ".",
+      "status": "failed",
+      "exitCode": 409,
+      "notes": "Returned business.cicd.application.syncInProgress because the product sync history stayed Running; re-scoped as a documented gap."
+    }
+  ],
+  "knownGaps": [
+    "Rollback and background reconciliation remain open: product sync history stayed Running and the reconciler logged network errors.",
+    "Minimal-role matrix for Argo CD was not exercised in this slice.",
+    "Provider-side app is Synced/Healthy; the local product state is stale, which is the follow-up defect."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-argocd-provider-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md"]
+  }
+}

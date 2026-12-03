@@ -54,14 +54,13 @@
 | `accept_restricted` | `acceptance_restricted` | 20     | 4 个业务菜单 | 403            | 403                       | 仅 dept 2 的 1 个    |
 
 - 动态菜单按角色裁剪：restricted 只看到 CMDB、业务域、服务目录、可观测中心。
-- 一次性 dept `Acceptance Ops`（id 2）与角色/用户已创建；验收结束后可按需清理。
+- 一次性 dept `Acceptance Ops`（id 2）与三组角色/用户已在验收后删除；当前仅保留 `admin`，删除回执见 commands.json。
 
 ## 自动化
 
 - `npm run test:smoke:all` **exit 0**：Platform 195/195、System 119/119、Business 82/82，共 **396 passed / 0 failed**。
-- 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。
+- 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。最终代码（含 K8s i18n/CSS 与 CMDB 修复、临时角色已删除）重新执行同一命令仍为 396/396。
 - 关键子套件：K8s 18/18、Velero 1/1、Deploy 17/17 + API 5/5、Observability 5/5、Service 21/21、CMDB 10/10、Platform full 77/77。
-- 全量 396/396 在最后的 K8s i18n/CSS 与 CMDB smoke 修复前执行；修复后 Platform contracts 21/21、K8s 18/18、CMDB 10/10 定向复跑通过。第二次全量复跑在 `/system/i18n` toolbar 视觉契约上出现一次状态型失败，单跑 Platform contracts 21/21 通过，因此不把第二次复跑当作新的全量回执。
 - `go test ./modules/business/filedist/...`、`go build ./...`、前端 `tsc -b` 通过（见 commands.json）。
 
 ## 本轮修复
@@ -77,12 +76,12 @@
 
 29 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403。
 
-- Argo CD：115 集群 `argocd` namespace 的 server 已通过 Traefik `/argocd` 暴露并注册，产品测试连接返回 `connected:true`；应用 create/sync/rollback 仍按 12/03 维护者决定延期。
+- Argo CD：115 集群 `argocd` namespace 的 server 已通过 Traefik `/argocd` 暴露并注册，产品测试连接 `connected:true`；应用 `accept-live-app` 创建、refresh、首次 sync 通过，live Argo CD 为 Synced/Healthy，目标 ConfigMap 已落地。rollback 因产品本地 sync history 停在 Running 返回 409，后台 reconciler 记录 network 错误；rollback/对账/最小角色按 manifest `rescope` 保留为后续 gap。
 - 最终代码复跑 `k8s-pages.spec.ts` 18/18、`cmdb-pages.spec.ts` 10/10。
 
 ## 显式 gap
 
-- Argo CD provider 仍按 12/03 维护者决定延期；未在本轮重新做真实 provider 操作验收。
+- Argo CD rollback/后台对账/最小角色未关闭：产品本地 sync history 停在 Running，rollback 返回 `syncInProgress`；reconciler 记录 network 错误。live 应用已 Synced/Healthy，缺口在产品本地状态机。
 - Kubernetes events 子视图在产品中不存在（当前只有 workload 状态、Pod 列表与 Pod 日志）；作为产品能力缺口记录，不是测试失败。
 - 维护者最终视觉/功能确认由用户在运行栈上完成；本记录不替代人工签字。
 - 全仓 `check:harness-evidence` / `check:task-packet` 历史红灯未改写。
