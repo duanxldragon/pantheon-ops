@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-03-ops-k8s-workload-envelope-code",
+  "title": "K8s workload 命名空间归属拒绝统一返回 403",
+  "goal": "修正 workload 列表与 Pod 列表把命名空间归属拒绝映射为 500 的问题，使其与 service/ingress/Pod 日志流的 403 契约一致，并补回归与真机复验。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/2026-12-03-ops-k8s-workload-envelope-code.task.md",
+  "owner": "K8s 业务域",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-audit-k8s",
+    "2026-12-02-ops-ux-final-acceptance"
+  ],
+  "baseline": {
+    "mainCommit": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "backend/modules/business/k8s/workload/workload_handler.go",
+    "backend/modules/business/k8s/workload/workload_handler_test.go",
+    "backend/modules/business/k8s/service/handler.go",
+    "backend/modules/business/k8s/ingress/ingress.go",
+    ".harness/evidence/2026-12-02-ops-ux-audit-k8s/live-115-workload-pods-2026-12-03.json"
+  ],
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "workloadErrorCode 识别 namespace ownership 键并返回 403；List 与 GetPods 改用该映射。",
+      "新增 TestWorkloadErrorCodeClassifiesNamespaceOwnership，保留 409 conflict 回归。",
+      "在隔离副本与真实 115 集群上只读复验 403/200。"
+    ],
+    "out": [
+      "configmap/secret/storage/namespace handler 的同类 envelope code 统一。",
+      "浏览器级 workload/Pod 子视图、events 与非管理员 RBAC 矩阵。",
+      "Argo CD / OBS provider 验收。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/2026-12-03-ops-k8s-workload-envelope-code.task.md",
+      ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/manifest.json",
+      ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/commands.json",
+      ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/summary.md",
+      ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/k8s/workload/workload_handler.go",
+      "backend/modules/business/k8s/workload/workload_handler_test.go",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "backend/modules/system/**",
+      "backend/internal/**",
+      "frontend/src/core/**",
+      "foundation-release.lock.json",
+      "已归档历史证据原件"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "未绑定命名空间返回 envelope code 403 且 message 为 k8s.namespace.binding_required，不再返回 500。",
+    "已绑定命名空间仍返回 200 与真实 workload/Pod 数据。",
+    "过期 resourceVersion 仍返回 409。",
+    "单元测试、go vet、gofmt 与真机探针均有回执。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "go test -count=1 ./modules/business/k8s/workload/...",
+      "go vet ./modules/business/k8s/workload/...",
+      "gofmt -l modules/business/k8s/workload/workload_handler.go modules/business/k8s/workload/workload_handler_test.go"
+    ],
+    "runtimeEvidence": [
+      "重建隔离后端后，/business/k8s/workloads 与 /clusters/1/workloads/:namespace/:kind/:name/pods 的未绑定命名空间返回 403。",
+      "同一端点对 kube-system 返回 200 与真实对象。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/",
+    "reviewPath": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "记录实际候选 SHA、环境、命令、结果及可复验缺口。",
+    "记录 findings-first 自审与显式 review gap。"
+  ],
+  "humanGates": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/2026-12-03-ops-k8s-workload-envelope-code.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/",
+    "summaryFile": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/review.md"
+}
