@@ -64,12 +64,24 @@
     "Maintainer visual and operational sign-off remains pending.",
     "One real department-scoped role was exercised. The full role, tenant, provider and subview matrix stays with the corresponding acceptance tasks.",
     "The prior implementation CODE and ARCH reviews are linked in the summary. No separate independent review of this final acceptance slice.",
-    "The main push dependency vulnerability gate remains failed because of the unchanged frontend dependency tree."
+    "The main push dependency vulnerability gate remains failed because of the unchanged frontend dependency tree.",
+    "Browser-level workload/Pod detail subview and Kubernetes events are not re-run; workload list, Pod list and Pod logs were exercised through the product HTTP/WebSocket API.",
+    "configmap/secret/storage/namespace ownership envelope codes remain inconsistent with the corrected workload handler."
   ],
+  "supplementaryWorkloadRun": {
+    "runId": "2026-12-03-115-live-workload-pods",
+    "candidateHead": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "evidence": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/live-115-workload-pods-2026-12-03.json",
+    "deployments": 4,
+    "pods": 1,
+    "podLogFrames": 27,
+    "remoteClusterMutations": 0,
+    "notes": "Deployment list, namespace filter, fail-closed unbound namespace, Pod list and Pod log WebSocket against the live 115 cluster. The run exposed a 500 envelope code for k8s.namespace.binding_required; workloadErrorCode now returns 403 and the live re-probe confirms it."
+  },
   "linkage": {
     "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

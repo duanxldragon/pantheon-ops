@@ -90,11 +90,12 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-baseline/2026-12-02-ops-ux-audit-baseline.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
       ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
     ]
-  }
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/review.md"
 }

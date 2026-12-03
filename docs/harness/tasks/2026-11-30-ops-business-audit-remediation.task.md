@@ -2,7 +2,7 @@
 title: "11 月 29 日业务审查整改父计划"
 doc_type: Remediation
 layer: business
-status: Draft
+status: Active
 updated_at: 2026-11-30
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -100,7 +100,7 @@ business/*
 - Superpowers Plan: none
 - Plan References: .harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md, .harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md
 - Evidence Directory: .harness/evidence/2026-11-30-ops-business-audit-remediation/
-- Review File: none
+- Review File: .harness/evidence/2026-11-30-ops-business-audit-remediation/review.md
 
 ## Evidence Required
 

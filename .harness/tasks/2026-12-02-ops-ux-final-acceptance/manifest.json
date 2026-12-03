@@ -95,7 +95,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

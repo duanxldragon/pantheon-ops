@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "runId": "2026-12-03-current-worktree-live-k8s-readonly",
+  "relation": "Supplementary read-only provider run on the current dirty worktree; not a full smoke:all receipt or maintainer sign-off.",
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "headTree": "4d4628dcd0b25a0bd8fcce4c48a3d9ba542c626d",
+    "workingTreeDirty": true,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+  },
+  "environment": {
+    "kind": "isolated-local-database-clone-with-authorized-live-k8s-provider",
+    "api": "http://127.0.0.1:18080",
+    "web": "Vite at 127.0.0.1:5173",
+    "mysql": "127.0.0.1:3306/pantheon_ops_accept_20261203_0842",
+    "redis": "127.0.0.1:26322 (temporary, loopback-only)",
+    "provider": "Existing encrypted K8s credential reference for Ops cluster ID 1; the source database was not used by the test backend.",
+    "transport": "No TLS verification bypass or insecure-skip override was set by this run."
+  },
+  "commands": [
+    {
+      "command": "go build -o ..\\.tmp\\ops-accept-20261203-0842\\pantheon-ops-server.exe .\\cmd\\server",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+    },
+    {
+      "command": "node .\\node_modules\\playwright\\cli.js test k8s-pages.spec.ts --config=playwright.config.ts --output=<run-private-temp-directory>",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 18,
+      "notes": "K8s cluster/Service pages performed live reads; Service CRUD and ingress snapshot fixture cases remained mocked."
+    },
+    {
+      "command": "node .\\node_modules\\playwright\\cli.js test backup-workbench.spec.ts --config=playwright.config.ts --output=<run-private-temp-directory>",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1,
+      "notes": "Live Velero synchronization, schedule editor opened then cancelled, storage-location availability and mobile layout."
+    }
+  ],
+  "liveProviderRun": {
+    "target": "User-authorized Kubernetes/Velero acceptance host referenced by cluster ID 1.",
+    "remoteClusterMutations": 0,
+    "operationBoundary": "The application checked Velero and read Backup, Schedule, Restore and BackupStorageLocation resources; only the cloned local registry was synchronized. The schedule editor was cancelled without saving.",
+    "sourceRegistryCountsAfterRun": {
+      "backups": 264,
+      "restores": 1,
+      "schedules": 2,
+      "storageLocations": 3
+    },
+    "isolatedCloneRegistryCountsAfterSync": {
+      "backups": 380,
+      "restores": 1,
+      "schedules": 2,
+      "storageLocations": 3
+    },
+    "sourceDatabaseModified": false
+  },
+  "knownGaps": [
+    "No real-cluster Kubernetes Service create, update or delete was attempted; those UI mutation cases use Playwright API fixtures.",
+    "Full Namespace/workload/Pod/events/log/RBAC journeys and ArgoCD provider operations remain open; the cloned source database has no ArgoCD server or observability datasource records.",
+    "No successful single-command npm run test:smoke:all receipt exists.",
+    "Independent review, the UX-06 human visual/functional gate and Release Security Gate disposition remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

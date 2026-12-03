@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-deploy",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const rows=JSON.parse(fs.readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')).results.filter(r=>['/business/deploy','/business/filedist'].some(p=>r.registeredPath===p||r.registeredPath.startsWith(p+'/')));const paths=[...new Set(rows.map(r=>r.registeredPath))];if(paths.length!==8||rows.length!==40||rows.some(r=>!r.file)||paths.some(p=>new Set(rows.filter(r=>r.registeredPath===p).map(r=>r.mode)).size!==5))process.exit(1);console.log('deploy: 8 routes x 5 modes PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation; validates retained screenshot records, not a fresh browser session."
+    },
+    {
+      "command": "Playwright deploy and FileDist live upload/remote-execution replay",
+      "cwd": "frontend",
+      "status": "not-run",
+      "notes": "Backend/browser stack stopped; no provider credentials or remote writes were attempted."
+    }
+  ],
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "frontend/tests/smoke/business/deploy",
+    "frontend/tests/smoke/business/filedist"
+  ],
+  "knownGaps": [
+    "No authorized SSH/provider execution or remote upload was performed in this continuation.",
+    "Non-admin role states and current-candidate upload/remote failure recovery need runtime evidence."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-deploy/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/summary.md"
+  }
+}

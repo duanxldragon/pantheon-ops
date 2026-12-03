@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-synthesis",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const issues=fs.readFileSync('docs/audits/OPS-UX-ISSUES.md','utf8');const ids=[...issues.matchAll(/\\| OPS-UX-ISSUE-(\\d{3}) \\/ P2 \\|/g)].map(x=>x[1]);const report=fs.readFileSync('docs/audits/OPS-UX-GLOBAL-AUDIT.md','utf8');if(JSON.stringify(ids)!==JSON.stringify(['001','002','003','004'])||!report.includes('33/33')||!report.includes('4/4')||!report.includes('185'))process.exit(1);console.log('UX synthesis source check: 4 unique P2 findings; 33+4 routes; 185 screenshots PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation. It checks retained audit sources and does not claim new browser or independent-review coverage."
+    },
+    {
+      "command": "node scripts/harness/check-audit-coverage.mjs --root ..",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Workspace report-only scan completed: 0 findings, 49 advisory warnings over 410 write routes. Findings were not promoted without individual review; this scan does not run writes."
+    }
+  ],
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-GLOBAL-AUDIT.md",
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-ISSUES.md",
+    "docs/audits/OPS-UX-VISUAL-BASELINE.md",
+    "docs/audits/OPS-UX-GAP-MATRIX.md",
+    "docs/audits/OPS-UX-EVIDENCE/README.md"
+  ],
+  "knownGaps": [
+    "All registered paths and screenshot records do not mean every dynamic child view or terminal state was exercised.",
+    "Independent sampling of P0/P1 and disputed evidence, complete role matrix and provider acceptance remain open."
+  ],
+  "runtimeSensitive": false,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-synthesis/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/summary.md"
+  }
+}

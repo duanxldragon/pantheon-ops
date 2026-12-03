@@ -50,6 +50,7 @@
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/journeys.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/findings.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/review.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md"
     ],
     "modify": [
@@ -92,7 +93,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-resources/2026-12-02-ops-ux-audit-resources.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-resources/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

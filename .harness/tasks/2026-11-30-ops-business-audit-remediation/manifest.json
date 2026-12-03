@@ -4,7 +4,7 @@
   "title": "11 月 29 日业务审查整改父计划",
   "goal": "按已复核的业务审查拆解独立交付包，以明确范围、依赖和候选验收证据收口。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "in-progress",
   "priority": "P1",
   "deliveryTier": "L2",
   "childTasks": [
@@ -143,7 +143,7 @@
     "taskDoc": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
     "evidenceDir": ".harness/evidence/2026-11-30-ops-business-audit-remediation/",
     "summaryFile": ".harness/evidence/2026-11-30-ops-business-audit-remediation/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-business-audit-remediation/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",

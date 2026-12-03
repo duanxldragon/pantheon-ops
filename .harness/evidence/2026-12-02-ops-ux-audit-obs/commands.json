@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-obs",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const rows=JSON.parse(fs.readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')).results.filter(r=>r.registeredPath==='/business/observability'||r.registeredPath.startsWith('/business/observability/'));const paths=[...new Set(rows.map(r=>r.registeredPath))];if(paths.length!==4||rows.length!==20||rows.some(r=>!r.file)||paths.some(p=>new Set(rows.filter(r=>r.registeredPath===p).map(r=>r.mode)).size!==5))process.exit(1);console.log('obs: 4 routes x 5 modes PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation; validates retained screenshot records, not a fresh provider session."
+    },
+    {
+      "command": "Playwright metrics, alert notification, log/trace provider journey replay",
+      "cwd": "frontend",
+      "status": "not-run",
+      "notes": "Provider activation condition (available approved test data) is unmet; no external system was contacted."
+    }
+  ],
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "docs/audits/OPS-UX-EVIDENCE/README.md"
+  ],
+  "knownGaps": [
+    "No approved metrics/log/trace provider test data was available for end-to-end flows.",
+    "Alert notification delivery and real role permissions remain unverified."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-obs/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-obs/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-obs/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-obs/summary.md"
+  }
+}

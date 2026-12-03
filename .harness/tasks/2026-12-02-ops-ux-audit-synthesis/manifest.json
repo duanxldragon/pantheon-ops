@@ -95,7 +95,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-synthesis/2026-12-02-ops-ux-audit-synthesis.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

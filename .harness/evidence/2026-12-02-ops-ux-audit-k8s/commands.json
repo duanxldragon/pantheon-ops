@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-k8s",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const rows=JSON.parse(fs.readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')).results.filter(r=>r.registeredPath==='/business/cicd/argocd'||r.registeredPath==='/business/k8s'||r.registeredPath.startsWith('/business/k8s/'));const paths=[...new Set(rows.map(r=>r.registeredPath))];if(paths.length!==9||rows.length!==45||rows.some(r=>!r.file)||paths.some(p=>new Set(rows.filter(r=>r.registeredPath===p).map(r=>r.mode)).size!==5))process.exit(1);console.log('k8s: 9 routes x 5 modes PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation; validates retained screenshot records, not a fresh provider session."
+    },
+    {
+      "command": "ArgoCD provider object/RBAC and deployment replay",
+      "cwd": "frontend",
+      "status": "not-run",
+      "notes": "No ArgoCD server/provider record is available in the isolated copy; no GitOps operation was attempted. Current-candidate K8s/Velero read-only results are recorded separately."
+    }
+  ],
+  "supplementaryLiveRun": {
+    "runId": "2026-12-03-current-worktree-live-k8s-readonly",
+    "candidateHead": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+    "evidence": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/live-k8s-2026-12-03.json",
+    "k8sPagesTestsPassed": 18,
+    "veleroWorkbenchTestsPassed": 1,
+    "remoteClusterMutations": 0,
+    "notes": "K8s page suite includes live cluster/Service reads but fixture-backed CRUD/Ingress states; Velero sync writes only to an isolated local database clone."
+  },
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "frontend/tests/smoke/business/k8s"
+  ],
+  "supplementaryWorkloadRun": {
+    "runId": "2026-12-03-115-live-workload-pods",
+    "candidateHead": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "backendSha256Before": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+    "backendSha256After": "0184DF1316FA378636C1DA7E828C5BB16C945D16B7736A60EDA9369704D6E4A5",
+    "evidence": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/live-115-workload-pods-2026-12-03.json",
+    "deployments": 4,
+    "pods": 1,
+    "podLogFrames": 27,
+    "remoteClusterMutations": 0,
+    "notes": "Admin session against the isolated clone: Deployment list, namespace filter, fail-closed unbound namespace, Pod list and Pod log WebSocket. Live run exposed a 500 envelope code for k8s.namespace.binding_required on workload endpoints; workloadErrorCode now returns 403 and was re-verified live."
+  },
+  "knownGaps": [
+    "Browser-level workload/Pod detail subview and Kubernetes events remain unverified against the live provider.",
+    "Non-admin RBAC matrix and configmap/secret/storage/namespace ownership envelope codes remain open.",
+    "No ArgoCD provider record is available, so GitOps object/RBAC/deployment operations remain unverified.",
+    "Independent review remains pending."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-k8s/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-k8s/summary.md"
+  }
+}

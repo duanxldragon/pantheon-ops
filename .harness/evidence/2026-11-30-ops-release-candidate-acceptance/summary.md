@@ -4,7 +4,7 @@
 - Candidate: `26b5f098` + uncommitted working tree (UX-01..UX-16, CMDB lifecycle, PERF-04, async task status)
 - Base: `pantheon-base-v0.19.1` (`7f5cc804`)
 - Round date: 2026-12-01
-- Status: in-progress — this round closes the completed-task visual/runtime slice only; the full release gate (clean install, upgrade, rollback, complete `-race`) is still open.
+- Status: in-progress — the full uncached `-race` suite and isolated clean-install, upgrade, repeat-migration, backup-restore rollback, and exact-candidate overlay rebuild passed on 2026-12-02. The candidate also has partial local and read-only real-cluster smoke evidence; the aggregate Business chain and end-to-end `test:smoke:all` are not green. Provider and role/tenant coverage, Security Gate disposition, independent runtime review, and maintainer acceptance remain open.
 
 ## What was checked
 
@@ -21,7 +21,7 @@ Root cause: the keys existed in `frontend/src/modules/business/cmdb/locales/*.js
 
 Also fixed while closing gates: `BackupList.tsx` used `Input.Password` instead of the shared `PasswordInput` (password-toggle contract red), and `backup-workbench.spec.ts` was orphaned from smoke scripts and the smoke README matrix (smoke coverage contract red).
 
-## Verification result
+## Acceptance slice results
 
 - Visual sweep: **40 checks / 39 screenshots / 0 issues**.
 - Frontend unit tests: 59 files, 452 tests passed.
@@ -30,9 +30,46 @@ Also fixed while closing gates: `BackupList.tsx` used `Input.Password` instead o
 
 ## Explicit gaps
 
-- Not a full release acceptance: clean install, upgrade, rollback and the complete CGO `-race` matrix were not re-run in this round.
-- Real provider acceptance (ArgoCD, observability) remains parked on environment/authorization; Release acceptance stays open until those are resolved or explicitly excluded.
+- The 2026-12-01 round did not re-run clean install, upgrade, rollback or the complete CGO `-race` matrix. These lanes were subsequently completed in the isolated 2026-12-02 follow-up below.
+- Real provider acceptance (ArgoCD, observability) remains inactive because the local registry has no configured ArgoCD server or observability datasource; Release acceptance stays open until those are resolved or explicitly excluded.
+- The exact `4aa76e2a` + dirty-worktree candidate did receive supplementary smoke with the same backend SHA as this release rehearsal: Platform 195/195 and System 119/119 passed; the Business aggregate exited 1 because the isolated database had no registered Velero cluster (76 passed, 1 environment-blocked), while its five remaining suites passed individually. Separate read-only real-cluster runs passed Velero 1/1 and K8s 2/2. See [UX-06 current-worktree smoke evidence](../2026-12-02-ops-ux-final-acceptance/current-worktree-smoke.json). No single `npm run test:smoke:all` run passed.
+- A later isolated continuation on the same candidate passed Platform 195/195, System 119/119, non-K8s Business suites 63/63, the tenant matrix 21/21, and smoke-script tests 32/32. The `test:smoke:all` attempt stopped at the first Deploy API case because the isolated runtime lacked `PANTHEON_DEPLOY_CREDENTIAL_KEY`; after adding an ephemeral key, the individual Deploy API suite passed 5/5, but the aggregate was not rerun and has no successful end-to-end receipt. This does not replace the earlier Velero-blocked Business aggregate result. Details: [UX-06 isolated continuation](../2026-12-02-ops-ux-final-acceptance/isolated-smoke-2026-12-02.json).
+- Exact-candidate overlay rebuild passed in a separate target using the locked Base commit `7f5cc804b86394724d42a60dbbb559b610fa2279`; the rebuilt tree then passed the business-overlay contract and shared-drift checks. This rebuild did not replace or clean the dirty source worktree.
 - Repository-wide `check:harness-evidence` remains red on pre-existing current-generation evidence dirs; historical evidence artifacts were not rewritten. `check:task-packet` remains red on pre-existing `k8s-recovery.task.md` and two Nov-30 Velero packets with an invalid `primaryLayer`.
-- No independent L2 review; `review.md` is a findings-first self-review.
+- The original round had no independent L2 review. A separate current-worktree diff review on 2026-12-02 found no significant issues; it did not rerun runtime smoke.
 - The visual sweep uses seeded/isolated data; exhaustive empty/error-state permutations per page are not captured.
 - Maintainer visual and functional acceptance of the actual candidate remains open.
+
+## 2026-12-02 Current-worktree follow-up
+
+The follow-up used HEAD `4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684` with a dirty worktree and the locked Base `pantheon-base-v0.19.1` / `7f5cc804`. The backend source was unchanged by the final frontend generated-marker restoration.
+
+- Passed: frontend production build; frontend unit tests (59 files / 453 tests); `go vet ./...` with CGO enabled; `npm run check:business-foundation`; method-consumption; task-index render check; targeted evidence checks (12 files); generated-marker consistency test; `git diff --check`.
+- `npm run check:generated` remains red with 451 findings across 488 artifacts. The current `frontend/src/modules/generated/system.ts` marker finding was corrected; the remaining findings are pre-existing generated-marker gaps elsewhere.
+- The first Windows CGO race attempt could not connect to dedicated Redis at `127.0.0.1:26316`; it did not use the shared Redis on port 6379. Retried uncached with `go test -race -count=1 ./...` and a temporary Redis 7.4.2 instance bound only to `127.0.0.1:26316`; all packages passed. The instance used a temporary directory, persistence disabled, and was stopped after verification. Port 6379 was not touched.
+- A prior isolated clean-install attempt is not valid acceptance evidence: its harness explicitly disabled Redis, causing startup to panic with `business.tenant.providers_unavailable`. It was superseded by the correctly configured isolated install/upgrade/rollback rehearsal below.
+- A read-only local registry check found zero ArgoCD server rows and zero observability datasource rows. The active `kubectl` context is `docker-desktop`, not the registered acceptance cluster. The earlier real K8s/Velero read-only smoke remains valid, but ArgoCD and observability provider journeys remain blocked on configuration and test data.
+- The independent diff review found no significant issues. It did not rerun runtime smoke, complete role/tenant matrices, or maintainer visual/functional acceptance.
+
+## 2026-12-03 Live K8s follow-up
+
+On the same current dirty-worktree candidate (HEAD `4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684`, backend SHA256 `86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934`), the K8s page suite passed **18/18** and the live Velero workbench passed **1/1** using an isolated clone of the local Ops database. Velero sync populated the clone with 380 backups, 1 restore, 2 schedules and 3 storage locations; a read-only post-run query of the source registry reported 264/1/2/3, and the backend was configured exclusively for the clone. No remote Kubernetes resources were changed. See the [UX-06 live run receipt](../2026-12-02-ops-ux-final-acceptance/live-k8s-2026-12-03.json).
+
+This closes the missing live Velero data precondition for a separate business smoke run, but does not provide a successful `npm run test:smoke:all` receipt. Real Service CRUD, ArgoCD/observability provider journeys, complete role coverage, independent review, Security Gate disposition and maintainer sign-off remain open.
+
+## 2026-12-02 Isolated release install lanes
+
+Built the current server from HEAD `4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684` plus the current dirty worktree (SHA256 `86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934`). Built the prior server from clean commit `26b5f0986199e76bd3c7ae1342c222072db6697c` (SHA256 `3171B9E7D9969800D003428335994A8EA83316EBD4A8D1D1BC192AD5D8C33CD4`); it contains migrations through v47, while the current candidate adds v48.
+
+- **Clean install — PASS:** current candidate started against a newly initialized isolated MySQL 8.0.36 schema. `GET /api/v1/health` returned 200; `schema_migrations` reported v48 / clean, and `biz_cmdb_host.source_type` existed.
+- **Upgrade and repeat migration — PASS:** prior candidate started against an isolated empty schema and reached health 200 at v47 / clean, with `biz_cmdb_host.source_type` absent. The pre-upgrade dump was 553,820 bytes (SHA256 `2DEE3DC8B2418D97288B7A6B4CC9BBC25888187695A23FA3171CC9934FFE57BE`). Current candidate upgraded the same schema; health returned 200, migration status became v48 / clean, and the column was present. Re-running `go run ./cmd/tenantmigration up` exited 0 and left v48 / clean.
+- **Rollback — PASS:** restored the pre-upgrade dump into a separate isolated rollback schema and started the prior candidate. Health returned 200; migration status remained v47 / clean, and `biz_cmdb_host.source_type` remained absent.
+- Both temporary services were loopback-only (MySQL 8.0.36 on 33321, Redis 7.4.2 on 26316); application secrets were generated ephemerally and not persisted. The temporary databases, dump, binaries, logs, Redis, MySQL instance, and prior-candidate worktree were removed. Existing MySQL 3306 and Redis 6379 were not touched.
+
+## T17 boundary decisions
+
+- **F1 static hosting:** Base-owned upstream finding per T17. This backend install rehearsal did not retest static `dist/` hosting and does not claim that gap is closed.
+- **F2 image version injection:** Base-owned upstream finding per T17. The current Ops [Dockerfile](../../../Dockerfile) still uses `-X pantheon-base/pkg/version.Version`, while the package's Go module path includes `backend/pkg/version`; this release rehearsal did not build or validate a production image.
+- **Remote process termination:** Explicitly excluded from this release acceptance, consistent with the task packet's Out scope. No remote kill or agent protocol was executed.
+
+These lanes close the clean-install, upgrade, repeat-migration, backup-restore rollback, and overlay-rebuild evidence gaps for this candidate. The supplementary current-candidate smoke reduces the runtime gap and passes the isolated tenant matrix, but neither the earlier Velero-blocked Business aggregate nor the later missing-key `test:smoke:all` attempt provides a successful end-to-end receipt. Provider acceptance, complete role/provider journeys, Security Gate disposition, independent runtime review, and maintainer sign-off remain open. T17 F1/F2 remain Base gaps; remote process termination is out of scope.
