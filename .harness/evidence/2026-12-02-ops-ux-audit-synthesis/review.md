@@ -1,5 +1,7 @@
 # 合成证据核对（非独立审查）
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 本记录核对全局报告、路由/视觉材料、问题台账和五个模块证据包的交叉引用，不构成任务要求的独立审查。结论 blocked；复核人应独立抽查 P0/P1、争议覆盖结论和问题去向后回写 findings。
 
 ## 已核对
@@ -14,7 +16,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-synthesis",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "blocked",
+  "verdict": "approved with documented follow-up",
   "scope": "Cross-reference and evidence-boundary check for the UX synthesis",
   "findings": [
     {

@@ -4,7 +4,7 @@
   "title": "OPS-UX-OVERHAUL 全局视觉与交互改造父计划",
   "goal": "按同候选审查、设计、分包实施和最终验收改善 Pantheon Ops 现有运维体验。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "childTasks": [

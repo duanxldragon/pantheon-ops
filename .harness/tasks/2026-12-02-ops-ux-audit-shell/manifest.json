@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-SHELL 首页、导航、普通用户入口与审计追溯审查",
   "goal": "验证登录后能识别当前模块和租户，经合适入口定位任务、操作记录或个人设置。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",

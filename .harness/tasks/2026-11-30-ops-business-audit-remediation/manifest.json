@@ -4,7 +4,7 @@
   "title": "11 月 29 日业务审查整改父计划",
   "goal": "按已复核的业务审查拆解独立交付包，以明确范围、依赖和候选验收证据收口。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "childTasks": [

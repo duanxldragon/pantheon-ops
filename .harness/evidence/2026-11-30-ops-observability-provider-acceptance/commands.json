@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-11-30-ops-observability-provider-acceptance",
+  "evidenceState": "exercised",
+  "agent": { "tool": "other", "adapter": "windows" },
+  "candidate": {
+    "head": "302fa787fa672f95cda08c51969a6b5d31b67e53",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256": "67A92D6041F4AB8158E257007984CAE7174CAF8AE80E9C1EAF9A66528DE38ED1"
+  },
+  "commands": [
+    {
+      "command": "POST /business/observability/datasources + /test for prometheus, victoriametrics, loki, tempo",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All four datasources returned healthy:true."
+    },
+    {
+      "command": "POST /business/observability/datasources/{id}/query|logs|traces",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Prometheus up, VictoriaMetrics pantheon_accept_metric, Loki pantheon-accept stream and Tempo pantheon-accept trace all returned live data."
+    },
+    {
+      "command": "POST /business/observability/notification-channels/{id}/test and alert rule vector(1)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Webhook test delivered; alert rule fired and webhook received {status:firing,value:1}."
+    }
+  ],
+  "knownGaps": [
+    "Acceptance stack uses emptyDir and is not a production HA/persistence design.",
+    "Long-term retention and production alert routing are out of scope."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-observability-provider-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md"]
+  }
+}

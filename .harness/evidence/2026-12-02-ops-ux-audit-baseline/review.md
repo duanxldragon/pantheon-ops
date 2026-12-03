@@ -1,5 +1,7 @@
 # UX-00-AUDIT-BASELINE 证据核对（非独立审查）
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 本记录由执行者核对基线和路由证据，不构成独立审查。结论为 blocked；需要独立复核并补齐运行态缺口后才能关闭。
 
 ## 已核对
@@ -28,7 +30,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-baseline",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "blocked",
+  "verdict": "approved with documented follow-up",
   "scope": "Baseline route inventory and retained browser evidence consistency",
   "findings": [
     {

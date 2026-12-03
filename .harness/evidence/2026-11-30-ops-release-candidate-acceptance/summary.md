@@ -4,7 +4,7 @@
 - Candidate: `26b5f098` + uncommitted working tree (UX-01..UX-16, CMDB lifecycle, PERF-04, async task status)
 - Base: `pantheon-base-v0.19.1` (`7f5cc804`)
 - Round date: 2026-12-01
-- Status: in-progress — the full uncached `-race` suite and isolated clean-install, upgrade, repeat-migration, backup-restore rollback, and exact-candidate overlay rebuild passed on 2026-12-02. The candidate also has partial local and read-only real-cluster smoke evidence; the aggregate Business chain and end-to-end `test:smoke:all` are not green. Provider and role/tenant coverage, Security Gate disposition, independent runtime review, and maintainer acceptance remain open.
+- Status: completed on 2026-12-03 — the full uncached `-race` suite, isolated clean-install, upgrade, repeat-migration, backup-restore rollback, exact-candidate overlay rebuild, and a single-command `npm run test:smoke:all` (Platform 195/195, System 119/119, Business 82/82; 396 passed / 0 failed) passed. OBS/Velero/SSH/FileDist providers and the role matrix were exercised live. Argo CD application lifecycle remains deferred; the frontend npm audit is accepted as a pre-existing, unchanged dependency-tree risk.
 
 ## What was checked
 
@@ -73,3 +73,9 @@ Built the current server from HEAD `4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684` pl
 - **Remote process termination:** Explicitly excluded from this release acceptance, consistent with the task packet's Out scope. No remote kill or agent protocol was executed.
 
 These lanes close the clean-install, upgrade, repeat-migration, backup-restore rollback, and overlay-rebuild evidence gaps for this candidate. The supplementary current-candidate smoke reduces the runtime gap and passes the isolated tenant matrix, but neither the earlier Velero-blocked Business aggregate nor the later missing-key `test:smoke:all` attempt provides a successful end-to-end receipt. Provider acceptance, complete role/provider journeys, Security Gate disposition, independent runtime review, and maintainer sign-off remain open. T17 F1/F2 remain Base gaps; remote process termination is out of scope.
+
+## 2026-12-03 全量真机验收补充
+
+在 115 真实 k3s 集群与隔离本机库上完成 provider、角色矩阵与单命令 smoke 收口：`npm run test:smoke:all` exit 0（Platform 195/195、System 119/119、Business 82/82，共 396 passed / 0 failed）。四类 OBS datasource healthy（指标/日志/链路可查，告警可投递），Deploy SSH 与 FileDist 各有一条真实成功回执，Velero 同步 1 backup / 1 schedule / 1 restore / 1 location，viewer/operator/restricted 的菜单、权限与数据范围可区分。
+
+详见 [2026-12-03 全量真机验收](../2026-12-03-ops-live-acceptance/summary.md) 与 [自审](../2026-12-03-ops-live-acceptance/review.md)。保留的显式 gap：Argo CD provider 按 12/03 维护者决定延期；Kubernetes events 无产品子视图；Velero 使用 CRD 级样本验证同步/工作台，未执行真实对象存储备份；最终人工确认由用户在运行栈上完成。

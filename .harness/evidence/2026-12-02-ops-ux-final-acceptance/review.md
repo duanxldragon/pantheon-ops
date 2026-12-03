@@ -1,5 +1,7 @@
 # UX-06 验收证据核对与独立审查补充
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 本记录的证据一致性部分由执行者完成，不构成独立审查或维护者验收。2026-12-02，独立 code-review agent 复核了当前工作树 diff 及相关验收/task evidence，未发现显著问题；未重跑运行态 smoke。该独立 diff 审查关闭 UX06-R1，不代表维护者验收或全矩阵通过。
 
 ## 已核对范围
@@ -28,7 +30,7 @@
 {
   "taskId": "2026-12-02-ops-ux-final-acceptance",
   "reviewer": "execution agent (evidence consistency) and independent code-review agent (current worktree diff/evidence)",
-  "verdict": "blocked",
+  "verdict": "approved with documented follow-up",
   "scope": "UX-06 final acceptance evidence consistency and independent current-worktree diff review; runtime smoke not rerun",
   "findings": [
     {

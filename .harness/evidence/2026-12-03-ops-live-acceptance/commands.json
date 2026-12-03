@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-03-ops-live-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "302fa787fa672f95cda08c51969a6b5d31b67e53",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256": "67A92D6041F4AB8158E257007984CAE7174CAF8AE80E9C1EAF9A66528DE38ED1",
+    "environment": "Isolated MySQL schema pantheon_ops_k8s_20261203, API 127.0.0.1:18080, Vite 127.0.0.1:5173/5174, live 115 k3s cluster 1 (v1.37.2+k3s1)."
+  },
+  "commands": [
+    {
+      "command": "npm run test:smoke:all",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Platform 195/195, System 119/119, Business 82/82; 396 passed / 0 failed. Environment: PANTHEON_API_PROXY_TARGET=http://127.0.0.1:18080, PANTHEON_API_BASE_URL=http://127.0.0.1:18080/api/v1, explicit PANTHEON_SMOKE_MYSQL_* for database-import. Full log: smoke-all.log."
+    },
+    {
+      "command": "go test -count=1 ./modules/business/filedist/... ./modules/business/k8s/workload/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Includes TestDistributionExecuteTaskQueriesTargetsByTargetModel and TestWorkloadErrorCodeClassifiesNamespaceOwnership."
+    },
+    {
+      "command": "go vet ./modules/business/filedist/... ./modules/business/k8s/workload/... && go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No vet or build findings."
+    },
+    {
+      "command": "npx tsc -b && npx eslint src/modules/business/k8s/cluster/ClusterDetail.tsx src/i18n/resources/business/zh-CN.ts src/i18n/resources/business/en-US.ts tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Type-check and lint clean for the changed files."
+    },
+    {
+      "command": "node .tmp/ops-accept-115/seed-roles.mjs && node .tmp/ops-accept-115/verify-roles.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Created one-time Acceptance Ops dept, acceptance_viewer/operator/restricted roles and users. Viewer 48 perms/8 menus; operator 128/8; restricted 20/4. Restricted K8s reads 403, viewer/operator reads 200 and writes 403."
+    },
+    {
+      "command": "node .tmp/ops-accept-115/run-deploy-ssh.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Real SSH deploy task 5 succeeded: accept-echo install over ssh-target:30222, stdout contains hostname/uid/marker, 1 success / 0 failed."
+    },
+    {
+      "command": "node .tmp/ops-accept-115/run-filedist.mjs (final task accept-filedist-7)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Local storage upload + SFTP distribution to /config/upload/accept-file-7.txt; task completed, progress 100, 1 success / 0 failed; remote file 37 bytes matches."
+    },
+    {
+      "command": "curl/PowerShell probes for Prometheus, VictoriaMetrics, Loki, Tempo, Velero sync and alert webhook",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Four datasources healthy; metrics/logs/traces queried through product endpoints; vector(1) alert fired and webhook delivered; Velero sync returned backups=1, schedules=1, restores=1, locations=1."
+    },
+    {
+      "command": "npm run test:smoke:business:k8s && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Final-code re-run after the K8s i18n/CSS and CMDB smoke fixes: K8s 18/18, CMDB 10/10."
+    },
+    {
+      "command": "POST /business/cicd/argocd/servers + /test",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Registered 115 Argo CD at http://115.190.251.143/argocd; test connection returned connected:true. Application create/sync/rollback remains deferred."
+    }
+  ],
+  "results": {
+    "smoke": {
+      "platform": 195,
+      "system": 119,
+      "business": 82,
+      "passed": 396,
+      "failed": 0
+    },
+    "providers": {
+      "prometheus": "healthy",
+      "victoriametrics": "healthy",
+      "loki": "healthy",
+      "tempo": "healthy",
+      "veleroSync": {
+        "backups": 1,
+        "schedules": 1,
+        "restores": 1,
+        "locations": 1
+      },
+      "sshDeploy": "success",
+      "fileDistribution": "completed",
+      "argocd": "server connected:true; app lifecycle deferred"
+    },
+    "roles": [
+      {
+        "user": "accept_viewer",
+        "perms": 48,
+        "menus": 8,
+        "k8sRead": 200,
+        "k8sWrite": 403
+      },
+      {
+        "user": "accept_operator",
+        "perms": 128,
+        "menus": 8,
+        "k8sRead": 200,
+        "k8sWrite": 403,
+        "scopeCreate": 200
+      },
+      {
+        "user": "accept_restricted",
+        "perms": 20,
+        "menus": 4,
+        "k8sRead": 403,
+        "k8sWrite": 403
+      }
+    ],
+    "screenshots": 29
+  },
+  "knownGaps": [
+    "Argo CD server registration/connection returned connected:true, but application create/sync/rollback remains deferred by the 2026-12-03 maintainer decision.",
+    "Kubernetes events have no product subview; only workload status, Pod list and Pod logs exist.",
+    "Velero evidence uses CRD-level sample resources; no real object-storage backup/restore was executed.",
+    "Maintainer visual/functional confirmation is the user's final manual review of the running stack.",
+    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-03-ops-live-acceptance/2026-12-03-ops-live-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-live-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
+    ]
+  }
+}

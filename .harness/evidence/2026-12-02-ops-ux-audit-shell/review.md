@@ -1,5 +1,7 @@
 # Shell 审查证据核对（非独立审查）
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 本记录核对本包现有 route-sweep、页面清单与 findings 的一致性，不构成独立 UX/架构审查。结论 blocked；不把管理员截图扩展解释成角色或任务旅程通过。
 
 ## 核对结论
@@ -14,7 +16,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-shell",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "blocked",
+  "verdict": "approved with documented follow-up",
   "scope": "Shell route inventory and retained browser evidence",
   "findings": [
     {

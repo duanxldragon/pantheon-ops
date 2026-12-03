@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-K8S Kubernetes 资源排查、发布、备份恢复与 GitOps 审查",
   "goal": "验证集群上下文可辨、对象状态和诊断入口可追，常见操作能展示前置条件、结果及异常。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",

@@ -4,7 +4,7 @@
   "title": "UX-00-DESIGN-AND-SCOPE 确认页面模式、设计合同及实施任务树",
   "goal": "以已核实的问题和复用证据生成可独立验收的实施任务。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",

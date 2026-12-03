@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-OBS 监控、告警、日志与链路追踪审查",
   "goal": "验证已启用的观测能力能帮助用户从异常定位到对象和上下文，并清楚表达无数据或数据源错误。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",

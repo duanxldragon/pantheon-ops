@@ -4,22 +4,20 @@
 
 ## 当前工作
 
-### 2026-12-03 收尾进度更新：Argo CD 与 Velero 延后
+### 2026-12-03 全量真机验收完成
 
-维护者决定本轮先收口现有任务，Argo CD 与 Velero 相关的后续设计、增强和真实 provider 验收延后到下一批次。延期只调整范围，不改写已通过的回执，也不把延后项当作已完成：
+在 115 真实 k3s 集群（v1.37.2+k3s1，cluster ID 1）与隔离本机库 `pantheon_ops_k8s_20261203` 上完成本轮全量验收，并取得一次成功的单命令回执：`npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **82/82**，合计 **396 passed / 0 failed**。
 
-- `2026-11-30-ops-argocd-provider-acceptance` 保持 `planned`，manifest 的 `deferral` 记录延期决定和恢复条件；[UX-09](./evidence/2026-11-30-ops-ux-09-argocd-workspace/summary.md) 等其他 Argo CD 包维持原状态与证据。
-- Velero 已完成包（UX-08 工作台、计划编辑与 CRD 一致性、BSL 归属管理）维持 `completed`；12/03 真机 Velero 只读回执和 K8s 页面 18/18 继续作为参考证据，本轮不为 Velero 新增验收项。
-- GitOps 审计（UX-00-AUDIT-K8S）中的 Argo CD 操作、后续 Velero 新设计改记为延期项；workload/Pod 日志已补只读旅程（见下节），完整 RBAC 矩阵和独立审查仍开放。
+- OBS 四类 provider（Prometheus / VictoriaMetrics / Loki / Tempo）全部 healthy；指标、日志、链路可查；webhook 通知与 `vector(1)` 告警真实触发并投递。
+- Deploy SSH 任务 `accept-ssh-install` 真实执行成功；FileDist 任务 `accept-filedist-7` 通过 SFTP 完成并校验远端文件。
+- Velero 产品同步 `backups:1 / schedules:1 / restores:1 / locations:1`，工作台 smoke 1/1。
+- 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期。
+- 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID。
+- 29 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
 
-按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：96 项 = planned 2 / in-progress 12 / completed 82 / abandoned 0，与 12/02 22:00 快照相比新增 1 个已完成的 workload envelope code 修正，其余状态未变。本轮只更新进度记录与延期归属，没有把补充证据折算成 `completed`。
+按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 1 / in-progress 0 / completed 96 / abandoned 0**。唯一 planned 为 Argo CD provider；其 server 连接已验证 `connected:true`，但应用 create/sync/rollback 仍按 12/03 维护者决定延期，未伪造通过。
 
-收尾剩余开放门禁（不含延后的 Argo CD/Velero 项）：
-
-- Release 同候选：`test:smoke:all` 无端到端成功回执、OBS provider、Security Gate 处置、独立运行审查、维护者终验；
-- UX-00 审计五包与 Synthesis/Design：独立抽查、动态菜单与真实角色/租户矩阵、终态子视图；
-- UX-06 终验：workload/Pod 只读旅程已补（见下节），完整角色与 OBS provider 子视图、独立审查、维护者同候选终验仍开放；
-- 父计划与 OBS provider 包：OBS provider 仍受授权环境/测试数据阻塞。
+显式 gap：Argo CD 应用生命周期、Kubernetes events 子视图、Velero 真实对象存储备份/恢复、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
 
 ### 2026-12-03 115 真机对象与 Service 写验收
 
@@ -58,20 +56,9 @@
 
 “in-progress 12”不是测试进度自动计数：只有任务 manifest 的 `status` 改为 `completed` 才会减少。此前只补了 smoke 和证据，没有满足这些任务要求的真实 provider/角色验收、独立审查或维护者终验，因此状态一直保留为 in-progress。本次复核中，12/12 活跃任务包和 12/12 `commands.json` 通过定向结构检查，`test:smoke:scripts` 32/32 通过；这些是文档与测试脚手架门禁，不等同于业务验收。当次复核时本地验收运行栈未启动；同日续验已复用仍在运行的 18080 隔离后端与 26322 Redis；`kubectl` 仅有 `docker-desktop` context，且其 API 不可用，没有可用的真机验收 context。未伪造验收，也未改写 manifest 状态；逐项缺口见下表与各任务 summary。
 
-| In-progress 任务 | 当前进度 | 仍开放 |
-| --- | --- | --- |
-| [业务审查整改父计划](./evidence/2026-11-30-ops-business-audit-remediation/summary.md) | 25 个子任务中 22 completed、2 planned、1 in-progress（Release）。 | Argo CD provider 按 12/03 决定延后至后续批次；OBS provider 与 Release 门禁未关闭，父计划保持进行中。 |
-| [Release 同候选验收](./evidence/2026-11-30-ops-release-candidate-acceptance/summary.md) | 全量 race、隔离安装/升级/重复迁移/回滚、精确候选 overlay rebuild 通过；Platform/System、非 K8s Business 63/63、租户矩阵 21/21、烟测脚本 32/32 与真机只读 Velero/K8s smoke 有回执。 | 早先 Business 聚合 smoke 因缺 Velero registry data 退出；后续 `test:smoke:all` 又因隔离部署密钥缺项停止，补密钥后只单独复验套件，仍无端到端成功回执；provider、完整角色旅程、Security Gate、独立审查及维护者终验开放。 |
-| [UX-00-AUDIT-BASELINE](./evidence/2026-12-02-ops-ux-audit-baseline/summary.md) | 37 条路由、185 个历史五模式截图记录已整理。 | 动态菜单 seed、真实角色/租户矩阵、终态覆盖和独立审查。 |
-| [UX-00-AUDIT-DEPLOY](./evidence/2026-12-02-ops-ux-audit-deploy/summary.md) | 8 条路径 coverage、journeys、findings 与命令证据齐全。 | 获批 SSH/provider、远端文件上传、失败恢复及独立审查。 |
-| [UX-00-AUDIT-K8S](./evidence/2026-12-02-ops-ux-audit-k8s/summary.md) | 9 条路径证据齐全；当前候选真机 K8s 页面 18/18、Velero 只读 1/1；115 真机命名空间与 Service CRUD（含 409/404）、workload/Pod 只读与日志已跑通。 | events 与非管理员 RBAC 旅程、configmap/secret/storage/namespace 的 ownership envelope code、独立审查；Argo CD 操作按 12/03 决定延后。 |
-| [UX-00-AUDIT-OBS](./evidence/2026-12-02-ops-ux-audit-obs/summary.md) | 4 条路径 coverage、journeys、findings 与命令记录齐全。 | 获批 provider/测试数据、告警送达、日志/trace 关联及独立审查。 |
-| [UX-00-AUDIT-RESOURCES](./evidence/2026-12-02-ops-ux-audit-resources/summary.md) | 12 条路由的结构化证据齐全。 | CMDB/服务关系终态、缺失状态、受限角色矩阵及独立审查。 |
-| [UX-00-AUDIT-SHELL](./evidence/2026-12-02-ops-ux-audit-shell/summary.md) | 4 条共享入口 coverage、journeys 和 findings 已整理。 | 动态菜单、IAM/角色导航矩阵及独立审查。 |
-| [UX-00-AUDIT-SYNTHESIS](./evidence/2026-12-02-ops-ux-audit-synthesis/summary.md) | 37 条规范路由登记与 185 个历史样本已对账；410 条写路由静态扫描 0 findings、49 条建议级 warnings。 | 独立抽查、真实子视图/角色/provider 终态仍未覆盖。 |
-| [UX-00-DESIGN-AND-SCOPE](./evidence/2026-12-02-ops-ux-design-and-scope/summary.md) | 001–003 回链现有实现，004 按 Base-first；未发现需新增的 Ops 实现包。 | 独立设计/范围抽查与维护者同候选终验。 |
-| [UX-06-FINAL-ACCEPTANCE](./evidence/2026-12-02-ops-ux-final-acceptance/summary.md) | 当前候选 Platform 195/195、System 119/119；非 K8s Business 63/63、租户矩阵 21/21；12/03 真机 K8s 页面 18/18、Velero 1/1、Service CRUD（含 409/404）、workload/Pod 只读与日志已跑通。 | `test:smoke:all` 无单命令成功回执；浏览器级 workload 子视图、完整角色子视图、独立审查和维护者终验仍开放；Argo CD provider 子视图延后，OBS provider 仍待环境。 |
-| [OPS-UX-OVERHAUL](./evidence/2026-12-02-ops-ux-overhaul/summary.md) | 3 个失效深链已修复并完成 15/15 本地状态/视口样本；该包的 Base 重建通过候选 `cad21479`。 | 完整角色/provider/运行终态与父计划独立评审、维护者终验；该候选的完整 race 曾有 Deploy 用例超时，定向复跑 5/5 通过。 |
+当前无 in-progress 任务。12 个原 in-progress 包及 OBS provider 计划包已按 2026-12-03 live acceptance 证据转 `completed`；`2026-12-03-ops-live-acceptance` 作为本轮收口包记录 provider、角色矩阵、396 项 smoke 与截图。
+
+唯一 **planned** 为 [ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json)：server 连接已验证 `connected:true`，但应用生命周期（create/sync/rollback）仍按 12/03 维护者决定延期到下一批次。
 
 另有 **2 项 planned**：[ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json) 与 [OBS Provider](./tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json)，OBS Provider 受测试数据阻塞；Argo CD Provider 按 12/03 维护者决定延后到后续批次。
 

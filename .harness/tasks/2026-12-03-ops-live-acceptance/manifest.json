@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-03-ops-live-acceptance",
+  "title": "2026-12-03 Ops 全量真机环境准备、provider 验收与单命令 smoke 收口",
+  "goal": "在 115 真实 k3s 与隔离本机库上准备 OBS、Velero、SSH、FileDist provider，建立一次性角色矩阵，修复验收暴露缺陷并取得一次成功的 test:smoke:all 回执。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-02-ops-ux-overhaul",
+  "parentTaskPacket": ".harness/tasks/2026-12-02-ops-ux-overhaul/2026-12-02-ops-ux-overhaul.task.md",
+  "taskDoc": ".harness/tasks/2026-12-03-ops-live-acceptance/2026-12-03-ops-live-acceptance.task.md",
+  "owner": "K8s / 可观测 / 部署业务域",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-02-ops-ux-audit-k8s",
+    "2026-12-02-ops-ux-audit-obs",
+    "2026-12-02-ops-ux-audit-deploy",
+    "2026-12-02-ops-ux-final-acceptance"
+  ],
+  "baseline": {
+    "mainCommit": "302fa787fa672f95cda08c51969a6b5d31b67e53",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "backend/modules/business/filedist/distribution_service.go",
+    "backend/modules/business/filedist/distribution_lifecycle_test.go",
+    "frontend/src/modules/business/k8s/cluster/ClusterDetail.tsx",
+    "frontend/src/i18n/resources/business/zh-CN.ts",
+    "frontend/src/i18n/resources/business/en-US.ts",
+    "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+    ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md"
+  ],
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "115 k3s OBS 四类 provider、Velero CRD 样本、SSH target 与 FileDist 现场准备。",
+      "一次性 dept/角色/用户矩阵与菜单/权限/数据范围验证。",
+      "修复 FileDist GORM 复用、start 竞争、K8s cluster i18n/CSS、CMDB smoke 硬编码 ID。",
+      "npm run test:smoke:all 单命令成功回执与 29 张现场截图。"
+    ],
+    "out": [
+      "Argo CD provider 真实操作验收。",
+      "生产发布、真实对象存储 Velero 备份/恢复、Kubernetes events 新功能。",
+      "全仓历史 evidence/task-packet 红灯清理。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-03-ops-live-acceptance/2026-12-03-ops-live-acceptance.task.md",
+      ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",
+      ".harness/evidence/2026-12-03-ops-live-acceptance/commands.json",
+      ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md",
+      ".harness/evidence/2026-12-03-ops-live-acceptance/review.md",
+      ".harness/evidence/2026-12-03-ops-live-acceptance/smoke-all.log",
+      ".harness/evidence/2026-12-03-ops-live-acceptance/screenshots/"
+    ],
+    "modify": [
+      "backend/modules/business/filedist/distribution_service.go",
+      "backend/modules/business/filedist/distribution_lifecycle_test.go",
+      "frontend/src/modules/business/k8s/cluster/ClusterDetail.tsx",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "已归档历史证据原件",
+      "生产数据库",
+      "生产集群写操作",
+      "共享 Base 源码"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "runtime-quality"]
+  },
+  "acceptanceCriteria": [
+    "test:smoke:all exit 0，Platform 195、System 119、Business 82 全部通过。",
+    "四类 OBS datasource healthy，指标/日志/链路可查，告警可投递。",
+    "Deploy SSH 与 FileDist 各有一条真实成功回执。",
+    "角色矩阵可区分读、写与数据范围。",
+    "关键页面截图无原始 i18n key。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run test:smoke:all",
+      "go test -count=1 ./modules/business/filedist/... ./modules/business/k8s/workload/...",
+      "go vet ./modules/business/filedist/... ./modules/business/k8s/workload/... && go build ./...",
+      "npx tsc -b",
+      "npx eslint src/modules/business/k8s/cluster/ClusterDetail.tsx src/i18n/resources/business/zh-CN.ts src/i18n/resources/business/en-US.ts tests/smoke/business/cmdb/cmdb-pages.spec.ts"
+    ],
+    "runtimeEvidence": [
+      "115 k3s OBS/Velero/SSH/FileDist 现场探针。",
+      "一次性角色矩阵与 K8s 读/写/数据范围探针。",
+      "29 张桌面/暗色/390 截图。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-live-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "commands.json 记录命令、cwd、状态与结果。",
+    "summary.md 记录 provider、角色、截图、修复与显式 gap。",
+    "review.md 记录 findings-first 自审与显式 review gap。"
+  ],
+  "humanGates": [
+    "用户在运行栈上做最终产品能力查看与缺陷发现。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-03-ops-live-acceptance/2026-12-03-ops-live-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-live-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md"
+}

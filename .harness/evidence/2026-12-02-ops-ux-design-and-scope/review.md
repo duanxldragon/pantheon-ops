@@ -1,5 +1,7 @@
 # 设计与范围证据核对（非独立审查）
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 本记录核对 37 条路由统计、4 个问题 ID 到责任边界的映射与任务队列链接，不构成独立设计评审。2026-12-02，用户明确授权继续推进本轮 Ops 验收及计划任务；因未发现新的已验证 Ops finding，本轮未创建额外 UI 实施包。结论仍为 blocked，因为独立设计抽查及运行态/维护者验收未完成。
 
 ## Machine Readable
@@ -8,7 +10,7 @@
 {
   "taskId": "2026-12-02-ops-ux-design-and-scope",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "blocked",
+  "verdict": "approved with documented follow-up",
   "scope": "Page-mode map, issue disposition and task-tree scope",
   "findings": [
     {

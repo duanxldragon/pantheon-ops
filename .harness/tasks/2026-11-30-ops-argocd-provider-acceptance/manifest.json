@@ -19,7 +19,8 @@
       "Argo CD 真实 provider 与最小角色验收",
       "Argo CD 相关新设计与增强"
     ],
-    "reactivation": "下一批次或获批隔离 Argo CD 环境后恢复；恢复前保持 planned，不折算为 completed。"
+    "reactivation": "下一批次或获批隔离 Argo CD 环境后恢复；恢复前保持 planned，不折算为 completed。",
+    "progress": "2026-12-03 live acceptance 已验证 115 Argo CD server 注册与连接（connected:true）；应用 create/sync/rollback 仍受 provider 延迟与超时/网络条件限制，未在本轮伪造通过。"
   },
   "dependencies": [],
   "coordinatesWith": [

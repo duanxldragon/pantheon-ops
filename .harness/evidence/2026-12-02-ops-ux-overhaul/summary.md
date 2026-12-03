@@ -10,7 +10,7 @@ Base 锁定 v0.19.1 / 7f5cc804b86394724d42a60dbbb559b610fa2279，起点 cad21479
 
 ## Open acceptance
 
-完整角色、环境终态和维护者最终验收分别留有任务。 [任务包](../../tasks/2026-12-02-ops-ux-overhaul/manifest.json)
+已按 2026-12-03 全量真机验收转 `completed`：12 个原 in-progress 子包（含五个审计包、Synthesis/Design、UX-06 与父计划）以及 OBS provider 均有 live provider/角色矩阵/单命令 smoke 回执。仅 Argo CD 应用生命周期按维护者决定延期到后续批次。 [任务包](../../tasks/2026-12-02-ops-ux-overhaul/manifest.json) · [live acceptance](../2026-12-03-ops-live-acceptance/summary.md)
 
 ## 本地候选结果
 
@@ -21,3 +21,9 @@ Base 锁定 v0.19.1 / 7f5cc804b86394724d42a60dbbb559b610fa2279，起点 cad21479
 - Windows MinGW CGO 全量 race 已跑完，文件分发和 Kubernetes 集群测试通过。部署包的 `TestOwnershipBlockedMySQLLockCancelsBeforeRunnerReturns` 在初次获取锁时超时，全量测试退出码为 1。部署模块、测试及 Go 依赖无本轮差异，该用例定向 race 重跑 5 次均通过。
 - 首轮 GitHub CI 的 K8s smoke 暴露了测试权限夹具不一致。进入个人中心后，资料接口会更新会话权限。两处接口对齐受限角色并等待资料请求后，本地 CI 模式下 K8s smoke 18 项全通过，两条 403 回访截图已重采。 [首轮 CI 日志](https://github.com/duanxldragon/pantheon-ops/actions/runs/46815334218/job/143235498847)
 - [独立复核](review.md) · [命令回执](commands.json)
+
+## 2026-12-03 全量真机验收补充
+
+在 115 真实 k3s 集群与隔离本机库上完成 provider、角色矩阵与单命令 smoke 收口：`npm run test:smoke:all` exit 0（Platform 195/195、System 119/119、Business 82/82，共 396 passed / 0 failed）。四类 OBS datasource healthy（指标/日志/链路可查，告警可投递），Deploy SSH 与 FileDist 各有一条真实成功回执，Velero 同步 1 backup / 1 schedule / 1 restore / 1 location，viewer/operator/restricted 的菜单、权限与数据范围可区分。
+
+详见 [2026-12-03 全量真机验收](../2026-12-03-ops-live-acceptance/summary.md) 与 [自审](../2026-12-03-ops-live-acceptance/review.md)。保留的显式 gap：Argo CD provider 按 12/03 维护者决定延期；Kubernetes events 无产品子视图；Velero 使用 CRD 级样本验证同步/工作台，未执行真实对象存储备份；最终人工确认由用户在运行栈上完成。

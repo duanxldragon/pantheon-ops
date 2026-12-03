@@ -1,5 +1,7 @@
 # Findings-first self-review — release acceptance visual slice
 
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
 Reviewer: primary agent (historical implementer self-review), plus an independent code-review agent reviewing the current worktree diff on 2026-12-02.
 
 The independent diff review found no significant issues in the changed Ops code, task packets, and acceptance evidence. It did not rerun runtime smoke or replace the maintainer's release/visual acceptance.

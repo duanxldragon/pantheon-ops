@@ -1,0 +1,87 @@
+# 2026-12-03 Ops 全量真机验收
+
+## 候选
+
+- HEAD `302fa787fa672f95cda08c51969a6b5d31b67e53`（当前工作树含本轮修复）
+- Base 锁定 `pantheon-base-v0.19.1` / `7f5cc804b86394724d42a60dbbb559b610fa2279`
+- 后端二进制 SHA256 `67A92D6041F4AB8158E257007984CAE7174CAF8AE80E9C1EAF9A66528DE38ED1`
+
+## 环境
+
+- 隔离数据库 `pantheon_ops_k8s_20261203`，API `127.0.0.1:18080`
+- 前端 Vite `127.0.0.1:5173`（hover/截图）与 smoke 临时 `5173/5174`
+- 真实 115 k3s 集群（cluster ID 1，`https://115.190.251.143:6443`，v1.37.2+k3s1，healthy）
+- MySQL `127.0.0.1:3306`、Redis 本机隔离实例；未触碰共享生产库
+
+## 真实 provider
+
+### OBS 四类 provider（115 k3s）
+
+| Provider        | 地址                                | 验证                                                                               |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Prometheus      | `http://115.190.251.143/prometheus` | datasource healthy；`up`、`prometheus_build_info` 可查                             |
+| VictoriaMetrics | `http://115.190.251.143/vm`         | datasource healthy；`pantheon_accept_metric` 可查                                  |
+| Loki            | `http://115.190.251.143/loki`       | datasource healthy；`{job="pantheon-accept"}` 返回真实日志                         |
+| Tempo           | `http://115.190.251.143/tempo`      | datasource healthy；`service.name=pantheon-accept` trace 可搜索、可按 traceID 读取 |
+
+- 四类 datasource 在 Pantheon 中创建并 `test` 返回 `healthy:true`。
+- 创建 webhook 通知渠道并测试成功；创建 `vector(1)` 告警规则（interval 60s、for 60s），真实触发 firing 并投递到 webhook receiver。
+- 监控对象 `Acceptance Prometheus` 创建成功。
+
+### Velero
+
+- 115 集群已创建 `velero` namespace、Velero CRD（v1.19.0）与示例 Backup / Schedule / Restore / BackupStorageLocation。
+- 产品 `POST /business/k8s/backup/sync?clusterId=1` 返回 `backups:1, schedules:1, restores:1, locations:1`；`backup-workbench.spec.ts` 1/1 通过。
+- 说明：本轮为 UI/同步验收准备了 CRD 级资源样本；未执行真实对象存储备份/恢复。
+
+### Deploy SSH
+
+- 在 115 集群部署 `ssh-target`（OpenSSH 10.3，NodePort 30222，用户 `pantheon`，SFTP 可用）。
+- 产品 CMDB host `accept-ssh-target`、deploy credential `accept-ssh-key`、package `accept-echo`。
+- 任务 `accept-ssh-install`（task 5）真实 SSH 执行成功：stdout 含 `pantheon-accept-ssh`、hostname、uid，Duration 11s，1 成功 / 0 失败。
+
+### FileDist
+
+- 本地 storage `accept-local`，上传 `accept-file.txt`。
+- 分发任务 `accept-filedist-7` 通过 SFTP 写入 `/config/upload/accept-file-7.txt`，任务 `completed`，progress 100，1 成功 / 0 失败；远端文件 37 字节且内容一致。
+
+## 角色与数据范围
+
+| 用户                | 角色                    | 权限数 | 菜单         | K8s 工作负载读 | K8s 写                    | 业务域列表           |
+| ------------------- | ----------------------- | ------ | ------------ | -------------- | ------------------------- | -------------------- |
+| `accept_viewer`     | `acceptance_viewer`     | 48     | 8 个业务菜单 | 200（5 条）    | 403                       | 仅本范围 1 个        |
+| `accept_operator`   | `acceptance_operator`   | 128    | 8 个业务菜单 | 200（5 条）    | 403（namespace 归属拒绝） | 1 个；创建 scope 200 |
+| `accept_restricted` | `acceptance_restricted` | 20     | 4 个业务菜单 | 403            | 403                       | 仅 dept 2 的 1 个    |
+
+- 动态菜单按角色裁剪：restricted 只看到 CMDB、业务域、服务目录、可观测中心。
+- 一次性 dept `Acceptance Ops`（id 2）与角色/用户已创建；验收结束后可按需清理。
+
+## 自动化
+
+- `npm run test:smoke:all` **exit 0**：Platform 195/195、System 119/119、Business 82/82，共 **396 passed / 0 failed**。
+- 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。
+- 关键子套件：K8s 18/18、Velero 1/1、Deploy 17/17 + API 5/5、Observability 5/5、Service 21/21、CMDB 10/10、Platform full 77/77。
+- `go test ./modules/business/filedist/...`、`go build ./...`、前端 `tsc -b` 通过（见 commands.json）。
+
+## 本轮修复
+
+1. K8s workload 命名空间归属拒绝 500 → 403（前序提交 `e720829c`）。
+2. FileDist `executeTask` 复用 task 模型查询 targets 导致 `Unknown column 'task_id'`；改为独立 session + target model。
+3. FileDist 进度监控复用 target 模型更新 task 导致 `Unknown column 'failed_count'`；改为每次查询独立 session。
+4. FileDist 手动 start 与 due dispatcher 竞争返回 409；running 状态改为幂等成功。
+5. K8s cluster detail 缺 i18n 键（CPU/内存/API Server/节点表头/状态）与 CMDB hero CSS；补齐 zh-CN/en-US 并复用 `cmdb.css`。
+6. CMDB smoke 的 host detail 用例硬编码 `/host/1`，在验收库与真实 host 冲突；改为缺失 ID `987654321`。
+
+## 截图
+
+29 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403。
+
+- Argo CD：115 集群 `argocd` namespace 的 server 已通过 Traefik `/argocd` 暴露并注册，产品测试连接返回 `connected:true`；应用 create/sync/rollback 仍按 12/03 维护者决定延期。
+- 最终代码复跑 `k8s-pages.spec.ts` 18/18、`cmdb-pages.spec.ts` 10/10。
+
+## 显式 gap
+
+- Argo CD provider 仍按 12/03 维护者决定延期；未在本轮重新做真实 provider 操作验收。
+- Kubernetes events 子视图在产品中不存在（当前只有 workload 状态、Pod 列表与 Pod 日志）；作为产品能力缺口记录，不是测试失败。
+- 维护者最终视觉/功能确认由用户在运行栈上完成；本记录不替代人工签字。
+- 全仓 `check:harness-evidence` / `check:task-packet` 历史红灯未改写。

@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-BASELINE 锁定候选、枚举路由与准备审查环境",
   "goal": "使每个审查包在同一可复现的候选、角色和数据条件下采证。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",

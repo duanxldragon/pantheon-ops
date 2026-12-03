@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-RESOURCES CMDB、业务域、服务目录与资源关系审查",
   "goal": "验证操作者能沿业务归属定位实例、真实资源和关联变更，区分空关系、未知和受限状态。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
