@@ -44,6 +44,12 @@ func observedApplicationOutcome(status *ArgoCDApplicationStatus) applicationOutc
 		if status.Sync.Status == AppStatusSynced && status.Health.Status == HealthHealthy {
 			return applicationOutcome{status: AppStatusSynced, historyStatus: syncHistorySucceeded, finished: true}
 		}
+		if status.Sync.Status == AppStatusOutOfSync && status.Health.Status == HealthHealthy {
+			// The operation succeeded, but a newer commit left the app OutOfSync.
+			// Finish the history so rollback/next sync is not blocked by a stale
+			// Running row; keep the app status truthful.
+			return applicationOutcome{status: appStatusProgressing, historyStatus: syncHistorySucceeded, finished: true}
+		}
 		return applicationOutcome{status: appStatusProgressing, historyStatus: syncHistoryRunning}
 	case "Running", "Terminating":
 		return applicationOutcome{status: appStatusProgressing, historyStatus: syncHistoryRunning}
@@ -63,7 +69,13 @@ func historyMatchesObservation(history *ArgoCDSyncHistory, status *ArgoCDApplica
 	if observedRevision == "" {
 		observedRevision = status.Sync.Revision
 	}
-	return observedRevision == history.Revision
+	if observedRevision == history.Revision {
+		return true
+	}
+	// Argo CD resolves a requested branch/tag to a commit SHA. The comparedTo
+	// source still carries the requested ref, so a history recorded as "main"
+	// matches an operation whose sync revision is the resolved SHA.
+	return status.Sync.ComparedTo.Source.TargetRevision == history.Revision
 }
 
 func sameApplicationSource(current, observed *ArgoCDApplication) bool {

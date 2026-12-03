@@ -148,8 +148,13 @@ type ArgoCDApplicationStatus struct {
 		Status string `json:"status"`
 	} `json:"health"`
 	Sync struct {
-		Status   string `json:"status"`
-		Revision string `json:"revision"`
+		Status     string `json:"status"`
+		Revision   string `json:"revision"`
+		ComparedTo struct {
+			Source struct {
+				TargetRevision string `json:"targetRevision"`
+			} `json:"source"`
+		} `json:"comparedTo"`
 	} `json:"sync"`
 	OperationState *struct {
 		Phase     string     `json:"phase"`

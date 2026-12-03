@@ -248,8 +248,11 @@ func (r *Reconciler) reconcileApplication(ctx context.Context, client *ArgoCDCli
 		if err != nil {
 			return err
 		}
-		// An observation obtained for an older request/source/state cannot overwrite a newer one.
-		if !sameApplicationSource(&current, &observed) || !current.UpdatedAt.Equal(observed.UpdatedAt) || latest.ID != history.ID {
+		// An observation obtained for an older request/source cannot overwrite a
+		// newer one. UpdatedAt is intentionally not compared: every status write
+		// bumps it, so concurrent observers of the same source/history would
+		// otherwise discard each other forever and leave the local state stale.
+		if !sameApplicationSource(&current, &observed) || latest.ID != history.ID {
 			return nil
 		}
 		outcome := observedApplicationOutcome(status)
