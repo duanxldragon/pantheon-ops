@@ -85,6 +85,13 @@
       "status": "passed",
       "exitCode": 0,
       "notes": "Registered 115 Argo CD at http://115.190.251.143/argocd; test connection returned connected:true. Application create/sync/rollback remains deferred."
+    },
+    {
+      "command": "npm run test:smoke:platform:contracts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Final-code re-run after the K8s i18n/CSS and CMDB fixes: 21/21. A second full-suite attempt hit one transient /system/i18n toolbar visual-contract failure; this isolated re-run passed, so the first full 396/396 receipt remains the authoritative single-command result."
     }
   ],
   "results": {

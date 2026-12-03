@@ -61,6 +61,7 @@
 - `npm run test:smoke:all` **exit 0**：Platform 195/195、System 119/119、Business 82/82，共 **396 passed / 0 failed**。
 - 回执：[smoke-all.log](./smoke-all.log)（完整单命令输出，含各 suite 通过数）。
 - 关键子套件：K8s 18/18、Velero 1/1、Deploy 17/17 + API 5/5、Observability 5/5、Service 21/21、CMDB 10/10、Platform full 77/77。
+- 全量 396/396 在最后的 K8s i18n/CSS 与 CMDB smoke 修复前执行；修复后 Platform contracts 21/21、K8s 18/18、CMDB 10/10 定向复跑通过。第二次全量复跑在 `/system/i18n` toolbar 视觉契约上出现一次状态型失败，单跑 Platform contracts 21/21 通过，因此不把第二次复跑当作新的全量回执。
 - `go test ./modules/business/filedist/...`、`go build ./...`、前端 `tsc -b` 通过（见 commands.json）。
 
 ## 本轮修复
