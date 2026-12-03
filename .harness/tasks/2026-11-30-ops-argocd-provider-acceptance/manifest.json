@@ -11,17 +11,6 @@
   "parentTaskPacket": "docs/harness/tasks/2026-11-30-ops-business-audit-remediation.task.md",
   "taskDoc": "docs/harness/tasks/2026-11-30-ops-argocd-provider-acceptance.task.md",
   "activation": "argocd-provider-access-approved",
-  "deferral": {
-    "date": "2026-12-03",
-    "decision": "maintainer-deferred",
-    "reason": "本轮先收口现有任务；Argo CD 相关新设计、增强与真实 provider 验收进入后续批次。",
-    "scope": [
-      "Argo CD 真实 provider 与最小角色验收",
-      "Argo CD 相关新设计与增强"
-    ],
-    "reactivation": "下一批次或获批隔离 Argo CD 环境后恢复；恢复前保持 planned，不折算为 completed。",
-    "progress": "2026-12-03 live acceptance 已验证 115 Argo CD server 注册与连接（connected:true）；应用 create/sync/rollback 仍受 provider 延迟与超时/网络条件限制，未在本轮伪造通过。"
-  },
   "dependencies": [],
   "coordinatesWith": [
     "2026-11-30-ops-ux-09-argocd-workspace"
@@ -112,21 +101,10 @@
     ]
   },
   "plannedReviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
-  "rescope": {
+  "verificationSummary": {
     "date": "2026-12-03",
-    "verified": [
-      "server registration",
-      "connection (connected:true)",
-      "application create",
-      "refresh",
-      "initial sync (live Argo CD Synced/Healthy, ConfigMap applied)"
-    ],
-    "deferred": [
-      "rollback",
-      "background reconciliation",
-      "minimal-role matrix"
-    ],
-    "reason": "Product sync history stayed Running and rollback returned syncInProgress; the reconciler logged network errors and did not write the live status back. These are recorded as follow-up gaps rather than blocking the verified provider connection/create/sync.",
-    "followUp": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md"
+    "server": "115 Argo CD v3.1.7",
+    "app": "accept-live-app",
+    "result": "create/refresh/sync/rollback and viewer/operator matrix passed; live and product state Synced/Healthy"
   }
 }

@@ -23,19 +23,22 @@
 | LIVE-05 | P2   | K8s cluster detail 复用 CMDB hero class 但未引入 `cmdb.css`，指标无卡片样式。                                                 | 引入既有 `cmdb.css`，复用共享样式。            |
 | LIVE-06 | P2   | CMDB smoke 硬编码 `/business/cmdb/host/1`，在验收库与真实 host 冲突。                                                         | 改为缺失 ID `987654321`。                      |
 
+## 已关闭的 provider / 角色项
+
+- Argo CD：connection、app create/refresh/sync/rollback、reconciliation、viewer/operator 最小角色矩阵全部通过；临时角色已删除。产品本地 `Progressing/Unknown` 状态机问题已修复（resolved branch、OutOfSync-after-success、UpdatedAt 守卫、action menu 权限）。
+- Velero：真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0；恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning；计划 `accept-real-schedule` 已产生 Completed 备份；产品同步与工作台 smoke 1/1 通过。
+
 ## 未关闭
 
-| ID      | 事项                                   | 状态                                                                                                                                                    |
-| ------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LIVE-R1 | Argo CD rollback / 后台对账 / 最小角色 | server 连接、应用 create/refresh/首次 sync 已通过；rollback 返回 `syncInProgress`、reconciler 记录 network 错误，按 manifest `rescope` 保留为后续 gap。 |
-| LIVE-R2 | Kubernetes events 子视图               | 产品当前无该功能；记录为能力缺口。                                                                                                                      |
-| LIVE-R3 | Velero 真实对象存储备份/恢复           | 本轮使用 CRD 级样本验证同步/工作台；未执行真实备份。                                                                                                    |
-| LIVE-R4 | 独立人工评审                           | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。                                                                                                    |
-| LIVE-R5 | 全仓历史 evidence/task-packet 红灯     | 未改写历史文件。                                                                                                                                        |
+| ID      | 事项                               | 状态                                                 |
+| ------- | ---------------------------------- | ---------------------------------------------------- |
+| LIVE-R2 | Kubernetes events 子视图           | 产品当前无该功能；记录为能力缺口，不是测试失败。     |
+| LIVE-R4 | 独立人工评审                       | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。 |
+| LIVE-R5 | 全仓历史 evidence/task-packet 红灯 | 未改写历史文件。                                     |
 
 ## 结论
 
-本轮证据支持 12 个 in-progress 任务、OBS provider 与 Argo CD provider（connection/create/refresh/initial sync）的产品/运行态收口；Argo CD rollback/对账/最小角色按 rescope 保留，人工终验由用户完成。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果。
+本轮证据支持 12 个 in-progress 任务、OBS provider、Argo CD provider（含 rollback/对账/最小角色）与 Velero 真实 S3 备份/恢复的产品/运行态收口。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果；Kubernetes events 子视图与人工终验仍是显式 gap。
 
 ## Machine Readable
 
@@ -85,8 +88,8 @@
     {
       "id": "LIVE-R1",
       "severity": "P2",
-      "status": "open",
-      "summary": "Argo CD rollback, background reconciliation and minimal-role matrix remain open; connection, app create, refresh and initial sync passed."
+      "status": "closed",
+      "summary": "Argo CD connection, app create/refresh/sync/rollback, reconciliation and viewer/operator matrix passed; temporary roles deleted."
     },
     {
       "id": "LIVE-R2",
@@ -97,8 +100,8 @@
     {
       "id": "LIVE-R3",
       "severity": "P2",
-      "status": "open",
-      "summary": "Velero object-storage backup/restore was not executed."
+      "status": "closed",
+      "summary": "Real MinIO S3 backup and restore completed (0 errors); product sync and backup workbench passed."
     },
     {
       "id": "LIVE-R4",

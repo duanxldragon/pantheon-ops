@@ -10,14 +10,14 @@
 
 - OBS 四类 provider（Prometheus / VictoriaMetrics / Loki / Tempo）全部 healthy；指标、日志、链路可查；webhook 通知与 `vector(1)` 告警真实触发并投递。
 - Deploy SSH 任务 `accept-ssh-install` 真实执行成功；FileDist 任务 `accept-filedist-7` 通过 SFTP 完成并校验远端文件。
-- Velero 产品同步 `backups:1 / schedules:1 / restores:1 / locations:1`，工作台 smoke 1/1。
-- 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期。
-- 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID。
-- 29 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
+- Velero 真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0，恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning，计划 `accept-real-schedule` 产生 Completed 备份；产品同步与工作台 smoke 1/1。
+- 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期；Argo CD viewer 只读/operator 可写矩阵通过，临时角色/用户已删除。
+- 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID、Argo CD 本地 sync history/rollback 状态机与 action menu 权限。
+- 30 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
 
-按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 也已收口：server 连接、应用创建/刷新/首次同步通过（live Argo CD Synced/Healthy），rollback/后台对账/最小角色按 `rescope` 记录为后续 gap。
+按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
 
-显式 gap：Argo CD rollback/后台对账/最小角色（产品本地状态机与 reconciler 网络错误）、Kubernetes events 子视图、Velero 真实对象存储备份/恢复、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
+显式 gap：Kubernetes events 子视图、独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
 
 ### 2026-12-03 115 真机对象与 Service 写验收
 

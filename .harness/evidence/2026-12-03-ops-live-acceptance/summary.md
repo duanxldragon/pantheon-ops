@@ -30,9 +30,12 @@
 
 ### Velero
 
-- 115 集群已创建 `velero` namespace、Velero CRD（v1.19.0）与示例 Backup / Schedule / Restore / BackupStorageLocation。
-- 产品 `POST /business/k8s/backup/sync?clusterId=1` 返回 `backups:1, schedules:1, restores:1, locations:1`；`backup-workbench.spec.ts` 1/1 通过。
-- 说明：本轮为 UI/同步验收准备了 CRD 级资源样本；未执行真实对象存储备份/恢复。
+- 115 集群已安装 Velero v1.19.0（AWS plugin），使用 MinIO S3 `http://minio.velero.svc:9000`、bucket `velero`；BSL `default` 状态 `Available`。
+- 真实备份 `accept-real-backup-nosvc`：**Completed，0 errors / 0 warnings**（排除 Services 以避免 NodePort 冲突）。
+- 真实恢复 `accept-real-restore-nosvc`：从备份恢复到 `pantheon-restore-nosvc`，**Completed，0 errors / 1 warning**（`kube-root-ca.crt` 已存在）；`accept-argocd-config` ConfigMap 内容恢复为 v2。
+- 计划 `accept-real-schedule`（`*/5 * * * *`）已创建并产生 Completed 备份 `accept-real-schedule-20261203162538`。
+- 产品 `POST /business/k8s/backup/sync?clusterId=1` 返回 `backups:2, schedules:1, restores:1, locations:1`；`backup-workbench.spec.ts` **1/1** 通过。
+- 说明：首次恢复包含 Services 时因 NodePort 30080/30222 已分配出现 2 个错误，属于同集群 NodePort 冲突；排除 Services 后恢复干净完成。
 
 ### Deploy SSH
 
@@ -74,14 +77,13 @@
 
 ## 截图
 
-30 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
+32 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
 
-- Argo CD：115 集群 `argocd` namespace 的 server 已通过 Traefik `/argocd` 暴露并注册，产品测试连接 `connected:true`；应用 `accept-live-app` 创建、refresh、首次 sync 通过，live Argo CD 为 Synced/Healthy，目标 ConfigMap 已落地。rollback 因产品本地 sync history 停在 Running 返回 409，后台 reconciler 记录 network 错误；rollback/对账/最小角色按 manifest `rescope` 保留为后续 gap。
+- Argo CD：server 注册/连接 `connected:true`；应用 `accept-live-app` create/refresh/sync/rollback/refresh 均通过，sync history 7/9/10/11 全部 Succeeded，live 与产品本地状态均为 Synced/Healthy，ConfigMap 随 sync/rollback 更新；viewer/operator 最小角色矩阵通过，临时角色已删除。
 - 最终代码复跑 `k8s-pages.spec.ts` 18/18、`cmdb-pages.spec.ts` 10/10。
 
 ## 显式 gap
 
-- Argo CD rollback/后台对账/最小角色未关闭：产品本地 sync history 停在 Running，rollback 返回 `syncInProgress`；reconciler 记录 network 错误。live 应用已 Synced/Healthy，缺口在产品本地状态机。
 - Kubernetes events 子视图在产品中不存在（当前只有 workload 状态、Pod 列表与 Pod 日志）；作为产品能力缺口记录，不是测试失败。
 - 维护者最终视觉/功能确认由用户在运行栈上完成；本记录不替代人工签字。
 - 全仓 `check:harness-evidence` / `check:task-packet` 历史红灯未改写。

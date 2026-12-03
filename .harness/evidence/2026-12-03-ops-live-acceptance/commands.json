@@ -8,11 +8,11 @@
     "adapter": "windows"
   },
   "candidate": {
-    "head": "302fa787fa672f95cda08c51969a6b5d31b67e53",
+    "head": "624bcb2f64c640cba331f2e56ec9cceb72f2702e",
     "workingTreeDirty": true,
     "foundation": "pantheon-base-v0.19.1",
     "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
-    "backendSha256": "67A92D6041F4AB8158E257007984CAE7174CAF8AE80E9C1EAF9A66528DE38ED1",
+    "backendSha256": "75188AF68492E0304C760DE8540D5DE50C28B68495F5BAACF5A57A829BAC5AD0",
     "environment": "Isolated MySQL schema pantheon_ops_k8s_20261203, API 127.0.0.1:18080, Vite 127.0.0.1:5173/5174, live 115 k3s cluster 1 (v1.37.2+k3s1)."
   },
   "commands": [
@@ -84,7 +84,7 @@
       "cwd": ".",
       "status": "passed",
       "exitCode": 0,
-      "notes": "Registered 115 Argo CD at http://115.190.251.143/argocd; test connection returned connected:true. Application create/sync/rollback remains deferred."
+      "notes": "Server connected:true; app accept-live-app create/refresh/sync/rollback all passed with history Succeeded, product and live state Synced/Healthy; viewer/operator matrix passed and temporary roles were deleted."
     },
     {
       "command": "npm run test:smoke:platform:contracts",
@@ -92,6 +92,13 @@
       "status": "passed",
       "exitCode": 0,
       "notes": "Final-code targeted re-run: 21/21, including the /system/i18n toolbar visual contract."
+    },
+    {
+      "command": "Velero real MinIO S3 backup and restore",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Velero v1.19.0 + AWS plugin with MinIO bucket velero. accept-real-backup-nosvc Completed 0 errors/0 warnings; accept-real-restore-nosvc Completed 0 errors/1 kube-root-ca warning and restored the ConfigMap; accept-real-schedule produced a Completed backup; product sync 2 backups/1 schedule/1 restore/1 location and backup-workbench 1/1."
     }
   ],
   "results": {
@@ -141,14 +148,13 @@
         "k8sWrite": 403
       }
     ],
-    "screenshots": 30
+    "screenshots": 32
   },
   "knownGaps": [
-    "Argo CD server registration/connection, app create, refresh and initial sync passed (live Argo CD Synced/Healthy); rollback, background reconciliation and the minimal-role matrix remain open (product sync history stayed Running and the reconciler logged network errors).",
     "Kubernetes events have no product subview; only workload status, Pod list and Pod logs exist.",
-    "Velero evidence uses CRD-level sample resources; no real object-storage backup/restore was executed.",
     "Maintainer visual/functional confirmation is the user's final manual review of the running stack.",
-    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures."
+    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures.",
+    "Kubernetes events has no product subview."
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",
