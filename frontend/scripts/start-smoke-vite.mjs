@@ -16,6 +16,7 @@ function runSetupScript(setupScript) {
     const child = spawn(process.execPath, [setupScript, 'up'], {
       stdio: 'inherit',
       env: process.env,
+      windowsHide: true,
     });
     child.once('error', reject);
     child.once('exit', (code) => {

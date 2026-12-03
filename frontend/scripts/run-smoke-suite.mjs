@@ -141,6 +141,7 @@ function spawnChild(command, args, options = {}) {
     stdio: options.captureOutput ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     shell: false,
     ...options,
+    windowsHide: true,
   });
   return new Promise((resolve, reject) => {
     let stdout = '';
@@ -284,6 +285,7 @@ async function main() {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
+      windowsHide: true,
     });
 
     const readyUrl = await waitForServerReady(server, timeoutMs, webBaseUrl);

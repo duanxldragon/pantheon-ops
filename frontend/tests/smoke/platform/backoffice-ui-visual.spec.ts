@@ -718,8 +718,14 @@ test.describe('backoffice UI visual acceptance', () => {
         }
 
         await openSystemListPage(page, path);
-        const filterPanel = page.locator('.filter-panel').first();
+        const filterPanel = page
+          .locator('.search-toolbar')
+          .filter({ has: page.locator('.search-toolbar__keyword') })
+          .last();
         await expect(filterPanel).toBeVisible();
+        await expect(
+          filterPanel.locator('.search-toolbar__keyword .arco-input-inner-wrapper'),
+        ).toBeVisible();
         const filterChromes = await readVisibleSurfaceChromes(filterPanel);
         expect(filterChromes.length, `${path} filter controls`).toBeGreaterThan(0);
         for (const controlChrome of filterChromes) {

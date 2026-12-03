@@ -219,6 +219,7 @@ function executeMysql(sql, config, password) {
       {
         stdio: ['ignore', 'pipe', 'pipe'],
         shell: false,
+        windowsHide: true,
         env: password === '' ? process.env : { ...process.env, MYSQL_PWD: password },
       },
     );
