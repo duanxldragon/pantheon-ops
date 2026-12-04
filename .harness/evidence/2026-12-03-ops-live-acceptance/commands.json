@@ -8,11 +8,11 @@
     "adapter": "windows"
   },
   "candidate": {
-    "workingTreeDirty": true,
+    "workingTreeDirty": false,
     "foundation": "pantheon-base-v0.19.1",
     "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
     "environment": "Isolated MySQL schema pantheon_ops_k8s_20261203, API 127.0.0.1:18080, Vite 127.0.0.1:5173/5174, live 115 k3s cluster 1 (v1.37.2+k3s1).",
-    "head": "4c23588d3b7c647b261694191557c37c1f91442d",
+    "head": "5182e7c1ae3a9181cb97608a9049fb1ee37a4875",
     "backendSha256": "ADEC794D75DDEA595A4E9B9BF95B77DA75D064067B6C9643A67B3A59EAA88FA1"
   },
   "commands": [
