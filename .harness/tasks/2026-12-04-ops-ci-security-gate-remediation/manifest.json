@@ -36,7 +36,8 @@
     "backend/modules/business/filedist/storage_service.go",
     "backend/modules/business/k8s/backup/backup_service.go",
     "backend/modules/business/observability/notification_service.go",
-    "backend/modules/business/service/service.go"
+    "backend/modules/business/service/service.go",
+    "backend/modules/business/k8s/workload/workload_service.go"
   ],
   "contractAnchors": [
     "AGENTS.md",

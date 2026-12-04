@@ -20,6 +20,7 @@ HEAD `9949b33c`（分支 `verify/ops-ux-final-acceptance-20261202`）+ 本轮整
 - `npm audit --audit-level=high`（frontend）：13 high → **0 vulnerabilities**。
 - `npm run type-check`、`npm run lint`、`npm run build` 全部通过。
 - `go build ./...`、`go vet`（6 个业务模块）、`gofmt -l`（9 个改动文件）、`npm run check:gorm-sql-literal` 全部通过。
+- PR CI 抓到 1 个 staticcheck QF1008（`workload_service.go` 对嵌入 `Time` 的冗余选择器），已改为 `e.EventTime.After(lastSeen.Time)`；`go build` 与 workload 包测试通过。
 - SonarCloud 门禁结果需等 PR / main 分析：本轮以 GitHub Actions 与 Sonar API 回读为准。
 
 ## 显式 gap

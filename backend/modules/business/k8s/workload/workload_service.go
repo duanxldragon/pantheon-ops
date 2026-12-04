@@ -349,7 +349,7 @@ func workloadEvents(eventList *corev1.EventList, targets eventTargets) []EventIt
 		}
 		firstSeen := e.FirstTimestamp
 		lastSeen := e.LastTimestamp
-		if e.EventTime.Time.After(lastSeen.Time) {
+		if e.EventTime.After(lastSeen.Time) {
 			lastSeen = metav1.NewTime(e.EventTime.Time)
 		}
 		if firstSeen.IsZero() {
