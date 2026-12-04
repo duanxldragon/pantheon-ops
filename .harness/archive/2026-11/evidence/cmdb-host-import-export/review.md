@@ -120,6 +120,15 @@ bizscope) and the k8s module recovery.
     "DB-backed runtime smoke not run (MySQL credentials unavailable)",
     "go test -race unavailable (no cgo)",
     "k8s files recovered from transcript, not live-cluster tested"
-  ]
+  ],
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/cmdb-host-import-export/manifest.json",
+    "evidence": ".harness/evidence/cmdb-host-import-export/commands.json",
+    "reviewFile": ".harness/evidence/cmdb-host-import-export/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```
+

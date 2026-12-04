@@ -275,3 +275,19 @@
 - 没有新增单独的通知渠道 `notification:view/delete` 权限键，渠道读写统一沿用既有 `notification:update`，避免扩大权限面。
 - 没有补独立高风险复核；这仍是本任务 open 项。
 ````
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-25-ops-tenant-runtime-enforcement",
+  "verdict": "approved",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-25-ops-tenant-runtime-enforcement/manifest.json",
+    "evidence": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-25-ops-tenant-runtime-enforcement/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

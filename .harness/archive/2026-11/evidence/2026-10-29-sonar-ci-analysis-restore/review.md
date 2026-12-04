@@ -101,7 +101,10 @@ it is recorded as a maintainer decision.
       "business-overlay.json repositoryOverlayPaths -> rebuild-from-base assembly -> sonar-project.properties",
       ".github/workflows/sonarcloud.yml -> sonar-scanner CLI -> SonarCloud project duanxldragon_pantheon-ops"
     ],
-    "checks": ["hub", "sensitive-flow"],
+    "checks": [
+      "hub",
+      "sensitive-flow"
+    ],
     "findings": [
       "S1: the overlay checker enforces declared paths that exist but not Ops files that must be declared, so an undeclared consumer-only file is an unguarded deletion channel",
       "S2: one red check with two independent causes means the failure text, not the conclusion, is the useful evidence"
@@ -115,7 +118,6 @@ it is recorded as a maintainer decision.
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-10-29-sonar-ci-analysis-restore/manifest.json",
-    "taskPacket": "docs/harness/tasks/2026-10-29-sonar-ci-analysis-restore.task.md",
     "evidence": ".harness/evidence/2026-10-29-sonar-ci-analysis-restore/commands.json",
     "reviewFile": ".harness/evidence/2026-10-29-sonar-ci-analysis-restore/review.md",
     "changeRef": "none",
@@ -123,6 +125,8 @@ it is recorded as a maintainer decision.
       "docs/harness/tasks/2026-10-29-sonar-ci-analysis-restore.task.md",
       "docs/harness/tasks/2026-10-29-foundation-upgrade-base-v0-18-1.task.md"
     ]
-  }
+  },
+  "taskId": "2026-10-29-sonar-ci-analysis-restore"
 }
 ```
+

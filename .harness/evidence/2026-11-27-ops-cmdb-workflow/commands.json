@@ -4,8 +4,8 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "agent": {
-    "tool": "claude",
-    "adapter": "windows"
+    "tool": "other",
+    "adapter": "windows; legacy tool: claude"
   },
   "candidate": {
     "head": "855969f3",
@@ -62,7 +62,8 @@
     {
       "command": "curl auth matrix on isolated backend 8090 with restricted role cmdb_readonly_probe",
       "status": "passed",
-      "notes": "GET groups/members/hosts(labelKey) -> 200; POST groups, PUT/DELETE groups/1, PUT hosts/38 -> business code 403 permission.denied."
+      "notes": "GET groups/members/hosts(labelKey) -> 200; POST groups, PUT/DELETE groups/1, PUT hosts/38 -> business code 403 permission.denied.",
+      "cwd": "."
     },
     {
       "command": "node .tmp-cmdb-smoke.mjs (Playwright, Vite 5175 -> backend 8090)",
@@ -71,5 +72,13 @@
       "exitCode": 0,
       "notes": "Real MySQL pantheon_deploy_t13b_20261128. 11 assertions: label row 关联主机 entry, key deep link filters to ux-host-a2 only with visible tag, group members drawer membership, 390px no horizontal overflow, restricted role reads relations and renders no write buttons. 6 screenshots under screens/. Temp script deleted after the run."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-cmdb-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-cmdb-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-cmdb-workflow/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

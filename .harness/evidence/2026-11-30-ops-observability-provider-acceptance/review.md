@@ -19,3 +19,19 @@
   ]
 }
 ```
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-30-ops-observability-provider-acceptance",
+  "verdict": "approved",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json",
+    "evidence": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

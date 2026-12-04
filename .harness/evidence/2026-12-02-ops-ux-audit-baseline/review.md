@@ -30,7 +30,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-baseline",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Baseline route inventory and retained browser evidence consistency",
   "findings": [
     {

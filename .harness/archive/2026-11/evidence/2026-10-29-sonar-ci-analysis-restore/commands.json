@@ -98,14 +98,16 @@
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-10-29-sonar-ci-analysis-restore/manifest.json",
-    "taskPacket": "docs/harness/tasks/2026-10-29-sonar-ci-analysis-restore.task.md",
-    "evidenceDir": ".harness/evidence/2026-10-29-sonar-ci-analysis-restore/",
-    "summaryFile": ".harness/evidence/2026-10-29-sonar-ci-analysis-restore/summary.md",
-    "reviewFile": ".harness/evidence/2026-10-29-sonar-ci-analysis-restore/review.md",
+    "evidenceDir": ".harness/archive/2026-11/evidence/2026-10-29-sonar-ci-analysis-restore/",
+    "reviewFile": "none",
     "changeRef": "none",
     "planRefs": [
       "docs/harness/tasks/2026-10-29-sonar-ci-analysis-restore.task.md",
       "docs/harness/tasks/2026-10-29-foundation-upgrade-base-v0-18-1.task.md"
     ]
+  },
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
   }
 }

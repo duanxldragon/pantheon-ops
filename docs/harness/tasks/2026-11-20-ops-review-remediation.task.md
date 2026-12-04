@@ -2,7 +2,7 @@
 title: 11月20日审查整改与真实交付任务树
 doc_type: Remediation
 layer: business
-status: Archived
+status: Active
 updated_at: 2026-11-25
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md
@@ -166,14 +166,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-20-ops-review-remediation
-- Task Manifest: .harness/tasks/2026-11-20-ops-review-remediation/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-20-ops-review-remediation/
+- Task ID: `2026-11-20-ops-review-remediation`
+- Task Manifest: `.harness/tasks/2026-11-20-ops-review-remediation/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-20-ops-review-remediation/`
 - Review File: none
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

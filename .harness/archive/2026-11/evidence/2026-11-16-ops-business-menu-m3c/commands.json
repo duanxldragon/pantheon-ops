@@ -2,8 +2,8 @@
   "taskId": "2026-11-16-ops-business-menu-m3c",
   "repo": "pantheon-ops",
   "agent": {
-    "tool": "claude",
-    "adapter": "CLAUDE.md maintainer contract (planner-lead execution per session mandate)"
+    "tool": "other",
+    "adapter": "CLAUDE.md maintainer contract (planner-lead execution per session mandate); legacy tool: claude"
   },
   "commands": [
     {
@@ -76,5 +76,14 @@
       "durationMs": 0,
       "notes": "OK: no generated modules found once artifacts are tracked"
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-16-ops-business-menu-m3c/manifest.json",
+    "evidenceDir": ".harness/archive/2026-11/evidence/2026-11-16-ops-business-menu-m3c/",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

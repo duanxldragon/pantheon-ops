@@ -14,3 +14,19 @@ findings addressed
 
 - Local rendered/playwright and end-to-end runtime smoke evidence is not captured in this session; rely on the GitHub `pull_request` workflows (smoke-sanity, quality) for clean-branch coverage.
 - The `2026-11-13` menu-IA task packet planned in `pantheon-base` was lost during base release work; this packet (`2026-11-16-ops-business-menu-m3c`) is the ops-local replacement that satisfies PR governance.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-16-ops-business-menu-m3c",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-16-ops-business-menu-m3c/manifest.json",
+    "evidence": ".harness/evidence/2026-11-16-ops-business-menu-m3c/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-16-ops-business-menu-m3c/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

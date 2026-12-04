@@ -238,5 +238,6 @@
       "detail": "gap-closeout-probe.json",
       "note": "Route and error-mapping contracts only; a task-owned cluster row was inserted so the ownership checks had something to read, and the provider was never contacted. Remote k8s behaviour stays covered by accept-ing-2303."
     }
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

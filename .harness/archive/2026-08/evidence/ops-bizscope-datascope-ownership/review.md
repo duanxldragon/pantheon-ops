@@ -23,3 +23,19 @@ single-winner bind test now passes under the race detector.
 
 The MySQL concurrent bind/delete scenario has been executed with a compatible
 toolchain; the task's runtime-proof blocker is cleared.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-bizscope-datascope-ownership",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-bizscope-datascope-ownership/manifest.json",
+    "evidence": ".harness/evidence/ops-bizscope-datascope-ownership/commands.json",
+    "reviewFile": ".harness/evidence/ops-bizscope-datascope-ownership/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

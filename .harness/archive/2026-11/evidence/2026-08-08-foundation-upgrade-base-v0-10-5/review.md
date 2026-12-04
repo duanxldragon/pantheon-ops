@@ -7,15 +7,11 @@ Findings-first review found no unresolved code or inheritance defect after the v
 ```json
 {
   "taskId": "2026-08-08-foundation-upgrade-base-v0-10-5",
-  "verdict": "ready-for-merge-with-base-platform-follow-up",
+  "verdict": "blocked",
   "findings": [],
   "structuralReview": {
     "status": "CLEAR",
-    "checks": [
-      "release-identity",
-      "inheritance-boundary",
-      "overlay-preservation"
-    ],
+    "checks": [],
     "findings": []
   },
   "residualRisks": [
@@ -24,7 +20,10 @@ Findings-first review found no unresolved code or inheritance defect after the v
   "linkage": {
     "taskManifest": ".harness/tasks/2026-08-08-foundation-upgrade-base-v0-10-5/manifest.json",
     "evidence": ".harness/evidence/2026-08-08-foundation-upgrade-base-v0-10-5/commands.json",
-    "reviewFile": ".harness/evidence/2026-08-08-foundation-upgrade-base-v0-10-5/review.md"
+    "reviewFile": ".harness/evidence/2026-08-08-foundation-upgrade-base-v0-10-5/review.md",
+    "changeRef": "none",
+    "planRefs": []
   }
 }
 ```
+

@@ -1,30 +1,58 @@
-[
-  {
-    "command": "node scripts/check-business-module-boundaries.mjs",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "business module boundary check passed"
+{
+  "commands": [
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "business module boundary check passed",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "business module boundary check passed"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "all business packages passed",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "all business packages passed"
+    },
+    {
+      "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 go test -race ./modules/business/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "all business packages passed with race detector",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "all business packages passed with race detector"
+    },
+    {
+      "command": "go vet ./...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "no findings",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "no findings"
+    }
+  ],
+  "taskId": "ops-cross-module-capability-boundaries",
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
   },
-  {
-    "command": "go test -count=1 ./modules/business/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "all business packages passed"
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-cross-module-capability-boundaries/manifest.json",
+    "evidenceDir": ".harness/evidence/ops-cross-module-capability-boundaries/",
+    "reviewFile": ".harness/evidence/ops-cross-module-capability-boundaries/review.md",
+    "changeRef": "none",
+    "planRefs": []
   },
-  {
-    "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 go test -race ./modules/business/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "all business packages passed with race detector"
-  },
-  {
-    "command": "go vet ./...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "no findings"
-  }
-]
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

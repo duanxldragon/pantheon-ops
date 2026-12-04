@@ -213,9 +213,9 @@ business/*
 
 - Task ID: `2026-09-28-ops-delivery-readiness-gap-closure`
 - Task Manifest: `.harness/tasks/2026-09-28-ops-delivery-readiness-gap-closure/manifest.json`
-- OpenSpec Change: `none`
-- Superpowers Plan: `none`
-- Plan References: `.harness/tasks/2026-09-28-ops-delivery-readiness-gap-closure/EXECUTION_QUEUE.md`
+- OpenSpec Change: none
+- Superpowers Plan: none
+- Plan References: none
 - Evidence Directory: `.harness/evidence/2026-09-28-ops-delivery-readiness-gap-closure/`
 - Review File: `.harness/evidence/2026-09-28-ops-delivery-readiness-gap-closure/review.md`
 

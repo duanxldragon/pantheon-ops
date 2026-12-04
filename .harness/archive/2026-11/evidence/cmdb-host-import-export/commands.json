@@ -58,12 +58,23 @@
     {
       "command": "npm run test:smoke:business:cmdb",
       "cwd": "pantheon-ops/frontend",
-      "status": "skipped",
+      "status": "not-run",
       "notes": "Explicit runtime gap: the DB-backed smoke stack requires MySQL root credentials that are not available in this environment (PANTHEON_SMOKE_MYSQL_* / MYSQL_ROOT_PASSWORD unset, no .env). Unit tests + contract gates cover the import/export flows."
     }
   ],
   "knownGaps": [
     "Runtime/visual smoke for the new import/export buttons (desktop + mobile screenshots) not executed — MySQL credentials unavailable. The Aug 13 rebuild evidence recorded cmdb-pages.spec.ts 9/9 green against an isolated stack; the import/export additions are covered by unit tests and the contract chain instead.",
     "go test -race not run (requires cgo/gcc, unavailable on this machine)."
-  ]
+  ],
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/cmdb-host-import-export/manifest.json",
+    "evidenceDir": ".harness/archive/2026-11/evidence/cmdb-host-import-export/",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

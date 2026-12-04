@@ -83,7 +83,11 @@
     "template": "admin-platform",
     "overlay": "pantheon-ops",
     "ownerLayer": "business/*",
-    "coverageDimensions": ["behaviour", "architecture-fitness", "runtime-quality"]
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
   },
   "acceptanceCriteria": [
     "test:smoke:all exit 0，Platform 195、System 119、Business 82 全部通过。",
@@ -124,7 +128,14 @@
     "summaryFile": ".harness/evidence/2026-12-03-ops-live-acceptance/summary.md",
     "reviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md",
     "changeRef": "none",
-    "planRefs": [".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"]
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
+    ]
   },
-  "plannedReviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-12-03-ops-live-acceptance/review.md",
+  "verificationSummary": {
+    "date": "2026-12-04",
+    "result": "final automated acceptance 56/56 routes, 397/397 smoke, all harness gates exit 0",
+    "fix": "compat tenant overview null plans/items no longer crash"
+  }
 }

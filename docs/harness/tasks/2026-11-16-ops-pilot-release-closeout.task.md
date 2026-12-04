@@ -136,14 +136,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-16-ops-pilot-release-closeout
+- Task ID: `2026-11-16-ops-pilot-release-closeout`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-16-ops-pilot-release-closeout/manifest.json
-- Evidence Directory: .harness/archive/2026-11/evidence/2026-11-16-ops-pilot-release-closeout/
-- Review File: .harness/archive/2026-11/evidence/2026-11-16-ops-pilot-release-closeout/review.md
+- Task Manifest: `.harness/tasks/2026-11-16-ops-pilot-release-closeout/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-16-ops-pilot-release-closeout/`
+- Review File: `.harness/evidence/2026-11-16-ops-pilot-release-closeout/review.md`
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+- Plan References: none
 
 ## Evidence Required
 

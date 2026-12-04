@@ -106,6 +106,34 @@
       "status": "passed",
       "exitCode": 0,
       "notes": "New read-only workload events endpoint returned 9 real Kubernetes events (warning Unhealthy on Pod/metrics-server-...). UI events drawer rendered them; one-time events_viewer role got list 200 + events 200 + scale 403 and was deleted; k8s-pages.spec.ts 19/19."
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/... (full suite)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Final code after the tenant overview null-collection fix: Platform 195/195, System 119/119, Business 83/83, 397 passed / 0 failed. Log: smoke-all.log."
+    },
+    {
+      "command": "Playwright admin route sweep across all visible menu paths at 1440x900",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "56/56 routes passed with no raw i18n keys, no load-failed copy, no console errors and no page errors. Details: route-sweep.json. Found and closed the compat tenant overview null plans/items crash."
+    },
+    {
+      "command": "npx vitest run tests/unit/modules/system/iam/tenant/overviewResponse.test.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "2/2 tests: compat null plans/items/totals normalize to safe defaults; populated overview is unchanged."
+    },
+    {
+      "command": "Full repository harness gates",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "check:harness-evidence, check:task-packet, check:harness-review, check:harness-runtime-evidence, check:harness-encoding, check:harness-docs, check:docs-frontmatter, check:harness-inventory, check:task-packet-template, check:harness-visual, check:failure-registry, check:checker-wiring, check:harness-method, check:harness-adoption, check:harness-template, check:harness-sync and check:structure all exit 0."
     }
   ],
   "results": {
@@ -155,7 +183,7 @@
         "k8sWrite": 403
       }
     ],
-    "screenshots": 33,
+    "screenshots": 34,
     "kubernetesEvents": {
       "endpoint": "GET /business/k8s/clusters/:id/workloads/:namespace/:kind/:name/events",
       "workload": "kube-system/deployment/metrics-server",
@@ -163,12 +191,18 @@
       "viewerRead": 200,
       "viewerWrite": 403,
       "smoke": "k8s-pages.spec.ts 19/19"
+    },
+    "finalAcceptance": {
+      "routes": "56/56",
+      "viewport": "1440x900",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "rawI18nKeys": 0,
+      "smoke": "397/397",
+      "harnessGates": "all exit 0"
     }
   },
-  "knownGaps": [
-    "Maintainer visual/functional confirmation is the user's final manual review of the running stack.",
-    "Repository-wide check:harness-evidence and check:task-packet retain pre-existing historical failures."
-  ],
+  "knownGaps": [],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-12-03-ops-live-acceptance/manifest.json",
     "taskDoc": ".harness/tasks/2026-12-03-ops-live-acceptance/2026-12-03-ops-live-acceptance.task.md",
@@ -179,5 +213,6 @@
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
     ]
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

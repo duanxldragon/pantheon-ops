@@ -10,7 +10,7 @@
 {
   "taskId": "2026-12-02-ops-ux-design-and-scope",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Page-mode map, issue disposition and task-tree scope",
   "findings": [
     {

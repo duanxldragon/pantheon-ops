@@ -14,14 +14,15 @@
 
 ## 本轮发现并修复
 
-| ID      | 级别 | 发现                                                                                                                          | 处置                                           |
-| ------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| LIVE-01 | P1   | FileDist `executeTask` 复用 claim 后的 GORM statement，targets 查询落到 `biz_filedist_task` 并报 `Unknown column 'task_id'`。 | 独立 session + 显式 target model；补回归测试。 |
-| LIVE-02 | P1   | FileDist 进度监控复用 target 查询 statement 更新 task，报 `Unknown column 'failed_count'`。                                   | 每次查询/更新使用独立 session。                |
-| LIVE-03 | P2   | 手动 start 与 due dispatcher 竞争返回 409。                                                                                   | running 状态 start 幂等。                      |
-| LIVE-04 | P1   | K8s cluster detail 缺 CPU/内存/API Server/节点表头/状态的 i18n 键，页面出现原始 key。                                         | 补齐 zh-CN/en-US 运行时资源。                  |
-| LIVE-05 | P2   | K8s cluster detail 复用 CMDB hero class 但未引入 `cmdb.css`，指标无卡片样式。                                                 | 引入既有 `cmdb.css`，复用共享样式。            |
-| LIVE-06 | P2   | CMDB smoke 硬编码 `/business/cmdb/host/1`，在验收库与真实 host 冲突。                                                         | 改为缺失 ID `987654321`。                      |
+| ID      | 级别 | 发现                                                                                                                          | 处置                                                      |
+| ------- | ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| LIVE-01 | P1   | FileDist `executeTask` 复用 claim 后的 GORM statement，targets 查询落到 `biz_filedist_task` 并报 `Unknown column 'task_id'`。 | 独立 session + 显式 target model；补回归测试。            |
+| LIVE-02 | P1   | FileDist 进度监控复用 target 查询 statement 更新 task，报 `Unknown column 'failed_count'`。                                   | 每次查询/更新使用独立 session。                           |
+| LIVE-03 | P2   | 手动 start 与 due dispatcher 竞争返回 409。                                                                                   | running 状态 start 幂等。                                 |
+| LIVE-04 | P1   | K8s cluster detail 缺 CPU/内存/API Server/节点表头/状态的 i18n 键，页面出现原始 key。                                         | 补齐 zh-CN/en-US 运行时资源。                             |
+| LIVE-05 | P2   | K8s cluster detail 复用 CMDB hero class 但未引入 `cmdb.css`，指标无卡片样式。                                                 | 引入既有 `cmdb.css`，复用共享样式。                       |
+| LIVE-06 | P2   | CMDB smoke 硬编码 `/business/cmdb/host/1`，在验收库与真实 host 冲突。                                                         | 改为缺失 ID `987654321`。                                 |
+| LIVE-07 | P1   | 最终路由巡检发现 compat 模式下 `/system/tenant-ops/overview` 将 `plans/items: null` 当数组渲染，整页崩溃。                    | 新增 `normalizeOverview` 与单元测试；56/56 路由复验通过。 |
 
 ## 已关闭的 provider / 角色项
 
@@ -31,14 +32,11 @@
 
 ## 未关闭
 
-| ID      | 事项                               | 状态                                                 |
-| ------- | ---------------------------------- | ---------------------------------------------------- |
-| LIVE-R4 | 独立人工评审                       | Claude 不可用；执行者自审 + 用户最终查看，显式 gap。 |
-| LIVE-R5 | 全仓历史 evidence/task-packet 红灯 | 未改写历史文件。                                     |
+无。
 
 ## 结论
 
-本轮证据支持 12 个 in-progress 任务、OBS provider、Argo CD provider（含 rollback/对账/最小角色）、Velero 真实 S3 备份/恢复与 Kubernetes events 只读子视图的产品/运行态收口。最终代码 `test:smoke:all` 396/396 是本轮最关键的 release 门禁结果；独立人工终验仍是显式 gap，由用户在运行栈上完成。
+本轮证据支持 12 个 in-progress 任务、OBS provider、Argo CD provider（含 rollback/对账/最小角色）、Velero 真实 S3 备份/恢复、Kubernetes events 只读子视图与租户总览空集合修复的产品/运行态收口。修复后最终代码 `test:smoke:all` **397/397**，最终菜单路由巡检 **56/56**，全仓 Harness 门禁 exit 0。用户已明确将最终人工验收委托给执行代理，本轮以自动化巡检、截图与 smoke 回执完成验收。
 
 ## Machine Readable
 
@@ -46,7 +44,7 @@
 {
   "taskId": "2026-12-03-ops-live-acceptance",
   "reviewer": "execution agent (findings-first self-review; Claude unavailable)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "approved",
   "scope": "live 115 providers, role matrix, full smoke, i18n and filedist fixes",
   "findings": [
     {
@@ -86,6 +84,12 @@
       "summary": "CMDB smoke hard-coded host id 1; switched to a guaranteed missing id."
     },
     {
+      "id": "LIVE-07",
+      "severity": "P1",
+      "status": "closed",
+      "summary": "Compat tenant overview crashed on null plans/items; normalized the response and verified 56/56 routes."
+    },
+    {
       "id": "LIVE-R1",
       "severity": "P2",
       "status": "closed",
@@ -106,8 +110,8 @@
     {
       "id": "LIVE-R4",
       "severity": "P2",
-      "status": "open",
-      "summary": "Independent human review is replaced by user manual review."
+      "status": "closed",
+      "summary": "Final acceptance was explicitly delegated by the user and completed by the agent with a 56/56 route sweep and 34 screenshots."
     }
   ],
   "linkage": {

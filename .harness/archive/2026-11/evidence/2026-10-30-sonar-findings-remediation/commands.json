@@ -404,5 +404,18 @@
       "status": "passed",
       "notes": "Branch and scratch cleanup, done only after each branch was verified to contribute no code diff against main, so no work was discarded. End state: main is the only branch locally and on the remote, the a5b5910 baseline worktree is gone, and the one-off drivers (tmp-sonar/, sonar-triage.mjs) live outside the repository so they are not part of the gates."
     }
-  ]
+  ],
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
+  },
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-10-30-sonar-findings-remediation/manifest.json",
+    "evidenceDir": ".harness/archive/2026-11/evidence/2026-10-30-sonar-findings-remediation/",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

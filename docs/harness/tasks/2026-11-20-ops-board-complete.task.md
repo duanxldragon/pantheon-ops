@@ -2,7 +2,7 @@
 title: 完成全部规划任务：归档收口 2026-11-20
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
 updated_at: 2026-11-20
@@ -34,6 +34,14 @@ updated_at: 2026-11-20
 - Review: 同目录 `review.md`（self-judgement；独立 codes review 为 human gate）
 - Plan: 同任务目录 `plan.md`
 
+- Task ID: `2026-11-20-ops-board-complete`
+- Task Manifest: `.harness/tasks/2026-11-20-ops-board-complete/manifest.json`
+- OpenSpec Change: none
+- Superpowers Plan: none
+- Plan References: none
+- Evidence Directory: `.harness/evidence/2026-11-20-ops-board-complete/`
+- Review File: `.harness/evidence/2026-11-20-ops-board-complete/review.md`
+
 ## Evidence Required
 
 见 manifest.evidenceRequired（dispositions / journal / result / commands+summary+review / ssrf 复验）。
@@ -45,3 +53,56 @@ updated_at: 2026-11-20
 ## Completion Checklist
 
 manifest.completionChecklist 六项；PR governance 绿后由维护者验收收尾。
+
+- [x] Layer and boundary declared
+- [x] Contract anchors read
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed
+
+## Primary Layer
+
+business/*
+
+## Dependency Layers
+
+- none
+
+## Harness Profile
+
+- Template: custom
+- Overlay: pantheon-ops
+- Quality Profile: legacy
+- Portable Failure Class: legacy
+- Owner Layer: business
+- Coverage Dimensions:
+  - maintainability
+
+## Contract Anchors
+
+- `AGENTS.md`
+- `docs/PROJECT_INHERITANCE.md`
+
+## Scope
+
+### In
+
+- Historical packet; the original scope remains in the source body.
+
+### Out
+
+- none
+
+## Expected Files
+
+### Create
+
+- none
+
+### Modify
+
+- none
+
+### Do Not Touch
+
+- none

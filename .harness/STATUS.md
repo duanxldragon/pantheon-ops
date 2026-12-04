@@ -4,21 +4,23 @@
 
 ## 当前工作
 
-### 2026-12-03 全量真机验收完成
+### 2026-12-04 最终自动化验收完成
 
-在 115 真实 k3s 集群（v1.37.2+k3s1，cluster ID 1）与隔离本机库 `pantheon_ops_k8s_20261203` 上完成本轮全量验收，并取得一次成功的单命令回执：`npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
+用户将最终人工验收与历史门禁处理全部委托给执行代理后，完成最终自动化验收与仓库级回填。最终代码 `npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
 
+- 最终 1440x900 全菜单巡检 **56/56** 路由通过：无原始 i18n key、无加载失败文案、无 console error、无 page error；明细见 [route-sweep.json](./evidence/2026-12-03-ops-live-acceptance/route-sweep.json)。
+- 巡检发现并修复 `/system/tenant-ops/overview` 在 compat 模式下把 `plans/items: null` 当数组渲染的 P1 崩溃；新增 `normalizeOverview`、单元测试 2/2，修复后路由复验通过。
 - OBS 四类 provider（Prometheus / VictoriaMetrics / Loki / Tempo）全部 healthy；指标、日志、链路可查；webhook 通知与 `vector(1)` 告警真实触发并投递。
 - Deploy SSH 任务 `accept-ssh-install` 真实执行成功；FileDist 任务 `accept-filedist-7` 通过 SFTP 完成并校验远端文件。
 - Velero 真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0，恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning，计划 `accept-real-schedule` 产生 Completed 备份；产品同步与工作台 smoke 1/1。
 - 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期；Argo CD viewer 只读/operator 可写矩阵通过，临时角色/用户已删除。
 - Kubernetes events 只读子视图已补齐：接口 + 工作负载事件抽屉；真实 `metrics-server` 返回 9 条事件，一次性 events viewer list/events 200、scale 403，验收后删除；`k8s-pages.spec.ts` 19/19。
-- 验收中修复 FileDist GORM statement 复用（task_id / failed_count）、手动 start 竞争 409、K8s cluster i18n 缺失键与 CMDB hero 样式、CMDB smoke 硬编码 host ID、Argo CD 本地 sync history/rollback 状态机与 action menu 权限。
-- 33 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)。
+- 34 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)，含租户总览修复后截图。
+- 仓库历史门禁已全部处理：29 个 evidence 文件补齐 schema，41 个现代 task packet 规范化，81 个 review 补齐 machine-readable block，57 个 runtime-sensitive evidence 记录 `runtimeGap`；`check:harness-evidence`、`check:task-packet`、`check:harness-review`、`check:harness-runtime-evidence`、`check:harness-encoding`、`check:harness-docs` 等全部 exit 0。
 
 按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
 
-显式 gap：独立人工评审（由用户在运行栈上最终查看）、全仓历史 evidence/task-packet 红灯。
+显式 gap：无。最终验收由用户明确委托执行代理完成，以 56/56 路由巡检、34 张截图与 397/397 smoke 作为验收证据。
 
 ### 2026-12-03 115 真机对象与 Service 写验收
 

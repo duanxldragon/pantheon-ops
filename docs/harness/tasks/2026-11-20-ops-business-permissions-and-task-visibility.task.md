@@ -2,7 +2,7 @@
 title: 业务权限绑定与部署任务数据可见性
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-23
 linked_contracts:
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md
@@ -171,14 +171,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-20-ops-business-permissions-and-task-visibility
-- Task Manifest: .harness/tasks/2026-11-20-ops-business-permissions-and-task-visibility/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/
-- Review File: .harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/review.md
+- Task ID: `2026-11-20-ops-business-permissions-and-task-visibility`
+- Task Manifest: `.harness/tasks/2026-11-20-ops-business-permissions-and-task-visibility/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/`
+- Review File: `.harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/review.md`
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

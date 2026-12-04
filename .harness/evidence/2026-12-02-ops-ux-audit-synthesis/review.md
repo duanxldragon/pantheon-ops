@@ -16,7 +16,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-synthesis",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Cross-reference and evidence-boundary check for the UX synthesis",
   "findings": [
     {

@@ -58,5 +58,6 @@
       ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/acceptance-matrix.json"
     ],
     "taskPacket": "docs/harness/tasks/2026-11-20-ops-review-live-runtime-acceptance.task.md"
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

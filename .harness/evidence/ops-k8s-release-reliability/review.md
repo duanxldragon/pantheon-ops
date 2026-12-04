@@ -55,6 +55,14 @@ child does not claim that gap is closed.
   "residualRisk": [
     "production legacy-table migration deferred by maintainer",
     "live Kubernetes API/controller compatibility not exercised"
-  ]
+  ],
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-k8s-release-reliability/manifest.json",
+    "evidence": ".harness/evidence/ops-k8s-release-reliability/commands.json",
+    "reviewFile": ".harness/evidence/ops-k8s-release-reliability/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```

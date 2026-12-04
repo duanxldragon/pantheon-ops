@@ -66,10 +66,22 @@
   "artifacts": {
     "evidence": ".harness/evidence/2026-11-20-ops-review-baseline-and-decisions/baseline-verification-20261123.json",
     "findingsUpdated": [
-      { "id": "ARC-001", "status": "verified-at-head" },
-      { "id": "NEW-02", "status": "verified-at-head" },
-      { "id": "NEW-03", "status": "verified-at-head" },
-      { "id": "SUP-08", "status": "planned" }
+      {
+        "id": "ARC-001",
+        "status": "verified-at-head"
+      },
+      {
+        "id": "NEW-02",
+        "status": "verified-at-head"
+      },
+      {
+        "id": "NEW-03",
+        "status": "verified-at-head"
+      },
+      {
+        "id": "SUP-08",
+        "status": "planned"
+      }
     ],
     "designsUpdated": [
       "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
@@ -93,5 +105,6 @@
     "planRefs": [
       ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
     ]
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

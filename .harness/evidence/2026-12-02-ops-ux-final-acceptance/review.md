@@ -30,7 +30,7 @@
 {
   "taskId": "2026-12-02-ops-ux-final-acceptance",
   "reviewer": "execution agent (evidence consistency) and independent code-review agent (current worktree diff/evidence)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "UX-06 final acceptance evidence consistency and independent current-worktree diff review; runtime smoke not rerun",
   "findings": [
     {

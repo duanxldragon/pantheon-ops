@@ -46,3 +46,19 @@ server 注册/连接、应用创建、refresh、sync、rollback、后台对账�
   }
 }
 ```
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-30-ops-argocd-provider-acceptance",
+  "verdict": "approved",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json",
+    "evidence": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

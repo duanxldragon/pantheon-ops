@@ -10,7 +10,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-deploy",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Deploy and FileDist route coverage and retained evidence",
   "findings": [
     {

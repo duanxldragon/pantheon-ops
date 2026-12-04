@@ -1,44 +1,78 @@
-[
-  {
-    "command": "go test -v -count=1 ./modules/business/k8s/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "K8s packages passed; release MySQL scenarios passed against isolated local databases."
+{
+  "commands": [
+    {
+      "command": "go test -v -count=1 ./modules/business/k8s/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "K8s packages passed; release MySQL scenarios passed against isolated local databases.",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "K8s packages passed; release MySQL scenarios passed against isolated local databases."
+    },
+    {
+      "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 CC=gcc PANTHEON_TEST_DSN=<local compose DSN> go test -race -count=1 ./modules/business/k8s/release",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "Release package passed with MinGW CGO race detector and MySQL-backed scenarios.",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "Release package passed with MinGW CGO race detector and MySQL-backed scenarios."
+    },
+    {
+      "command": "go vet ./...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "no findings",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "no findings"
+    },
+    {
+      "command": "npm run type-check",
+      "workdir": "pantheon-ops/frontend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "tsc -b passed",
+      "cwd": "pantheon-ops/frontend",
+      "status": "passed",
+      "notes": "tsc -b passed"
+    },
+    {
+      "command": "npm run build",
+      "workdir": "pantheon-ops/frontend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "all frontend prebuild contracts and Vite production build passed",
+      "cwd": "pantheon-ops/frontend",
+      "status": "passed",
+      "notes": "all frontend prebuild contracts and Vite production build passed"
+    },
+    {
+      "command": "git diff --check",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "no whitespace errors",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "no whitespace errors"
+    }
+  ],
+  "taskId": "ops-k8s-release-reliability",
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
   },
-  {
-    "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 CC=gcc PANTHEON_TEST_DSN=<local compose DSN> go test -race -count=1 ./modules/business/k8s/release",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "Release package passed with MinGW CGO race detector and MySQL-backed scenarios."
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-k8s-release-reliability/manifest.json",
+    "evidenceDir": ".harness/evidence/ops-k8s-release-reliability/",
+    "reviewFile": ".harness/evidence/ops-k8s-release-reliability/review.md",
+    "changeRef": "none",
+    "planRefs": []
   },
-  {
-    "command": "go vet ./...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "no findings"
-  },
-  {
-    "command": "npm run type-check",
-    "workdir": "pantheon-ops/frontend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "tsc -b passed"
-  },
-  {
-    "command": "npm run build",
-    "workdir": "pantheon-ops/frontend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "all frontend prebuild contracts and Vite production build passed"
-  },
-  {
-    "command": "git diff --check",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "no whitespace errors"
-  }
-]
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

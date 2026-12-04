@@ -4,8 +4,8 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "agent": {
-    "tool": "claude",
-    "adapter": "windows"
+    "tool": "other",
+    "adapter": "windows; legacy tool: claude"
   },
   "candidate": {
     "head": "855969f3",
@@ -56,7 +56,7 @@
     {
       "command": "PANTHEON_EXTERNAL_WEB_SERVER=1 PANTHEON_WEB_BASE_URL=http://127.0.0.1:5175 PANTHEON_API_BASE_URL=http://127.0.0.1:8090/api/v1 ./node_modules/.bin/playwright test tests/smoke/business/observability-filedist-pages.spec.ts tests/smoke/business/observability-menu.spec.ts",
       "cwd": "frontend",
-      "status": "partial",
+      "status": "failed",
       "exitCode": 1,
       "notes": "4 passed, 1 failed. Failure: '115.190.251.143 experiment host is visible across CMDB, business scope, and deployment UI' — isolated DB has no such CMDB host fixture; unrelated to this task. Screenshots written under screens/."
     },
@@ -67,5 +67,13 @@
       "exitCode": 0,
       "notes": "Login A -> business GET code 200; login B -> same cookie A returns code 403 permission.denied, cookie B 200. Explains the pre-fix page denial in the lifecycle spec."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-observability-workbench/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-observability-workbench/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-observability-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

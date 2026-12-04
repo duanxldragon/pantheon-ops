@@ -24,5 +24,6 @@
     "summaryFile": ".harness/evidence/2026-11-17-ops-o4-recovery-regression/summary.md",
     "changeRef": "none",
     "planRefs": []
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

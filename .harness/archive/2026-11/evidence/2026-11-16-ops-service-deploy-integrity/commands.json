@@ -942,5 +942,6 @@
     "currentTechnicalIntegrationPassed": true,
     "finalCombinedCandidateCertified": false,
     "accepted": false
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

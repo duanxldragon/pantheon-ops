@@ -9,3 +9,18 @@
 No direct CMDB table access was introduced from the service module, no cross-module
 GORM model leaked into the API, and the service route/menu contract is consistent.
 
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-service-instance-foundation",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-service-instance-foundation/manifest.json",
+    "evidence": ".harness/evidence/ops-service-instance-foundation/commands.json",
+    "reviewFile": ".harness/evidence/ops-service-instance-foundation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

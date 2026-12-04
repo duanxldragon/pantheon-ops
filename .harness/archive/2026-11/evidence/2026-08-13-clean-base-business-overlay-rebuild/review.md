@@ -83,6 +83,15 @@ Findings-first review of the clean-base + business-overlay rebuild.
   "residualRisk": [
     "go test -race unavailable (no cgo)",
     "Base-side repo.tar packaging pending (Workstream A)"
-  ]
+  ],
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-08-13-clean-base-business-overlay-rebuild/manifest.json",
+    "evidence": ".harness/evidence/2026-08-13-clean-base-business-overlay-rebuild/commands.json",
+    "reviewFile": ".harness/evidence/2026-08-13-clean-base-business-overlay-rebuild/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```
+

@@ -8,10 +8,11 @@
   "executedAt": "2026-10-31",
   "workingDirectory": "pantheon-ops",
   "linkage": {
-    "taskDoc": "docs/harness/tasks/2026-10-31-frontend-follow-redirects-audit.task.md",
     "taskManifest": ".harness/tasks/2026-10-31-frontend-follow-redirects-audit/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit",
-    "reviewFile": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit/review.md"
+    "evidenceDir": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit/",
+    "reviewFile": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit/review.md",
+    "changeRef": "none",
+    "planRefs": []
   },
   "commands": [
     {

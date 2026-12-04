@@ -16,7 +16,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-shell",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Shell route inventory and retained browser evidence",
   "findings": [
     {

@@ -159,3 +159,19 @@ the check is a GitHub App / Vercel dashboard action.
   from drifting into a genuinely dynamic clause later.
 - What is still not claimed: that the merged `main` analysis is at zero. The PR view cannot show findings on
   unchanged lines, so the post-merge read-back remains the acceptance step.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-10-30-sonar-findings-remediation",
+  "verdict": "blocked",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-10-30-sonar-findings-remediation/manifest.json",
+    "evidence": ".harness/evidence/2026-10-30-sonar-findings-remediation/commands.json",
+    "reviewFile": ".harness/evidence/2026-10-30-sonar-findings-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

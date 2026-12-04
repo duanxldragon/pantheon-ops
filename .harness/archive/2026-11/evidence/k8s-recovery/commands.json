@@ -35,5 +35,16 @@
   "knownGaps": [
     "No live-cluster verification: the recovered module is compile + test verified only.",
     "go test -race not run (no cgo/gcc)."
-  ]
+  ],
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/k8s-recovery/manifest.json",
+    "evidenceDir": ".harness/archive/2026-11/evidence/k8s-recovery/",
+    "reviewFile": "none",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

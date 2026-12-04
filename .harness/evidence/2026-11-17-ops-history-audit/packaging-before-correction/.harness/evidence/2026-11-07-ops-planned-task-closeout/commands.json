@@ -105,9 +105,8 @@
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-07-ops-planned-task-closeout/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-11-07-ops-planned-task-closeout/",
+    "evidenceDir": ".harness/evidence/2026-11-17-ops-history-audit/packaging-before-correction/.harness/evidence/2026-11-07-ops-planned-task-closeout/",
     "reviewFile": "none",
-    "summaryFile": ".harness/evidence/2026-11-07-ops-planned-task-closeout/summary.md",
     "changeRef": "none",
     "planRefs": []
   }

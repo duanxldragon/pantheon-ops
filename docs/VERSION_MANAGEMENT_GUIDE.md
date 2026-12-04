@@ -64,7 +64,7 @@ publisher 对上述预发布显式传入 `--prerelease` 和 `--latest=false`。�
 
 ## 5. 标准发布入口
 
-通过 [Foundation Release Cut workflow](../.github/workflows/foundation-release-cut.yml) 或仓库脚本执行。workflow 要求维护者预先创建绑定目标 commit 的 tag；本地 publisher 在权限满足时可创建并推送 tag。两条路径都核验版本、目标 commit、门禁和资产。
+通过 Foundation Release Cut workflow（Base 仓库提供） 或仓库脚本执行。workflow 要求维护者预先创建绑定目标 commit 的 tag；本地 publisher 在权限满足时可创建并推送 tag。两条路径都核验版本、目标 commit、门禁和资产。
 
 以下在 Base 根目录执行。变量必须先设置为已确认的未发布版本、兼容性 line、固定 commit 和实际说明目录；不能把已发布的 `pantheon-base-v0.18.8` 当作新发行重跑。
 

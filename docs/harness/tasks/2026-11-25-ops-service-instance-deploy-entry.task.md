@@ -2,7 +2,7 @@
 title: 服务实例到部署的前端入口与完整分页
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-25
 linked_contracts:
   - docs/contracts/TENANT_CONTRACT_V1.md
@@ -166,14 +166,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-25-ops-service-instance-deploy-entry
-- Task Manifest: .harness/tasks/2026-11-25-ops-service-instance-deploy-entry/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-25-ops-service-instance-deploy-entry/
-- Review File: none
+- Task ID: `2026-11-25-ops-service-instance-deploy-entry`
+- Task Manifest: `.harness/tasks/2026-11-25-ops-service-instance-deploy-entry/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-25-ops-service-instance-deploy-entry/`
+- Review File: `.harness/evidence/2026-11-25-ops-service-instance-deploy-entry/review.md`
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

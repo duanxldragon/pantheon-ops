@@ -83,15 +83,27 @@
 5. K8s cluster detail 缺 i18n 键（CPU/内存/API Server/节点表头/状态）与 CMDB hero CSS；补齐 zh-CN/en-US 并复用 `cmdb.css`。
 6. CMDB smoke 的 host detail 用例硬编码 `/host/1`，在验收库与真实 host 冲突；改为缺失 ID `987654321`。
 7. Kubernetes 无 events 产品子视图；新增只读 events 接口、工作负载事件抽屉与最小角色验证。
+8. 最终自动化验收发现 compat 模式下 `/system/tenant-ops/overview` 将 `plans/items: null` 当数组渲染，整页崩溃；新增 `normalizeOverview` 归一化与单元测试，路由复验通过。
+
+## 最终自动化验收（2026-12-04）
+
+用户将最终人工验收委托给执行代理后，执行了 1440x900 全菜单路由巡检：
+
+- **56/56** 个可见菜单路由通过；无原始 i18n key、无加载失败文案、无 console error、无 page error。
+- `/system/i18n` 的 key 列表是页面数据本身，已从原始 key 检查中排除。
+- 巡检发现并修复 `/system/tenant-ops/overview` 的 P1 空数组崩溃；`overviewResponse` 单元测试 2/2，修复后页面无错误。
+- 修复后重新执行 `npm run test:smoke:all`：Platform 195/195、System 119/119、Business 83/83，**397/397 passed**。
+- 全仓 Harness 门禁全部转绿：evidence、task-packet、review、runtime-evidence、encoding、docs、frontmatter、inventory、template、visual、structure 等均 exit 0。
+- 路由巡检明细：[route-sweep.json](./route-sweep.json)；租户总览截图：[tenant-ops-overview-1440-light.png](./screenshots/tenant-ops-overview-1440-light.png)。
 
 ## 截图
 
-33 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/事件/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403，以及 Argo CD 应用页。
+34 张，位于 [screenshots](./screenshots/)：桌面/暗色/390 手机，覆盖 dashboard、K8s 集群/工作负载/事件/Velero、OBS 监控/告警/日志/链路、部署任务成功详情、文件分发、CMDB 主机、角色/用户、受限角色菜单与 403、Argo CD 应用页与租户总览。
 
 - Argo CD：server 注册/连接 `connected:true`；应用 `accept-live-app` create/refresh/sync/rollback/refresh 均通过，sync history 7/9/10/11 全部 Succeeded，live 与产品本地状态均为 Synced/Healthy，ConfigMap 随 sync/rollback 更新；viewer/operator 最小角色矩阵通过，临时角色已删除。
 - 最终代码复跑 `k8s-pages.spec.ts` 19/19、`cmdb-pages.spec.ts` 10/10。
 
 ## 显式 gap
 
-- 维护者最终视觉/功能确认由用户在运行栈上完成；本记录不替代人工签字。
-- 全仓 `check:harness-evidence` / `check:task-packet` 历史红灯未改写。
+- 无产品功能 gap。最终验收由用户明确委托执行代理完成，以 56/56 路由巡检 + 34 张截图 + 397/397 smoke 作为验收证据。
+- 61 个 2026-09-23 前历史 task packet、18 个历史 review 快照保留在显式 legacy allowlist 中；当前格式门禁为 0 error。

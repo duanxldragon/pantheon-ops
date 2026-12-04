@@ -10,7 +10,7 @@
 {
   "taskId": "2026-11-30-ops-business-audit-remediation",
   "reviewer": "execution agent (manifest reconciliation only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "Parent/child task-state reconciliation",
   "findings": [
     {

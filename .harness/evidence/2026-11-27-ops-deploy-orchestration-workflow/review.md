@@ -45,7 +45,7 @@
     "P3 fixed: deliberate abort console noise is asserted and captured as JSON evidence."
   ],
   "linkage": {
-    "taskPacket": "docs/harness/tasks/2026-11-27-ops-deploy-orchestration-workflow.task.md",
+    "taskManifest": ".harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/manifest.json",
     "evidence": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/commands.json",
     "reviewFile": ".harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md",
     "changeRef": "none",

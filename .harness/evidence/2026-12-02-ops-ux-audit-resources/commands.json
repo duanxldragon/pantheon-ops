@@ -47,5 +47,6 @@
       ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
     ],
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md"
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

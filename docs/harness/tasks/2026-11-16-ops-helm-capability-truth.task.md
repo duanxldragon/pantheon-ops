@@ -128,14 +128,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-16-ops-helm-capability-truth
+- Task ID: `2026-11-16-ops-helm-capability-truth`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-16-ops-helm-capability-truth/manifest.json
-- Evidence Directory: .harness/archive/2026-11/evidence/2026-11-16-ops-helm-capability-truth/
-- Review File: .harness/archive/2026-11/evidence/2026-11-16-ops-helm-capability-truth/review.md
+- Task Manifest: `.harness/tasks/2026-11-16-ops-helm-capability-truth/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-16-ops-helm-capability-truth/`
+- Review File: `.harness/evidence/2026-11-16-ops-helm-capability-truth/review.md`
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+- Plan References: none
 
 ## Evidence Required
 

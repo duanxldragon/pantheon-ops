@@ -27,7 +27,7 @@ Approve. The change is a lockfile refresh with no behavioural surface.
 ```json
 {
   "taskId": "2026-10-31-frontend-follow-redirects-audit",
-  "verdict": "approve",
+  "verdict": "approved with documented P2 follow-up",
   "risk": "low",
   "boundary": "frontend/package-lock.json (single entry)",
   "behaviourChange": false,
@@ -39,6 +39,14 @@ Approve. The change is a lockfile refresh with no behavioural surface.
     "lint",
     "type-check",
     "build"
-  ]
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-10-31-frontend-follow-redirects-audit/manifest.json",
+    "evidence": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit/commands.json",
+    "reviewFile": ".harness/evidence/2026-10-31-frontend-follow-redirects-audit/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```
+

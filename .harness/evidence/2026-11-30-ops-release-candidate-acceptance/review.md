@@ -22,3 +22,19 @@ The independent diff review found no significant issues in the changed Ops code,
 - Maintainer visual/functional sign-off.
 
 Verdict: **approved for the code-level delivery with documented gaps**; the release task itself remains in-progress until the gaps above are closed or explicitly excluded by the maintainer.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-30-ops-release-candidate-acceptance",
+  "verdict": "blocked",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json",
+    "evidence": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

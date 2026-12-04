@@ -26,3 +26,19 @@ findings addressed
 - `gh api -X DELETE repos/duanxldragon/pantheon-ops/git/refs/heads/docs/solo-delivery-tiers`
 - `gh api -X DELETE repos/duanxldragon/pantheon-ops/git/refs/heads/feat/github-feedback-governance`
 - `git fetch origin --prune`
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-06-18-pr-branch-cleanup-automation",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-06-18-pr-branch-cleanup-automation/manifest.json",
+    "evidence": ".harness/evidence/2026-06-18-pr-branch-cleanup-automation/commands.json",
+    "reviewFile": ".harness/evidence/2026-06-18-pr-branch-cleanup-automation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

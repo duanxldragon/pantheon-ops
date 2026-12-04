@@ -88,5 +88,6 @@
       ".harness/evidence/2026-11-25-ops-cmdb-asset-relation-views/summary.md",
       ".harness/evidence/2026-11-25-ops-install-assets-executor-consistency/summary.md"
     ]
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

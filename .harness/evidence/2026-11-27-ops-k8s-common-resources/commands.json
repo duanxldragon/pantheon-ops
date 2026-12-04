@@ -4,8 +4,8 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "agent": {
-    "tool": "claude",
-    "adapter": "windows"
+    "tool": "other",
+    "adapter": "windows; legacy tool: claude"
   },
   "candidate": {
     "head": "855969f3",
@@ -67,5 +67,13 @@
       "exitCode": 0,
       "notes": "Read-only role (19 read keys): 11 reads, 0 denied; 7 writes, 0 allowed. Artifacts: auth-matrix.json, auth-matrix-summary.json."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-k8s-common-resources/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-k8s-common-resources/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-k8s-common-resources/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

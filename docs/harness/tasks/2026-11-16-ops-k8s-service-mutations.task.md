@@ -129,14 +129,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-16-ops-k8s-service-mutations
+- Task ID: `2026-11-16-ops-k8s-service-mutations`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-16-ops-k8s-service-mutations/manifest.json
-- Evidence Directory: .harness/archive/2026-11/evidence/2026-11-16-ops-k8s-service-mutations/
-- Review File: .harness/archive/2026-11/evidence/2026-11-16-ops-k8s-service-mutations/review.md
+- Task Manifest: `.harness/tasks/2026-11-16-ops-k8s-service-mutations/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-16-ops-k8s-service-mutations/`
+- Review File: `.harness/evidence/2026-11-16-ops-k8s-service-mutations/review.md`
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+- Plan References: none
 
 ## Evidence Required
 

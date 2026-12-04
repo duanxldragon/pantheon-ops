@@ -23,3 +23,19 @@ Claimed by the executing agent, pending runner verification:
 - [ ] No `ci.yml` present; `quality.yml` unchanged (G2-owned).
 - [ ] No Secret created/read/leaked; no gh merge/publish/release executed.
 - [ ] `2026-08-12-pr-auto-merge-token` frontmatter: `status: Superseded` + `superseded_by`.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-17-ops-auto-merge-reconcile",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-17-ops-auto-merge-reconcile/manifest.json",
+    "evidence": ".harness/evidence/2026-11-17-ops-auto-merge-reconcile/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-17-ops-auto-merge-reconcile/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

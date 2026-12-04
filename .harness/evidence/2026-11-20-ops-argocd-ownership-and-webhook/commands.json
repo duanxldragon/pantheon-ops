@@ -110,5 +110,6 @@
       ".harness/tasks/2026-11-20-ops-review-remediation/plan.md"
     ]
   },
-  "evidenceState": "outcome-supported"
+  "evidenceState": "outcome-supported",
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

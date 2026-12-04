@@ -4,7 +4,7 @@ doc_type: Remediation
 layer: platform
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-status: Active
+status: Archived
 updated_at: 2026-11-25
 ---
 
@@ -119,12 +119,12 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-25-base-v0190-consumption
+- Task ID: `2026-11-25-base-v0190-consumption`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-25-base-v0190-consumption/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-25-base-v0190-consumption/
-- Review File: .harness/evidence/2026-11-25-base-v0190-consumption/review.md
+- Task Manifest: `.harness/tasks/2026-11-25-base-v0190-consumption/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-25-base-v0190-consumption/`
+- Review File: `.harness/evidence/2026-11-25-base-v0190-consumption/review.md`
 - Change Ref: none
 - Plan References: none
 
@@ -145,6 +145,8 @@ business/*
 - [x] Evidence saved or summarized
 - [ ] Independent CODE/ARCH review (not performed; recorded as a gap)
 - [ ] Hosted required checks pass before merge
+
+- [x] Review completed
 
 ## Status
 

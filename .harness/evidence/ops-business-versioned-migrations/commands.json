@@ -1,44 +1,78 @@
-[
-  {
-    "command": "go test -count=1 ./pkg/database/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "pkg/database tests passed"
+{
+  "commands": [
+    {
+      "command": "go test -count=1 ./pkg/database/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "pkg/database tests passed",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "pkg/database tests passed"
+    },
+    {
+      "command": "go test -count=1 ./modules/business/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "all business packages passed",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "all business packages passed"
+    },
+    {
+      "command": "go vet ./...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "no findings",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "no findings"
+    },
+    {
+      "command": "mysql 8.0.36: apply 000012 up to temporary empty database",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "11 business tables created",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "11 business tables created"
+    },
+    {
+      "command": "mysql 8.0.36: duplicate active scope and duplicate task-host inserts",
+      "workdir": "pantheon-ops",
+      "exitCode": 1,
+      "timestamp": "2026-08-17",
+      "output": "duplicate rejected with MySQL 1062",
+      "cwd": "pantheon-ops",
+      "status": "failed",
+      "notes": "duplicate rejected with MySQL 1062"
+    },
+    {
+      "command": "mysql 8.0.36: apply down then apply up again",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-17",
+      "output": "rollback and repeat-up succeeded",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "rollback and repeat-up succeeded"
+    }
+  ],
+  "taskId": "ops-business-versioned-migrations",
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
   },
-  {
-    "command": "go test -count=1 ./modules/business/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "all business packages passed"
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-business-versioned-migrations/manifest.json",
+    "evidenceDir": ".harness/evidence/ops-business-versioned-migrations/",
+    "reviewFile": ".harness/evidence/ops-business-versioned-migrations/review.md",
+    "changeRef": "none",
+    "planRefs": []
   },
-  {
-    "command": "go vet ./...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "no findings"
-  },
-  {
-    "command": "mysql 8.0.36: apply 000012 up to temporary empty database",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "11 business tables created"
-  },
-  {
-    "command": "mysql 8.0.36: duplicate active scope and duplicate task-host inserts",
-    "workdir": "pantheon-ops",
-    "exitCode": 1,
-    "timestamp": "2026-08-17",
-    "output": "duplicate rejected with MySQL 1062"
-  },
-  {
-    "command": "mysql 8.0.36: apply down then apply up again",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-17",
-    "output": "rollback and repeat-up succeeded"
-  }
-]
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

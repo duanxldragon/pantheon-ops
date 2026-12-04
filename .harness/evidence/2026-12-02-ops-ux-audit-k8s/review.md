@@ -10,7 +10,7 @@
 {
   "taskId": "2026-12-02-ops-ux-audit-k8s",
   "reviewer": "execution agent (evidence consistency only; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "blocked",
   "scope": "K8s routes, historical smoke reference and provider boundary",
   "findings": [
     {

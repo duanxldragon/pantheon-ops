@@ -25,29 +25,29 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 21 tests using 1 worker
 
-  鉁?  1 tests\smoke\platform\pagination-contract.spec.ts:325:1 鈥?paginated module sources use the shared AppTable pagination contract (204ms)
-  鉁?  2 tests\smoke\platform\pagination-contract.spec.ts:347:1 鈥?generator list templates emit the shared standard pagination helper (4ms)
-  鉁?  3 tests\smoke\platform\pagination-contract.spec.ts:356:1 鈥?standard pager shell stays visible on representative paginated surfaces (14.8s)
-  鉁?  4 tests\smoke\platform\pagination-contract.spec.ts:486:1 鈥?standard pager shell wraps cleanly on narrow mobile surfaces (4.9s)
-  鉁?  5 tests\smoke\platform\shell-visual-contract.spec.ts:552:1 鈥?platform shell breadcrumb and function bars do not clip text or use inset mixed borders (3.5s)
-  鉁?  6 tests\smoke\platform\shell-visual-contract.spec.ts:665:1 鈥?setting workspace keeps summary and single-group config view on the shared page rhythm (2.1s)
-  鉁?  7 tests\smoke\platform\shell-visual-contract.spec.ts:736:1 鈥?setting group routes use distinct opened-tab labels (3.5s)
-  鉁?  8 tests\smoke\platform\shell-visual-contract.spec.ts:761:1 鈥?high-sensitivity config pages keep a single summary shell without hero walls (4.2s)
-  鉁?  9 tests\smoke\platform\shell-visual-contract.spec.ts:865:1 鈥?system table pages keep unified table card spacing radius and neutral headers (19.3s)
-  鉁? 10 tests\smoke\platform\shell-visual-contract.spec.ts:965:1 鈥?system filter panels and governance bars keep one formal rhythm (17.8s)
-  鉁? 11 tests\smoke\platform\shell-visual-contract.spec.ts:1054:1 鈥?business actions stay in the work area and dialogs use single-layer inputs (2.6s)
-  鉁? 12 tests\smoke\platform\shell-visual-contract.spec.ts:1115:1 鈥?narrow mobile layout keeps actions dialogs and states inside the viewport (2.6s)
-  鉁? 13 tests\smoke\platform\shell-visual-contract.spec.ts:1179:1 鈥?core system dialogs share modal spacing section and input contracts (23.5s)
-  鉁? 14 tests\smoke\platform\shell-visual-contract.spec.ts:1254:1 鈥?form controls use a single visible focus ring across modal and page surfaces (2.6s)
-  鉁? 15 tests\smoke\platform\shell-visual-contract.spec.ts:1316:1 鈥?emerald theme dialogs keep themed select focus and single-line authorization headers (6.3s)
-  鉁? 16 tests\smoke\platform\shell-visual-contract.spec.ts:1409:1 鈥?governance drawers share overlay spacing and surface contracts (2.2s)
-  鉁? 17 tests\smoke\platform\shell-visual-contract.spec.ts:1464:1 鈥?user create dialog role multi-select keeps a single focus ring (2.9s)
-  鉁? 18 tests\smoke\platform\shell-visual-contract.spec.ts:1533:1 鈥?login-log page keeps the shared governance + batch bar rhythm (2.3s)
-  鉁? 19 tests\smoke\platform\shell-visual-contract.spec.ts:1592:1 鈥?empty loading error and destructive controls keep shared visual semantics (5.1s)
-  鉁? 20 tests\smoke\platform\shell-visual-contract.spec.ts:1681:1 鈥?dict management keeps both tabs on the shared list rhythm (2.6s)
-  鉁? 21 tests\smoke\platform\shell-visual-contract.spec.ts:1810:1 鈥?table heads actions and pagination keep one shared operational rhythm (7.3s)
+  鉁?  1 tests\smoke\platform\pagination-contract.spec.ts:325:1 鈥?paginated module sources use the shared AppTable pagination contract (144ms)
+  鉁?  2 tests\smoke\platform\pagination-contract.spec.ts:347:1 鈥?generator list templates emit the shared standard pagination helper (2ms)
+  鉁?  3 tests\smoke\platform\pagination-contract.spec.ts:356:1 鈥?standard pager shell stays visible on representative paginated surfaces (23.7s)
+  鉁?  4 tests\smoke\platform\pagination-contract.spec.ts:486:1 鈥?standard pager shell wraps cleanly on narrow mobile surfaces (7.1s)
+  鉁?  5 tests\smoke\platform\shell-visual-contract.spec.ts:552:1 鈥?platform shell breadcrumb and function bars do not clip text or use inset mixed borders (5.1s)
+  鉁?  6 tests\smoke\platform\shell-visual-contract.spec.ts:665:1 鈥?setting workspace keeps summary and single-group config view on the shared page rhythm (3.0s)
+  鉁?  7 tests\smoke\platform\shell-visual-contract.spec.ts:736:1 鈥?setting group routes use distinct opened-tab labels (5.2s)
+  鉁?  8 tests\smoke\platform\shell-visual-contract.spec.ts:761:1 鈥?high-sensitivity config pages keep a single summary shell without hero walls (5.9s)
+  鉁?  9 tests\smoke\platform\shell-visual-contract.spec.ts:865:1 鈥?system table pages keep unified table card spacing radius and neutral headers (36.1s)
+  鉁? 10 tests\smoke\platform\shell-visual-contract.spec.ts:965:1 鈥?system filter panels and governance bars keep one formal rhythm (31.4s)
+  鉁? 11 tests\smoke\platform\shell-visual-contract.spec.ts:1054:1 鈥?business actions stay in the work area and dialogs use single-layer inputs (4.1s)
+  鉁? 12 tests\smoke\platform\shell-visual-contract.spec.ts:1115:1 鈥?narrow mobile layout keeps actions dialogs and states inside the viewport (3.7s)
+  鉁? 13 tests\smoke\platform\shell-visual-contract.spec.ts:1179:1 鈥?core system dialogs share modal spacing section and input contracts (37.8s)
+  鉁? 14 tests\smoke\platform\shell-visual-contract.spec.ts:1254:1 鈥?form controls use a single visible focus ring across modal and page surfaces (4.1s)
+  鉁? 15 tests\smoke\platform\shell-visual-contract.spec.ts:1316:1 鈥?emerald theme dialogs keep themed select focus and single-line authorization headers (8.2s)
+  鉁? 16 tests\smoke\platform\shell-visual-contract.spec.ts:1409:1 鈥?governance drawers share overlay spacing and surface contracts (3.1s)
+  鉁? 17 tests\smoke\platform\shell-visual-contract.spec.ts:1464:1 鈥?user create dialog role multi-select keeps a single focus ring (3.9s)
+  鉁? 18 tests\smoke\platform\shell-visual-contract.spec.ts:1533:1 鈥?login-log page keeps the shared governance + batch bar rhythm (3.2s)
+  鉁? 19 tests\smoke\platform\shell-visual-contract.spec.ts:1592:1 鈥?empty loading error and destructive controls keep shared visual semantics (6.6s)
+  鉁? 20 tests\smoke\platform\shell-visual-contract.spec.ts:1681:1 鈥?dict management keeps both tabs on the shared list rhythm (3.8s)
+  鉁? 21 tests\smoke\platform\shell-visual-contract.spec.ts:1810:1 鈥?table heads actions and pagination keep one shared operational rhythm (10.2s)
 
-  21 passed (2.2m)
+  21 passed (3.5m)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -75,52 +75,52 @@ Smoke Vite ready at http://127.0.0.1:5173/
 Running 97 tests using 1 worker
 
   鉁?  1 tests\smoke\platform\backoffice-ui-visual.spec.ts:432:3 鈥?backoffice UI visual acceptance 鈥?login page keeps a professional authentication console on desktop and mobile (3.1s)
-  鉁?  2 tests\smoke\platform\backoffice-ui-visual.spec.ts:470:3 鈥?backoffice UI visual acceptance 鈥?reduced-motion preference suppresses login transitions and animations (1.5s)
-  鉁?  3 tests\smoke\platform\backoffice-ui-visual.spec.ts:494:3 鈥?backoffice UI visual acceptance 鈥?login and user-management forms keep one shared input border contract (6.4s)
-  鉁?  4 tests\smoke\platform\backoffice-ui-visual.spec.ts:563:3 鈥?backoffice UI visual acceptance 鈥?add dialogs keep one shared control contract under the emerald theme (9.3s)
-  鉁?  5 tests\smoke\platform\backoffice-ui-visual.spec.ts:682:3 鈥?backoffice UI visual acceptance 鈥?edit dialogs and filter panels keep one shared control thickness contract (30.4s)
-  鉁?  6 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/dashboard has unified shell and no runtime UI regression (2.4s)
-  鉁?  7 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/user has unified shell and no runtime UI regression (2.4s)
-  鉁?  8 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/role has unified shell and no runtime UI regression (2.8s)
-  鉁?  9 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/permission has unified shell and no runtime UI regression (2.3s)
-  鉁? 10 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/menu has unified shell and no runtime UI regression (2.7s)
-  鉁? 11 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/dept has unified shell and no runtime UI regression (2.8s)
-  鉁? 12 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/post has unified shell and no runtime UI regression (2.7s)
-  鉁? 13 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/dict has unified shell and no runtime UI regression (2.3s)
-  鉁? 14 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/setting has unified shell and no runtime UI regression (2.5s)
-  鉁? 15 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/i18n has unified shell and no runtime UI regression (2.8s)
-  鉁? 16 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/login-log has unified shell and no runtime UI regression (2.4s)
-  鉁? 17 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/session has unified shell and no runtime UI regression (2.9s)
-  鉁? 18 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/security-event has unified shell and no runtime UI regression (2.4s)
+  鉁?  2 tests\smoke\platform\backoffice-ui-visual.spec.ts:470:3 鈥?backoffice UI visual acceptance 鈥?reduced-motion preference suppresses login transitions and animations (1.8s)
+  鉁?  3 tests\smoke\platform\backoffice-ui-visual.spec.ts:494:3 鈥?backoffice UI visual acceptance 鈥?login and user-management forms keep one shared input border contract (6.1s)
+  鉁?  4 tests\smoke\platform\backoffice-ui-visual.spec.ts:563:3 鈥?backoffice UI visual acceptance 鈥?add dialogs keep one shared control contract under the emerald theme (9.5s)
+  鉁?  5 tests\smoke\platform\backoffice-ui-visual.spec.ts:682:3 鈥?backoffice UI visual acceptance 鈥?edit dialogs and filter panels keep one shared control thickness contract (31.0s)
+  鉁?  6 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/dashboard has unified shell and no runtime UI regression (3.4s)
+  鉁?  7 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/user has unified shell and no runtime UI regression (2.2s)
+  鉁?  8 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/role has unified shell and no runtime UI regression (2.3s)
+  鉁?  9 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/permission has unified shell and no runtime UI regression (2.2s)
+  鉁? 10 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/menu has unified shell and no runtime UI regression (3.1s)
+  鉁? 11 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/dept has unified shell and no runtime UI regression (2.6s)
+  鉁? 12 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/post has unified shell and no runtime UI regression (2.1s)
+  鉁? 13 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/dict has unified shell and no runtime UI regression (2.7s)
+  鉁? 14 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/setting has unified shell and no runtime UI regression (2.7s)
+  鉁? 15 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/i18n has unified shell and no runtime UI regression (2.9s)
+  鉁? 16 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/login-log has unified shell and no runtime UI regression (2.5s)
+  鉁? 17 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/session has unified shell and no runtime UI regression (2.3s)
+  鉁? 18 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/security-event has unified shell and no runtime UI regression (2.1s)
   鉁? 19 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/operation-log has unified shell and no runtime UI regression (2.9s)
-  鉁? 20 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/modules has unified shell and no runtime UI regression (3.2s)
-  鉁? 21 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/generator has unified shell and no runtime UI regression (2.8s)
-  鉁? 22 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/auth/security has unified shell and no runtime UI regression (2.4s)
-  鉁? 23 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/user keeps screenshot evidence stable at 1280w (2.5s)
-  鉁? 24 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/role keeps screenshot evidence stable at 1280w (2.3s)
+  鉁? 20 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/modules has unified shell and no runtime UI regression (2.5s)
+  鉁? 21 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/system/generator has unified shell and no runtime UI regression (2.5s)
+  鉁? 22 tests\smoke\platform\backoffice-ui-visual.spec.ts:789:5 鈥?backoffice UI visual acceptance 鈥?/auth/security has unified shell and no runtime UI regression (2.6s)
+  鉁? 23 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/user keeps screenshot evidence stable at 1280w (2.8s)
+  鉁? 24 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/role keeps screenshot evidence stable at 1280w (2.5s)
   鉁? 25 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/permission keeps screenshot evidence stable at 1280w (2.6s)
   鉁? 26 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/menu keeps screenshot evidence stable at 1280w (2.6s)
-  鉁? 27 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/dept keeps screenshot evidence stable at 1280w (2.4s)
+  鉁? 27 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/dept keeps screenshot evidence stable at 1280w (2.8s)
   鉁? 28 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/post keeps screenshot evidence stable at 1280w (2.3s)
-  鉁? 29 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/dict keeps screenshot evidence stable at 1280w (2.6s)
-  鉁? 30 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/setting keeps screenshot evidence stable at 1280w (2.3s)
-  鉁? 31 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/i18n keeps screenshot evidence stable at 1280w (2.6s)
-  鉁? 32 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/login-log keeps screenshot evidence stable at 1280w (2.3s)
-  鉁? 33 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/session keeps screenshot evidence stable at 1280w (2.6s)
-  鉁? 34 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/security-event keeps screenshot evidence stable at 1280w (2.7s)
-  鉁? 35 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/operation-log keeps screenshot evidence stable at 1280w (2.6s)
-  鉁? 36 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/modules keeps screenshot evidence stable at 1280w (3.1s)
-  鉁? 37 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/generator keeps screenshot evidence stable at 1280w (2.7s)
-  鉁? 38 tests\smoke\platform\backoffice-ui-visual.spec.ts:827:3 鈥?backoffice UI visual acceptance 鈥?platform dashboard does not hard-code business module cards (2.1s)
-  鉁? 39 tests\smoke\platform\backoffice-ui-visual.spec.ts:838:3 鈥?backoffice UI visual acceptance 鈥?platform shell keeps horizontal compact preference baseline stable (4.0s)
-  鉁? 40 tests\smoke\platform\backoffice-ui-visual.spec.ts:892:3 鈥?backoffice UI visual acceptance 鈥?system user page keeps filter and table patterns readable on phone and tablet (5.7s)
-  鉁? 41 tests\smoke\platform\backoffice-ui-visual.spec.ts:927:3 鈥?backoffice UI visual acceptance 鈥?system setting overview and group pages keep navigation and forms readable on phone (3.9s)
-  鉁? 42 tests\smoke\platform\backoffice-ui-visual.spec.ts:1010:3 鈥?backoffice UI visual acceptance 鈥?module generator keeps step density readable on narrow screens (2.5s)
-  鉁? 43 tests\smoke\platform\backoffice-ui-visual.spec.ts:1056:3 鈥?backoffice UI visual acceptance 鈥?secondary verify modal uses natural localized copy (3.3s)
-  鉁? 44 tests\smoke\platform\backoffice-ui-visual.spec.ts:1084:3 鈥?backoffice UI visual acceptance 鈥?system i18n create dialog shows localized required prompts (2.9s)
+  鉁? 29 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/dict keeps screenshot evidence stable at 1280w (2.8s)
+  鉁? 30 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/setting keeps screenshot evidence stable at 1280w (3.0s)
+  鉁? 31 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/i18n keeps screenshot evidence stable at 1280w (2.8s)
+  鉁? 32 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/login-log keeps screenshot evidence stable at 1280w (2.4s)
+  鉁? 33 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/session keeps screenshot evidence stable at 1280w (2.8s)
+  鉁? 34 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/security-event keeps screenshot evidence stable at 1280w (2.4s)
+  鉁? 35 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/operation-log keeps screenshot evidence stable at 1280w (3.1s)
+  鉁? 36 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/modules keeps screenshot evidence stable at 1280w (3.2s)
+  鉁? 37 tests\smoke\platform\backoffice-ui-visual.spec.ts:807:5 鈥?backoffice UI visual acceptance 鈥?/system/generator keeps screenshot evidence stable at 1280w (3.1s)
+  鉁? 38 tests\smoke\platform\backoffice-ui-visual.spec.ts:827:3 鈥?backoffice UI visual acceptance 鈥?platform dashboard does not hard-code business module cards (2.8s)
+  鉁? 39 tests\smoke\platform\backoffice-ui-visual.spec.ts:838:3 鈥?backoffice UI visual acceptance 鈥?platform shell keeps horizontal compact preference baseline stable (4.7s)
+  鉁? 40 tests\smoke\platform\backoffice-ui-visual.spec.ts:892:3 鈥?backoffice UI visual acceptance 鈥?system user page keeps filter and table patterns readable on phone and tablet (6.2s)
+  鉁? 41 tests\smoke\platform\backoffice-ui-visual.spec.ts:927:3 鈥?backoffice UI visual acceptance 鈥?system setting overview and group pages keep navigation and forms readable on phone (4.8s)
+  鉁? 42 tests\smoke\platform\backoffice-ui-visual.spec.ts:1010:3 鈥?backoffice UI visual acceptance 鈥?module generator keeps step density readable on narrow screens (3.0s)
+  鉁? 43 tests\smoke\platform\backoffice-ui-visual.spec.ts:1056:3 鈥?backoffice UI visual acceptance 鈥?secondary verify modal uses natural localized copy (3.1s)
+  鉁? 44 tests\smoke\platform\backoffice-ui-visual.spec.ts:1084:3 鈥?backoffice UI visual acceptance 鈥?system i18n create dialog shows localized required prompts (3.2s)
   鉁? 45 tests\smoke\platform\platform-shell.spec.ts:44:3 鈥?enter submit smoke 鈥?login page submits with Enter key (2.8s)
-  鉁? 46 tests\smoke\platform\platform-shell.spec.ts:53:3 鈥?enter submit smoke 鈥?list filters submit with Enter key on auth pages (4.1s)
-  鉁? 47 tests\smoke\platform\platform-shell.spec.ts:82:3 鈥?enter submit smoke 鈥?dict, i18n, and permission dialogs submit with Enter key (11.0s)
+  鉁? 46 tests\smoke\platform\platform-shell.spec.ts:53:3 鈥?enter submit smoke 鈥?list filters submit with Enter key on auth pages (4.0s)
+  鉁? 47 tests\smoke\platform\platform-shell.spec.ts:82:3 鈥?enter submit smoke 鈥?dict, i18n, and permission dialogs submit with Enter key (12.1s)
 Login Card Audit: {
   borderRadius: '8px',
   backgroundImage: 'none',
@@ -128,62 +128,62 @@ Login Card Audit: {
 }
   鉁? 48 tests\smoke\platform\platform-shell.spec.ts:186:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify global radii and gradient removal (1.5s)
 App Dialog Z-Index: 2500
-  鉁? 49 tests\smoke\platform\platform-shell.spec.ts:210:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify modal structural integrity and layering (1.0s)
+  鉁? 49 tests\smoke\platform\platform-shell.spec.ts:210:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify modal structural integrity and layering (965ms)
 Main Column Overflow Audit: { overflow: 'hidden', minWidth: '0px' }
-  鉁? 50 tests\smoke\platform\platform-shell.spec.ts:230:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify layout overflow protection (Physical Isolation) (986ms)
+  鉁? 50 tests\smoke\platform\platform-shell.spec.ts:230:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify layout overflow protection (Physical Isolation) (1.1s)
 Panel Border Audit: {
   border: '1px solid rgba(229, 230, 235, 0.82)',
   borderColor: 'rgba(229, 230, 235, 0.82)'
 }
-  鉁? 51 tests\smoke\platform\platform-shell.spec.ts:251:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify page panel border strength (979ms)
-  鉁? 52 tests\smoke\platform\shell-top-panels.spec.ts:38:1 鈥?shell top panels keep readable desktop widths (2.7s)
-  鉁? 53 tests\smoke\platform\shell-top-panels.spec.ts:64:1 鈥?shell top panels and profile page stay contained on narrow viewports (5.3s)
-  鉁? 54 tests\smoke\platform\system-layout-contract.spec.ts:48:5 鈥?system layout contract 鈥?list pages keep controls readable at 1440w (19.8s)
-  鉁? 55 tests\smoke\platform\system-layout-contract.spec.ts:48:5 鈥?system layout contract 鈥?list pages keep controls readable at 1280w (19.9s)
-  鉁? 56 tests\smoke\platform\system-secondary-route-failure.spec.ts:71:5 鈥?system secondary route failure and empty states 鈥?/system/user/0 keeps invalid-id empty state stable at 1440w (2.0s)
-  鉁? 57 tests\smoke\platform\system-secondary-route-failure.spec.ts:93:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps load-failed state stable at 1440w (2.2s)
-  鉁? 58 tests\smoke\platform\system-secondary-route-failure.spec.ts:133:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps no-data empty state stable at 1440w (2.0s)
-  鉁? 59 tests\smoke\platform\system-secondary-route-failure.spec.ts:169:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps server-error state stable at 1440w (2.3s)
+  鉁? 51 tests\smoke\platform\platform-shell.spec.ts:251:3 鈥?UI Structural Audit (Direct CSS/DOM Verification) 鈥?verify page panel border strength (1.1s)
+  鉁? 52 tests\smoke\platform\shell-top-panels.spec.ts:38:1 鈥?shell top panels keep readable desktop widths (2.9s)
+  鉁? 53 tests\smoke\platform\shell-top-panels.spec.ts:64:1 鈥?shell top panels and profile page stay contained on narrow viewports (5.0s)
+  鉁? 54 tests\smoke\platform\system-layout-contract.spec.ts:48:5 鈥?system layout contract 鈥?list pages keep controls readable at 1440w (20.3s)
+  鉁? 55 tests\smoke\platform\system-layout-contract.spec.ts:48:5 鈥?system layout contract 鈥?list pages keep controls readable at 1280w (20.4s)
+  鉁? 56 tests\smoke\platform\system-secondary-route-failure.spec.ts:71:5 鈥?system secondary route failure and empty states 鈥?/system/user/0 keeps invalid-id empty state stable at 1440w (2.5s)
+  鉁? 57 tests\smoke\platform\system-secondary-route-failure.spec.ts:93:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps load-failed state stable at 1440w (2.3s)
+  鉁? 58 tests\smoke\platform\system-secondary-route-failure.spec.ts:133:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps no-data empty state stable at 1440w (2.1s)
+  鉁? 59 tests\smoke\platform\system-secondary-route-failure.spec.ts:169:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps server-error state stable at 1440w (2.2s)
   鉁? 60 tests\smoke\platform\system-secondary-route-failure.spec.ts:209:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps empty state stable at 1440w (2.2s)
-  鉁? 61 tests\smoke\platform\system-secondary-route-failure.spec.ts:71:5 鈥?system secondary route failure and empty states 鈥?/system/user/0 keeps invalid-id empty state stable at 1280w (2.0s)
+  鉁? 61 tests\smoke\platform\system-secondary-route-failure.spec.ts:71:5 鈥?system secondary route failure and empty states 鈥?/system/user/0 keeps invalid-id empty state stable at 1280w (2.1s)
   鉁? 62 tests\smoke\platform\system-secondary-route-failure.spec.ts:93:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps load-failed state stable at 1280w (2.5s)
   鉁? 63 tests\smoke\platform\system-secondary-route-failure.spec.ts:133:5 鈥?system secondary route failure and empty states 鈥?/system/user/1 keeps no-data empty state stable at 1280w (2.2s)
-  鉁? 64 tests\smoke\platform\system-secondary-route-failure.spec.ts:169:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps server-error state stable at 1280w (2.2s)
-  鉁? 65 tests\smoke\platform\system-secondary-route-failure.spec.ts:209:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps empty state stable at 1280w (2.0s)
-  鉁? 66 tests\smoke\platform\system-secondary-route-interaction.spec.ts:110:5 鈥?system secondary route interaction states 鈥?/system/profile keeps save loading stable at 1440w (2.5s)
-  鉁? 67 tests\smoke\platform\system-secondary-route-interaction.spec.ts:177:5 鈥?system secondary route interaction states 鈥?/system/user/1 keeps back navigation stable at 1440w (2.5s)
-  鉁? 68 tests\smoke\platform\system-secondary-route-interaction.spec.ts:203:5 鈥?system secondary route interaction states 鈥?/system/setting overview keeps single-tab group switching stable at 1440w (3.4s)
+  鉁? 64 tests\smoke\platform\system-secondary-route-failure.spec.ts:169:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps server-error state stable at 1280w (2.4s)
+  鉁? 65 tests\smoke\platform\system-secondary-route-failure.spec.ts:209:5 鈥?system secondary route failure and empty states 鈥?/system/setting/basic keeps empty state stable at 1280w (2.4s)
+  鉁? 66 tests\smoke\platform\system-secondary-route-interaction.spec.ts:110:5 鈥?system secondary route interaction states 鈥?/system/profile keeps save loading stable at 1440w (2.8s)
+  鉁? 67 tests\smoke\platform\system-secondary-route-interaction.spec.ts:177:5 鈥?system secondary route interaction states 鈥?/system/user/1 keeps back navigation stable at 1440w (2.7s)
+  鉁? 68 tests\smoke\platform\system-secondary-route-interaction.spec.ts:203:5 鈥?system secondary route interaction states 鈥?/system/setting overview keeps single-tab group switching stable at 1440w (3.1s)
   鉁? 69 tests\smoke\platform\system-secondary-route-interaction.spec.ts:243:5 鈥?system secondary route interaction states 鈥?/system/setting/security keeps save interaction stable at 1440w (3.1s)
-  鉁? 70 tests\smoke\platform\system-secondary-route-interaction.spec.ts:110:5 鈥?system secondary route interaction states 鈥?/system/profile keeps save loading stable at 1280w (2.8s)
-  鉁? 71 tests\smoke\platform\system-secondary-route-interaction.spec.ts:177:5 鈥?system secondary route interaction states 鈥?/system/user/1 keeps back navigation stable at 1280w (2.5s)
-  鉁? 72 tests\smoke\platform\system-secondary-route-interaction.spec.ts:203:5 鈥?system secondary route interaction states 鈥?/system/setting overview keeps single-tab group switching stable at 1280w (3.2s)
-  鉁? 73 tests\smoke\platform\system-secondary-route-interaction.spec.ts:243:5 鈥?system secondary route interaction states 鈥?/system/setting/security keeps save interaction stable at 1280w (3.1s)
-  鉁? 74 tests\smoke\platform\system-secondary-route-permission.spec.ts:257:5 鈥?system secondary route permission and readonly states 鈥?/system/setting/basic keeps readonly permission state stable at 1440w (3.4s)
-  鉁? 75 tests\smoke\platform\system-secondary-route-permission.spec.ts:312:5 鈥?system secondary route permission and readonly states 鈥?/system/user/1 keeps readonly permission state stable at 1440w (4.6s)
-  鉁? 76 tests\smoke\platform\system-secondary-route-permission.spec.ts:257:5 鈥?system secondary route permission and readonly states 鈥?/system/setting/basic keeps readonly permission state stable at 1280w (3.5s)
-  鉁? 77 tests\smoke\platform\system-secondary-route-permission.spec.ts:312:5 鈥?system secondary route permission and readonly states 鈥?/system/user/1 keeps readonly permission state stable at 1280w (4.6s)
-  鉁? 78 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/profile keeps stable visual evidence at 1440w (2.2s)
-  鉁? 79 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/user/1 keeps stable visual evidence at 1440w (2.3s)
+  鉁? 70 tests\smoke\platform\system-secondary-route-interaction.spec.ts:110:5 鈥?system secondary route interaction states 鈥?/system/profile keeps save loading stable at 1280w (3.2s)
+  鉁? 71 tests\smoke\platform\system-secondary-route-interaction.spec.ts:177:5 鈥?system secondary route interaction states 鈥?/system/user/1 keeps back navigation stable at 1280w (3.9s)
+  鉁? 72 tests\smoke\platform\system-secondary-route-interaction.spec.ts:203:5 鈥?system secondary route interaction states 鈥?/system/setting overview keeps single-tab group switching stable at 1280w (3.7s)
+  鉁? 73 tests\smoke\platform\system-secondary-route-interaction.spec.ts:243:5 鈥?system secondary route interaction states 鈥?/system/setting/security keeps save interaction stable at 1280w (3.3s)
+  鉁? 74 tests\smoke\platform\system-secondary-route-permission.spec.ts:257:5 鈥?system secondary route permission and readonly states 鈥?/system/setting/basic keeps readonly permission state stable at 1440w (3.6s)
+  鉁? 75 tests\smoke\platform\system-secondary-route-permission.spec.ts:312:5 鈥?system secondary route permission and readonly states 鈥?/system/user/1 keeps readonly permission state stable at 1440w (4.0s)
+  鉁? 76 tests\smoke\platform\system-secondary-route-permission.spec.ts:257:5 鈥?system secondary route permission and readonly states 鈥?/system/setting/basic keeps readonly permission state stable at 1280w (3.2s)
+  鉁? 77 tests\smoke\platform\system-secondary-route-permission.spec.ts:312:5 鈥?system secondary route permission and readonly states 鈥?/system/user/1 keeps readonly permission state stable at 1280w (4.3s)
+  鉁? 78 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/profile keeps stable visual evidence at 1440w (2.8s)
+  鉁? 79 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/user/1 keeps stable visual evidence at 1440w (3.1s)
   鉁? 80 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/basic keeps stable visual evidence at 1440w (2.8s)
-  鉁? 81 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/platform keeps stable visual evidence at 1440w (2.5s)
-  鉁? 82 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/security keeps stable visual evidence at 1440w (2.5s)
+  鉁? 81 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/platform keeps stable visual evidence at 1440w (2.8s)
+  鉁? 82 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/security keeps stable visual evidence at 1440w (2.8s)
   鉁? 83 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/login keeps stable visual evidence at 1440w (2.7s)
   鉁? 84 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/audit keeps stable visual evidence at 1440w (2.8s)
-  鉁? 85 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/upload keeps stable visual evidence at 1440w (2.7s)
-  鉁? 86 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/i18n keeps stable visual evidence at 1440w (2.3s)
-  鉁? 87 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/ui keeps stable visual evidence at 1440w (2.5s)
-  鉁? 88 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/profile keeps stable visual evidence at 1280w (2.9s)
-  鉁? 89 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/user/1 keeps stable visual evidence at 1280w (2.4s)
-  鉁? 90 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/basic keeps stable visual evidence at 1280w (2.2s)
-  鉁? 91 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/platform keeps stable visual evidence at 1280w (2.5s)
-  鉁? 92 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/security keeps stable visual evidence at 1280w (2.9s)
-  鉁? 93 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/login keeps stable visual evidence at 1280w (2.5s)
+  鉁? 85 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/upload keeps stable visual evidence at 1440w (2.8s)
+  鉁? 86 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/i18n keeps stable visual evidence at 1440w (2.4s)
+  鉁? 87 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/ui keeps stable visual evidence at 1440w (3.0s)
+  鉁? 88 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/profile keeps stable visual evidence at 1280w (3.6s)
+  鉁? 89 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/user/1 keeps stable visual evidence at 1280w (3.1s)
+  鉁? 90 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/basic keeps stable visual evidence at 1280w (2.9s)
+  鉁? 91 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/platform keeps stable visual evidence at 1280w (2.6s)
+  鉁? 92 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/security keeps stable visual evidence at 1280w (3.1s)
+  鉁? 93 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/login keeps stable visual evidence at 1280w (2.9s)
   鉁? 94 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/audit keeps stable visual evidence at 1280w (2.7s)
-  鉁? 95 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/upload keeps stable visual evidence at 1280w (2.8s)
-  鉁? 96 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/i18n keeps stable visual evidence at 1280w (2.3s)
-  鉁? 97 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/ui keeps stable visual evidence at 1280w (2.2s)
+  鉁? 95 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/upload keeps stable visual evidence at 1280w (2.9s)
+  鉁? 96 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/i18n keeps stable visual evidence at 1280w (2.9s)
+  鉁? 97 tests\smoke\platform\system-secondary-route-visual.spec.ts:210:7 鈥?system secondary route visual acceptance 鈥?/system/setting/ui keeps stable visual evidence at 1280w (2.9s)
 
-  97 passed (5.7m)
+  97 passed (6.1m)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -210,85 +210,85 @@ Smoke Vite ready at http://127.0.0.1:5174/
 
 Running 77 tests using 2 workers
 
-  鉁?  2 tests\smoke\platform\full-system-pages.spec.ts:109:7 鈥?full system page smoke 鈥?pc 1440x900 鈥?login page renders on pc (1.6s)
-  鉁?  1 tests\smoke\platform\full-page-audit.spec.ts:210:3 鈥?full page audit 鈥?shell layout: sidebar sits beside content (not stacked) (2.3s)
-  鉁?  3 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?platform: /dashboard (2.1s)
-  鉁?  4 tests\smoke\platform\full-page-audit.spec.ts:252:3 鈥?full page audit 鈥?login page renders (1.4s)
-  鉁?  5 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /auth/security (2.1s)
-  鉁?  6 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?platform: /dashboard (3.4s)
-  鉁?  7 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /system/login-log (2.1s)
-  鉁?  8 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /auth/security (2.8s)
-  鉁?  9 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /system/session (2.1s)
-  鉁? 11 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/profile (2.0s)
-  鉁? 10 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /system/login-log (2.7s)
-  鉁? 12 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/user (2.0s)
-  鉁? 13 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /system/session (2.8s)
-  鉁? 14 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/user/1 (2.0s)
-  鉁? 15 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/profile (2.7s)
-  鉁? 16 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/role (2.1s)
-  鉁? 18 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/menu (2.3s)
-  鉁? 17 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/user (3.7s)
-  鉁? 19 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/permission (2.3s)
-  鉁? 21 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/operation-log (2.5s)
-  鉁? 20 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/user/1 (3.7s)
-  鉁? 22 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/org: /system/dept (2.5s)
-  鉁? 24 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/org: /system/post (2.1s)
-  鉁? 23 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/role (5.6s)
-  鉁? 25 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/dict (2.8s)
-  鉁? 27 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/setting (2.4s)
-  鉁? 26 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/menu (4.9s)
-  鉁? 28 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/i18n (2.4s)
-  鉁? 29 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/permission (4.4s)
-  鉁? 30 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/lowcode: /system/modules (2.9s)
-  鉁? 32 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/lowcode: /system/generator (2.5s)
-  鉁? 31 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/operation-log (3.2s)
-  鉁? 33 tests\smoke\platform\full-system-pages.spec.ts:109:7 鈥?full system page smoke 鈥?pad 1024x768 鈥?login page renders on pad (1.6s)
-  鉁? 35 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?platform: /dashboard (2.3s)
-  鉁? 34 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/org: /system/dept (3.9s)
-  鉁? 36 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /auth/security (2.3s)
-  鉁? 37 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/org: /system/post (3.7s)
-  鉁? 38 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /system/login-log (2.2s)
-  鉁? 40 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /system/session (2.4s)
-  鉁? 39 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/dict (4.0s)
-  鉁? 41 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/profile (2.5s)
-  鉁? 42 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/setting (3.2s)
-  鉁? 43 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/user (2.3s)
-  鉁? 45 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/user/1 (2.3s)
-  鉁? 44 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/i18n (3.6s)
-  鉁? 46 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/role (2.3s)
-  鉁? 47 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/lowcode: /system/modules (3.5s)
-  鉁? 48 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/menu (2.2s)
-  鉁? 50 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/permission (2.4s)
-  鉁? 49 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/lowcode: /system/generator (3.4s)
-  鉁? 51 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/operation-log (2.1s)
-  鉁? 52 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/org: /system/dept (2.3s)
-  鉁? 53 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/org: /system/post (2.0s)
-  鉁? 54 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/dict (1.9s)
-  鉁? 55 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/setting (2.0s)
-  鉁? 56 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/i18n (2.2s)
-  鉁? 57 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/lowcode: /system/modules (2.6s)
-  鉁? 58 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/lowcode: /system/generator (2.0s)
+  鉁?  1 tests\smoke\platform\full-system-pages.spec.ts:109:7 鈥?full system page smoke 鈥?pc 1440x900 鈥?login page renders on pc (2.1s)
+  鉁?  2 tests\smoke\platform\full-page-audit.spec.ts:210:3 鈥?full page audit 鈥?shell layout: sidebar sits beside content (not stacked) (2.9s)
+  鉁?  4 tests\smoke\platform\full-page-audit.spec.ts:252:3 鈥?full page audit 鈥?login page renders (2.3s)
+  鉁?  3 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?platform: /dashboard (3.9s)
+  鉁?  6 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /auth/security (2.9s)
+  鉁?  5 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?platform: /dashboard (4.6s)
+  鉁?  7 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /system/login-log (3.2s)
+  鉁?  8 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /auth/security (4.3s)
+  鉁?  9 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/auth: /system/session (3.0s)
+  鉁? 10 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /system/login-log (4.1s)
+  鉁? 11 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/profile (3.0s)
+  鉁? 13 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/user (3.0s)
+  鉁? 12 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/auth: /system/session (4.3s)
+  鉁? 14 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/user/1 (3.0s)
+  鉁? 15 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/profile (4.2s)
+  鉁? 16 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/role (3.3s)
+  鉁? 18 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/menu (3.8s)
+  鉁? 17 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/user (5.2s)
+  鉁? 19 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/permission (3.0s)
+  鉁? 20 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/user/1 (3.9s)
+  鉁? 21 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/iam: /system/operation-log (2.9s)
+  鉁? 23 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/org: /system/dept (2.9s)
+  鉁? 22 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/role (6.9s)
+  鉁? 24 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/org: /system/post (2.7s)
+  鉁? 26 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/dict (3.1s)
+  鉁? 25 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/menu (5.7s)
+  鉁? 27 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/setting (3.1s)
+  鉁? 29 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/config: /system/i18n (3.1s)
+  鉁? 28 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/permission (5.4s)
+  鉁? 30 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/lowcode: /system/modules (3.5s)
+  鉁? 31 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/iam: /system/operation-log (3.9s)
+  鉁? 32 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pc 1440x900 鈥?system/lowcode: /system/generator (2.8s)
+  鉁? 34 tests\smoke\platform\full-system-pages.spec.ts:109:7 鈥?full system page smoke 鈥?pad 1024x768 鈥?login page renders on pad (2.1s)
+  鉁? 33 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/org: /system/dept (4.8s)
+  鉁? 35 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?platform: /dashboard (3.4s)
+  鉁? 37 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /auth/security (2.9s)
+  鉁? 36 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/org: /system/post (4.5s)
+  鉁? 38 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /system/login-log (2.7s)
+  鉁? 39 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/dict (4.6s)
+  鉁? 40 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/auth: /system/session (2.7s)
+  鉁? 42 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/profile (2.8s)
+  鉁? 41 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/setting (3.7s)
+  鉁? 43 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/user (2.6s)
+  鉁? 44 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/config: /system/i18n (4.1s)
+  鉁? 45 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/user/1 (2.7s)
+  鉁? 47 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/role (2.8s)
+  鉁? 46 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/lowcode: /system/modules (4.8s)
+  鉁? 48 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/menu (3.1s)
+  鉁? 49 tests\smoke\platform\full-page-audit.spec.ts:275:5 鈥?full page audit 鈥?system/lowcode: /system/generator (4.9s)
+  鉁? 50 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/permission (3.0s)
+  鉁? 51 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/iam: /system/operation-log (2.7s)
+  鉁? 52 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/org: /system/dept (2.7s)
+  鉁? 53 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/org: /system/post (2.6s)
+  鉁? 54 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/dict (2.8s)
+  鉁? 55 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/setting (2.8s)
+  鉁? 56 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/config: /system/i18n (2.7s)
+  鉁? 57 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/lowcode: /system/modules (3.2s)
+  鉁? 58 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?pad 1024x768 鈥?system/lowcode: /system/generator (2.2s)
   鉁? 59 tests\smoke\platform\full-system-pages.spec.ts:109:7 鈥?full system page smoke 鈥?phone 390x844 鈥?login page renders on phone (1.4s)
   鉁? 60 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?platform: /dashboard (2.2s)
-  鉁? 61 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /auth/security (2.1s)
-  鉁? 62 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /system/login-log (2.1s)
-  鉁? 63 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /system/session (2.2s)
-  鉁? 64 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/profile (2.0s)
-  鉁? 65 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/user (2.1s)
-  鉁? 66 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/user/1 (2.0s)
-  鉁? 67 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/role (2.5s)
-  鉁? 68 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/menu (3.3s)
-  鉁? 69 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/permission (2.1s)
-  鉁? 70 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/operation-log (2.0s)
-  鉁? 71 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/org: /system/dept (2.1s)
-  鉁? 72 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/org: /system/post (1.8s)
-  鉁? 73 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/dict (3.5s)
-  鉁? 74 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/setting (2.0s)
-  鉁? 75 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/i18n (2.5s)
-  鉁? 76 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/lowcode: /system/modules (2.6s)
-  鉁? 77 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/lowcode: /system/generator (2.5s)
+  鉁? 61 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /auth/security (2.6s)
+  鉁? 62 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /system/login-log (2.3s)
+  鉁? 63 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/auth: /system/session (2.4s)
+  鉁? 64 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/profile (2.3s)
+  鉁? 65 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/user (2.6s)
+  鉁? 66 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/user/1 (2.1s)
+  鉁? 67 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/role (2.1s)
+  鉁? 68 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/menu (2.4s)
+  鉁? 69 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/permission (2.6s)
+  鉁? 70 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/iam: /system/operation-log (2.3s)
+  鉁? 71 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/org: /system/dept (2.2s)
+  鉁? 72 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/org: /system/post (2.2s)
+  鉁? 73 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/dict (2.2s)
+  鉁? 74 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/setting (2.2s)
+  鉁? 75 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/config: /system/i18n (2.3s)
+  鉁? 76 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/lowcode: /system/modules (2.8s)
+  鉁? 77 tests\smoke\platform\full-system-pages.spec.ts:119:9 鈥?full system page smoke 鈥?phone 390x844 鈥?system/lowcode: /system/generator (2.8s)
 
-  77 passed (2.2m)
+  77 passed (2.6m)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -325,7 +325,7 @@ Smoke Vite ready at http://127.0.0.1:5173/
   "depts": 0,
   "dictItems": 0,
   "dictTypes": 0,
-  "i18n": 6,
+  "i18n": 0,
   "permissions": 18
 }
 
@@ -333,24 +333,24 @@ Running 18 tests using 1 worker
 
   鉁?  1 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/user (2.5s)
   鉁?  2 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/role (2.2s)
-  鉁?  3 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/menu (2.3s)
-  鉁?  4 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/dept (2.0s)
-  鉁?  5 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/post (2.2s)
-  鉁?  6 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/permission (2.2s)
-  鉁?  7 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/dict (1.8s)
-  鉁?  8 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/setting (2.1s)
-  鉁?  9 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/i18n (2.3s)
-  鉁? 10 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/generator (2.3s)
-  鉁? 11 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/login-log (2.4s)
-  鉁? 12 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/session (2.1s)
-  鉁? 13 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/operation-log (2.4s)
+  鉁?  3 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/menu (2.5s)
+  鉁?  4 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/dept (2.4s)
+  鉁?  5 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/post (1.9s)
+  鉁?  6 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/permission (2.3s)
+  鉁?  7 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/dict (2.9s)
+  鉁?  8 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/setting (2.7s)
+  鉁?  9 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/i18n (3.6s)
+  鉁? 10 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/generator (2.8s)
+  鉁? 11 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/login-log (2.2s)
+  鉁? 12 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/session (4.5s)
+  鉁? 13 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/operation-log (4.7s)
   鉁? 14 tests\smoke\system\system-routes.spec.ts:19:3 鈥?system smoke: /system/modules (2.5s)
-  鉁? 15 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /dashboard is reachable (2.1s)
-  鉁? 16 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /auth/security is reachable (2.3s)
-  鉁? 17 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /system/profile is reachable (2.1s)
-  鉁? 18 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /system/user/1 is reachable (1.8s)
+  鉁? 15 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /dashboard is reachable (2.2s)
+  鉁? 16 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /auth/security is reachable (2.4s)
+  鉁? 17 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /system/profile is reachable (2.3s)
+  鉁? 18 tests\smoke\system\system-routes.spec.ts:37:3 鈥?workspace smoke: /system/user/1 is reachable (2.2s)
 
-  18 passed (41.4s)
+  18 passed (51.0s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -401,17 +401,17 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 9 tests using 1 worker
 
-  鉁? 1 tests\smoke\system\system-iam.spec.ts:43:1 鈥?user page keeps list workflow primary without governance drawer entry (2.6s)
-  鉁? 2 tests\smoke\system\system-iam.spec.ts:75:1 鈥?menu smoke: create dialog uses tree parent selector (3.2s)
-  鉁? 3 tests\smoke\system\system-iam.spec.ts:87:1 鈥?menu smoke: create child action preselects clicked parent (4.2s)
-  鉁? 4 tests\smoke\system\system-iam.spec.ts:146:1 鈥?auth smoke: logout sends revoke request without stale invalid-session prompt (2.6s)
-  鉁? 5 tests\smoke\system\system-iam.spec.ts:205:1 鈥?auth smoke: login page shows idle-timeout notice once (3.3s)
-  鉁? 6 tests\smoke\system\system-iam.spec.ts:235:1 鈥?user governance smoke: cross-page selection keeps the full selected set (9.3s)
-  鉁? 7 tests\smoke\system\system-iam.spec.ts:345:1 鈥?user smoke: edit and detail work through the UI (4.8s)
-  鉁? 8 tests\smoke\system\system-iam.spec.ts:431:1 鈥?user and role smoke: role binding can be deferred to role management and removed there (7.4s)
-  鉁? 9 tests\smoke\system\system-iam.spec.ts:579:1 鈥?user smoke: batch disable enable and delete stay stable through the UI (6.3s)
+  鉁? 1 tests\smoke\system\system-iam.spec.ts:43:1 鈥?user page keeps list workflow primary without governance drawer entry (2.3s)
+  鉁? 2 tests\smoke\system\system-iam.spec.ts:75:1 鈥?menu smoke: create dialog uses tree parent selector (2.4s)
+  鉁? 3 tests\smoke\system\system-iam.spec.ts:87:1 鈥?menu smoke: create child action preselects clicked parent (4.5s)
+  鉁? 4 tests\smoke\system\system-iam.spec.ts:146:1 鈥?auth smoke: logout sends revoke request without stale invalid-session prompt (2.9s)
+  鉁? 5 tests\smoke\system\system-iam.spec.ts:205:1 鈥?auth smoke: login page shows idle-timeout notice once (3.6s)
+  鉁? 6 tests\smoke\system\system-iam.spec.ts:235:1 鈥?user governance smoke: cross-page selection keeps the full selected set (10.6s)
+  鉁? 7 tests\smoke\system\system-iam.spec.ts:345:1 鈥?user smoke: edit and detail work through the UI (5.2s)
+  鉁? 8 tests\smoke\system\system-iam.spec.ts:431:1 鈥?user and role smoke: role binding can be deferred to role management and removed there (8.2s)
+  鉁? 9 tests\smoke\system\system-iam.spec.ts:579:1 鈥?user smoke: batch disable enable and delete stay stable through the UI (6.5s)
 
-  9 passed (45.1s)
+  9 passed (47.5s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -462,31 +462,31 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 23 tests using 1 worker
 
-  鉁?  1 tests\smoke\system\system-config.spec.ts:31:1 鈥?setting page shows audit table only in audit group and removes governance drawer entry (2.9s)
-  鉁?  2 tests\smoke\system\system-config.spec.ts:52:1 鈥?setting route lands in a single visible group workspace (2.1s)
-  鉁?  3 tests\smoke\system\system-config.spec.ts:65:1 鈥?setting group route isolates one group context per route (2.5s)
-  鉁?  4 tests\smoke\system\system-config.spec.ts:82:1 鈥?config high-sensitivity pages keep one summary container and no hero wall (6.6s)
+  鉁?  1 tests\smoke\system\system-config.spec.ts:31:1 鈥?setting page shows audit table only in audit group and removes governance drawer entry (2.8s)
+  鉁?  2 tests\smoke\system\system-config.spec.ts:52:1 鈥?setting route lands in a single visible group workspace (2.2s)
+  鉁?  3 tests\smoke\system\system-config.spec.ts:65:1 鈥?setting group route isolates one group context per route (2.9s)
+  鉁?  4 tests\smoke\system\system-config.spec.ts:82:1 鈥?config high-sensitivity pages keep one summary container and no hero wall (6.2s)
   鉁?  5 tests\smoke\system\system-config.spec.ts:113:1 鈥?dict workspace keeps the governance summary outside one tabbed task surface (2.8s)
-  鉁?  6 tests\smoke\system\system-config.spec.ts:157:1 鈥?setting workspace keeps group navigation and config primary while audit stays secondary (2.5s)
-  鉁?  7 tests\smoke\system\system-config.spec.ts:193:1 鈥?setting smoke: site name updates public brand display (2.6s)
-  鉁?  8 tests\smoke\system\system-config.spec.ts:216:1 鈥?setting smoke: security policy saves through setting page UI (2.6s)
-  鉁?  9 tests\smoke\system\system-config.spec.ts:237:1 鈥?setting smoke: setting audit row opens unified operation log detail (3.9s)
-  鉁? 10 tests\smoke\system\system-config.spec.ts:271:1 鈥?setting smoke: login policy saves through setting page UI (2.6s)
-  鉁? 11 tests\smoke\system\system-config.spec.ts:292:1 鈥?setting smoke: upload storage driver can be selected through setting page UI (2.9s)
-  鉁? 12 tests\smoke\system\system-config.spec.ts:317:1 鈥?setting smoke: default language applies when there is no explicit choice (3.6s)
-  鉁? 13 tests\smoke\system\system-config.spec.ts:353:1 鈥?setting smoke: default language can be selected through setting page UI (3.3s)
-  鉁? 14 tests\smoke\system\system-config.spec.ts:378:1 鈥?setting smoke: login page language choice overrides saved preference and system default for the session (5.6s)
-  鉁? 15 tests\smoke\system\system-config.spec.ts:434:1 鈥?setting smoke: logout clears explicit language and falls back to default language (5.2s)
-  鉁? 16 tests\smoke\system\system-config.spec.ts:479:1 鈥?setting smoke: logout clears explicit theme and falls back to default theme (4.5s)
-  鉁? 17 tests\smoke\system\system-config.spec.ts:536:1 鈥?setting smoke: tab bar visibility follows ui preference (1.7s)
-  鉁? 18 tests\smoke\system\system-config.spec.ts:555:1 鈥?setting smoke: default theme applies when explicit theme preference is cleared (2.7s)
-  鉁? 19 tests\smoke\system\system-config.spec.ts:593:1 鈥?setting smoke: upload config affects runtime upload endpoint (964ms)
-  鉁? 20 tests\smoke\system\system-config.spec.ts:665:1 鈥?setting permission smoke: list-only role can view page but cannot save or refresh (3.2s)
-  鉁? 21 tests\smoke\system\system-config.spec.ts:693:1 鈥?dict permission smoke: list-only role can view page but cannot mutate config (4.0s)
-  鉁? 22 tests\smoke\system\system-config.spec.ts:729:1 鈥?refresh sync smoke: setting page auto-updates across isolated contexts (7.5s)
+  鉁?  6 tests\smoke\system\system-config.spec.ts:157:1 鈥?setting workspace keeps group navigation and config primary while audit stays secondary (2.2s)
+  鉁?  7 tests\smoke\system\system-config.spec.ts:193:1 鈥?setting smoke: site name updates public brand display (3.1s)
+  鉁?  8 tests\smoke\system\system-config.spec.ts:216:1 鈥?setting smoke: security policy saves through setting page UI (3.7s)
+  鉁?  9 tests\smoke\system\system-config.spec.ts:237:1 鈥?setting smoke: setting audit row opens unified operation log detail (5.3s)
+  鉁? 10 tests\smoke\system\system-config.spec.ts:271:1 鈥?setting smoke: login policy saves through setting page UI (3.1s)
+  鉁? 11 tests\smoke\system\system-config.spec.ts:292:1 鈥?setting smoke: upload storage driver can be selected through setting page UI (3.0s)
+  鉁? 12 tests\smoke\system\system-config.spec.ts:317:1 鈥?setting smoke: default language applies when there is no explicit choice (4.2s)
+  鉁? 13 tests\smoke\system\system-config.spec.ts:353:1 鈥?setting smoke: default language can be selected through setting page UI (3.1s)
+  鉁? 14 tests\smoke\system\system-config.spec.ts:378:1 鈥?setting smoke: login page language choice overrides saved preference and system default for the session (6.2s)
+  鉁? 15 tests\smoke\system\system-config.spec.ts:434:1 鈥?setting smoke: logout clears explicit language and falls back to default language (7.0s)
+  鉁? 16 tests\smoke\system\system-config.spec.ts:479:1 鈥?setting smoke: logout clears explicit theme and falls back to default theme (4.8s)
+  鉁? 17 tests\smoke\system\system-config.spec.ts:536:1 鈥?setting smoke: tab bar visibility follows ui preference (1.8s)
+  鉁? 18 tests\smoke\system\system-config.spec.ts:555:1 鈥?setting smoke: default theme applies when explicit theme preference is cleared (2.9s)
+  鉁? 19 tests\smoke\system\system-config.spec.ts:593:1 鈥?setting smoke: upload config affects runtime upload endpoint (1.0s)
+  鉁? 20 tests\smoke\system\system-config.spec.ts:665:1 鈥?setting permission smoke: list-only role can view page but cannot save or refresh (3.3s)
+  鉁? 21 tests\smoke\system\system-config.spec.ts:693:1 鈥?dict permission smoke: list-only role can view page but cannot mutate config (4.1s)
+  鉁? 22 tests\smoke\system\system-config.spec.ts:729:1 鈥?refresh sync smoke: setting page auto-updates across isolated contexts (8.0s)
   鉁? 23 tests\smoke\system\system-config.spec.ts:768:1 鈥?refresh sync smoke: dict page auto-updates across isolated contexts (7.3s)
 
-  23 passed (1.4m)
+  23 passed (1.5m)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -537,13 +537,13 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 5 tests using 1 worker
 
-  鉁? 1 tests\smoke\system\system-i18n.spec.ts:22:1 鈥?i18n workspace keeps translation work primary and utility actions subordinate (2.6s)
-  鉁? 2 tests\smoke\system\system-i18n.spec.ts:68:1 鈥?i18n smoke: detail edit create and delete dialogs work (8.6s)
-  鉁? 3 tests\smoke\system\system-i18n.spec.ts:226:1 鈥?i18n smoke: import csv creates updates and downloads error file (4.7s)
-  鉁? 4 tests\smoke\system\system-i18n.spec.ts:352:1 鈥?i18n permission smoke: list-only role can view page but cannot mutate translations (3.9s)
-  鉁? 5 tests\smoke\system\system-i18n.spec.ts:381:1 鈥?refresh sync smoke: i18n page auto-updates across isolated contexts (7.5s)
+  鉁? 1 tests\smoke\system\system-i18n.spec.ts:22:1 鈥?i18n workspace keeps translation work primary and utility actions subordinate (3.0s)
+  鉁? 2 tests\smoke\system\system-i18n.spec.ts:68:1 鈥?i18n smoke: detail edit create and delete dialogs work (8.3s)
+  鉁? 3 tests\smoke\system\system-i18n.spec.ts:226:1 鈥?i18n smoke: import csv creates updates and downloads error file (4.3s)
+  鉁? 4 tests\smoke\system\system-i18n.spec.ts:352:1 鈥?i18n permission smoke: list-only role can view page but cannot mutate translations (3.6s)
+  鉁? 5 tests\smoke\system\system-i18n.spec.ts:381:1 鈥?refresh sync smoke: i18n page auto-updates across isolated contexts (7.3s)
 
-  5 passed (28.7s)
+  5 passed (28.2s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -594,19 +594,19 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 11 tests using 1 worker
 
-  鉁?  1 tests\smoke\system\system-audit.spec.ts:18:1 鈥?operation log smoke: failed reason and detail summary are visible (7.0s)
-  鉁?  2 tests\smoke\system\system-audit.spec.ts:74:1 鈥?login-log permission smoke: list-only role can view page but cannot clear, export, or batch delete (3.7s)
-  鉁?  3 tests\smoke\system\system-audit.spec.ts:100:1 鈥?session permission smoke: list-only role can view page but cannot revoke or clear sessions (3.3s)
-  鉁?  4 tests\smoke\system\system-audit.spec.ts:123:1 鈥?operation-log permission smoke: list-only role can view page but cannot clear, export, or batch delete (3.5s)
+  鉁?  1 tests\smoke\system\system-audit.spec.ts:18:1 鈥?operation log smoke: failed reason and detail summary are visible (8.1s)
+  鉁?  2 tests\smoke\system\system-audit.spec.ts:74:1 鈥?login-log permission smoke: list-only role can view page but cannot clear, export, or batch delete (3.9s)
+  鉁?  3 tests\smoke\system\system-audit.spec.ts:100:1 鈥?session permission smoke: list-only role can view page but cannot revoke or clear sessions (3.1s)
+  鉁?  4 tests\smoke\system\system-audit.spec.ts:123:1 鈥?operation-log permission smoke: list-only role can view page but cannot clear, export, or batch delete (3.7s)
   鉁?  5 tests\smoke\system\system-audit.spec.ts:149:1 鈥?login-log governance smoke: selecting rows enables batch delete affordance (2.6s)
   鉁?  6 tests\smoke\system\system-audit.spec.ts:163:1 鈥?login-log governance smoke: pager exposes first and last page controls (3.6s)
-  鉁?  7 tests\smoke\system\system-audit.spec.ts:240:1 鈥?login-log governance smoke: single-page data keeps boundary pager controls disabled (2.5s)
-  鉁?  8 tests\smoke\system\system-audit.spec.ts:283:1 鈥?security-center smoke: client-side AppTable pagination exposes shared boundary controls (2.9s)
+  鉁?  7 tests\smoke\system\system-audit.spec.ts:240:1 鈥?login-log governance smoke: single-page data keeps boundary pager controls disabled (2.6s)
+  鉁?  8 tests\smoke\system\system-audit.spec.ts:283:1 鈥?security-center smoke: client-side AppTable pagination exposes shared boundary controls (3.1s)
   鉁?  9 tests\smoke\system\system-audit.spec.ts:403:1 鈥?operation-log governance smoke: selecting rows enables batch delete affordance (2.6s)
-  鉁? 10 tests\smoke\system\system-audit.spec.ts:420:1 鈥?session governance smoke: revocation uses the shared table batch bar (2.5s)
+  鉁? 10 tests\smoke\system\system-audit.spec.ts:420:1 鈥?session governance smoke: revocation uses the shared table batch bar (3.1s)
   鉁? 11 tests\smoke\system\system-audit.spec.ts:501:1 鈥?security-event governance smoke: pending event can be acknowledged with a note (3.3s)
 
-  11 passed (39.0s)
+  11 passed (41.4s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -657,12 +657,12 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 4 tests using 1 worker
 
-  鉁? 1 tests\smoke\system\system-org.spec.ts:26:1 鈥?dept smoke: create dialog and root edit are reachable through the UI (4.2s)
-  鉁? 2 tests\smoke\system\system-org.spec.ts:50:1 鈥?dept smoke: create dialog defaults the parent even when the dept tree loads late (5.5s)
-  鉁? 3 tests\smoke\system\system-org.spec.ts:67:1 鈥?dept smoke: blocked delete through API is covered (1.7s)
-  鉁? 4 tests\smoke\system\system-org.spec.ts:117:1 鈥?post smoke: edit through UI and blocked delete through API are covered (4.2s)
+  鉁? 1 tests\smoke\system\system-org.spec.ts:26:1 鈥?dept smoke: create dialog and root edit are reachable through the UI (4.9s)
+  鉁? 2 tests\smoke\system\system-org.spec.ts:50:1 鈥?dept smoke: create dialog defaults the parent even when the dept tree loads late (6.4s)
+  鉁? 3 tests\smoke\system\system-org.spec.ts:67:1 鈥?dept smoke: blocked delete through API is covered (2.0s)
+  鉁? 4 tests\smoke\system\system-org.spec.ts:117:1 鈥?post smoke: edit through UI and blocked delete through API are covered (4.1s)
 
-  4 passed (17.0s)
+  4 passed (19.0s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -713,20 +713,20 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 12 tests using 1 worker
 
-  鉁?  1 tests\smoke\system\system-workspace-task-depth.ts:70:5 鈥?workspace task-depth smoke 鈥?dashboard keeps narrow reflow stable and task widgets ready (2.5s)
-  鉁?  2 tests\smoke\system\system-workspace-task-depth.ts:117:5 鈥?workspace task-depth smoke 鈥?security center keeps split layout, policy rail, sessions, and login logs ready (2.3s)
-  鉁?  3 tests\smoke\system\system-workspace-task-depth.ts:185:5 鈥?workspace task-depth smoke 鈥?profile center loads editable fields and echoes saved nickname changes (2.5s)
-  鉁?  4 tests\smoke\system\system-workspace-task-depth.ts:248:5 鈥?workspace task-depth smoke 鈥?user detail loads content and returns to list context (2.3s)
-  鉁?  5 tests\smoke\system\system-platform.spec.ts:29:1 鈥?governance and audit pages remove hero-heavy main-area blocks (16.2s)
-  鉁?  6 tests\smoke\system\system-platform.spec.ts:45:1 鈥?owning domain label smoke: post dict and module manager surface the correct eyebrow (6.2s)
-  鉁?  7 tests\smoke\system\system-platform.spec.ts:81:1 鈥?module generator smoke: governance summary shows low-code ownership and progress metrics (2.1s)
-  鉁?  8 tests\smoke\system\system-platform.spec.ts:98:1 鈥?platform smoke: lock screen keeps current route and opened tabs (4.2s)
-  鉁?  9 tests\smoke\system\system-platform.spec.ts:132:1 鈥?platform smoke: lock screen refreshes activity timestamp and blocks command palette while locked (5.0s)
-  鉁? 10 tests\smoke\system\system-platform.spec.ts:170:1 鈥?platform + system/auth smoke: locked session times out, relogin notice appears, and security center shows session context (22.8s)
-  鉁? 11 tests\smoke\system\system-platform.spec.ts:208:1 鈥?module permission smoke: list-only role can view registry but cannot register or unregister modules (3.5s)
+  鉁?  1 tests\smoke\system\system-workspace-task-depth.ts:70:5 鈥?workspace task-depth smoke 鈥?dashboard keeps narrow reflow stable and task widgets ready (3.0s)
+  鉁?  2 tests\smoke\system\system-workspace-task-depth.ts:117:5 鈥?workspace task-depth smoke 鈥?security center keeps split layout, policy rail, sessions, and login logs ready (2.7s)
+  鉁?  3 tests\smoke\system\system-workspace-task-depth.ts:185:5 鈥?workspace task-depth smoke 鈥?profile center loads editable fields and echoes saved nickname changes (2.9s)
+  鉁?  4 tests\smoke\system\system-workspace-task-depth.ts:248:5 鈥?workspace task-depth smoke 鈥?user detail loads content and returns to list context (2.6s)
+  鉁?  5 tests\smoke\system\system-platform.spec.ts:29:1 鈥?governance and audit pages remove hero-heavy main-area blocks (19.1s)
+  鉁?  6 tests\smoke\system\system-platform.spec.ts:45:1 鈥?owning domain label smoke: post dict and module manager surface the correct eyebrow (8.6s)
+  鉁?  7 tests\smoke\system\system-platform.spec.ts:81:1 鈥?module generator smoke: governance summary shows low-code ownership and progress metrics (3.2s)
+  鉁?  8 tests\smoke\system\system-platform.spec.ts:98:1 鈥?platform smoke: lock screen keeps current route and opened tabs (4.8s)
+  鉁?  9 tests\smoke\system\system-platform.spec.ts:132:1 鈥?platform smoke: lock screen refreshes activity timestamp and blocks command palette while locked (5.7s)
+  鉁? 10 tests\smoke\system\system-platform.spec.ts:170:1 鈥?platform + system/auth smoke: locked session times out, relogin notice appears, and security center shows session context (24.2s)
+  鉁? 11 tests\smoke\system\system-platform.spec.ts:208:1 鈥?module permission smoke: list-only role can view registry but cannot register or unregister modules (4.1s)
   鉁? 12 tests\smoke\system\system-platform.spec.ts:230:1 鈥?module manager smoke: auto-recycle module shows explicit lifecycle and purge guidance (3.4s)
 
-  12 passed (1.2m)
+  12 passed (1.4m)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -777,12 +777,12 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 4 tests using 1 worker
 
-  鉁? 1 tests\smoke\system\system-form-state-matrix.spec.ts:418:3 鈥?system form state matrix 鈥?required state matrix uses natural prompts (30.3s)
-  鉁? 2 tests\smoke\system\system-form-state-matrix.spec.ts:453:3 鈥?system form state matrix 鈥?format state matrix keeps validation copy natural (10.6s)
-  鉁? 3 tests\smoke\system\system-form-state-matrix.spec.ts:480:3 鈥?system form state matrix 鈥?submitting state matrix shows deterministic loading feedback (28.7s)
-  鉁? 4 tests\smoke\system\system-form-state-matrix.spec.ts:523:3 鈥?system form state matrix 鈥?server error matrix keeps modal state and shows friendly copy (30.4s)
+  鉁? 1 tests\smoke\system\system-form-state-matrix.spec.ts:418:3 鈥?system form state matrix 鈥?required state matrix uses natural prompts (30.5s)
+  鉁? 2 tests\smoke\system\system-form-state-matrix.spec.ts:453:3 鈥?system form state matrix 鈥?format state matrix keeps validation copy natural (13.8s)
+  鉁? 3 tests\smoke\system\system-form-state-matrix.spec.ts:480:3 鈥?system form state matrix 鈥?submitting state matrix shows deterministic loading feedback (57.2s)
+  鉁? 4 tests\smoke\system\system-form-state-matrix.spec.ts:523:3 鈥?system form state matrix 鈥?server error matrix keeps modal state and shows friendly copy (41.9s)
 
-  4 passed (1.7m)
+  4 passed (2.4m)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -833,12 +833,12 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 4 tests using 1 worker
 
-  鉁? 1 tests\smoke\system\role-authorization.spec.ts:83:1 鈥?built-in admin role stays localized in role management without mutating stored i18n keys (5.9s)
-  鉁? 2 tests\smoke\system\role-authorization.spec.ts:135:1 鈥?built-in admin role stays localized in user management surfaces (2.9s)
-  鉁? 3 tests\smoke\system\role-authorization.spec.ts:168:1 鈥?role authorization trees support search and top-level batch selection (6.0s)
-  鉁? 4 tests\smoke\system\role-authorization.spec.ts:195:1 鈥?role authorization trees can save parent-driven grants without synthetic keys (6.5s)
+  鉁? 1 tests\smoke\system\role-authorization.spec.ts:83:1 鈥?built-in admin role stays localized in role management without mutating stored i18n keys (5.8s)
+  鉁? 2 tests\smoke\system\role-authorization.spec.ts:135:1 鈥?built-in admin role stays localized in user management surfaces (2.6s)
+  鉁? 3 tests\smoke\system\role-authorization.spec.ts:168:1 鈥?role authorization trees support search and top-level batch selection (5.4s)
+  鉁? 4 tests\smoke\system\role-authorization.spec.ts:195:1 鈥?role authorization trees can save parent-driven grants without synthetic keys (6.6s)
 
-  4 passed (22.6s)
+  4 passed (21.8s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -890,23 +890,23 @@ Smoke Vite ready at http://127.0.0.1:5173/
 Running 18 tests using 1 worker
 
   鉁?  1 tests\smoke\system\governance\cleanup-range-ui.spec.ts:195:5 鈥?cleanup range governance smoke 鈥?login-log cleanup dialog submits retention and range payloads (5.9s)
-  鉁?  2 tests\smoke\system\governance\cleanup-range-ui.spec.ts:195:5 鈥?cleanup range governance smoke 鈥?session cleanup dialog submits retention and range payloads (5.8s)
-  鉁?  3 tests\smoke\system\governance\cleanup-range-ui.spec.ts:195:5 鈥?cleanup range governance smoke 鈥?operation-log cleanup dialog submits retention and range payloads (5.8s)
-  鉁?  4 tests\smoke\system\governance\cleanup-range-ui.spec.ts:263:3 鈥?cleanup range governance smoke 鈥?login-log filter time range renders Arco shortcuts and horizontal panels (5.2s)
-  鉁?  5 tests\smoke\system\governance\cleanup-range-ui.spec.ts:391:3 鈥?cleanup range governance smoke 鈥?selected login-log rows export as csv without calling backend export endpoint (4.0s)
-  鉁?  6 tests\smoke\system\governance\cleanup-range-ui.spec.ts:459:3 鈥?cleanup range governance smoke 鈥?selected operation-log rows export as csv without calling backend export endpoint (3.5s)
-  鉁?  7 tests\smoke\system\governance\governance-insight-drawer.spec.ts:82:1 鈥?governance insight opens as drawer without compressing main pages (9.5s)
-  鉁?  8 tests\smoke\system\governance\module-governance.spec.ts:51:3 鈥?module governance smoke 鈥?module manager can re-register an uninstalled managed module (3.6s)
+  鉁?  2 tests\smoke\system\governance\cleanup-range-ui.spec.ts:195:5 鈥?cleanup range governance smoke 鈥?session cleanup dialog submits retention and range payloads (5.7s)
+  鉁?  3 tests\smoke\system\governance\cleanup-range-ui.spec.ts:195:5 鈥?cleanup range governance smoke 鈥?operation-log cleanup dialog submits retention and range payloads (5.6s)
+  鉁?  4 tests\smoke\system\governance\cleanup-range-ui.spec.ts:263:3 鈥?cleanup range governance smoke 鈥?login-log filter time range renders Arco shortcuts and horizontal panels (5.0s)
+  鉁?  5 tests\smoke\system\governance\cleanup-range-ui.spec.ts:391:3 鈥?cleanup range governance smoke 鈥?selected login-log rows export as csv without calling backend export endpoint (3.5s)
+  鉁?  6 tests\smoke\system\governance\cleanup-range-ui.spec.ts:459:3 鈥?cleanup range governance smoke 鈥?selected operation-log rows export as csv without calling backend export endpoint (3.9s)
+  鉁?  7 tests\smoke\system\governance\governance-insight-drawer.spec.ts:82:1 鈥?governance insight opens as drawer without compressing main pages (10.3s)
+  鉁?  8 tests\smoke\system\governance\module-governance.spec.ts:51:3 鈥?module governance smoke 鈥?module manager can re-register an uninstalled managed module (3.5s)
   鉁?  9 tests\smoke\system\governance\module-governance.spec.ts:135:3 鈥?module governance smoke 鈥?generator requires overwrite confirmation before replacing an existing module (7.9s)
-  鉁? 10 tests\smoke\system\governance\module-governance.spec.ts:307:3 鈥?module governance smoke 鈥?generator validates system scope module name before submit and shows a single error hint (3.3s)
-  鉁? 11 tests\smoke\system\governance\module-governance.spec.ts:363:3 鈥?module governance smoke 鈥?datasource manager keeps zh placeholders and surfaces translated save failures (5.7s)
-  鉁? 12 tests\smoke\system\governance\module-governance.spec.ts:420:3 鈥?module governance smoke 鈥?generator workbench entry follows business toggle and relation table role (8.3s)
-  鉁? 13 tests\smoke\system\governance\permission-workbench-remediation-real.spec.ts:173:1 鈥?permission workbench can remediate recommended generator policy against real backend (2.8s)
+  鉁? 10 tests\smoke\system\governance\module-governance.spec.ts:307:3 鈥?module governance smoke 鈥?generator validates system scope module name before submit and shows a single error hint (3.2s)
+  鉁? 11 tests\smoke\system\governance\module-governance.spec.ts:363:3 鈥?module governance smoke 鈥?datasource manager keeps zh placeholders and surfaces translated save failures (5.3s)
+  鉁? 12 tests\smoke\system\governance\module-governance.spec.ts:420:3 鈥?module governance smoke 鈥?generator workbench entry follows business toggle and relation table role (8.7s)
+  鉁? 13 tests\smoke\system\governance\permission-workbench-remediation-real.spec.ts:173:1 鈥?permission workbench can remediate recommended generator policy against real backend (3.1s)
   鉁? 14 tests\smoke\system\governance\permission-workbench-remediation.spec.ts:145:1 鈥?permission workbench shows clean roles on first load for role-based browsing (2.4s)
-  鉁? 15 tests\smoke\system\governance\permission-workbench-remediation.spec.ts:347:1 鈥?permission workbench remediation retries through secondary verify and closes api gap (4.2s)
-  鉁? 16 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:297:3 鈥?system governance action matrix 鈥?confirm copy matrix keeps governance language natural (13.9s)
-  鉁? 17 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:316:3 鈥?system governance action matrix 鈥?submitting matrix dismisses confirms and keeps governance pages stable (21.1s)
-  鉁? 18 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:362:3 鈥?system governance action matrix 鈥?server error matrix keeps governance actions friendly and recoverable (21.5s)
+  鉁? 15 tests\smoke\system\governance\permission-workbench-remediation.spec.ts:347:1 鈥?permission workbench remediation retries through secondary verify and closes api gap (4.1s)
+  鉁? 16 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:297:3 鈥?system governance action matrix 鈥?confirm copy matrix keeps governance language natural (14.1s)
+  鉁? 17 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:316:3 鈥?system governance action matrix 鈥?submitting matrix dismisses confirms and keeps governance pages stable (21.9s)
+  鉁? 18 tests\smoke\system\governance\system-governance-action-matrix.spec.ts:362:3 鈥?system governance action matrix 鈥?server error matrix keeps governance actions friendly and recoverable (21.7s)
 
   18 passed (2.3m)
 [smoke-fixtures] cleanup complete
@@ -935,19 +935,19 @@ Running 18 tests using 1 worker
 
 Running 11 tests using 1 worker
 
-  鉁?  1 tests\smoke\system\api\system-batch-delete.spec.ts:100:3 鈥?system batch delete api smoke 鈥?batch delete removes system domain records and reports blocked records (823ms)
-  鉁?  2 tests\smoke\system\api\system-import-export.spec.ts:136:3 鈥?system import/export api smoke 鈥?import templates are downloadable and include comment rows (76ms)
-  鉁?  3 tests\smoke\system\api\system-import-export.spec.ts:181:3 鈥?system import/export api smoke 鈥?dept import and export are usable (104ms)
-  鉁?  4 tests\smoke\system\api\system-import-export.spec.ts:209:3 鈥?system import/export api smoke 鈥?post import and export are usable (141ms)
-  鉁?  5 tests\smoke\system\api\system-import-export.spec.ts:248:3 鈥?system import/export api smoke 鈥?permission import and export are usable (78ms)
-  鉁?  6 tests\smoke\system\api\system-import-export.spec.ts:275:3 鈥?system import/export api smoke 鈥?dict type and item import/export are usable (97ms)
-  鉁?  7 tests\smoke\system\api\system-import-export.spec.ts:326:3 鈥?system import/export api smoke 鈥?user import and export are usable (164ms)
-  鉁?  8 tests\smoke\system\api\system-import-export.spec.ts:355:3 鈥?system import/export api smoke 鈥?role export and batch status are usable (111ms)
-  鉁?  9 tests\smoke\system\api\system-import-export.spec.ts:383:3 鈥?system import/export api smoke 鈥?login log and operation log export are usable (181ms)
-  鉁? 10 tests\smoke\system\api\system-import-export.spec.ts:399:3 鈥?system import/export api smoke 鈥?login log and operation log cleanup / batch delete are usable (538ms)
-  鉁? 11 tests\smoke\system\api\system-import-export.spec.ts:464:3 鈥?system import/export api smoke 鈥?sample fixture files are present for manual smoke (27ms)
+  鉁?  1 tests\smoke\system\api\system-batch-delete.spec.ts:100:3 鈥?system batch delete api smoke 鈥?batch delete removes system domain records and reports blocked records (1.0s)
+  鉁?  2 tests\smoke\system\api\system-import-export.spec.ts:136:3 鈥?system import/export api smoke 鈥?import templates are downloadable and include comment rows (87ms)
+  鉁?  3 tests\smoke\system\api\system-import-export.spec.ts:181:3 鈥?system import/export api smoke 鈥?dept import and export are usable (100ms)
+  鉁?  4 tests\smoke\system\api\system-import-export.spec.ts:209:3 鈥?system import/export api smoke 鈥?post import and export are usable (99ms)
+  鉁?  5 tests\smoke\system\api\system-import-export.spec.ts:248:3 鈥?system import/export api smoke 鈥?permission import and export are usable (48ms)
+  鉁?  6 tests\smoke\system\api\system-import-export.spec.ts:275:3 鈥?system import/export api smoke 鈥?dict type and item import/export are usable (120ms)
+  鉁?  7 tests\smoke\system\api\system-import-export.spec.ts:326:3 鈥?system import/export api smoke 鈥?user import and export are usable (140ms)
+  鉁?  8 tests\smoke\system\api\system-import-export.spec.ts:355:3 鈥?system import/export api smoke 鈥?role export and batch status are usable (177ms)
+  鉁?  9 tests\smoke\system\api\system-import-export.spec.ts:383:3 鈥?system import/export api smoke 鈥?login log and operation log export are usable (264ms)
+  鉁? 10 tests\smoke\system\api\system-import-export.spec.ts:399:3 鈥?system import/export api smoke 鈥?login log and operation log cleanup / batch delete are usable (508ms)
+  鉁? 11 tests\smoke\system\api\system-import-export.spec.ts:464:3 鈥?system import/export api smoke 鈥?sample fixture files are present for manual smoke (19ms)
 
-  11 passed (5.3s)
+  11 passed (5.1s)
 
 > @duanxldragon/pantheon-base-ui@0.11.2 test:smoke:business
 > npm run test:smoke:business:cmdb && npm run test:smoke:business:deploy:api && npm run test:smoke:business:deploy && npm run test:smoke:business:observability && npm run test:smoke:business:service && npm run test:smoke:business:k8s && npm run test:smoke:business:k8s:backup && npm run test:smoke:business:generated && npm run test:smoke:business:database-import && npm run test:smoke:business:master-detail && npm run test:smoke:business:many-to-many && npm run test:smoke:business:auto-recycle
@@ -971,18 +971,18 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 10 tests using 1 worker
 
-  鉁?  1 tests\smoke\business\cmdb\cmdb-pages.spec.ts:105:3 鈥?CMDB Host Management 鈥?host list page loads with table (3.5s)
+  鉁?  1 tests\smoke\business\cmdb\cmdb-pages.spec.ts:105:3 鈥?CMDB Host Management 鈥?host list page loads with table (3.2s)
   鉁?  2 tests\smoke\business\cmdb\cmdb-pages.spec.ts:136:3 鈥?CMDB Host Management 鈥?host detail action opens a modal without leaving the list page (4.0s)
-  鉁?  3 tests\smoke\business\cmdb\cmdb-pages.spec.ts:184:3 鈥?CMDB Host Management 鈥?host detail loads by ID (3.2s)
-  鉁?  4 tests\smoke\business\cmdb\cmdb-pages.spec.ts:205:3 鈥?CMDB Host Management 鈥?host detail lists its service instance and the business scope counts it (7.1s)
+  鉁?  3 tests\smoke\business\cmdb\cmdb-pages.spec.ts:184:3 鈥?CMDB Host Management 鈥?host detail loads by ID (2.9s)
+  鉁?  4 tests\smoke\business\cmdb\cmdb-pages.spec.ts:205:3 鈥?CMDB Host Management 鈥?host detail lists its service instance and the business scope counts it (7.4s)
   鉁?  5 tests\smoke\business\cmdb\cmdb-pages.spec.ts:342:3 鈥?CMDB Host Management 鈥?group list page loads (2.9s)
-  鉁?  6 tests\smoke\business\cmdb\cmdb-pages.spec.ts:367:3 鈥?CMDB Host Management 鈥?business scope page loads as an independent module (2.9s)
-  鉁?  7 tests\smoke\business\cmdb\cmdb-pages.spec.ts:385:3 鈥?CMDB Host Management 鈥?business scope detail binds and unbinds hosts (4.9s)
+  鉁?  6 tests\smoke\business\cmdb\cmdb-pages.spec.ts:367:3 鈥?CMDB Host Management 鈥?business scope page loads as an independent module (3.0s)
+  鉁?  7 tests\smoke\business\cmdb\cmdb-pages.spec.ts:385:3 鈥?CMDB Host Management 鈥?business scope detail binds and unbinds hosts (5.1s)
   鉁?  8 tests\smoke\business\cmdb\cmdb-pages.spec.ts:505:3 鈥?CMDB Host Management 鈥?label management page loads without raw i18n keys (3.2s)
-  鉁?  9 tests\smoke\business\cmdb\cmdb-pages.spec.ts:523:3 鈥?CMDB Host Management 鈥?cmdb pages stay within a phone viewport (9.0s)
-  鉁? 10 tests\smoke\business\cmdb\cmdb-pages.spec.ts:550:3 鈥?CMDB Business API Smoke 鈥?host and group lifecycle validates labels, status, members, and cleanup (745ms)
+  鉁?  9 tests\smoke\business\cmdb\cmdb-pages.spec.ts:523:3 鈥?CMDB Host Management 鈥?cmdb pages stay within a phone viewport (9.4s)
+  鉁? 10 tests\smoke\business\cmdb\cmdb-pages.spec.ts:550:3 鈥?CMDB Business API Smoke 鈥?host and group lifecycle validates labels, status, members, and cleanup (565ms)
 
-  10 passed (42.6s)
+  10 passed (42.8s)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -997,13 +997,13 @@ Running 10 tests using 1 worker
 
 Running 5 tests using 1 worker
 
-  鉁? 1 tests\smoke\business\deploy\deploy-api.spec.ts:158:3 鈥?Deploy business api smoke 鈥?deploy api creates starts and marks a manual task (816ms)
-  鉁? 2 tests\smoke\business\deploy\deploy-api.spec.ts:231:3 鈥?Deploy business api smoke 鈥?deploy api links a task to a service instance and filters by the instance (513ms)
-  鉁? 3 tests\smoke\business\deploy\deploy-api.spec.ts:313:3 鈥?Deploy business api smoke 鈥?deploy api updates a draft task before execution (394ms)
-  鉁? 4 tests\smoke\business\deploy\deploy-api.spec.ts:434:3 鈥?Deploy business api smoke 鈥?deploy api deletes draft and terminal tasks but rejects active execution (382ms)
-  鉁? 5 tests\smoke\business\deploy\deploy-api.spec.ts:530:3 鈥?Deploy business api smoke 鈥?deploy api records uploaded package metadata and failed ssh trace (515ms)
+  鉁? 1 tests\smoke\business\deploy\deploy-api.spec.ts:158:3 鈥?Deploy business api smoke 鈥?deploy api creates starts and marks a manual task (710ms)
+  鉁? 2 tests\smoke\business\deploy\deploy-api.spec.ts:231:3 鈥?Deploy business api smoke 鈥?deploy api links a task to a service instance and filters by the instance (486ms)
+  鉁? 3 tests\smoke\business\deploy\deploy-api.spec.ts:313:3 鈥?Deploy business api smoke 鈥?deploy api updates a draft task before execution (379ms)
+  鉁? 4 tests\smoke\business\deploy\deploy-api.spec.ts:434:3 鈥?Deploy business api smoke 鈥?deploy api deletes draft and terminal tasks but rejects active execution (507ms)
+  鉁? 5 tests\smoke\business\deploy\deploy-api.spec.ts:530:3 鈥?Deploy business api smoke 鈥?deploy api records uploaded package metadata and failed ssh trace (687ms)
 
-  5 passed (3.8s)
+  5 passed (4.1s)
 
 > @duanxldragon/pantheon-base-ui@0.11.2 test:smoke:business:deploy
 > node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/deploy/deploy-pages.spec.ts tests/smoke/business/deploy/deploy-credential-pages.spec.ts
@@ -1023,25 +1023,25 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 17 tests using 1 worker
 
-  鉁?  1 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:167:5 鈥?Deployment credential page with real scoped roles 鈥?read-only department role sees only its credentials at 1440px (2.1s)
-  鉁?  2 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:167:5 鈥?Deployment credential page with real scoped roles 鈥?read-only department role sees only its credentials at 390px (2.1s)
-  鉁?  3 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:182:3 鈥?Deployment credential page with real scoped roles 鈥?user without the credential page grant sees access denied (1.9s)
-  鉁?  4 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:189:3 鈥?Deployment credential page with real scoped roles 鈥?department operator creates, rotates, and removes a credential in its own scope (6.0s)
-  鉁?  5 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:260:3 鈥?Deployment credential page with real scoped roles 鈥?credential list displays a failed fetch and retries as the read-only role (2.0s)
-  鉁?  6 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:291:3 鈥?Deployment credential page with real scoped roles 鈥?department operator selects an active credential when preparing a scoped task (6.9s)
-  鉁?  7 tests\smoke\business\deploy\deploy-pages.spec.ts:91:3 鈥?Deploy business module smoke 鈥?deploy pages load under operations platform (8.3s)
-  鉁?  8 tests\smoke\business\deploy\deploy-pages.spec.ts:134:3 鈥?Deploy business module smoke 鈥?deploy task detail action opens a modal without leaving the list page (4.4s)
-  鉁?  9 tests\smoke\business\deploy\deploy-pages.spec.ts:227:3 鈥?Deploy business module smoke 鈥?deploy package detail action opens a modal without leaving the list page (3.0s)
-  鉁? 10 tests\smoke\business\deploy\deploy-pages.spec.ts:267:3 鈥?Deploy business module smoke 鈥?deploy template detail action opens a modal without leaving the list page (3.4s)
-  鉁? 11 tests\smoke\business\deploy\deploy-pages.spec.ts:349:3 鈥?Deploy business module smoke 鈥?deploy detail page loads with summary and host table (3.2s)
-  鉁? 12 tests\smoke\business\deploy\deploy-pages.spec.ts:424:3 鈥?Deploy business module smoke 鈥?deploy detail requires a reason when marking host failure (3.2s)
-  鉁? 13 tests\smoke\business\deploy\deploy-pages.spec.ts:506:3 鈥?Deploy business module smoke 鈥?deploy template supports script steps and task params render in detail (5.1s)
+  鉁?  1 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:167:5 鈥?Deployment credential page with real scoped roles 鈥?read-only department role sees only its credentials at 1440px (2.5s)
+  鉁?  2 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:167:5 鈥?Deployment credential page with real scoped roles 鈥?read-only department role sees only its credentials at 390px (1.9s)
+  鉁?  3 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:182:3 鈥?Deployment credential page with real scoped roles 鈥?user without the credential page grant sees access denied (1.8s)
+  鉁?  4 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:189:3 鈥?Deployment credential page with real scoped roles 鈥?department operator creates, rotates, and removes a credential in its own scope (5.6s)
+  鉁?  5 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:260:3 鈥?Deployment credential page with real scoped roles 鈥?credential list displays a failed fetch and retries as the read-only role (2.3s)
+  鉁?  6 tests\smoke\business\deploy\deploy-credential-pages.spec.ts:291:3 鈥?Deployment credential page with real scoped roles 鈥?department operator selects an active credential when preparing a scoped task (6.8s)
+  鉁?  7 tests\smoke\business\deploy\deploy-pages.spec.ts:91:3 鈥?Deploy business module smoke 鈥?deploy pages load under operations platform (8.4s)
+  鉁?  8 tests\smoke\business\deploy\deploy-pages.spec.ts:134:3 鈥?Deploy business module smoke 鈥?deploy task detail action opens a modal without leaving the list page (4.2s)
+  鉁?  9 tests\smoke\business\deploy\deploy-pages.spec.ts:227:3 鈥?Deploy business module smoke 鈥?deploy package detail action opens a modal without leaving the list page (3.8s)
+  鉁? 10 tests\smoke\business\deploy\deploy-pages.spec.ts:267:3 鈥?Deploy business module smoke 鈥?deploy template detail action opens a modal without leaving the list page (3.8s)
+  鉁? 11 tests\smoke\business\deploy\deploy-pages.spec.ts:349:3 鈥?Deploy business module smoke 鈥?deploy detail page loads with summary and host table (3.9s)
+  鉁? 12 tests\smoke\business\deploy\deploy-pages.spec.ts:424:3 鈥?Deploy business module smoke 鈥?deploy detail requires a reason when marking host failure (4.0s)
+  鉁? 13 tests\smoke\business\deploy\deploy-pages.spec.ts:506:3 鈥?Deploy business module smoke 鈥?deploy template supports script steps and task params render in detail (5.7s)
   鉁? 14 tests\smoke\business\deploy\deploy-pages.spec.ts:628:3 鈥?Deploy business module smoke 鈥?deploy detail edit action routes back to list and opens edit modal (6.5s)
-  鉁? 15 tests\smoke\business\deploy\deploy-pages.spec.ts:721:3 鈥?Deploy business module smoke 鈥?targeted smoke closes cmdb, bizscope, deploy with uploaded source package and visible task trace (3.6s)
+  鉁? 15 tests\smoke\business\deploy\deploy-pages.spec.ts:721:3 鈥?Deploy business module smoke 鈥?targeted smoke closes cmdb, bizscope, deploy with uploaded source package and visible task trace (3.0s)
   鉁? 16 tests\smoke\business\deploy\deploy-pages.spec.ts:875:3 鈥?Deploy business module smoke 鈥?deploy task wizard steps, context reset, and service instance deep link (18.1s)
-  鉁? 17 tests\smoke\business\deploy\deploy-pages.spec.ts:993:3 鈥?Deploy business module smoke 鈥?deploy pages stay within a phone viewport (7.0s)
+  鉁? 17 tests\smoke\business\deploy\deploy-pages.spec.ts:993:3 鈥?Deploy business module smoke 鈥?deploy pages stay within a phone viewport (7.1s)
 
-  17 passed (1.5m)
+  17 passed (1.6m)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -1068,13 +1068,13 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 5 tests using 1 worker
 
-  鉁? 1 tests\smoke\business\observability-filedist-pages.spec.ts:25:3 鈥?Observability and file distribution Web smoke 鈥?observability target, datasource, rule lifecycle is visible in the Web UI (8.1s)
+  鉁? 1 tests\smoke\business\observability-filedist-pages.spec.ts:25:3 鈥?Observability and file distribution Web smoke 鈥?observability target, datasource, rule lifecycle is visible in the Web UI (8.3s)
   鉁? 2 tests\smoke\business\observability-filedist-pages.spec.ts:121:3 鈥?Observability and file distribution Web smoke 鈥?observability centers remain usable in a phone viewport (6.6s)
-  鉁? 3 tests\smoke\business\observability-filedist-pages.spec.ts:139:3 鈥?Observability and file distribution Web smoke 鈥?file distribution Web UI uploads and removes a file (13.7s)
-  鉁? 4 tests\smoke\business\observability-filedist-pages.spec.ts:233:3 鈥?Observability and file distribution Web smoke 鈥?a synthetic host is visible across CMDB, business scope, and deployment UI (7.3s)
-  鉁? 5 tests\smoke\business\observability-menu.spec.ts:19:3 鈥?Observability menu click verification 鈥?鍙娴嬩腑蹇冧簩绾ц彍鍗曞潎钀藉埌鐪熷疄椤甸潰 (7.7s)
+  鉁? 3 tests\smoke\business\observability-filedist-pages.spec.ts:139:3 鈥?Observability and file distribution Web smoke 鈥?file distribution Web UI uploads and removes a file (14.1s)
+  鉁? 4 tests\smoke\business\observability-filedist-pages.spec.ts:233:3 鈥?Observability and file distribution Web smoke 鈥?a synthetic host is visible across CMDB, business scope, and deployment UI (7.0s)
+  鉁? 5 tests\smoke\business\observability-menu.spec.ts:19:3 鈥?Observability menu click verification 鈥?鍙娴嬩腑蹇冧簩绾ц彍鍗曞潎钀藉埌鐪熷疄椤甸潰 (7.5s)
 
-  5 passed (44.7s)
+  5 passed (44.8s)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -1101,29 +1101,29 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 21 tests using 1 worker
 
-  鉁?  1 tests\smoke\business\service\service-pages.spec.ts:110:5 鈥?Service business module smoke 鈥?creating a service ignores an empty application search in another tab (4.9s)
-  鉁?  2 tests\smoke\business\service\service-pages.spec.ts:110:5 鈥?Service business module smoke 鈥?creating an instance ignores an empty service search in another tab (4.5s)
-  鉁?  3 tests\smoke\business\service\service-pages.spec.ts:131:3 鈥?Service business module smoke 鈥?server totals and page six allow editing objects beyond the first hundred (9.8s)
+  鉁?  1 tests\smoke\business\service\service-pages.spec.ts:110:5 鈥?Service business module smoke 鈥?creating a service ignores an empty application search in another tab (4.6s)
+  鉁?  2 tests\smoke\business\service\service-pages.spec.ts:110:5 鈥?Service business module smoke 鈥?creating an instance ignores an empty service search in another tab (5.1s)
+  鉁?  3 tests\smoke\business\service\service-pages.spec.ts:131:3 鈥?Service business module smoke 鈥?server totals and page six allow editing objects beyond the first hundred (10.4s)
   鉁?  4 tests\smoke\business\service\service-pages.spec.ts:173:3 鈥?Service business module smoke 鈥?read-only catalog does not request CMDB or K8s and hides mutation controls (3.4s)
-  鉁?  5 tests\smoke\business\service\service-pages.spec.ts:200:3 鈥?Service business module smoke 鈥?denied optional target query stays in the create form and preserves the catalog (3.8s)
-  鉁?  6 tests\smoke\business\service\service-pages.spec.ts:225:3 鈥?Service business module smoke 鈥?K8s options are scope-bound and namespace changes clear stale workloads (6.8s)
-  鉁?  7 tests\smoke\business\service\service-pages.spec.ts:276:3 鈥?Service business module smoke 鈥?instance rebind is explicit, resolves its owner, and submits a versioned complete target (4.8s)
-  鉁?  8 tests\smoke\business\service\service-pages.spec.ts:306:3 鈥?Service business module smoke 鈥?a stale instance update retains the form and the user version input (3.4s)
-  鉁?  9 tests\smoke\business\service\service-pages.spec.ts:338:5 鈥?Service business module smoke 鈥?catalog desktop and mobile rendered states desktop (8.4s)
-  鉁? 10 tests\smoke\business\service\service-pages.spec.ts:338:5 鈥?Service business module smoke 鈥?catalog desktop and mobile rendered states mobile (8.1s)
-  鉁? 11 tests\smoke\business\service\service-pages.spec.ts:418:3 鈥?Service business module smoke 鈥?application, service, and VM instance complete the catalog lifecycle (4.4s)
-  鉁? 12 tests\smoke\business\service\service-pages.spec.ts:547:3 鈥?Service business module smoke 鈥?service page remains usable in a phone viewport (2.4s)
-  鉁? 13 tests\smoke\business\service\service-pages.spec.ts:566:3 鈥?Service instance deploy entry (T20) 鈥?instance filters query the server with environment, target and status (4.8s)
+  鉁?  5 tests\smoke\business\service\service-pages.spec.ts:200:3 鈥?Service business module smoke 鈥?denied optional target query stays in the create form and preserves the catalog (4.2s)
+  鉁?  6 tests\smoke\business\service\service-pages.spec.ts:225:3 鈥?Service business module smoke 鈥?K8s options are scope-bound and namespace changes clear stale workloads (7.2s)
+  鉁?  7 tests\smoke\business\service\service-pages.spec.ts:276:3 鈥?Service business module smoke 鈥?instance rebind is explicit, resolves its owner, and submits a versioned complete target (4.5s)
+  鉁?  8 tests\smoke\business\service\service-pages.spec.ts:306:3 鈥?Service business module smoke 鈥?a stale instance update retains the form and the user version input (3.3s)
+  鉁?  9 tests\smoke\business\service\service-pages.spec.ts:338:5 鈥?Service business module smoke 鈥?catalog desktop and mobile rendered states desktop (8.6s)
+  鉁? 10 tests\smoke\business\service\service-pages.spec.ts:338:5 鈥?Service business module smoke 鈥?catalog desktop and mobile rendered states mobile (8.5s)
+  鉁? 11 tests\smoke\business\service\service-pages.spec.ts:418:3 鈥?Service business module smoke 鈥?application, service, and VM instance complete the catalog lifecycle (3.9s)
+  鉁? 12 tests\smoke\business\service\service-pages.spec.ts:547:3 鈥?Service business module smoke 鈥?service page remains usable in a phone viewport (2.0s)
+  鉁? 13 tests\smoke\business\service\service-pages.spec.ts:566:3 鈥?Service instance deploy entry (T20) 鈥?instance filters query the server with environment, target and status (4.9s)
   鉁? 14 tests\smoke\business\service\service-pages.spec.ts:596:3 鈥?Service instance deploy entry (T20) 鈥?deployment is offered only for eligible VM instances (2.2s)
-  鉁? 15 tests\smoke\business\service\service-pages.spec.ts:611:3 鈥?Service instance deploy entry (T20) 鈥?instance detail shows linked deployments and survives a deep link (5.2s)
-  鉁? 16 tests\smoke\business\service\service-pages.spec.ts:643:3 鈥?Service instance deploy entry (T20) 鈥?a role without deploy permission does not see the instance deploy entry (2.5s)
-  鉁? 17 tests\smoke\business\service\service-pages.spec.ts:669:3 鈥?Service instance deploy entry (T20) 鈥?deploying from an instance opens the prefilled create task modal once (7.5s)
-  鉁? 18 tests\smoke\business\service\service-pages.spec.ts:790:3 鈥?Service instance deploy entry (T20) 鈥?the task create form does not offer the agent executor (3.8s)
+  鉁? 15 tests\smoke\business\service\service-pages.spec.ts:611:3 鈥?Service instance deploy entry (T20) 鈥?instance detail shows linked deployments and survives a deep link (5.7s)
+  鉁? 16 tests\smoke\business\service\service-pages.spec.ts:643:3 鈥?Service instance deploy entry (T20) 鈥?a role without deploy permission does not see the instance deploy entry (2.3s)
+  鉁? 17 tests\smoke\business\service\service-pages.spec.ts:669:3 鈥?Service instance deploy entry (T20) 鈥?deploying from an instance opens the prefilled create task modal once (8.8s)
+  鉁? 18 tests\smoke\business\service\service-pages.spec.ts:790:3 鈥?Service instance deploy entry (T20) 鈥?the task create form does not offer the agent executor (3.7s)
   鉁? 19 tests\smoke\business\service\ServiceCatalog.nav.spec.ts:190:3 鈥?Business navigation repair 鈥?sidebar business block is contiguous, one 鏈嶅姟鐩綍, distinct ArgoCD label (4.2s)
   鉁? 20 tests\smoke\business\service\ServiceCatalog.nav.spec.ts:238:3 鈥?Business navigation repair 鈥?every business parent/leaf entry loads the expected main content (1.3m)
-  鉁? 21 tests\smoke\business\service\ServiceCatalog.nav.spec.ts:284:3 鈥?Business navigation repair 鈥?ServiceCatalog sidebar 3 items, page tabs, back/forward, reload (15.4s)
+  鉁? 21 tests\smoke\business\service\ServiceCatalog.nav.spec.ts:284:3 鈥?Business navigation repair 鈥?ServiceCatalog sidebar 3 items, page tabs, back/forward, reload (15.9s)
 
-  21 passed (3.1m)
+  21 passed (3.2m)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -1150,34 +1150,34 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 19 tests using 1 worker
 
-  鉁?  1 tests\smoke\business\k8s\k8s-pages.spec.ts:23:3 鈥?K8s business module smoke 鈥?cluster, release, and Kubernetes Service pages load on business routes (6.5s)
-  鉁?  2 tests\smoke\business\k8s\k8s-pages.spec.ts:50:3 鈥?K8s business module smoke 鈥?workload events drawer renders read-only Kubernetes events (3.1s)
-  鉁?  3 tests\smoke\business\k8s\k8s-pages.spec.ts:129:3 鈥?K8s business module smoke 鈥?cluster list remains usable in a phone viewport (4.3s)
-  鉁?  4 tests\smoke\business\k8s\k8s-pages.spec.ts:146:3 鈥?K8s business module smoke 鈥?stale business details give view-only users an authorized exit (5.8s)
-  鉁?  5 tests\smoke\business\k8s\k8s-pages.spec.ts:286:5 鈥?K8s ingress snapshot collection page 鈥?snapshot collection entry and snapshot table render light (3.6s)
-  鉁?  6 tests\smoke\business\k8s\k8s-pages.spec.ts:286:5 鈥?K8s ingress snapshot collection page 鈥?snapshot collection entry and snapshot table render dark (3.5s)
-  鉁?  7 tests\smoke\business\k8s\k8s-pages.spec.ts:524:3 鈥?C04 Kubernetes Service UI contract 鈥?editing preserves named target ports, allocated node ports and read identity (3.3s)
-  鉁?  8 tests\smoke\business\k8s\k8s-pages.spec.ts:553:3 鈥?C04 Kubernetes Service UI contract 鈥?creating accepts a named target port and blocks an invalid target name (3.6s)
-  鉁?  9 tests\smoke\business\k8s\k8s-pages.spec.ts:578:3 鈥?C04 Kubernetes Service UI contract 鈥?malformed or duplicate selectors block writes and empty selector remains valid (3.6s)
-  鉁? 10 tests\smoke\business\k8s\k8s-pages.spec.ts:595:3 鈥?C04 Kubernetes Service UI contract 鈥?multi-port names validate and switching to ClusterIP removes node ports (4.1s)
-02:03:37 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
+  鉁?  1 tests\smoke\business\k8s\k8s-pages.spec.ts:23:3 鈥?K8s business module smoke 鈥?cluster, release, and Kubernetes Service pages load on business routes (6.1s)
+  鉁?  2 tests\smoke\business\k8s\k8s-pages.spec.ts:50:3 鈥?K8s business module smoke 鈥?workload events drawer renders read-only Kubernetes events (2.4s)
+  鉁?  3 tests\smoke\business\k8s\k8s-pages.spec.ts:129:3 鈥?K8s business module smoke 鈥?cluster list remains usable in a phone viewport (4.1s)
+  鉁?  4 tests\smoke\business\k8s\k8s-pages.spec.ts:146:3 鈥?K8s business module smoke 鈥?stale business details give view-only users an authorized exit (5.2s)
+  鉁?  5 tests\smoke\business\k8s\k8s-pages.spec.ts:286:5 鈥?K8s ingress snapshot collection page 鈥?snapshot collection entry and snapshot table render light (4.0s)
+  鉁?  6 tests\smoke\business\k8s\k8s-pages.spec.ts:286:5 鈥?K8s ingress snapshot collection page 鈥?snapshot collection entry and snapshot table render dark (3.7s)
+  鉁?  7 tests\smoke\business\k8s\k8s-pages.spec.ts:524:3 鈥?C04 Kubernetes Service UI contract 鈥?editing preserves named target ports, allocated node ports and read identity (3.7s)
+  鉁?  8 tests\smoke\business\k8s\k8s-pages.spec.ts:553:3 鈥?C04 Kubernetes Service UI contract 鈥?creating accepts a named target port and blocks an invalid target name (3.2s)
+  鉁?  9 tests\smoke\business\k8s\k8s-pages.spec.ts:578:3 鈥?C04 Kubernetes Service UI contract 鈥?malformed or duplicate selectors block writes and empty selector remains valid (3.8s)
+  鉁? 10 tests\smoke\business\k8s\k8s-pages.spec.ts:595:3 鈥?C04 Kubernetes Service UI contract 鈥?multi-port names validate and switching to ClusterIP removes node ports (4.3s)
+09:47:27 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
 
 Check the render method of `ForwardRef(ServiceWriteFeedback)`. See https://react.dev/link/warning-keys for more information.
-  鉁? 11 tests\smoke\business\k8s\k8s-pages.spec.ts:625:3 鈥?C04 Kubernetes Service UI contract 鈥?stale edit shows one translated error and keeps draft and original version (3.5s)
-  鉁? 12 tests\smoke\business\k8s\k8s-pages.spec.ts:651:5 鈥?C04 Kubernetes Service UI contract 鈥?successful delete sends UID and version preconditions (3.0s)
-  鉁? 13 tests\smoke\business\k8s\k8s-pages.spec.ts:651:5 鈥?C04 Kubernetes Service UI contract 鈥?stale delete sends UID and version preconditions (3.6s)
-  鉁? 14 tests\smoke\business\k8s\k8s-pages.spec.ts:682:3 鈥?C04 Kubernetes Service UI contract 鈥?incomplete read identity disables edit and delete (2.6s)
-  鉁? 15 tests\smoke\business\k8s\k8s-pages.spec.ts:691:3 鈥?C04 Kubernetes Service UI contract 鈥?read-only permissions hide each Service mutation (2.5s)
-  鉁? 16 tests\smoke\business\k8s\k8s-pages.spec.ts:712:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered list error and empty recovery at 1440px (2.8s)
-02:03:56 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
+  鉁? 11 tests\smoke\business\k8s\k8s-pages.spec.ts:625:3 鈥?C04 Kubernetes Service UI contract 鈥?stale edit shows one translated error and keeps draft and original version (3.6s)
+  鉁? 12 tests\smoke\business\k8s\k8s-pages.spec.ts:651:5 鈥?C04 Kubernetes Service UI contract 鈥?successful delete sends UID and version preconditions (2.7s)
+  鉁? 13 tests\smoke\business\k8s\k8s-pages.spec.ts:651:5 鈥?C04 Kubernetes Service UI contract 鈥?stale delete sends UID and version preconditions (3.5s)
+  鉁? 14 tests\smoke\business\k8s\k8s-pages.spec.ts:682:3 鈥?C04 Kubernetes Service UI contract 鈥?incomplete read identity disables edit and delete (2.3s)
+  鉁? 15 tests\smoke\business\k8s\k8s-pages.spec.ts:691:3 鈥?C04 Kubernetes Service UI contract 鈥?read-only permissions hide each Service mutation (2.3s)
+  鉁? 16 tests\smoke\business\k8s\k8s-pages.spec.ts:712:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered list error and empty recovery at 1440px (2.6s)
+09:47:45 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
 
 Check the render method of `ForwardRef(ServiceWriteFeedback)`. See https://react.dev/link/warning-keys for more information.
-  鉁? 17 tests\smoke\business\k8s\k8s-pages.spec.ts:740:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered primary states at 1440px (5.5s)
-  鉁? 18 tests\smoke\business\k8s\k8s-pages.spec.ts:712:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered list error and empty recovery at 390px (2.4s)
-02:04:04 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
+  鉁? 17 tests\smoke\business\k8s\k8s-pages.spec.ts:740:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered primary states at 1440px (5.9s)
+  鉁? 18 tests\smoke\business\k8s\k8s-pages.spec.ts:712:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered list error and empty recovery at 390px (2.7s)
+09:47:53 [vite] (client) [console.error] Each child in a list should have a unique "key" prop.
 
 Check the render method of `ForwardRef(ServiceWriteFeedback)`. See https://react.dev/link/warning-keys for more information.
-  鉁? 19 tests\smoke\business\k8s\k8s-pages.spec.ts:740:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered primary states at 390px (5.5s)
+  鉁? 19 tests\smoke\business\k8s\k8s-pages.spec.ts:740:5 鈥?C04 Kubernetes Service UI contract 鈥?rendered primary states at 390px (5.2s)
 
   19 passed (1.2m)
 [generated-modules] cleanup complete
@@ -1206,9 +1206,9 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 1 test using 1 worker
 
-  鉁? 1 tests\smoke\business\k8s\backup-workbench.spec.ts:21:3 鈥?Velero backup workbench 鈥?syncs live Velero resources and exposes schedule editing and storage location state (17.2s)
+  鉁? 1 tests\smoke\business\k8s\backup-workbench.spec.ts:21:3 鈥?Velero backup workbench 鈥?syncs live Velero resources and exposes schedule editing and storage location state (11.2s)
 
-  1 passed (18.4s)
+  1 passed (12.3s)
 [generated-modules] cleanup complete
 {
   "modules": 0,
@@ -1247,19 +1247,19 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 1 test using 1 worker
 
-[2m02:04:38[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:38[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:38[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:04:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:04:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:04:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-  鉁? 1 tests\smoke\business\generated\module-governance-real.spec.ts:123:1 鈥?real module governance flow can generate register and purge a temporary business module (8.9s)
+[2m09:48:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+[2m09:48:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+[2m09:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+  鉁? 1 tests\smoke\business\generated\module-governance-real.spec.ts:123:1 鈥?real module governance flow can generate register and purge a temporary business module (9.0s)
 
   1 passed (10.0s)
 [smoke-fixtures] cleanup complete
@@ -1312,23 +1312,23 @@ Smoke Vite ready at http://127.0.0.1:5173/
 
 Running 1 test using 1 worker
 
-[2m02:04:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:56[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:58[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeForm.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeList.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeList.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:04:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-  鉁? 1 tests\smoke\business\generated\module-governance-host-real.spec.ts:250:1 鈥?cmdb host database-import flow generates a temporary module without dropping source table (4.6s)
+[2m09:48:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeList.tsx, /src/modules/business/cmdb/smoke/CmdbSmokeForm.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeForm.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/cmdb/smoke/CmdbSmokeList.tsx[22m
+[2m09:48:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+  鉁? 1 tests\smoke\business\generated\module-governance-host-real.spec.ts:250:1 鈥?cmdb host database-import flow generates a temporary module without dropping source table (5.1s)
 
-  1 passed (5.8s)
+  1 passed (6.2s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -1379,9 +1379,9 @@ Smoke Vite ready at http://127.0.0.1:5174/
 
 Running 1 test using 1 worker
 
-  鉁? 1 tests\smoke\business\generated\module-master-detail-real.spec.ts:34:1 鈥?generated master-detail detail page supports child create/edit submit in browser QA (6.5s)
+  鉁? 1 tests\smoke\business\generated\module-master-detail-real.spec.ts:34:1 鈥?generated master-detail detail page supports child create/edit submit in browser QA (6.8s)
 
-  1 passed (7.5s)
+  1 passed (8.1s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -1432,24 +1432,22 @@ Smoke Vite ready at http://127.0.0.1:5174/
 
 Running 1 test using 1 worker
 
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-  鉁? 1 tests\smoke\business\generated\module-many-to-many-real.spec.ts:55:1 鈥?generated many-to-many detail page supports bind and unbind in browser QA (7.3s)
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/m2mqaasset/M2mqaassetDetail.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/m2mqaasset/M2mqaassetDetail.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
-[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/modules/business/m2mqatag/index.ts[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/m2mqaasset/M2mqaassetDetail.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/modules/business/m2mqaasset/M2mqaassetDetail.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+  鉁? 1 tests\smoke\business\generated\module-many-to-many-real.spec.ts:55:1 鈥?generated many-to-many detail page supports bind and unbind in browser QA (7.0s)
+[2m09:49:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/core/entitlements/PlanFeatureGuard.tsx, /src/modules/lowcode/generator/pages/ModuleWizard.tsx[22m
 
-  1 passed (8.4s)
+  1 passed (8.0s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",
@@ -1500,20 +1498,20 @@ Smoke Vite ready at http://127.0.0.1:5174/
 
 Running 1 test using 1 worker
 
-[2m02:05:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
-[2m02:05:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/modules/business/autorecycleqa/index.ts[22m
-  鉁? 1 tests\smoke\business\generated\module-auto-recycle-real.spec.ts:141:1 鈥?auto-recycle governance flow purges managed table through real UI and backend runtime (6.3s)
+[2m09:49:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2msrc/i18n/resources/generated/zh-CN.ts[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+[2m09:49:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/src/App.tsx, /src/modules/auth/login/components/Login.tsx, /src/core/layout/AppLayout.tsx, /src/core/layout/LayoutOpenedTabs.tsx, /src/modules/lowcode/dynamicmodule/ModuleManager.tsx, /src/core/entitlements/PlanFeatureGuard.tsx[22m
+  鉁? 1 tests\smoke\business\generated\module-auto-recycle-real.spec.ts:141:1 鈥?auto-recycle governance flow purges managed table through real UI and backend runtime (6.6s)
 
-  1 passed (7.3s)
+  1 passed (7.8s)
 [smoke-fixtures] cleanup complete
 {
   "scope": "all",

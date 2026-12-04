@@ -55,3 +55,19 @@ Task: `ops-deploy-immutability-idempotency`.
   `validateCredentialReferenceRequest` contract (CredentialRefID required,
   inline SSH fields forbidden). All 12 SSH executor tests plus the handler
   validation test pass against MySQL 8.0.36.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-deploy-immutability-idempotency",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-deploy-immutability-idempotency/manifest.json",
+    "evidence": ".harness/evidence/ops-deploy-immutability-idempotency/commands.json",
+    "reviewFile": ".harness/evidence/ops-deploy-immutability-idempotency/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

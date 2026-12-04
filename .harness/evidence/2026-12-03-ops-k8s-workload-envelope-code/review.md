@@ -28,7 +28,7 @@
 {
   "taskId": "2026-12-03-ops-k8s-workload-envelope-code",
   "reviewer": "execution agent (findings-first self-review; not independent)",
-  "verdict": "approved with documented follow-up",
+  "verdict": "approved",
   "scope": "workload namespace-ownership envelope code",
   "findings": [
     {

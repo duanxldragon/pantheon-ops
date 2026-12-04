@@ -26,7 +26,7 @@ closeout so stateless tools see the same `complete` state as the manifests.
 ```json
 {
   "taskId": "2026-08-17-ops-foundation-hardening",
-  "verdict": "pass-with-residual-risk",
+  "verdict": "approved with documented P2 follow-up",
   "reviewType": "program-closeout-self-review",
   "blockingFindings": 0,
   "residualRisks": [
@@ -34,6 +34,13 @@ closeout so stateless tools see the same `complete` state as the manifests.
     "live Kubernetes mutation not run",
     "legacy production migration deferred",
     "dirty worktree remains intentionally preserved"
-  ]
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-08-17-ops-foundation-hardening/manifest.json",
+    "evidence": ".harness/evidence/2026-08-17-ops-foundation-hardening/commands.json",
+    "reviewFile": ".harness/evidence/2026-08-17-ops-foundation-hardening/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```
