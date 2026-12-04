@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-SHELL 首页、导航、普通用户入口与审计追溯审查",
   "goal": "验证登录后能识别当前模块和租户，经合适入口定位任务、操作记录或个人设置。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -49,6 +49,7 @@
       ".harness/evidence/2026-12-02-ops-ux-audit-shell/journeys.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-shell/findings.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-shell/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-shell/review.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-shell/summary.md"
     ],
     "modify": [
@@ -91,7 +92,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-shell/2026-12-02-ops-ux-audit-shell.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-shell/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-shell/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-shell/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

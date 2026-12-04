@@ -54,6 +54,25 @@ func TestWorkloadErrorCodeClassifiesConflict(t *testing.T) {
 	}
 }
 
+// TestWorkloadErrorCodeClassifiesNamespaceOwnership regresses the unbound
+// namespace contract: binding_required/binding_invalid/action_forbidden are
+// ownership rejections the caller cannot retry away, so they must answer 403
+// instead of the generic 500 the live 115 run observed.
+func TestWorkloadErrorCodeClassifiesNamespaceOwnership(t *testing.T) {
+	for _, key := range []string{
+		"k8s.namespace.binding_required",
+		"k8s.namespace.binding_invalid",
+		"k8s.namespace.action_forbidden",
+	} {
+		if got := workloadErrorCode(errors.New(key)); got != common.CodeForbidden {
+			t.Fatalf("%s: got code %d, want %d", key, got, common.CodeForbidden)
+		}
+	}
+	if got := workloadErrorCode(common.NewForbidden("k8s.rbac.permission_denied")); got != common.CodeForbidden {
+		t.Fatalf("typed forbidden: got code %d, want %d", got, common.CodeForbidden)
+	}
+}
+
 // bindScaleRequestJSON binds a JSON body through Gin's ShouldBindJSON and the
 // ScaleRequest binding tags, mirroring WorkloadHandler.Scale.
 func bindScaleRequestJSON(t *testing.T, body string, dst interface{}) error {

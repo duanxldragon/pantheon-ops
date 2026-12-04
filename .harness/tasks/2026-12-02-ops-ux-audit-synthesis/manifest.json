@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-SYNTHESIS 合并全局报告、视觉基线与问题台账",
   "goal": "为每一项改造候选提供可追溯问题和当前候选证据，建立审查完成分界。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -95,7 +95,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-synthesis/2026-12-02-ops-ux-audit-synthesis.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-synthesis/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

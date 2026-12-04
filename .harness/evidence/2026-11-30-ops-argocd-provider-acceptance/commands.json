@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-11-30-ops-argocd-provider-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "624bcb2f64c640cba331f2e56ec9cceb72f2702e",
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256": "75188AF68492E0304C760DE8540D5DE50C28B68495F5BAACF5A57A829BAC5AD0"
+  },
+  "commands": [
+    {
+      "command": "POST /business/cicd/argocd/servers + /test",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Server id 3 endpoint http://115.190.251.143/argocd; test returned connected:true."
+    },
+    {
+      "command": "POST /business/cicd/argocd/applications + /refresh + /sync + /rollback",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Application id 2 accept-live-app. sync history 7/9/11 Succeeded; rollback history 10 Succeeded; live and product state Synced/Healthy; ConfigMap content followed sync/rollback."
+    },
+    {
+      "command": "argo_viewer / argo_operator matrix",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Viewer: list 200, sync/refresh 403. Operator: list/sync/refresh 200. Temporary users/roles deleted; remaining admin only."
+    }
+  ],
+  "knownGaps": [
+    "Delete action menu key is seeded but the delete route was not exercised with a non-admin role in this slice.",
+    "The acceptance app remains in the isolated Gitea/Argo CD environment."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-11-30-ops-argocd-provider-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/",
+    "summaryFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md"
+    ]
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

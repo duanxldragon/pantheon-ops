@@ -18,3 +18,19 @@
 
 - Hosted GitHub checks must pass on the Ops pull request.
 - No release-consumption gap remains: Ops is locked to the verified immutable v0.10.12 archive.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-08-11-foundation-consumer-certification",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-08-11-foundation-consumer-certification/manifest.json",
+    "evidence": ".harness/evidence/2026-08-11-foundation-consumer-certification/commands.json",
+    "reviewFile": ".harness/evidence/2026-08-11-foundation-consumer-certification/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

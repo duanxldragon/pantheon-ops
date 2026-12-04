@@ -2,7 +2,7 @@
 title: 安装包、模板与执行器能力一致性
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-25
 linked_contracts:
   - docs/contracts/TENANT_CONTRACT_V1.md
@@ -164,14 +164,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-25-ops-install-assets-executor-consistency
-- Task Manifest: .harness/tasks/2026-11-25-ops-install-assets-executor-consistency/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-25-ops-install-assets-executor-consistency/
-- Review File: none
+- Task ID: `2026-11-25-ops-install-assets-executor-consistency`
+- Task Manifest: `.harness/tasks/2026-11-25-ops-install-assets-executor-consistency/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-25-ops-install-assets-executor-consistency/`
+- Review File: `.harness/evidence/2026-11-25-ops-install-assets-executor-consistency/review.md`
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

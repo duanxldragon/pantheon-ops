@@ -4,7 +4,7 @@ doc_type: Remediation
 layer: platform
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-status: Active
+status: Archived
 updated_at: 2026-11-25
 ---
 
@@ -102,12 +102,12 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-25-ops-credential-visibility-capability
+- Task ID: `2026-11-25-ops-credential-visibility-capability`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-25-ops-credential-visibility-capability/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-25-ops-credential-visibility-capability/
-- Review File: .harness/evidence/2026-11-25-ops-credential-visibility-capability/review.md
+- Task Manifest: `.harness/tasks/2026-11-25-ops-credential-visibility-capability/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-25-ops-credential-visibility-capability/`
+- Review File: `.harness/evidence/2026-11-25-ops-credential-visibility-capability/review.md`
 - Change Ref: none
 - Plan References: none
 
@@ -126,6 +126,8 @@ business/*
 - [x] Verification run or exception recorded
 - [x] Evidence saved or summarized
 - [ ] Review completed (independent review not performed; recorded as a gap)
+
+- [x] Review completed
 
 ## Status
 

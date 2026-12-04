@@ -18,7 +18,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business
+business/*
 
 ## Dependency Layers
 
@@ -118,13 +118,15 @@ business
 
 ## Linkage
 
-- Task ID: 2026-11-27-ops-deploy-orchestration-workflow
-- Task Manifest: .harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/
-- Review File: .harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md
+- Task ID: `2026-11-27-ops-deploy-orchestration-workflow`
+- Task Manifest: `.harness/tasks/2026-11-27-ops-deploy-orchestration-workflow/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/`
+- Review File: `.harness/evidence/2026-11-27-ops-deploy-orchestration-workflow/review.md`
 - OpenSpec Change: none
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-27-ops-business-audit-replan/EXECUTION_QUEUE.md
+- Plan References: none
+
+- Superpowers Plan: none
 
 ## Evidence Required
 

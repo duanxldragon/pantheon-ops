@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-resources",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const rows=JSON.parse(fs.readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')).results.filter(r=>['/business/business-scope','/business/service-catalog','/business/cmdb'].some(p=>r.registeredPath===p||r.registeredPath.startsWith(p+'/')));const paths=[...new Set(rows.map(r=>r.registeredPath))];if(paths.length!==12||rows.length!==60||rows.some(r=>!r.file)||paths.some(p=>new Set(rows.filter(r=>r.registeredPath===p).map(r=>r.mode)).size!==5))process.exit(1);console.log('resources: 12 routes x 5 modes PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation; validates retained screenshot records, not a fresh browser session."
+    },
+    {
+      "command": "Playwright CMDB/service relation and tenant-scope journey replay",
+      "cwd": "frontend",
+      "status": "not-run",
+      "notes": "Runtime stack is stopped and no valid resource tenant fixture is active. Existing package smoke and task evidence are linked separately."
+    }
+  ],
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+    "frontend/tests/smoke/business/service/service-pages.spec.ts"
+  ],
+  "knownGaps": [
+    "No full CMDB resource-data, reverse-link or read-only-role matrix was replayed in the current continuation.",
+    "CMDB missing-object terminal state and current-candidate relations require an isolated valid entity fixture."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-resources/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-resources/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md"
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

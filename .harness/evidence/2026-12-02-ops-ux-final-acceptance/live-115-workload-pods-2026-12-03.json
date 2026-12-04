@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "runId": "ops-115-live-workload-pods-2026-12-03",
+  "relation": "Supplementary live provider run on an isolated database clone; not a full test:smoke:all receipt, independent review or maintainer sign-off.",
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "workingTreeDirty": true,
+    "backendSha256": "0184DF1316FA378636C1DA7E828C5BB16C945D16B7736A60EDA9369704D6E4A5"
+  },
+  "environment": {
+    "kind": "isolated-local-database-clone-with-authorized-live-k8s-provider",
+    "api": "http://127.0.0.1:18080",
+    "mysql": "127.0.0.1:3306/pantheon_ops_k8s_20261203 (isolated clone of the local ops database)",
+    "provider": "Cluster ID 1, existing encrypted kubeconfig credential; api https://115.190.251.143:6443, k3s v1.36.3+k3s1",
+    "transport": "No TLS verification bypass or insecure-skip override was set by this run.",
+    "sourceDatabaseUsed": false,
+    "remoteClusterMutations": 0
+  },
+  "commands": [
+    {
+      "command": "node .tmp/ops-115-acceptance-20261203/live-workload-pods.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Admin session against the isolated clone: Deployment list, namespace filter, fail-closed unbound namespace, Pod list for a live Deployment, and Pod log WebSocket stream."
+    },
+    {
+      "command": "inline WebSocket probe against /api/v1/business/k8s/clusters/1/pods/default/does-not-exist/logs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Unbound namespace returns HTTP 200 with the platform envelope {\"code\":403,\"message\":\"k8s.namespace.binding_required\"}; it never upgrades to WebSocket."
+    },
+    {
+      "command": "go test ./modules/business/k8s/workload/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Adds TestWorkloadErrorCodeClassifiesNamespaceOwnership: binding_required/binding_invalid/action_forbidden map to 403, ErrConflict still maps to 409."
+    },
+    {
+      "command": "rebuilt binary and re-probed /business/k8s/workloads and /clusters/1/workloads/:namespace/:kind/:name/pods",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "After the fix, unbound namespace answers envelope code 403 (was 500) while kube-system still answers 200."
+    }
+  ],
+  "results": {
+    "workloadJourney": [
+      {
+        "step": "list-deployments",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "total": 4,
+        "namespaces": ["kube-system"],
+        "sample": ["coredns", "local-path-provisioner", "metrics-server", "traefik"]
+      },
+      {
+        "step": "list-deployments-namespace",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "namespace": "kube-system",
+        "total": 4
+      },
+      {
+        "step": "unbound-namespace-denied",
+        "httpStatus": 200,
+        "code": 403,
+        "message": "k8s.namespace.binding_required",
+        "namespace": "default",
+        "expected": "fail-closed binding_required",
+        "regression": "The pre-fix run recorded envelope code 500 for this ownership rejection; workloadErrorCode now classifies the namespace ownership keys as 403 and the live re-probe confirms it."
+      }
+    ],
+    "podJourney": [
+      {
+        "step": "list-pods",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "workload": "traefik",
+        "total": 1,
+        "pods": [
+          {
+            "name": "traefik-7475d9d7b8-8lmhk",
+            "status": "Running",
+            "node": "iv-yedenmmwhsqc6iu4z5p6",
+            "restarts": 0
+          }
+        ]
+      },
+      {
+        "step": "pod-logs-websocket",
+        "httpStatus": 101,
+        "pod": "traefik-7475d9d7b8-8lmhk",
+        "container": "traefik",
+        "frameCount": 27,
+        "hasContent": true,
+        "sample": [
+          "Traefik version 3.7.15 built on 2026-10-15T14:33:48Z",
+          "Version check is enabled."
+        ]
+      },
+      {
+        "step": "pod-logs-unbound-denied",
+        "httpStatus": 200,
+        "code": 403,
+        "message": "k8s.namespace.binding_required",
+        "expected": "fail-closed before WebSocket upgrade",
+        "upgraded": false
+      }
+    ],
+    "closure": {
+      "liveWorkloadList": true,
+      "livePodList": true,
+      "livePodLogs": true,
+      "unboundNamespaceFailClosed": true,
+      "liveK8sPages": 18,
+      "liveVeleroWorkbench": 1
+    }
+  },
+  "knownGaps": [
+    "The browser-level workload/Pod subview was not re-run in this slice; the workload list and Pod log stream were exercised through the product HTTP/WebSocket API.",
+    "Kubernetes events and the full non-admin RBAC matrix for these routes were not exercised in this run.",
+    "The same namespace-ownership envelope code inconsistency remains in configmap, secret, storage and namespace handlers (they still return 500); only the workload handler and the log stream were corrected and re-verified in this slice.",
+    "Argo CD provider operations remain deferred by the 2026-12-03 maintainer decision; OBS provider acceptance remains blocked on approved credentials and test data.",
+    "No successful single-command npm run test:smoke:all receipt.",
+    "Independent review and the maintainer visual/functional gate remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

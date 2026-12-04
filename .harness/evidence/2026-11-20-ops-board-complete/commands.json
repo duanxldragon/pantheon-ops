@@ -5,7 +5,8 @@
   "agent": {
     "planner": "Claude (hard-stop: .harness/ + docs only)",
     "implementer": "data-driven close-board.mjs / close-auto-merge.mjs",
-    "reviewer": "self-judgement (independent codes review = open human gate)"
+    "reviewer": "self-judgement (independent codes review = open human gate)",
+    "tool": "other"
   },
   "knownGaps": [
     "Board-complete 入档判定按原任务范围，不代表最新产品/视觉/功能验收",
@@ -13,9 +14,10 @@
     "history-audit 独立 codes review 未代签"
   ],
   "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-board-complete/manifest.json",
     "evidenceDir": ".harness/evidence/2026-11-20-ops-board-complete/",
     "reviewFile": ".harness/evidence/2026-11-20-ops-board-complete/review.md",
-    "changeRef": "chore/ops-board-complete-2026-11-20",
+    "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-20-ops-board-complete/plan.md"
     ]

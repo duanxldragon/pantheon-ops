@@ -2,7 +2,7 @@
 title: ArgoCD 归属、Webhook 与状态收敛
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-20
 linked_contracts:
   - docs/designs/BUSINESS_K8S_MODULE_DESIGN.md
@@ -165,14 +165,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-20-ops-argocd-ownership-and-webhook
-- Task Manifest: .harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/
-- Review File: none
+- Task ID: `2026-11-20-ops-argocd-ownership-and-webhook`
+- Task Manifest: `.harness/tasks/2026-11-20-ops-argocd-ownership-and-webhook/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/`
+- Review File: `.harness/evidence/2026-11-20-ops-argocd-ownership-and-webhook/review.md`
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

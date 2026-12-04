@@ -391,7 +391,7 @@ func (s *DeployService) UpdatePackage(id uint64, req UpdatePackageRequest, actor
 	if err := applyPackageStatusUpdate(updates, req); err != nil {
 		return nil, err
 	}
-	if err := s.scoped(s.db.Model(&item)).Updates(updates).Error; err != nil {
+	if err := s.scoped(s.db.Model(&item)).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.scoped(s.db).First(&item, id).Error; err != nil {

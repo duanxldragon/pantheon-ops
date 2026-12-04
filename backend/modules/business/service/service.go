@@ -218,7 +218,7 @@ func (m *Manager) UpdateApplication(id uint64, req UpdateApplicationRequest, act
 	if req.Remark != nil {
 		updates["remark"] = *req.Remark
 	}
-	if err := m.root().Model(row).Updates(updates).Error; err != nil {
+	if err := m.root().Model(row).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	updated, err := m.findApplication(id, scope)

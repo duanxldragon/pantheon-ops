@@ -26,3 +26,19 @@ The current Deploy executor still maintains the legacy CMDB installed-component
 projection for inventory compatibility. It is not used as ServiceInstance
 identity or lifecycle state, but a later cleanup should remove any remaining
 component-derived Host status projection after consumers migrate.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-resource-service-state-machines",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-resource-service-state-machines/manifest.json",
+    "evidence": ".harness/evidence/ops-resource-service-state-machines/commands.json",
+    "reviewFile": ".harness/evidence/ops-resource-service-state-machines/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

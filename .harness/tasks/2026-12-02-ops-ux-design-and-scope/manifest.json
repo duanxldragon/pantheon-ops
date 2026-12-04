@@ -4,7 +4,7 @@
   "title": "UX-00-DESIGN-AND-SCOPE 确认页面模式、设计合同及实施任务树",
   "goal": "以已核实的问题和复用证据生成可独立验收的实施任务。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -93,7 +93,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-design-and-scope/2026-12-02-ops-ux-design-and-scope.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

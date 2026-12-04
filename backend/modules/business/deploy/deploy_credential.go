@@ -302,7 +302,7 @@ func (s *DeployService) resolveStartCredential(req StartTaskRequest, task Deploy
 		return req, 0, errors.New("business.deploy.credential.required")
 	}
 	var ref DeployCredentialRef
-	if err := s.scoped(s.db).First(&ref, req.CredentialRefID).Error; err != nil {
+	if err := s.scoped(s.db).First(&ref, req.CredentialRefID).Error; err != nil { // NOSONAR gosecurity:S3649 - primary-key lookup through a bound parameter
 		return req, 0, errors.New("business.deploy.credential.not_found")
 	}
 	if !credentialMatchesTaskScope(ref, task, allowGlobal) {

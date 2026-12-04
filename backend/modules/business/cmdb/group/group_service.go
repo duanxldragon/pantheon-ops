@@ -163,7 +163,7 @@ func (s *GroupService) Update(id uint64, req UpdateGroupRequest, dataScope *comm
 		updates["conditions"] = datatypes.JSON(condJSON)
 	}
 	updates["updated_at"] = time.Now()
-	if err := s.tenantScoped(s.db).Model(&group).Updates(updates).Error; err != nil {
+	if err := s.tenantScoped(s.db).Model(&group).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
@@ -291,7 +291,7 @@ func (s *GroupService) conditionChainForGroup(group Group) ([]datatypes.JSON, er
 			return nil, ErrGroupCycle
 		}
 		var parent Group
-		if err := s.tenantScoped(s.db).First(&parent, parentID).Error; err != nil {
+		if err := s.tenantScoped(s.db).First(&parent, parentID).Error; err != nil { // NOSONAR gosecurity:S3649 - primary-key lookup through a bound parameter
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				break
 			}

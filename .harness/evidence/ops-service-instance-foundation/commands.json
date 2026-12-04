@@ -1,59 +1,98 @@
-[
-  {
-    "command": "go test -count=1 ./modules/business/service/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "service foundation tests passed"
+{
+  "commands": [
+    {
+      "command": "go test -count=1 ./modules/business/service/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "service foundation tests passed",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "service foundation tests passed"
+    },
+    {
+      "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 go test -race ./modules/business/service/...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "service foundation race tests passed",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "service foundation race tests passed"
+    },
+    {
+      "command": "go vet ./...",
+      "workdir": "pantheon-ops/backend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "no findings",
+      "cwd": "pantheon-ops/backend",
+      "status": "passed",
+      "notes": "no findings"
+    },
+    {
+      "command": "npm run type-check",
+      "workdir": "pantheon-ops/frontend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "frontend type-check passed",
+      "cwd": "pantheon-ops/frontend",
+      "status": "passed",
+      "notes": "frontend type-check passed"
+    },
+    {
+      "command": "npm run build",
+      "workdir": "pantheon-ops/frontend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "frontend build passed, including menu/i18n/static gates",
+      "cwd": "pantheon-ops/frontend",
+      "status": "passed",
+      "notes": "frontend build passed, including menu/i18n/static gates"
+    },
+    {
+      "command": "npm run check:menu-contract",
+      "workdir": "pantheon-ops/frontend",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "manifest / menu seed consistency passed",
+      "cwd": "pantheon-ops/frontend",
+      "status": "passed",
+      "notes": "manifest / menu seed consistency passed"
+    },
+    {
+      "command": "node scripts/check-business-module-boundaries.mjs",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "business module boundary check passed",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "business module boundary check passed"
+    },
+    {
+      "command": "git diff --check",
+      "workdir": "pantheon-ops",
+      "exitCode": 0,
+      "timestamp": "2026-08-18",
+      "output": "no whitespace errors",
+      "cwd": "pantheon-ops",
+      "status": "passed",
+      "notes": "no whitespace errors"
+    }
+  ],
+  "taskId": "ops-service-instance-foundation",
+  "repo": "pantheon-ops",
+  "agent": {
+    "tool": "other"
   },
-  {
-    "command": "PATH=D:/msys64/mingw64/bin;$PATH CGO_ENABLED=1 go test -race ./modules/business/service/...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "service foundation race tests passed"
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-service-instance-foundation/manifest.json",
+    "evidenceDir": ".harness/evidence/ops-service-instance-foundation/",
+    "reviewFile": ".harness/evidence/ops-service-instance-foundation/review.md",
+    "changeRef": "none",
+    "planRefs": []
   },
-  {
-    "command": "go vet ./...",
-    "workdir": "pantheon-ops/backend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "no findings"
-  },
-  {
-    "command": "npm run type-check",
-    "workdir": "pantheon-ops/frontend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "frontend type-check passed"
-  },
-  {
-    "command": "npm run build",
-    "workdir": "pantheon-ops/frontend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "frontend build passed, including menu/i18n/static gates"
-  },
-  {
-    "command": "npm run check:menu-contract",
-    "workdir": "pantheon-ops/frontend",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "manifest / menu seed consistency passed"
-  },
-  {
-    "command": "node scripts/check-business-module-boundaries.mjs",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "business module boundary check passed"
-  },
-  {
-    "command": "git diff --check",
-    "workdir": "pantheon-ops",
-    "exitCode": 0,
-    "timestamp": "2026-08-18",
-    "output": "no whitespace errors"
-  }
-]
-
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

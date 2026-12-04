@@ -4,7 +4,7 @@
   "title": "T12/T19 ArgoCD 真实 provider 与最小角色验收",
   "goal": "按授权接入真实 ArgoCD provider，用隔离候选证明远端操作和后台对账。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-30-ops-business-audit-remediation",
@@ -93,12 +93,18 @@
     "taskDoc": "docs/harness/tasks/2026-11-30-ops-argocd-provider-acceptance.task.md",
     "evidenceDir": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/",
     "summaryFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
     ]
   },
-  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-11-30-ops-argocd-provider-acceptance/review.md",
+  "verificationSummary": {
+    "date": "2026-12-03",
+    "server": "115 Argo CD v3.1.7",
+    "app": "accept-live-app",
+    "result": "create/refresh/sync/rollback and viewer/operator matrix passed; live and product state Synced/Healthy"
+  }
 }

@@ -25,6 +25,7 @@ import {
   type TenantOverviewQuery,
 } from './api';
 import TenantPlanEditor from './TenantPlanEditor';
+import { normalizeOverview } from './overviewResponse';
 import {
   planTone,
   renderDateTime,
@@ -85,7 +86,7 @@ const TenantOverview: React.FC = () => {
         page: next.page,
         size: next.pageSize,
       };
-      setState(await getTenantOverview(params));
+      setState(normalizeOverview(await getTenantOverview(params)));
     } catch (err) {
       setError(err as Error);
     } finally {
@@ -297,7 +298,7 @@ const TenantOverview: React.FC = () => {
  */
 const PlanFilterSelect: React.FC<{
   value?: string;
-  rows: OverviewPlanRow[];
+  rows?: OverviewPlanRow[];
   onChange: (plan: string) => void;
 }> = ({ value, rows, onChange }) => {
   const { t } = useTranslation();
@@ -308,7 +309,7 @@ const PlanFilterSelect: React.FC<{
       value={value}
       onChange={onChange}
     >
-      {rows.map((row) => (
+      {(rows ?? []).map((row) => (
         <Select.Option key={row.plan || 'none'} value={row.plan}>
           {row.name || row.plan || t('system.tenant.overview.plan.unmanaged')}
         </Select.Option>
@@ -317,14 +318,15 @@ const PlanFilterSelect: React.FC<{
   );
 };
 
-const TenantPlanDistribution: React.FC<{ rows: OverviewPlanRow[]; loading: boolean }> = ({
+const TenantPlanDistribution: React.FC<{ rows?: OverviewPlanRow[]; loading: boolean }> = ({
   rows,
   loading,
 }) => {
   const { t } = useTranslation();
   const unlimitedText = t('system.tenant.overview.quota.unlimited');
+  const safeRows = rows ?? [];
 
-  if (!loading && rows.length === 0) {
+  if (!loading && safeRows.length === 0) {
     return null;
   }
 
@@ -334,7 +336,7 @@ const TenantPlanDistribution: React.FC<{ rows: OverviewPlanRow[]; loading: boole
         {t('system.tenant.overview.planDistribution')}
       </Typography.Text>
       <Row gutter={16}>
-        {rows.map((row) => (
+        {safeRows.map((row) => (
           <Col key={row.plan || 'none'} xs={24} sm={12} md={8} lg={6}>
             <div className="tenant-overview__plan">
               <div className="tenant-overview__plan-head">

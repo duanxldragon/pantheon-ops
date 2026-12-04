@@ -25,6 +25,7 @@ func registerK8sPermissionRoutes() error {
 	}
 	workloadPods := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/pods"},
+		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/events"},
 	}
 	configMapRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/configmaps"},

@@ -58,14 +58,45 @@
     "buildReceipt": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-build-t03-20261123-162526.json"
   },
   "findings": [
-    {"id": "T03-R1", "severity": "P1", "status": "fixed", "summary": "missing frontend fallback i18n for 4 credential permission title keys; menu-contract gate RED", "verification": "node frontend/scripts/check-menu-contract.mjs -> PASS (250 permissions)"},
-    {"id": "T03-R2", "severity": "P2", "status": "accepted", "summary": "anti-widening test does not assert task:export is never re-registered"},
-    {"id": "T03-R3", "severity": "P2", "status": "accepted-gap", "summary": "new credential bindings expose unscoped global CRUD to granted non-admin roles (SEC-004 schema limitation)"},
-    {"id": "T03-R4", "severity": "P2", "status": "accepted-shortcut", "summary": "scoped ListTasks cost grows with total task/host volume; documented shortcut"},
-    {"id": "T03-R5", "severity": "info", "status": "base-first-dependency", "summary": "detail routes and task:detail remain unbound until Base keyMatch2 static-route guard ships"}
+    {
+      "id": "T03-R1",
+      "severity": "P1",
+      "status": "fixed",
+      "summary": "missing frontend fallback i18n for 4 credential permission title keys; menu-contract gate RED",
+      "verification": "node frontend/scripts/check-menu-contract.mjs -> PASS (250 permissions)"
+    },
+    {
+      "id": "T03-R2",
+      "severity": "P2",
+      "status": "accepted",
+      "summary": "anti-widening test does not assert task:export is never re-registered"
+    },
+    {
+      "id": "T03-R3",
+      "severity": "P2",
+      "status": "accepted-gap",
+      "summary": "new credential bindings expose unscoped global CRUD to granted non-admin roles (SEC-004 schema limitation)"
+    },
+    {
+      "id": "T03-R4",
+      "severity": "P2",
+      "status": "accepted-shortcut",
+      "summary": "scoped ListTasks cost grows with total task/host volume; documented shortcut"
+    },
+    {
+      "id": "T03-R5",
+      "severity": "info",
+      "status": "base-first-dependency",
+      "summary": "detail routes and task:detail remain unbound until Base keyMatch2 static-route guard ships"
+    }
   ],
   "verification": {
-    "liveRoleMatrix": {"file": "t03-role-matrix-local.json", "passed": 18, "failed": 0, "base": "http://127.0.0.1:8081"},
+    "liveRoleMatrix": {
+      "file": "t03-role-matrix-local.json",
+      "passed": 18,
+      "failed": 0,
+      "base": "http://127.0.0.1:8081"
+    },
     "menuContract": "PASS",
     "methodConsumption": "PASS",
     "businessBoundaries": "PASS",
@@ -79,6 +110,14 @@
     "credential detail route absent",
     "Base static-route guard not released",
     "full-repo -race per T02 maintainer ruling"
-  ]
+  ],
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-business-permissions-and-task-visibility/manifest.json",
+    "evidence": ".harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-business-permissions-and-task-visibility/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }
 ```

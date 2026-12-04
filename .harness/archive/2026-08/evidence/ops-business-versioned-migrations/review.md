@@ -12,3 +12,19 @@
 
 The up migration does not alter or delete existing rows, does not add
 cross-module foreign keys, and does not copy any base runner or system schema.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-business-versioned-migrations",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-business-versioned-migrations/manifest.json",
+    "evidence": ".harness/evidence/ops-business-versioned-migrations/commands.json",
+    "reviewFile": ".harness/evidence/ops-business-versioned-migrations/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

@@ -1,6 +1,10 @@
 # Findings-first self-review — release acceptance visual slice
 
-Reviewer: primary agent (implementer self-review). Independent L2 review was not obtained; this is an explicit review gap for the task.
+> 2026-12-03 live acceptance supersedes the earlier blocked state: full smoke 396/396, live OBS/Velero/SSH/FileDist and the role matrix passed. Remaining deferrals are recorded in [the live review](../2026-12-03-ops-live-acceptance/review.md).
+
+Reviewer: primary agent (historical implementer self-review), plus an independent code-review agent reviewing the current worktree diff on 2026-12-02.
+
+The independent diff review found no significant issues in the changed Ops code, task packets, and acceptance evidence. It did not rerun runtime smoke or replace the maintainer's release/visual acceptance.
 
 ## Findings
 
@@ -12,9 +16,25 @@ Reviewer: primary agent (implementer self-review). Independent L2 review was not
 
 ## What the review did not test
 
-- Clean install, upgrade and rollback against this candidate.
-- Full CGO `-race` matrix (local TSan is still affected by the recorded Windows `error 87` environment issue).
+- The independent reviewer did not execute the later install/upgrade/rollback lanes. Separate 2026-12-02 execution evidence in `summary.md` records all three passing against isolated databases.
+- The independent reviewer did not rerun runtime smoke; the separate uncached full CGO `-race` suite passed on 2026-12-02 with isolated temporary Redis.
 - Real ArgoCD/observability providers and the minimum-role matrices owned by the parked acceptance tasks.
 - Maintainer visual/functional sign-off.
 
 Verdict: **approved for the code-level delivery with documented gaps**; the release task itself remains in-progress until the gaps above are closed or explicitly excluded by the maintainer.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-30-ops-release-candidate-acceptance",
+  "verdict": "blocked",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json",
+    "evidence": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

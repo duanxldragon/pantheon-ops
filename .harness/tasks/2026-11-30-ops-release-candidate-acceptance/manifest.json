@@ -4,7 +4,7 @@
   "title": "Release 同候选部署、安装升级与发布验收",
   "goal": "对选定发布范围记录同一候选的真实功能、兼容性和交付证据。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-11-30-ops-business-audit-remediation",

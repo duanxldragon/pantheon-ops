@@ -133,14 +133,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-16-ops-service-catalog-usability
+- Task ID: `2026-11-16-ops-service-catalog-usability`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-16-ops-service-catalog-usability/manifest.json
-- Evidence Directory: .harness/archive/2026-11/evidence/2026-11-16-ops-service-catalog-usability/
-- Review File: .harness/archive/2026-11/evidence/2026-11-16-ops-service-catalog-usability/review.md
+- Task Manifest: `.harness/tasks/2026-11-16-ops-service-catalog-usability/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-16-ops-service-catalog-usability/`
+- Review File: `.harness/evidence/2026-11-16-ops-service-catalog-usability/review.md`
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+- Plan References: none
 
 ## Evidence Required
 

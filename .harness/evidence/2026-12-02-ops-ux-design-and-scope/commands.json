@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-design-and-scope",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const issues=fs.readFileSync('docs/audits/OPS-UX-ISSUES.md','utf8');const ids=[...issues.matchAll(/\\| OPS-UX-ISSUE-(\\d{3}) \\/ P2 \\|/g)].map(x=>x[1]);const report=fs.readFileSync('docs/audits/OPS-UX-GLOBAL-AUDIT.md','utf8');if(JSON.stringify(ids)!==JSON.stringify(['001','002','003','004'])||!report.includes('33/33')||!report.includes('4/4')||!report.includes('185'))process.exit(1);console.log('UX synthesis source check: 4 unique P2 findings; 33+4 routes; 185 screenshots PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation; source-scope check only."
+    }
+  ],
+  "knownGaps": [
+    "Maintainer gate confirming any additional task-tree batch remains open; no new implementation task was justified by current findings.",
+    "Independent review and provider runtime acceptance remain open in their owning tasks."
+  ],
+  "runtimeSensitive": false,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-design-and-scope/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-design-and-scope/summary.md"
+  }
+}

@@ -182,7 +182,10 @@ test.describe('CMDB Host Management', () => {
   });
 
   test('host detail loads by ID', async ({ page }, testInfo) => {
-    await page.goto('/business/cmdb/host/1', { waitUntil: 'networkidle' });
+    // Use an ID that cannot belong to a seeded host. A literal 1 collides with
+    // the first host in a populated acceptance database and turns this
+    // missing-ID recovery check into a successful detail render.
+    await page.goto('/business/cmdb/host/987654321', { waitUntil: 'networkidle' });
     await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: /主机详情|加载失败/ }),

@@ -33,3 +33,19 @@
 
 - 代码级关闭：两条验收标准（登记/编辑/查看状态旅程 + 本地写入与远端动作呈现准确）均有同候选隔离栈证据。
 - 开放：独立 L2 评审、维护者视觉/功能终验、最小角色矩阵、真实 provider 动作成功路径（T12 范围）。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-30-ops-ux-09-argocd-workspace",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-30-ops-ux-09-argocd-workspace/manifest.json",
+    "evidence": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-ux-09-argocd-workspace/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

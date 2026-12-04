@@ -12,7 +12,7 @@ import {
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconRefresh, IconEye } from '@arco-design/web-react/icon';
+import { IconRefresh, IconEye, IconInfoCircle } from '@arco-design/web-react/icon';
 import {
   AppDrawer,
   AppModal,
@@ -27,11 +27,13 @@ import {
 import { usePermission } from '../../../../hooks/usePermission';
 import {
   getK8sClusterList,
+  getK8sWorkloadEvents,
   getK8sWorkloadList,
   getK8sWorkloadPods,
   restartK8sWorkload,
   scaleK8sWorkload,
   type K8sClusterRow,
+  type K8sEventRow,
   type K8sPodRow,
   type K8sWorkloadRow,
 } from '../api';
@@ -194,6 +196,10 @@ export default function WorkloadList() {
   const [podsToken, setPodsToken] = useState('');
   const [podsLoadingMore, setPodsLoadingMore] = useState(false);
 
+  const [eventsTarget, setEventsTarget] = useState<K8sWorkloadRow | null>(null);
+  const [events, setEvents] = useState<K8sEventRow[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+
   const [logTarget, setLogTarget] = useState<{ clusterId: number; namespace: string; podName: string } | null>(null);
 
   const canScale = hasPerm('business:k8s:workload:scale');
@@ -334,6 +340,22 @@ export default function WorkloadList() {
     }
   }, [clusterId]);
 
+  const openEvents = useCallback(async (row: K8sWorkloadRow) => {
+    if (!clusterId) return;
+    setEventsTarget(row);
+    setEventsLoading(true);
+    setEvents([]);
+    try {
+      const result = await getK8sWorkloadEvents(clusterId, row.namespace, row.kind.toLowerCase(), row.name);
+      setEvents(result.items);
+    } catch {
+      setEvents([]);
+      Message.error(t('business.k8s.workload.eventsLoadFailed'));
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [clusterId, t]);
+
   const loadMorePods = useCallback(async () => {
     if (!clusterId || !podsTarget || !podsToken || podsLoadingMore) return;
     setPodsLoadingMore(true);
@@ -396,12 +418,15 @@ export default function WorkloadList() {
       { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: 100 },
       {
         title: t('common.action'),
-        width: 220,
+        width: 300,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
             <Button type="text" size="small" icon={<IconEye />} onClick={() => void openPods(row)}>
               {t('business.k8s.workload.pods')}
+            </Button>
+            <Button type="text" size="small" icon={<IconInfoCircle />} onClick={() => void openEvents(row)}>
+              {t('business.k8s.workload.events')}
             </Button>
             {canScale && row.kind !== 'DaemonSet' ? (
               <Button
@@ -426,7 +451,7 @@ export default function WorkloadList() {
         ),
       },
     ],
-    [canRestart, canScale, handleRestart, openPods, t],
+    [canRestart, canScale, handleRestart, openEvents, openPods, t],
   );
 
   const podColumns = useMemo<ColumnProps<K8sPodRow>[]>(
@@ -464,6 +489,25 @@ export default function WorkloadList() {
       },
     ],
     [clusterId, podsTarget, t],
+  );
+
+  const eventColumns = useMemo<ColumnProps<K8sEventRow>[]>(
+    () => [
+      {
+        title: t('business.k8s.workload.event.type'),
+        dataIndex: 'type',
+        width: 90,
+        render: (_: unknown, row) => (
+          <Tag color={row.type === 'Warning' ? 'red' : 'green'}>{row.type || '-'}</Tag>
+        ),
+      },
+      { title: t('business.k8s.workload.event.reason'), dataIndex: 'reason', width: 140 },
+      { title: t('business.k8s.workload.event.object'), dataIndex: 'object', width: 180 },
+      { title: t('business.k8s.workload.event.message'), dataIndex: 'message', width: 280 },
+      { title: t('business.k8s.workload.event.count'), dataIndex: 'count', width: 60 },
+      { title: t('business.k8s.workload.event.lastSeen'), dataIndex: 'lastSeen', width: 160 },
+    ],
+    [t],
   );
 
   return (
@@ -564,6 +608,27 @@ export default function WorkloadList() {
           loadingMore={podsLoadingMore}
           onLoadMore={loadMorePods}
         />
+      </AppDrawer>
+      <AppDrawer
+        visible={Boolean(eventsTarget)}
+        title={t('business.k8s.workload.eventsTitle', { name: eventsTarget?.name ?? '' })}
+        onCancel={() => setEventsTarget(null)}
+        size="xl"
+        footer={null}
+      >
+        {eventsLoading ? <PageLoading /> : null}
+        {!eventsLoading && events.length === 0 ? (
+          <PageEmpty description={t('business.k8s.workload.eventsEmpty')} />
+        ) : null}
+        {!eventsLoading && events.length > 0 ? (
+          <AppTable
+            rowKey={(record) => `${record.object}/${record.lastSeen}/${record.reason}/${record.message}`}
+            columns={eventColumns}
+            data={events}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+          />
+        ) : null}
       </AppDrawer>
       <AppDrawer
         visible={Boolean(logTarget)}

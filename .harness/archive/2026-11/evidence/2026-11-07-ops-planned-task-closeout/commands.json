@@ -101,7 +101,7 @@
     },
     {
       "command": "Historical D2 SSRF follow-up tests (complete phase)",
-      "cwd": null,
+      "cwd": ".",
       "exitCode": null,
       "status": "passed",
       "log": ".harness/evidence/2026-11-07-ops-planned-task-closeout/d2-complete.log",
@@ -141,9 +141,8 @@
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-07-ops-planned-task-closeout/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-11-07-ops-planned-task-closeout/",
+    "evidenceDir": ".harness/archive/2026-11/evidence/2026-11-07-ops-planned-task-closeout/",
     "reviewFile": "none",
-    "summaryFile": ".harness/evidence/2026-11-07-ops-planned-task-closeout/summary.md",
     "changeRef": "none",
     "planRefs": []
   }

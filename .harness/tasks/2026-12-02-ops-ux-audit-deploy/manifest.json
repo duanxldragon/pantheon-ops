@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-DEPLOY 部署编排、创建与执行及文件分发审查",
   "goal": "验证运维人员可以理解模板、确认目标及风险，执行后定位到失败目标与日志并合法恢复。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -51,6 +51,7 @@
       ".harness/evidence/2026-12-02-ops-ux-audit-deploy/journeys.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-deploy/findings.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-deploy/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-deploy/review.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-deploy/summary.md"
     ],
     "modify": [
@@ -93,7 +94,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-deploy/2026-12-02-ops-ux-audit-deploy.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-deploy/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "runId": "ops-115-live-object-crud-2026-12-03",
+  "relation": "Supplementary live provider run on an isolated database clone; not a full test:smoke:all receipt, independent review or maintainer sign-off.",
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "tree": "4d4628dcd0b25a0bd8fcce4c48a3d9ba542c626d",
+    "workingTreeDirty": true,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+  },
+  "environment": {
+    "kind": "isolated-local-database-clone-with-authorized-live-k8s-provider",
+    "api": "http://127.0.0.1:18080",
+    "frontend": "Vite started per suite at 127.0.0.1:5173 with PANTHEON_API_PROXY_TARGET=18080",
+    "mysql": "127.0.0.1:3306/pantheon_ops_accept_20261203_0842",
+    "redis": "127.0.0.1:26322 (existing Docker container, loopback-only)",
+    "provider": "Cluster ID 1, existing encrypted kubeconfig credential; api https://115.190.251.143:6443, k3s v1.36.3+k3s1",
+    "transport": "No TLS verification bypass or insecure-skip override was set by this run.",
+    "sourceDatabaseUsed": false
+  },
+  "commands": [
+    {
+      "command": "node .tmp/ops-115-acceptance-20261203/live-final.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Admin API session against the isolated clone: namespace create/list, Service create/get/update/stale-conflict/delete/not-found, namespace delete."
+    },
+    {
+      "command": "PANTHEON_API_BASE_URL=http://127.0.0.1:18080/api/v1 PANTHEON_API_PROXY_TARGET=http://127.0.0.1:18080 PANTHEON_SMOKE_ADMIN_PASSWORD=<local> node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/k8s-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 18,
+      "notes": "Live cluster/Service page reads; Service CRUD and Ingress snapshot UI cases remain Playwright API fixtures."
+    },
+    {
+      "command": "PANTHEON_API_BASE_URL=http://127.0.0.1:18080/api/v1 PANTHEON_API_PROXY_TARGET=http://127.0.0.1:18080 PANTHEON_SMOKE_ADMIN_PASSWORD=<local> node node_modules/@playwright/test/cli.js test tests/smoke/business/k8s/backup-workbench.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1,
+      "notes": "Live Velero Backup/Schedule/Restore/BackupStorageLocation reads and isolated clone registry sync; schedule editor cancelled without saving."
+    }
+  ],
+  "fixture": {
+    "note": "Run-local isolated clone only. The cluster record was temporarily pointed at business scope 1 / dev so a disposable owned namespace could be created, and was restored to business_scope_id=0 afterwards. No source database write.",
+    "clusterId": 1,
+    "businessScopeId": 1,
+    "environment": "dev",
+    "namespace": "pantheon-accept-mx6wbcf4",
+    "service": "pantheon-accept-mx6wbcf4",
+    "cleanup": {
+      "namespaceDeleted": true,
+      "serviceDeleted": true,
+      "clusterScopeRestored": true,
+      "remainingNamespaceBindings": 0
+    }
+  },
+  "results": {
+    "namespaceJourney": [
+      {
+        "step": "namespace-create",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "namespace": "pantheon-accept-mx6wbcf4"
+      },
+      {
+        "step": "namespace-list-live",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "total": 1,
+        "names": [
+          "pantheon-accept-mx6wbcf4"
+        ]
+      },
+      {
+        "step": "namespace-delete",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "namespace": "pantheon-accept-mx6wbcf4"
+      }
+    ],
+    "serviceJourney": [
+      {
+        "step": "service-create",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "namespace": "pantheon-accept-mx6wbcf4",
+        "service": "pantheon-accept-mx6wbcf4"
+      },
+      {
+        "step": "service-get",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "resourceVersion": "2990056",
+        "uid": "73b46876-610e-4cfb-8ba7-1a51933e56f6",
+        "readIdentity": true
+      },
+      {
+        "step": "service-update",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "targetPort": 8081
+      },
+      {
+        "step": "service-get-after-update",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "targetPort": 8081
+      },
+      {
+        "step": "service-stale-update",
+        "httpStatus": 409,
+        "code": 409,
+        "message": "k8s.service.resource_version_conflict",
+        "expected": "conflict"
+      },
+      {
+        "step": "service-delete",
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success"
+      },
+      {
+        "step": "service-gone",
+        "httpStatus": 404,
+        "code": 404,
+        "message": "k8s.service.not_found",
+        "expected": "not_found"
+      }
+    ],
+    "readOnlyJourney": [
+      {
+        "name": "login",
+        "status": 200,
+        "code": 200,
+        "message": "success",
+        "session": true
+      },
+      {
+        "name": "list-clusters",
+        "status": 200,
+        "code": 200,
+        "message": "success",
+        "total": 1
+      },
+      {
+        "name": "list-namespaces",
+        "status": 200,
+        "code": 200,
+        "message": "success",
+        "total": 0
+      },
+      {
+        "name": "list-workloads",
+        "status": 200,
+        "code": 200,
+        "message": "success",
+        "total": 0
+      },
+      {
+        "name": "pantheon-accept-mx6w0c53",
+        "status": 403,
+        "code": 403,
+        "message": "k8s.namespace.binding_required",
+        "namespace": "default"
+      },
+      {
+        "name": "pantheon-accept-mx6w0c53",
+        "status": 400,
+        "code": 400,
+        "message": "k8s.service.resource_version_required",
+        "namespace": "default"
+      }
+    ],
+    "closure": {
+      "realServiceCRUD": true,
+      "liveK8sPages": 18,
+      "liveVeleroWorkbench": 1,
+      "remoteClusterMutationsOn115": 4,
+      "remoteMutationDetails": [
+        "namespace create",
+        "namespace delete",
+        "Service create",
+        "Service delete"
+      ]
+    }
+  },
+  "knownGaps": [
+    "Namespace/workload/Pod/events/log full journey is only partially covered: the disposable namespace had no workload, so Pod list and Pod log reads were not exercised (no approved workload image was deployed).",
+    "The non-admin role/permission matrix for these K8s routes was not exercised in this run.",
+    "No ArgoCD server record exists in the isolated clone; ArgoCD provider acceptance remains blocked on approved environment/configuration.",
+    "No observability datasource exists in the isolated clone; OBS provider acceptance remains blocked on approved provider credentials and test data.",
+    "No successful single-command npm run test:smoke:all receipt.",
+    "Independent review and the maintainer visual/functional gate remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

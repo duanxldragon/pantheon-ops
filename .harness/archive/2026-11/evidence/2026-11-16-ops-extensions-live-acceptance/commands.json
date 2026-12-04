@@ -183,5 +183,6 @@
     "frontendHealth": "HTTP200_PREVIEW_ONLY",
     "mysqlIdentity": "MATCH_CURRENT_IDENTITY_RECEIPT",
     "authenticatedSchema": "NOT_RUN"
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

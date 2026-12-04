@@ -4,8 +4,8 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "agent": {
-    "tool": "claude",
-    "adapter": "windows"
+    "tool": "other",
+    "adapter": "windows; legacy tool: claude"
   },
   "candidate": {
     "head": "855969f3",
@@ -55,5 +55,13 @@
       "exitCode": 0,
       "notes": "All four chains bound: GET backups/restores/schedules/locations, POST backups/restores/schedules/locations + schedules/:id/pause|resume, DELETE same ids. backup create/delete live 403/200 was probed in the earlier k8s permission matrix; restore/schedule restricted-role probe not re-run."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-velero-workflow/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-velero-workflow/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-velero-workflow/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

@@ -47,6 +47,85 @@ test.describe('K8s business module smoke', () => {
     await page.screenshot({ path: testInfo.outputPath('k8s-service-desktop.png') });
   });
 
+  test('workload events drawer renders read-only Kubernetes events', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/api/v1/business/k8s/clusters?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          message: 'success',
+          data: {
+            items: [{ id: 1, name: '115 k3s acceptance', status: 'healthy' }],
+            total: 1,
+            page: 1,
+            pageSize: 100,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/workloads?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          message: 'success',
+          data: {
+            items: [
+              {
+                kind: 'Deployment',
+                name: 'metrics-server',
+                namespace: 'kube-system',
+                replicas: 1,
+                readyReplicas: 1,
+                images: ['metrics-server:v0.9.0'],
+                status: 'ready',
+                age: '2d',
+                resourceVersion: '1',
+              },
+            ],
+            total: 1,
+            continueToken: '',
+          },
+        },
+      }),
+    );
+    await page.route(
+      '**/api/v1/business/k8s/clusters/1/workloads/kube-system/deployment/metrics-server/events',
+      (route) =>
+        route.fulfill({
+          json: {
+            code: 200,
+            message: 'success',
+            data: {
+              items: [
+                {
+                  type: 'Warning',
+                  reason: 'Unhealthy',
+                  message: 'Readiness probe failed',
+                  count: 3,
+                  firstSeen: '2026-12-04T01:24:29+08:00',
+                  lastSeen: '2026-12-04T01:24:44+08:00',
+                  source: 'kubelet',
+                  object: 'Pod/metrics-server-abc',
+                },
+              ],
+              total: 1,
+            },
+          },
+        }),
+    );
+    await page.goto('/business/k8s/workload?clusterId=1&namespace=kube-system&kind=deployment', {
+      waitUntil: 'domcontentloaded',
+    });
+    const row = page.locator('.arco-table-tr').filter({ hasText: 'metrics-server' }).first();
+    await expect(row).toBeVisible();
+    await row.getByText('事件', { exact: true }).click();
+    await expect(page.getByText('事件 - metrics-server')).toBeVisible();
+    await expect(page.getByText('Unhealthy')).toBeVisible();
+    await expect(page.getByText('Pod/metrics-server-abc')).toBeVisible();
+    await expectNoVisibleK8sI18nKeys(page);
+    await page.screenshot({ path: testInfo.outputPath('k8s-workload-events-desktop.png') });
+  });
+
   test('cluster list remains usable in a phone viewport', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/business/k8s/cluster', { waitUntil: 'networkidle' });

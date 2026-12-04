@@ -32,3 +32,19 @@
 - 存储位置 ↔ 集群关联未设计，BSL CRD 链路未实现。
 - `UpdateSchedule` 仍仅改库，前端未暴露更新入口；改名语义待定。
 - 无独立评审人，按 L2 登记 review gap。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-27-ops-velero-workflow",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-velero-workflow/manifest.json",
+    "evidence": ".harness/evidence/2026-11-27-ops-velero-workflow/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-velero-workflow/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

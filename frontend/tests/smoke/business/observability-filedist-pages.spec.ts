@@ -230,38 +230,118 @@ test.describe('Observability and file distribution Web smoke', () => {
     await expect(page.locator('.system-list__table-card')).not.toContainText(filename);
   });
 
-  test('115.190.251.143 experiment host is visible across CMDB, business scope, and deployment UI', async ({ page }) => {
+  test('a synthetic host is visible across CMDB, business scope, and deployment UI', async ({
+    page,
+  }) => {
     const login = await loginByApi(page.request, adminCredentials);
     const headers = apiRequestHeaders(login);
-    const hostList = await expectSuccess<{ items: Array<{ id: number; ip: string; businessScopeId: number; businessScopeName: string }> }>(
-      await page.request.get(`${apiBaseUrl}/business/cmdb/hosts?keyword=115.190.251.143&page=1&pageSize=20`, { headers }),
-    );
-    const host = hostList.items.find((item) => item.ip === '115.190.251.143');
-    expect(host).toBeTruthy();
-
-    await page.goto(`/business/cmdb/host/${host!.id}`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('tab', { name: '主机详情' })).toBeVisible();
-    await expect(page.locator('body')).toContainText('115.190.251.143');
-    await expect(page.locator('body')).toContainText(host!.businessScopeName);
-
-    await page.goto(`/business/business-scope/${host!.businessScopeId}`, { waitUntil: 'networkidle' });
-    await expect(page.locator('.cmdb-page__hero-title')).toHaveText(host!.businessScopeName);
-    await expect(page.locator('body')).toContainText('115.190.251.143');
-
-    const taskList = await expectSuccess<{ items: Array<{ id: number; hosts?: Array<{ hostId: number }> }> }>(
-      await page.request.get(`${apiBaseUrl}/business/deploy/tasks?page=1&pageSize=100`, { headers }),
-    );
-    const task = taskList.items.find((item) => item.hosts?.some((itemHost) => itemHost.hostId === host!.id));
-    if (task) {
-      await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
-    } else {
-      await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
+    type CleanupResource = 'deploy/tasks' | 'deploy/packages' | 'cmdb/hosts' | 'bizscope';
+    const created: Array<{ resource: CleanupResource; id: number }> = [];
+    async function createFixture<T extends { id: number }>(
+      resource: CleanupResource,
+      response: APIResponse,
+    ): Promise<T> {
+      const fixture = await expectSuccess<T>(response);
+      created.push({ resource, id: fixture.id });
+      return fixture;
     }
-    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
-    if (task) {
-      await expect(page.locator('body')).toContainText('115.190.251.143');
-    } else {
-      await expect(page.locator('.governance-summary-bar')).toContainText('部署任务');
+
+    const token = `observability-host-${Date.now()}`;
+    const ip = `10.245.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
+    try {
+      const scope = await createFixture<{ id: number }>(
+        'bizscope',
+        await page.request.post(`${apiBaseUrl}/business/bizscope`, {
+          headers,
+          data: { code: token, name: token, environment: 'prod', status: 'active' },
+        }),
+      );
+      const host = await createFixture<{ id: number }>(
+        'cmdb/hosts',
+        await page.request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: token,
+            ip,
+            os: 'linux',
+            businessScopeId: scope.id,
+            labels: [{ key: 'smoke', val: token }],
+          },
+        }),
+      );
+      const pkg = await createFixture<{ id: number }>(
+        'deploy/packages',
+        await page.request.post(`${apiBaseUrl}/business/deploy/packages`, {
+          headers,
+          data: {
+            name: token,
+            version: '1.0.0',
+            installCommand: 'echo install',
+            status: 'enabled',
+          },
+        }),
+      );
+      const task = await createFixture<{ id: number }>(
+        'deploy/tasks',
+        await page.request.post(`${apiBaseUrl}/business/deploy/tasks`, {
+          headers,
+          data: {
+            name: token,
+            packageId: pkg.id,
+            businessScopeId: scope.id,
+            targetType: 'host',
+            targetIds: [host.id],
+            executorType: 'manual',
+          },
+        }),
+      );
+      const preview = await expectSuccess<{ intentVersion: string; targetCount: number }>(
+        await page.request.post(`${apiBaseUrl}/business/deploy/tasks/${task.id}/preview`, {
+          headers,
+          data: {},
+        }),
+      );
+      expect(preview.targetCount).toBe(1);
+      const started = await expectSuccess<{ hosts: Array<{ id: number }> }>(
+        await page.request.post(`${apiBaseUrl}/business/deploy/tasks/${task.id}/start`, {
+          headers: { ...headers, 'X-Idempotency-Key': `${token}-start` },
+          data: { intentVersion: preview.intentVersion },
+        }),
+      );
+      expect(started.hosts).toHaveLength(1);
+      await expectSuccess(
+        await page.request.post(
+          `${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`,
+          {
+            headers,
+            data: { status: 'success', stdout: 'smoke completed' },
+          },
+        ),
+      );
+
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      await expect(page.getByRole('tab', { name: '主机详情' })).toBeVisible();
+      await expect(page.locator('body')).toContainText(ip);
+      await expect(page.locator('body')).toContainText(token);
+
+      await page.goto(`/business/business-scope/${scope.id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('.cmdb-page__hero-title')).toHaveText(token);
+      await expect(page.locator('body')).toContainText(ip);
+
+      await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
+      await expect(
+        page.locator('.page-container:not([data-testid="route-content-fallback"]):visible'),
+      ).toBeVisible();
+      await expect(page.locator('body')).toContainText(ip);
+    } finally {
+      for (const { resource, id } of created.reverse()) {
+        const response = await page.request.delete(`${apiBaseUrl}/business/${resource}/${id}`, {
+          headers,
+        });
+        const payload = (await response.json()) as ApiEnvelope<unknown>;
+        expect([200, 404]).toContain(response.status());
+        expect([200, 404]).toContain(payload.code);
+      }
     }
   });
 });

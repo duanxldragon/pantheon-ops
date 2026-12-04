@@ -30,3 +30,19 @@ Expected remaining remote/integration work is **3-5.5 engineer-days**. A conserv
 ## Stop condition
 
 Local implementation is complete. Repository cleanup remains open until the maintainer authorizes remote push/merge/closure/deletion and refreshed hosted checks pass.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-08-07-foundation-upgrade-base-v0-10-3",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-08-07-foundation-upgrade-base-v0-10-3/manifest.json",
+    "evidence": ".harness/evidence/2026-08-07-foundation-upgrade-base-v0-10-3/commands.json",
+    "reviewFile": ".harness/evidence/2026-08-07-foundation-upgrade-base-v0-10-3/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

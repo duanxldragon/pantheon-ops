@@ -69,5 +69,6 @@
     "changeRef": "none",
     "planRefs": [],
     "taskManifest": ".harness/tasks/2026-11-24-ops-compose-credentials/manifest.json"
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

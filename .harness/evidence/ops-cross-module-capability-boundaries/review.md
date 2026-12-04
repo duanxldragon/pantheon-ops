@@ -11,3 +11,19 @@
 No cross-module GORM model, raw table join, loopback HTTP call, base/system
 change, or REST response change was introduced. The checker is intentionally
 strict for runtime module files and allowlists owner models, seeds, and tests.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-cross-module-capability-boundaries",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-cross-module-capability-boundaries/manifest.json",
+    "evidence": ".harness/evidence/ops-cross-module-capability-boundaries/commands.json",
+    "reviewFile": ".harness/evidence/ops-cross-module-capability-boundaries/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

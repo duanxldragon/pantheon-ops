@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "runId": "2026-12-02-isolated-smoke-continuation",
+  "relation": "Supplementary run on the current worktree; separate from merged PR #242 and the earlier current-worktree-smoke.json receipt.",
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "tree": "4d4628dcd0b25a0bd8fcce4c48a3d9ba542c626d",
+    "workingTreeDirty": true,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+  },
+  "environment": {
+    "kind": "isolated-local",
+    "api": "http://127.0.0.1:8080",
+    "web": "Playwright-managed Vite at 127.0.0.1:5173 and 127.0.0.1:5174",
+    "mysql": "127.0.0.1:33321/pantheon_ops",
+    "redis": "127.0.0.1:26316",
+    "deployCredentialKey": "Generated ephemeral key; stored only in the isolated runtime environment.",
+    "databaseImportUser": "Temporary user scoped to the isolated schema only.",
+    "providers": "No external K8s or provider mutation was attempted in this run."
+  },
+  "commands": [
+    {
+      "command": "npm run test:smoke:all",
+      "cwd": "frontend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Platform 195/195, System 119/119, and CMDB 10/10 passed. The chain stopped in the first deploy API case because the isolated backend runtime omitted PANTHEON_DEPLOY_CREDENTIAL_KEY. The temporary key was added afterward; the affected API suite then passed 5/5. No successful single-command aggregate receipt is claimed."
+    },
+    {
+      "command": "npm run test:smoke:business:deploy:api",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 5,
+      "notes": "Rerun after adding an ephemeral 32-byte deployment credential key to the isolated backend environment."
+    },
+    {
+      "command": "npm run test:smoke:business:deploy",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 17
+    },
+    {
+      "command": "npm run test:smoke:business:observability",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 5
+    },
+    {
+      "command": "npm run test:smoke:business:service",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 21
+    },
+    {
+      "command": "npm run test:smoke:business:generated",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:database-import",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1,
+      "notes": "Used the isolated DSN and a temporary schema-scoped MySQL user."
+    },
+    {
+      "command": "npm run test:smoke:business:master-detail",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:many-to-many",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:auto-recycle",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:tenant",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 21,
+      "notes": "16 tenant console/isolation tests and 5 viewpoint tests passed with platform.tenant_mode=multi. Restarted the isolated backend after changing the flag so its public-settings cache reloaded. tenant-matrix-fixture-setup down and tenantmatrixdb down completed; migration version 48 was preserved, tenant mode returned to compat, tagged tenants=0, and the empty manifest was removed."
+    },
+    {
+      "command": "npm run test:smoke:scripts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 32
+    },
+    {
+      "command": "node --check scripts/tenant-matrix-fixture-setup.mjs",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "git diff --check",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Method consumption 1.5.0 and seven policies verified."
+    }
+  ],
+  "previousLiveProviderRuns": {
+    "source": "current-worktree-smoke.json",
+    "veleroReadOnlyTestsPassed": 1,
+    "k8sReadOnlyPageTestsPassed": 2,
+    "remoteClusterMutations": 0
+  },
+  "knownGaps": [
+    "No single npm run test:smoke:all execution completed successfully; its first run stopped on the missing isolated deployment key, and the recovered suites were rerun separately.",
+    "The full Kubernetes Service create/update/delete browser cases were not run against a real cluster. Only the previously recorded read-only K8s and Velero checks are evidence for the live provider.",
+    "ArgoCD and observability provider acceptance, independent review, maintainer visual/functional sign-off, and the frontend npm audit security-gate decision remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

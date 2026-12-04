@@ -91,7 +91,7 @@ business/*
 - Superpowers Plan: none
 - Plan References: .harness/tasks/2026-12-02-ops-ux-overhaul/plan.md, .harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md
 - Evidence Directory: .harness/evidence/2026-12-02-ops-ux-final-acceptance/
-- Review File: none
+- Review File: .harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md
 
 ## Evidence Required
 

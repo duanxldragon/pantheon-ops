@@ -84,11 +84,67 @@ func SeedMenus(db *gorm.DB) error {
 				return err
 			}
 		}
+		if err := seedArgocdActionMenus(tx); err != nil {
+			return err
+		}
 		return nil
 	}); err != nil {
 		return err
 	}
 	return seedArgocdI18n(db)
+}
+
+// seedArgocdActionMenus exposes the create/delete permission keys as action
+// menu rows. The role service validates permission keys against
+// system_menu.page_perm/perms, so a comma-separated main-menu value is not
+// assignable to a non-admin role.
+func seedArgocdActionMenus(tx *gorm.DB) error {
+	var parentID uint64
+	if err := tx.Table("system_menu").Select("id").Where("path = ?", argocdMenuPath).Limit(1).Pluck("id", &parentID).Error; err != nil {
+		return err
+	}
+	if parentID == 0 {
+		return nil
+	}
+	actions := []struct {
+		titleKey string
+		perm     string
+		sort     int
+	}{
+		{"operations.cicd.argocd.action.create", "business:cicd:argocd:create", 1},
+		{"operations.cicd.argocd.action.delete", "business:cicd:argocd:delete", 2},
+	}
+	for _, action := range actions {
+		var actionID uint64
+		if err := tx.Table("system_menu").Select("id").Where("module = ? AND perms = ?", cicdModuleKey, action.perm).Limit(1).Pluck("id", &actionID).Error; err != nil {
+			return err
+		}
+		payload := map[string]any{
+			"parent_id":  parentID,
+			"title_key":  action.titleKey,
+			"path":       "",
+			"component":  "",
+			"page_perm":  "",
+			"perms":      action.perm,
+			"type":       "F",
+			"icon":       "",
+			"route_name": "",
+			"module":     cicdModuleKey,
+			"sort":       action.sort,
+			"is_visible": 1,
+			"is_cache":   0,
+			"updated_at": time.Now(),
+		}
+		if actionID == 0 {
+			payload["created_at"] = time.Now()
+			if err := tx.Table("system_menu").Create(payload).Error; err != nil {
+				return err
+			}
+		} else if err := tx.Table("system_menu").Where("id = ?", actionID).Updates(payload).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func seedArgocdI18n(db *gorm.DB) error {
@@ -98,6 +154,10 @@ func seedArgocdI18n(db *gorm.DB) error {
 	seeds := []argocdI18nSeed{
 		{Locale: "zh-CN", Group: "menu", Key: argocdMenuTitleKey, Value: "ArgoCD 应用交付"},
 		{Locale: "en-US", Group: "menu", Key: argocdMenuTitleKey, Value: "ArgoCD App Delivery"},
+		{Locale: "zh-CN", Group: "menu", Key: "operations.cicd.argocd.action.create", Value: "创建/同步应用"},
+		{Locale: "en-US", Group: "menu", Key: "operations.cicd.argocd.action.create", Value: "Create / Sync Application"},
+		{Locale: "zh-CN", Group: "menu", Key: "operations.cicd.argocd.action.delete", Value: "删除应用"},
+		{Locale: "en-US", Group: "menu", Key: "operations.cicd.argocd.action.delete", Value: "Delete Application"},
 		{Locale: "zh-CN", Group: "error", Key: "business.cicd.application.syncInProgress", Value: "应用正在同步，请等待当前操作完成"},
 		{Locale: "en-US", Group: "error", Key: "business.cicd.application.syncInProgress", Value: "The application is syncing. Wait for the current operation to finish."},
 		{Locale: "zh-CN", Group: "error", Key: "business.cicd.application.syncObservationTimeout", Value: "同步结果观察超时；结果未知，请核对 ArgoCD 实际状态"},

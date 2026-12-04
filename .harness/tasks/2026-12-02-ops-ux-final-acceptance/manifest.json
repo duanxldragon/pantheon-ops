@@ -4,7 +4,7 @@
   "title": "UX-06-FINAL-ACCEPTANCE 跨模块回归、独立审查与维护者终验",
   "goal": "用同一真实候选证明跨模块旅程、视觉、功能和业务契约均符合确认的设计与范围。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -95,7 +95,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

@@ -54,5 +54,6 @@
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md"
     ]
-  }
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
 }

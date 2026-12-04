@@ -309,3 +309,31 @@ func TestDistributionLifecycleLeaseHealthDetectsReleasedOwnership(t *testing.T) 
 		t.Fatal("closed lease connection remained healthy")
 	}
 }
+
+// TestDistributionExecuteTaskQueriesTargetsByTargetModel regresses the
+// 2026-12-03 live acceptance failure: after claiming the task, the scoped
+// *gorm.DB still carried the DistributionTask model, so the pending-target
+// query ran WHERE task_id = ? against biz_filedist_task and failed with
+// "Unknown column 'task_id'". The target query must set its own model.
+func TestDistributionExecuteTaskQueriesTargetsByTargetModel(t *testing.T) {
+	db, service, _, file := newDistributionLifecycleFixture(t)
+	task := DistributionTask{Name: "pending-target-query", FileID: file.ID, Status: statusPending}
+	if err := db.Create(&task).Error; err != nil {
+		t.Fatal(err)
+	}
+	target := DistributionTarget{TaskID: task.ID, Host: "127.0.0.1", Port: 1, TargetPath: "/tmp/never", Status: statusPending, MaxRetries: 0}
+	if err := db.Create(&target).Error; err != nil {
+		t.Fatal(err)
+	}
+	service.executeTask(task.ID)
+	var stored DistributionTask
+	if err := db.First(&stored, task.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stored.Error, "Unknown column") {
+		t.Fatalf("pending-target query reused the task model: %s", stored.Error)
+	}
+	if stored.Status != statusRunning {
+		t.Fatalf("task status = %q, want %q", stored.Status, statusRunning)
+	}
+}

@@ -2,7 +2,7 @@
 title: "同候选部署、安装升级与发布验收"
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-12-01
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -92,13 +92,13 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-30-ops-release-candidate-acceptance
-- Task Manifest: .harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json
+- Task ID: `2026-11-30-ops-release-candidate-acceptance`
+- Task Manifest: `.harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md, .harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md
-- Evidence Directory: .harness/evidence/2026-11-30-ops-release-candidate-acceptance/
-- Review File: none
+- Plan References: none
+- Evidence Directory: `.harness/evidence/2026-11-30-ops-release-candidate-acceptance/`
+- Review File: `.harness/evidence/2026-11-30-ops-release-candidate-acceptance/review.md`
 
 ## Evidence Required
 

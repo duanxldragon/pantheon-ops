@@ -1,0 +1,570 @@
+{
+  "checkedAt": "2026-12-04T00:34:09.422Z",
+  "viewport": "1440x900",
+  "routeCount": 56,
+  "passed": 56,
+  "failed": 0,
+  "findings": [],
+  "results": [
+    {
+      "path": "/dashboard",
+      "status": 200,
+      "durationMs": 2310,
+      "bodyLength": 2699,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/cmdb",
+      "status": 200,
+      "durationMs": 2143,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/cmdb/host",
+      "status": 200,
+      "durationMs": 2146,
+      "bodyLength": 576,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/cmdb/group",
+      "status": 200,
+      "durationMs": 2171,
+      "bodyLength": 317,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/cmdb/label",
+      "status": 200,
+      "durationMs": 2062,
+      "bodyLength": 968,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/business-scope",
+      "status": 200,
+      "durationMs": 2139,
+      "bodyLength": 2395,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/business-scope/host-binding",
+      "status": 200,
+      "durationMs": 2154,
+      "bodyLength": 265,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/business-scope/environments",
+      "status": 200,
+      "durationMs": 2143,
+      "bodyLength": 279,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/service-catalog",
+      "status": 200,
+      "durationMs": 2125,
+      "bodyLength": 303,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/service-catalog/applications",
+      "status": 200,
+      "durationMs": 2151,
+      "bodyLength": 315,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/service-catalog/services",
+      "status": 200,
+      "durationMs": 2185,
+      "bodyLength": 313,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/service-catalog/instances",
+      "status": 200,
+      "durationMs": 2193,
+      "bodyLength": 330,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/deploy",
+      "status": 200,
+      "durationMs": 2217,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/deploy/package",
+      "status": 200,
+      "durationMs": 2137,
+      "bodyLength": 1835,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/deploy/template",
+      "status": 200,
+      "durationMs": 2160,
+      "bodyLength": 1176,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/deploy/credential",
+      "status": 200,
+      "durationMs": 2159,
+      "bodyLength": 1119,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/deploy/task",
+      "status": 200,
+      "durationMs": 2181,
+      "bodyLength": 2142,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/filedist/files",
+      "status": 200,
+      "durationMs": 2219,
+      "bodyLength": 399,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s",
+      "status": 200,
+      "durationMs": 2194,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/cluster",
+      "status": 200,
+      "durationMs": 2152,
+      "bodyLength": 578,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/workload",
+      "status": 200,
+      "durationMs": 2110,
+      "bodyLength": 340,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/service",
+      "status": 200,
+      "durationMs": 2033,
+      "bodyLength": 789,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/release",
+      "status": 200,
+      "durationMs": 2128,
+      "bodyLength": 350,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/ingress",
+      "status": 200,
+      "durationMs": 2150,
+      "bodyLength": 353,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/storage",
+      "status": 200,
+      "durationMs": 2084,
+      "bodyLength": 379,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/k8s/backup",
+      "status": 200,
+      "durationMs": 2056,
+      "bodyLength": 408,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/cicd/argocd",
+      "status": 200,
+      "durationMs": 2140,
+      "bodyLength": 645,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/observability",
+      "status": 200,
+      "durationMs": 2040,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/observability/monitoring",
+      "status": 200,
+      "durationMs": 2048,
+      "bodyLength": 919,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/observability/alerts",
+      "status": 200,
+      "durationMs": 2567,
+      "bodyLength": 556,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/observability/logs",
+      "status": 200,
+      "durationMs": 2499,
+      "bodyLength": 424,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/business/observability/traces",
+      "status": 200,
+      "durationMs": 2449,
+      "bodyLength": 413,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/access",
+      "status": 200,
+      "durationMs": 2443,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/user",
+      "status": 200,
+      "durationMs": 2467,
+      "bodyLength": 495,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/role",
+      "status": 200,
+      "durationMs": 2502,
+      "bodyLength": 440,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/permission",
+      "status": 200,
+      "durationMs": 2481,
+      "bodyLength": 568,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/menu",
+      "status": 200,
+      "durationMs": 2981,
+      "bodyLength": 1321,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/tenant-ops",
+      "status": 200,
+      "durationMs": 2542,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/tenant-ops/overview",
+      "status": 200,
+      "durationMs": 2461,
+      "bodyLength": 397,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/tenant",
+      "status": 200,
+      "durationMs": 2479,
+      "bodyLength": 359,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/tenant-ops/member",
+      "status": 200,
+      "durationMs": 2391,
+      "bodyLength": 337,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/org",
+      "status": 200,
+      "durationMs": 2556,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/dept",
+      "status": 200,
+      "durationMs": 2423,
+      "bodyLength": 473,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/post",
+      "status": 200,
+      "durationMs": 2512,
+      "bodyLength": 381,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/security",
+      "status": 200,
+      "durationMs": 2527,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/login-log",
+      "status": 200,
+      "durationMs": 2671,
+      "bodyLength": 1187,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/session",
+      "status": 200,
+      "durationMs": 2500,
+      "bodyLength": 1616,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/operation-log",
+      "status": 200,
+      "durationMs": 2462,
+      "bodyLength": 1472,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/security-event",
+      "status": 200,
+      "durationMs": 2407,
+      "bodyLength": 438,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/lowcode",
+      "status": 200,
+      "durationMs": 2498,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/modules",
+      "status": 200,
+      "durationMs": 2510,
+      "bodyLength": 1999,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/generator",
+      "status": 200,
+      "durationMs": 2487,
+      "bodyLength": 1249,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/config",
+      "status": 200,
+      "durationMs": 2738,
+      "bodyLength": 18,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/dict",
+      "status": 200,
+      "durationMs": 2469,
+      "bodyLength": 753,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/setting",
+      "status": 200,
+      "durationMs": 2474,
+      "bodyLength": 818,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    },
+    {
+      "path": "/system/i18n",
+      "status": 200,
+      "durationMs": 2792,
+      "bodyLength": 1375,
+      "rawKeys": [],
+      "errorText": false,
+      "consoleErrors": [],
+      "pageErrors": []
+    }
+  ]
+}

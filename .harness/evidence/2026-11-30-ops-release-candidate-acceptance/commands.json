@@ -7,7 +7,7 @@
   "agent": {
     "tool": "claude-code",
     "implementer": "primary agent (visual acceptance round over completed tasks)",
-    "reviewer": "implementer findings-first self-review in review.md; independent review not obtained"
+    "reviewer": "historical implementer self-review in review.md; independent current-worktree diff review on 2026-12-02 found no significant issues"
   },
   "candidate": {
     "head": "26b5f098 + uncommitted working tree (UX-01..16 / CMDB / PERF / async-status delivery)",
@@ -678,14 +678,318 @@
     }
   ],
   "knownGaps": [
-    "this round is a visual/runtime smoke slice, not the full release acceptance: clean install, upgrade, rollback and the complete CGO -race matrix were not re-run in this round",
+    "the 2026-12-01 visual/runtime smoke slice did not rerun clean install, upgrade, rollback or the complete CGO -race matrix; the 2026-12-02 isolated follow-up subsequently passed the full uncached race suite and all three install lanes",
     "ArgoCD and observability real-provider acceptance tasks remain parked on environment/authorization; Release acceptance cannot close until they resolve or are explicitly excluded",
+    "the exact 4aa76e2a plus dirty-worktree candidate has partial matching smoke evidence; the Business aggregate exits 1 on missing isolated Velero cluster data and no single test:smoke:all run passed",
+    "no single test:smoke:all run passed; exact-candidate rebuild:from-base and both overlay/drift checks passed in an isolated target",
     "the visual sweep exercises seeded/isolated data only; empty-state and error-state permutations for every page are not exhaustively captured",
     "repository-wide check:harness-evidence is red on pre-existing current-generation evidence dirs (historical artifacts are counted, not gated); this round did not rewrite historical evidence",
     "check:task-packet remains red on pre-existing docs/harness/tasks/k8s-recovery.task.md plus two Nov-30 velero packets using an invalid primary layer token",
-    "no independent L2 review was obtained; review.md records a findings-first self-review",
+    "the historical round had no independent L2 review; a separate current-worktree diff review on 2026-12-02 found no significant issues, but did not rerun runtime smoke",
     "maintainer visual and functional acceptance of the actual candidate remains open"
   ],
+  "currentWorktreeFollowUp": {
+    "recordedAt": "2026-12-02",
+    "candidate": {
+      "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+      "workingTreeDirty": true,
+      "foundation": "pantheon-base-v0.19.1 (7f5cc804)"
+    },
+    "commands": [
+      {
+        "command": "npm run build",
+        "cwd": "frontend",
+        "exitCode": 0,
+        "status": "passed"
+      },
+      {
+        "command": "npm run test:unit",
+        "cwd": "frontend",
+        "exitCode": 0,
+        "status": "passed",
+        "note": "59 test files / 453 tests"
+      },
+      {
+        "command": "go vet ./...",
+        "cwd": "backend",
+        "exitCode": 0,
+        "status": "passed",
+        "note": "CGO_ENABLED=1 with D:\\msys64\\mingw64\\bin"
+      },
+      {
+        "command": "npm run check:business-foundation",
+        "cwd": ".",
+        "exitCode": 0,
+        "status": "passed"
+      },
+      {
+        "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness",
+        "cwd": ".",
+        "exitCode": 0,
+        "status": "passed",
+        "note": "Harness 1.5.0, 7 policies"
+      },
+      {
+        "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+        "cwd": ".",
+        "exitCode": 0,
+        "status": "passed"
+      },
+      {
+        "command": "go test -race ./...",
+        "cwd": "backend",
+        "exitCode": 1,
+        "status": "failed",
+        "note": "CGO_ENABLED=1 with MinGW. TestQueryPermitActualRedisActorAndTenantCaps failed because its dedicated Redis at 127.0.0.1:26316 was unavailable; shared Redis on 6379 was not used. All other packages passed."
+      },
+      {
+        "command": "go test -race -count=1 ./...",
+        "cwd": "backend",
+        "exitCode": 0,
+        "status": "passed",
+        "note": "CGO_ENABLED=1 with MinGW; all Redis test address variables pointed to the temporary Redis 7.4.2 instance at 127.0.0.1:26316. The instance was loopback-only, persistence-disabled, and task-owned; shared Redis on 6379 was untouched. All packages ran uncached and passed."
+      },
+      {
+        "command": "npm run check:generated",
+        "cwd": ".",
+        "exitCode": 1,
+        "status": "failed",
+        "note": "451 findings across 488 artifacts; the changed generated system.ts marker is restored, remaining findings are pre-existing."
+      }
+    ],
+    "releaseLanes": {
+      "recordedAt": "2026-12-02",
+      "candidate": {
+        "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+        "workingTreeDirty": true,
+        "serverBinarySha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+        "base": "pantheon-base-v0.19.1 (7f5cc804)"
+      },
+      "priorCandidate": {
+        "commit": "26b5f0986199e76bd3c7ae1342c222072db6697c",
+        "workingTreeClean": true,
+        "serverBinarySha256": "3171B9E7D9969800D003428335994A8EA83316EBD4A8D1D1BC192AD5D8C33CD4",
+        "schemaVersion": 47
+      },
+      "commands": [
+        {
+          "command": "go build -o <temporary-current-server.exe> ./cmd/server",
+          "cwd": "backend (current Ops worktree)",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Built current dirty candidate; SHA256 recorded above."
+        },
+        {
+          "command": "go build -o <temporary-prior-server.exe> ./cmd/server",
+          "cwd": "backend in clean detached worktree at 26b5f098",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Temporary worktree and binary removed after rehearsal."
+        },
+        {
+          "command": "mysqld --no-defaults --initialize-insecure; start isolated MySQL with --bind-address=127.0.0.1 --port=33321",
+          "cwd": "temporary data directory",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "MySQL 8.0.36; isolated temporary datadir, never used the service on 3306."
+        },
+        {
+          "command": "redis-server --bind 127.0.0.1 --port 26316 --protected-mode yes --save \"\" --appendonly no",
+          "cwd": "temporary data directory",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Redis 7.4.2; temporary instance stopped after the lanes."
+        },
+        {
+          "command": "start prior candidate; GET /api/v1/health; inspect schema_migrations and biz_cmdb_host.source_type",
+          "cwd": "prior candidate backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Upgrade source reached health 200 at v47 / clean; source_type absent."
+        },
+        {
+          "command": "start current candidate in production mode against a fresh schema",
+          "cwd": "current candidate backend",
+          "exitCode": 1,
+          "status": "failed",
+          "note": "Initial harness invocation omitted PANTHEON_SETTING_SECRET; startup exited before DB initialization. Confirmed the schema remained empty, then retried with ephemeral required secrets."
+        },
+        {
+          "command": "start current candidate on fresh schema; GET /api/v1/health",
+          "cwd": "current candidate backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Clean install health 200; migration v48 / clean; source_type present."
+        },
+        {
+          "command": "start current candidate on prior-candidate schema; GET /api/v1/health",
+          "cwd": "current candidate backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Upgrade health 200; migration v48 / clean; source_type present."
+        },
+        {
+          "command": "go run ./cmd/tenantmigration up",
+          "cwd": "backend (current Ops worktree)",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Repeated migration completed with schema unchanged at v48 / clean."
+        },
+        {
+          "command": "mysqldump isolated v47 schema; restore into isolated rollback schema; start prior candidate; GET /api/v1/health",
+          "cwd": "temporary data directory / prior candidate backend",
+          "exitCode": 0,
+          "status": "passed",
+          "note": "Backup 553820 bytes, SHA256 2DEE3DC8B2418D97288B7A6B4CC9BBC25888187695A23FA3171CC9934FFE57BE; restored prior candidate health 200 at v47 / clean; source_type absent."
+        }
+      ],
+      "lanes": {
+        "cleanInstall": {
+          "status": "passed",
+          "database": "pantheon_release_clean_20261202",
+          "healthStatus": 200,
+          "migrationVersion": 48,
+          "migrationDirty": false,
+          "sourceTypeColumn": true
+        },
+        "upgrade": {
+          "status": "passed",
+          "database": "pantheon_release_upgrade_20261202",
+          "fromVersion": 47,
+          "toVersion": 48,
+          "currentHealthStatus": 200,
+          "repeatMigrationExitCode": 0,
+          "migrationDirty": false,
+          "sourceTypeColumn": true
+        },
+        "rollback": {
+          "status": "passed",
+          "database": "pantheon_release_rollback_20261202",
+          "restoreSourceVersion": 47,
+          "priorCandidateHealthStatus": 200,
+          "migrationDirty": false,
+          "sourceTypeColumn": false
+        }
+      },
+      "environment": {
+        "mysql": "8.0.36, loopback only, port 33321, temporary isolated datadir",
+        "redis": "7.4.2, loopback only, port 26316, persistence disabled",
+        "applicationSecrets": "Cryptographically random process environment values; not persisted.",
+        "cleanup": "Temporary MySQL, Redis, schemas, backup, binaries, logs, and baseline worktree removed; shared services on ports 3306 and 6379 untouched."
+      }
+    },
+    "currentCandidateSmoke": {
+      "sourceEvidence": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/current-worktree-smoke.json",
+      "candidate": {
+        "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+        "workingTreeDirty": true,
+        "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+      },
+      "isolatedLocal": {
+        "platform": {
+          "status": "passed",
+          "testsPassed": 195
+        },
+        "system": {
+          "status": "passed",
+          "testsPassed": 119
+        },
+        "businessAggregate": {
+          "status": "failed",
+          "exitCode": 1,
+          "testsPassed": 76,
+          "testsFailed": 1,
+          "environmentBlocked": 1,
+          "note": "The isolated database lacked a registered Velero cluster option; this is an environment precondition, not live-provider acceptance."
+        },
+        "businessFollowUpSuites": {
+          "status": "passed",
+          "testsPassed": 5
+        },
+        "fullTestSmokeAll": {
+          "status": "not-passed",
+          "note": "No single end-to-end npm run test:smoke:all run completed successfully."
+        }
+      },
+      "liveReadOnly": {
+        "velero": {
+          "status": "passed",
+          "testsPassed": 1,
+          "remoteClusterMutations": 0
+        },
+        "kubernetesPages": {
+          "status": "passed",
+          "testsPassed": 2,
+          "remoteClusterMutations": 0
+        }
+      }
+    },
+    "currentCandidateOverlayRebuild": {
+      "status": "passed",
+      "candidateHead": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+      "workingTreeDirty": true,
+      "command": "npm run rebuild:from-base -- --target .tmp\\verify-release-4aa76e2a-20261202",
+      "exitCode": 0,
+      "baseCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+      "rebuiltTreeFileCount": 4613,
+      "checks": {
+        "businessOverlay": {
+          "status": "passed",
+          "declaredPaths": 53
+        },
+        "sharedDrift": {
+          "status": "passed",
+          "sharedFilesCompared": 878,
+          "identicalToBase": 868,
+          "allowlistedDrift": 10,
+          "businessOverlayFilesSkipped": 386,
+          "derivedBusinessMigrationsVerified": 28
+        }
+      },
+      "temporaryTargetCleaned": true
+    },
+    "t17Boundary": {
+      "F1StaticHosting": {
+        "owner": "pantheon-base",
+        "status": "known-upstream-finding-not-retested",
+        "decision": "Outside this backend install rehearsal; static dist hosting is not claimed as closed."
+      },
+      "F2ImageVersionInjection": {
+        "owner": "pantheon-base",
+        "status": "confirmed-current-Dockerfile-path-mismatch",
+        "evidence": "Ops Dockerfile uses -X pantheon-base/pkg/version.Version; the actual module path is github.com/duanxldragon/pantheon-base/backend/pkg/version.Version.",
+        "decision": "No production image build or validation was in this rehearsal; not claimed as closed."
+      },
+      "remoteProcessTermination": {
+        "includedInRelease": false,
+        "decision": "Explicitly excluded by the task packet; no remote kill or agent protocol was executed."
+      }
+    },
+    "providerInventory": {
+      "status": "blocked",
+      "localRegistry": {
+        "argocdServers": 0,
+        "observabilityDatasources": 0
+      },
+      "activeKubeContext": "docker-desktop",
+      "activeKubeServer": "https://127.0.0.1:6443",
+      "note": "This is not the registered acceptance cluster; no provider credentials or test data were added."
+    },
+    "independentReview": {
+      "status": "no-significant-findings",
+      "scope": "Current staged/unstaged Ops worktree diff and related acceptance/task evidence",
+      "limitations": [
+        "Runtime smoke was not rerun.",
+        "Repository-wide harness checks remain red on unrelated historical evidence and task packets."
+      ]
+    },
+    "openGaps": [
+      "ArgoCD/observability provider configuration and acceptance data.",
+      "Security Gate disposition, role/tenant matrices, independent runtime review, and maintainer visual/functional sign-off.",
+      "T17 F1 static hosting remains a Base-owned upstream finding; F2 image version injection remains a Base-owned Dockerfile path mismatch and was not production-image tested.",
+      "No single full test:smoke:all run passed; the exact candidate has partial local and read-only real-cluster smoke evidence, with the isolated Business aggregate blocked by missing Velero cluster data."
+    ]
+  },
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-30-ops-release-candidate-acceptance/manifest.json",
     "evidenceDir": ".harness/evidence/2026-11-30-ops-release-candidate-acceptance/",

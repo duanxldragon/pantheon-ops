@@ -4,7 +4,7 @@
   "title": "UX-00-AUDIT-RESOURCES CMDB、业务域、服务目录与资源关系审查",
   "goal": "验证操作者能沿业务归属定位实例、真实资源和关联变更，区分空关系、未知和受限状态。",
   "primaryLayer": "business/*",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-02-ops-ux-overhaul",
@@ -50,6 +50,7 @@
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/journeys.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/findings.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/commands.json",
+      ".harness/evidence/2026-12-02-ops-ux-audit-resources/review.md",
       ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md"
     ],
     "modify": [
@@ -92,7 +93,7 @@
     "taskDoc": ".harness/tasks/2026-12-02-ops-ux-audit-resources/2026-12-02-ops-ux-audit-resources.task.md",
     "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-resources/",
     "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-resources/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",

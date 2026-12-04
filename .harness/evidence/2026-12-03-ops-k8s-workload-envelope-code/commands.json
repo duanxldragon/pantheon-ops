@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-03-ops-k8s-workload-envelope-code",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "backendSha256Before": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+    "backendSha256After": "0184DF1316FA378636C1DA7E828C5BB16C945D16B7736A60EDA9369704D6E4A5",
+    "environment": "Isolated local API 127.0.0.1:18080, MySQL schema pantheon_ops_k8s_20261203, existing encrypted kubeconfig for cluster ID 1 (115.190.251.143:6443, k3s v1.36.3+k3s1)."
+  },
+  "commands": [
+    {
+      "command": "go test -count=1 ./modules/business/k8s/workload/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Includes TestWorkloadErrorCodeClassifiesNamespaceOwnership and the existing conflict regression."
+    },
+    {
+      "command": "go vet ./modules/business/k8s/workload/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No findings."
+    },
+    {
+      "command": "gofmt -l modules/business/k8s/workload/workload_handler.go modules/business/k8s/workload/workload_handler_test.go",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files reported."
+    },
+    {
+      "command": "go build -o ../.tmp/ops-accept-20261203-0842/pantheon-ops-server.exe ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Rebuilt the isolated backend binary used by the live probe."
+    },
+    {
+      "command": "admin login + GET /business/k8s/workloads?clusterId=1&namespace=default|kube-system + GET /business/k8s/clusters/1/workloads/default|kube-system/Deployment/traefik/pods",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Unbound default answers envelope code 403 with k8s.namespace.binding_required; kube-system answers 200. Same result on the workload list and the Deployment Pod list. Read-only, 0 remote mutations."
+    }
+  ],
+  "knownGaps": [
+    "configmap, secret, storage and namespace handlers still map the same namespace-ownership keys to 500; only the workload handler was changed in this task.",
+    "No independent L2 review was obtained; recorded as an explicit review gap.",
+    "Browser-level workload/Pod subview, Kubernetes events and the non-admin RBAC matrix remain with the UX audit tasks."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-03-ops-k8s-workload-envelope-code/2026-12-03-ops-k8s-workload-envelope-code.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/",
+    "summaryFile": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-03-ops-k8s-workload-envelope-code/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md"
+    ]
+  },
+  "runtimeGap": "Legacy evidence: runtime posture was recorded only in the round prose/attachments, not in the canonical runtimeLogs/runtimeMetrics/runtimeTraces/runtimePerformance keys."
+}

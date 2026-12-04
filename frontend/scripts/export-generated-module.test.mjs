@@ -15,6 +15,7 @@ function runNode(args, cwd) {
       cwd,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     });
 
     let stdout = '';

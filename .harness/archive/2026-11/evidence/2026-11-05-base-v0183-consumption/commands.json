@@ -200,7 +200,8 @@
       "exitCode": 0,
       "error": null,
       "log": "resume8-consumer-readonly-full-race.log",
-      "sha256": "ccc710f6b6215165c36c415c46c6ce1070fc655c5201a6ace8f38c9fc7606103"
+      "sha256": "ccc710f6b6215165c36c415c46c6ce1070fc655c5201a6ace8f38c9fc7606103",
+      "status": "passed"
     },
     {
       "name": "fresh-migration",
@@ -218,7 +219,8 @@
       "exitCode": 0,
       "error": null,
       "log": "resume8-consumer-fresh-migration.log",
-      "sha256": "10719522bda4a530a8c0d628572a84293cc4d810e96ee8dd803452c3f46ab4c3"
+      "sha256": "10719522bda4a530a8c0d628572a84293cc4d810e96ee8dd803452c3f46ab4c3",
+      "status": "passed"
     },
     {
       "log": "../resume9-consumer-frontend-type-check-direct.log",
@@ -227,7 +229,8 @@
       "command": "npm run type-check",
       "sha256": "94d7e0ba308969aef5be19127663f1eb2c0b1e8d9e4f8781561cc44a964b7281",
       "cwd": "D:\\workspace\\go\\pantheon-platform\\audit-artifacts\\task-closeout-2026-11-06\\ops-v185-rebuilt\\frontend",
-      "finishedAt": "2026-11-07T02:26:18.2078978Z"
+      "finishedAt": "2026-11-07T02:26:18.2078978Z",
+      "status": "passed"
     },
     {
       "log": "../resume9-consumer-frontend-build-direct.log",
@@ -236,7 +239,8 @@
       "command": "npm run build",
       "sha256": "ed46c83080912f4ac687f8a2f9f2bb2b822007bc2a54d565ac4fa68c417e1809",
       "cwd": "D:\\workspace\\go\\pantheon-platform\\audit-artifacts\\task-closeout-2026-11-06\\ops-v185-rebuilt\\frontend",
-      "finishedAt": "2026-11-07T02:26:44.1825091Z"
+      "finishedAt": "2026-11-07T02:26:44.1825091Z",
+      "status": "passed"
     },
     {
       "log": "../resume9-consumer-frontend-test-unit-direct.log",
@@ -245,7 +249,8 @@
       "command": "npm run test:unit",
       "sha256": "10c603027592474e63c75c30a899be495c4f7e51a014d90671ee0887fe30e696",
       "cwd": "D:\\workspace\\go\\pantheon-platform\\audit-artifacts\\task-closeout-2026-11-06\\ops-v185-rebuilt\\frontend",
-      "finishedAt": "2026-11-07T02:27:10.5031879Z"
+      "finishedAt": "2026-11-07T02:27:10.5031879Z",
+      "status": "passed"
     },
     {
       "suite": "generated",
@@ -254,7 +259,9 @@
       "log": "resume10-smoke-generated.log",
       "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 24574 --proxy-target http://127.0.0.1:24481 --cleanup-fixtures all --config playwright.config.ts -- tests/smoke/business/generated/module-governance-real.spec.ts --workers=1",
       "sha256": "b1137748e96008839dd1bde5bf056628190e06fba18e1cbb0debcd58cee58909",
-      "finishedAt": "2026-11-07T02:53:11.6131555Z"
+      "finishedAt": "2026-11-07T02:53:11.6131555Z",
+      "cwd": ".",
+      "status": "passed"
     },
     {
       "suite": "auto-recycle",
@@ -263,7 +270,9 @@
       "log": "resume10-smoke-auto-recycle.log",
       "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 24574 --proxy-target http://127.0.0.1:24481 --cleanup-fixtures all --config playwright.auto-recycle.config.ts -- tests/smoke/business/generated/module-auto-recycle-real.spec.ts --workers=1",
       "sha256": "d8c203f30323fc6fb7b720cf79cbe50ef18906b139b6f3d9d4abe7f630788b6c",
-      "finishedAt": "2026-11-07T02:53:25.3092873Z"
+      "finishedAt": "2026-11-07T02:53:25.3092873Z",
+      "cwd": ".",
+      "status": "passed"
     },
     {
       "suite": "master-detail",
@@ -272,7 +281,9 @@
       "log": "resume10-smoke-master-detail.log",
       "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 24574 --proxy-target http://127.0.0.1:24481 --cleanup-fixtures all --config playwright.master-detail.config.ts --setup scripts/master-detail-qa-setup.mjs -- tests/smoke/business/generated/module-master-detail-real.spec.ts --workers=1",
       "sha256": "4978fb90b690a0c2b378996c9250edf58073cbbe54c4c189198db378180a6af2",
-      "finishedAt": "2026-11-07T02:53:41.2343843Z"
+      "finishedAt": "2026-11-07T02:53:41.2343843Z",
+      "cwd": ".",
+      "status": "passed"
     },
     {
       "suite": "many-to-many",
@@ -281,7 +292,9 @@
       "log": "resume10-smoke-many-to-many.log",
       "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 24574 --proxy-target http://127.0.0.1:24481 --cleanup-fixtures all --config playwright.many-to-many.config.ts --setup scripts/many-to-many-qa-setup.mjs -- tests/smoke/business/generated/module-many-to-many-real.spec.ts --workers=1",
       "sha256": "9f21df19b8bd0ade41a783386a545e281aa67bafc0881fe1516ee6317c27f44f",
-      "finishedAt": "2026-11-07T02:53:58.1538125Z"
+      "finishedAt": "2026-11-07T02:53:58.1538125Z",
+      "cwd": ".",
+      "status": "passed"
     },
     {
       "name": "frontend-lint",
@@ -299,7 +312,8 @@
       "exitCode": 0,
       "error": null,
       "log": "resume8-consumer-frontend-lint.log",
-      "sha256": "5818a930434cb0d8d2d2a02064c773ab6a83550e85cc5b74a35fec5534551fa9"
+      "sha256": "5818a930434cb0d8d2d2a02064c773ab6a83550e85cc5b74a35fec5534551fa9",
+      "status": "passed"
     },
     {
       "name": "frontend-type-check",
@@ -317,7 +331,8 @@
       "exitCode": 1,
       "error": null,
       "log": "resume8-consumer-frontend-type-check.log",
-      "sha256": "5a8578dfc481eabcb6e3fd5933844ea0eeb90ad547a492064dea45b55cddb3a8"
+      "sha256": "5a8578dfc481eabcb6e3fd5933844ea0eeb90ad547a492064dea45b55cddb3a8",
+      "status": "failed"
     }
   ],
   "runtimeSensitive": true,
@@ -330,13 +345,10 @@
   ],
   "linkage": {
     "taskManifest": ".harness/tasks/2026-11-05-base-v0183-consumption/manifest.json",
-    "evidenceDir": ".harness/evidence/2026-11-05-base-v0183-consumption/",
-    "reviewFile": ".harness/evidence/2026-11-05-base-v0183-consumption/review.md",
-    "summaryFile": ".harness/evidence/2026-11-05-base-v0183-consumption/summary.md",
+    "evidenceDir": ".harness/archive/2026-11/evidence/2026-11-05-base-v0183-consumption/",
+    "reviewFile": "none",
     "changeRef": "none",
-    "planRefs": [
-      ".harness/tasks/2026-11-05-base-v0183-consumption/plan.md"
-    ]
+    "planRefs": []
   },
   "moduleGraphCorrection": {
     "sourceSnapshot": ".harness/evidence/2026-11-05-base-v0183-consumption/resume7-module-review-snapshot.json",

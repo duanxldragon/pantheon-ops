@@ -30,7 +30,7 @@ func TestObservedApplicationOutcome(t *testing.T) {
 		{"running on old degraded health", "Running", AppStatusSynced, HealthDegraded, applicationOutcome{appStatusProgressing, syncHistoryRunning, false}},
 		{"terminating", "Terminating", AppStatusSynced, HealthHealthy, applicationOutcome{appStatusProgressing, syncHistoryRunning, false}},
 		{"operation success still progressing", "Succeeded", AppStatusSynced, HealthProgressing, applicationOutcome{appStatusProgressing, syncHistoryRunning, false}},
-		{"operation success still out of sync", "Succeeded", AppStatusOutOfSync, HealthHealthy, applicationOutcome{appStatusProgressing, syncHistoryRunning, false}},
+		{"operation success out of sync finishes history", "Succeeded", AppStatusOutOfSync, HealthHealthy, applicationOutcome{appStatusProgressing, syncHistorySucceeded, true}},
 		{"degraded", "Succeeded", AppStatusSynced, HealthDegraded, applicationOutcome{AppStatusError, syncHistoryFailed, true}},
 		{"missing", "Succeeded", AppStatusSynced, HealthMissing, applicationOutcome{AppStatusError, syncHistoryFailed, true}},
 		{"operation failed", "Failed", AppStatusSynced, HealthHealthy, applicationOutcome{AppStatusError, syncHistoryFailed, true}},
@@ -200,5 +200,26 @@ func TestReconcileDoesNotPromoteUnhealthyAcceptedSync(t *testing.T) {
 	}
 	if len(histories) != 1 || histories[0].Status != "Failed" || histories[0].FinishedAt == nil {
 		t.Fatalf("the original pending history must converge to Failed once, got %+v", histories)
+	}
+}
+
+// TestHistoryMatchesObservationResolvedBranch regresses the 2026-12-03 live
+// acceptance branch case: the product recorded "main" but Argo CD resolved it
+// to a commit SHA, so the observation was discarded and the history stayed
+// Running. comparedTo.source.targetRevision carries the requested ref.
+func TestHistoryMatchesObservationResolvedBranch(t *testing.T) {
+	started := time.Now().UTC().Truncate(time.Second)
+	history := &ArgoCDSyncHistory{Revision: "main", StartedAt: started}
+	var status ArgoCDApplicationStatus
+	if err := json.Unmarshal([]byte(`{
+		"sync": {"status": "Synced", "revision": "abc123", "comparedTo": {"source": {"targetRevision": "main"}}},
+		"operationState": {"startedAt": "2026-12-03T15:00:43Z", "operation": {"sync": {"revision": "abc123"}}}
+	}`), &status); err != nil {
+		t.Fatal(err)
+	}
+	remoteStarted := started.Add(time.Second)
+	status.OperationState.StartedAt = &remoteStarted
+	if !historyMatchesObservation(history, &status) {
+		t.Fatal("resolved branch must match the requested ref")
 	}
 }

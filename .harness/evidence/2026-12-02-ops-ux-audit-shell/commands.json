@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-shell",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const fs=require('node:fs');const rows=JSON.parse(fs.readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')).results.filter(r=>['/dashboard','/system/profile','/auth/security','/system/operation-log'].includes(r.registeredPath));const paths=[...new Set(rows.map(r=>r.registeredPath))];if(paths.length!==4||rows.length!==20||rows.some(r=>!r.file)||paths.some(p=>new Set(rows.filter(r=>r.registeredPath===p).map(r=>r.mode)).size!==5))process.exit(1);console.log('shell: 4 routes x 5 modes PASS')\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed in this continuation. It checks retained JSON records only; it is not a new browser session."
+    },
+    {
+      "command": "Playwright shell menu, role and audit-deep-link journey replay",
+      "cwd": "frontend",
+      "status": "not-run",
+      "notes": "The original browser/API stack is stopped. Historical 4-route screenshots are in route-sweep; dynamic role/menu journey is still open."
+    },
+    {
+      "command": "node scripts/harness/check-audit-coverage.mjs --root ..",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Workspace report-only scan returned 0 findings and 49 advisory warnings across 410 write routes; it did not execute write routes or independently establish defects."
+    }
+  ],
+  "historicalEvidence": [
+    "docs/audits/OPS-UX-PAGE-INVENTORY.md",
+    "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "docs/audits/OPS-UX-EVIDENCE/README.md"
+  ],
+  "knownGaps": [
+    "Dynamic menu seeds, ordinary/read-only/auditor roles and tenant-visible routes are not covered by the admin route sweep.",
+    "Search, notifications, task center, audit-to-object traces and complete empty/error/success states were not exercised in this package."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-shell/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-shell/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-shell/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-shell/summary.md"
+  }
+}

@@ -40,3 +40,19 @@ Findings-first review of the business-module SonarCloud code-smell remediation.
 - Duplication must be confirmed by a hosted SonarCloud re-scan; the 486-item baseline (2026-08-11) is stale and cannot prove post-change counts.
 - No visual render was produced: this batch did not modify UI layout or styling, only logic and imports.
 - Historical Go cognitive-complexity debt (S3776) that would require structural refactor + tests is deferred to the focused backlog rather than resolved here.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-08-11-sonarcloud-ops-remediation",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-08-11-sonarcloud-ops-remediation/manifest.json",
+    "evidence": ".harness/evidence/2026-08-11-sonarcloud-ops-remediation/commands.json",
+    "reviewFile": ".harness/evidence/2026-08-11-sonarcloud-ops-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

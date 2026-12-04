@@ -26,3 +26,19 @@
 - `resolveArchiveAwarePath`：所有入档 manifest 断言通过（程序内）。
 - 原 evidence 逐文件 hash：程序内对每卡 `originalEvidence` 校验（assert passed，phasesComplete=true）。
 - 待 CI：npm run check:docs-governance / check-task-packet / check-evidence / check-review（外部 gate 观察）。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-20-ops-board-complete",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-20-ops-board-complete/manifest.json",
+    "evidence": ".harness/evidence/2026-11-20-ops-board-complete/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-20-ops-board-complete/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

@@ -131,14 +131,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-16-ops-service-deploy-integrity
+- Task ID: `2026-11-16-ops-service-deploy-integrity`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Task Manifest: .harness/tasks/2026-11-16-ops-service-deploy-integrity/manifest.json
-- Evidence Directory: .harness/archive/2026-11/evidence/2026-11-16-ops-service-deploy-integrity/
-- Review File: .harness/archive/2026-11/evidence/2026-11-16-ops-service-deploy-integrity/review.md
+- Task Manifest: `.harness/tasks/2026-11-16-ops-service-deploy-integrity/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-16-ops-service-deploy-integrity/`
+- Review File: `.harness/evidence/2026-11-16-ops-service-deploy-integrity/review.md`
 - Change Ref: none
-- Plan References: .harness/tasks/2026-11-16-ops-pilot-delivery/plan.md
+- Plan References: none
 
 ## Evidence Required
 

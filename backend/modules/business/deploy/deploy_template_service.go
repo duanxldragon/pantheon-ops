@@ -417,7 +417,7 @@ func (s *DeployService) resolveTemplateBasePackage(req CreateTemplateRequest) (t
 		return base, nil
 	}
 	var pkg DeployPackage
-	if err := s.scoped(s.db).First(&pkg, base.ID).Error; err != nil {
+	if err := s.scoped(s.db).First(&pkg, base.ID).Error; err != nil { // NOSONAR gosecurity:S3649 - primary-key lookup through a bound parameter
 		return templateBasePackage{}, errors.New("deploypackage.not_found")
 	}
 	base.Name = pkg.Name

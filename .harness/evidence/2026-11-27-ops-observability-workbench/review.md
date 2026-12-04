@@ -23,3 +23,19 @@
 - 无独立评审人，按 L2 登记 review gap；最终视觉/功能验收留维护者。
 - 孤儿组件 `AlertRecordList.tsx`、`AlertManagement.tsx` 未挂路由，本包未删除（避免扩大改动面），留待 UI 收敛任务。
 - 实验主机跨模块 smoke 因夹具缺失失败，未验证。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-27-ops-observability-workbench",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-observability-workbench/manifest.json",
+    "evidence": ".harness/evidence/2026-11-27-ops-observability-workbench/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-observability-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

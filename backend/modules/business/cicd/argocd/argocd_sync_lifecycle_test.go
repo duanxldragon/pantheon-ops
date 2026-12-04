@@ -404,3 +404,56 @@ func TestReconcilerStopCancelsInFlightServerProbe(t *testing.T) {
 		t.Fatalf("canceled loop persisted a partial expiry: %+v", rows)
 	}
 }
+
+// TestObservedOutcomeFinishesSucceededOperationWhenAppMovedAhead regresses the
+// 2026-12-03 live acceptance state machine bug: a successful sync left the app
+// OutOfSync after a newer commit, and the history row stayed Running forever,
+// blocking rollback with syncInProgress. The operation outcome must finish the
+// history even when the current app is no longer Synced.
+func TestObservedOutcomeFinishesSucceededOperationWhenAppMovedAhead(t *testing.T) {
+	var status ArgoCDApplicationStatus
+	if err := json.Unmarshal([]byte(`{
+		"sync": {"status": "OutOfSync", "revision": "newer-revision"},
+		"health": {"status": "Healthy"},
+		"operationState": {
+			"phase": "Succeeded",
+			"startedAt": "2026-12-03T15:00:43Z",
+			"operation": {"sync": {"revision": "original-revision"}}
+		}
+	}`), &status); err != nil {
+		t.Fatal(err)
+	}
+	outcome := observedApplicationOutcome(&status)
+	if !outcome.finished || outcome.historyStatus != syncHistorySucceeded {
+		t.Fatalf("succeeded operation with a newer commit must finish history as succeeded, got %+v", outcome)
+	}
+	if outcome.status != appStatusProgressing {
+		t.Fatalf("current app status must remain progress/out-of-sync, got %q", outcome.status)
+	}
+}
+
+// TestReconcileAppliesObservationAfterStatusUpdatedAtChange regresses the
+// 2026-12-03 live acceptance stale-status bug: a concurrent status write bumped
+// UpdatedAt, so the equality guard discarded every observation and left the row
+// Progressing/Unknown even though live Argo CD was Synced/Healthy.
+func TestReconcileAppliesObservationAfterStatusUpdatedAtChange(t *testing.T) {
+	db, app := newObservationFixture(t)
+	started := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Simulate a concurrent status write that only bumps UpdatedAt.
+		if err := db.Model(&ArgoCDApplication{}).Where("id = ?", app.ID).Update("status", "Unknown").Error; err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced","revision":"main"},"health":{"status":"Healthy"},"operationState":{"phase":"Succeeded","startedAt":%q}}}`, started.Add(time.Second).Format(time.RFC3339))
+	}))
+	defer remote.Close()
+	client := &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}
+	if err := NewReconciler(db, time.Second).reconcileApplication(context.Background(), client, &app); err != nil {
+		t.Fatal(err)
+	}
+	stored, _ := readObservationFixture(t, db, app.ID)
+	if stored.Status != AppStatusSynced || stored.HealthStatus != HealthHealthy {
+		t.Fatalf("observation discarded after UpdatedAt-only change: %+v", stored)
+	}
+}

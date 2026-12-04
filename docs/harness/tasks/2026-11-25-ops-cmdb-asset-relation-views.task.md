@@ -2,7 +2,7 @@
 title: CMDB 主机与服务实例、业务域关联视图
 doc_type: Remediation
 layer: business
-status: Active
+status: Archived
 updated_at: 2026-11-25
 linked_contracts:
   - docs/contracts/TENANT_CONTRACT_V1.md
@@ -164,14 +164,14 @@ business/*
 
 ## Linkage
 
-- Task ID: 2026-11-25-ops-cmdb-asset-relation-views
-- Task Manifest: .harness/tasks/2026-11-25-ops-cmdb-asset-relation-views/manifest.json
-- Evidence Directory: .harness/evidence/2026-11-25-ops-cmdb-asset-relation-views/
-- Review File: none
+- Task ID: `2026-11-25-ops-cmdb-asset-relation-views`
+- Task Manifest: `.harness/tasks/2026-11-25-ops-cmdb-asset-relation-views/manifest.json`
+- Evidence Directory: `.harness/evidence/2026-11-25-ops-cmdb-asset-relation-views/`
+- Review File: `.harness/evidence/2026-11-25-ops-cmdb-asset-relation-views/review.md`
 - OpenSpec Change: none
 - Change Ref: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-20-ops-review-remediation/plan.md
+- Plan References: none
 
 ## Evidence Required
 

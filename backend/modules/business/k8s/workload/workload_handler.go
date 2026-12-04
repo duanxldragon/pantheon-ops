@@ -40,6 +40,7 @@ func (h *WorkloadHandler) service(c *gin.Context) *WorkloadService {
 func (h *WorkloadHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/workloads", h.List)
 	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/pods", h.GetPods)
+	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/events", h.GetEvents)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/scale", h.Scale)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/restart", h.Restart)
 	r.GET("/clusters/:id/pods/:namespace/:podName/logs", h.PodLogs)
@@ -54,7 +55,7 @@ func (h *WorkloadHandler) List(c *gin.Context) {
 	}
 	resp, err := h.service(c).List(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.workload.list_failed")
+		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.list_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -70,7 +71,22 @@ func (h *WorkloadHandler) GetPods(c *gin.Context) {
 	limit, _ := strconv.ParseInt(c.Query("limit"), 10, 64)
 	resp, err := h.service(c).GetPods(clusterID, namespace, kind, name, limit, c.Query("continue"), common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.workload.pods_failed")
+		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.pods_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// GetEvents returns Kubernetes events attached to a workload.
+func (h *WorkloadHandler) GetEvents(c *gin.Context) {
+	clusterID, namespace, kind, name, ok := parseWorkloadParams(c)
+	if !ok {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	resp, err := h.service(c).GetEvents(clusterID, namespace, kind, name, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.events_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -122,11 +138,22 @@ func (h *WorkloadHandler) Restart(c *gin.Context) {
 }
 
 // workloadErrorCode maps a stale-resource-version conflict (common.ErrConflict)
-// to code 409 so callers retry with a fresh resourceVersion; every other
-// provider failure stays generic code 500 under the same message key.
+// to code 409 so callers retry with a fresh resourceVersion. Namespace
+// ownership rejections are 403 — the caller cannot retry them away — matching
+// the service and ingress handlers; every other provider failure stays generic
+// code 500 under the same message key.
 func workloadErrorCode(err error) int {
 	if errors.Is(err, common.ErrConflict) {
 		return codeConflict
+	}
+	if errors.Is(err, common.ErrForbidden) {
+		return common.CodeForbidden
+	}
+	if err != nil {
+		switch err.Error() {
+		case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
+			return common.CodeForbidden
+		}
 	}
 	return common.CodeError
 }

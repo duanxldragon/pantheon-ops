@@ -22,3 +22,19 @@
 - 无独立评审人，按 L2 登记 review gap；最终视觉/功能验收留维护者。
 - 临时矩阵角色/用户留在一次性隔离库，未清理。
 - 5 个无路由种子键未删除，属既有声明面，留待后续权限收敛任务。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-27-ops-k8s-common-resources",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-k8s-common-resources/manifest.json",
+    "evidence": ".harness/evidence/2026-11-27-ops-k8s-common-resources/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-k8s-common-resources/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

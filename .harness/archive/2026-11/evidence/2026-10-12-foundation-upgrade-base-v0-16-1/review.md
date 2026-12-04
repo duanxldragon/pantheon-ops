@@ -46,3 +46,19 @@ or tag was created or modified.
 
 Accept for the consumer side. The remaining gaps (base release cut for the 13 post-tag commits,
 push and hosted workflow run) are explicit and outside this repository's authority.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-10-12-foundation-upgrade-base-v0-16-1",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-10-12-foundation-upgrade-base-v0-16-1/manifest.json",
+    "evidence": ".harness/evidence/2026-10-12-foundation-upgrade-base-v0-16-1/commands.json",
+    "reviewFile": ".harness/evidence/2026-10-12-foundation-upgrade-base-v0-16-1/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

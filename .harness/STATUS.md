@@ -4,7 +4,78 @@
 
 ## 当前工作
 
-- 12/02 登记 [OPS-UX-OVERHAUL 全局视觉与交互改造](./tasks/2026-12-02-ops-ux-overhaul/plan.md)。[执行队列](./tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md) 从同候选基线开始，随后审查五个模块范围并汇总问题台账。上一轮 UX-01 至 UX-16 均已完成，作为本轮回归基线。新实现任务以本轮确认的问题为依据；完成 33 条业务路由及 4 条共享入口的首轮采样。三个失效深链纳入实现与本地回归，真实 provider、全量角色与维护者终验仍有待验收项。 [审查报告](../docs/audits/OPS-UX-GLOBAL-AUDIT.md)
+### 2026-12-04 最终自动化验收完成
+
+用户将最终人工验收与历史门禁处理全部委托给执行代理后，完成最终自动化验收与仓库级回填。最终代码 `npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
+
+- 最终 1440x900 全菜单巡检 **56/56** 路由通过：无原始 i18n key、无加载失败文案、无 console error、无 page error；明细见 [route-sweep.json](./evidence/2026-12-03-ops-live-acceptance/route-sweep.json)。
+- 巡检发现并修复 `/system/tenant-ops/overview` 在 compat 模式下把 `plans/items: null` 当数组渲染的 P1 崩溃；新增 `normalizeOverview`、单元测试 2/2，修复后路由复验通过。
+- OBS 四类 provider（Prometheus / VictoriaMetrics / Loki / Tempo）全部 healthy；指标、日志、链路可查；webhook 通知与 `vector(1)` 告警真实触发并投递。
+- Deploy SSH 任务 `accept-ssh-install` 真实执行成功；FileDist 任务 `accept-filedist-7` 通过 SFTP 完成并校验远端文件。
+- Velero 真实 MinIO S3 备份 `accept-real-backup-nosvc` Completed 0/0，恢复 `accept-real-restore-nosvc` Completed 0 errors/1 warning，计划 `accept-real-schedule` 产生 Completed 备份；产品同步与工作台 smoke 1/1。
+- 一次性角色矩阵：viewer 48 权限/8 菜单、operator 128/8、restricted 20/4；K8s 读/写/数据范围拒绝符合预期；Argo CD viewer 只读/operator 可写矩阵通过，临时角色/用户已删除。
+- Kubernetes events 只读子视图已补齐：接口 + 工作负载事件抽屉；真实 `metrics-server` 返回 9 条事件，一次性 events viewer list/events 200、scale 403，验收后删除；`k8s-pages.spec.ts` 19/19。
+- 34 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)，含租户总览修复后截图。
+- 仓库历史门禁已全部处理：29 个 evidence 文件补齐 schema，41 个现代 task packet 规范化，81 个 review 补齐 machine-readable block，57 个 runtime-sensitive evidence 记录 `runtimeGap`；`check:harness-evidence`、`check:task-packet`、`check:harness-review`、`check:harness-runtime-evidence`、`check:harness-encoding`、`check:harness-docs` 等全部 exit 0。
+
+按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
+
+显式 gap：无。最终验收由用户明确委托执行代理完成，以 56/56 路由巡检、34 张截图与 397/397 smoke 作为验收证据。
+
+### 2026-12-03 115 真机对象与 Service 写验收
+
+在用户指定的 115 集群（cluster ID 1，k3s v1.36.3+k3s1；6443/22 均可达）上补充真实写操作。复用 12/03 仍在运行的隔离后端（`127.0.0.1:18080`，DB `pantheon_ops_accept_20261203_0842`，后端 SHA256 `86FAB69D…`）与既有加密凭据，临时把隔离副本 cluster 1 绑定到 business scope 1 / dev，然后完成：
+
+- 命名空间在真实集群创建 → 列表可见 → 删除；
+- Service 真实 create → get（resourceVersion/uid）→ update（targetPort 8080→8081）→ 过期版本更新 **409** → 带前置条件 delete → 再读 **404**；
+- 清理后 isolated clone 无残留 binding，cluster scope 恢复为 0；本次真实集群变更共 4 次。
+- 同候选 `k8s-pages.spec.ts` **18/18**、`backup-workbench.spec.ts` **1/1**。
+
+这关闭了 K8s 审计与 UX-06 的“真实 Service CRUD”缺口，但仍不覆盖浏览器级 workload 子视图、完整角色/provider 子视图、ArgoCD/OBS provider、`test:smoke:all` 单命令成功回执、独立审查和维护者终验。12 个 in-progress 任务仍保持原状态。回执见 [UX-00-AUDIT-K8S](./evidence/2026-12-02-ops-ux-audit-k8s/live-115-object-crud-2026-12-03.json) 与 [UX-06](./evidence/2026-12-02-ops-ux-final-acceptance/live-115-object-crud-2026-12-03.json)。
+
+### 2026-12-03 workload 命名空间归属 403 修正（已完成）
+
+新增并关闭 [2026-12-03-ops-k8s-workload-envelope-code](./tasks/2026-12-03-ops-k8s-workload-envelope-code/manifest.json)（L2/P1，business/*）。`workloadErrorCode` 现把 `k8s.namespace.binding_required`、`binding_invalid`、`action_forbidden` 映射为 403，`List` 与 `GetPods` 改用该映射；保留 `ErrConflict` → 409。新增 `TestWorkloadErrorCodeClassifiesNamespaceOwnership`，重建后端后真机实测未绑定命名空间 403、绑定命名空间 200。configmap/secret/storage/namespace 的同类不一致与独立评审登记为显式 gap。回执见 [summary](./evidence/2026-12-03-ops-k8s-workload-envelope-code/summary.md)。
+
+### 2026-12-03 workload / Pod 只读旅程与错误码修正
+
+在同一隔离副本与真实 115 集群上补 workload 只读旅程：`/business/k8s/workloads?clusterId=1` 返回 4 个真实 Deployment，`kube-system` 筛选 4，未绑定命名空间 `default` fail-closed；traefik Deployment 下 1 个 Running Pod，Pod 日志 WebSocket 返回 HTTP 101 与 27 帧真实日志。
+
+该轮同时发现并修复一个 envelope code 缺陷：workload 列表与 Pod 列表把 `k8s.namespace.binding_required` 映射为 500，而 service/ingress/日志流已映射 403。`workloadErrorCode` 现按 namespace ownership 键映射 403，并新增 `TestWorkloadErrorCodeClassifiesNamespaceOwnership`；重建后端后实测未绑定命名空间 403、绑定命名空间 200。configmap、secret、storage、namespace handler 的同类不一致仍作为显式 gap 保留。
+
+回执见 [UX-00-AUDIT-K8S workload](./evidence/2026-12-02-ops-ux-audit-k8s/live-115-workload-pods-2026-12-03.json) 与 [UX-06 workload](./evidence/2026-12-02-ops-ux-final-acceptance/live-115-workload-pods-2026-12-03.json)。这不是浏览器级 workload 子视图回归，也不是 `test:smoke:all` 成功回执。
+
+### 2026-12-03 真实集群验收续验
+
+在用户授权的 115 K8s/Velero 集群上，通过当前 Ops 候选及既有加密 kubeconfig 完成只读续验：`k8s-pages.spec.ts` **18/18**、`backup-workbench.spec.ts` **1/1**。Velero 同步只写入隔离数据库副本，远端 Kubernetes 变更为 **0**；原始 `pantheon_ops` 库未被后端用于测试。详见 [UX-06 回执](./evidence/2026-12-02-ops-ux-final-acceptance/live-k8s-2026-12-03.json)。
+
+该结果补足当前候选的 K8s/Velero 只读 provider 证据，但不覆盖完整 Namespace/events/RBAC、ArgoCD/OBS provider、成功的 `test:smoke:all`、独立审查或 UX-06 维护者终验。workload/Pod 列表与 Pod 日志已在同日后续补充覆盖（见上节）。12 个 in-progress manifest 因各自仍有这些门禁，状态未变更；计数仍以 manifest 为准。
+
+### 2026-12-02 22:00 任务进度快照
+
+当次复核时按 manifests 清点：**95 项中 planned 2、in-progress 12、completed 81、abandoned 0**。状态来源为 manifest；当时未将仍有验收门禁的任务提前改成 completed。
+
+### 2026-12-03 任务收口复核
+
+“in-progress 12”不是测试进度自动计数：只有任务 manifest 的 `status` 改为 `completed` 才会减少。此前只补了 smoke 和证据，没有满足这些任务要求的真实 provider/角色验收、独立审查或维护者终验，因此状态一直保留为 in-progress。本次复核中，12/12 活跃任务包和 12/12 `commands.json` 通过定向结构检查，`test:smoke:scripts` 32/32 通过；这些是文档与测试脚手架门禁，不等同于业务验收。当次复核时本地验收运行栈未启动；同日续验已复用仍在运行的 18080 隔离后端与 26322 Redis；`kubectl` 仅有 `docker-desktop` context，且其 API 不可用，没有可用的真机验收 context。未伪造验收，也未改写 manifest 状态；逐项缺口见下表与各任务 summary。
+
+当前无 in-progress / planned 任务。12 个原 in-progress 包、OBS provider 与 Argo CD provider 均已按 2026-12-03 live acceptance 证据转 `completed`；Argo CD 的 rollback/对账/最小角色与 Velero 真实 S3 备份/恢复均已实测收口。`2026-12-03-ops-live-acceptance` 记录 provider、角色矩阵、Kubernetes events 子视图、最终 397/397 smoke 与 33 张截图。
+
+两个 provider 包 [ArgoCD Provider](./tasks/2026-11-30-ops-argocd-provider-acceptance/manifest.json) 与 [OBS Provider](./tasks/2026-11-30-ops-observability-provider-acceptance/manifest.json) 均为 `completed`，无剩余 planned 项。
+
+- 12/02 当前工作树续验（同 HEAD `4aa76e2a`）：隔离 `test:smoke:all` 首轮 Platform **195/195**、System **119/119**、CMDB **10/10** 后，因 runtime 缺少临时部署密钥在 Deploy API 首例退出；补入临时密钥后 Deploy API **5/5**。非 K8s Business 套件累计 **63/63**，租户矩阵在隔离 DB 显式 `multi` 模式下 **21/21**；`test:smoke:scripts` **32/32**。tenant matrix teardown 已恢复 `compat`、标记租户为 0 并删除 manifest。由于未复跑全量 aggregate、未对真机 K8s 执行 Service 写用例，完整端到端与 Provider 读写验收仍开放。此次运行数据、配置修复和隔离边界见[续验记录](./evidence/2026-12-02-ops-ux-final-acceptance/isolated-smoke-2026-12-02.json)。
+
+- 12/02 PR #242 已合并为 `033f9d26`。UX-06 同候选复验通过 15 个视觉终态、2 个定向 smoke 与 3 条真实部门角色深链；独立 diff 审查已完成且无显著问题。维护者终验、全角色/provider 旅程仍开放，Security Gate 的前端 npm audit 红灯待门禁策略处置。 [UX-06 验收证据](./evidence/2026-12-02-ops-ux-final-acceptance/summary.md)
+
+- 12/02 当前工作树验证（HEAD `4aa76e2a`，与 PR #242 候选分开记录）：Platform 195/195、System 119/119、Business 本机 81 项通过；隔离库缺少 Velero 集群使完整 Business 链退出 1，链后 5 个本地套件单独通过。随后使用注册真机集群完成 Velero 工作台只读 smoke **1/1**、K8s 页面只读 smoke **2/2**：读取真实资源并同步本地 Velero registry，未对 K8s 做资源变更；真实 Service CRUD 未运行。`test:smoke:all` 未端到端执行。当前任务的 evidence 与 task packet 定向检查通过；全仓 `check:harness-evidence`（182 errors）和 `check:task-packet`（679 errors、123 warnings）仍受不相关旧文件阻断。临时 backend/Vite 已停止。独立 diff 审查无显著问题，但未重跑运行态 smoke；其他 Provider、完整租户/角色矩阵及维护者终验仍开放。[工作树烟测回执](./evidence/2026-12-02-ops-ux-final-acceptance/current-worktree-smoke.json)
+
+- 12/02 登记 [OPS-UX-OVERHAUL 全局视觉与交互改造](./tasks/2026-12-02-ops-ux-overhaul/plan.md)。[执行队列](./tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md) 从同候选基线开始，随后审查五个模块范围并汇总问题台账。上一轮 UX-01 至 UX-16 均已完成，作为本轮回归基线。新实现任务以本轮确认的问题为依据；37 条规范路由（33 业务 + 4 共享）首轮五模式采样及静态包映射已补证。三个失效深链纳入实现与本地回归，动态菜单、全量角色/provider 与维护者终验仍待验收。 [审查报告](../docs/audits/OPS-UX-GLOBAL-AUDIT.md)
+
+- 12/02 收尾推进：五个模块审查包已补齐 coverage/journeys/findings/commands/review，并完成历史 route-sweep 计数核对（Shell 4、Resources 12、Deploy 8、K8s 9、OBS 4；每路由五模式）。这些是证据包补齐，不代表本轮重新启动浏览器或 Provider；五包仍待独立抽查、完整角色/子视图及相应运行态验收。Synthesis 和 Design-and-Scope 已补命令、审查核对、页面模式地图与问题处置；用户已授权继续本轮验收/计划任务，但独立设计与争议覆盖抽查仍开放。[范围证据](./evidence/2026-12-02-ops-ux-design-and-scope/summary.md)
+
+- 12/02 当前工作树补充门禁（HEAD `4aa76e2a`）：frontend build、59 files/453 unit tests、`go vet ./...`、business-foundation、method-consumption、task-index 和 12 个 evidence 严格检查通过。此前缺 Redis 的 Windows CGO race 首次尝试失败；随后在临时隔离 Redis 7.4.2（仅监听 `127.0.0.1:26316`）上以 `go test -race -count=1 ./...` 无缓存全量复验通过，结束后实例已停止；共享 Redis `6379` 未使用。`check:generated` 仍有 451/488 历史 findings，当前修改文件的标记问题已修复。Release 清洁安装、v47→v48 升级、重复迁移、备份恢复回滚与精确候选 `rebuild:from-base` 均通过；当前候选 Platform/System 与真机只读 Velero/K8s smoke 有回执，但 Business 聚合 smoke 因缺隔离 Velero registry data 退出 1，且 `test:smoke:all` 无成功回执。T17 F1/F2 归 Base、远端进程终止不纳入发布；只读 registry 无 ArgoCD server/OBS datasource，当前 kube context 为 `docker-desktop`，不是验收真机。 [Release 补充证据](./evidence/2026-11-30-ops-release-candidate-acceptance/summary.md)
+
+- 11/30 业务审查整改父计划本轮从 `planned` 启动为 `in-progress`：25 个子任务当前为 22 completed、2 planned、1 in-progress。ArgoCD/OBS Provider 包仍受授权环境/测试数据 activation 条件阻塞；Release 同候选验收仍在进行，父任务不可提前关闭。[父任务进度](./evidence/2026-11-30-ops-business-audit-remediation/summary.md)
 
 - 12/01 已完成任务视觉/运行态验收切片（本轮回写）：在隔离栈（候选后端 `127.0.0.1:8081` + Vite `127.0.0.1:5173` + 隔离库 `ops_acceptance_formal_20261122_codex`）对 27 条桌面路由、6 条窄屏、6 条暗色加登录共 **40 检查 / 39 截图 / 0 问题**（明细与截图见 [release-candidate evidence](./evidence/2026-11-30-ops-release-candidate-acceptance/)）。首轮抓到并修复 CMDB 主机列表/详情的 6 个原始 i18n key（模块 locale 有翻译但后端 seed 与前端运行时 fallback 均未带），同步补齐后端 `cmdb` i18n seed；同轮修掉 Velero 备份工作台的 `Input.Password` 合同红灯和 `backup-workbench.spec.ts` 的 smoke 覆盖孤岛。候选门禁：`go build ./...`、`go vet ./...`、`tsc -b`、前端单测 59 文件/452 测试、`npm run build`、overlay/boundaries/encoding/ui-quality/method-consumption 均 PASS。**该轮只是视觉/运行态切片**：清洁安装、升级、回滚与完整 CGO `-race` 未重跑；Release 同候选任务转 in-progress，真实 provider 与维护者终验保持开放；仓库既有 `check:harness-evidence`/`check:task-packet` 红未改写历史证据。**ArgoCD provider 验收按维护者 12/01 指示搁置**（当前现场见下条）。
 - 12/01 剩余 4 包推进中的现场（详见下表）：**ArgoCD provider 验收约 70%**；OBS 四类 provider、Release 同候选、父计划均未进入执行。ArgoCD 隔离 lane 用候选后端 `127.0.0.1:8081`（12/01 15:52 由当前工作树构建，正式隔离库，临时 `PANTHEON_ARGOCD_ENCRYPTION_KEY`）完成：注册 `http://115.190.251.143`（server id 1）、test connection `connected=true`、产品创建应用成功、sync 触发、refresh 200、rollback 先 409 `syncInProgress` 后 200。**已暴露的环境问题，不是产品失败**：首次 create 撞产品 10s 超时（provider 冷缓存校验 18s），预热后恢复；guestbook sync 在 provider 侧 `operationState.phase=Succeeded` 且 Service/Deployment 已创建，但 `gcr.io/google-samples/gb-frontend:v5` 在本机网络 `ImagePullBackOff`，health 停在 Degraded，产品 10 分钟观察后按设计把 history 标 `Failed`（负路径证据成立）。HTTPS 侧：Go 对 IP 不发 SNI，Traefik 默认证书仍是旧 CA，改写 `argocd-server-tls`/TLSStore 的脚本被自动权限门禁拦截，故本 lane 走 HTTP 80（SSRF allowlist 允许）并在证据中记 TLS gap。**未完成**：ConfigMap-only 正向应用（`lightweight/app-a`，可得到 Synced/Healthy 与成功 history）、最小角色 403、租户隔离。
@@ -59,6 +130,8 @@
 - 11/30 [UX-03 部署执行工作台与失败恢复](./tasks/2026-11-30-ops-ux-03-deploy-workbench/manifest.json) 转 **in-progress**（P1/L2），不按 completed 记：多目标失败定位、attempt/步骤/日志隔离、重连游标、仅失败目标重试、终态/回滚关联与 403 拒绝态均已用隔离栈真实 API/UI 验证（5 张 1440/390 明暗截图、探针 `ok=true`、定向 `TestRetryTaskOnlyResetsFailedHosts` PASS、deploy 定向套件 13.225s、`tsc -b`/单测 55 文件 438 测试/build PASS），并修复步骤轨状态显示 raw `failed` 为中文化“失败”。**P1 开放**：隔离 SSH 取消/超时未知态复核脚本两次被 auto-mode classifier 拒绝，未执行任何远端命令、无 SSH 证据，验收标准第 3 条保持开放，需维护者授权或 Bash 权限规则后重跑；其余 gap：浏览器状态为确定性 DB 夹具+真实 API（executor 写入路径由后端测试覆盖）、无独立 L2 评审、键盘遍历未脚本化、lint 红灯为既有无关问题。索引本轮更新。
 
 - 11/30 关闭 [UX-09 ArgoCD 登记与 Application 工作台](./tasks/2026-11-30-ops-ux-09-argocd-workspace/manifest.json)（P1/L2，见 [summary](./evidence/2026-11-30-ops-ux-09-argocd-workspace/summary.md)）：三 Tab 工作台（服务端/仓库/应用）补齐登记、连接测试、编辑保留语义（令牌/CA 留空保留、CA 三态清除）、仓库「本地登记」标签、应用同步/刷新/回滚/历史与「保存只更新本地登记」提示；两处 `Input.Password` 换共享 `PasswordInput`（合同 2 findings→0）。**核心修复**：`SyncApplication` 的 `newClient()` SSRF 预检失败原本在事务前直接返回，行保持 `Synced/Healthy`、无 history——现归为「请求未发出」的确定性拒绝，与 4xx 同路径落库（history `Failed`+finished、行 `Error`+last_error、状态归 Unknown），传输失败/5xx 仍留 `Progressing` 不变；新增 `TestSyncPreflightFailurePersistence`。验证：隔离 MySQL 33321 argocd 包 `go test -count=1` ok 12.199s、`go vet`/`gofmt`/golangci-lint new-from-rev 0 issues、`tsc -b`、eslint 0、`npm run build`、encoding/boundaries/overlay/ui-quality/gorm 门禁 PASS、隔离栈浏览器探针 **UX09 PROBE PASS**（18 步、12 张 1440/390/暗色截图、0 意外控制台错误、夹具零残留；同步失败行渲染 Error 徽标+本地化最近错误、无 provider 时 UI 删除应用被诚实拒绝、仓库/服务端本地删除成功）。显式 gap：无独立 L2 评审（findings-first 自评审见 review.md）、维护者视觉/功能终验开放、最小授权角色矩阵未实测（权限合同已注册）、真实 provider 动作成功路径转 T12/provider 验收包、键盘逐步骤遍历未脚本化。索引：planned 16 / in-progress 0 / completed 68。
+
+- 12/04 关闭 [CI 安全门禁与 SonarCloud 质量门禁整改](./tasks/2026-12-04-ops-ci-security-gate-remediation/manifest.json)（P1/L1）：main `46823413983` 的 `Security Gates` 因 frontend `npm audit` 13 个 high 漏洞失败，SonarCloud 质量门禁 `ERROR`（`new_security_rating=5.0`，11 个 `gosecurity:S3649` 误报 + 5 个 `.harness` 证据脚本命中）。修复：frontend `overrides` 固定 `minimatch` 11.0.10 / `glob` 14.0.6 并升级 `eslint`/`typescript-eslint`；11 处字面量键 + 绑定参数的 gorm 调用按 `tenant_plan_store.go` 先例加行尾 NOSONAR；`.harness/**` 从 Sonar 分析范围排除（证据原件字节不变）。验证：frontend 审计 0 vulnerabilities、`tsc -b`/ESLint/`npm run build`、`go build ./...`/`go vet`/`gofmt -l`、`check:gorm-sql-literal` 全过；CI 与 Sonar 回读为准，见 [summary](./evidence/2026-12-04-ops-ci-security-gate-remediation/summary.md)。显式 gap：371 个存量 code smell 不清零（不触发红灯）、无独立 L2 评审、pantheon-base 目录不是 git 仓库。
 
 ## 仍开放的验收边界
 

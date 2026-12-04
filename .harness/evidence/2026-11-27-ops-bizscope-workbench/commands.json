@@ -4,8 +4,8 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "agent": {
-    "tool": "claude",
-    "adapter": "windows"
+    "tool": "other",
+    "adapter": "windows; legacy tool: claude"
   },
   "candidate": {
     "head": "855969f3",
@@ -76,7 +76,16 @@
     {
       "command": "curl API checks: /business/service/{applications,services,instances} and /business/cmdb/hosts with businessScopeId",
       "status": "passed",
-      "notes": "Applications 41/42 -> 1 each, unfiltered 2; services 41 -> 1; instances 41 -> 2 and 41+environment=prod -> 1; 42 -> 2; hosts 41 -> 2. Environment options 41 -> success."
+      "notes": "Applications 41/42 -> 1 each, unfiltered 2; services 41 -> 1; instances 41 -> 2 and 41+environment=prod -> 1; 42 -> 2; hosts 41 -> 2. Environment options 41 -> success.",
+      "cwd": "."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-bizscope-workbench/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-11-27-ops-bizscope-workbench/",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-bizscope-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
 }

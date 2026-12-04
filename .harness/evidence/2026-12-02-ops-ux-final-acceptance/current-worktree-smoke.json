@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-02-ops-ux-final-acceptance",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "runId": "2026-12-02-current-worktree-smoke",
+  "relation": "Supplementary local run; separate from the merged PR #242 candidate in commands.json.",
+  "candidate": {
+    "head": "4aa76e2ad2a4fe19a62a385bd91d8bd7242b7684",
+    "headTree": "4d4628dcd0b25a0bd8fcce4c48a3d9ba542c626d",
+    "workingTreeDirty": true,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934"
+  },
+  "environment": {
+    "kind": "isolated-local",
+    "api": "http://127.0.0.1:8080",
+    "web": "Playwright-managed Vite at 127.0.0.1:5173 and 127.0.0.1:5174",
+    "mysql": "127.0.0.1:3306/pantheon_ops_smoke_20261202_1740",
+    "redis": "127.0.0.1:26321",
+    "deployCredentialKey": "Generated ephemeral key for this isolated run; not persisted.",
+    "providers": "No external provider configuration was loaded. No remote provider operation was attempted."
+  },
+  "commands": [
+    {
+      "command": "npm run test:smoke:platform:contracts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 21
+    },
+    {
+      "command": "npm run test:smoke:platform:surfaces",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 97
+    },
+    {
+      "command": "npm run test:smoke:platform:full",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 77
+    },
+    {
+      "command": "npm run test:smoke:system",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 119
+    },
+    {
+      "command": "npm run test:smoke:business",
+      "cwd": "frontend",
+      "status": "failed",
+      "exitCode": 1,
+      "testsPassed": 76,
+      "testsFailed": 1,
+      "stoppedBefore": [
+        "test:smoke:business:generated",
+        "test:smoke:business:database-import",
+        "test:smoke:business:master-detail",
+        "test:smoke:business:many-to-many",
+        "test:smoke:business:auto-recycle"
+      ],
+      "notes": "CMDB 10/10, deploy API 5/5, deploy UI 17/17, observability 5/5, service 21/21, and K8s UI 18/18 passed. Velero backup workbench failed while waiting for a cluster option: the isolated database has no registered authorized Velero cluster. This is an environment precondition, not a live-provider result."
+    },
+    {
+      "command": "npm run test:smoke:business:observability",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 5,
+      "notes": "Includes the synthetic-host CMDB/business-scope/manual-deploy cross-module journey."
+    },
+    {
+      "command": "npm run test:smoke:business:generated",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:database-import",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1,
+      "notes": "The setup was explicitly pointed at the isolated schema using local DSN credentials; no shared schema was targeted."
+    },
+    {
+      "command": "npm run test:smoke:business:master-detail",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:many-to-many",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    },
+    {
+      "command": "npm run test:smoke:business:auto-recycle",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "testsPassed": 1
+    }
+  ],
+  "repoChecks": [
+    {
+      "command": "npm run check:harness-evidence",
+      "cwd": ".",
+      "status": "failed",
+      "exitCode": 1,
+      "filesChecked": 150,
+      "errors": 182,
+      "warnings": 0,
+      "note": "The current task's commands.json passes the full scan; failures are in unrelated older evidence records. The supplementary current-worktree-smoke.json also passes the strict checker when targeted."
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "failed",
+      "exitCode": 1,
+      "filesChecked": 160,
+      "errors": 679,
+      "warnings": 123,
+      "note": "The UX-06 task packet passes the targeted checker; repository-wide failures are in unrelated older task documents."
+    }
+  ],
+  "liveProviderRun": {
+    "runId": "2026-12-02-live-velero-workbench",
+    "completedAt": "2026-12-02T19:42:48+08:00",
+    "target": "User-authorized real Kubernetes/Velero cluster registered as local cluster ID 1.",
+    "command": "node ./node_modules/playwright/cli.js test backup-workbench.spec.ts --config=playwright.config.ts --workers=1",
+    "cwd": "frontend",
+    "status": "passed",
+    "exitCode": 0,
+    "testsPassed": 1,
+    "runtimeSeconds": 20.1,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+    "coverage": [
+      "Authenticated as the smoke admin and selected the registered real cluster.",
+      "Synced live Velero resources; the UI showed success and live backup and schedule rows.",
+      "Opened the schedule editor and cancelled without saving.",
+      "Verified an Available storage location and mobile layout without horizontal overflow or raw i18n keys."
+    ],
+    "remoteClusterMutations": 0,
+    "remoteOperationBoundary": "The sync path checks Velero installation and lists backup, schedule, restore, and storage-location CRDs; it does not create, update, or delete Kubernetes resources.",
+    "localRegistryCountsAfterSync": {
+      "backups": 263,
+      "schedules": 2,
+      "restores": 1,
+      "storageLocations": 3
+    }
+  },
+  "liveK8sPageRun": {
+    "runId": "2026-12-02-live-k8s-pages-read-only",
+    "completedAt": "2026-12-02T19:46:48+08:00",
+    "target": "Same user-authorized real Kubernetes cluster registered as local cluster ID 1.",
+    "command": "node ./node_modules/playwright/cli.js test k8s-pages.spec.ts --config=playwright.config.ts --workers=1 --grep \"cluster, release, and Kubernetes Service pages load on business routes|cluster list remains usable in a phone viewport\"",
+    "cwd": "frontend",
+    "status": "passed",
+    "exitCode": 0,
+    "testsPassed": 2,
+    "runtimeSeconds": 16.2,
+    "backendSha256": "86FAB69DBFA02CEA60089507DB6C73477C4D4443CDDDB9610426BF1DAA47B934",
+    "coverage": [
+      "Loaded the cluster, release, and Kubernetes Service business pages.",
+      "Verified cluster and Service list layouts at a phone viewport."
+    ],
+    "remoteClusterMutations": 0,
+    "note": "Only the two read-only page tests were selected. Service create, update, and delete scenarios were not run against the real cluster."
+  },
+  "aggregate": {
+    "platform": {
+      "testsPassed": 195,
+      "testsFailed": 0
+    },
+    "system": {
+      "testsPassed": 119,
+      "testsFailed": 0
+    },
+    "business": {
+      "testsPassed": 81,
+      "testsFailed": 1,
+      "environmentBlocked": 1
+    }
+  },
+  "knownGaps": [
+    "The isolated business smoke command remains nonzero because its isolated database has no registered Velero cluster; a separate real-cluster Velero workbench smoke passed.",
+    "No single npm run test:smoke:all run completed successfully; platform, system, and business suites were run separately.",
+    "Repository-wide check:harness-evidence and check:task-packet remain nonzero due to findings in unrelated older evidence and task files; targeted checks for this task pass.",
+    "Provider acceptance beyond these read-only K8s/Velero smoke checks, real-cluster Service CRUD acceptance, complete tenant/role coverage, independent review, and maintainer sign-off remain open."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-02-ops-ux-final-acceptance/2026-12-02-ops-ux-final-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-final-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ]
+  }
+}

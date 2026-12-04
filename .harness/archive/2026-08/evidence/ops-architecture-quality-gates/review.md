@@ -17,3 +17,19 @@ No unresolved in-scope findings remain after recovery and gate execution.
 - Credential-dependent browser smoke and rendered screenshots were not produced
   in this environment.
 - Production legacy-table upgrade SQL is intentionally deferred.
+
+## Machine Readable
+
+```json
+{
+  "taskId": "ops-architecture-quality-gates",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/ops-architecture-quality-gates/manifest.json",
+    "evidence": ".harness/evidence/ops-architecture-quality-gates/commands.json",
+    "reviewFile": ".harness/evidence/ops-architecture-quality-gates/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

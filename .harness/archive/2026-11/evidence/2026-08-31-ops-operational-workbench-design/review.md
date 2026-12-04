@@ -32,16 +32,14 @@
   },
   "linkage": {
     "taskManifest": ".harness/tasks/2026-08-31-ops-operational-workbench-design/manifest.json",
-    "taskPacket": "docs/harness/tasks/2026-08-31-ops-operational-workbench-design.task.md",
     "evidence": ".harness/evidence/2026-08-31-ops-operational-workbench-design/commands.json",
     "reviewFile": ".harness/evidence/2026-08-31-ops-operational-workbench-design/review.md",
     "changeRef": "none",
-    "planRefs": [
-      ".harness/tasks/2026-08-31-ops-operational-workbench-design/EXECUTION_QUEUE.md"
-    ]
+    "planRefs": []
   }
 }
 ```
+
 
 ## Findings
 

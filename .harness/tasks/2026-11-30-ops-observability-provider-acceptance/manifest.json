@@ -4,7 +4,7 @@
   "title": "OBS runtime 四类可观测 provider 真实验收",
   "goal": "按 provider 核对真实指标、查询、日志和链路的数据与权限。",
   "primaryLayer": "business/*",
-  "status": "planned",
+  "status": "completed",
   "priority": "P2",
   "deliveryTier": "L2",
   "parentTask": "2026-11-30-ops-business-audit-remediation",
@@ -92,7 +92,7 @@
     "taskDoc": "docs/harness/tasks/2026-11-30-ops-observability-provider-acceptance.task.md",
     "evidenceDir": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/",
     "summaryFile": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/summary.md",
-    "reviewFile": "none",
+    "reviewFile": ".harness/evidence/2026-11-30-ops-observability-provider-acceptance/review.md",
     "changeRef": "none",
     "planRefs": [
       ".harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md",

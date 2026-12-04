@@ -42,3 +42,19 @@
 - 复核由实施者自己完成，**不是独立复核**。按仓库对高风险包的要求，独立复核是人工门禁，本包不声称通过。
 - 生产库未访问，"生产是否存在同名旧表/残留数据"完全未验证。
 - 目标名的最终取舍（尤其 B 档是否改、还是干脆保留 `obs_` 前缀）留给迁移包评审，本包不替代该决策。
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-11-27-ops-business-table-inventory",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-11-27-ops-business-table-inventory/manifest.json",
+    "evidence": ".harness/evidence/2026-11-27-ops-business-table-inventory/commands.json",
+    "reviewFile": ".harness/evidence/2026-11-27-ops-business-table-inventory/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

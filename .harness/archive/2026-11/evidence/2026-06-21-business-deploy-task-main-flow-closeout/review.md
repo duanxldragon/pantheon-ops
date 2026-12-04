@@ -24,3 +24,19 @@ findings addressed
 - `npm run check:base-sync`
 - `npm run check:inheritance`
 - `npm run type-check` (failed due unrelated repo-wide baseline drift; recorded, not ignored)
+
+## Machine Readable
+
+```json
+{
+  "taskId": "2026-06-21-business-deploy-task-main-flow-closeout",
+  "verdict": "approved with documented P2 follow-up",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-06-21-business-deploy-task-main-flow-closeout/manifest.json",
+    "evidence": ".harness/evidence/2026-06-21-business-deploy-task-main-flow-closeout/commands.json",
+    "reviewFile": ".harness/evidence/2026-06-21-business-deploy-task-main-flow-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  }
+}
+```

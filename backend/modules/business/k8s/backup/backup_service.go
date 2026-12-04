@@ -236,7 +236,7 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 			Where("is_default = ? AND cluster_id = ?", true, clusterID).Update("is_default", false).Error
 		updates["is_default"] = true
 	}
-	result := s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("id = ?", id).Updates(updates)
+	result := s.scoped(s.db.Model(&VeleroStorageLocation{})).Where("id = ?", id).Updates(updates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if result.Error != nil {
 		return result.Error
 	}
@@ -574,7 +574,7 @@ func (s *BackupService) UpdateSchedule(id uint64, req CreateScheduleRequest) err
 	}
 
 	tplJSON, _ := json.Marshal(req.BackupTemplate)
-	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Updates(map[string]interface{}{
+	result := s.scoped(s.db.Model(&VeleroSchedule{})).Where(whereByID, id).Updates(map[string]interface{}{ // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		"name":            req.Name,
 		"cluster_id":      clusterID,
 		"cron_expression": req.CronExpression,

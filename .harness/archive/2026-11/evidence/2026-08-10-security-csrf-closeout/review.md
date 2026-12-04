@@ -18,15 +18,12 @@
 ```json
 {
   "taskId": "2026-08-10-security-csrf-closeout",
-  "verdict": "complete",
+  "verdict": "approved with documented P2 follow-up",
   "findings": [],
   "structuralReview": {
     "status": "CLEAR",
     "checks": [
-      "foundation-release-alignment",
-      "workflow-gate-scope",
-      "csrf-cookie-contract",
-      "workspace-containment"
+      "sensitive-flow"
     ],
     "findings": []
   },
@@ -34,7 +31,10 @@
   "linkage": {
     "taskManifest": ".harness/tasks/2026-08-10-security-csrf-closeout/manifest.json",
     "evidence": ".harness/evidence/2026-08-10-security-csrf-closeout/commands.json",
-    "reviewFile": ".harness/evidence/2026-08-10-security-csrf-closeout/review.md"
+    "reviewFile": ".harness/evidence/2026-08-10-security-csrf-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": []
   }
 }
 ```
+

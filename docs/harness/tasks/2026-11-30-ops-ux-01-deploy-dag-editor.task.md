@@ -18,7 +18,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business
+business/*
 
 ## Dependency Layers
 
@@ -105,13 +105,13 @@ business
 
 ## Linkage
 
-- Task ID: 2026-11-30-ops-ux-01-deploy-dag-editor
-- Task Manifest: .harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor/manifest.json
+- Task ID: `2026-11-30-ops-ux-01-deploy-dag-editor`
+- Task Manifest: `.harness/tasks/2026-11-30-ops-ux-01-deploy-dag-editor/manifest.json`
 - OpenSpec Change: none
 - Superpowers Plan: none
-- Plan References: .harness/tasks/2026-11-30-ops-business-audit-remediation/plan.md, .harness/tasks/2026-11-30-ops-business-audit-remediation/EXECUTION_QUEUE.md
-- Evidence Directory: .harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/
-- Review File: .harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/review.md
+- Plan References: none
+- Evidence Directory: `.harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/`
+- Review File: `.harness/evidence/2026-11-30-ops-ux-01-deploy-dag-editor/review.md`
 
 ## Evidence Required
 

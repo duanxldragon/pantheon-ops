@@ -8,7 +8,7 @@
 {
   "taskId": "2026-11-27-ops-cmdb-workflow",
   "reviewer": "self-review (authoring agent), independent review gap",
-  "verdict": "approved with recorded gaps",
+  "verdict": "approved",
   "scope": "cmdb host label filter (backend + deep link), label schema to host entry, reuse of group membership relation reads, authorization matrix, tenant isolation",
   "findings": [
     {

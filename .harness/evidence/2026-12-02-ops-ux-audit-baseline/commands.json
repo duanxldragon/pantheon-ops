@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-02-ops-ux-audit-baseline",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "baselineCommit": "cad21479c325f3172ea9e9e7cd0127622fab2f12",
+    "baselineBackendSha256": "5B35D467D148BAAE74EB1B9974D8572DA992E75A68E0541774DFB0E488472BF1",
+    "implementationCandidate": "033f9d2676fe1d071e79f6528cd703c3daa76a58",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279"
+  },
+  "historicalEvidence": {
+    "routeSweep": "docs/audits/OPS-UX-EVIDENCE/route-sweep.json",
+    "runner": ".tmp/ops-global-ux/audit.mjs",
+    "runnerOutput": ".tmp/ops-global-ux/audit-before.log",
+    "sampleCount": 185,
+    "uniqueRoutes": 37,
+    "modes": [
+      "desktop",
+      "narrow",
+      "desktop-dark",
+      "intermediate",
+      "narrow-dark"
+    ],
+    "browser": "Chromium 158.0.8127.18"
+  },
+  "commands": [
+    {
+      "command": "node -e \"const p=JSON.parse(require('node:fs').readFileSync('docs/audits/OPS-UX-EVIDENCE/route-sweep.json','utf8')); if (p.results.length !== 185 || new Set(p.results.map(r => r.registeredPath)).size !== 37 || p.results.filter(r => r.file).length !== 185) process.exit(1);\"",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed during this continuation; validates the retained route-sweep artifact counts, not a fresh browser run."
+    },
+    {
+      "command": "node .tmp/ops-global-ux/audit.mjs",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "Not replayed: the historical backend, Vite and MySQL processes are no longer running. The original shell invocation and exit code were not persisted; the retained script and route-sweep output are historical evidence only."
+    }
+  ],
+  "knownGaps": [
+    "Historical route sweep used an isolated administrator; dynamic menu seeds, ordinary/read-only/auditor roles, tenant visibility and feature flags were not cross-checked.",
+    "The 185 samples wait 550ms after DOMContentLoaded and can include transient loading states; they do not prove every page subview or provider terminal state.",
+    "The baseline API port, MySQL/Redis names and versions, seed command, and original command exit status are absent from committed evidence.",
+    "The current isolated runtime could not be replayed in this continuation; complete replayability remains open."
+  ],
+  "runtimeSensitive": true,
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-02-ops-ux-audit-baseline/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/",
+    "reviewFile": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/plan.md",
+      ".harness/tasks/2026-12-02-ops-ux-overhaul/EXECUTION_QUEUE.md"
+    ],
+    "summaryFile": ".harness/evidence/2026-12-02-ops-ux-audit-baseline/summary.md"
+  }
+}
