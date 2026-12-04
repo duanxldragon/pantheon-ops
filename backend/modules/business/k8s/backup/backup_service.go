@@ -82,10 +82,53 @@ func (s *BackupService) Migrate() error {
 
 // --- Storage Location ---
 
+func optionalScope(scopes []*common.DataScopeReq) *common.DataScopeReq {
+	if len(scopes) == 0 {
+		return nil
+	}
+	return scopes[0]
+}
+
+func normalizeBackupPage(page, pageSize int) (int, int) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 200 {
+		pageSize = 200
+	}
+	return page, pageSize
+}
+
+func (s *BackupService) requireClusterInScope(clusterID uint64, dataScope *common.DataScopeReq) error {
+	if dataScope == nil || dataScope.IsAdmin {
+		return nil
+	}
+	if clusterID == 0 {
+		return common.NewForbidden("permission.denied")
+	}
+	ids, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if id == clusterID {
+			return nil
+		}
+	}
+	return common.NewForbidden("permission.denied")
+}
+
 // CreateStorageLocation persists a Velero backup storage location in the
 // registry and, when a cluster is bound, projects it as a
 // BackupStorageLocation CRD plus its credential secret.
-func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, createdBy string) (*StorageLocationResponse, error) {
+func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, createdBy string, scopes ...*common.DataScopeReq) (*StorageLocationResponse, error) {
+	dataScope := optionalScope(scopes)
+	if err := s.requireClusterInScope(req.ClusterID, dataScope); err != nil {
+		return nil, err
+	}
 	encAccessKeyID, err := secrets.Encrypt(req.AccessKeyID)
 	if err != nil {
 		return nil, fmt.Errorf("encrypt_access_key: %w", err)
@@ -113,7 +156,7 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 	// Provider first: a failed CRD apply must not leave the registry claiming a
 	// location the cluster never adopted.
 	if req.ClusterID > 0 {
-		if err := s.applyStorageLocationCRD(context.Background(), req.ClusterID, record, req.AccessKeyID, req.SecretAccessKey); err != nil {
+		if err := s.applyStorageLocationCRD(context.Background(), req.ClusterID, record, req.AccessKeyID, req.SecretAccessKey, dataScope); err != nil {
 			return nil, err
 		}
 	}
@@ -129,25 +172,28 @@ func (s *BackupService) CreateStorageLocation(req CreateStorageLocationRequest, 
 }
 
 // ListStorageLocations returns the stored Velero backup storage locations.
-func (s *BackupService) ListStorageLocations() ([]StorageLocationResponse, error) {
-	var records []VeleroStorageLocation
-	if err := s.scoped(s.db).Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
-		return nil, err
-	}
-	items := make([]StorageLocationResponse, len(records))
-	for i, r := range records {
-		items[i] = *s.toStorageLocationResponse(&r)
-	}
-	return items, nil
+func (s *BackupService) ListStorageLocations(scopes ...*common.DataScopeReq) ([]StorageLocationResponse, error) {
+	return s.ListStorageLocationsByCluster(0, scopes...)
 }
 
 // ListStorageLocationsByCluster returns the stored locations bound to a cluster.
 // A zero clusterID keeps the previous global listing behaviour.
-func (s *BackupService) ListStorageLocationsByCluster(clusterID uint64) ([]StorageLocationResponse, error) {
+func (s *BackupService) ListStorageLocationsByCluster(clusterID uint64, scopes ...*common.DataScopeReq) ([]StorageLocationResponse, error) {
+	dataScope := optionalScope(scopes)
+	ids, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if ids != nil && len(ids) == 0 {
+		return []StorageLocationResponse{}, nil
+	}
 	var records []VeleroStorageLocation
 	query := s.scoped(s.db)
+	if ids != nil {
+		query = query.Where(whereClusterIDIn, ids)
+	}
 	if clusterID > 0 {
-		query = query.Where("cluster_id = ?", clusterID)
+		query = query.Where(whereClusterID, clusterID)
 	}
 	if err := query.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
 		return nil, err
@@ -160,9 +206,21 @@ func (s *BackupService) ListStorageLocationsByCluster(clusterID uint64) ([]Stora
 }
 
 // GetStorageLocation returns the storage location identified by id.
-func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse, error) {
+func (s *BackupService) GetStorageLocation(id uint64, scopes ...*common.DataScopeReq) (*StorageLocationResponse, error) {
+	dataScope := optionalScope(scopes)
+	ids, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return nil, err
+	}
+	q := s.scoped(s.db.Model(&VeleroStorageLocation{}))
+	if ids != nil {
+		if len(ids) == 0 {
+			return nil, gorm.ErrRecordNotFound
+		}
+		q = q.Where(whereClusterIDIn, ids)
+	}
 	var record VeleroStorageLocation
-	if err := s.scoped(s.db).First(&record, id).Error; err != nil {
+	if err := q.First(&record, id).Error; err != nil {
 		return nil, err
 	}
 	return s.toStorageLocationResponse(&record), nil
@@ -170,9 +228,21 @@ func (s *BackupService) GetStorageLocation(id uint64) (*StorageLocationResponse,
 
 // UpdateStorageLocation applies req to the stored location in the registry and
 // re-applies the bound cluster's BackupStorageLocation CRD.
-func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocationRequest) error {
+func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocationRequest, scopes ...*common.DataScopeReq) error {
+	dataScope := optionalScope(scopes)
+	ids, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return err
+	}
+	q := s.scoped(s.db.Model(&VeleroStorageLocation{}))
+	if ids != nil {
+		if len(ids) == 0 {
+			return errors.New("backup.not_found")
+		}
+		q = q.Where(whereClusterIDIn, ids)
+	}
 	var current VeleroStorageLocation
-	if err := s.scoped(s.db).First(&current, id).Error; err != nil {
+	if err := q.First(&current, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("backup.not_found")
 		}
@@ -187,6 +257,9 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 	}
 	clusterID := current.ClusterID
 	if req.ClusterID > 0 {
+		if err := s.requireClusterInScope(req.ClusterID, dataScope); err != nil {
+			return err
+		}
 		clusterID = req.ClusterID
 		updates["cluster_id"] = req.ClusterID
 	}
@@ -209,7 +282,7 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 	}
 	// Provider first: apply the CRD before touching the registry row.
 	if clusterID > 0 {
-		if err := s.applyStorageLocationCRD(context.Background(), clusterID, &merged, accessKey, secretKey); err != nil {
+		if err := s.applyStorageLocationCRD(context.Background(), clusterID, &merged, accessKey, secretKey, dataScope); err != nil {
 			return err
 		}
 	}
@@ -247,16 +320,28 @@ func (s *BackupService) UpdateStorageLocation(id uint64, req CreateStorageLocati
 }
 
 // DeleteStorageLocation removes the bound CRD and then the registry row.
-func (s *BackupService) DeleteStorageLocation(id uint64) error {
+func (s *BackupService) DeleteStorageLocation(id uint64, scopes ...*common.DataScopeReq) error {
+	dataScope := optionalScope(scopes)
+	ids, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return err
+	}
+	q := s.scoped(s.db.Model(&VeleroStorageLocation{}))
+	if ids != nil {
+		if len(ids) == 0 {
+			return errors.New("backup.not_found")
+		}
+		q = q.Where(whereClusterIDIn, ids)
+	}
 	var record VeleroStorageLocation
-	if err := s.scoped(s.db).First(&record, id).Error; err != nil {
+	if err := q.First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("backup.not_found")
 		}
 		return err
 	}
 	if record.ClusterID > 0 {
-		if err := s.removeStorageLocationCRD(context.Background(), record.ClusterID, &record); err != nil {
+		if err := s.removeStorageLocationCRD(context.Background(), record.ClusterID, &record, dataScope); err != nil {
 			return err
 		}
 	}
@@ -364,16 +449,9 @@ func (s *BackupService) ListBackups(query BackupListQuery, dataScope *common.Dat
 	if err := db.Count(&total).Error; err != nil {
 		return nil, err
 	}
-	if err := db.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+	page, pageSize := normalizeBackupPage(query.Page, query.PageSize)
+	if err := db.Order(orderByCreatedAtDesc).Offset((page - 1) * pageSize).Limit(pageSize).Find(&records).Error; err != nil {
 		return nil, err
-	}
-
-	page, pageSize := query.Page, query.PageSize
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 {
-		pageSize = 20
 	}
 
 	items := make([]BackupResponse, len(records))
@@ -500,16 +578,9 @@ func (s *BackupService) ListSchedules(query ScheduleListQuery, dataScope *common
 	if err := db.Model(&VeleroSchedule{}).Count(&total).Error; err != nil {
 		return nil, err
 	}
-	if err := db.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+	page, pageSize := normalizeBackupPage(query.Page, query.PageSize)
+	if err := db.Order(orderByCreatedAtDesc).Offset((page - 1) * pageSize).Limit(pageSize).Find(&records).Error; err != nil {
 		return nil, err
-	}
-
-	page, pageSize := query.Page, query.PageSize
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 {
-		pageSize = 20
 	}
 
 	items := make([]ScheduleResponse, len(records))
@@ -741,16 +812,9 @@ func (s *BackupService) ListRestores(query RestoreListQuery, dataScope *common.D
 	if err := db.Model(&VeleroRestore{}).Count(&total).Error; err != nil {
 		return nil, err
 	}
-	if err := db.Order(orderByCreatedAtDesc).Find(&records).Error; err != nil {
+	page, pageSize := normalizeBackupPage(query.Page, query.PageSize)
+	if err := db.Order(orderByCreatedAtDesc).Offset((page - 1) * pageSize).Limit(pageSize).Find(&records).Error; err != nil {
 		return nil, err
-	}
-
-	page, pageSize := query.Page, query.PageSize
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 {
-		pageSize = 20
 	}
 
 	items := make([]RestoreResponse, len(records))

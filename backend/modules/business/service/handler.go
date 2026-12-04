@@ -193,11 +193,7 @@ func (h *Handler) getService(c *gin.Context) {
 	}
 	response, err := h.svc(c).GetServiceDetail(c.Request.Context(), id, common.GetDataScope(c))
 	if err != nil {
-		code := common.CodeError
-		if err.Error() == errServiceNotFound || err.Error() == errApplicationNotFound {
-			code = common.CodeNotFound
-		}
-		common.FailWithError(c, code, err, "request.failed")
+		common.FailWithError(c, serviceErrorCode(err), err, "request.failed")
 		return
 	}
 	common.Success(c, response)
@@ -296,16 +292,7 @@ func (h *Handler) createInstance(c *gin.Context) {
 	}
 	ref, err := h.svc(c).CreateInstance(c.Request.Context(), req, actor(c), common.GetDataScope(c))
 	if err != nil {
-		code := common.CodeError
-		switch err.Error() {
-		case errTargetInvalid, errEnvironmentInvalid:
-			code = common.CodeParamInvalid
-		case errInstanceNotFound, errServiceNotFound, errTargetNotFound:
-			code = common.CodeNotFound
-		case "business.service.service_inactive", errTargetConflict:
-			code = http.StatusConflict
-		}
-		common.FailWithError(c, code, err, "business.service.instance_create_failed")
+		fail(c, err, "business.service.instance_create_failed")
 		return
 	}
 	common.Success(c, ref)
@@ -323,16 +310,7 @@ func (h *Handler) updateInstance(c *gin.Context) {
 	}
 	resp, err := h.svc(c).UpdateInstanceWithContext(c.Request.Context(), id, req, actor(c), common.GetDataScope(c))
 	if err != nil {
-		code := common.CodeError
-		switch err.Error() {
-		case errTargetInvalid:
-			code = common.CodeParamInvalid
-		case errInstanceNotFound, errServiceNotFound, errTargetNotFound:
-			code = common.CodeNotFound
-		case errStateStale, errTargetConflict, "business.service.service_inactive":
-			code = http.StatusConflict
-		}
-		common.FailWithError(c, code, err, "business.service.instance_update_failed")
+		fail(c, err, "business.service.instance_update_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -352,7 +330,7 @@ func (h *Handler) deleteInstance(c *gin.Context) {
 
 func parseID(c *gin.Context) (uint64, bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
+	if err != nil || id == 0 {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return 0, false
 	}
@@ -363,6 +341,41 @@ func actor(c *gin.Context) string {
 	return strconv.FormatUint(common.GetUserID(c), 10)
 }
 
+func serviceErrorCode(err error) int {
+	if err == nil {
+		return common.CodeError
+	}
+	switch strings.TrimSpace(err.Error()) {
+	case errTargetInvalid,
+		errScopeInvalid,
+		errEnvironmentInvalid,
+		errStateInvalid,
+		"business.service.businessScopeRequired",
+		"param.invalid",
+		msgParamInvalid:
+		return common.CodeParamInvalid
+	case "permission.denied", "common.forbidden":
+		return common.CodeForbidden
+	case errApplicationNotFound,
+		errServiceNotFound,
+		errInstanceNotFound,
+		errTargetNotFound,
+		"business.service.k8s_target_not_found":
+		return common.CodeNotFound
+	case errApplicationCodeExist,
+		errApplicationInUse,
+		errServiceCodeExist,
+		errServiceInUse,
+		"business.service.instance_in_use",
+		"business.service.service_inactive",
+		errTargetConflict,
+		errStateStale:
+		return http.StatusConflict
+	default:
+		return common.CodeError
+	}
+}
+
 func fail(c *gin.Context, err error, fallback string) {
-	common.FailWithError(c, common.CodeError, err, fallback)
+	common.FailWithError(c, serviceErrorCode(err), err, fallback)
 }

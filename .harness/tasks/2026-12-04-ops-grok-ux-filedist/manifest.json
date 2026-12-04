@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-04-ops-grok-ux-filedist",
+  "title": "文件库与分发任务拆页",
+  "goal": "分别从文件库和分发任务进入相应页面，在任务列表识别目标进展并完成创建。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/filedist"
+  ],
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-04-ops-grok-ux-remediation",
+  "parentTaskPacket": ".harness/tasks/2026-12-04-ops-grok-ux-remediation/2026-12-04-ops-grok-ux-remediation.task.md",
+  "taskDoc": ".harness/tasks/2026-12-04-ops-grok-ux-filedist/2026-12-04-ops-grok-ux-filedist.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-04-ops-p0-security-and-blockers"
+  ],
+  "baseline": {
+    "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-04",
+    "UX-12"
+  ],
+  "sourceRefs": [
+    "docs/reviews/pantheon-ops-grok审查文档.md",
+    "backend/modules/business/filedist/seed.go",
+    "frontend/src/modules/business/filedist/index.ts",
+    "frontend/src/modules/business/filedist/FiledistList.tsx",
+    "frontend/src/modules/business/filedist/FiledistDetail.tsx",
+    ".harness/evidence/2026-11-30-ops-ux-06-filedist-workflow/summary.md",
+    ".harness/evidence/2026-11-30-ops-ux-07-filedist-restricted-scope/summary.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "一个目录下分别挂载 `/business/filedist/files` 和 `/business/filedist/tasks`，去掉重复页签，任务详情高亮分发任务；上传弹窗展示选中文件反馈并在文件行提供一键发起分发；详情页顶部改紧凑 KPI 摘要并支持“仅看失败目标”筛选。升级现有菜单与角色授权，保留历史链接。",
+      "复用现有目标解析、指纹复核和提交验证，将选文件、选目标、复核和提交做成可前后切换的步骤，并支持复用 `deploy/credential` 凭据库、自动带出 CMDB 存量已信任 SSH 指纹及 `known_hosts` 批量导入（消除 20+ 主机逐台手填）。任务列表展示受权的目标进度聚合；复用 Base 时间格式化显示文件库与任务时间。"
+    ],
+    "out": [
+      "重写传输执行器、指纹安全规则、扩大 FileDist 的数据权限。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-04-ops-grok-ux-filedist/summary.md",
+      ".harness/evidence/2026-12-04-ops-grok-ux-filedist/commands.json",
+      ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/filedist/seed.go",
+      "frontend/src/modules/business/filedist/index.ts",
+      "frontend/src/modules/business/filedist/FiledistList.tsx",
+      "frontend/src/modules/business/filedist/FiledistDetail.tsx",
+      "按任务范围同步该业务模块的 seed、权限、locale、测试与验收文档。"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享产品源码（变更由 Base 承接）",
+      "已发布迁移、历史验收凭证及生产配置"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "两子菜单首次展开可见且各自高亮，旧文件库、任务列表和详情链接直达正确页面；受限角色可见数据与原合同一致。",
+    "多目标创建可返回上一步并保留仍有效的输入，目标变化会重新校验受影响指纹；提交失败可恢复，同一提交无重复任务。",
+    "列表能区分等待、部分完成与失败，汇总与详情一致；浏览器按当前时区显示带偏移时间，缺失时间用约定占位，不出现多余字符。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "前端运行 `npm run test:smoke:business:observability`、`npm run check:menu-contract`；后端运行 `go test ./modules/business/filedist/...`；定向覆盖菜单升级、受限视角及一次隔离 SFTP 创建至终态。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/",
+    "reviewPath": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "在任务证据目录保存候选 SHA、命令与退出码、受权角色与状态检查、截图和适用 provider 回执。",
+    "检查 1440×900、390px、受影响暗色状态和键盘焦点；独立评审按 L2 留回执或显式缺口。"
+  ],
+  "humanGates": [
+    "随父计划完成维护者最终视觉与功能验收；质量门禁异常按仓库契约处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-grok-ux-filedist/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-grok-ux-filedist/2026-12-04-ops-grok-ux-filedist.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-04-ops-grok-ux-remediation/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md"
+}

@@ -1,0 +1,278 @@
+package opsinit
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	filedist "github.com/duanxldragon/pantheon-base/backend/modules/business/filedist"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts/businessauth"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
+
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+)
+
+// fakeRedisServer speaks enough RESP2 for go-redis SetNX and Del commands
+// without external test dependencies.
+type fakeRedisServer struct {
+	ln   net.Listener
+	mu   sync.Mutex
+	keys map[string]string
+}
+
+func startFakeRedis(t *testing.T) (*redis.Client, *fakeRedisServer) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen fake redis: %v", err)
+	}
+	srv := &fakeRedisServer{ln: ln, keys: make(map[string]string)}
+	go srv.serve()
+	t.Cleanup(func() { _ = ln.Close() })
+
+	rdb := redis.NewClient(&redis.Options{
+		Addr:            ln.Addr().String(),
+		Protocol:        2,
+		DisableIdentity: true,
+	})
+	t.Cleanup(func() { _ = rdb.Close() })
+	if ok, err := rdb.SetNX(context.Background(), "__probe__", "1", time.Minute).Result(); err != nil || !ok {
+		t.Fatalf("fake redis SetNX probe failed: ok=%v err=%v", ok, err)
+	}
+	if err := rdb.Del(context.Background(), "__probe__").Err(); err != nil {
+		t.Fatalf("fake redis Del probe failed: %v", err)
+	}
+	return rdb, srv
+}
+
+func (s *fakeRedisServer) serve() {
+	for {
+		conn, err := s.ln.Accept()
+		if err != nil {
+			return
+		}
+		go s.handleConn(conn)
+	}
+}
+
+func (s *fakeRedisServer) handleConn(conn net.Conn) {
+	defer func() { _ = conn.Close() }()
+	r := bufio.NewReader(conn)
+	for {
+		args, err := readRESPArray(r)
+		if err != nil {
+			return
+		}
+		if len(args) == 0 {
+			continue
+		}
+		cmd := strings.ToUpper(args[0])
+		switch cmd {
+		case "HELLO":
+			_, _ = conn.Write([]byte("-ERR unknown command 'HELLO'\r\n"))
+		case "CLIENT", "PING":
+			_, _ = conn.Write([]byte("+OK\r\n"))
+		case "SET":
+			if len(args) < 3 {
+				_, _ = conn.Write([]byte("-ERR syntax\r\n"))
+				continue
+			}
+			nx := false
+			for _, a := range args[3:] {
+				if strings.EqualFold(a, "NX") {
+					nx = true
+				}
+			}
+			s.mu.Lock()
+			_, exists := s.keys[args[1]]
+			if nx && exists {
+				s.mu.Unlock()
+				_, _ = conn.Write([]byte("$-1\r\n"))
+				continue
+			}
+			s.keys[args[1]] = args[2]
+			s.mu.Unlock()
+			_, _ = conn.Write([]byte("+OK\r\n"))
+		case "DEL":
+			removed := 0
+			s.mu.Lock()
+			for _, k := range args[1:] {
+				if _, ok := s.keys[k]; ok {
+					delete(s.keys, k)
+					removed++
+				}
+			}
+			s.mu.Unlock()
+			_, _ = fmt.Fprintf(conn, ":%d\r\n", removed)
+		default:
+			_, _ = conn.Write([]byte("+OK\r\n"))
+		}
+	}
+}
+
+func readRESPArray(r *bufio.Reader) ([]string, error) {
+	line, err := r.ReadString('\n')
+	if err != nil {
+		return nil, err
+	}
+	line = strings.TrimRight(line, "\r\n")
+	if !strings.HasPrefix(line, "*") {
+		return nil, io.EOF
+	}
+	n, err := strconv.Atoi(line[1:])
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		lenLine, err := r.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+		lenLine = strings.TrimRight(lenLine, "\r\n")
+		sz, err := strconv.Atoi(strings.TrimPrefix(lenLine, "$"))
+		if err != nil {
+			return nil, err
+		}
+		buf := make([]byte, sz+2)
+		if _, err := io.ReadFull(r, buf); err != nil {
+			return nil, err
+		}
+		out = append(out, string(buf[:sz]))
+	}
+	return out, nil
+}
+
+func TestIdempotencyMiddlewareTenantIsolationDuplicateAndFailureRelease(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rdb, _ := startFakeRedis(t)
+
+	shouldFail := false
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		if tid, err := strconv.ParseUint(c.GetHeader("X-Test-Tenant"), 10, 64); err == nil && tid > 0 {
+			c.Set(tenant.ContextKey, &tenant.Context{TenantID: tid, Mode: tenant.ModeMulti})
+		}
+		if uid, err := strconv.ParseUint(c.GetHeader("X-Test-User"), 10, 64); err == nil && uid > 0 {
+			c.Set("userId", uid)
+		}
+		c.Next()
+	})
+	router.Use(NewIdempotencyMiddleware(rdb).Handle())
+	router.POST("/api/v1/business/deploy/tasks/:id/start", func(c *gin.Context) {
+		if shouldFail {
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "boom"})
+			return
+		}
+		common.Success(c, gin.H{"ok": true})
+	})
+
+	doReq := func(tenantID, userID, path, idemKey string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set("X-Test-Tenant", tenantID)
+		req.Header.Set("X-Test-User", userID)
+		req.Header.Set(idempotencyHeader, idemKey)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. First request in tenant 11 succeeds.
+	if rec := doReq("11", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared"); rec.Code != http.StatusOK {
+		t.Fatalf("tenant 11 first request failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 2. Duplicate request with same tenant/user/method/path/key returns 409 conflict.
+	dup := doReq("11", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared")
+	if dup.Code != http.StatusConflict {
+		t.Fatalf("expected 409 for duplicate key, got %d: %s", dup.Code, dup.Body.String())
+	}
+
+	// 3. Different tenant with same key succeeds (cross-tenant isolation).
+	if rec := doReq("22", "100", "/api/v1/business/deploy/tasks/1/start", "key-shared"); rec.Code != http.StatusOK {
+		t.Fatalf("tenant 22 blocked by tenant 11 key: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 4. Different user in same tenant with same key succeeds.
+	if rec := doReq("11", "200", "/api/v1/business/deploy/tasks/1/start", "key-shared"); rec.Code != http.StatusOK {
+		t.Fatalf("different user blocked by same key: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 5. Different path with same key succeeds.
+	if rec := doReq("11", "100", "/api/v1/business/deploy/tasks/2/start", "key-shared"); rec.Code != http.StatusOK {
+		t.Fatalf("different path blocked by same key: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 6. Downstream >= 400 / aborted releases Redis lock so retry succeeds.
+	shouldFail = true
+	if rec := doReq("11", "100", "/api/v1/business/deploy/tasks/3/start", "key-retry"); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 on failing attempt, got %d", rec.Code)
+	}
+	shouldFail = false
+	if rec := doReq("11", "100", "/api/v1/business/deploy/tasks/3/start", "key-retry"); rec.Code != http.StatusOK {
+		t.Fatalf("expected retry after failure to succeed, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+type stubJobAuthReader struct {
+	calls []businessauth.JobInput
+	grant map[string]*common.DataScopeReq
+}
+
+func (s *stubJobAuthReader) AuthorizeJob(_ context.Context, input businessauth.JobInput) (businessauth.Authorization, error) {
+	s.calls = append(s.calls, input)
+	scope, ok := s.grant[input.Action.Permission]
+	if !ok {
+		return businessauth.Authorization{}, businessauth.ErrDenied
+	}
+	return businessauth.Authorization{DataScope: scope}, nil
+}
+
+func TestFileDistJobAuthorizerAndUploadDirEnv(t *testing.T) {
+	t.Setenv(fileDistUploadDirEnv, "/var/lib/pantheon/uploads")
+	if got := resolveFileDistUploadDir(); got != "/var/lib/pantheon/uploads" {
+		t.Fatalf("resolveFileDistUploadDir = %q, want /var/lib/pantheon/uploads", got)
+	}
+
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&filedist.FileRecord{}); err != nil {
+		t.Fatal(err)
+	}
+	rec := filedist.FileRecord{TenantID: 77, StorageID: 1, Name: "app.tar", Path: "app.tar", Size: 10, UploadedAt: time.Now()}
+	if err := db.Create(&rec).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	reader := &stubJobAuthReader{
+		grant: map[string]*common.DataScopeReq{
+			"business:filedist:list":   {UserID: 5, DeptID: 10, Mode: common.DataScopeModeSelf},
+			"business:filedist:create": {UserID: 5, DeptID: 10, Mode: common.DataScopeModeAll},
+		},
+	}
+	auth := newFileDistJobAuthorizer(db, reader)
+	scope, err := auth.AuthorizeFileDistribution(context.Background(), 5, rec.ID, "create")
+	if err != nil {
+		t.Fatalf("AuthorizeFileDistribution failed: %v", err)
+	}
+	if scope.Mode != common.DataScopeModeSelf {
+		t.Fatalf("expected narrower scope self, got %+v", scope)
+	}
+	if len(reader.calls) != 2 || reader.calls[0].ResourceTenantID != 77 || reader.calls[1].ResourceTenantID != 77 {
+		t.Fatalf("unexpected AuthorizeJob calls: %+v", reader.calls)
+	}
+	if _, err := auth.AuthorizeFileDistribution(context.Background(), 5, rec.ID, "unknown"); err == nil {
+		t.Fatal("expected unknown action to be denied")
+	}
+}

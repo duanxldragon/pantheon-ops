@@ -6,10 +6,12 @@ package rbac
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -113,13 +115,7 @@ func (s *K8sRBACService) CheckHandlerPermission(c *gin.Context, clusterID uint64
 	if c != nil && c.Request != nil {
 		ctx = c.Request.Context()
 	}
-	allowed := s.namespaceAllowsWithContext(ctx, clusterID, namespaceName, resourceType, action)
-	if allowed {
-		return true
-	}
-	// Fall back to the generic namespace write action when the resource type
-	// has no specific entry (configmap:create style lists use the type prefix).
-	return s.namespaceAllowsWithContext(ctx, clusterID, namespaceName, resourceType, action)
+	return s.namespaceAllowsWithTenantContext(ctx, tenant.FromGin(c), clusterID, namespaceName, resourceType, action)
 }
 
 // namespaceAllows checks the namespace binding allow list for a resource:action
@@ -131,13 +127,44 @@ func (s *K8sRBACService) namespaceAllows(clusterID uint64, namespaceName, resour
 // namespaceAllowsWithContext retains the caller's cancellation at admission.
 // SQL errors continue to deny through the existing boolean permission contract.
 func (s *K8sRBACService) namespaceAllowsWithContext(ctx context.Context, clusterID uint64, namespaceName, resourceType, action string) bool {
+	return s.namespaceAllowsWithTenantContext(ctx, nil, clusterID, namespaceName, resourceType, action)
+}
+
+func (s *K8sRBACService) namespaceAllowsWithTenantContext(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, namespaceName, resourceType, action string) bool {
 	if s == nil || s.db == nil {
 		return true
 	}
 	key := strings.TrimSpace(resourceType) + ":" + strings.TrimSpace(action)
-	var count int64
-	err := s.db.WithContext(ctx).Table("biz_k8s_namespace_binding").
-		Where("cluster_id = ? AND namespace = ? AND allowed_actions LIKE ?", clusterID, namespaceName, "%"+key+"%").
-		Count(&count).Error
-	return err == nil && count > 0
+	query := s.db.WithContext(ctx).Table("biz_k8s_namespace_binding").
+		Select("allowed_actions").
+		Where("cluster_id = ? AND namespace = ?", clusterID, namespaceName)
+	if tenantCtx != nil {
+		query = query.Scopes(tenant.WithTenantScope(tenantCtx))
+	}
+	var rawLists []string
+	if err := query.Pluck("allowed_actions", &rawLists).Error; err != nil {
+		return false
+	}
+	for _, raw := range rawLists {
+		if allowedActionsContainExact(raw, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func allowedActionsContainExact(raw, key string) bool {
+	if strings.TrimSpace(raw) == "" || key == "" {
+		return false
+	}
+	var actions []string
+	if err := json.Unmarshal([]byte(raw), &actions); err != nil {
+		return false
+	}
+	for _, entry := range actions {
+		if strings.TrimSpace(entry) == key {
+			return true
+		}
+	}
+	return false
 }

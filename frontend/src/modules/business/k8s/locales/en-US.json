@@ -19,5 +19,6 @@
   "business.shared.taskStatus.canceled": "Canceled",
   "business.shared.taskStatus.unknown": "Unknown",
   "business.shared.taskStatus.retryable": "Retryable",
-  "business.shared.taskStatus.unknownHint": "The remote state is unknown, so the outcome cannot be confirmed. Verify the target manually before retrying or rolling back."
+  "business.shared.taskStatus.unknownHint": "The remote state is unknown, so the outcome cannot be confirmed. Verify the target manually before retrying or rolling back.",
+  "business.k8s.workload.field.namePlaceholder": "Filter by workload name"
 }

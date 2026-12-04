@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -182,8 +183,8 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 		return
 	}
 
-	// Execute query
-	value, err := e.executeQuery(ev.ds, ds, rule.Query)
+	// Execute query across all returned time series.
+	seriesValues, err := e.executeQuerySeries(ev.ds, ds, rule.Query)
 	if err != nil {
 		// Update rule status to error
 		_ = e.db.Model(rule).Update("status", "error").Error
@@ -196,8 +197,7 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 		"last_evaluation": time.Now(),
 	}).Error
 
-	// PromQL semantics: a non-zero instant-vector value means the condition holds.
-	shouldFire := value > 0
+	shouldFire, value := evaluateAlertSeries(rule, seriesValues)
 
 	if shouldFire {
 		if !ev.state.firing {
@@ -212,14 +212,17 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 		firingDuration := time.Since(ev.state.firingSince)
 		if firingDuration >= time.Duration(rule.ForDuration)*time.Second && !ev.state.notified {
 			ev.state.notified = true
-			_ = ev.rules.RecordEvent(rule.ID, value, "firing")
-			e.sendNotifications(ev, value, "firing")
+			eventID, _ := ev.rules.RecordEventReturningID(rule.ID, value, "firing")
+			e.sendNotifications(ev, eventID, value, "firing")
 		}
 	} else {
 		if ev.state.firing {
-			// Alert resolved
-			_ = ev.rules.RecordEvent(rule.ID, 0, "resolved")
-			e.sendNotifications(ev, 0, "resolved")
+			// Only emit a resolved event/notification when the alert actually
+			// crossed ForDuration and notified operators.
+			if ev.state.notified {
+				eventID, _ := ev.rules.RecordEventReturningID(rule.ID, value, "resolved")
+				e.sendNotifications(ev, eventID, value, "resolved")
+			}
 			ev.state.firing = false
 			ev.state.consecutiveOK = 0
 			ev.state.notified = false
@@ -231,7 +234,7 @@ func (e *AlertEvaluator) evaluateRule(ev *ruleEvaluator) {
 
 // sendNotifications delivers an alert event to every channel bound to the rule.
 // Delivery is best-effort: a failing channel must not break the evaluator loop.
-func (e *AlertEvaluator) sendNotifications(ev *ruleEvaluator, value float64, status string) {
+func (e *AlertEvaluator) sendNotifications(ev *ruleEvaluator, eventID uint64, value float64, status string) {
 	rule := ev.rule
 	if ev.notes == nil {
 		return
@@ -246,7 +249,7 @@ func (e *AlertEvaluator) sendNotifications(ev *ruleEvaluator, value float64, sta
 		"query":    rule.Query,
 	}
 	for _, channelID := range channelIDs {
-		if err := ev.notes.SendNotification(channelID, 0, rule.ID, rule.Name, rule.Severity, message); err != nil {
+		if err := ev.notes.SendNotification(channelID, eventID, rule.ID, rule.Name, rule.Severity, message); err != nil {
 			// Best-effort: record the failure without stopping the loop.
 			_ = e.db.Model(rule).Update("status", "error").Error
 		}
@@ -254,36 +257,150 @@ func (e *AlertEvaluator) sendNotifications(ev *ruleEvaluator, value float64, sta
 }
 
 func (e *AlertEvaluator) executeQuery(svc *DatasourceService, ds *DatasourceResponse, query string) (float64, error) {
+	values, err := e.executeQuerySeries(svc, ds, query)
+	if err != nil || len(values) == 0 {
+		return 0, err
+	}
+	return values[0], nil
+}
+
+func (e *AlertEvaluator) executeQuerySeries(svc *DatasourceService, ds *DatasourceResponse, query string) ([]float64, error) {
 	if ds == nil {
-		return 0, ErrWorkspaceDenied
+		return nil, ErrWorkspaceDenied
 	}
 	result, err := svc.Query(ds.ID, query, alertEvaluatorScope)
 	if err != nil {
-		return 0, errors.New("observability.datasource_query_failed")
+		return nil, errors.New("observability.datasource_query_failed")
 	}
+	return extractPromQLSeriesValues(result)
+}
+
+func extractPromQLSeriesValues(result map[string]interface{}) ([]float64, error) {
 	data, ok := result["data"].(map[string]interface{})
 	if !ok {
-		return 0, nil
+		return nil, nil
 	}
 	rows, ok := data["result"].([]interface{})
 	if !ok || len(rows) == 0 {
-		return 0, nil
+		return nil, nil
 	}
-	row, ok := rows[0].(map[string]interface{})
-	if !ok {
-		return 0, nil
+	values := make([]float64, 0, len(rows))
+	for _, rawRow := range rows {
+		row, ok := rawRow.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		pair, ok := row["value"].([]interface{})
+		if !ok || len(pair) < 2 {
+			continue
+		}
+		text, ok := pair[1].(string)
+		if !ok {
+			continue
+		}
+		v, err := strconv.ParseFloat(text, 64)
+		if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
+			return nil, errors.New("observability.datasource_query_failed")
+		}
+		values = append(values, v)
 	}
-	values, ok := row["value"].([]interface{})
-	if !ok || len(values) < 2 {
-		return 0, nil
+	return values, nil
+}
+
+func parseRuleCondition(rule *AlertRule) (op string, threshold float64, hasExplicit bool) {
+	if rule == nil {
+		return ">", 0, false
 	}
-	text, ok := values[1].(string)
-	if !ok {
-		return 0, nil
+	meta := map[string]string{}
+	for _, raw := range [][]byte{rule.Labels, rule.Annotations} {
+		if len(raw) == 0 {
+			continue
+		}
+		var m map[string]string
+		if json.Unmarshal(raw, &m) == nil {
+			for k, v := range m {
+				meta[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+			}
+		}
 	}
-	value, err := strconv.ParseFloat(text, 64)
-	if err != nil || math.IsInf(value, 0) || math.IsNaN(value) {
-		return 0, errors.New("observability.datasource_query_failed")
+	rawThreshold := meta["threshold"]
+	rawOp := meta["operator"]
+	if rawOp == "" {
+		rawOp = meta["comparator"]
 	}
-	return value, nil
+	if rawOp == "" {
+		rawOp = meta["condition"]
+	}
+	if rawThreshold == "" {
+		return ">", 0, false
+	}
+	parsed, err := strconv.ParseFloat(rawThreshold, 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
+		return ">", 0, false
+	}
+	switch rawOp {
+	case "", ">", "gt":
+		return ">", parsed, true
+	case ">=", "gte":
+		return ">=", parsed, true
+	case "<", "lt":
+		return "<", parsed, true
+	case "<=", "lte":
+		return "<=", parsed, true
+	case "==", "=", "eq":
+		return "==", parsed, true
+	case "!=", "ne":
+		return "!=", parsed, true
+	default:
+		return ">", parsed, true
+	}
+}
+
+func compareThreshold(value float64, op string, threshold float64) bool {
+	switch op {
+	case ">":
+		return value > threshold
+	case ">=":
+		return value >= threshold
+	case "<":
+		return value < threshold
+	case "<=":
+		return value <= threshold
+	case "==":
+		return value == threshold
+	case "!=":
+		return value != threshold
+	default:
+		return value > threshold
+	}
+}
+
+// evaluateAlertSeries evaluates every returned PromQL series so a healthy first
+// series never masks a breaching peer (e.g. multi-Pod alerts).
+func evaluateAlertSeries(rule *AlertRule, series []float64) (bool, float64) {
+	if len(series) == 0 {
+		return false, 0
+	}
+	op, threshold, hasExplicit := parseRuleCondition(rule)
+	if !hasExplicit {
+		op = ">"
+		threshold = 0
+	}
+	fired := false
+	selected := series[0]
+	for _, v := range series {
+		if compareThreshold(v, op, threshold) {
+			if !fired {
+				fired = true
+				selected = v
+				continue
+			}
+			if (op == "<" || op == "<=") && v < selected {
+				selected = v
+			} else if (op != "<" && op != "<=") && v > selected {
+				selected = v
+			}
+		}
+	}
+	return fired, selected
 }

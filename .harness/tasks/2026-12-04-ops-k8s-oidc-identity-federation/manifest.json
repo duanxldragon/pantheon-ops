@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-04-ops-k8s-oidc-identity-federation",
+  "title": "Stage 4：内网 OIDC 身份认证独立化（PoC 与按需激活）",
+  "goal": "在需要工程师直连 kubectl 或彻底脱离 KubeSphere 身份体系时，先验证内网多集群 API Server OIDC 兼容性，再打通 Base 不可变用户 ID 与内网 OIDC IdP 的身份联邦并复用既有 RBAC 同步控制器。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/k8s",
+    "system/auth"
+  ],
+  "status": "planned",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-04-ops-k8s-rbac-and-sync-architecture",
+  "parentTaskPacket": ".harness/tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/2026-12-04-ops-k8s-rbac-and-sync-architecture.task.md",
+  "taskDoc": ".harness/tasks/2026-12-04-ops-k8s-oidc-identity-federation/2026-12-04-ops-k8s-oidc-identity-federation.task.md",
+  "activation": "deferred",
+  "dependencies": [
+    "2026-12-04-ops-k8s-impersonation-and-rbac-sync"
+  ],
+  "baseline": {
+    "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "RBAC-ARCH-S4"
+  ],
+  "sourceRefs": [
+    "docs/reviews/pantheon-ops权限整改.txt",
+    "docs/contracts/SYSTEM_AUTH_CONTRACT.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/contracts/SYSTEM_AUTH_CONTRACT.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "前置环境验证（PoC）：核验目标存量 K8s 集群版本、API Server OIDC 启动参数修改权限、KubeSphere 共存限制、内网 CA 证书/DNS/NTP 同步及内网 IdP（如 Keycloak）选型。",
+      "若 PoC 通过且需要扩展 Base 登录联邦，先在 `pantheon-base` 立项评估最小认证扩展，再在 Ops 侧建立 Base 不可变用户 ID ↔ OIDC `sub`/group 映射，复用 Stage 1/2 既有的 RoleBinding 模板与同步控制器。",
+      "明确短 TTL OIDC Token 签发、轮换、禁用账号时的 IdP 同步吊销与 K8s RBAC 回收双保险，支持生成受控个人 kubeconfig（直连 `kubectl`）。"
+    ],
+    "out": [
+      "未经 PoC 验证即同时强推 OIDC 与 Impersonation 双写、破坏 Base 现有 Cookie+Opaque Token 会话合同。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/summary.md",
+      ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/commands.json",
+      ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/review.md"
+    ],
+    "modify": [
+      "激活后按 PoC 结论明确受影响集群适配器与文档清单。"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享产品源码（认证扩展须先经 pantheon-base 审定发版）",
+      "生产集群 API Server 配置"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "完成内网 OIDC 可行性与风险评估 PoC 报告，明确所有目标集群是否支持配置 OIDC 及 Token 失效窗口策略。",
+    "激活实施后，多集群可统一识别内网 OIDC 身份并与 Stage 1/2 RBAC 绑定无缝生效，用户禁用后新 Token 不可签发且 RoleBinding 按优先级回收。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "隔离内网 IdP + K8s 集群 OIDC 认证/RBAC 403/禁用吊销实测与 Windows CGO `-race`。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/",
+    "reviewPath": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "内网 OIDC PoC 报告、隔离集群 OIDC Token 鉴权与吊销实测回执及独立安全评审。"
+  ],
+  "humanGates": [
+    "维护者确认激活条件（存在 kubectl 直连或脱离 KubeSphere 身份强需求，且集群允许配置 OIDC）后方可启动。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-k8s-oidc-identity-federation/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-k8s-oidc-identity-federation/2026-12-04-ops-k8s-oidc-identity-federation.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-04-ops-k8s-oidc-identity-federation/review.md"
+}

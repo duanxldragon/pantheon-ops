@@ -281,8 +281,8 @@ func existingNames(tx *gorm.DB, model interface{}, clusterID uint64) map[string]
 // applyStorageLocationCRD projects a registry row onto the cluster: the object
 // storage credential secret is written first, then the BackupStorageLocation
 // is created or replaced.
-func (s *BackupService) applyStorageLocationCRD(ctx context.Context, clusterID uint64, record *VeleroStorageLocation, accessKey, secretKey string) error {
-	vc, err := s.veleroClient(ctx, clusterID, nil)
+func (s *BackupService) applyStorageLocationCRD(ctx context.Context, clusterID uint64, record *VeleroStorageLocation, accessKey, secretKey string, dataScope *common.DataScopeReq) error {
+	vc, err := s.veleroClient(ctx, clusterID, dataScope)
 	if err != nil {
 		return err
 	}
@@ -304,8 +304,8 @@ func (s *BackupService) applyStorageLocationCRD(ctx context.Context, clusterID u
 	return nil
 }
 
-func (s *BackupService) removeStorageLocationCRD(ctx context.Context, clusterID uint64, record *VeleroStorageLocation) error {
-	vc, err := s.veleroClient(ctx, clusterID, nil)
+func (s *BackupService) removeStorageLocationCRD(ctx context.Context, clusterID uint64, record *VeleroStorageLocation, dataScope *common.DataScopeReq) error {
+	vc, err := s.veleroClient(ctx, clusterID, dataScope)
 	if err != nil {
 		return err
 	}

@@ -261,11 +261,18 @@ func (s *AlertRuleService) ToggleEnabled(id uint64, enabled bool, scopes ...*com
 
 // RecordEvent records an alert event.
 func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status string) error {
+	_, err := s.RecordEventReturningID(ruleID, value, status)
+	return err
+}
+
+// RecordEventReturningID records an alert event and returns the persisted event ID.
+func (s *AlertRuleService) RecordEventReturningID(ruleID uint64, value float64, status string) (uint64, error) {
 	var rule AlertRule
 	if err := s.tenantDB().First(&rule, ruleID).Error; err != nil {
-		return err
+		return 0, err
 	}
 
+	now := time.Now()
 	event := &AlertEvent{
 		TenantID:    s.tenantID,
 		DeptID:      rule.DeptID,
@@ -277,23 +284,29 @@ func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status stri
 		Query:       rule.Query,
 		Labels:      rule.Labels,
 		Annotations: rule.Annotations,
-		FiredAt:     time.Now(),
+		FiredAt:     now,
+	}
+	if status == "resolved" {
+		event.ResolvedAt = &now
 	}
 
 	if err := s.db.Create(event).Error; err != nil {
-		return err
+		return 0, err
 	}
 
 	// Update rule statistics
 	updates := map[string]interface{}{
-		"last_evaluation": time.Now(),
+		"last_evaluation": now,
 	}
 	if status == "firing" {
-		updates["last_fired"] = time.Now()
+		updates["last_fired"] = now
 		updates["fired_count"] = gorm.Expr("fired_count + 1")
 	}
 
-	return s.tenantDB().Model(&rule).Updates(updates).Error
+	if err := s.tenantDB().Model(&rule).Updates(updates).Error; err != nil {
+		return event.ID, err
+	}
+	return event.ID, nil
 }
 
 // ListEvents returns alert events.

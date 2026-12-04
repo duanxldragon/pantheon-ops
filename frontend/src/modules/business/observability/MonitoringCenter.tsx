@@ -74,16 +74,35 @@ function datasourceStatusColor(value: string): string {
 
 interface MetricResultRow { id: number; series: string; timestamp: string; value: string }
 
+function readMetricsDeepLink() {
+  if (typeof window === 'undefined') {
+    return { tab: 'targets' as const, query: '', time: { mode: 'relative' as const, duration: '15m' as QueryDuration } };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get('tab');
+  const tab = rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets' ? rawTab : 'targets';
+  const query = (params.get('query') ?? '').trim().slice(0, 512);
+  const start = params.get('start') ?? '';
+  const end = params.get('end') ?? '';
+  const startMs = Date.parse(start);
+  const endMs = Date.parse(end);
+  const time: QueryTime = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+    ? { mode: 'absolute', start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() }
+    : { mode: 'relative', duration: '15m' };
+  return { tab, query, time };
+}
+
 function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const { t } = useTranslation();
   const key = (suffix: string) => `business.observability.workspace.${suffix}`;
   const metricSources = sources.filter((source) => source.type === 'prometheus' || source.type === 'victoriametrics');
+  const [initialDeepLink] = useState(() => readMetricsDeepLink());
   const [sourceId, setSourceId] = useState<number>();
   const source = metricSources.find((item) => item.id === sourceId);
   const kind = source?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus';
-  const [recipe, setRecipe] = useState<QueryRecipe | null>(() => initialQueryRecipe('prometheus'));
-  const [rawQuery, setRawQuery] = useState('');
-  const [time, setTime] = useState<QueryTime>({ mode: 'relative', duration: '15m' });
+  const [recipe, setRecipe] = useState<QueryRecipe | null>(() => (initialDeepLink.query ? null : initialQueryRecipe('prometheus')));
+  const [rawQuery, setRawQuery] = useState(() => initialDeepLink.query);
+  const [time, setTime] = useState<QueryTime>(() => initialDeepLink.time);
   const [limit, setLimit] = useState(100);
   const [rows, setRows] = useState<MetricResultRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -93,6 +112,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [completed, setCompleted] = useState<{ start: string; end: string; limit: number; warningCount: number } | null>(null);
   const request = useRef<AbortController | null>(null);
+  const preserveDeepLink = useRef(Boolean(initialDeepLink.query));
   const clear = useCallback(() => {
     request.current?.abort(); request.current = null;
     setRows([]); setLoading(false); setError(false); setCompleted(null); setRestored(false); setHistoryUnavailable(false);
@@ -109,7 +129,12 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
       if (!active) return;
       clear();
       const next = sources.find((item) => (item.type === 'prometheus' || item.type === 'victoriametrics') && item.isDefault) ?? sources.find((item) => item.type === 'prometheus' || item.type === 'victoriametrics');
-      setSourceId(next?.id); setRecipe(initialQueryRecipe(next?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus'));
+      setSourceId(next?.id);
+      if (preserveDeepLink.current) {
+        preserveDeepLink.current = false;
+      } else {
+        setRecipe(initialQueryRecipe(next?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus'));
+      }
     });
     return () => { active = false; };
   }, [sources, sourceId, clear]);
@@ -380,7 +405,7 @@ export default function MonitoringCenter() {
             { key: 'datasources', label: t('business.observability.monitoring.hero.datasources'), value: datasources.length },
           ]}
         />
-          <Tabs defaultActiveTab="targets">
+          <Tabs defaultActiveTab={readMetricsDeepLink().tab}>
             <TabPane key="queries" title={t('business.observability.workspace.metricsTab')}>
               {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
             </TabPane>

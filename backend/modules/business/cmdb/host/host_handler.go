@@ -95,6 +95,7 @@ func (h *HostHandler) Import(c *gin.Context) {
 		common.Fail(c, common.CodeError, "import.file.read.error")
 		return
 	}
+	defer func() { _ = file.Close() }()
 	records, err := impexp.ReadCSV(file)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, "import.file.invalid_csv")
@@ -129,13 +130,12 @@ func (h *HostHandler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	if req.DeptID == 0 {
-		if scope := common.GetDataScope(c); scope != nil && scope.DeptID > 0 {
-			req.DeptID = scope.DeptID
-		}
+	dataScope := common.GetDataScope(c)
+	if req.DeptID == 0 && dataScope != nil && dataScope.DeptID > 0 {
+		req.DeptID = dataScope.DeptID
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.svc(c).Create(req, createdBy)
+	resp, err := h.svc(c).Create(req, createdBy, dataScope)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "cmdbhost.create_failed")
 		return

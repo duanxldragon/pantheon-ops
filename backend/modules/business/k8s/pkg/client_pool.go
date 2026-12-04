@@ -1,7 +1,9 @@
 package pkg
 
 import (
+	"context"
 	"crypto/sha256"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,10 +25,21 @@ type poolKey struct {
 // digest so concurrent request handlers reuse a single authenticated client per
 // credential. Entries are evicted after the idle timeout.
 type ClientPool struct {
-	mu      sync.RWMutex
-	clients map[poolKey]*pooledClient
-	idleTTL time.Duration
-	lastGC  atomic.Int64
+	mu           sync.RWMutex
+	clients      map[poolKey]*pooledClient
+	idleTTL      time.Duration
+	lastGC       atomic.Int64
+	dialOverride func(ctx context.Context, network, addr string) (net.Conn, error)
+}
+
+// SetDialOverride configures a custom dialer for newly created pooled clients
+// (used by in-process integration test fixtures to route validated API server
+// addresses to a local httptest server without relaxing kubeconfig validation).
+func (p *ClientPool) SetDialOverride(dial func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.dialOverride = dial
+	p.clients = make(map[poolKey]*pooledClient)
 }
 
 type pooledClient struct {
@@ -63,13 +76,14 @@ func (p *ClientPool) GetOrCreate(clusterID uint64, kubeconfig string) (*kubernet
 
 	p.mu.RLock()
 	entry, ok := p.clients[key]
+	dialOverride := p.dialOverride
 	p.mu.RUnlock()
 	if ok && entry.clientset != nil {
 		entry.lastUsed.Store(now.UnixNano())
 		return entry.clientset, nil
 	}
 
-	clientset, err := NewClientFromKubeconfig(kubeconfig)
+	clientset, err := newClientFromKubeconfigWithDialer(kubeconfig, dialOverride)
 	if err != nil {
 		return nil, err
 	}

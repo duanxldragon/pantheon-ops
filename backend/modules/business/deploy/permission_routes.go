@@ -86,6 +86,9 @@ func registerDeployPermissionRoutes() error {
 		{Permission: "business:deploy:task:retry", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/tasks/:id/retry"},
 		}},
+		{Permission: "business:deploy:task:rollback", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/deploy/tasks/:id/rollback"},
+		}},
 		{Permission: "business:deploy:task:cancel", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/tasks/:id/cancel"},
 		}},

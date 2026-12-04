@@ -107,8 +107,8 @@ type bizscopeImportRow struct {
 	Existing    *BizScope
 }
 
-// Import 导入业务域
-func (s *Service) Import(records [][]string, createdBy string) (*impexp.ImportResult, error) {
+// Import 导入业务域，并强制校验 DataScope，禁止越权覆盖或创建他部门业务域。
+func (s *Service) Import(records [][]string, createdBy string, dataScopes ...*common.DataScopeReq) (*impexp.ImportResult, error) {
 	result := &impexp.ImportResult{
 		Applied: false,
 		Errors:  []impexp.ImportError{},
@@ -134,6 +134,9 @@ func (s *Service) Import(records [][]string, createdBy string) (*impexp.ImportRe
 		return result, nil
 	}
 
+	dataScope := firstDataScope(dataScopes)
+	targetDeptID, deptErr := resolveImportDeptID(dataScope)
+
 	existingByCode, err := s.loadBizScopesForImport()
 	if err != nil {
 		return nil, err
@@ -154,18 +157,62 @@ func (s *Service) Import(records [][]string, createdBy string) (*impexp.ImportRe
 			seenCode[row.Code] = rowNumber
 		}
 		row.Existing = existingByCode[row.Code]
+		if row.Existing != nil {
+			if !bizScopeVisibleInDataScope(row.Existing, dataScope) {
+				impexp.AppendImportError(result, rowNumber, "code", "permission.denied")
+			}
+		} else if deptErr != nil {
+			impexp.AppendImportError(result, rowNumber, "deptId", deptErr.Error())
+		}
 		rows = append(rows, row)
 	}
 
 	if result.Failed > 0 {
 		return result, nil
 	}
-	if err := s.applyBizscopeImportRows(result, rows, createdBy); err != nil {
+	if err := s.applyBizscopeImportRows(result, rows, createdBy, targetDeptID); err != nil {
 		return nil, err
 	}
 
 	result.Applied = true
 	return result, nil
+}
+
+func resolveImportDeptID(dataScope *common.DataScopeReq) (uint64, error) {
+	if dataScope == nil || dataScope.IsAdmin || dataScope.Mode == "" || dataScope.Mode == common.DataScopeModeAll {
+		return 0, nil
+	}
+	if dataScope.DeptID > 0 {
+		if _, err := validateBizScopeDept(dataScope.DeptID, dataScope); err == nil {
+			return dataScope.DeptID, nil
+		}
+	}
+	if len(dataScope.DeptIDs) == 1 && dataScope.DeptIDs[0] > 0 {
+		return dataScope.DeptIDs[0], nil
+	}
+	return 0, common.NewForbidden("permission.denied")
+}
+
+func bizScopeVisibleInDataScope(scope *BizScope, dataScope *common.DataScopeReq) bool {
+	if scope == nil {
+		return false
+	}
+	if dataScope == nil || dataScope.IsAdmin || dataScope.Mode == "" || dataScope.Mode == common.DataScopeModeAll {
+		return true
+	}
+	switch dataScope.Mode {
+	case common.DataScopeModeDept:
+		return dataScope.DeptID > 0 && scope.DeptID == dataScope.DeptID
+	case common.DataScopeModeDeptAndChildren, common.DataScopeModeCustom:
+		for _, id := range dataScope.DeptIDs {
+			if scope.DeptID == id {
+				return true
+			}
+		}
+		return false
+	default:
+		return false
+	}
 }
 
 func (s *Service) loadBizScopesForImport() (map[string]*BizScope, error) {
@@ -216,7 +263,7 @@ func parseBizscopeImportRow(
 	return row
 }
 
-func (s *Service) applyBizscopeImportRows(result *impexp.ImportResult, rows []bizscopeImportRow, createdBy string) error {
+func (s *Service) applyBizscopeImportRows(result *impexp.ImportResult, rows []bizscopeImportRow, createdBy string, deptID uint64) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		for i := range rows {
 			if rows[i].Existing != nil {
@@ -245,6 +292,7 @@ func (s *Service) applyBizscopeImportRows(result *impexp.ImportResult, rows []bi
 			}
 			scope := BizScope{
 				TenantID:    s.TenantOwnerID(),
+				DeptID:      deptID,
 				Code:        rows[i].Code,
 				Name:        rows[i].Name,
 				Owner:       rows[i].Owner,

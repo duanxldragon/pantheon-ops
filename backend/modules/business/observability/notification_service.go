@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
@@ -22,7 +25,9 @@ import (
 	"gorm.io/gorm"
 )
 
-var notificationSecretFields = []string{"password", "secret", "webhookUrl"}
+const maxNotificationResponseBytes = 64 << 10 // 64 KiB
+
+var notificationSecretFields = []string{"password", "secret", "webhookUrl", "url", "headers"}
 
 // NotificationService manages notification channels and sends alerts.
 type NotificationService struct {
@@ -55,6 +60,83 @@ func (s *NotificationService) WithTenantContext(tc *tenant.Context) (*Notificati
 
 func (s *NotificationService) tenantDB() *gorm.DB { return s.db.Where("tenant_id = ?", s.tenantID) }
 
+func encryptNotificationConfig(config map[string]interface{}) (map[string]interface{}, error) {
+	protected, err := secrets.EncryptConfigFields(config, notificationSecretFields...)
+	if err != nil {
+		return nil, err
+	}
+	if rawHeaders, exists := protected["headers"]; exists {
+		switch typed := rawHeaders.(type) {
+		case map[string]interface{}:
+			if len(typed) > 0 {
+				encoded, err := json.Marshal(typed)
+				if err != nil {
+					return nil, err
+				}
+				encrypted, err := secrets.Encrypt(string(encoded))
+				if err != nil {
+					return nil, err
+				}
+				protected["headers"] = encrypted
+			}
+		case map[string]string:
+			if len(typed) > 0 {
+				encoded, err := json.Marshal(typed)
+				if err != nil {
+					return nil, err
+				}
+				encrypted, err := secrets.Encrypt(string(encoded))
+				if err != nil {
+					return nil, err
+				}
+				protected["headers"] = encrypted
+			}
+		}
+	}
+	return protected, nil
+}
+
+func decryptNotificationConfig(config map[string]interface{}) (map[string]interface{}, error) {
+	plain, err := secrets.DecryptConfigFields(config, notificationSecretFields...)
+	if err != nil {
+		return nil, err
+	}
+	if rawHeaders, ok := plain["headers"].(string); ok && strings.TrimSpace(rawHeaders) != "" {
+		var parsed map[string]interface{}
+		if err := json.Unmarshal([]byte(rawHeaders), &parsed); err != nil {
+			return nil, err
+		}
+		plain["headers"] = parsed
+	}
+	return plain, nil
+}
+
+func redactNotificationConfig(config map[string]interface{}) map[string]interface{} {
+	hasMapHeaders := false
+	if m, ok := config["headers"].(map[string]interface{}); ok && len(m) > 0 {
+		hasMapHeaders = true
+	}
+	redacted := secrets.RedactConfigFields(config, notificationSecretFields...)
+	if hasMapHeaders {
+		redacted["hasSecret"] = true
+	}
+	return redacted
+}
+
+func preserveNotificationConfig(incoming, stored map[string]interface{}) map[string]interface{} {
+	merged := secrets.PreserveStoredFields(incoming, stored, notificationSecretFields...)
+	if incomingHeaders, exists := incoming["headers"]; !exists {
+		if storedHeaders, ok := stored["headers"]; ok {
+			merged["headers"] = storedHeaders
+		}
+	} else if m, ok := incomingHeaders.(map[string]interface{}); ok && len(m) == 0 {
+		if storedHeaders, ok := stored["headers"]; ok {
+			merged["headers"] = storedHeaders
+		}
+	}
+	return merged
+}
+
 // Migrate creates or updates database schema.
 func (s *NotificationService) Migrate() error {
 	if s.db == nil {
@@ -68,7 +150,7 @@ func (s *NotificationService) Migrate() error {
 
 // CreateChannel adds a new notification channel.
 func (s *NotificationService) CreateChannel(dto NotificationChannelDTO, createdBy string, scopes ...*common.DataScopeReq) (*NotificationChannelResponse, error) {
-	protectedConfig, err := secrets.EncryptConfigFields(dto.Config, notificationSecretFields...)
+	protectedConfig, err := encryptNotificationConfig(dto.Config)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +214,8 @@ func (s *NotificationService) UpdateChannel(id uint64, dto NotificationChannelDT
 	if err := json.Unmarshal(record.Config, &storedConfig); err != nil {
 		return err
 	}
-	config := secrets.PreserveStoredFields(dto.Config, storedConfig, notificationSecretFields...)
-	protectedConfig, err := secrets.EncryptConfigFields(config, notificationSecretFields...)
+	config := preserveNotificationConfig(dto.Config, storedConfig)
+	protectedConfig, err := encryptNotificationConfig(config)
 	if err != nil {
 		return err
 	}
@@ -193,7 +275,7 @@ func (s *NotificationService) SendNotification(channelID, eventID, ruleID uint64
 	if err := json.Unmarshal(channel.Config, &config); err != nil {
 		return err
 	}
-	config, err := secrets.DecryptConfigFields(config, notificationSecretFields...)
+	config, err := decryptNotificationConfig(config)
 	if err != nil {
 		return err
 	}
@@ -239,6 +321,10 @@ func (s *NotificationService) SendNotification(channelID, eventID, ruleID uint64
 	return err
 }
 
+func sanitizeSMTPHeader(value string) string {
+	return strings.NewReplacer("\r", "", "\n", "").Replace(value)
+}
+
 func (s *NotificationService) sendEmail(config map[string]interface{}, ruleName, severity string, message map[string]interface{}) error {
 	recipients, _ := config["recipients"].([]interface{})
 	smtpHost, _ := config["smtpHost"].(string)
@@ -250,13 +336,23 @@ func (s *NotificationService) sendEmail(config map[string]interface{}, ruleName,
 	if len(recipients) == 0 || smtpHost == "" {
 		return fmt.Errorf("missing email configuration")
 	}
+	if strings.ContainsAny(fromAddr, "\r\n") {
+		return fmt.Errorf("invalid email sender address")
+	}
 
-	subject := fmt.Sprintf("[%s] Alert: %s", severity, ruleName)
+	subject := sanitizeSMTPHeader(fmt.Sprintf("[%s] Alert: %s", severity, ruleName))
 	body := fmt.Sprintf("Alert Rule: %s\nSeverity: %s\n\n%v", ruleName, severity, message)
 
 	to := make([]string, 0, len(recipients))
 	for _, r := range recipients {
-		if email, ok := r.(string); ok && email != "" {
+		if email, ok := r.(string); ok {
+			email = strings.TrimSpace(email)
+			if email == "" {
+				continue
+			}
+			if strings.ContainsAny(email, "\r\n") {
+				return fmt.Errorf("invalid email recipient")
+			}
 			to = append(to, email)
 		}
 	}
@@ -264,7 +360,7 @@ func (s *NotificationService) sendEmail(config map[string]interface{}, ruleName,
 		return fmt.Errorf("missing email recipients")
 	}
 
-	msg := []byte(fmt.Sprintf("To: %s\r\nSubject: %s\r\n\r\n%s", to[0], subject, body))
+	msg := []byte(fmt.Sprintf("To: %s\r\nSubject: %s\r\n\r\n%s", strings.Join(to, ", "), subject, body))
 
 	if smtpPort != float64(int(smtpPort)) {
 		return fmt.Errorf("invalid SMTP port")
@@ -272,24 +368,57 @@ func (s *NotificationService) sendEmail(config map[string]interface{}, ruleName,
 	return s.sendSMTP(smtpHost, int(smtpPort), username, password, fromAddr, to, msg)
 }
 
+func (s *NotificationService) postJSON(targetURL, method string, timeoutSeconds float64, headers map[string]interface{}, payload interface{}, invalidURLErrPrefix string) error {
+	if err := s.ssrfValidator.ValidateURL(targetURL); err != nil {
+		return fmt.Errorf("%s: %w", invalidURLErrPrefix, err)
+	}
+	if method == "" {
+		method = http.MethodPost
+	}
+	if timeoutSeconds <= 0 {
+		timeoutSeconds = 10
+	}
+
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequest(method, targetURL, bytes.NewBuffer(jsonData))
+	if err != nil {
+		return err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		if strings.ContainsAny(k, "\r\n") {
+			continue
+		}
+		req.Header.Set(k, sanitizeSMTPHeader(fmt.Sprintf("%v", v)))
+	}
+
+	client := s.ssrfValidator.CreateHTTPClient(time.Duration(timeoutSeconds) * time.Second)
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= 400 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxNotificationResponseBytes))
+		return fmt.Errorf("webhook failed with status %d: %s", resp.StatusCode, string(body))
+	}
+
+	return nil
+}
+
 func (s *NotificationService) sendWebhook(config map[string]interface{}, ruleName, severity string, message map[string]interface{}) error {
-	url, _ := config["url"].(string)
+	targetURL, _ := config["url"].(string)
 	method, _ := config["method"].(string)
 	timeout, _ := config["timeout"].(float64)
 
-	if url == "" {
+	if targetURL == "" {
 		return fmt.Errorf("missing webhook url")
-	}
-
-	if err := s.ssrfValidator.ValidateURL(url); err != nil {
-		return fmt.Errorf("observability.webhook_invalid_url: %w", err)
-	}
-
-	if method == "" {
-		method = "POST"
-	}
-	if timeout == 0 {
-		timeout = 10
 	}
 
 	payload := map[string]interface{}{
@@ -299,47 +428,18 @@ func (s *NotificationService) sendWebhook(config map[string]interface{}, ruleNam
 		"timestamp": time.Now().Unix(),
 	}
 
-	jsonData, _ := json.Marshal(payload)
-
-	req, err := http.NewRequest(method, url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return err
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	if headers, ok := config["headers"].(map[string]interface{}); ok {
-		for k, v := range headers {
-			req.Header.Set(k, fmt.Sprintf("%v", v))
-		}
-	}
-
-	client := s.ssrfValidator.CreateHTTPClient(time.Duration(timeout) * time.Second)
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 400 {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("webhook failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	return nil
+	headers, _ := config["headers"].(map[string]interface{})
+	return s.postJSON(targetURL, method, timeout, headers, payload, "observability.webhook_invalid_url")
 }
 
 func (s *NotificationService) sendSlack(config map[string]interface{}, ruleName, severity string, message map[string]interface{}) error {
 	webhookURL, _ := config["webhookUrl"].(string)
 	channel, _ := config["channel"].(string)
 	username, _ := config["username"].(string)
+	timeout, _ := config["timeout"].(float64)
 
 	if webhookURL == "" {
 		return fmt.Errorf("missing slack webhook url")
-	}
-
-	if err := s.ssrfValidator.ValidateURL(webhookURL); err != nil {
-		return fmt.Errorf("observability.slack_invalid_url: %w", err)
 	}
 
 	color := "warning"
@@ -363,29 +463,27 @@ func (s *NotificationService) sendSlack(config map[string]interface{}, ruleName,
 		},
 	}
 
-	return s.sendWebhook(map[string]interface{}{
-		"url":    webhookURL,
-		"method": "POST",
-	}, ruleName, severity, payload)
+	return s.postJSON(webhookURL, http.MethodPost, timeout, nil, payload, "observability.slack_invalid_url")
 }
 
 func (s *NotificationService) sendDingTalk(config map[string]interface{}, ruleName, severity string, message map[string]interface{}) error {
 	webhookURL, _ := config["webhookUrl"].(string)
 	secret, _ := config["secret"].(string)
+	timeout, _ := config["timeout"].(float64)
 
 	if webhookURL == "" {
 		return fmt.Errorf("missing dingtalk webhook url")
 	}
 
-	if err := s.ssrfValidator.ValidateURL(webhookURL); err != nil {
-		return fmt.Errorf("observability.dingtalk_invalid_url: %w", err)
-	}
-
-	timestamp := time.Now().UnixMilli()
-	sign := ""
+	targetURL := webhookURL
 	if secret != "" {
-		sign = s.generateDingTalkSign(timestamp, secret)
-		webhookURL = fmt.Sprintf("%s&timestamp=%d&sign=%s", webhookURL, timestamp, sign)
+		timestamp := time.Now().UnixMilli()
+		sign := s.generateDingTalkSign(timestamp, secret)
+		sep := "&"
+		if !strings.Contains(targetURL, "?") {
+			sep = "?"
+		}
+		targetURL = fmt.Sprintf("%s%stimestamp=%d&sign=%s", targetURL, sep, timestamp, url.QueryEscape(sign))
 	}
 
 	text := fmt.Sprintf("## [%s] %s\n\n%v", severity, ruleName, message)
@@ -398,22 +496,16 @@ func (s *NotificationService) sendDingTalk(config map[string]interface{}, ruleNa
 		},
 	}
 
-	return s.sendWebhook(map[string]interface{}{
-		"url":    webhookURL,
-		"method": "POST",
-	}, ruleName, severity, payload)
+	return s.postJSON(targetURL, http.MethodPost, timeout, nil, payload, "observability.dingtalk_invalid_url")
 }
 
 func (s *NotificationService) sendFeishu(config map[string]interface{}, ruleName, severity string, message map[string]interface{}) error {
 	webhookURL, _ := config["webhookUrl"].(string)
 	secret, _ := config["secret"].(string)
+	timeout, _ := config["timeout"].(float64)
 
 	if webhookURL == "" {
 		return fmt.Errorf("missing feishu webhook url")
-	}
-
-	if err := s.ssrfValidator.ValidateURL(webhookURL); err != nil {
-		return fmt.Errorf("observability.feishu_invalid_url: %w", err)
 	}
 
 	timestamp := time.Now().Unix()
@@ -425,7 +517,7 @@ func (s *NotificationService) sendFeishu(config map[string]interface{}, ruleName
 	text := fmt.Sprintf("[%s] %s\n\n%v", severity, ruleName, message)
 
 	payload := map[string]interface{}{
-		"timestamp": timestamp,
+		"timestamp": strconv.FormatInt(timestamp, 10),
 		"sign":      sign,
 		"msg_type":  "text",
 		"content": map[string]string{
@@ -433,10 +525,7 @@ func (s *NotificationService) sendFeishu(config map[string]interface{}, ruleName
 		},
 	}
 
-	return s.sendWebhook(map[string]interface{}{
-		"url":    webhookURL,
-		"method": "POST",
-	}, ruleName, severity, payload)
+	return s.postJSON(webhookURL, http.MethodPost, timeout, nil, payload, "observability.feishu_invalid_url")
 }
 
 func (s *NotificationService) generateDingTalkSign(timestamp int64, secret string) string {
@@ -449,13 +538,14 @@ func (s *NotificationService) generateDingTalkSign(timestamp int64, secret strin
 func (s *NotificationService) generateFeishuSign(timestamp int64, secret string) string {
 	stringToSign := fmt.Sprintf("%d\n%s", timestamp, secret)
 	h := hmac.New(sha256.New, []byte(stringToSign))
+	_, _ = h.Write([]byte{})
 	return base64.StdEncoding.EncodeToString(h.Sum(nil))
 }
 
 func (s *NotificationService) toChannelResponse(r *NotificationChannel) *NotificationChannelResponse {
 	var config map[string]interface{}
 	_ = json.Unmarshal(r.Config, &config)
-	config = secrets.RedactConfigFields(config, notificationSecretFields...)
+	config = redactNotificationConfig(config)
 
 	return &NotificationChannelResponse{
 		ID:        r.ID,
@@ -480,7 +570,7 @@ func (s *NotificationService) encryptStoredChannelConfigs() error {
 		if err := json.Unmarshal(records[i].Config, &config); err != nil {
 			return err
 		}
-		protected, err := secrets.EncryptConfigFields(config, notificationSecretFields...)
+		protected, err := encryptNotificationConfig(config)
 		if err != nil {
 			return err
 		}

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -10,13 +10,16 @@ import {
   Popconfirm,
   Progress,
   Space,
+  Switch,
   Tag,
   Tabs,
+  Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { AppTable, PageContainer, PageEmpty, PageLoading } from '../../../components';
 import { usePermission } from '../../../hooks/usePermission';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
+import { formatDateTime } from '../../../core/format/dateTime';
 import {
   cancelTask,
   retryTask,
@@ -40,6 +43,8 @@ export default function FiledistDetail() {
   const { hasPerm } = usePermission();
   const { task, targets, events, loading, error, refreshError, refresh } = useTaskDetail(taskId);
   const [submitting, setSubmitting] = useState<{ taskId: number; action: string } | null>(null);
+  const [onlyFailedTargets, setOnlyFailedTargets] = useState(false);
+  const canViewCmdb = hasPerm('business:cmdb:host:view');
   const actionGeneration = useRef(0);
   const actionInFlight = useRef(false);
   useEffect(
@@ -102,12 +107,23 @@ export default function FiledistDetail() {
       : value.startsWith('business.')
         ? t(value, { defaultValue: t('business.filedist.task.transferFailed') })
         : value;
+  const visibleTargets = useMemo(
+    () => (onlyFailedTargets ? targets.filter((target) => resolveTaskStatusKind('filedist', target.status) === 'failed') : targets),
+    [onlyFailedTargets, targets],
+  );
   const targetColumns: ColumnProps<DistributionTargetRow>[] = [
     {
       title: t('business.filedist.hostname'),
       dataIndex: 'host',
-      width: 180,
-      render: (_, row) => `${row.host}:${row.port}`,
+      width: 200,
+      render: (_, row) => {
+        const label = `${row.host}:${row.port}`;
+        return canViewCmdb && row.host ? (
+          <Link to={`/business/cmdb/host?keyword=${encodeURIComponent(row.host)}`}>{label}</Link>
+        ) : (
+          label
+        );
+      },
     },
     { title: t('business.filedist.targetPath'), dataIndex: 'targetPath', width: 220 },
     {
@@ -136,7 +152,12 @@ export default function FiledistDetail() {
     },
   ];
   const eventColumns: ColumnProps<DistributionEventRow>[] = [
-    { title: t('business.filedist.time'), dataIndex: 'createdAt', width: 190 },
+    {
+      title: t('business.filedist.time'),
+      dataIndex: 'createdAt',
+      width: 190,
+      render: (value: string | undefined) => (value ? formatDateTime(value) : '-'),
+    },
     { title: t('business.filedist.type'), dataIndex: 'type', width: 130 },
     { title: t('business.filedist.message'), dataIndex: 'message', width: 260 },
   ];
@@ -254,29 +275,47 @@ export default function FiledistDetail() {
               }
             />
           ) : null}
+          <div className="filedist-detail__kpi-grid">
+            <div className="filedist-detail__kpi-card">
+              <span className="filedist-detail__kpi-label">{t('business.filedist.status')}</span>
+              <div>{status(task.status)}</div>
+              <Progress percent={task.progress ?? 0} size="small" />
+            </div>
+            <div className="filedist-detail__kpi-card">
+              <span className="filedist-detail__kpi-label">{t('business.filedist.totalHosts')}</span>
+              <span className="filedist-detail__kpi-value">
+                {targets.length ? summary.total : task.totalTargets ?? 0}
+              </span>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {`${t(taskStatusLabelKey('running'))} ${summary.running} · ${t(taskStatusLabelKey('pending'))} ${summary.pending}`}
+              </Typography.Text>
+            </div>
+            <div className="filedist-detail__kpi-card">
+              <span className="filedist-detail__kpi-label">{t('business.filedist.success')}</span>
+              <span className="filedist-detail__kpi-value">
+                {targets.length ? summary.succeeded : task.successCount ?? 0}
+              </span>
+            </div>
+            <div className="filedist-detail__kpi-card">
+              <span className="filedist-detail__kpi-label">{t('business.filedist.failed')}</span>
+              <span className="filedist-detail__kpi-value">
+                {targets.length ? summary.failed : task.failedCount ?? 0}
+              </span>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {`${t(taskStatusLabelKey('retryable'))} ${summary.retryable} · ${t(taskStatusLabelKey('unknown'))} ${summary.unknown}`}
+              </Typography.Text>
+            </div>
+          </div>
           <Descriptions
             className="filedist-detail__summary"
-            column={1}
-            title={t('business.filedist.taskOverview')}
+            column={{ xs: 1, sm: 2, lg: 3 }}
+            size="small"
             data={[
               { label: t('business.filedist.taskName'), value: task.name || '-' },
               { label: t('business.filedist.fileName'), value: task.fileName || '-' },
-              { label: t('business.filedist.status'), value: status(task.status) },
-              {
-                label: t('business.filedist.overallProgress'),
-                value: <Progress percent={task.progress ?? 0} />,
-              },
-              { label: t('business.filedist.totalHosts'), value: targets.length ? summary.total : task.totalTargets ?? 0 },
-              { label: t('business.filedist.success'), value: targets.length ? summary.succeeded : task.successCount ?? 0 },
-              { label: t('business.filedist.failed'), value: targets.length ? summary.failed : task.failedCount ?? 0 },
-              { label: t(taskStatusLabelKey('pending')), value: summary.pending },
-              { label: t(taskStatusLabelKey('running')), value: summary.running },
-              { label: t(taskStatusLabelKey('retryable')), value: summary.retryable },
-              { label: t(taskStatusLabelKey('unknown')), value: summary.unknown },
-              { label: t('business.filedist.create.scheduledAt'), value: task.scheduledAt || '-' },
-              { label: t('business.filedist.startedAt'), value: task.startedAt || '-' },
-              { label: t('business.filedist.finishedAt'), value: task.finishedAt || '-' },
-              { label: t('business.filedist.message'), value: errorMessage(task.error) },
+              { label: t('business.filedist.create.scheduledAt'), value: task.scheduledAt ? formatDateTime(task.scheduledAt) : '-' },
+              { label: t('business.filedist.startedAt'), value: task.startedAt ? formatDateTime(task.startedAt) : '-' },
+              { label: t('business.filedist.finishedAt'), value: task.finishedAt ? formatDateTime(task.finishedAt) : '-' },
             ]}
           />
         </Card>
@@ -286,16 +325,22 @@ export default function FiledistDetail() {
               key="hosts"
               title={t('business.filedist.hostsTab', { count: targets.length })}
             >
-              {targets.length ? (
+              <div className="filedist-detail__table-toolbar">
+                <Space size={8}>
+                  <Switch checked={onlyFailedTargets} onChange={setOnlyFailedTargets} size="small" />
+                  <Typography.Text>{t('business.filedist.onlyFailedTargets')}</Typography.Text>
+                </Space>
+              </div>
+              {visibleTargets.length ? (
                 <AppTable
                   rowKey="id"
                   columns={targetColumns}
-                  data={targets}
+                  data={visibleTargets}
                   pagination={false}
                   scroll={{ x: 980 }}
                 />
               ) : (
-                <PageEmpty description={t('business.filedist.noTargets')} />
+                <PageEmpty description={t(onlyFailedTargets ? 'business.filedist.noFailedTargets' : 'business.filedist.noTargets')} />
               )}
             </Tabs.TabPane>
             <Tabs.TabPane

@@ -384,7 +384,7 @@ func (s *IngressService) Delete(id uint64, dataScope *common.DataScopeReq) error
 		return errors.New("database.not_initialized")
 	}
 	var record Ingress
-	if err := s.db.Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
+	if err := s.scoped(s.db).Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New("k8s.ingress.not_found")
 		}
@@ -565,6 +565,9 @@ func fromK8s(item *networkingv1.Ingress, tenantID, clusterID, businessScopeID, d
 
 // fromK8sRulePaths maps one ingress rule's HTTP paths onto the snapshot shape.
 func fromK8sRulePaths(rule networkingv1.IngressRule) []IngressRulePath {
+	if rule.HTTP == nil {
+		return []IngressRulePath{}
+	}
 	paths := make([]IngressRulePath, 0, len(rule.HTTP.Paths))
 	for _, p := range rule.HTTP.Paths {
 		paths = append(paths, fromK8sRulePath(p))

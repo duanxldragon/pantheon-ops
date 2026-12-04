@@ -19,6 +19,8 @@ describe('shared task status vocabulary', () => {
 
     expect(resolveTaskStatusKind('filedist', 'partial')).toBe('partial');
     expect(resolveTaskStatusKind('deploy', 'pause_requested')).toBe('running');
+    expect(resolveTaskStatusKind('deploy', 'paused')).toBe('pending');
+    expect(hasRemoteUnknown('deploy', ['paused'])).toBe(false);
   });
 
   it('treats a timed-out rollout as remote unknown', () => {

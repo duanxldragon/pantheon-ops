@@ -1,18 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag } from '@arco-design/web-react';
-import { IconDelete, IconEdit, IconPlus, IconSend } from '@arco-design/web-react/icon';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Divider,
+  Form,
+  Input,
+  InputNumber,
+  Message,
+  Popconfirm,
+  Select,
+  Space,
+  Switch,
+  Tabs,
+  Tag,
+  Timeline,
+  Typography,
+} from '@arco-design/web-react';
+import { IconDelete, IconEdit, IconEye, IconLaunch, IconPlus, IconSend } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
 import type { TFunction } from 'i18next';
-import { AppModal, AppTable, GovernanceSummaryBar, PageContainer, PageEmpty, PageError, PageLoading, SearchToolbar, buildStandardPagination } from '../../../components';
+import {
+  AppDrawer,
+  AppModal,
+  AppTable,
+  GovernanceSummaryBar,
+  PageContainer,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  SearchToolbar,
+  buildStandardPagination,
+} from '../../../components';
+import { formatDateTime } from '../../../core/format/dateTime';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import {
   createAlertRule,
   createNotificationChannel,
   deleteAlertRule,
   deleteNotificationChannel,
+  getAlertEventDetail,
   getAlertEventList,
   getAlertRuleList,
   getDatasourceList,
@@ -36,6 +67,38 @@ const FormItem = Form.Item;
 
 // Server pagination page size for the alert rule and event tables.
 const ALERT_PAGE_SIZE = 20;
+const DISPOSITION_STORAGE_KEY = 'pantheon.observability.alertEventDispositions';
+
+type AlertDispositionAction = 'acknowledged' | 'silenced' | 'handled';
+
+interface AlertDispositionEntry {
+  action: AlertDispositionAction;
+  note?: string;
+  at: string;
+}
+
+type DispositionMap = Record<string, AlertDispositionEntry[]>;
+
+function loadDispositions(): DispositionMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.sessionStorage.getItem(DISPOSITION_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as DispositionMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDispositions(map: DispositionMap): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(DISPOSITION_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota / private mode failures.
+  }
+}
 
 interface RuleFormValues {
   name: string;
@@ -97,6 +160,59 @@ function severityTagColor(value: string): string {
   return 'arcoblue';
 }
 
+function eventStatusTagColor(status: string): string {
+  if (status === 'firing') return 'red';
+  if (status === 'acknowledged') return 'arcoblue';
+  if (status === 'silenced') return 'orange';
+  if (status === 'handled' || status === 'resolved') return 'green';
+  return 'gray';
+}
+
+function formatTriggerValue(value: number | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '-';
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
+}
+
+function extractEventLabels(event: AlertEventRow, ruleById: Map<number, AlertRuleRow>): Record<string, string> {
+  if (event.labels && Object.keys(event.labels).length > 0) {
+    return event.labels;
+  }
+  return ruleById.get(event.ruleId)?.labels ?? {};
+}
+
+function extractServiceLabel(labels: Record<string, string>): string {
+  const candidates = ['service', 'app', 'application', 'job', 'instance'];
+  for (const key of candidates) {
+    const value = labels[key]?.trim();
+    if (value) return value;
+  }
+  return '';
+}
+
+function buildTroubleshootWindow(event: AlertEventRow): { start: string; end: string } {
+  const firedMs = Date.parse(event.firedAt);
+  const baseFiredMs = Number.isFinite(firedMs) ? firedMs : Date.now() - 15 * 60_000;
+  const resolvedMs = event.resolvedAt ? Date.parse(event.resolvedAt) : Number.NaN;
+  const startMs = baseFiredMs - 15 * 60_000;
+  let endMs = Number.isFinite(resolvedMs) && resolvedMs > baseFiredMs ? resolvedMs + 5 * 60_000 : baseFiredMs + 15 * 60_000;
+  if (endMs - startMs > 24 * 60 * 60_000) {
+    endMs = startMs + 24 * 60 * 60_000;
+  }
+  return {
+    start: new Date(startMs).toISOString(),
+    end: new Date(endMs).toISOString(),
+  };
+}
+
+function effectiveEventStatus(event: AlertEventRow, dispositions: DispositionMap): string {
+  if (event.status === 'resolved') return 'resolved';
+  const entries = dispositions[String(event.id)];
+  if (entries && entries.length > 0) {
+    return entries[entries.length - 1].action;
+  }
+  return event.status;
+}
+
 function configString(config: Record<string, unknown> | undefined, key: string): string {
   const value = config?.[key];
   return typeof value === 'string' ? value : '';
@@ -154,8 +270,31 @@ function buildRuleColumns(options: {
     { title: t('observability.alert_rule.name'), dataIndex: 'name', width: 200 },
     { title: t('observability.alert_rule.metric_source'), dataIndex: 'datasourceName', width: 180 },
     { title: t('observability.alert_rule.promql'), dataIndex: 'query', ellipsis: true },
-    { title: t('observability.alert_rule.severity'), dataIndex: 'severity', width: 110, render: (value: string) => <Tag color={severityTagColor(value)}>{value}</Tag> },
-    { title: t('observability.alert_rule.status'), dataIndex: 'enabled', width: 90, render: (enabled: boolean, row) => <Switch checked={enabled} disabled={!canUpdateRule} onChange={async (checked) => { await toggleAlertRule(row.id, checked); await load(); }} /> },
+    {
+      title: t('observability.alert_rule.severity'),
+      dataIndex: 'severity',
+      width: 110,
+      render: (value: string) => (
+        <Tag color={severityTagColor(value)}>
+          {t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
+        </Tag>
+      ),
+    },
+    {
+      title: t('observability.alert_rule.status'),
+      dataIndex: 'enabled',
+      width: 90,
+      render: (enabled: boolean, row) => (
+        <Switch
+          checked={enabled}
+          disabled={!canUpdateRule}
+          onChange={async (checked) => {
+            await toggleAlertRule(row.id, checked);
+            await load();
+          }}
+        />
+      ),
+    },
     { title: t('business.observability.alertCenter.firedCount'), dataIndex: 'firedCount', width: 90 },
     {
       title: t('common.action'),
@@ -163,21 +302,120 @@ function buildRuleColumns(options: {
       fixed: 'right',
       render: (_: unknown, row) => (
         <Space className="system-list__actions">
-          {canUpdateRule ? <Button type="text" icon={<IconEdit />} onClick={() => onEdit(row)}>{t('common.edit')}</Button> : null}
-          {canDeleteRule ? <Popconfirm title={t('observability.alert_rule.delete_confirm')} onOk={async () => { await deleteAlertRule(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}
+          {canUpdateRule ? (
+            <Button type="text" icon={<IconEdit />} onClick={() => onEdit(row)}>
+              {t('common.edit')}
+            </Button>
+          ) : null}
+          {canDeleteRule ? (
+            <Popconfirm
+              title={t('observability.alert_rule.delete_confirm')}
+              onOk={async () => {
+                await deleteAlertRule(row.id);
+                await load();
+              }}
+            >
+              <Button type="text" status="danger" icon={<IconDelete />}>
+                {t('common.delete')}
+              </Button>
+            </Popconfirm>
+          ) : null}
         </Space>
       ),
     },
   ];
 }
 
-function buildEventColumns(t: TFunction): ColumnProps<AlertEventRow>[] {
+function buildEventColumns(options: {
+  t: TFunction;
+  ruleById: Map<number, AlertRuleRow>;
+  dispositions: DispositionMap;
+  onOpenDetail: (row: AlertEventRow) => void;
+}): ColumnProps<AlertEventRow>[] {
+  const { t, ruleById, dispositions, onOpenDetail } = options;
   return [
-    { title: t('observability.alert_record.rule_name'), dataIndex: 'ruleName', width: 220 },
-    { title: t('observability.alert_record.severity'), dataIndex: 'severity', width: 110, render: (value: string) => <Tag color={severityTagColor(value)}>{value}</Tag> },
-    { title: t('observability.alert_record.status'), dataIndex: 'status', width: 110, render: (value: string) => <Tag color={value === 'firing' ? 'red' : 'green'}>{value}</Tag> },
-    { title: t('observability.alert_record.fired_at'), dataIndex: 'firedAt', width: 190, render: (value: string) => new Date(value).toLocaleString() },
-    { title: t('observability.alert_record.resolved_at'), dataIndex: 'resolvedAt', width: 190, render: (value?: string) => value ? new Date(value).toLocaleString() : '-' },
+    {
+      title: t('observability.alert_record.rule_name'),
+      dataIndex: 'ruleName',
+      width: 220,
+      render: (value: string, row) => (
+        <Button type="text" style={{ padding: 0 }} onClick={() => onOpenDetail(row)}>
+          {value}
+        </Button>
+      ),
+    },
+    {
+      title: t('observability.alert_record.severity'),
+      dataIndex: 'severity',
+      width: 105,
+      render: (value: string) => (
+        <Tag color={severityTagColor(value)}>
+          {t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
+        </Tag>
+      ),
+    },
+    {
+      title: t('observability.alert_record.status'),
+      dataIndex: 'status',
+      width: 120,
+      render: (_: string, row) => {
+        const status = effectiveEventStatus(row, dispositions);
+        return (
+          <Tag color={eventStatusTagColor(status)}>
+            {t(`business.observability.alertCenter.eventStatus.${status}`, { defaultValue: status })}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: t('business.observability.alertCenter.field.value'),
+      dataIndex: 'value',
+      width: 110,
+      render: (value: number) => <Typography.Text code>{formatTriggerValue(value)}</Typography.Text>,
+    },
+    {
+      title: t('business.observability.alertCenter.field.labels'),
+      dataIndex: 'labels',
+      width: 260,
+      render: (_: unknown, row) => {
+        const entries = Object.entries(extractEventLabels(row, ruleById));
+        if (entries.length === 0) return '-';
+        const visible = entries.slice(0, 3);
+        const hiddenCount = entries.length - visible.length;
+        return (
+          <Space wrap size={4}>
+            {visible.map(([k, v]) => (
+              <Tag key={k} size="small" color="gray">
+                {`${k}=${v}`}
+              </Tag>
+            ))}
+            {hiddenCount > 0 ? <Tag size="small">{`+${hiddenCount}`}</Tag> : null}
+          </Space>
+        );
+      },
+    },
+    {
+      title: t('observability.alert_record.fired_at'),
+      dataIndex: 'firedAt',
+      width: 185,
+      render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: t('observability.alert_record.resolved_at'),
+      dataIndex: 'resolvedAt',
+      width: 185,
+      render: (value?: string) => (value ? formatDateTime(value) : '-'),
+    },
+    {
+      title: t('common.action'),
+      width: 110,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <Button type="text" icon={<IconEye />} onClick={() => onOpenDetail(row)}>
+          {t('common.detail')}
+        </Button>
+      ),
+    },
   ];
 }
 
@@ -193,37 +431,76 @@ function buildChannelColumns(options: {
   return [
     { title: t('business.observability.alertCenter.field.name'), dataIndex: 'name', width: 200 },
     { title: t('business.observability.alertCenter.field.type'), dataIndex: 'type', width: 120, render: (value: string) => <Tag color="cyan">{value}</Tag> },
-    { title: t('business.observability.alertCenter.field.status'), dataIndex: 'enabled', width: 120, render: (enabled: boolean, row) => <Tag color={enabled && row.status === 'active' ? 'green' : 'gray'}>{enabled ? (row.status || 'active') : 'disabled'}</Tag> },
+    {
+      title: t('business.observability.alertCenter.field.status'),
+      dataIndex: 'enabled',
+      width: 120,
+      render: (enabled: boolean, row) => {
+        const key = enabled ? (row.status || 'active') : 'disabled';
+        return (
+          <Tag color={enabled && row.status === 'active' ? 'green' : 'gray'}>
+            {t(`business.observability.alertCenter.channelStatus.${key}`, { defaultValue: key })}
+          </Tag>
+        );
+      },
+    },
     {
       title: t('common.action'),
       width: 260,
       fixed: 'right',
-      render: (_: unknown, row) => canManageChannels ? (
-        <Space className="system-list__actions">
-          <Popconfirm title={t('business.observability.alertCenter.channelTestConfirm')} onOk={() => onTest(row)}>
-            <Button type="text" icon={<IconSend />} loading={testingId === row.id}>{t('business.observability.alertCenter.channelTest')}</Button>
-          </Popconfirm>
-          <Button type="text" icon={<IconEdit />} onClick={() => onEdit(row)}>{t('common.edit')}</Button>
-          <Popconfirm title={t('business.observability.alertCenter.channelDeleteConfirm')} onOk={async () => { await deleteNotificationChannel(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm>
-        </Space>
-      ) : null,
+      render: (_: unknown, row) =>
+        canManageChannels ? (
+          <Space className="system-list__actions">
+            <Popconfirm title={t('business.observability.alertCenter.channelTestConfirm')} onOk={() => onTest(row)}>
+              <Button type="text" icon={<IconSend />} loading={testingId === row.id}>
+                {t('business.observability.alertCenter.channelTest')}
+              </Button>
+            </Popconfirm>
+            <Button type="text" icon={<IconEdit />} onClick={() => onEdit(row)}>
+              {t('common.edit')}
+            </Button>
+            <Popconfirm
+              title={t('business.observability.alertCenter.channelDeleteConfirm')}
+              onOk={async () => {
+                await deleteNotificationChannel(row.id);
+                await load();
+              }}
+            >
+              <Button type="text" status="danger" icon={<IconDelete />}>
+                {t('common.delete')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : null,
     },
   ];
 }
 
 export default function AlertCenter() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { hasPerm } = usePermission();
   const [searchParams, setSearchParams] = useSearchParams();
   const generation = useRef(0);
   const statusFilter = searchParams.get('status') === 'error' ? 'error' : undefined;
   const keywordFilter = searchParams.get('keyword')?.slice(0, 128);
+  const initialTab = useMemo(() => {
+    const requested = searchParams.get('tab');
+    if (requested === 'rules' || requested === 'events' || requested === 'channels') {
+      return requested;
+    }
+    return statusFilter === 'error' ? 'rules' : 'events';
+  }, [searchParams, statusFilter]);
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const [eventKeyword, setEventKeyword] = useState('');
+  const [eventStatusFilter, setEventStatusFilter] = useState<string | undefined>(undefined);
+  const [eventSeverityFilter, setEventSeverityFilter] = useState<string | undefined>(undefined);
   const [rules, setRules] = useState<AlertRuleRow[]>([]);
   const [events, setEvents] = useState<AlertEventRow[]>([]);
   // Filter changes restart both tables without an effect: the page state is
   // tagged with the filter signature and derived back to page one once the
   // current filter no longer matches it.
-  const filterSignature = `${statusFilter ?? ''}|${keywordFilter ?? ''}`;
+  const filterSignature = `${statusFilter ?? ''}|${keywordFilter ?? ''}|${eventStatusFilter ?? ''}|${eventSeverityFilter ?? ''}`;
   const [pagination, setPagination] = useState({ signature: filterSignature, rule: 1, event: 1 });
   const rulePage = pagination.signature === filterSignature ? pagination.rule : 1;
   const eventPage = pagination.signature === filterSignature ? pagination.event : 1;
@@ -239,6 +516,10 @@ export default function AlertCenter() {
   const [channelVisible, setChannelVisible] = useState(false);
   const [editingChannel, setEditingChannel] = useState<NotificationChannelRow | null>(null);
   const [testingId, setTestingId] = useState<number | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<AlertEventRow | null>(null);
+  const [eventDetailLoading, setEventDetailLoading] = useState(false);
+  const [dispositionNote, setDispositionNote] = useState('');
+  const [dispositions, setDispositions] = useState<DispositionMap>(() => loadDispositions());
   const [ruleForm] = Form.useForm<RuleFormValues>();
   const [channelForm] = Form.useForm<ChannelFormValues>();
   const channelType = Form.useWatch('type', channelForm);
@@ -248,15 +529,22 @@ export default function AlertCenter() {
   const canDeleteRule = hasPerm('business:observability:alert_rule:delete');
   const canManageChannels = hasPerm('business:observability:notification:update');
   const canViewDatasources = hasPerm('business:observability:metric_source:view');
+  const canViewLogs = hasPerm('business:observability:logs:view');
 
   const load = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
     setError(null);
     try {
+      const serverEventStatus = eventStatusFilter === 'firing' || eventStatusFilter === 'resolved' ? eventStatusFilter : undefined;
       const [ruleResponse, eventResponse, channelResponse, datasourceResponse] = await Promise.all([
         getAlertRuleList({ page: rulePage, pageSize: ALERT_PAGE_SIZE, status: statusFilter, keyword: keywordFilter }),
-        getAlertEventList({ page: eventPage, pageSize: ALERT_PAGE_SIZE }),
+        getAlertEventList({
+          page: eventPage,
+          pageSize: ALERT_PAGE_SIZE,
+          status: serverEventStatus,
+          severity: eventSeverityFilter,
+        }),
         getNotificationChannelList(),
         canViewDatasources ? getDatasourceList() : Promise.resolve({ items: [] }),
       ]);
@@ -273,7 +561,7 @@ export default function AlertCenter() {
     } finally {
       if (current === generation.current) setLoading(false);
     }
-  }, [statusFilter, keywordFilter, canViewDatasources, rulePage, eventPage]);
+  }, [statusFilter, keywordFilter, canViewDatasources, rulePage, eventPage, eventStatusFilter, eventSeverityFilter]);
 
   useEffect(() => {
     queueMicrotask(() => void load());
@@ -283,6 +571,110 @@ export default function AlertCenter() {
     return () => { generation.current++; };
   }, [load]);
 
+  const ruleById = useMemo(() => {
+    const map = new Map<number, AlertRuleRow>();
+    rules.forEach((rule) => map.set(rule.id, rule));
+    return map;
+  }, [rules]);
+
+  const filteredEvents = useMemo(() => {
+    const trimmed = eventKeyword.trim().toLowerCase();
+    return events.filter((item) => {
+      if (eventStatusFilter && effectiveEventStatus(item, dispositions) !== eventStatusFilter) {
+        return false;
+      }
+      if (!trimmed) return true;
+      const labels = extractEventLabels(item, ruleById);
+      const haystack = [
+        item.ruleName,
+        item.query ?? '',
+        formatTriggerValue(item.value),
+        ...Object.entries(labels).map(([k, v]) => `${k}=${v}`),
+        ...Object.values(item.annotations ?? {}),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(trimmed);
+    });
+  }, [dispositions, eventKeyword, eventStatusFilter, events, ruleById]);
+
+  const openEventDetail = useCallback((row: AlertEventRow) => {
+    setSelectedEvent(row);
+    setDispositionNote('');
+    setEventDetailLoading(true);
+    void getAlertEventDetail(row.id)
+      .then((detail) => {
+        setSelectedEvent((current) => (current && current.id === row.id ? { ...current, ...detail } : current));
+      })
+      .catch(() => {
+        // Fallback to list row data if detail endpoint is unavailable.
+      })
+      .finally(() => {
+        setEventDetailLoading(false);
+      });
+  }, []);
+
+  const recordDisposition = useCallback(
+    (action: AlertDispositionAction) => {
+      if (!selectedEvent || !canUpdateRule) return;
+      const key = String(selectedEvent.id);
+      const entry: AlertDispositionEntry = {
+        action,
+        note: dispositionNote.trim() || undefined,
+        at: new Date().toISOString(),
+      };
+      setDispositions((previous) => {
+        const next: DispositionMap = {
+          ...previous,
+          [key]: [...(previous[key] ?? []), entry],
+        };
+        saveDispositions(next);
+        return next;
+      });
+      setDispositionNote('');
+      Message.success(
+        t('business.observability.alertCenter.eventDetail.dispositionSaved', {
+          status: t(`business.observability.alertCenter.eventStatus.${action}`),
+        }),
+      );
+    },
+    [canUpdateRule, dispositionNote, selectedEvent, t],
+  );
+
+  const openMonitoringDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const service = extractServiceLabel(labels);
+      const query = event.query || ruleById.get(event.ruleId)?.query || '';
+      const windowBounds = buildTroubleshootWindow(event);
+      const params = new URLSearchParams();
+      params.set('tab', 'queries');
+      if (query) params.set('query', query);
+      if (service) params.set('service', service);
+      params.set('start', windowBounds.start);
+      params.set('end', windowBounds.end);
+      navigate(`/business/observability/monitoring?${params.toString()}`);
+    },
+    [navigate, ruleById],
+  );
+
+  const openLogsDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const service = extractServiceLabel(labels);
+      const windowBounds = buildTroubleshootWindow(event);
+      const params = new URLSearchParams();
+      if (service) {
+        params.set('service', service);
+        params.set('query', `{service="${service.replaceAll('"', '\\"')}"}`);
+      }
+      params.set('start', windowBounds.start);
+      params.set('end', windowBounds.end);
+      navigate(`/business/observability/logs?${params.toString()}`);
+    },
+    [navigate, ruleById],
+  );
+
   const openCreateRule = useCallback(() => {
     setEditingRule(null);
     ruleForm.resetFields();
@@ -290,19 +682,22 @@ export default function AlertCenter() {
     setRuleVisible(true);
   }, [ruleForm]);
 
-  const openEditRule = useCallback((row: AlertRuleRow) => {
-    setEditingRule(row);
-    ruleForm.setFieldsValue({
-      name: row.name,
-      datasourceId: row.datasourceId,
-      query: row.query,
-      interval: row.interval,
-      forDuration: row.forDuration,
-      severity: row.severity as RuleFormValues['severity'],
-      notificationChannels: row.notificationChannels ?? [],
-    });
-    setRuleVisible(true);
-  }, [ruleForm]);
+  const openEditRule = useCallback(
+    (row: AlertRuleRow) => {
+      setEditingRule(row);
+      ruleForm.setFieldsValue({
+        name: row.name,
+        datasourceId: row.datasourceId,
+        query: row.query,
+        interval: row.interval,
+        forDuration: row.forDuration,
+        severity: row.severity as RuleFormValues['severity'],
+        notificationChannels: row.notificationChannels ?? [],
+      });
+      setRuleVisible(true);
+    },
+    [ruleForm],
+  );
 
   const submitRule = useCallback(async () => {
     const values = await ruleForm.validate();
@@ -327,7 +722,9 @@ export default function AlertCenter() {
       ruleForm.resetFields();
       await load();
     } catch {
-      Message.error(t(editingRule ? 'business.observability.alertCenter.ruleUpdateFailed' : 'business.observability.alertCenter.ruleCreateFailed'));
+      Message.error(
+        t(editingRule ? 'business.observability.alertCenter.ruleUpdateFailed' : 'business.observability.alertCenter.ruleCreateFailed'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -340,22 +737,25 @@ export default function AlertCenter() {
     setChannelVisible(true);
   }, [channelForm]);
 
-  const openEditChannel = useCallback((row: NotificationChannelRow) => {
-    const config = channelTypeConfig(row);
-    setEditingChannel(row);
-    channelForm.setFieldsValue({
-      name: row.name,
-      type: row.type as ChannelFormValues['type'],
-      enabled: row.enabled,
-      webhookUrl: row.type === 'webhook' ? configString(config, 'url') : configString(config, 'webhookUrl'),
-      smtpHost: configString(config, 'smtpHost'),
-      smtpPort: configNumber(config, 'smtpPort') ?? 465,
-      username: configString(config, 'username'),
-      fromAddr: configString(config, 'fromAddr'),
-      recipients: configRecipients(config),
-    });
-    setChannelVisible(true);
-  }, [channelForm]);
+  const openEditChannel = useCallback(
+    (row: NotificationChannelRow) => {
+      const config = channelTypeConfig(row);
+      setEditingChannel(row);
+      channelForm.setFieldsValue({
+        name: row.name,
+        type: row.type as ChannelFormValues['type'],
+        enabled: row.enabled,
+        webhookUrl: row.type === 'webhook' ? configString(config, 'url') : configString(config, 'webhookUrl'),
+        smtpHost: configString(config, 'smtpHost'),
+        smtpPort: configNumber(config, 'smtpPort') ?? 465,
+        username: configString(config, 'username'),
+        fromAddr: configString(config, 'fromAddr'),
+        recipients: configRecipients(config),
+      });
+      setChannelVisible(true);
+    },
+    [channelForm],
+  );
 
   const submitChannel = useCallback(async () => {
     const values = await channelForm.validate();
@@ -379,62 +779,325 @@ export default function AlertCenter() {
       channelForm.resetFields();
       await load();
     } catch {
-      Message.error(t(editingChannel ? 'business.observability.alertCenter.channelUpdateFailed' : 'business.observability.alertCenter.channelCreateFailed'));
+      Message.error(
+        t(
+          editingChannel
+            ? 'business.observability.alertCenter.channelUpdateFailed'
+            : 'business.observability.alertCenter.channelCreateFailed',
+        ),
+      );
     } finally {
       setSubmitting(false);
     }
   }, [channelForm, editingChannel, load, t]);
 
-  const testChannel = useCallback(async (row: NotificationChannelRow) => {
-    setTestingId(row.id);
-    try {
-      await testNotificationChannel(row.id);
-      Message.success(t('business.observability.alertCenter.channelTestSuccess'));
-    } catch {
-      Message.error(t('business.observability.alertCenter.channelTestFailed'));
-    } finally {
-      setTestingId(null);
-    }
-  }, [t]);
+  const testChannel = useCallback(
+    async (row: NotificationChannelRow) => {
+      setTestingId(row.id);
+      try {
+        await testNotificationChannel(row.id);
+        Message.success(t('business.observability.alertCenter.channelTestSuccess'));
+      } catch {
+        Message.error(t('business.observability.alertCenter.channelTestFailed'));
+      } finally {
+        setTestingId(null);
+      }
+    },
+    [t],
+  );
 
-  const ruleColumns = useMemo<ColumnProps<AlertRuleRow>[]>( // eslint-disable-next-line react-hooks/refs -- load reads a ref only in event handlers (onChange/onOk); never during render
+  const ruleColumns = useMemo<ColumnProps<AlertRuleRow>[]>(
+    // eslint-disable-next-line react-hooks/refs -- load reads a ref only in event handlers (onChange/onOk); never during render
     () => buildRuleColumns({ t, canDeleteRule, canUpdateRule, load, onEdit: openEditRule }),
     [canDeleteRule, canUpdateRule, load, t, openEditRule],
   );
 
-  const eventColumns = useMemo<ColumnProps<AlertEventRow>[]>(() => buildEventColumns(t), [t]);
+  const eventColumns = useMemo<ColumnProps<AlertEventRow>[]>(
+    () => buildEventColumns({ t, ruleById, dispositions, onOpenDetail: openEventDetail }),
+    [dispositions, openEventDetail, ruleById, t],
+  );
 
-  const channelColumns = useMemo<ColumnProps<NotificationChannelRow>[]>( // eslint-disable-next-line react-hooks/refs -- load reads a ref only in event handlers (onChange/onOk); never during render
+  const channelColumns = useMemo<ColumnProps<NotificationChannelRow>[]>(
+    // eslint-disable-next-line react-hooks/refs -- load reads a ref only in event handlers (onChange/onOk); never during render
     () => buildChannelColumns({ t, canManageChannels, load, onEdit: openEditChannel, testingId, onTest: (row) => void testChannel(row) }),
     [canManageChannels, load, t, openEditChannel, testingId, testChannel],
   );
 
+  const selectedLabels = selectedEvent ? extractEventLabels(selectedEvent, ruleById) : {};
+  const selectedQuery = selectedEvent ? selectedEvent.query || ruleById.get(selectedEvent.ruleId)?.query || '' : '';
+  const selectedStatus = selectedEvent ? effectiveEventStatus(selectedEvent, dispositions) : '';
+  const selectedDispositions = selectedEvent ? dispositions[String(selectedEvent.id)] ?? [] : [];
+
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
-        <GovernanceSummaryBar eyebrow={t('business.observability.alertCenter.hero.eyebrow')} title={t('operations.observability.alertCenter.menu')} description={t('business.observability.alertCenter.hero.title')} metrics={[
-          { key: 'rules', label: t('business.observability.alertCenter.hero.rules'), value: ruleTotal },
-          { key: 'active', label: t('business.observability.alertCenter.hero.active'), value: rules.filter((item) => item.enabled).length },
-          { key: 'firing', label: t('business.observability.alertCenter.hero.firing'), value: events.filter((item) => item.status === 'firing').length },
-          { key: 'channels', label: t('business.observability.alertCenter.hero.channels'), value: channels.length },
-        ]} />
-        {statusFilter || keywordFilter ? <Alert type="info" content={t('business.dashboard.alertFilter', { name: keywordFilter ?? '' })} closable onClose={() => {
-          const next = new URLSearchParams(searchParams);
-          next.delete('status'); next.delete('keyword'); setSearchParams(next);
-        }} /> : null}
+        <GovernanceSummaryBar
+          eyebrow={t('business.observability.alertCenter.hero.eyebrow')}
+          title={t('operations.observability.alertCenter.menu')}
+          description={t('business.observability.alertCenter.hero.title')}
+          metrics={[
+            { key: 'firing', label: t('business.observability.alertCenter.hero.firing'), value: events.filter((item) => item.status === 'firing').length },
+            { key: 'rules', label: t('business.observability.alertCenter.hero.rules'), value: ruleTotal },
+            { key: 'active', label: t('business.observability.alertCenter.hero.active'), value: rules.filter((item) => item.enabled).length },
+            { key: 'channels', label: t('business.observability.alertCenter.hero.channels'), value: channels.length },
+          ]}
+        />
+        {statusFilter || keywordFilter ? (
+          <Alert
+            type="info"
+            content={t('business.dashboard.alertFilter', { name: keywordFilter ?? '' })}
+            closable
+            onClose={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('status');
+              next.delete('keyword');
+              setSearchParams(next);
+            }}
+          />
+        ) : null}
         {loading && rules.length === 0 && events.length === 0 ? <PageLoading /> : null}
         {error && rules.length === 0 && events.length === 0 ? <PageError onRetry={() => void load()} /> : null}
-        {!error ? <AlertTabs t={t} loading={loading} rules={rules} events={events} channels={channels} datasources={datasources} ruleColumns={ruleColumns} eventColumns={eventColumns} channelColumns={channelColumns} canCreateRule={canCreateRule} canManageChannels={canManageChannels} onAddRule={openCreateRule} onAddChannel={openCreateChannel} rulePage={rulePage} ruleTotal={ruleTotal} eventPage={eventPage} eventTotal={eventTotal} onRulePageChange={(page) => setPagination({ signature: filterSignature, rule: page, event: eventPage })} onEventPageChange={(page) => setPagination({ signature: filterSignature, rule: rulePage, event: page })} /> : null}
+        {!error ? (
+          <AlertTabs
+            t={t}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            loading={loading}
+            rules={rules}
+            events={filteredEvents}
+            channels={channels}
+            datasources={datasources}
+            ruleColumns={ruleColumns}
+            eventColumns={eventColumns}
+            channelColumns={channelColumns}
+            canCreateRule={canCreateRule}
+            canManageChannels={canManageChannels}
+            onAddRule={openCreateRule}
+            onAddChannel={openCreateChannel}
+            rulePage={rulePage}
+            ruleTotal={ruleTotal}
+            eventPage={eventPage}
+            eventTotal={eventKeyword.trim() ? filteredEvents.length : eventTotal}
+            eventKeyword={eventKeyword}
+            eventStatusFilter={eventStatusFilter}
+            eventSeverityFilter={eventSeverityFilter}
+            onEventKeywordChange={setEventKeyword}
+            onEventStatusFilterChange={setEventStatusFilter}
+            onEventSeverityFilterChange={setEventSeverityFilter}
+            onEventClearFilters={() => {
+              setEventKeyword('');
+              setEventStatusFilter(undefined);
+              setEventSeverityFilter(undefined);
+            }}
+            onRulePageChange={(page) => setPagination({ signature: filterSignature, rule: page, event: eventPage })}
+            onEventPageChange={(page) => setPagination({ signature: filterSignature, rule: rulePage, event: page })}
+          />
+        ) : null}
       </Space>
 
-      <AlertRuleFormModal t={t} visible={ruleVisible} form={ruleForm} editing={editingRule !== null} datasources={datasources} channels={channels} submitting={submitting} onOk={() => void submitRule()} onCancel={() => { setRuleVisible(false); setEditingRule(null); }} />
-      <AlertChannelFormModal t={t} visible={channelVisible} form={channelForm} editing={editingChannel !== null} channelType={channelType} submitting={submitting} onOk={() => void submitChannel()} onCancel={() => { setChannelVisible(false); setEditingChannel(null); }} />
+      <AppDrawer
+        visible={selectedEvent !== null}
+        title={t('business.observability.alertCenter.eventDetail.title')}
+        width="min(680px, 100vw)"
+        footer={null}
+        onCancel={() => setSelectedEvent(null)}
+      >
+        {selectedEvent ? (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Descriptions
+              column={2}
+              border
+              size="small"
+              data={[
+                { label: t('observability.alert_record.rule_name'), value: selectedEvent.ruleName },
+                {
+                  label: t('observability.alert_record.severity'),
+                  value: (
+                    <Tag color={severityTagColor(selectedEvent.severity)}>
+                      {t(`business.observability.alertCenter.severity.${selectedEvent.severity}`, { defaultValue: selectedEvent.severity })}
+                    </Tag>
+                  ),
+                },
+                {
+                  label: t('observability.alert_record.status'),
+                  value: (
+                    <Tag color={eventStatusTagColor(selectedStatus)}>
+                      {t(`business.observability.alertCenter.eventStatus.${selectedStatus}`, { defaultValue: selectedStatus })}
+                    </Tag>
+                  ),
+                },
+                { label: t('business.observability.alertCenter.field.value'), value: formatTriggerValue(selectedEvent.value) },
+                { label: t('observability.alert_record.fired_at'), value: formatDateTime(selectedEvent.firedAt) },
+                {
+                  label: t('observability.alert_record.resolved_at'),
+                  value: selectedEvent.resolvedAt ? formatDateTime(selectedEvent.resolvedAt) : '-',
+                },
+              ]}
+            />
+
+            {selectedQuery ? (
+              <div>
+                <Typography.Text type="secondary">{t('business.observability.alertCenter.field.query')}</Typography.Text>
+                <div style={{ marginTop: 6 }}>
+                  <Typography.Text code copyable>
+                    {selectedQuery}
+                  </Typography.Text>
+                </div>
+              </div>
+            ) : null}
+
+            <div>
+              <Typography.Text type="secondary">{t('business.observability.alertCenter.field.labels')}</Typography.Text>
+              <div style={{ marginTop: 6 }}>
+                {Object.keys(selectedLabels).length > 0 ? (
+                  <Space wrap size={6}>
+                    {Object.entries(selectedLabels).map(([k, v]) => (
+                      <Tag key={k} color="gray">{`${k}=${v}`}</Tag>
+                    ))}
+                  </Space>
+                ) : (
+                  <Typography.Text type="secondary">{t('business.observability.alertCenter.eventDetail.noLabels')}</Typography.Text>
+                )}
+              </div>
+            </div>
+
+            {selectedEvent.annotations && Object.keys(selectedEvent.annotations).length > 0 ? (
+              <Descriptions
+                column={1}
+                border
+                size="small"
+                title={t('business.observability.alertCenter.field.annotations')}
+                data={Object.entries(selectedEvent.annotations).map(([k, v]) => ({ label: k, value: v }))}
+              />
+            ) : null}
+
+            <Divider style={{ margin: '4px 0' }} />
+
+            <div>
+              <Typography.Title heading={6} style={{ marginTop: 0 }}>
+                {t('business.observability.alertCenter.eventDetail.troubleshootTitle')}
+              </Typography.Title>
+              <Space wrap>
+                {canViewDatasources ? (
+                  <Button type="primary" icon={<IconLaunch />} onClick={() => openMonitoringDeepLink(selectedEvent)}>
+                    {t('business.observability.alertCenter.eventDetail.openMonitoring')}
+                  </Button>
+                ) : null}
+                {canViewLogs ? (
+                  <Button icon={<IconLaunch />} onClick={() => openLogsDeepLink(selectedEvent)}>
+                    {t('business.observability.alertCenter.eventDetail.openLogs')}
+                  </Button>
+                ) : null}
+              </Space>
+            </div>
+
+            {canUpdateRule ? (
+              <>
+                <Divider style={{ margin: '4px 0' }} />
+                <div>
+                  <Typography.Title heading={6} style={{ marginTop: 0 }}>
+                    {t('business.observability.alertCenter.eventDetail.dispositionTitle')}
+                  </Typography.Title>
+                  <Alert
+                    type="info"
+                    style={{ marginBottom: 12 }}
+                    content={t('business.observability.alertCenter.eventDetail.dispositionLocalHint')}
+                  />
+                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                    <Input
+                      value={dispositionNote}
+                      onChange={setDispositionNote}
+                      placeholder={t('business.observability.alertCenter.eventDetail.dispositionNotePlaceholder')}
+                    />
+                    <Space wrap>
+                      <Button type="outline" onClick={() => recordDisposition('acknowledged')}>
+                        {t('business.observability.alertCenter.eventDetail.actionAck')}
+                      </Button>
+                      <Button type="outline" status="warning" onClick={() => recordDisposition('silenced')}>
+                        {t('business.observability.alertCenter.eventDetail.actionSilence')}
+                      </Button>
+                      <Button type="primary" status="success" onClick={() => recordDisposition('handled')}>
+                        {t('business.observability.alertCenter.eventDetail.actionHandled')}
+                      </Button>
+                    </Space>
+                  </Space>
+                </div>
+              </>
+            ) : null}
+
+            <Divider style={{ margin: '4px 0' }} />
+
+            <div>
+              <Typography.Title heading={6} style={{ marginTop: 0 }}>
+                {t('business.observability.alertCenter.eventDetail.timelineTitle')}
+              </Typography.Title>
+              {eventDetailLoading ? <PageLoading /> : null}
+              <Timeline>
+                <Timeline.Item label={formatDateTime(selectedEvent.firedAt)} dotColor="var(--color-error)">
+                  {t('business.observability.alertCenter.eventDetail.timelineFired', {
+                    value: formatTriggerValue(selectedEvent.value),
+                  })}
+                </Timeline.Item>
+                {selectedDispositions.map((entry, idx) => (
+                  <Timeline.Item
+                    key={`${entry.action}-${entry.at}-${idx}`}
+                    label={formatDateTime(entry.at)}
+                    dotColor={entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'}
+                  >
+                    <Space direction="vertical" size={2}>
+                      <Tag color={eventStatusTagColor(entry.action)}>
+                        {t(`business.observability.alertCenter.eventStatus.${entry.action}`)}
+                      </Tag>
+                      {entry.note ? <Typography.Text type="secondary">{entry.note}</Typography.Text> : null}
+                    </Space>
+                  </Timeline.Item>
+                ))}
+                {selectedEvent.resolvedAt ? (
+                  <Timeline.Item label={formatDateTime(selectedEvent.resolvedAt)} dotColor="var(--color-success)">
+                    {t('business.observability.alertCenter.eventDetail.timelineResolved')}
+                  </Timeline.Item>
+                ) : null}
+              </Timeline>
+            </div>
+          </Space>
+        ) : null}
+      </AppDrawer>
+
+      <AlertRuleFormModal
+        t={t}
+        visible={ruleVisible}
+        form={ruleForm}
+        editing={editingRule !== null}
+        datasources={datasources}
+        channels={channels}
+        submitting={submitting}
+        onOk={() => void submitRule()}
+        onCancel={() => {
+          setRuleVisible(false);
+          setEditingRule(null);
+        }}
+      />
+      <AlertChannelFormModal
+        t={t}
+        visible={channelVisible}
+        form={channelForm}
+        editing={editingChannel !== null}
+        channelType={channelType}
+        submitting={submitting}
+        onOk={() => void submitChannel()}
+        onCancel={() => {
+          setChannelVisible(false);
+          setEditingChannel(null);
+        }}
+      />
     </PageContainer>
   );
 }
 
 interface AlertTabsProps {
   t: TFunction;
+  activeTab: string;
+  onTabChange: (tab: string) => void;
   loading: boolean;
   rules: AlertRuleRow[];
   events: AlertEventRow[];
@@ -451,23 +1114,154 @@ interface AlertTabsProps {
   ruleTotal: number;
   eventPage: number;
   eventTotal: number;
+  eventKeyword: string;
+  eventStatusFilter?: string;
+  eventSeverityFilter?: string;
+  onEventKeywordChange: (value: string) => void;
+  onEventStatusFilterChange: (value: string | undefined) => void;
+  onEventSeverityFilterChange: (value: string | undefined) => void;
+  onEventClearFilters: () => void;
   onRulePageChange: (page: number) => void;
   onEventPageChange: (page: number) => void;
 }
 
-function AlertTabs({ t, loading, rules, events, channels, datasources, ruleColumns, eventColumns, channelColumns, canCreateRule, canManageChannels, onAddRule, onAddChannel, rulePage, ruleTotal, eventPage, eventTotal, onRulePageChange, onEventPageChange }: Readonly<AlertTabsProps>) {
+function AlertTabs({
+  t,
+  activeTab,
+  onTabChange,
+  loading,
+  rules,
+  events,
+  channels,
+  datasources,
+  ruleColumns,
+  eventColumns,
+  channelColumns,
+  canCreateRule,
+  canManageChannels,
+  onAddRule,
+  onAddChannel,
+  rulePage,
+  ruleTotal,
+  eventPage,
+  eventTotal,
+  eventKeyword,
+  eventStatusFilter,
+  eventSeverityFilter,
+  onEventKeywordChange,
+  onEventStatusFilterChange,
+  onEventSeverityFilterChange,
+  onEventClearFilters,
+  onRulePageChange,
+  onEventPageChange,
+}: Readonly<AlertTabsProps>) {
   return (
-    <Tabs defaultActiveTab="rules">
-      <TabPane key="rules" title={t('business.observability.alertCenter.rulesTab')}>
-        <SearchToolbar onClearAll={() => undefined} extra={canCreateRule ? <Button type="primary" icon={<IconPlus />} disabled={datasources.length === 0} onClick={onAddRule}>{t('business.observability.alertCenter.addRule')}</Button> : undefined} />
-        <Card className="page-panel system-list__table-card">{!loading && rules.length === 0 ? <PageEmpty description={t('business.observability.alertRule.empty')} /> : <AppTable rowKey="id" columns={ruleColumns} data={rules} scroll={{ x: 'max-content' }} pagination={buildStandardPagination(t, { current: rulePage, pageSize: ALERT_PAGE_SIZE, total: ruleTotal, onChange: (page) => onRulePageChange(page) })} />}</Card>
-      </TabPane>
+    <Tabs activeTab={activeTab} onChange={onTabChange}>
       <TabPane key="events" title={t('business.observability.alertCenter.eventsTab')}>
-        <Card className="page-panel system-list__table-card">{!loading && events.length === 0 ? <PageEmpty description={t('observability.alertRecord.empty')} /> : <AppTable rowKey="id" columns={eventColumns} data={events} scroll={{ x: 'max-content' }} pagination={buildStandardPagination(t, { current: eventPage, pageSize: ALERT_PAGE_SIZE, total: eventTotal, onChange: (page) => onEventPageChange(page) })} />}</Card>
+        <SearchToolbar
+          keyword={eventKeyword}
+          keywordPlaceholder={t('business.observability.alertCenter.eventSearchPlaceholder')}
+          onKeywordChange={onEventKeywordChange}
+          onClearAll={onEventClearFilters}
+          hasActiveFilters={Boolean(eventKeyword.trim() || eventStatusFilter || eventSeverityFilter)}
+          inlineFilters={
+            <>
+              <Select
+                allowClear
+                style={{ width: 150 }}
+                value={eventStatusFilter}
+                placeholder={t('business.observability.alertCenter.eventStatusPlaceholder')}
+                onChange={(value) => onEventStatusFilterChange(value || undefined)}
+              >
+                <Select.Option value="firing">{t('business.observability.alertCenter.eventStatus.firing')}</Select.Option>
+                <Select.Option value="resolved">{t('business.observability.alertCenter.eventStatus.resolved')}</Select.Option>
+                <Select.Option value="acknowledged">{t('business.observability.alertCenter.eventStatus.acknowledged')}</Select.Option>
+                <Select.Option value="silenced">{t('business.observability.alertCenter.eventStatus.silenced')}</Select.Option>
+                <Select.Option value="handled">{t('business.observability.alertCenter.eventStatus.handled')}</Select.Option>
+              </Select>
+              <Select
+                allowClear
+                style={{ width: 140 }}
+                value={eventSeverityFilter}
+                placeholder={t('business.observability.alertCenter.eventSeverityPlaceholder')}
+                onChange={(value) => onEventSeverityFilterChange(value || undefined)}
+              >
+                <Select.Option value="critical">{t('business.observability.alertCenter.severity.critical')}</Select.Option>
+                <Select.Option value="warning">{t('business.observability.alertCenter.severity.warning')}</Select.Option>
+                <Select.Option value="info">{t('business.observability.alertCenter.severity.info')}</Select.Option>
+              </Select>
+            </>
+          }
+        />
+        <Card className="page-panel system-list__table-card">
+          {!loading && events.length === 0 ? (
+            <PageEmpty description={t('observability.alertRecord.empty')} />
+          ) : (
+            <AppTable
+              rowKey="id"
+              loading={loading}
+              columns={eventColumns}
+              data={events}
+              scroll={{ x: 'max-content' }}
+              pagination={buildStandardPagination(t, {
+                current: eventPage,
+                pageSize: ALERT_PAGE_SIZE,
+                total: eventTotal,
+                onChange: (page) => onEventPageChange(page),
+              })}
+            />
+          )}
+        </Card>
+      </TabPane>
+      <TabPane key="rules" title={t('business.observability.alertCenter.rulesTab')}>
+        <SearchToolbar
+          onClearAll={() => undefined}
+          extra={
+            canCreateRule ? (
+              <Button type="primary" icon={<IconPlus />} disabled={datasources.length === 0} onClick={onAddRule}>
+                {t('business.observability.alertCenter.addRule')}
+              </Button>
+            ) : undefined
+          }
+        />
+        <Card className="page-panel system-list__table-card">
+          {!loading && rules.length === 0 ? (
+            <PageEmpty description={t('business.observability.alertRule.empty')} />
+          ) : (
+            <AppTable
+              rowKey="id"
+              loading={loading}
+              columns={ruleColumns}
+              data={rules}
+              scroll={{ x: 'max-content' }}
+              pagination={buildStandardPagination(t, {
+                current: rulePage,
+                pageSize: ALERT_PAGE_SIZE,
+                total: ruleTotal,
+                onChange: (page) => onRulePageChange(page),
+              })}
+            />
+          )}
+        </Card>
       </TabPane>
       <TabPane key="channels" title={t('business.observability.alertCenter.channelsTab')}>
-        <SearchToolbar onClearAll={() => undefined} extra={canManageChannels ? <Button type="primary" icon={<IconPlus />} onClick={onAddChannel}>{t('business.observability.alertCenter.addChannel')}</Button> : undefined} />
-        <Card className="page-panel system-list__table-card">{!loading && channels.length === 0 ? <PageEmpty description={t('business.observability.alertCenter.channelEmpty')} /> : <AppTable rowKey="id" columns={channelColumns} data={channels} pagination={false} />}</Card>
+        <SearchToolbar
+          onClearAll={() => undefined}
+          extra={
+            canManageChannels ? (
+              <Button type="primary" icon={<IconPlus />} onClick={onAddChannel}>
+                {t('business.observability.alertCenter.addChannel')}
+              </Button>
+            ) : undefined
+          }
+        />
+        <Card className="page-panel system-list__table-card">
+          {!loading && channels.length === 0 ? (
+            <PageEmpty description={t('business.observability.alertCenter.channelEmpty')} />
+          ) : (
+            <AppTable rowKey="id" loading={loading} columns={channelColumns} data={channels} pagination={false} />
+          )}
+        </Card>
       </TabPane>
     </Tabs>
   );
@@ -487,10 +1281,26 @@ interface AlertRuleFormModalProps {
 
 function AlertRuleFormModal({ t, visible, form, editing, datasources, channels, submitting, onOk, onCancel }: Readonly<AlertRuleFormModalProps>) {
   return (
-    <AppModal visible={visible} title={t(editing ? 'business.observability.alertCenter.editRule' : 'business.observability.alertCenter.addRule')} confirmLoading={submitting} onOk={onOk} onCancel={onCancel}>
+    <AppModal
+      visible={visible}
+      title={t(editing ? 'business.observability.alertCenter.editRule' : 'business.observability.alertCenter.addRule')}
+      confirmLoading={submitting}
+      onOk={onOk}
+      onCancel={onCancel}
+    >
       <Form form={form} layout="vertical" initialValues={{ interval: 60, forDuration: 300, severity: 'warning' }}>
-        <FormItem field="name" label={t('observability.alert_rule.name')} rules={requiredText(t)}><Input /></FormItem>
-        <FormItem field="datasourceId" label={t('observability.alert_rule.metric_source')} rules={[{ required: true }]}><Select>{datasources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
+        <FormItem field="name" label={t('observability.alert_rule.name')} rules={requiredText(t)}>
+          <Input />
+        </FormItem>
+        <FormItem field="datasourceId" label={t('observability.alert_rule.metric_source')} rules={[{ required: true }]}>
+          <Select>
+            {datasources.map((item) => (
+              <Select.Option key={item.id} value={item.id}>
+                {item.name}
+              </Select.Option>
+            ))}
+          </Select>
+        </FormItem>
         <FormItem label={t('business.observability.alertCenter.builder.label')} extra={t('business.observability.alertCenter.builder.hint')}>
           <Select
             allowClear
@@ -502,14 +1312,38 @@ function AlertRuleFormModal({ t, visible, form, editing, datasources, channels, 
               }
             }}
           >
-            {RULE_PRESETS.map((item) => <Select.Option key={item.key} value={item.key}>{t(`business.observability.alertCenter.builder.${item.key}`)}</Select.Option>)}
+            {RULE_PRESETS.map((item) => (
+              <Select.Option key={item.key} value={item.key}>
+                {t(`business.observability.alertCenter.builder.${item.key}`)}
+              </Select.Option>
+            ))}
           </Select>
         </FormItem>
-        <FormItem field="query" label="PromQL" rules={requiredText(t)}><Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} /></FormItem>
-        <FormItem field="severity" label={t('observability.alert_rule.severity')} rules={[{ required: true }]}><Select><Select.Option value="critical">critical</Select.Option><Select.Option value="warning">warning</Select.Option><Select.Option value="info">info</Select.Option></Select></FormItem>
-        <FormItem field="interval" label={t('business.observability.alertCenter.field.interval')} rules={[{ required: true, type: 'number', min: 10 }]}><InputNumber min={10} /></FormItem>
-        <FormItem field="forDuration" label={t('business.observability.alertCenter.field.forDuration')} rules={[{ required: true, type: 'number', min: 0 }]}><InputNumber min={0} /></FormItem>
-        <FormItem field="notificationChannels" label={t('business.observability.alertCenter.channelsTab')}><Select mode="multiple">{channels.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
+        <FormItem field="query" label="PromQL" rules={requiredText(t)}>
+          <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} />
+        </FormItem>
+        <FormItem field="severity" label={t('observability.alert_rule.severity')} rules={[{ required: true }]}>
+          <Select>
+            <Select.Option value="critical">{t('business.observability.alertCenter.severity.critical')}</Select.Option>
+            <Select.Option value="warning">{t('business.observability.alertCenter.severity.warning')}</Select.Option>
+            <Select.Option value="info">{t('business.observability.alertCenter.severity.info')}</Select.Option>
+          </Select>
+        </FormItem>
+        <FormItem field="interval" label={t('business.observability.alertCenter.field.interval')} rules={[{ required: true, type: 'number', min: 10 }]}>
+          <InputNumber min={10} />
+        </FormItem>
+        <FormItem field="forDuration" label={t('business.observability.alertCenter.field.forDuration')} rules={[{ required: true, type: 'number', min: 0 }]}>
+          <InputNumber min={0} />
+        </FormItem>
+        <FormItem field="notificationChannels" label={t('business.observability.alertCenter.channelsTab')}>
+          <Select mode="multiple">
+            {channels.map((item) => (
+              <Select.Option key={item.id} value={item.id}>
+                {item.name}
+              </Select.Option>
+            ))}
+          </Select>
+        </FormItem>
       </Form>
     </AppModal>
   );
@@ -528,24 +1362,82 @@ interface AlertChannelFormModalProps {
 
 function AlertChannelFormModal({ t, visible, form, editing, channelType, submitting, onOk, onCancel }: Readonly<AlertChannelFormModalProps>) {
   return (
-    <AppModal visible={visible} title={t(editing ? 'business.observability.alertCenter.editChannel' : 'business.observability.alertCenter.addChannel')} confirmLoading={submitting} onOk={onOk} onCancel={onCancel}>
+    <AppModal
+      visible={visible}
+      title={t(editing ? 'business.observability.alertCenter.editChannel' : 'business.observability.alertCenter.addChannel')}
+      confirmLoading={submitting}
+      onOk={onOk}
+      onCancel={onCancel}
+    >
       <Form form={form} layout="vertical" initialValues={{ type: 'webhook', enabled: true }}>
-        <FormItem field="name" label={t('business.observability.alertCenter.field.name')} rules={requiredText(t)}><Input /></FormItem>
-        <FormItem field="type" label={t('business.observability.alertCenter.field.type')} rules={[{ required: true }]}><Select><Select.Option value="webhook">Webhook</Select.Option><Select.Option value="slack">Slack</Select.Option><Select.Option value="dingtalk">DingTalk</Select.Option><Select.Option value="feishu">Feishu</Select.Option><Select.Option value="email">Email</Select.Option></Select></FormItem>
-        <FormItem field="enabled" label={t('business.observability.alertCenter.field.enabled')} triggerPropName="checked"><Switch /></FormItem>
+        <FormItem field="name" label={t('business.observability.alertCenter.field.name')} rules={requiredText(t)}>
+          <Input />
+        </FormItem>
+        <FormItem field="type" label={t('business.observability.alertCenter.field.type')} rules={[{ required: true }]}>
+          <Select>
+            <Select.Option value="webhook">Webhook</Select.Option>
+            <Select.Option value="slack">Slack</Select.Option>
+            <Select.Option value="dingtalk">DingTalk</Select.Option>
+            <Select.Option value="feishu">Feishu</Select.Option>
+            <Select.Option value="email">Email</Select.Option>
+          </Select>
+        </FormItem>
+        <FormItem field="enabled" label={t('business.observability.alertCenter.field.enabled')} triggerPropName="checked">
+          <Switch />
+        </FormItem>
         {channelType === 'email' ? (
           <>
-            <FormItem field="smtpHost" label={t('business.observability.alertCenter.field.smtpHost')} rules={requiredText(t)}><Input placeholder="smtp.example.com" /></FormItem>
-            <FormItem field="smtpPort" label={t('business.observability.alertCenter.field.smtpPort')} rules={[{ required: true, type: 'number', min: 1, max: 65535 }]}><InputNumber min={1} max={65535} /></FormItem>
-            <FormItem field="username" label={t('business.observability.alertCenter.field.smtpUser')}><Input /></FormItem>
-            <FormItem field="password" label={t('business.observability.alertCenter.field.smtpPassword')} extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}><PasswordInput /></FormItem>
-            <FormItem field="fromAddr" label={t('business.observability.alertCenter.field.fromAddr')} rules={requiredText(t)}><Input placeholder="alert@example.com" /></FormItem>
-            <FormItem field="recipients" label={t('business.observability.alertCenter.field.recipients')} rules={requiredText(t)} extra={t('business.observability.alertCenter.field.recipientsHint')}><Input placeholder="ops@example.com, sre@example.com" /></FormItem>
+            <FormItem field="smtpHost" label={t('business.observability.alertCenter.field.smtpHost')} rules={requiredText(t)}>
+              <Input placeholder="smtp.example.com" />
+            </FormItem>
+            <FormItem
+              field="smtpPort"
+              label={t('business.observability.alertCenter.field.smtpPort')}
+              rules={[{ required: true, type: 'number', min: 1, max: 65535 }]}
+            >
+              <InputNumber min={1} max={65535} />
+            </FormItem>
+            <FormItem field="username" label={t('business.observability.alertCenter.field.smtpUser')}>
+              <Input />
+            </FormItem>
+            <FormItem
+              field="password"
+              label={t('business.observability.alertCenter.field.smtpPassword')}
+              extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}
+            >
+              <PasswordInput />
+            </FormItem>
+            <FormItem field="fromAddr" label={t('business.observability.alertCenter.field.fromAddr')} rules={requiredText(t)}>
+              <Input placeholder="alert@example.com" />
+            </FormItem>
+            <FormItem
+              field="recipients"
+              label={t('business.observability.alertCenter.field.recipients')}
+              rules={requiredText(t)}
+              extra={t('business.observability.alertCenter.field.recipientsHint')}
+            >
+              <Input placeholder="ops@example.com, sre@example.com" />
+            </FormItem>
           </>
         ) : (
           <>
-            <FormItem field="webhookUrl" label={t('business.observability.alertCenter.field.webhookUrl')} rules={[{ required: true, type: 'url' }]} extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}><Input /></FormItem>
-            {channelType !== 'webhook' ? <FormItem field="secret" label={t('business.observability.alertCenter.field.secret')} extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}><PasswordInput /></FormItem> : null}
+            <FormItem
+              field="webhookUrl"
+              label={t('business.observability.alertCenter.field.webhookUrl')}
+              rules={[{ required: true, type: 'url' }]}
+              extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}
+            >
+              <Input />
+            </FormItem>
+            {channelType !== 'webhook' ? (
+              <FormItem
+                field="secret"
+                label={t('business.observability.alertCenter.field.secret')}
+                extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}
+              >
+                <PasswordInput />
+              </FormItem>
+            ) : null}
           </>
         )}
       </Form>

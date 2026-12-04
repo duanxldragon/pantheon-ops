@@ -23,6 +23,7 @@ import (
 	observability "github.com/duanxldragon/pantheon-base/backend/modules/business/observability"
 	opsservice "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
@@ -84,6 +85,9 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
 		hostService.SetServiceInstanceReferenceReader(referenceReader)
 	}
+	if deployService != nil {
+		hostService.SetCredentialResolver(newCMDBCredentialAdapter(deployService))
+	}
 
 	// Observability module: migrate schema, then register routes.
 	observabilityModule := observability.InitObservabilityModule(r, db, bizScopeService)
@@ -98,8 +102,11 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	_ = cicd.InitCICDModule(r, db)
 
 	// File distribution module: migrate schema, then register routes.
-	fileDistModule := filedist.InitFileDistModule(r, db, "./uploads")
+	fileDistModule := filedist.InitFileDistModule(r, db, resolveFileDistUploadDir())
 	fileDistModule.SetTargetSelectionCapability(cmdbCapability)
+	if jobAuthorizer, err := contracts.RegisteredBusinessJobAuthorizationReader(); err == nil && jobAuthorizer != nil {
+		fileDistModule.SetFileDistributionAuthorizer(newFileDistJobAuthorizer(db, jobAuthorizer))
+	}
 	if err := fileDistModule.Migrate(db); err != nil {
 		panic(err)
 	}

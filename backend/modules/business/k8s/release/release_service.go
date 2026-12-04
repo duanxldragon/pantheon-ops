@@ -96,13 +96,14 @@ type workloadObservation struct {
 //
 //nolint:revive // retained as the public service name for this package.
 type ReleaseService struct {
-	db               *gorm.DB
-	clusterSvc       *cluster.ClusterService
-	namespaceSvc     *namespace.NamespaceService
-	clientProvider   releaseClientProvider
-	operationTimeout time.Duration
-	pollInterval     time.Duration
-	tenantCtx        *tenant.Context
+	db                   *gorm.DB
+	clusterSvc           *cluster.ClusterService
+	namespaceSvc         *namespace.NamespaceService
+	clientProvider       releaseClientProvider
+	customClientProvider bool
+	operationTimeout     time.Duration
+	pollInterval         time.Duration
+	tenantCtx            *tenant.Context
 }
 
 // WithTenantContext binds the request tenant and the cluster/namespace
@@ -112,6 +113,12 @@ func (s *ReleaseService) WithTenantContext(ctx *tenant.Context) *ReleaseService 
 	clone.tenantCtx = ctx
 	if s.clusterSvc != nil {
 		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+		if !s.customClientProvider {
+			clusterSvc := clone.clusterSvc
+			clone.clientProvider = func(clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error) {
+				return clusterSvc.GetClientset(clusterID, dataScope)
+			}
+		}
 	}
 	if s.namespaceSvc != nil {
 		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
@@ -150,6 +157,7 @@ func NewReleaseService(db *gorm.DB, clusterSvc *cluster.ClusterService, bindings
 // release verification without reaching an external cluster.
 func (s *ReleaseService) SetClientProvider(provider func(uint64, *common.DataScopeReq) (kubernetes.Interface, error)) {
 	s.clientProvider = provider
+	s.customClientProvider = provider != nil
 }
 
 // SetRolloutPolicy configures bounded observation. A non-positive value keeps
@@ -285,6 +293,11 @@ func (s *ReleaseService) Rollback(id uint64, req RollbackReleaseRequest, created
 	}
 	if target.Status != releaseStatusSucceeded || target.ImageBefore == "" {
 		return nil, errReleaseNoRollbackTarget
+	}
+	if s.namespaceSvc != nil {
+		if err := s.namespaceSvc.RequireWrite(target.ClusterID, target.Namespace, "release:rollback"); err != nil {
+			return nil, err
+		}
 	}
 
 	intent := releaseRequestSnapshot{

@@ -18,21 +18,51 @@ import { AppModal, AppTable, PageEmpty, PageError, PageLoading } from '../../../
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import PageContainer from '../../../../components/patterns/layout/PageContainer';
 import BusinessPageHeader from '../../shared/BusinessPageHeader';
+import BusinessDetailError from '../../shared/BusinessDetailError';
+import { isMissingDetail } from '../../shared/detailRequestError';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
 import { getHostDetail, collectHostConfig } from './api';
 import type { HostRow } from './api';
 import { getServiceInstanceList } from '../../service/api';
 import type { ServiceInstanceRow } from '../../service/api';
-import { getDeployTaskList } from '../../deploy/api';
-import type { DeployTaskRow } from '../../deploy/api';
+import { getDeployCredentialList, getDeployTaskList } from '../../deploy/api';
+import type { DeployCredentialRow, DeployTaskRow } from '../../deploy/api';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
-import { hostReliability } from './reliability';
+import { hostReliability, type HostReliabilityTone } from './reliability';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../../shared/SecretTextArea';
 import '../../../../assets/list-page.css';
 import '../cmdb.css';
+
+const reliabilityColorMap: Record<HostReliabilityTone, string> = {
+  success: 'green',
+  warning: 'orange',
+  danger: 'red',
+  gray: 'gray',
+};
+
+const hostFingerprintStorageKey = (hostId: number) => `pantheon.cmdb.host.fingerprint.${hostId}`;
+
+function readRememberedFingerprint(hostId: number): string {
+  try {
+    return globalThis.sessionStorage?.getItem(hostFingerprintStorageKey(hostId)) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeRememberedFingerprint(hostId: number, fingerprint: string) {
+  try {
+    const trimmed = fingerprint.trim();
+    if (trimmed) {
+      globalThis.sessionStorage?.setItem(hostFingerprintStorageKey(hostId), trimmed);
+    }
+  } catch {
+    // Ignore storage errors in restricted browser contexts.
+  }
+}
 
 export default function CmdbHostDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,11 +71,14 @@ export default function CmdbHostDetail() {
   const { hasPerm } = usePermission();
   const [searchParams] = useSearchParams();
 
+  const hostId = Number(id);
+  const validId = Number.isSafeInteger(hostId) && hostId > 0;
   const [host, setHost] = useState<HostRow | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(validId);
   const [error, setError] = useState<unknown>(null);
   const [collectVisible, setCollectVisible] = useState(searchParams.get('collect') === '1');
   const [collecting, setCollecting] = useState(false);
+  const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
   const [collectForm] = Form.useForm();
 
   const [instances, setInstances] = useState<ServiceInstanceRow[]>([]);
@@ -56,8 +89,10 @@ export default function CmdbHostDetail() {
   const [tasksError, setTasksError] = useState<unknown>(null);
 
   const canCollect = hasPerm('business:cmdb:host:collect');
+  const canViewList = hasPerm('business:cmdb:host:view');
   const canViewInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewTasks = hasPerm('business:deploy:task:view');
+  const canListCredentials = hasPerm('business:deploy:credential:list');
 
   const hostStats = useMemo(
     () =>
@@ -106,30 +141,56 @@ export default function CmdbHostDetail() {
     [host, t],
   );
 
-  const loadDetail = useCallback(async () => {
-    if (!id) return;
+  const loadDetail = useCallback(async (signal?: AbortSignal) => {
+    if (!validId || signal?.aborted) {
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const result = await getHostDetail(Number(id));
+      const result = await getHostDetail(hostId, signal, true);
+      if (signal?.aborted) return;
       setHost(result);
     } catch (err) {
-      setError(err);
-      setHost(null);
+      if (!signal?.aborted) {
+        setError(err);
+        setHost(null);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [id]);
+  }, [hostId, validId]);
 
   useEffect(() => {
+    const controller = new AbortController();
     queueMicrotask(() => {
-      void loadDetail();
+      void loadDetail(controller.signal);
     });
+    return () => controller.abort();
   }, [loadDetail]);
 
+  useEffect(() => {
+    if (!collectVisible || !validId) return;
+    const remembered = readRememberedFingerprint(hostId);
+    if (remembered && !collectForm.getFieldValue('hostFingerprint')) {
+      collectForm.setFieldValue('hostFingerprint', remembered);
+    }
+    if (!canListCredentials) return;
+    let active = true;
+    void getDeployCredentialList()
+      .then((items) => {
+        if (active) setCredentials(items || []);
+      })
+      .catch(() => {
+        if (active) setCredentials([]);
+      });
+    return () => { active = false; };
+  }, [canListCredentials, collectForm, collectVisible, hostId, validId]);
+
   const loadRelations = useCallback(async () => {
-    if (!id) return;
-    const hostId = Number(id);
+    if (!validId) return;
     if (canViewInstances) {
       setInstancesLoading(true);
       setInstancesError(null);
@@ -156,7 +217,7 @@ export default function CmdbHostDetail() {
         setTasksLoading(false);
       }
     }
-  }, [canViewInstances, canViewTasks, id]);
+  }, [canViewInstances, canViewTasks, hostId, validId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -197,11 +258,14 @@ export default function CmdbHostDetail() {
   );
 
   const handleCollect = async () => {
-    if (!id) return;
+    if (!validId) return;
     const values = await collectForm.validate();
     setCollecting(true);
     try {
-      const result = await collectHostConfig(Number(id), values);
+      const result = await collectHostConfig(hostId, values);
+      if (values.hostFingerprint) {
+        writeRememberedFingerprint(hostId, values.hostFingerprint);
+      }
       setHost(result);
       setCollectVisible(false);
       Message.success(t('business.cmdb.host.collectSuccess'));
@@ -223,11 +287,19 @@ export default function CmdbHostDetail() {
   if (error || !host) {
     return (
       <PageContainer>
-        <BusinessPageHeader title={t('operations.cmdb.host.detail')} />
-        <PageError description={t('common.loadFailedDesc')} onRetry={loadDetail} />
+        <BusinessDetailError
+          error={error}
+          missing={!validId || isMissingDetail(error, 'cmdbhost.not_found')}
+          missingText={t('business.cmdb.host.notFound')}
+          listPath={canViewList ? '/business/cmdb/host' : '/system/profile'}
+          listLabel={t(canViewList ? 'common.back' : 'system.profile.title')}
+          onRetry={() => void loadDetail()}
+        />
       </PageContainer>
     );
   }
+
+  const reliability = hostReliability(host);
 
   return (
     <PageContainer>
@@ -286,7 +358,23 @@ export default function CmdbHostDetail() {
                 },
                 {
                   label: t('business.cmdb.host.businessScope'),
-                  value: host.businessScopeName || '-',
+                  value: host.businessScopeName ? (
+                    host.businessScopeId ? (
+                      <Link to={`/business/business-scope/${host.businessScopeId}`}>{host.businessScopeName}</Link>
+                    ) : (
+                      host.businessScopeName
+                    )
+                  ) : (
+                    '-'
+                  ),
+                },
+                {
+                  label: t('business.cmdb.host.reliability'),
+                  value: (
+                    <Tag color={reliabilityColorMap[reliability.tone] || 'gray'}>
+                      {t(`business.cmdb.host.reliability.${reliability.level}`)}
+                    </Tag>
+                  ),
                 },
                 {
                   label: t('business.cmdb.host.source'),
@@ -453,6 +541,33 @@ export default function CmdbHostDetail() {
         footer={null}
       >
         <Form form={collectForm} layout="vertical" onSubmit={handleCollect}>
+          {credentials.length > 0 ? (
+            <Form.Item
+              label={t('business.cmdb.collect.credentialPreset')}
+              extra={t('business.cmdb.collect.credentialPresetHint')}
+            >
+              <Select
+                allowClear
+                placeholder={t('business.cmdb.collect.credentialPresetPlaceholder')}
+                onChange={(credentialId) => {
+                  const chosen = credentials.find((item) => item.id === credentialId);
+                  if (!chosen) return;
+                  collectForm.setFieldsValue({
+                    sshUser: chosen.username,
+                    authMode: chosen.authMode,
+                  });
+                }}
+              >
+                {credentials
+                  .filter((item) => item.status === 'active')
+                  .map((item) => (
+                    <Select.Option key={item.id} value={item.id}>
+                      {`${item.name} (${item.username})`}
+                    </Select.Option>
+                  ))}
+              </Select>
+            </Form.Item>
+          ) : null}
           <Form.Item
             label={t('business.cmdb.host.collectSshUser')}
             field="sshUser"

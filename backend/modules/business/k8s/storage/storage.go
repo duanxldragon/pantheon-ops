@@ -361,9 +361,10 @@ func (s *StorageService) SyncStorageClasses(clusterID uint64, dataScope *common.
 	return len(rows), s.replaceRows(&StorageClass{}, clusterID, rows)
 }
 
-// DeletePV removes one PV snapshot.
+// DeletePV removes one PV snapshot. PVs are cluster-scoped resources and do not
+// belong to a Kubernetes namespace.
 func (s *StorageService) DeletePV(id uint64, dataScope *common.DataScopeReq) error {
-	return s.deleteSnapshot(&PV{}, id, dataScope, true)
+	return s.deleteSnapshot(&PV{}, id, dataScope, false)
 }
 
 // DeletePVC removes one PVC snapshot after verifying the namespace binding.

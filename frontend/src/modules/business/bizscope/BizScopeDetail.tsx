@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
   Card,
   Descriptions,
+  Input,
   Message,
   Popconfirm,
   Space,
@@ -68,6 +69,7 @@ interface HostTableSectionProps {
   readonly columns: ColumnProps<BizScopeHostRow>[];
   readonly data: BizScopeHostRow[];
   readonly rowSelection?: TableProps<BizScopeHostRow>['rowSelection'];
+  readonly pagination?: TableProps<BizScopeHostRow>['pagination'];
 }
 
 function HostTableSection({
@@ -79,6 +81,7 @@ function HostTableSection({
   columns,
   data,
   rowSelection,
+  pagination = false,
 }: HostTableSectionProps) {
   if (loading) {
     return <PageLoading />;
@@ -95,7 +98,7 @@ function HostTableSection({
       className="system-list__table"
       columns={columns}
       data={data}
-      pagination={false}
+      pagination={pagination}
       scroll={{ x: 'max-content' }}
       rowSelection={rowSelection}
     />
@@ -122,6 +125,9 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
   const [availableHostsLoading, setAvailableHostsLoading] = useState(false);
   const [availableHostsError, setAvailableHostsError] = useState<unknown>(null);
   const [bindDrawerVisible, setBindDrawerVisible] = useState(false);
+  const [availableHostKeyword, setAvailableHostKeyword] = useState('');
+  const [availableHostsPage, setAvailableHostsPage] = useState(1);
+  const [availableHostsPageSize, setAvailableHostsPageSize] = useState(10);
   const [selectedAvailableHostIds, setSelectedAvailableHostIds] = useState<Array<string | number>>(
     [],
   );
@@ -328,9 +334,26 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
 
   const openBindDrawer = useCallback(async () => {
     setBindDrawerVisible(true);
+    setAvailableHostKeyword('');
+    setAvailableHostsPage(1);
     setSelectedAvailableHostIds([]);
     await loadAvailableHosts();
   }, [loadAvailableHosts]);
+
+  const filteredAvailableHosts = useMemo(() => {
+    const query = availableHostKeyword.trim().toLowerCase();
+    if (!query) {
+      return availableHosts;
+    }
+    return availableHosts.filter((item) =>
+      `${item.hostname} ${item.ip}`.toLowerCase().includes(query),
+    );
+  }, [availableHostKeyword, availableHosts]);
+
+  const pagedAvailableHosts = useMemo(() => {
+    const start = (availableHostsPage - 1) * availableHostsPageSize;
+    return filteredAvailableHosts.slice(start, start + availableHostsPageSize);
+  }, [availableHostsPage, availableHostsPageSize, filteredAvailableHosts]);
 
   const handleBindHosts = useCallback(async () => {
     if (!scopeId || selectedAvailableHostIds.length === 0) {
@@ -404,6 +427,9 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
         title: t('business.cmdb.host.hostname'),
         dataIndex: 'hostname',
         width: 180,
+        render: (_: unknown, row) => (
+          <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
+        ),
       },
       {
         title: t('business.cmdb.host.ip'),
@@ -456,6 +482,9 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
         title: t('business.cmdb.host.hostname'),
         dataIndex: 'hostname',
         width: 180,
+        render: (_: unknown, row) => (
+          <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
+        ),
       },
       {
         title: t('business.cmdb.host.ip'),
@@ -643,18 +672,8 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
               column={{ xs: 1, md: 2 }}
               data={[
                 { label: t('business.bizscope.field.code'), value: detail.code },
-                { label: t('business.bizscope.field.name'), value: detail.name },
                 { label: t('business.bizscope.field.owner'), value: detail.owner || '-' },
-                {
-                  label: t('business.bizscope.field.environment'),
-                  value: t(`business.bizscope.environment.${detail.environment}`),
-                },
-                {
-                  label: t('business.bizscope.field.status'),
-                  value: t(`business.bizscope.status.${detail.status}`),
-                },
-                { label: t('business.bizscope.field.hostCount'), value: detail.hostCount },
-                { label: t('common.updatedAt'), value: formatDateTime(detail.updatedAt) },
+                { label: t('business.bizscope.field.createdAt'), value: formatDateTime(detail.createdAt) },
                 { label: t('business.bizscope.field.remark'), value: detail.remark || '-' },
               ]}
             />
@@ -723,6 +742,15 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
           <Typography.Text type="secondary">
             {t('business.bizscope.availableHostsLead')}
           </Typography.Text>
+          <Input
+            allowClear
+            value={availableHostKeyword}
+            placeholder={t('business.bizscope.availableHostsSearchPlaceholder')}
+            onChange={(value) => {
+              setAvailableHostKeyword(value);
+              setAvailableHostsPage(1);
+            }}
+          />
           <HostTableSection
             loading={availableHostsLoading}
             error={availableHostsError}
@@ -730,10 +758,25 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
             failedText={t('business.bizscope.availableHostsLoadFailed')}
             onRetry={loadAvailableHosts}
             columns={availableHostColumns}
-            data={availableHosts}
+            data={pagedAvailableHosts}
+            pagination={buildStandardPagination(t, {
+              current: availableHostsPage,
+              pageSize: availableHostsPageSize,
+              total: filteredAvailableHosts.length,
+              onChange: (nextPage, nextPageSize) => {
+                setAvailableHostsPage(nextPage || 1);
+                if (nextPageSize && nextPageSize !== availableHostsPageSize) {
+                  setAvailableHostsPageSize(nextPageSize);
+                  setAvailableHostsPage(1);
+                }
+              },
+              pageSizeChangeResetCurrent: true,
+            })}
             rowSelection={{
               type: 'checkbox',
               selectedRowKeys: selectedAvailableHostIds,
+              checkCrossPage: true,
+              preserveSelectedRowKeys: true,
               onChange: (rowKeys) => setSelectedAvailableHostIds(rowKeys),
             }}
           />

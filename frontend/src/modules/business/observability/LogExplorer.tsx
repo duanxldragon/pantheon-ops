@@ -29,11 +29,34 @@ function formatTimestamp(value: string) {
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toLocaleString() : value;
 }
 
+function readLogsDeepLink() {
+  const defaultStart = new Date(Date.now() - 15 * 60_000).toISOString().slice(0, 16);
+  const defaultEnd = new Date().toISOString().slice(0, 16);
+  if (typeof window === 'undefined') {
+    return { query: '{app=~".+"}', start: defaultStart, end: defaultEnd };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawQuery = (params.get('query') ?? '').trim().slice(0, 512);
+  const service = (params.get('service') ?? '').trim().replaceAll('"', '\\"').slice(0, 128);
+  const query = rawQuery || (service ? `{service="${service}"}` : '{app=~".+"}');
+  const startParam = params.get('start') ?? '';
+  const endParam = params.get('end') ?? '';
+  const startMs = Date.parse(startParam);
+  const endMs = Date.parse(endParam);
+  const validRange = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
+  return {
+    query,
+    start: validRange ? new Date(startMs).toISOString().slice(0, 16) : defaultStart,
+    end: validRange ? new Date(endMs).toISOString().slice(0, 16) : defaultEnd,
+  };
+}
+
 export default function LogExplorer() {
   const { t } = useTranslation();
+  const [initialDeepLink] = useState(() => readLogsDeepLink());
   const [datasources, setDatasources] = useState<DatasourceRow[]>([]);
   const [datasourceId, setDatasourceId] = useState<number>();
-  const [query, setQuery] = useState('{app=~".+"}');
+  const [query, setQuery] = useState(() => initialDeepLink.query);
   const [recipe, setRecipe] = useState<QueryRecipe | null>(null);
   const [restoredRawTime, setRestoredRawTime] = useState<QueryTime | null>(null);
   const [restored, setRestored] = useState(false);
@@ -43,8 +66,8 @@ export default function LogExplorer() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [hasQueried, setHasQueried] = useState(false);
-  const [start, setStart] = useState(() => new Date(Date.now() - 15 * 60_000).toISOString().slice(0, 16));
-  const [end, setEnd] = useState(() => new Date().toISOString().slice(0, 16));
+  const [start, setStart] = useState(() => initialDeepLink.start);
+  const [end, setEnd] = useState(() => initialDeepLink.end);
   const [limit, setLimit] = useState(500);
   const [stopped, setStopped] = useState(false);
   const [followIntent, setFollowIntent] = useState<FollowIntent | null>(null);

@@ -179,6 +179,7 @@ func (h *DeployHandler) ImportPackages(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, err.Error())
 		return
 	}
+	defer func() { _ = file.Close() }()
 	records, err := impexp.ReadCSV(file)
 	if err != nil {
 		common.FailWithError(c, common.CodeParamInvalid, err, "deploypackage.import_failed")
@@ -216,6 +217,7 @@ func (h *DeployHandler) ImportTemplates(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, err.Error())
 		return
 	}
+	defer func() { _ = file.Close() }()
 	records, err := impexp.ReadCSV(file)
 	if err != nil {
 		common.FailWithError(c, common.CodeParamInvalid, err, "deploytemplate.import_failed")

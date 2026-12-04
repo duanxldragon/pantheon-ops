@@ -3,20 +3,18 @@ import DeployTaskPreview from './DeployTaskPreview';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Button,
   Card,
   Descriptions,
-  Divider,
   Form,
   Input,
   Message,
   Popconfirm,
   Select,
   Space,
-  Tag,
   Typography,
 } from '@arco-design/web-react';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
@@ -66,11 +64,12 @@ import {
 } from '../api';
 import {
   buildDeployTemplateDefaultParameters,
+  deployFixedTemplateCatalog,
   getDeployFixedTemplateCatalogEntry,
   isDeploySecretSentinel,
 } from '../catalog';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
-import { buildTaskColumns, statusColorMap } from './deployTaskListColumns';
+import { buildTaskColumns } from './deployTaskListColumns';
 import { buildTaskSecretFieldMap, buildTaskSecretSubmission } from './deployTaskSecretParams';
 import { credentialsForTask } from './taskCredentials';
 import { formatDateTime } from '../../../../core/format/dateTime';
@@ -94,6 +93,7 @@ type TaskFormValues = {
 export default function DeployTaskList() {
   const { t } = useTranslation();
   const { hasPerm, isAdmin } = usePermission();
+  const navigate = useNavigate();
   const governanceRail = useGovernanceRail();
   const [searchParams, setSearchParams] = useSearchParams();
   const [form] = Form.useForm<TaskFormValues>();
@@ -136,9 +136,7 @@ export default function DeployTaskList() {
   const [selectedPackage, setSelectedPackage] = useState<DeployPackageRow | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<DeployTemplateRow | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTask, setDetailTask] = useState<DeployTaskRow | null>(null);
+  const [selectedRowMap, setSelectedRowMap] = useState<Record<number, DeployTaskRow>>({});
   const [routeEditHandledId, setRouteEditHandledId] = useState<number | null>(null);
   const [serviceLink, setServiceLink] = useState<{ serviceId: number; serviceInstanceId: number } | null>(null);
   const [prefillHostIds, setPrefillHostIds] = useState<number[]>([]);
@@ -157,6 +155,7 @@ export default function DeployTaskList() {
       setQueryKeyword(routeKeyword);
       setQueryStatus(routeStatus);
       setSelectedRowKeys([]);
+      setSelectedRowMap({});
       setPage(1);
     });
     return () => { current = false; };
@@ -286,15 +285,38 @@ export default function DeployTaskList() {
     });
   }, [loadData]);
 
+  const hasActiveTasks = useMemo(
+    () => data.some((item) => ['pending', 'running', 'pause_requested', 'cancel_requested'].includes(item.status)),
+    [data],
+  );
+
   useEffect(() => {
-    if (!data.some((item) => item.status === 'pending' || item.status === 'running')) {
+    if (!hasActiveTasks) {
       return;
     }
     const timer = globalThis.setInterval(() => {
       void refreshDataSilently();
     }, 5000);
     return () => globalThis.clearInterval(timer);
-  }, [data, refreshDataSilently]);
+  }, [hasActiveTasks, refreshDataSilently]);
+
+  // Keep cached snapshots of selected rows fresh across pagination so batch cancel works cross-page.
+  useEffect(() => {
+    if (data.length === 0) return;
+    queueMicrotask(() => {
+      setSelectedRowMap((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const row of data) {
+          if (selectedRowKeys.includes(row.id) && next[row.id] !== row) {
+            next[row.id] = row;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    });
+  }, [data, selectedRowKeys]);
 
   const heroStats = useMemo(
     () => [
@@ -445,7 +467,7 @@ export default function DeployTaskList() {
       sourceKind: defaultTemplate ? 'template' : 'package',
       templateId: defaultTemplate?.id,
       targetType: 'host',
-      executorType: nextPackage?.templateCode === 'nginx_systemd' ? 'ssh' : 'manual',
+      executorType: getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode) ? 'ssh' : 'manual',
       action: defaultTemplate?.defaultAction || 'install',
       templateParams: buildInitialTaskTemplateParams(defaultTemplate?.parameterSchema || {}),
       targetIds: [],
@@ -700,20 +722,31 @@ export default function DeployTaskList() {
     await loadData();
   };
 
+  const selectedCancelableTasks = useMemo(() => {
+    const byId = new Map<number, DeployTaskRow>();
+    Object.values(selectedRowMap).forEach((row) => byId.set(row.id, row));
+    data.forEach((row) => byId.set(row.id, row));
+    return selectedRowKeys
+      .map((key) => byId.get(Number(key)))
+      .filter((item): item is DeployTaskRow => Boolean(item && ['pending', 'running'].includes(item.status)));
+  }, [data, selectedRowKeys, selectedRowMap]);
+
   const handleBatchCancel = async () => {
-    if (selectedRowKeys.length === 0) {
+    if (selectedCancelableTasks.length === 0) {
       return;
     }
     setSubmitting(true);
     try {
-      const candidates = data.filter(
-        (item) =>
-          selectedRowKeys.includes(item.id) && ['pending', 'running'].includes(item.status),
-      );
+      const candidates = selectedCancelableTasks;
       setCommandFeedback(null);
       const results = await Promise.allSettled(candidates.map((item) => cancelDeployTask(item.id, item.stateVersion)));
       const succeeded = candidates.filter((_, index) => results[index].status === 'fulfilled').map((item) => item.id);
       setSelectedRowKeys((current) => current.filter((key) => !succeeded.includes(Number(key))));
+      setSelectedRowMap((current) => {
+        const next = { ...current };
+        for (const id of succeeded) delete next[id];
+        return next;
+      });
       if (results.some((result) => result.status === 'rejected')) {
         setCommandFeedback('partial');
       } else if (candidates.length > 0) {
@@ -725,14 +758,8 @@ export default function DeployTaskList() {
     }
   };
 
-  const openDetail = async (id: number) => {
-    setDetailVisible(true);
-    setDetailLoading(true);
-    try {
-      setDetailTask(await getDeployTaskDetail(id));
-    } finally {
-      setDetailLoading(false);
-    }
+  const openDetail = (id: number) => {
+    navigate(`/business/deploy/task/${id}`);
   };
 
   const columns = buildTaskColumns({
@@ -750,15 +777,8 @@ export default function DeployTaskList() {
   });
 
   const batchCancelDisabled = useMemo(
-    () =>
-      selectedRowKeys.length === 0 ||
-      !data.some(
-        (item) =>
-          selectedRowKeys.includes(item.id) &&
-          ['pending', 'running'].includes(item.status),
-      ) ||
-      submitting,
-    [data, selectedRowKeys, submitting],
+    () => selectedCancelableTasks.length === 0 || submitting,
+    [selectedCancelableTasks.length, submitting],
   );
 
   return (
@@ -843,15 +863,19 @@ export default function DeployTaskList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate ? (
+            canCreate || canExport ? (
               <ListHeaderActions
-                utility={(
-                  <Button icon={<IconDownload />} disabled={!canExport} onClick={() => { void exportDeployTasks({ keyword: queryKeyword, status: queryStatus, businessScopeId: queryBusinessScopeId }); }}>{t('common.export')}</Button>
-                )}
+                utility={
+                  canExport ? (
+                    <Button icon={<IconDownload />} onClick={() => { void exportDeployTasks({ keyword: queryKeyword, status: queryStatus, businessScopeId: queryBusinessScopeId }); }}>{t('common.export')}</Button>
+                  ) : undefined
+                }
                 primary={
-                  <Button type="primary" icon={<IconPlus />} onClick={() => openCreate()}>
-                    {t('common.add')}
-                  </Button>
+                  canCreate ? (
+                    <Button type="primary" icon={<IconPlus />} onClick={() => openCreate()}>
+                      {t('common.add')}
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : undefined
@@ -892,7 +916,21 @@ export default function DeployTaskList() {
                 selectedRowKeys,
                 checkCrossPage: true,
                 preserveSelectedRowKeys: true,
-                onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
+                onChange: (rowKeys, selectedRows) => {
+                  setSelectedRowKeys(rowKeys);
+                  setSelectedRowMap((prev) => {
+                    const keySet = new Set(rowKeys.map(Number));
+                    const next: Record<number, DeployTaskRow> = {};
+                    Object.entries(prev).forEach(([k, v]) => {
+                      const numKey = Number(k);
+                      if (keySet.has(numKey)) next[numKey] = v;
+                    });
+                    (selectedRows || []).forEach((row) => {
+                      if (row) next[row.id] = row;
+                    });
+                    return next;
+                  });
+                },
               }}
               pagination={buildStandardPagination(t, {
                 current: page,
@@ -920,16 +958,6 @@ export default function DeployTaskList() {
       >
         <GovernanceRailSummary items={governanceSummaryItems} />
       </GovernanceInsightDrawer>
-      <DeployTaskDetailModal
-        t={t}
-        visible={detailVisible}
-        loading={detailLoading}
-        task={detailTask}
-        onClose={() => {
-          setDetailVisible(false);
-          setDetailTask(null);
-        }}
-      />
       <DeployTaskFormModal
         t={t}
         visible={visible}
@@ -965,7 +993,7 @@ export default function DeployTaskList() {
         scopeOptions={scopeOptions}
         selectedBusinessScopeId={selectedBusinessScopeId}
         targetOptions={targetOptions}
-        executorTypeDisabled={Boolean(selectedRuntimeTemplateEntry)}
+        executorTypeDisabled={false}
         targetSelector={visible && targetType === 'host' && selectedBusinessScopeId ? <DeployTargetSelector key={`${selectedBusinessScopeId}:${editingTask?.id || 'new'}:${prefillHostIds.join('-')}`} scopeId={selectedBusinessScopeId} initial={editingTask?.targetSelection} initialHostIds={editingTask?.businessScopeId === selectedBusinessScopeId ? editingTask.targetIds : (prefillHostIds.length > 0 ? prefillHostIds : undefined)} groups={flattenGroups(groups).map((group) => ({ id: group.id, label: group.name }))} onChange={(result) => { setTargetResolution(result); form.setFieldValue('targetIds', result?.hosts.map((host) => host.id) || []); }} /> : undefined}
       />
       {previewRequest && <DeployTaskPreview key={`${previewRequest.taskId}:${JSON.stringify(previewRequest.payload)}`} taskId={previewRequest.taskId} payload={previewRequest.payload} onClose={() => setPreviewRequest(null)} onStarted={async () => { setPreviewRequest(null); Message.success(t('business.deploy.task.startSuccess')); await loadData(); }} />}
@@ -1013,164 +1041,6 @@ function AsyncContentState({ loading, error, empty, emptyText, failedText, onRet
     return <PageEmpty description={emptyText} />;
   }
   return <>{children}</>;
-}
-
-interface DeployTaskDetailModalProps {
-  t: TFunction;
-  visible: boolean;
-  loading: boolean;
-  task: DeployTaskRow | null;
-  onClose: () => void;
-}
-
-function DeployTaskDetailModal({ t, visible, loading, task, onClose }: Readonly<DeployTaskDetailModalProps>) {
-  return (
-    <AppModal
-      title={task?.name || t('operations.deploy.task.detail')}
-      visible={visible}
-      footer={null}
-      size="detail"
-      onCancel={onClose}
-    >
-      {loading ? <PageLoading /> : null}
-      {!loading && !task ? (
-        <PageEmpty description={t('common.loadFailedDesc')} />
-      ) : null}
-      {!loading && task ? (
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <Descriptions
-            column={2}
-            data={[
-              {
-                label: t('business.deploy.task.source'),
-                value: task.templateName
-                  ? `${task.templateName} ${task.templateVersion}`
-                  : t('business.deploy.task.sourcePackage'),
-              },
-              {
-                label: t('business.deploy.task.package'),
-                value: `${task.packageName} ${task.packageVersion}`,
-              },
-              {
-                label: t('business.deploy.task.action'),
-                value: t(`business.deploy.task.action.${task.action || 'install'}`),
-              },
-              {
-                label: t('business.deploy.task.status'),
-                value: t(`business.deploy.task.status.${task.status}`),
-              },
-              {
-                label: t('business.deploy.task.targetType'),
-                value: t(`business.deploy.task.targetType.${task.targetType}`),
-              },
-              {
-                label: t('business.deploy.task.businessScope'),
-                value: task.businessScopeName || '-',
-              },
-              {
-                label: t('business.deploy.task.executorType'),
-                value: t(`business.deploy.task.executorType.${task.executorType}`),
-              },
-              {
-                label: t('business.deploy.task.startedAt'),
-                value: task.startedAt || '-',
-              },
-              {
-                label: t('business.deploy.task.finishedAt'),
-                value: task.finishedAt || '-',
-              },
-              {
-                label: t('business.deploy.task.duration'),
-                value: task.durationSeconds ? `${task.durationSeconds}s` : '-',
-              },
-              { label: t('business.deploy.task.hostCount'), value: task.hostCount || 0 },
-              { label: t('business.deploy.task.remark'), value: task.remark || '-' },
-            ]}
-          />
-          {(task.hosts || []).length > 0 ? (
-            task.hosts.map((host) => (
-              <Card key={host.id} className="page-panel">
-                <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <Space direction="vertical" size={2}>
-                      <Typography.Text style={{ fontWeight: 600 }}>{host.hostname}</Typography.Text>
-                      <Typography.Text type="secondary">
-                        {host.hostIp}
-                        {host.startedAt ? ` / ${formatDateTime(host.startedAt)}` : ''}
-                        {host.durationSeconds ? ` / ${host.durationSeconds}s` : ''}
-                      </Typography.Text>
-                    </Space>
-                    <Tag color={statusColorMap[host.status] || 'gray'}>
-                      {t(`business.deploy.task.hostStatus.${host.status}`)}
-                    </Tag>
-                  </div>
-                  <AppTable
-                    rowKey={(item) => `${host.id}-${item.phase || ''}-${item.at || ''}`}
-                    columns={[
-                      {
-                        title: t('business.deploy.task.step'),
-                        width: 220,
-                        render: (_: unknown, row: Record<string, string | undefined>) => (
-                          <Space direction="vertical" size={2}>
-                            <span>{row.stepName || row.packageName || '-'}</span>
-                            <Typography.Text type="secondary">
-                              {row.action ? t(`business.deploy.task.action.${row.action}`) : '-'}
-                            </Typography.Text>
-                          </Space>
-                        ),
-                      },
-                      {
-                        title: t('business.deploy.task.phase'),
-                        dataIndex: 'phase',
-                        width: 120,
-                        render: (value: unknown) =>
-                          value ? <Tag>{t(`business.deploy.task.phase.${stringifyValue(value, '')}`)}</Tag> : '-',
-                      },
-                      {
-                        title: t('business.deploy.task.startedAt'),
-                        dataIndex: 'at',
-                        width: 180,
-                        render: (value: unknown) =>
-                          value ? formatDateTime(stringifyValue(value, '')) : '-',
-                      },
-                      { title: t('business.deploy.task.message'), dataIndex: 'message', ellipsis: true },
-                    ]}
-                    data={host.traceSteps || []}
-                    pagination={false}
-                    size="small"
-                  />
-                  <Divider style={{ margin: '0' }} />
-                  <Descriptions
-                    column={1}
-                    data={[
-                      {
-                        label: t('business.deploy.task.stdout'),
-                        value: (
-                          <Typography.Paragraph className="deploy-page__log" copyable={Boolean(host.stdout)}>
-                            {host.stdout || '-'}
-                          </Typography.Paragraph>
-                        ),
-                      },
-                      {
-                        label: t('business.deploy.task.stderr'),
-                        value: (
-                          <Typography.Paragraph className="deploy-page__log" copyable={Boolean(host.stderr)}>
-                            {host.stderr || '-'}
-                          </Typography.Paragraph>
-                        ),
-                      },
-                    ]}
-                  />
-                </Space>
-              </Card>
-            ))
-          ) : (
-            <PageEmpty description={t('business.deploy.task.hostEmpty')} />
-          )}
-        </Space>
-      ) : null}
-    </AppModal>
-  );
 }
 
 interface DeployTaskFormModalProps {
@@ -1330,7 +1200,7 @@ function DeployTaskFormModal({
                 setSelectedTemplate(nextTemplate);
                 setSelectedPackage(null);
                 form.setFieldValue('action', nextTemplate?.defaultAction || 'install');
-                form.setFieldValue('executorType', nextPackage?.templateCode === 'nginx_systemd' ? 'ssh' : 'manual');
+                form.setFieldValue('executorType', getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode) ? 'ssh' : 'manual');
                 form.setFieldValue('templateParams', buildInitialTaskTemplateParams(nextTemplate?.parameterSchema || {}));
                 setTaskAction((nextTemplate?.defaultAction as TaskFormValues['action']) || 'install');
               }}
@@ -1665,32 +1535,13 @@ function buildTaskTemplateParams(
   return result;
 }
 
+const TEMPLATE_PARAM_LABEL_KEY_MAP: Record<string, string> = Object.fromEntries(
+  deployFixedTemplateCatalog.flatMap((entry) => entry.parameters.map((param) => [param.key, param.labelKey])),
+);
+
 function buildTemplateParamLabel(t: (key: string) => string, key: string) {
-  if (key === 'installRoot') {
-    return t('business.deploy.task.templateParams.installRoot');
-  }
-  if (key === 'serviceName') {
-    return t('business.deploy.task.templateParams.serviceName');
-  }
-  if (key === 'dataRoot') {
-    return t('business.deploy.task.templateParams.dataRoot');
-  }
-  if (key === 'port') {
-    return t('business.deploy.task.templateParams.port');
-  }
-  if (key === 'version') {
-    return t('business.deploy.task.templateParams.version');
-  }
-  if (key === 'rootPassword') {
-    return t('business.deploy.task.templateParams.rootPassword');
-  }
-  if (key === 'requirePassword') {
-    return t('business.deploy.task.templateParams.requirePassword');
-  }
-  if (key === 'adminPassword') {
-    return t('business.deploy.task.templateParams.adminPassword');
-  }
-  return key;
+  const labelKey = TEMPLATE_PARAM_LABEL_KEY_MAP[key];
+  return labelKey ? t(labelKey) : key;
 }
 
 function flattenGroups(groups: GroupRow[]): GroupRow[] {

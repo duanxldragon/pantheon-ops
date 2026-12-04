@@ -205,6 +205,8 @@ type InstanceResponse struct {
 	Environment      string     `json:"environment"`
 	TargetType       string     `json:"targetType"`
 	HostID           uint64     `json:"hostId"`
+	HostName         string     `json:"hostName"`
+	HostIP           string     `json:"hostIp"`
 	K8sClusterID     uint64     `json:"k8sClusterId"`
 	Namespace        string     `json:"namespace"`
 	WorkloadKind     string     `json:"workloadKind"`

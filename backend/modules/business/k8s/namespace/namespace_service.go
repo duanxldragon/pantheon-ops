@@ -14,6 +14,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 )
@@ -241,27 +242,47 @@ func (s *NamespaceService) List(clusterID uint64, dataScope *common.DataScopeReq
 	return &NamespaceListResponse{Items: items, Total: len(items)}, nil
 }
 
-// Create creates a Kubernetes namespace.
+// Create creates a Kubernetes namespace after verifying cluster permissions,
+// scope consistency, and that neither the binding nor the K8s namespace exists.
 func (s *NamespaceService) Create(clusterID uint64, req CreateNamespaceRequest, dataScope *common.DataScopeReq) (*NamespaceItem, error) {
 	if req.BusinessScopeID == 0 || strings.TrimSpace(req.Environment) == "" {
 		return nil, errors.New("k8s.namespace.binding_required")
 	}
-	if s.db == nil {
+	if s.db == nil || s.clusterSvc == nil {
 		return nil, errors.New("database.not_initialized")
-	}
-	actions, _ := json.Marshal(req.AllowedActions)
-	binding := NamespaceBinding{TenantID: s.TenantOwnerID(), ClusterID: clusterID, Namespace: req.Name, BusinessScopeID: req.BusinessScopeID, Environment: req.Environment, AllowedActions: string(actions)}
-	if err := s.scoped(s.db).Where(whereClusterAndNamespace, clusterID, req.Name).FirstOrCreate(&binding).Error; err != nil {
-		return nil, err
-	}
-	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
-	if err != nil {
-		_ = s.scoped(s.db).Delete(&binding).Error
-		return nil, err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
 	defer cancel()
+
+	cl, err := s.clusterSvc.GetByIDWithContext(ctx, clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if cl.BusinessScopeID == 0 || cl.BusinessScopeID != req.BusinessScopeID || strings.TrimSpace(cl.Environment) == "" || cl.Environment != req.Environment {
+		return nil, common.NewForbidden("k8s.namespace.binding_invalid")
+	}
+
+	var existingCount int64
+	if err := s.scoped(s.db.WithContext(ctx).Model(&NamespaceBinding{})).Where(whereClusterAndNamespace, clusterID, req.Name).Count(&existingCount).Error; err != nil {
+		return nil, err
+	}
+	if existingCount > 0 {
+		return nil, errors.New("k8s.namespace.already_exists")
+	}
+
+	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+
+	// Ensure the namespace does not already exist on the cluster before creating
+	// any binding, so a conflict can never touch or delete an existing binding.
+	if _, err := clientset.CoreV1().Namespaces().Get(ctx, req.Name, metav1.GetOptions{}); err == nil {
+		return nil, errors.New("k8s.namespace.already_exists")
+	} else if !apierrors.IsNotFound(err) {
+		return nil, errors.New("k8s.namespace.create_failed")
+	}
 
 	ns := &corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
@@ -271,25 +292,34 @@ func (s *NamespaceService) Create(clusterID uint64, req CreateNamespaceRequest, 
 	}
 	created, err := clientset.CoreV1().Namespaces().Create(ctx, ns, metav1.CreateOptions{})
 	if err != nil {
-		_ = s.scoped(s.db).Delete(&binding).Error
+		if apierrors.IsAlreadyExists(err) {
+			return nil, errors.New("k8s.namespace.already_exists")
+		}
 		return nil, errors.New("k8s.namespace.create_failed")
+	}
+
+	actions, _ := json.Marshal(req.AllowedActions)
+	binding := NamespaceBinding{TenantID: s.TenantOwnerID(), ClusterID: clusterID, Namespace: req.Name, BusinessScopeID: req.BusinessScopeID, Environment: req.Environment, AllowedActions: string(actions)}
+	if err := s.db.WithContext(ctx).Create(&binding).Error; err != nil {
+		_ = clientset.CoreV1().Namespaces().Delete(ctx, req.Name, metav1.DeleteOptions{})
+		return nil, err
 	}
 	item := toNamespaceItem(created)
 	return &item, nil
 }
 
-// Delete removes a Kubernetes namespace.
+// Delete removes a Kubernetes namespace after verifying cluster scope and AllowedActions.
 func (s *NamespaceService) Delete(clusterID uint64, name, resourceVersion string, dataScope *common.DataScopeReq) error {
-	if _, err := s.binding(clusterID, name); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
+	defer cancel()
+
+	if err := s.RequireWriteForClusterWithContext(ctx, clusterID, name, "namespace:delete", dataScope); err != nil {
 		return err
 	}
 	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
 	if err != nil {
 		return err
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
-	defer cancel()
 
 	options := metav1.DeleteOptions{}
 	if strings.TrimSpace(resourceVersion) != "" {

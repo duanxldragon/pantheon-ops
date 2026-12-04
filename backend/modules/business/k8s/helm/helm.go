@@ -117,6 +117,19 @@ func (s *HelmService) Migrate() error {
 	return s.db.AutoMigrate(&HelmRelease{})
 }
 
+// scopedClusterIDs resolves cluster IDs visible under dataScope because
+// biz_k8s_helm_release does not carry a dept_id column directly.
+func (s *HelmService) scopedClusterIDs(dataScope *common.DataScopeReq) ([]uint64, error) {
+	if dataScope == nil || dataScope.IsAdmin || strings.TrimSpace(dataScope.Mode) == common.DataScopeModeAll {
+		return nil, nil
+	}
+	var ids []uint64
+	if err := s.tenantScoped(s.db.Table("biz_k8s_cluster")).Scopes(database.WithDataScope(dataScope)).Pluck("id", &ids).Error; err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
 // List returns Helm release records.
 //
 // Response status fields report registration only. StoredStatus preserves
@@ -125,7 +138,17 @@ func (s *HelmService) List(query ListQuery, dataScope *common.DataScopeReq) (*Li
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
-	db := s.tenantScoped(s.db.Model(&HelmRelease{})).Scopes(database.WithDataScope(dataScope))
+	clusterIDs, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if clusterIDs != nil && len(clusterIDs) == 0 {
+		return &ListResponse{Items: []HelmRelease{}, Total: 0}, nil
+	}
+	db := s.tenantScoped(s.db.Model(&HelmRelease{}))
+	if clusterIDs != nil {
+		db = db.Where("cluster_id IN ?", clusterIDs)
+	}
 	if query.ClusterID > 0 {
 		db = db.Where("cluster_id = ?", query.ClusterID)
 	}
@@ -186,7 +209,18 @@ func (s *HelmService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	return s.tenantScoped(s.db).Scopes(database.WithDataScope(dataScope)).Delete(&HelmRelease{}, id).Error
+	clusterIDs, err := s.scopedClusterIDs(dataScope)
+	if err != nil {
+		return err
+	}
+	db := s.tenantScoped(s.db)
+	if clusterIDs != nil {
+		if len(clusterIDs) == 0 {
+			return nil
+		}
+		db = db.Where("cluster_id IN ?", clusterIDs)
+	}
+	return db.Delete(&HelmRelease{}, id).Error
 }
 
 // HelmHandler exposes Helm release endpoints.

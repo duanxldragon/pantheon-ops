@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Card,
   Button,
@@ -11,8 +11,6 @@ import {
   Popconfirm,
   Select,
   Message,
-  Descriptions,
-  Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
@@ -48,7 +46,6 @@ import {
   deleteHost,
   downloadHostImportTemplate,
   exportHosts,
-  getHostDetail,
   getHostList,
   importHosts,
   updateHost,
@@ -58,7 +55,7 @@ import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api'
 import { showImportResult } from '../../../../api/importExport';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
-import { hostReliability } from './reliability';
+import { hostReliability, type HostReliabilityTone } from './reliability';
 import CmdbHostForm from './CmdbHostForm';
 import '../../../../assets/list-page.css';
 import '../cmdb.css';
@@ -69,6 +66,13 @@ const statusColorMap: Record<string, string> = {
   online: 'green',
   offline: 'red',
   maintenance: 'orange',
+};
+
+const reliabilityColorMap: Record<HostReliabilityTone, string> = {
+  success: 'green',
+  warning: 'orange',
+  danger: 'red',
+  gray: 'gray',
 };
 
 const osColorMap: Record<string, string> = {
@@ -102,6 +106,9 @@ function buildHostColumns({
       title: t('business.cmdb.host.hostname'),
       dataIndex: 'hostname',
       width: 150,
+      render: (_: unknown, row: HostRow) => (
+        <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
+      ),
     },
     {
       title: t('business.cmdb.host.ip'),
@@ -169,7 +176,7 @@ function buildHostColumns({
         const reliability = hostReliability(row);
         return (
           <Space direction="vertical" size={2}>
-            <Tag color={reliability.tone}>
+            <Tag color={reliabilityColorMap[reliability.tone] || 'gray'}>
               {t(`business.cmdb.host.reliability.${reliability.level}`)}
             </Tag>
             <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
@@ -338,9 +345,6 @@ export default function CmdbHostList() {
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
   const [error, setError] = useState<unknown>(null);
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailRecord, setDetailRecord] = useState<HostRow | null>(null);
 
   const canCreate = hasPerm('business:cmdb:host:create');
   const canUpdate = hasPerm('business:cmdb:host:update');
@@ -540,14 +544,8 @@ export default function CmdbHostList() {
     setVisible(true);
   };
 
-  const openDetail = async (id: number) => {
-    setDetailVisible(true);
-    setDetailLoading(true);
-    try {
-      setDetailRecord(await getHostDetail(id));
-    } finally {
-      setDetailLoading(false);
-    }
+  const openDetail = (id: number) => {
+    navigate(`/business/cmdb/host/${id}`);
   };
 
   const columns = buildHostColumns({
@@ -746,88 +744,6 @@ export default function CmdbHostList() {
       >
         <GovernanceRailSummary items={governanceSummaryItems} />
       </GovernanceInsightDrawer>
-      <AppModal
-        visible={detailVisible}
-        title={detailRecord?.hostname || t('operations.cmdb.host.detail')}
-        footer={null}
-        size="detail"
-        onCancel={() => {
-          setDetailVisible(false);
-          setDetailRecord(null);
-        }}
-      >
-        {detailLoading ? <PageLoading /> : null}
-        {!detailLoading && !detailRecord ? (
-          <PageEmpty description={t('common.loadFailedDesc')} />
-        ) : null}
-        {!detailLoading && detailRecord ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Descriptions
-              column={2}
-              data={[
-                { label: t('business.cmdb.host.hostname'), value: detailRecord.hostname },
-                { label: t('business.cmdb.host.ip'), value: detailRecord.ip },
-                { label: t('business.cmdb.host.sshPort'), value: detailRecord.sshPort || 22 },
-                { label: t('business.cmdb.host.os'), value: t(`business.cmdb.host.os.${detailRecord.os}`) },
-                { label: t('business.cmdb.host.osVersion'), value: detailRecord.osVersion || '-' },
-                { label: t('business.cmdb.host.status'), value: t(`business.cmdb.host.status.${detailRecord.status}`) },
-                { label: t('business.cmdb.host.businessScope'), value: detailRecord.businessScopeName || '-' },
-                { label: t('business.cmdb.host.owner'), value: detailRecord.owner || '-' },
-                { label: t('business.cmdb.host.cpuCores'), value: detailRecord.cpuCores || '-' },
-                { label: t('business.cmdb.host.memoryGb'), value: detailRecord.memoryGb || '-' },
-                { label: t('business.cmdb.host.diskGb'), value: detailRecord.diskGb || '-' },
-                { label: t('business.cmdb.host.remark'), value: detailRecord.remark || '-' },
-              ]}
-            />
-            <Card className="page-panel">
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                <Typography.Text style={{ fontWeight: 600 }}>
-                  {t('business.cmdb.host.installedComponents')}
-                </Typography.Text>
-                {detailRecord.installedComponents?.length ? (
-                  detailRecord.installedComponents.map((item, index) => (
-                    <Card key={`${item.name}-${index}`} className="page-panel" style={{ padding: 12 }}>
-                      <Space direction="vertical" size={4}>
-                        <Space wrap>
-                          <Tag color="arcoblue">{`${item.name} ${item.version}`}</Tag>
-                          {item.executorType ? (
-                            <Tag>{t(`business.deploy.task.executorType.${item.executorType}`)}</Tag>
-                          ) : null}
-                        </Space>
-                        <Typography.Text type="secondary">
-                          {item.deployTaskName || '-'}
-                          {item.deployedAt ? ` · ${formatDateTime(item.deployedAt)}` : ''}
-                        </Typography.Text>
-                      </Space>
-                    </Card>
-                  ))
-                ) : (
-                  <PageEmpty description={t('business.cmdb.host.componentsEmpty')} />
-                )}
-              </Space>
-            </Card>
-            <Card className="page-panel">
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                <Typography.Text style={{ fontWeight: 600 }}>
-                  {t('business.cmdb.host.matchedGroups')}
-                </Typography.Text>
-                {detailRecord.matchedGroups?.length ? (
-                  detailRecord.matchedGroups.map((group) => (
-                    <Card key={group.id} className="page-panel" style={{ padding: 12 }}>
-                      <Space direction="vertical" size={2}>
-                        <span>{group.name}</span>
-                        <Typography.Text type="secondary">{group.fullPath}</Typography.Text>
-                      </Space>
-                    </Card>
-                  ))
-                ) : (
-                  <PageEmpty description={t('business.cmdb.host.matchedGroupsEmpty')} />
-                )}
-              </Space>
-            </Card>
-          </Space>
-        ) : null}
-      </AppModal>
       <AppModal
         visible={visible}
         onCancel={() => {

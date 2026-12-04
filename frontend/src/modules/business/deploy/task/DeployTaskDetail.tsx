@@ -5,15 +5,13 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   buildTaskDetailItems,
-  buildTraceRows,
   isTaskNotFoundError,
   isTaskStatusReached,
   resolveDeployMessage,
   resolveTaskActionPermissions,
   type DeployTaskStatus,
-  type DeployTraceRow,
 } from './DeployTaskDetailSections';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -27,7 +25,6 @@ import {
   Space,
   Tag,
   Typography,
-  Divider,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
@@ -78,7 +75,12 @@ import { apiRequest } from '@duanxldragon/pantheon-base-ui';
 import { useDeployTaskSnapshot } from './useDeployTaskSnapshot';
 import { useDeployTaskStream } from './useDeployTaskStream';
 import { credentialsForTask } from './taskCredentials';
+import { deployFixedTemplateCatalog } from '../catalog';
 import DeployExecutionWorkbench from './DeployExecutionWorkbench';
+
+const TEMPLATE_PARAM_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  deployFixedTemplateCatalog.flatMap((entry) => entry.parameters.map((param) => [param.key, param.labelKey])),
+);
 
 const statusColorMap: Record<string, string> = {
   pending: 'gray',
@@ -87,29 +89,6 @@ const statusColorMap: Record<string, string> = {
   failed: 'red',
   skipped: 'orange',
   canceled: 'orange',
-};
-
-const phaseColorMap: Record<string, string> = {
-  start: 'gray',
-  connect: 'arcoblue',
-  render_failed: 'red',
-  step_start: 'purple',
-  precheck: 'gold',
-  precheck_render_failed: 'red',
-  script: 'cyan',
-  postcheck: 'green',
-  postcheck_render_failed: 'red',
-  step_success: 'green',
-  step_failed: 'red',
-  result: 'blue',
-  error: 'red',
-  writeback: 'arcoblue',
-  failed: 'red',
-};
-
-const stepTypeColorMap: Record<string, string> = {
-  package: 'arcoblue',
-  script: 'purple',
 };
 
 type MarkResultFormValues = {
@@ -218,7 +197,17 @@ function buildTaskHostColumns({
   openResult,
 }: BuildTaskHostColumnsOptions): ColumnProps<DeployTaskHostRow>[] {
   return [
-    { title: t('business.deploy.task.host'), dataIndex: 'hostname', width: 180 },
+    {
+      title: t('business.deploy.task.host'),
+      dataIndex: 'hostname',
+      width: 180,
+      render: (_: unknown, row) =>
+        row.hostId > 0 ? (
+          <Link to={`/business/cmdb/host/${row.hostId}`}>{row.hostname}</Link>
+        ) : (
+          row.hostname
+        ),
+    },
     { title: t('business.deploy.task.hostIp'), dataIndex: 'hostIp', width: 140 },
     {
       title: t('business.deploy.task.status'),
@@ -288,10 +277,17 @@ function buildTaskHostColumns({
   ];
 }
 
-interface TaskActionsCardProps {
+interface TaskOverviewCardProps {
   readonly task: DeployTaskRow;
   readonly t: TFunction;
   readonly navigate: (path: string) => void;
+  readonly heroStats: ReadonlyArray<{ key: string; label: string; value: number }>;
+  readonly taskFlowItems: ReadonlyArray<{
+    key: DeployTaskStatus;
+    kind: 'primary' | 'terminal' | 'cancel';
+    active: boolean;
+    reached: boolean;
+  }>;
   readonly canEditTask: boolean;
   readonly canStartTask: boolean;
   readonly canCancelTask: boolean;
@@ -311,10 +307,12 @@ interface TaskActionsCardProps {
   readonly handleDeleteTask: () => void;
 }
 
-function TaskActionsCard({
+function TaskOverviewCard({
   task,
   t,
   navigate,
+  heroStats,
+  taskFlowItems,
   canEditTask,
   canStartTask,
   canCancelTask,
@@ -332,82 +330,117 @@ function TaskActionsCard({
   handleDeleteTask,
   handleRollbackTask,
   canRollbackTask,
-}: TaskActionsCardProps) {
-  const startAction = <Button type="primary" loading={startSubmitting} onClick={() => openStart()}>
-    {t('business.deploy.task.start')}
-  </Button>;
-
+}: TaskOverviewCardProps) {
   return (
-    <Card className="page-panel">
-      <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Typography.Text style={{ fontWeight: 600 }}>
-          {t('business.deploy.task.taskActionsTitle')}
-        </Typography.Text>
-        <div className="deploy-page__action-panel">
-          <div className="deploy-page__action-copy">
-            <Typography.Text>{t('business.deploy.task.taskActionsHint')}</Typography.Text>
-            <Typography.Text type="secondary">
-              {task.executorType === 'ssh'
-                ? t('business.deploy.task.startSshTemplateHint')
-                : t('business.deploy.task.statusFlowHint')}
-            </Typography.Text>
-          </div>
-          <Space wrap>
-            {canEditTask ? (
-              <Button
-                icon={<IconEdit />}
-                onClick={() => navigate(`/business/deploy/task?editId=${task.id}`)}
-              >
-                {t('common.edit')}
-              </Button>
-            ) : null}
-            {canStartTask ? startAction : null}
-            {canPauseTask ? (
-              <Button icon={<IconPause />} loading={submitting} onClick={handlePauseTask}>
-                {t('business.deploy.task.pause')}
-              </Button>
-            ) : null}
-            {canResumeTask ? (
-              <Button
-                type="primary"
-                icon={<IconPlayArrow />}
-                loading={submitting}
-                onClick={handleResumeTask}
-              >
-                {t('business.deploy.task.resume')}
-              </Button>
-            ) : null}
-            {canRetryTask ? (
-              <Button icon={<IconRefresh />} loading={submitting} onClick={handleRetryTask}>
-                {t('business.deploy.task.retry')}
-              </Button>
-            ) : null}
-            {canCancelTask ? (
-              <Popconfirm
-                title={t('business.deploy.task.cancelConfirm')}
-                onOk={() => handleCancelTask()}
-              >
-                <Button status="danger" loading={submitting}>
-                  {t('business.deploy.task.cancel')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-            {canRollbackTask ? <Popconfirm title={t('business.deploy.task.rollbackDraftConfirm')} onOk={handleRollbackTask}>
-              <Button loading={submitting}>{t('business.deploy.task.rollbackDraft')}</Button>
-            </Popconfirm> : null}
-            {canDeleteTask ? (
-              <Popconfirm
-                title={t('business.deploy.task.deleteConfirm')}
-                onOk={() => handleDeleteTask()}
-              >
-                <Button status="danger" icon={<IconDelete />} loading={submitting}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
+    <Card className="page-panel system-page-hero">
+      <div className="system-page-hero__top">
+        <div className="system-page-hero__copy">
+          <Space size={8} align="center" wrap>
+            <span className="system-page-hero__eyebrow">{t('business.deploy.task.hero.eyebrow')}</span>
+            <Tag color={taskStatusTone(resolveTaskStatusKind('deploy', task.status))}>
+              {t(`business.deploy.task.status.${task.status}`, {
+                defaultValue: t(`business.dashboard.status.${task.status}`),
+              })}
+            </Tag>
           </Space>
+          <Typography.Title heading={5} className="system-page-hero__title">
+            {task.name}
+          </Typography.Title>
         </div>
-      </Space>
+        <Space wrap>
+          {canEditTask ? (
+            <Button
+              icon={<IconEdit />}
+              onClick={() => navigate(`/business/deploy/task?editId=${task.id}`)}
+            >
+              {t('common.edit')}
+            </Button>
+          ) : null}
+          {canStartTask ? (
+            <Button type="primary" loading={startSubmitting} onClick={() => openStart()}>
+              {t('business.deploy.task.start')}
+            </Button>
+          ) : null}
+          {canPauseTask ? (
+            <Button icon={<IconPause />} loading={submitting} onClick={handlePauseTask}>
+              {t('business.deploy.task.pause')}
+            </Button>
+          ) : null}
+          {canResumeTask ? (
+            <Button
+              type="primary"
+              icon={<IconPlayArrow />}
+              loading={submitting}
+              onClick={handleResumeTask}
+            >
+              {t('business.deploy.task.resume')}
+            </Button>
+          ) : null}
+          {canRetryTask ? (
+            <Button icon={<IconRefresh />} loading={submitting} onClick={handleRetryTask}>
+              {t('business.deploy.task.retry')}
+            </Button>
+          ) : null}
+          {canCancelTask ? (
+            <Popconfirm
+              title={t('business.deploy.task.cancelConfirm')}
+              onOk={() => handleCancelTask()}
+            >
+              <Button status="danger" loading={submitting}>
+                {t('business.deploy.task.cancel')}
+              </Button>
+            </Popconfirm>
+          ) : null}
+          {canRollbackTask ? (
+            <Popconfirm title={t('business.deploy.task.rollbackDraftConfirm')} onOk={handleRollbackTask}>
+              <Button loading={submitting}>{t('business.deploy.task.rollbackDraft')}</Button>
+            </Popconfirm>
+          ) : null}
+          {canDeleteTask ? (
+            <Popconfirm
+              title={t('business.deploy.task.deleteConfirm')}
+              onOk={() => handleDeleteTask()}
+            >
+              <Button status="danger" icon={<IconDelete />} loading={submitting}>
+                {t('common.delete')}
+              </Button>
+            </Popconfirm>
+          ) : null}
+        </Space>
+      </div>
+      <div className="deploy-page__hero-grid">
+        {heroStats.map((item) => (
+          <div key={item.key} className="deploy-page__metric">
+            <span className="deploy-page__metric-label">{item.label}</span>
+            <span className="deploy-page__metric-value">{item.value}</span>
+          </div>
+        ))}
+      </div>
+      <ul
+        className="deploy-page__status-flow"
+        style={{ listStyle: 'none', margin: '12px 0 0', padding: 0 }}
+        aria-label={t('business.deploy.task.statusFlowTitle')}
+      >
+        {taskFlowItems.map((item) => (
+          <li
+            key={item.key}
+            className={[
+              'deploy-page__status-step',
+              item.active ? 'is-active' : '',
+              item.reached ? 'is-reached' : '',
+              item.kind === 'terminal' ? 'is-terminal' : '',
+              item.kind === 'cancel' ? 'is-cancel' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <span className="deploy-page__status-dot" />
+            <span className="deploy-page__status-label">
+              {t(`business.deploy.task.status.${item.key}`)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -444,91 +477,6 @@ function TaskDetailHeader({ task, streamConnected, t, navigate }: TaskDetailHead
   );
 }
 
-interface TaskHeroCardProps {
-  readonly task: DeployTaskRow;
-  readonly t: TFunction;
-  readonly heroStats: ReadonlyArray<{ key: string; label: string; value: number }>;
-}
-
-function TaskHeroCard({ task, t, heroStats }: TaskHeroCardProps) {
-  return (
-    <Card className="page-panel system-page-hero">
-      <div className="system-page-hero__top">
-        <div className="system-page-hero__copy">
-          <span className="system-page-hero__eyebrow">{t('business.deploy.task.hero.eyebrow')}</span>
-          <Typography.Title heading={5} className="system-page-hero__title">
-            {task.name}
-          </Typography.Title>
-          <Typography.Paragraph className="system-page-hero__desc">
-            {t('business.deploy.task.detailLead')}
-          </Typography.Paragraph>
-        </div>
-        <Tag color={taskStatusTone(resolveTaskStatusKind('deploy', task.status))}>
-          {t(`business.deploy.task.status.${task.status}`)}
-        </Tag>
-      </div>
-      <div className="deploy-page__hero-grid">
-        {heroStats.map((item) => (
-          <div key={item.key} className="deploy-page__metric">
-            <span className="deploy-page__metric-label">{item.label}</span>
-            <span className="deploy-page__metric-value">{item.value}</span>
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-interface StatusFlowCardProps {
-  readonly t: TFunction;
-  readonly taskFlowItems: ReadonlyArray<{
-    key: DeployTaskStatus;
-    kind: 'primary' | 'terminal' | 'cancel';
-    active: boolean;
-    reached: boolean;
-  }>;
-}
-
-function StatusFlowCard({ t, taskFlowItems }: StatusFlowCardProps) {
-  return (
-    <Card className="page-panel">
-      <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Typography.Text style={{ fontWeight: 600 }}>
-          {t('business.deploy.task.statusFlowTitle')}
-        </Typography.Text>
-        <ul
-          className="deploy-page__status-flow"
-          style={{ listStyle: 'none', margin: 0, padding: 0 }}
-          aria-label={t('business.deploy.task.statusFlowTitle')}
-        >
-          {taskFlowItems.map((item) => (
-            <li
-              key={item.key}
-              className={[
-                'deploy-page__status-step',
-                item.active ? 'is-active' : '',
-                item.reached ? 'is-reached' : '',
-                item.kind === 'terminal' ? 'is-terminal' : '',
-                item.kind === 'cancel' ? 'is-cancel' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            >
-              <span className="deploy-page__status-dot" />
-              <span className="deploy-page__status-label">
-                {t(`business.deploy.task.status.${item.key}`)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <Typography.Text type="secondary">
-          {t('business.deploy.task.statusFlowHint')}
-        </Typography.Text>
-      </Space>
-    </Card>
-  );
-}
-
 interface TemplateParamsCardProps {
   readonly t: TFunction;
   readonly items: Array<{ label: string; value: string }>;
@@ -546,83 +494,6 @@ function TemplateParamsCard({ t, items }: TemplateParamsCardProps) {
         data={items}
       />
     </Card>
-  );
-}
-
-interface HostTraceCardsProps {
-  readonly t: TFunction;
-  readonly hosts: DeployTaskHostRow[] | undefined;
-  readonly processColumns: ColumnProps<DeployTraceRow>[];
-}
-
-function HostTraceCards({ t, hosts, processColumns }: HostTraceCardsProps) {
-  if (!hosts?.length) {
-    return null;
-  }
-  return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      {hosts.map((host) => (
-        <Card key={host.id} className="page-panel">
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                width: '100%',
-              }}
-            >
-              <Space direction="vertical" size={2}>
-                <Typography.Text style={{ fontWeight: 600 }}>{host.hostname}</Typography.Text>
-                <Typography.Text type="secondary">
-                  {host.hostIp}
-                  {host.startedAt ? ` / ${formatDateTime(host.startedAt)}` : ''}
-                  {host.durationSeconds ? ` / ${host.durationSeconds}s` : ''}
-                </Typography.Text>
-              </Space>
-              <Tag color={taskStatusTone(resolveTaskStatusKind('deploy', host.status))}>
-                {t(`business.deploy.task.hostStatus.${host.status}`)}
-              </Tag>
-            </div>
-            <AppTable<DeployTraceRow>
-              rowKey="traceKey"
-              columns={processColumns}
-              data={buildTraceRows(host)}
-              pagination={false}
-              size="small"
-            />
-            <Divider style={{ margin: '12px 0' }} />
-            <Descriptions
-              column={1}
-              data={[
-                {
-                  label: t('business.deploy.task.stdout'),
-                  value: (
-                    <Typography.Paragraph
-                      className="deploy-page__log"
-                      copyable={Boolean(host.stdout)}
-                    >
-                      {host.stdout || '-'}
-                    </Typography.Paragraph>
-                  ),
-                },
-                {
-                  label: t('business.deploy.task.stderr'),
-                  value: (
-                    <Typography.Paragraph
-                      className="deploy-page__log"
-                      copyable={Boolean(host.stderr)}
-                    >
-                      {host.stderr || '-'}
-                    </Typography.Paragraph>
-                  ),
-                },
-              ]}
-            />
-          </Space>
-        </Card>
-      ))}
-    </Space>
   );
 }
 
@@ -861,10 +732,10 @@ export default function DeployTaskDetail() {
   const templateParamItems = useMemo(
     () =>
       Object.entries(task?.templateParams || {}).map(([key, value]) => ({
-        label: key,
+        label: TEMPLATE_PARAM_LABEL_MAP[key] ? t(TEMPLATE_PARAM_LABEL_MAP[key]) : key,
         value: String(value),
       })),
-    [task],
+    [t, task],
   );
 
   const hostSummaryItems = useMemo(() => {
@@ -1048,59 +919,6 @@ export default function DeployTaskDetail() {
 
   const columns = buildTaskHostColumns({ t, canMark, submitting, submitResult, openResult });
 
-  const processColumns: ColumnProps<DeployTraceRow>[] = [
-    {
-      title: t('business.deploy.task.step'),
-      width: 220,
-      render: (_: unknown, row: DeployTraceRow) => (
-        <Space direction="vertical" size={2}>
-          <span>{row.stepName || row.packageName || '-'}</span>
-          <Typography.Text type="secondary">
-            {row.action ? t(`business.deploy.task.action.${row.action}`) : '-'}
-          </Typography.Text>
-        </Space>
-      ),
-    },
-    {
-      title: t('business.deploy.template.stepTypeLabel'),
-      dataIndex: 'stepType',
-      width: 120,
-      render: (_: unknown, row) =>
-        row.stepType ? (
-          <Tag color={stepTypeColorMap[row.stepType] || 'gray'}>
-            {t(`business.deploy.template.stepType.${row.stepType}`)}
-          </Tag>
-        ) : (
-          '-'
-        ),
-    },
-    {
-      title: t('business.deploy.task.phase'),
-      dataIndex: 'phase',
-      width: 120,
-      render: (_: unknown, row) =>
-        row.phase ? (
-          <Tag color={phaseColorMap[row.phase] || 'gray'}>
-            {t(`business.deploy.task.phase.${row.phase}`)}
-          </Tag>
-        ) : (
-          '-'
-        ),
-    },
-    {
-      title: t('business.deploy.task.startedAt'),
-      dataIndex: 'at',
-      width: 180,
-      render: (_: unknown, row) => (row.at ? formatDateTime(row.at) : '-'),
-    },
-    {
-      title: t('business.deploy.task.message'),
-      dataIndex: 'message',
-      ellipsis: true,
-      render: (_: unknown, row) => resolveDeployMessage(t, row.message),
-    },
-  ];
-
   const loadErrorState = renderLoadErrorState({ loading, error, t, loadData });
   if (loadErrorState) {
     return loadErrorState;
@@ -1123,12 +941,12 @@ export default function DeployTaskDetail() {
       />
       <Space direction="vertical" size={16} className="system-page-template">
         {commandConflictTaskId === task.id && <Alert type="warning" role="status" content={t('business.deploy.task.commandConflict')} />}
-        <TaskHeroCard task={task} t={t} heroStats={heroStats} />
-        <StatusFlowCard t={t} taskFlowItems={taskFlowItems} />
-        <TaskActionsCard
+        <TaskOverviewCard
           task={task}
           t={t}
           navigate={navigate}
+          heroStats={heroStats}
+          taskFlowItems={taskFlowItems}
           canEditTask={canEditTask}
           canStartTask={canStartTask}
           canCancelTask={canCancelTask}
@@ -1147,10 +965,12 @@ export default function DeployTaskDetail() {
           handleRollbackTask={() => { void handleRollbackTask(); }}
           handleDeleteTask={handleDeleteTask}
         />
-        <Card className="page-panel">
-          <Descriptions column={2} data={buildTaskDetailItems(task, t, canOpenServiceCatalog, rollbackChildId)} />
-        </Card>
-        <TemplateParamsCard t={t} items={templateParamItems} />
+        <DeployExecutionWorkbench
+          key={task.id}
+          task={task}
+          stale={detailStale || (streamActive && !streamConnected)}
+          renderHost={() => null}
+        />
         <Card className="page-panel system-list__table-card">
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <div className="deploy-page__section-top">
@@ -1192,8 +1012,10 @@ export default function DeployTaskDetail() {
             </AsyncContentState>
           </Space>
         </Card>
-        <DeployExecutionWorkbench key={task.id} task={task} stale={detailStale || (streamActive && !streamConnected)}
-          renderHost={(host) => <HostTraceCards t={t} hosts={[host]} processColumns={processColumns} />} />
+        <Card className="page-panel">
+          <Descriptions column={2} data={buildTaskDetailItems(task, t, canOpenServiceCatalog, rollbackChildId)} />
+        </Card>
+        <TemplateParamsCard t={t} items={templateParamItems} />
       </Space>
       {detailStale ? <p role="status">{t('business.deploy.task.refreshStale')}</p> : null}
       <MarkResultModal

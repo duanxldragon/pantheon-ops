@@ -2370,13 +2370,14 @@ func (s *DeployService) appendTaskEvent(event taskEventInput) error {
 		s.ownership.fail(errExecutionOwnership)
 		return errExecutionOwnership
 	}
-	err := s.withTaskSequence(event.taskID, &DeployTaskEvent{}, func(sequence uint64, tx *gorm.DB) error {
+	err := s.withTaskSequence(event.taskID, &DeployTaskEvent{}, func(sequence uint64, tenantID uint64, tx *gorm.DB) error {
 		if event.taskHostID > 0 {
 			if err := s.requireHostWriter(tx, event.taskID, event.taskHostID); err != nil {
 				return err
 			}
 		}
 		return tx.Create(&DeployTaskEvent{
+			TenantID: tenantID,
 			TaskID: event.taskID, TaskHostID: event.taskHostID, TaskStepID: event.taskStepID,
 			Sequence: sequence, EventType: event.eventType, FromStatus: event.fromStatus,
 			ToStatus: event.toStatus, Actor: event.actor, RequestID: event.requestID,
@@ -2389,14 +2390,23 @@ func (s *DeployService) appendTaskEvent(event taskEventInput) error {
 	return err
 }
 
-func (s *DeployService) withTaskSequence(taskID uint64, model any, write func(uint64, *gorm.DB) error) error {
-	return s.fencedTransaction(taskID, func(tx *gorm.DB, _ lockedDeployment) error {
+func (s *DeployService) withTaskSequence(taskID uint64, model any, write func(uint64, uint64, *gorm.DB) error) error {
+	return s.fencedTransaction(taskID, func(tx *gorm.DB, locked lockedDeployment) error {
 		var maxSequence uint64
 		if err := tx.Model(model).Where(taskIDWhereClause, taskID).Select("COALESCE(MAX(sequence), 0)").Scan(&maxSequence).Error; err != nil {
 			return err
 		}
-		return write(maxSequence+1, tx)
+		return write(maxSequence+1, locked.task.TenantID, tx)
 	})
+}
+
+func resolveTaskTenantID(db *gorm.DB, taskID uint64) uint64 {
+	if db == nil || taskID == 0 {
+		return 0
+	}
+	var tenantID uint64
+	_ = db.Model(&DeployTask{}).Select("tenant_id").Where("id = ?", taskID).Scan(&tenantID).Error
+	return tenantID
 }
 
 // appendTaskEventTx writes an append-only event within an existing transaction.
@@ -2404,6 +2414,7 @@ func (s *DeployService) withTaskSequence(taskID uint64, model any, write func(ui
 // frozen execution snapshot. Steps are idempotent: existing steps are not
 // overwritten, only missing steps are inserted.
 func persistTaskSteps(db *gorm.DB, taskID, taskHostID uint64, steps []deployStepSnapshot) error {
+	taskTenantID := resolveTaskTenantID(db, taskID)
 	for i, step := range steps {
 		stepKey := step.StepCode
 		if stepKey == "" {
@@ -2429,6 +2440,7 @@ func persistTaskSteps(db *gorm.DB, taskID, taskHostID uint64, steps []deployStep
 				failurePolicy = FailurePolicyFailFast
 			}
 			newStep := DeployTaskStep{
+				TenantID:       taskTenantID,
 				TaskID:         taskID,
 				TaskHostID:     taskHostID,
 				StepKey:        stepKey,
@@ -2481,11 +2493,12 @@ func (s *DeployService) appendLogChunk(taskID, taskHostID, taskStepID uint64, at
 	}
 	for len(content) > 0 {
 		segment, remaining := splitLogSegment(content)
-		err := s.withTaskSequence(taskID, &DeployTaskLogChunk{}, func(sequence uint64, tx *gorm.DB) error {
+		err := s.withTaskSequence(taskID, &DeployTaskLogChunk{}, func(sequence uint64, tenantID uint64, tx *gorm.DB) error {
 			if err := s.requireHostWriter(tx, taskID, taskHostID); err != nil {
 				return err
 			}
 			return tx.Create(&DeployTaskLogChunk{
+				TenantID: tenantID,
 				TaskID: taskID, TaskHostID: taskHostID, TaskStepID: taskStepID,
 				Sequence: sequence, AttemptNo: attemptNo, Stream: stream, Content: segment, CreatedAt: time.Now(),
 			}).Error
@@ -3517,7 +3530,8 @@ func acquireHostLease(tx *gorm.DB, hostID, taskID uint64, owner string, _ time.T
 	if err != nil {
 		return err
 	}
-	lease := DeployHostLease{HostID: hostID, TaskID: taskID, Owner: owner, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}
+	tenantID := resolveTaskTenantID(tx, taskID)
+	lease := DeployHostLease{TenantID: tenantID, HostID: hostID, TaskID: taskID, Owner: owner, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&lease).Error; err != nil {
 		return err
 	}
@@ -3535,7 +3549,7 @@ func acquireHostLease(tx *gorm.DB, hostID, taskID uint64, owner string, _ time.T
 	if current.ExpiresAt.After(now) && (current.TaskID != taskID || current.Owner != owner) {
 		return errors.New(errDeployTaskLeaseConflict)
 	}
-	return tx.Model(&DeployHostLease{}).Where("host_id = ?", hostID).Updates(map[string]any{"task_id": taskID, "owner": owner, "expires_at": now.Add(defaultHostLeaseDuration), "updated_at": now}).Error
+	return tx.Model(&DeployHostLease{}).Where("host_id = ?", hostID).Updates(map[string]any{"tenant_id": tenantID, "task_id": taskID, "owner": owner, "expires_at": now.Add(defaultHostLeaseDuration), "updated_at": now}).Error
 }
 
 func releaseHostLease(db *gorm.DB, hostID uint64, owner string) error {
@@ -5115,7 +5129,7 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 		if err != nil {
 			return err
 		}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{HostID: hostID, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{TenantID: resolveTaskTenantID(tx, taskID), HostID: hostID, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 			return err
 		}
 		var lease DeployHostLease
@@ -5198,8 +5212,8 @@ func taskToResponse(task *DeployTask, hosts []TaskHostResponse) TaskResponse {
 	}
 	durationSeconds := computeDurationSeconds(task.StartedAt, task.FinishedAt)
 
-	// 计算是否可以回滚
-	canRollback := (task.Status == TaskStatusFailed || task.Status == TaskStatusCanceled) &&
+	// 计算是否可以回滚（与 createFrozenRollback 保持一致：仅 success/failed 可回滚，拒绝 canceled）
+	canRollback := (task.Status == TaskStatusSuccess || task.Status == TaskStatusFailed) &&
 		task.SourceTaskID == nil &&
 		DetermineRollbackAction(task.Action) != ""
 
@@ -5407,16 +5421,19 @@ echo "Uninstall completed for ${SERVICE_NAME}"
 		return "", errors.New(errDeployTaskTemplateInvalid)
 	}
 	sourceDownload := ""
-	if sourceObjectKey != "" {
+	if sourceObjectKey != "" || sourceURL != "" {
 		if sourceURL == "" {
 			return "", errors.New(errDeployTaskPackageSourceMissing)
 		}
-		sourceDownload = fmt.Sprintf(`SOURCE_URL="%s"
-curl -fsSL "$SOURCE_URL" -o "$PKG_DIR/$TARBALL"
-`, sourceURL)
+		if err := validateDeploySourceURL(sourceURL); err != nil {
+			return "", err
+		}
+		sourceDownload = fmt.Sprintf(`SOURCE_URL=%s
+curl -fsSL -o "$PKG_DIR/$TARBALL" -- "$SOURCE_URL"
+`, shellQuoteSingle(sourceURL))
 	} else {
 		sourceDownload = fmt.Sprintf(`if [ ! -f "$PKG_DIR/$TARBALL" ]; then
-  curl -fsSL "https://nginx.org/download/$TARBALL" -o "$PKG_DIR/$TARBALL"
+  curl -fsSL -o "$PKG_DIR/$TARBALL" -- "https://nginx.org/download/$TARBALL"
 fi
 `)
 	}

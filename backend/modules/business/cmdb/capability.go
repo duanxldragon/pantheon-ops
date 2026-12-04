@@ -139,6 +139,13 @@ func (c *deployCMDBCapability) ResolveDeployTargets(req DeployHostResolveRequest
 	}
 }
 
+func hasHostStateVersionColumn(tx *gorm.DB) bool {
+	if tx == nil || tx.DryRun {
+		return true
+	}
+	return tx.Migrator().HasColumn("biz_cmdb_host", "state_version")
+}
+
 func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequest) error {
 	if c.db == nil {
 		return errors.New("database.not_initialized")
@@ -147,10 +154,14 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 	status := strings.TrimSpace(req.Status)
 
 	return c.db.WithContext(tenantcontext.With(c.db.Statement.Context, req.Tenant)).Transaction(func(tx *gorm.DB) error {
+		hasStateVersion := hasHostStateVersionColumn(tx)
 		if len(req.InstalledComponents) == 0 && len(req.RemovedComponentNames) == 0 {
 			updates := map[string]any{
 				"updated_by": req.Actor,
 				"updated_at": now,
+			}
+			if hasStateVersion {
+				updates["state_version"] = gorm.Expr("state_version + 1")
 			}
 			if status != "" {
 				updates["status"] = status
@@ -169,6 +180,9 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 			"installed_components": datatypes.JSON(payload),
 			"updated_by":           req.Actor,
 			"updated_at":           now,
+		}
+		if hasStateVersion {
+			updates["state_version"] = gorm.Expr("state_version + 1")
 		}
 		if status != "" {
 			updates["status"] = status
@@ -274,6 +288,8 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 			"business_scope_code": strings.TrimSpace(req.BusinessScopeCode),
 			"business_scope_name": strings.TrimSpace(req.BusinessScopeName),
 			"status":              "assigned",
+			"lifecycle_state":     "assigned",
+			"state_version":       gorm.Expr("state_version + 1"),
 			"updated_by":          strings.TrimSpace(req.Actor),
 			"updated_at":          time.Now(),
 		}
@@ -328,6 +344,8 @@ func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwne
 			"business_scope_code": "",
 			"business_scope_name": "",
 			"status":              gorm.Expr("CASE WHEN status = ? THEN ? ELSE status END", "assigned", "pending"),
+			"lifecycle_state":     gorm.Expr("CASE WHEN lifecycle_state = ? THEN ? ELSE lifecycle_state END", "assigned", "pending"),
+			"state_version":       gorm.Expr("state_version + 1"),
 			"updated_by":          strings.TrimSpace(req.Actor),
 			"updated_at":          time.Now(),
 		}

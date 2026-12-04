@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,9 +48,27 @@ type ArgoCDClient struct {
 // a private certificate authority are supported by storing that CA on the server record; there
 // is no mode that disables verification, because every caller passed one unconditionally before
 // this and the endpoint then accepted any certificate.
+func argoCDAllowedPorts() []int {
+	ports := []int{80, 443, 8080, 8443}
+	raw := strings.TrimSpace(os.Getenv("PANTHEON_ARGOCD_ALLOWED_PORTS"))
+	if raw == "" {
+		return ports
+	}
+	seen := map[int]bool{80: true, 443: true, 8080: true, 8443: true}
+	for _, part := range strings.Split(raw, ",") {
+		p, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || p < 1 || p > 65535 || seen[p] {
+			continue
+		}
+		seen[p] = true
+		ports = append(ports, p)
+	}
+	return ports
+}
+
 func NewArgoCDClient(endpoint, authToken, caCertPEM string) (*ArgoCDClient, error) {
 	validator := ssrf.DefaultValidator()
-	validator.AllowedPorts = []int{80, 443, 8080}
+	validator.AllowedPorts = argoCDAllowedPorts()
 
 	if err := validator.ValidateURL(endpoint); err != nil {
 		return nil, fmt.Errorf("cicd.argocd_invalid_endpoint: %w", err)
@@ -170,8 +191,8 @@ type ArgoCDApplicationStatus struct {
 
 // GetApplicationStatus retrieves the current status of an application.
 func (c *ArgoCDClient) GetApplicationStatus(ctx context.Context, appName string) (*ArgoCDApplicationStatus, error) {
-	url := fmt.Sprintf("%s/api/v1/applications/%s", c.endpoint, appName)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	reqURL := fmt.Sprintf("%s/api/v1/applications/%s", c.endpoint, url.PathEscape(appName))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +223,7 @@ func (c *ArgoCDClient) GetApplicationStatus(ctx context.Context, appName string)
 
 // SyncApplication triggers a sync operation for an application.
 func (c *ArgoCDClient) SyncApplication(ctx context.Context, appName, revision string) error {
-	url := fmt.Sprintf("%s/api/v1/applications/%s/sync", c.endpoint, appName)
+	reqURL := fmt.Sprintf("%s/api/v1/applications/%s/sync", c.endpoint, url.PathEscape(appName))
 
 	body := map[string]interface{}{
 		"revision": revision,
@@ -215,7 +236,7 @@ func (c *ArgoCDClient) SyncApplication(ctx context.Context, appName, revision st
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(jsonBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(jsonBody))
 	if err != nil {
 		return err
 	}
@@ -240,9 +261,9 @@ func (c *ArgoCDClient) SyncApplication(ctx context.Context, appName, revision st
 
 // RefreshApplication triggers a refresh of application manifests.
 func (c *ArgoCDClient) RefreshApplication(ctx context.Context, appName string) error {
-	url := fmt.Sprintf("%s/api/v1/applications/%s", c.endpoint, appName)
+	reqURL := fmt.Sprintf("%s/api/v1/applications/%s?refresh=normal", c.endpoint, url.PathEscape(appName))
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"?refresh=normal", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return err
 	}
@@ -325,9 +346,9 @@ type applicationDestination struct {
 
 // DeleteApplication deletes an ArgoCD application.
 func (c *ArgoCDClient) DeleteApplication(ctx context.Context, appName string, cascade bool) error {
-	url := fmt.Sprintf("%s/api/v1/applications/%s?cascade=%t", c.endpoint, appName, cascade)
+	reqURL := fmt.Sprintf("%s/api/v1/applications/%s?cascade=%t", c.endpoint, url.PathEscape(appName), cascade)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, reqURL, nil)
 	if err != nil {
 		return err
 	}

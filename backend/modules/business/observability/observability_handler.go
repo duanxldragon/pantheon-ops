@@ -517,6 +517,10 @@ func (h *ObservabilityHandler) ToggleAlertRule(c *gin.Context) {
 
 // ListAlertEvents returns fired alerts matching the query.
 func (h *ObservabilityHandler) ListAlertEvents(c *gin.Context) {
+	if c.Query("dashboard") == "true" {
+		h.dashboardAlertEvents(c)
+		return
+	}
 	var query AlertEventListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")

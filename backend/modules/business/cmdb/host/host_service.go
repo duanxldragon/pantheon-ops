@@ -22,7 +22,25 @@ import (
 	"gorm.io/gorm"
 )
 
-const idWhereClause = "id = ?"
+const (
+	idWhereClause                   = "id = ?"
+	defaultSSHCollectCommandTimeout = 30 * time.Second
+)
+
+// ResolvedSSHCredential holds decrypted SSH credentials resolved from a
+// credential store for a single host collection request.
+type ResolvedSSHCredential struct {
+	Username   string
+	AuthMode   string
+	Password   string
+	PrivateKey string
+}
+
+// CredentialResolver resolves an optional credential reference by ID within the
+// caller's tenant and DataScope.
+type CredentialResolver interface {
+	ResolveHostCredential(ctx context.Context, credentialID uint64, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedSSHCredential, error)
+}
 
 func hostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
@@ -35,9 +53,10 @@ func hostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
 
 type HostService struct {
 	tenant.Scoper
-	db             *gorm.DB
-	bizScopeReader bizcap.BizScopeReader
-	serviceRefs    bizcap.ServiceInstanceReferenceReader
+	db                 *gorm.DB
+	bizScopeReader     bizcap.BizScopeReader
+	serviceRefs        bizcap.ServiceInstanceReferenceReader
+	credentialResolver CredentialResolver
 	// configReader is the injected platform config seam for SSH-collect settings
 	// (design §11.2). A nil reader disables externalization and falls back to the
 	// documented defaults (10s / 22) — identical to the pre-configuration
@@ -75,6 +94,11 @@ func (s *HostService) SetConfigReader(reader ConfigReader) {
 // SetServiceInstanceReferenceReader configures the owner-module reader used before host retirement.
 func (s *HostService) SetServiceInstanceReferenceReader(reader bizcap.ServiceInstanceReferenceReader) {
 	s.serviceRefs = reader
+}
+
+// SetCredentialResolver configures the optional credential resolver used when Collect passes credentialId.
+func (s *HostService) SetCredentialResolver(resolver CredentialResolver) {
+	s.credentialResolver = resolver
 }
 
 func (s *HostService) Migrate() error {
@@ -170,9 +194,50 @@ func (s *HostService) GetByID(id uint64, dataScope *common.DataScopeReq) (*HostR
 	return &resp, nil
 }
 
-func (s *HostService) Create(req CreateHostRequest, createdBy string) (*HostResponse, error) {
+func firstHostDataScope(dataScopes []*common.DataScopeReq) *common.DataScopeReq {
+	if len(dataScopes) == 0 {
+		return nil
+	}
+	return dataScopes[0]
+}
+
+func validateHostDept(requested uint64, dataScope *common.DataScopeReq) (uint64, error) {
+	if dataScope == nil || dataScope.IsAdmin || dataScope.Mode == "" || dataScope.Mode == common.DataScopeModeAll {
+		return requested, nil
+	}
+	allowed := dataScope.DeptIDs
+	if len(allowed) == 0 && dataScope.DeptID > 0 {
+		allowed = []uint64{dataScope.DeptID}
+	}
+	if len(allowed) == 0 {
+		return 0, errors.New("permission.denied")
+	}
+	if requested == 0 {
+		if dataScope.DeptID > 0 {
+			for _, deptID := range allowed {
+				if deptID == dataScope.DeptID {
+					return dataScope.DeptID, nil
+				}
+			}
+		}
+		return 0, errors.New("permission.denied")
+	}
+	for _, deptID := range allowed {
+		if requested == deptID {
+			return requested, nil
+		}
+	}
+	return 0, errors.New("permission.denied")
+}
+
+func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes ...*common.DataScopeReq) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
+	}
+	dataScope := firstHostDataScope(dataScopes)
+	deptID, err := validateHostDept(req.DeptID, dataScope)
+	if err != nil {
+		return nil, err
 	}
 	if s.ipExists(req.IP, 0) {
 		return nil, errors.New("cmdbhost.ip_exists")
@@ -184,7 +249,7 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string) (*HostResp
 	businessScopeName := ""
 	status := "pending"
 	if businessScopeID > 0 {
-		scopeRecord, err := s.getBusinessScope(businessScopeID)
+		scopeRecord, err := s.getBusinessScope(businessScopeID, dataScope)
 		if err != nil {
 			return nil, err
 		}
@@ -206,7 +271,7 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string) (*HostResp
 		BusinessScopeID:   businessScopeID,
 		BusinessScopeCode: businessScopeCode,
 		BusinessScopeName: businessScopeName,
-		DeptID:            req.DeptID,
+		DeptID:            deptID,
 		Owner:             req.Owner,
 		Remark:            req.Remark,
 		Status:            status,
@@ -251,7 +316,7 @@ func (s *HostService) Update(id uint64, req UpdateHostRequest, updatedBy string,
 	if err != nil {
 		return nil, err
 	}
-	updates, err := s.buildHostUpdates(id, req, host.Status)
+	updates, err := s.buildHostUpdates(id, req, host.Status, dataScope)
 	if err != nil {
 		return nil, err
 	}
@@ -278,15 +343,17 @@ func (s *HostService) findHostForUpdate(id uint64, dataScope *common.DataScopeRe
 	return &host, nil
 }
 
-func (s *HostService) buildHostUpdates(id uint64, req UpdateHostRequest, currentStatus string) (map[string]interface{}, error) {
+func (s *HostService) buildHostUpdates(id uint64, req UpdateHostRequest, currentStatus string, dataScope *common.DataScopeReq) (map[string]interface{}, error) {
 	updates := map[string]interface{}{}
 	if err := s.applyHostIPUpdate(updates, req, id); err != nil {
 		return nil, err
 	}
-	if err := s.applyHostScopeUpdate(updates, req, currentStatus); err != nil {
+	if err := s.applyHostScopeUpdate(updates, req, currentStatus, dataScope); err != nil {
 		return nil, err
 	}
-	applyHostScalarUpdates(updates, req)
+	if err := applyHostScalarUpdates(updates, req, dataScope); err != nil {
+		return nil, err
+	}
 	return updates, nil
 }
 
@@ -301,7 +368,7 @@ func (s *HostService) applyHostIPUpdate(updates map[string]interface{}, req Upda
 	return nil
 }
 
-func (s *HostService) applyHostScopeUpdate(updates map[string]interface{}, req UpdateHostRequest, currentStatus string) error {
+func (s *HostService) applyHostScopeUpdate(updates map[string]interface{}, req UpdateHostRequest, currentStatus string, dataScope *common.DataScopeReq) error {
 	if req.BusinessScopeID == nil {
 		return nil
 	}
@@ -314,7 +381,7 @@ func (s *HostService) applyHostScopeUpdate(updates map[string]interface{}, req U
 		}
 		return nil
 	}
-	scopeRecord, err := s.getBusinessScope(*req.BusinessScopeID)
+	scopeRecord, err := s.getBusinessScope(*req.BusinessScopeID, dataScope)
 	if err != nil {
 		return err
 	}
@@ -327,7 +394,7 @@ func (s *HostService) applyHostScopeUpdate(updates map[string]interface{}, req U
 	return nil
 }
 
-func applyHostScalarUpdates(updates map[string]interface{}, req UpdateHostRequest) {
+func applyHostScalarUpdates(updates map[string]interface{}, req UpdateHostRequest, dataScope *common.DataScopeReq) error {
 	if req.Hostname != nil {
 		updates["hostname"] = *req.Hostname
 	}
@@ -354,7 +421,11 @@ func applyHostScalarUpdates(updates map[string]interface{}, req UpdateHostReques
 		updates["label_values"] = datatypes.JSON(labelsJSON)
 	}
 	if req.DeptID != nil {
-		updates["dept_id"] = *req.DeptID
+		deptID, err := validateHostDept(*req.DeptID, dataScope)
+		if err != nil {
+			return err
+		}
+		updates["dept_id"] = deptID
 	}
 	if req.Owner != nil {
 		updates["owner"] = *req.Owner
@@ -362,6 +433,7 @@ func applyHostScalarUpdates(updates map[string]interface{}, req UpdateHostReques
 	if req.Remark != nil {
 		updates["remark"] = *req.Remark
 	}
+	return nil
 }
 
 func (s *HostService) finishHostResponse(host *Host, id uint64, dataScope *common.DataScopeReq) (*HostResponse, error) {
@@ -381,7 +453,7 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 		return errors.New("database.not_initialized")
 	}
 	if s.serviceRefs != nil {
-		active, err := s.serviceRefs.HasActiveHostReferences(context.Background(), id, dataScope)
+		active, err := s.serviceRefs.HasActiveHostReferences(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 		if err != nil {
 			return err
 		}
@@ -399,6 +471,63 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 	return nil
 }
 
+func (s *HostService) resolveCollectAuth(req CollectRequest, host *Host, dataScope *common.DataScopeReq) (string, []ssh.AuthMethod, error) {
+	if req.CredentialID > 0 {
+		if s.credentialResolver == nil {
+			return "", nil, errors.New("cmdbhost.credential_resolver_not_configured")
+		}
+		cred, err := s.credentialResolver.ResolveHostCredential(
+			tenantcontext.With(context.Background(), s.TenantCtx),
+			req.CredentialID,
+			host.BusinessScopeID,
+			dataScope,
+		)
+		if err != nil {
+			return "", nil, err
+		}
+		return buildSSHAuth(cred.Username, cred.AuthMode, cred.Password, cred.PrivateKey)
+	}
+	return buildSSHAuth(req.SSHUser, req.AuthMode, req.SSHPassword, req.SSHPrivateKey)
+}
+
+func buildSSHAuth(username, authMode, password, privateKey string) (string, []ssh.AuthMethod, error) {
+	user := strings.TrimSpace(username)
+	mode := strings.TrimSpace(authMode)
+	if user == "" {
+		return "", nil, errors.New("common.param_invalid")
+	}
+	switch mode {
+	case "private_key":
+		signer, err := ssh.ParsePrivateKey([]byte(privateKey))
+		if err != nil {
+			return "", nil, errors.New("cmdbhost.ssh_auth_failed")
+		}
+		return user, []ssh.AuthMethod{ssh.PublicKeys(signer)}, nil
+	case "password":
+		return user, []ssh.AuthMethod{ssh.Password(password)}, nil
+	default:
+		return "", nil, errors.New("common.param_invalid")
+	}
+}
+
+func resolveCollectFingerprint(req CollectRequest, host *Host) (string, error) {
+	fingerprint := strings.TrimSpace(req.HostFingerprint)
+	if fingerprint == "" && host != nil {
+		fingerprint = strings.TrimSpace(host.SSHHostFingerprint)
+	}
+	if fingerprint == "" {
+		return "", errors.New("cmdbhost.ssh_host_key_required")
+	}
+	return fingerprint, nil
+}
+
+func (s *HostService) collectCommandTimeout() time.Duration {
+	if configured := s.collectTimeout(); configured > defaultSSHCollectCommandTimeout {
+		return configured
+	}
+	return defaultSSHCollectCommandTimeout
+}
+
 func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.DataScopeReq) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
@@ -411,24 +540,21 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		return nil, err
 	}
 
-	addr := fmt.Sprintf("%s:%d", host.IP, s.effectiveSSHPort(host.SSHPort))
-	fingerprint := strings.TrimSpace(req.HostFingerprint)
-	if fingerprint == "" {
-		return nil, errors.New("cmdbhost.ssh_host_key_required")
+	fingerprint, err := resolveCollectFingerprint(req, &host)
+	if err != nil {
+		return nil, err
 	}
+	sshUser, authMethods, err := s.resolveCollectAuth(req, &host, dataScope)
+	if err != nil {
+		return nil, err
+	}
+
+	addr := fmt.Sprintf("%s:%d", host.IP, s.effectiveSSHPort(host.SSHPort))
 	config := &ssh.ClientConfig{
-		User:            req.SSHUser,
+		User:            sshUser,
+		Auth:            authMethods,
 		HostKeyCallback: hostKeyCallback(fingerprint),
 		Timeout:         s.collectTimeout(),
-	}
-	if req.AuthMode == "private_key" {
-		signer, err := ssh.ParsePrivateKey([]byte(req.SSHPrivateKey))
-		if err != nil {
-			return nil, errors.New("cmdbhost.ssh_auth_failed")
-		}
-		config.Auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
-	} else {
-		config.Auth = []ssh.AuthMethod{ssh.Password(req.SSHPassword)}
 	}
 
 	client, err := ssh.Dial("tcp", addr, config)
@@ -437,18 +563,28 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	}
 	defer client.Close()
 
-	info, err := collectSystemInfo(client)
+	cmdCtx, cancel := context.WithTimeout(context.Background(), s.collectCommandTimeout())
+	defer cancel()
+	info, err := collectSystemInfoWithContext(cmdCtx, client)
 	if err != nil {
 		return nil, errors.New("cmdbhost.collect_failed")
 	}
 
+	normalizeHostState(&host)
+	now := time.Now()
+	nextStatus := hostStatusFromState(host.LifecycleState, HostConnectivityReachable)
 	updates := map[string]interface{}{
-		"os":         info.OS,
-		"os_version": info.OSVersion,
-		"cpu_cores":  info.CPUCores,
-		"memory_gb":  info.MemoryGB,
-		"disk_gb":    info.DiskGB,
-		"updated_at": time.Now(),
+		"os":                       info.OS,
+		"os_version":               info.OSVersion,
+		"cpu_cores":                info.CPUCores,
+		"memory_gb":                info.MemoryGB,
+		"disk_gb":                  info.DiskGB,
+		"connectivity_state":       HostConnectivityReachable,
+		"connectivity_observed_at": &now,
+		"status":                   nextStatus,
+		"ssh_host_fingerprint":     fingerprint,
+		"state_version":            gorm.Expr("state_version + 1"),
+		"updated_at":               now,
 	}
 	if err := s.db.Model(&host).Updates(updates).Error; err != nil {
 		return nil, err
@@ -558,17 +694,46 @@ printf 'memory_gb=%s\n' "$memory_gb"
 printf 'disk_gb=%s\n' "$disk_gb"`
 
 func collectSystemInfo(client *ssh.Client) (*systemInfo, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), defaultSSHCollectCommandTimeout)
+	defer cancel()
+	return collectSystemInfoWithContext(ctx, client)
+}
+
+func collectSystemInfoWithContext(ctx context.Context, client *ssh.Client) (*systemInfo, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	session, err := client.NewSession()
 	if err != nil {
 		return nil, err
 	}
 	defer session.Close()
 
-	output, err := session.CombinedOutput(collectSystemInfoCommand)
-	if err != nil {
-		return nil, err
+	type commandResult struct {
+		output []byte
+		err    error
 	}
-	return parseSystemInfoOutput(output)
+	done := make(chan commandResult, 1)
+	go func() {
+		out, runErr := session.CombinedOutput(collectSystemInfoCommand)
+		done <- commandResult{output: out, err: runErr}
+	}()
+
+	select {
+	case <-ctx.Done():
+		_ = session.Close()
+		_ = client.Close()
+		<-done
+		return nil, ctx.Err()
+	case res := <-done:
+		if res.err != nil {
+			return nil, res.err
+		}
+		return parseSystemInfoOutput(res.output)
+	}
 }
 
 func parseSystemInfoOutput(output []byte) (*systemInfo, error) {
@@ -675,6 +840,7 @@ func hostToResponse(h *Host, groupIndex hostGroupIndex) HostResponse {
 		Hostname:               h.Hostname,
 		IP:                     h.IP,
 		SSHPort:                h.SSHPort,
+		SSHHostFingerprint:     h.SSHHostFingerprint,
 		OS:                     h.OS,
 		OSVersion:              h.OSVersion,
 		CPUCores:               h.CPUCores,
@@ -856,12 +1022,12 @@ func hostGroupPath(group hostGroupSnapshot, groupsByID map[uint64]hostGroupSnaps
 	return strings.Join(names, " / ")
 }
 
-func (s *HostService) getBusinessScope(id uint64) (bizcap.BizScopeRef, error) {
+func (s *HostService) getBusinessScope(id uint64, dataScope *common.DataScopeReq) (bizcap.BizScopeRef, error) {
 	if id == 0 {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.notFound")
 	}
 	if s.bizScopeReader == nil {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
 	}
-	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, nil)
+	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 }

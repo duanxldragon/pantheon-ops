@@ -1,14 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Descriptions, List, Space, Tag, Typography } from '@arco-design/web-react';
+import { Alert, Descriptions, List, Space, Tag, Typography } from '@arco-design/web-react';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import { AppDrawer, PageEmpty, PageLoading, PageRequestError } from '../../../components';
 import FormSection from '../../../components/patterns/feedback/FormSection';
 import { isForbiddenRequestError } from '../../../api/request';
 import { formatDateTime } from '../../../core/format/dateTime';
+import { getHostDetail, type HostRow } from '../cmdb/host/api';
 import { getDeployTaskList, type DeployTaskRow } from '../deploy/api';
 import { getServiceInstance, type ServiceInstanceDetail } from './api';
+
+const KNOWN_OBSERVED_STATES = new Set(['running', 'failed', 'pending', 'deploying', 'stopped', 'retired', 'unknown']);
+const KNOWN_HEALTH_STATES = new Set(['healthy', 'unhealthy', 'degraded', 'unknown']);
+
+function translateObservedState(t: (key: string) => string, value?: string) {
+  const normalized = (value || '').trim().toLowerCase();
+  if (KNOWN_OBSERVED_STATES.has(normalized)) {
+    return t(`business.service.instance.state.${normalized}`);
+  }
+  return value || '-';
+}
+
+function translateHealthState(t: (key: string) => string, value?: string) {
+  const normalized = (value || '').trim().toLowerCase();
+  if (KNOWN_HEALTH_STATES.has(normalized)) {
+    return t(`business.service.instance.health.${normalized}`);
+  }
+  return value || '-';
+}
 
 function InstanceDeployments({ id, canOpenTask }: Readonly<{ id: number; canOpenTask: boolean }>) {
   const { t } = useTranslation();
@@ -68,6 +88,7 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
   const canOpenWorkload = hasPerm('business:k8s:workload:list');
   const canOpenHost = hasPerm('business:cmdb:host:detail');
   const [instance, setInstance] = useState<ServiceInstanceDetail>();
+  const [hostInfo, setHostInfo] = useState<HostRow | null>(null);
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
 
@@ -79,6 +100,18 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
     return () => controller.abort();
   }, [attempt, id]);
 
+  useEffect(() => {
+    if (!instance || instance.targetType !== 'vm' || !instance.hostId || !canOpenHost) {
+      queueMicrotask(() => setHostInfo(null));
+      return;
+    }
+    const controller = new AbortController();
+    void getHostDetail(instance.hostId, controller.signal, true)
+      .then((row) => { if (!controller.signal.aborted) setHostInfo(row); })
+      .catch(() => { if (!controller.signal.aborted) setHostInfo(null); });
+    return () => controller.abort();
+  }, [canOpenHost, instance]);
+
   const retry = () => {
     setError(undefined);
     setAttempt((value) => value + 1);
@@ -89,7 +122,9 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
   // missing target or permission falls back to plain text.
   const renderTarget = (row: ServiceInstanceDetail) => {
     if (row.targetType === 'vm') {
-      const label = t('business.service.catalog.hostBinding', { id: row.hostId });
+      const label = hostInfo
+        ? `${hostInfo.hostname} (${hostInfo.ip})`
+        : t('business.service.catalog.hostBinding', { id: row.hostId });
       return canOpenHost && row.hostId
         ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link>
         : label;
@@ -115,13 +150,21 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
           : <PageRequestError error={error} description={t('business.service.instancesLoadFailed')} onRetry={retry} />
       ) : !instance ? <PageLoading /> : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          {instance.healthMessage ? (
+            <Alert
+              type={instance.healthState === 'unhealthy' ? 'error' : instance.healthState === 'healthy' ? 'success' : 'warning'}
+              title={t('business.service.instance.healthMessage')}
+              content={instance.healthMessage}
+            />
+          ) : null}
           <Descriptions column={1} data={[
             { label: t('business.service.instance.service'), value: serviceName || `#${instance.serviceId}` },
             { label: t('business.service.instance.environment'), value: instance.environment },
             { label: t('business.service.instance.target'), value: renderTarget(instance) },
             { label: t('business.service.instance.currentVersion'), value: instance.currentVersion || '-' },
-            { label: t('business.service.instance.observed'), value: instance.observedState },
-            { label: t('business.service.instance.health'), value: instance.healthState },
+            { label: t('business.service.instance.observed'), value: translateObservedState(t, instance.observedState) },
+            { label: t('business.service.instance.health'), value: translateHealthState(t, instance.healthState) },
+            ...(instance.healthMessage ? [{ label: t('business.service.instance.healthMessage'), value: instance.healthMessage }] : []),
           ]} />
           {hasPerm('business:deploy:task:view') && <InstanceDeployments id={instance.id} canOpenTask={hasPerm('business:deploy:task:detail')} />}
         </Space>

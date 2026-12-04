@@ -38,5 +38,10 @@
   "business.bizscope.catalogSummaryFailed": "카탈로그 요약을 불러오지 못했습니다",
   "business.bizscope.catalogApplications": "애플리케이션",
   "business.bizscope.catalogServices": "서비스",
-  "business.bizscope.catalogInstances": "인스턴스"
+  "business.bizscope.catalogInstances": "인스턴스",
+  "business.bizscope.searchPlaceholder": "비즈니스 스코프 이름 또는 코드로 검색",
+  "business.bizscope.hero.activePage": "활성(현재 페이지)",
+  "business.bizscope.hero.prodPage": "운영(현재 페이지)",
+  "business.bizscope.field.createdAt": "생성 시각",
+  "business.bizscope.availableHostsSearchPlaceholder": "미바인딩 호스트명 또는 IP 검색"
 }

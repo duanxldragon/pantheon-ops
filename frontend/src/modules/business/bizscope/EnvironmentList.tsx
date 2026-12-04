@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { Button, Card, Input, Message, Popconfirm, Select, Space, Tag } from '@arco-design/web-react';
+import { Button, Card, Input, Message, Popconfirm, Select, Space, Tag, Tooltip } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconDelete, IconEdit, IconPlus } from '@arco-design/web-react/icon';
 import {
@@ -37,6 +37,29 @@ import '../../../assets/list-page.css';
 
 const prefix = 'business:bizscope:environment:';
 const key = (suffix: string) => `business.bizscope.environment.${suffix}`;
+const LAST_SCOPE_STORAGE_KEY = 'pantheon.bizscope.environment.lastScopeId';
+
+function readStoredScopeId(): number | undefined {
+  try {
+    const raw = globalThis.localStorage?.getItem(LAST_SCOPE_STORAGE_KEY);
+    const parsed = Number(raw || 0);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeStoredScopeId(id: number | undefined) {
+  try {
+    if (id && Number.isSafeInteger(id) && id > 0) {
+      globalThis.localStorage?.setItem(LAST_SCOPE_STORAGE_KEY, String(id));
+    } else {
+      globalThis.localStorage?.removeItem(LAST_SCOPE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures in restricted browser modes.
+  }
+}
 
 const emptyQuery: EnvironmentListQuery = { code: '', name: '', page: 1, pageSize: 20 };
 
@@ -46,9 +69,12 @@ export default function EnvironmentList() {
   const location = useLocation();
   const [scopes, setScopes] = useState<{ label: string; value: number }[]>([]);
   const [scopeId, setScopeId] = useState<number | undefined>(() => {
-    // Business-scope deep links preselect the scope.
+    // Business-scope deep links preselect the scope; otherwise restore last used scope.
     const value = Number(new URLSearchParams(location.search).get('businessScopeId') || 0);
-    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+    if (Number.isSafeInteger(value) && value > 0) {
+      return value;
+    }
+    return readStoredScopeId();
   });
   const [data, setData] = useState<EnvironmentRow[]>([]);
   const [query, setQuery] = useState<EnvironmentListQuery>(emptyQuery);
@@ -66,9 +92,22 @@ export default function EnvironmentList() {
 
   useEffect(() => {
     getBizScopeOptions()
-      .then((items) => setScopes((items ?? []).map((item) => ({ label: item.name, value: item.id }))))
+      .then((items) => {
+        const nextScopes = (items ?? []).map((item) => ({ label: item.name, value: item.id }));
+        setScopes(nextScopes);
+        setScopeId((current) => {
+          if (current && nextScopes.some((item) => item.value === current)) {
+            return current;
+          }
+          return current ? undefined : current;
+        });
+      })
       .catch(() => Message.error(t('common.loadFailed')));
   }, [t]);
+
+  useEffect(() => {
+    writeStoredScopeId(scopeId);
+  }, [scopeId]);
 
   const loadData = useCallback(async (nextScope: number | undefined, nextQuery: EnvironmentListQuery) => {
     if (!nextScope) {
@@ -235,16 +274,20 @@ export default function EnvironmentList() {
             {canCreate ? (
               <ListHeaderActions
                 primary={
-                  <Button
-                    type="primary"
-                    icon={<IconPlus />}
-                    onClick={() => {
-                      setEditing(null);
-                      setVisible(true);
-                    }}
-                  >
-                    {t('common.add')}
-                  </Button>
+                  <Tooltip content={!scopeId ? t(key('scopeRequired')) : undefined} disabled={Boolean(scopeId)}>
+                    <Button
+                      type="primary"
+                      icon={<IconPlus />}
+                      disabled={!scopeId}
+                      onClick={() => {
+                        if (!scopeId) return;
+                        setEditing(null);
+                        setVisible(true);
+                      }}
+                    >
+                      {t('common.add')}
+                    </Button>
+                  </Tooltip>
                 }
               />
             ) : null}

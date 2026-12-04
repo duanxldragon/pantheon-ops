@@ -258,7 +258,7 @@ func lockDeployment(tx *gorm.DB, taskID uint64, reserve ...bool) (lockedDeployme
 			if err != nil {
 				return state, err
 			}
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{HostID: id, TaskID: 0, Owner: "", ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{TenantID: state.task.TenantID, HostID: id, TaskID: 0, Owner: "", ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 				return state, err
 			}
 		}
@@ -552,7 +552,8 @@ func appendTaskEventTx(tx *gorm.DB, event taskEventInput) error {
 	if err := tx.Model(&DeployTaskEvent{}).Where("task_id = ?", event.taskID).Select("COALESCE(MAX(sequence),0)").Scan(&sequence).Error; err != nil {
 		return err
 	}
-	return tx.Create(&DeployTaskEvent{TaskID: event.taskID, TaskHostID: event.taskHostID, TaskStepID: event.taskStepID, Sequence: sequence + 1, EventType: event.eventType, FromStatus: event.fromStatus, ToStatus: event.toStatus, Actor: event.actor, RequestID: event.requestID, Reason: event.reason, CreatedAt: time.Now()}).Error
+	tenantID := resolveTaskTenantID(tx, event.taskID)
+	return tx.Create(&DeployTaskEvent{TenantID: tenantID, TaskID: event.taskID, TaskHostID: event.taskHostID, TaskStepID: event.taskStepID, Sequence: sequence + 1, EventType: event.eventType, FromStatus: event.fromStatus, ToStatus: event.toStatus, Actor: event.actor, RequestID: event.requestID, Reason: event.reason, CreatedAt: time.Now()}).Error
 }
 
 func (s *DeployService) runOwnedHost(parent context.Context, task DeployTask, host DeployTaskHost, req StartTaskRequest, actor, worker string, retry bool) (bool, error) {
@@ -772,7 +773,7 @@ func (s *DeployService) claimOwnedAttempt(taskID, hostID uint64, worker string) 
 			return err
 		}
 		lease := now.Add(s.ownershipTiming().attempt)
-		attempt = DeployTaskAttempt{TaskID: taskID, TaskHostID: hostID, AttemptNo: maxNo + 1, Status: TaskHostStatusRunning, WorkerID: worker, LeaseExpiresAt: &lease, StartedAt: &now, CreatedAt: now, UpdatedAt: now}
+		attempt = DeployTaskAttempt{TenantID: state.task.TenantID, TaskID: taskID, TaskHostID: hostID, AttemptNo: maxNo + 1, Status: TaskHostStatusRunning, WorkerID: worker, LeaseExpiresAt: &lease, StartedAt: &now, CreatedAt: now, UpdatedAt: now}
 		return tx.Create(&attempt).Error
 	})
 	if err != nil {

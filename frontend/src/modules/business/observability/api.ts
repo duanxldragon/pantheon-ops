@@ -65,8 +65,12 @@ export interface AlertEventRow {
   severity: string;
   status: string;
   value: number;
+  query?: string;
+  labels?: Record<string, string>;
+  annotations?: Record<string, string>;
   firedAt: string;
   resolvedAt?: string;
+  createdAt?: string;
 }
 
 export interface NotificationChannelRow {
@@ -228,6 +232,14 @@ export const getAlertEventList = (params: {
     url: '/business/observability/alert-events',
     method: 'GET',
     params,
+  });
+};
+
+export const getAlertEventDetail = (id: number) => {
+  return apiRequest<AlertEventRow>({
+    url: `/business/observability/alert-events/${id}`,
+    method: 'GET',
+    skipErrorMessage: true,
   });
 };
 

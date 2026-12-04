@@ -230,5 +230,9 @@
   "business.cmdb.host.relatedInstanceState": "运行状态",
   "business.cmdb.host.recentDeploys": "最近部署",
   "business.cmdb.host.recentDeploysEmpty": "暂无部署任务",
-  "business.cmdb.host.recentDeploysFailed": "最近部署加载失败"
+  "business.cmdb.host.recentDeploysFailed": "最近部署加载失败",
+  "business.cmdb.host.notFound": "主机不存在或当前账号无权限查看",
+  "business.cmdb.collect.credentialPreset": "引用已有部署凭据（可选）",
+  "business.cmdb.collect.credentialPresetHint": "选择部署凭据可自动填充 SSH 用户名和认证方式；出于安全策略，仍需填入对应密码或私钥。",
+  "business.cmdb.collect.credentialPresetPlaceholder": "选择已有凭据预设"
 }

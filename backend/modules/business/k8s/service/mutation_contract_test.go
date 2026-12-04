@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -202,10 +203,10 @@ func newServiceMutationFixture(t *testing.T) *serviceMutationFixture {
 	}}
 	server := httptest.NewServer(provider)
 	t.Cleanup(server.Close)
-	// Production factory validates the configured API endpoint. The explicit
-	// fixture proxy routes client-go HTTP locally; no request dials the public
-	// endpoint, and production SSRF validation is neither changed nor disabled.
-	kubeconfig := fmt.Sprintf("apiVersion: v1\nkind: Config\nclusters:\n- name: test\n  cluster:\n    server: http://8.8.8.8:6443\n    proxy-url: %s\ncontexts:\n- name: test\n  context:\n    cluster: test\n    user: test\ncurrent-context: test\nusers:\n- name: test\n  user: {}\n", server.URL)
+	// Production factory validates the configured API endpoint and rejects proxy-url.
+	// The test dialer override routes the validated 8.8.8.8:6443 endpoint to the
+	// local httptest listener without relaxing kubeconfig or SSRF validation.
+	kubeconfig := "apiVersion: v1\nkind: Config\nclusters:\n- name: test\n  cluster:\n    server: http://8.8.8.8:6443\ncontexts:\n- name: test\n  context:\n    cluster: test\n    user: test\ncurrent-context: test\nusers:\n- name: test\n  user: {}\n"
 	encrypted, err := k8spkg.EncryptKubeconfig(kubeconfig)
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +220,13 @@ func newServiceMutationFixture(t *testing.T) *serviceMutationFixture {
 		t.Fatal(err)
 	}
 	clusterManager := cluster.NewClusterService(db)
+	testDialer := &net.Dialer{Timeout: 5 * time.Second}
+	clusterManager.SetClientDialOverride(func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr != "8.8.8.8:6443" {
+			return nil, fmt.Errorf("unexpected test dial target %q", addr)
+		}
+		return testDialer.DialContext(ctx, network, server.Listener.Addr().String())
+	})
 	return &serviceMutationFixture{db: db, cluster: row, binding: binding, manager: NewServiceService(clusterManager, namespace.NewNamespaceService(clusterManager, db)), provider: provider}
 }
 

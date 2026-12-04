@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -64,6 +64,7 @@ export default function BizScopeList() {
   const { hasPerm } = usePermission();
   const [data, setData] = useState<BizScopeRow[]>([]);
   const [query, setQuery] = useState<BizScopeListQuery>(emptyQuery);
+  const [keyword, setKeyword] = useState('');
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -80,24 +81,49 @@ export default function BizScopeList() {
   const canExport = hasPerm('business:bizscope:export');
   const canImport = hasPerm('business:bizscope:import');
 
-  const loadData = useCallback(async (nextQuery: BizScopeListQuery = query) => {
+  const loadData = useCallback(async (nextQuery: BizScopeListQuery = query, nextKeyword: string = keyword) => {
     setLoading(true);
     setError(null);
     try {
-      const result = await getBizScopeList(nextQuery);
-      setData(result.items);
-      setTotal(result.total);
+      const trimmedKeyword = nextKeyword.trim();
+      if (trimmedKeyword) {
+        const baseFilter: BizScopeListQuery = {
+          owner: nextQuery.owner,
+          environment: nextQuery.environment,
+          status: nextQuery.status,
+          page: 1,
+          pageSize: 100,
+        };
+        const [byName, byCode] = await Promise.all([
+          getBizScopeList({ ...baseFilter, name: trimmedKeyword, code: nextQuery.code }),
+          getBizScopeList({ ...baseFilter, code: trimmedKeyword, name: nextQuery.name }),
+        ]);
+        const mergedMap = new Map<number, BizScopeRow>();
+        for (const row of [...byName.items, ...byCode.items]) {
+          mergedMap.set(row.id, row);
+        }
+        const merged = Array.from(mergedMap.values()).sort((a, b) => b.id - a.id);
+        const currentPage = nextQuery.page || 1;
+        const currentSize = nextQuery.pageSize || 20;
+        const start = (currentPage - 1) * currentSize;
+        setData(merged.slice(start, start + currentSize));
+        setTotal(merged.length);
+      } else {
+        const result = await getBizScopeList(nextQuery);
+        setData(result.items);
+        setTotal(result.total);
+      }
     } catch (requestError) {
       setError(requestError);
       Message.error(t('common.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [query, t]);
+  }, [keyword, query, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
-      loadData();
+      void loadData();
     });
   }, [loadData]);
 
@@ -110,12 +136,12 @@ export default function BizScopeList() {
       },
       {
         key: 'active',
-        label: t('business.bizscope.hero.active'),
+        label: t('business.bizscope.hero.activePage'),
         value: data.filter((item) => item.status === 'active').length,
       },
       {
         key: 'prod',
-        label: t('business.bizscope.hero.prod'),
+        label: t('business.bizscope.hero.prodPage'),
         value: data.filter((item) => item.environment === 'prod').length,
       },
     ],
@@ -130,12 +156,12 @@ export default function BizScopeList() {
         description: t('business.bizscope.hero.title'),
       },
       {
-        label: t('business.bizscope.hero.active'),
+        label: t('business.bizscope.hero.activePage'),
         value: data.filter((item) => item.status === 'active').length,
         description: t('business.bizscope.status.active'),
       },
       {
-        label: t('business.bizscope.hero.prod'),
+        label: t('business.bizscope.hero.prodPage'),
         value: data.filter((item) => item.environment === 'prod').length,
         description: t('business.bizscope.environment.prod'),
       },
@@ -183,7 +209,14 @@ export default function BizScopeList() {
 
   const handleExport = async () => {
     try {
-      await exportBizScopes({ keyword: query.name, environment: query.environment, status: query.status });
+      const trimmedKeyword = keyword.trim();
+      await exportBizScopes({
+        code: query.code || undefined,
+        name: query.name || trimmedKeyword || undefined,
+        owner: query.owner || undefined,
+        environment: query.environment || undefined,
+        status: query.status || undefined,
+      });
       Message.success(t('common.exportSuccess'));
     } catch {
       Message.error(t('common.exportFailed'));
@@ -227,6 +260,12 @@ export default function BizScopeList() {
         title: t('business.bizscope.field.name'),
         dataIndex: 'name',
         width: 180,
+        render: (_: unknown, row) =>
+          canView ? (
+            <Link to={`/business/business-scope/${row.id}`}>{row.name}</Link>
+          ) : (
+            row.name
+          ),
       },
       {
         title: t('business.bizscope.field.owner'),
@@ -323,9 +362,13 @@ export default function BizScopeList() {
           )}
         />
         <SearchToolbar
-          keyword={query.code ?? ''}
-          keywordPlaceholder={t('business.bizscope.field.code')}
-          onKeywordChange={(code) => updateQuery({ code })}
+          keyword={keyword}
+          keywordPlaceholder={t('business.bizscope.searchPlaceholder')}
+          onKeywordChange={(value) => {
+            setKeyword(value);
+            setSelectedRowKeys([]);
+            setQuery((current) => ({ ...current, page: 1 }));
+          }}
           inlineFilters={
             <>
               <Select
@@ -358,9 +401,9 @@ export default function BizScopeList() {
             <Space direction="vertical" size={12} style={{ width: '100%' }}>
               <Input
                 allowClear
-                placeholder={t('business.bizscope.field.name')}
-                value={query.name}
-                onChange={(name) => updateQuery({ name })}
+                placeholder={t('business.bizscope.field.code')}
+                value={query.code}
+                onChange={(code) => updateQuery({ code })}
               />
               <Input
                 allowClear
@@ -370,9 +413,10 @@ export default function BizScopeList() {
               />
             </Space>
           }
-          advancedActiveCount={Number(Boolean(query.name)) + Number(Boolean(query.owner))}
-          hasActiveFilters={Boolean(query.code || query.name || query.owner || query.environment || query.status)}
+          advancedActiveCount={Number(Boolean(query.code)) + Number(Boolean(query.owner))}
+          hasActiveFilters={Boolean(keyword || query.code || query.name || query.owner || query.environment || query.status)}
           onClearAll={() => {
+            setKeyword('');
             setSelectedRowKeys([]);
             setQuery(emptyQuery);
           }}
@@ -384,38 +428,42 @@ export default function BizScopeList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate ? (
+            canCreate || canExport || canImport ? (
               <ListHeaderActions
                 primary={
-                  <Button
-                    type="primary"
-                    icon={<IconPlus />}
-                    onClick={() => {
-                      setEditing(null);
-                      setVisible(true);
-                    }}
-                  >
-                    {t('common.add')}
-                  </Button>
+                  canCreate ? (
+                    <Button
+                      type="primary"
+                      icon={<IconPlus />}
+                      onClick={() => {
+                        setEditing(null);
+                        setVisible(true);
+                      }}
+                    >
+                      {t('common.add')}
+                    </Button>
+                  ) : undefined
                 }
                 utility={
-                  <>
-                    {canExport && (
-                      <Button icon={<IconDownload />} onClick={handleExport}>
-                        {t('common.export')}
-                      </Button>
-                    )}
-                    {canImport && (
-                      <>
-                        <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
-                          {t('common.downloadTemplate')}
+                  canExport || canImport ? (
+                    <>
+                      {canExport && (
+                        <Button icon={<IconDownload />} onClick={handleExport}>
+                          {t('common.export')}
                         </Button>
-                        <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
-                          {t('common.import')}
-                        </ImportCsvButton>
-                      </>
-                    )}
-                  </>
+                      )}
+                      {canImport && (
+                        <>
+                          <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
+                            {t('common.downloadTemplate')}
+                          </Button>
+                          <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
+                            {t('common.import')}
+                          </ImportCsvButton>
+                        </>
+                      )}
+                    </>
+                  ) : undefined
                 }
               />
             ) : undefined
@@ -444,15 +492,16 @@ export default function BizScopeList() {
         <Card className="page-panel system-list__table-card">
           {loading && data.length === 0 ? <PageLoading /> : null}
           {error && data.length === 0 ? (
-            <PageError onRetry={() => loadData(query)} />
+            <PageError onRetry={() => void loadData(query, keyword)} />
           ) : null}
           {!loading && !error && data.length === 0 ? (
             <PageEmpty description={t('business.bizscope.empty')} />
           ) : null}
-          {!loading && !(error && data.length === 0) && data.length > 0 ? (
+          {!(error && data.length === 0) && data.length > 0 ? (
             <AppTable
               className="system-list__table"
               rowKey="id"
+              loading={loading}
               data={data}
               columns={columns}
               scroll={{ x: 'max-content' }}
@@ -469,10 +518,13 @@ export default function BizScopeList() {
                 pageSize: query.pageSize || 20,
                 total,
                 onChange: (page, pageSize) => {
-                  const nextQuery = { ...query, page, pageSize };
-                  setQuery(nextQuery);
-                  loadData(nextQuery);
+                  setQuery((current) => ({
+                    ...current,
+                    page: page || 1,
+                    pageSize: pageSize && pageSize > 0 ? pageSize : current.pageSize || 20,
+                  }));
                 },
+                pageSizeChangeResetCurrent: true,
               })}
             />
           ) : null}

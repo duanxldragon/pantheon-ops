@@ -141,6 +141,16 @@ type DistributionTargetResponse struct {
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 }
 
+// DistributionEventResponse is a timeline event derived from durable task and target state.
+type DistributionEventResponse struct {
+	ID        uint64    `json:"id"`
+	TaskID    uint64    `json:"taskId"`
+	TargetID  uint64    `json:"targetId,omitempty"`
+	Type      string    `json:"type"`
+	Message   string    `json:"message"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // TaskListQuery filters and paginates distribution tasks.
 type TaskListQuery struct {
 	Status   string `form:"status"`

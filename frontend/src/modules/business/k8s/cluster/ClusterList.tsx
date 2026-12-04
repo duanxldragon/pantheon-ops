@@ -122,11 +122,13 @@ export default function ClusterList() {
     setSubmitting(true);
     try {
       if (editing) {
+        const nextKubeconfig = values.kubeconfig?.trim();
         const payload = {
           name: values.name,
           environment: values.environment,
           businessScopeId: values.businessScopeId,
           remark: values.remark,
+          ...(nextKubeconfig ? { kubeconfig: nextKubeconfig } : {}),
         };
         await updateK8sCluster(editing.id, payload);
         Message.success(t('common.updateSuccess'));

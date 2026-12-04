@@ -3,6 +3,7 @@ package filedist
 import (
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+func parseUintIDParam(c *gin.Context, name string) (uint64, bool) {
+	id, err := strconv.ParseUint(strings.TrimSpace(c.Param(name)), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return 0, false
+	}
+	return id, true
+}
 
 // FileDistHandler handles file distribution API endpoints.
 //
@@ -122,7 +132,10 @@ func (h *FileDistHandler) ListStorages(c *gin.Context) {
 
 // GetStorage returns one file storage location by id.
 func (h *FileDistHandler) GetStorage(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	resp, err := h.storageServiceFor(c).GetStorageByID(id)
 	if err != nil {
@@ -135,7 +148,10 @@ func (h *FileDistHandler) GetStorage(c *gin.Context) {
 
 // UpdateStorage applies the request body to the file storage location identified by the path id.
 func (h *FileDistHandler) UpdateStorage(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	var dto StorageDTO
 	if err := c.ShouldBindJSON(&dto); err != nil {
@@ -153,7 +169,10 @@ func (h *FileDistHandler) UpdateStorage(c *gin.Context) {
 
 // DeleteStorage removes a file storage location that still holds no files.
 func (h *FileDistHandler) DeleteStorage(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	if err := h.storageServiceFor(c).DeleteStorage(id); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "delete_failed")
@@ -167,7 +186,15 @@ func (h *FileDistHandler) DeleteStorage(c *gin.Context) {
 
 // UploadFile stores the multipart file in the selected storage and records its metadata.
 func (h *FileDistHandler) UploadFile(c *gin.Context) {
-	storageID, _ := strconv.ParseUint(c.PostForm("storageId"), 10, 64)
+	var storageID uint64
+	if rawStorageID := strings.TrimSpace(c.PostForm("storageId")); rawStorageID != "" {
+		parsed, err := strconv.ParseUint(rawStorageID, 10, 64)
+		if err != nil || parsed == 0 {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		storageID = parsed
+	}
 	if storageID == 0 {
 		// The default local storage is used when the UI does not expose storage
 		// selection. This keeps the upload workflow one step while preserving the
@@ -228,7 +255,10 @@ func (h *FileDistHandler) ListFiles(c *gin.Context) {
 
 // GetFile returns the metadata of the stored file identified by the path id.
 func (h *FileDistHandler) GetFile(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	resp, err := h.storageServiceFor(c).GetFileByID(id, common.GetDataScope(c))
 	if err != nil {
@@ -241,7 +271,10 @@ func (h *FileDistHandler) GetFile(c *gin.Context) {
 
 // DownloadFile streams the stored file identified by the path id to the client.
 func (h *FileDistHandler) DownloadFile(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	// Get file info
 	fileInfo, err := h.storageServiceFor(c).GetFileByID(id, common.GetDataScope(c))
@@ -265,11 +298,24 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 	}
 	defer func() { _ = file.Close() }()
 
+	safeName := filepath.Base(strings.NewReplacer("\r", "", "\n", "", "\x00", "").Replace(fileInfo.Name))
+	if safeName == "" || safeName == "." || safeName == ".." {
+		safeName = "download"
+	}
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": safeName})
+	if disposition == "" {
+		disposition = "attachment"
+	}
+	contentType := strings.TrimSpace(fileInfo.ContentType)
+	if contentType == "" || strings.ContainsAny(contentType, "\r\n") {
+		contentType = "application/octet-stream"
+	}
+
 	// Set headers
 	c.Header("Content-Description", "File Transfer")
 	c.Header("Content-Transfer-Encoding", "binary")
-	c.Header("Content-Disposition", "attachment; filename="+filepath.Base(fileInfo.Name))
-	c.Header("Content-Type", fileInfo.ContentType)
+	c.Header("Content-Disposition", disposition)
+	c.Header("Content-Type", contentType)
 
 	// Stream file
 	_, _ = io.Copy(c.Writer, file)
@@ -277,7 +323,10 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 
 // DeleteFile removes the stored file identified by the path id and its record.
 func (h *FileDistHandler) DeleteFile(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	if err := h.storageServiceFor(c).DeleteFile(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "delete_failed")
@@ -337,7 +386,10 @@ func (h *FileDistHandler) ListTasks(c *gin.Context) {
 
 // GetTask returns one distribution task by id.
 func (h *FileDistHandler) GetTask(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	resp, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c))
 	if err != nil {
@@ -350,7 +402,10 @@ func (h *FileDistHandler) GetTask(c *gin.Context) {
 
 // StartTask begins distributing the file of the task identified by the path id.
 func (h *FileDistHandler) StartTask(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if err := h.distributionServiceFor(c).StartTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusConflict, "start_failed")
 		return
@@ -360,7 +415,10 @@ func (h *FileDistHandler) StartTask(c *gin.Context) {
 
 // GetTaskTargets returns the per-target state of a distribution task.
 func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	targets, err := h.distributionServiceFor(c).GetTaskTargets(id, common.GetDataScope(c))
 	if err != nil {
@@ -373,12 +431,16 @@ func (h *FileDistHandler) GetTaskTargets(c *gin.Context) {
 
 // GetTaskEvents returns the recorded events of a distribution task.
 func (h *FileDistHandler) GetTaskEvents(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if _, err := h.distributionServiceFor(c).GetTaskByID(id, common.GetDataScope(c)); err != nil {
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
+	events, err := h.distributionServiceFor(c).GetTaskEvents(id, common.GetDataScope(c))
+	if err != nil {
 		failFileDistTaskRead(c, err, "get_events_failed")
 		return
 	}
-	common.Success(c, []interface{}{})
+	common.Success(c, events)
 }
 
 func failFileDistTaskRead(c *gin.Context, err error, fallback string) {
@@ -391,7 +453,10 @@ func failFileDistTaskRead(c *gin.Context, err error, fallback string) {
 
 // GetTaskProgress streams task progress updates to the caller.
 func (h *FileDistHandler) GetTaskProgress(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 	resp, err := h.distributionServiceFor(c).GetTaskProgress(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusNotFound, "not_found")
@@ -403,7 +468,10 @@ func (h *FileDistHandler) GetTaskProgress(c *gin.Context) {
 // DeleteTask removes a distribution task and its target records after it has
 // reached a terminal state. Active transfers must be cancelled first.
 func (h *FileDistHandler) DeleteTask(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 	if err := h.distributionServiceFor(c).DeleteTask(id, common.GetDataScope(c)); err != nil {
 		common.FailWithCode(c, http.StatusConflict, "delete_failed")
 		return
@@ -413,7 +481,10 @@ func (h *FileDistHandler) DeleteTask(c *gin.Context) {
 
 // CancelTask stops the running task identified by the path id.
 func (h *FileDistHandler) CancelTask(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	if err := h.distributionServiceFor(c).CancelTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusInternalServerError, "cancel_failed")
@@ -425,7 +496,10 @@ func (h *FileDistHandler) CancelTask(c *gin.Context) {
 
 // RetryTask re-runs the targets that failed in the task identified by the path id.
 func (h *FileDistHandler) RetryTask(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseUintIDParam(c, "id")
+	if !ok {
+		return
+	}
 
 	if err := h.distributionServiceFor(c).RetryTask(id, common.GetDataScope(c)); err != nil {
 		failFileDistTaskError(c, err, http.StatusInternalServerError, "retry_failed")

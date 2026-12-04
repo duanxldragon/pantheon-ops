@@ -516,7 +516,12 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 30*time.Second)
 	defer cancel()
 	history := &ArgoCDSyncHistory{}
-	var requestErr error
+	var appName string
+	alreadyRunning := false
+
+	// Phase 1: short transaction to validate source consistency, deduplicate
+	// concurrent syncs, create the running history row, and release the FOR UPDATE
+	// row lock BEFORE performing any external HTTP call to ArgoCD.
 	err = s.db.WithContext(opCtx).Transaction(func(tx *gorm.DB) error {
 		var current ArgoCDApplication
 		if err := s.Scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
@@ -531,51 +536,72 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 				return errors.New("business.cicd.application.syncInProgress")
 			}
 			*history = pending
+			alreadyRunning = true
 			return nil
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+		appName = current.Name
 		*history = ArgoCDSyncHistory{TenantID: current.TenantID, ApplicationID: id, Revision: revision, Status: syncHistoryRunning, StartedAt: time.Now().UTC()}
 		if err := tx.Create(history).Error; err != nil {
 			return err
 		}
 		updates := map[string]interface{}{"status": appStatusProgressing, "sync_status": AppStatusUnknown, "health_status": HealthUnknown, "last_error": ""}
-		// Leave time to persist the request result after the HTTP budget expires.
-		requestCtx, requestCancel := withCustomTimeout(opCtx, 10*time.Second)
-		// A client construction failure is a pre-flight rejection: the sync request
-		// never left this host, so the outcome is definitive and is recorded as a
-		// failed request instead of leaving the previous status painted as current.
-		if clientErr != nil {
-			requestErr = clientErr
-		} else {
-			requestErr = client.SyncApplication(requestCtx, current.Name, revision)
-		}
-		requestCancel()
-		if requestErr != nil {
-			history.Message = appSyncFailedKey
-			if clientErr != nil || errors.Is(requestErr, errSyncRequestRejected) {
-				finished := time.Now().UTC()
-				history.Status, history.FinishedAt = syncHistoryFailed, &finished
-				updates["status"] = AppStatusError
-			}
-			// Transport/5xx failures may lose an acceptance response. Keep them
-			// pending so later observation can establish the actual outcome.
-			if err := s.Scoped(tx).Model(history).Updates(map[string]interface{}{"status": history.Status, "message": history.Message, "finished_at": history.FinishedAt}).Error; err != nil {
-				return err
-			}
-			updates["last_error"] = history.Message
-		}
 		return s.Scoped(tx).Model(&current).Updates(updates).Error
 	})
 	if err != nil {
 		return nil, err
 	}
-	if clientErr != nil {
-		return nil, clientErr
+	if alreadyRunning {
+		return &SyncHistoryResponse{
+			ID:         history.ID,
+			Revision:   history.Revision,
+			Status:     history.Status,
+			Message:    history.Message,
+			StartedAt:  history.StartedAt,
+			FinishedAt: history.FinishedAt,
+		}, nil
 	}
+
+	// Phase 2: execute the external ArgoCD HTTP sync call outside the DB transaction.
+	requestCtx, requestCancel := withCustomTimeout(opCtx, 10*time.Second)
+	var requestErr error
+	if clientErr != nil {
+		requestErr = clientErr
+	} else {
+		requestErr = client.SyncApplication(requestCtx, appName, revision)
+	}
+	requestCancel()
+
+	// Phase 3: short transaction to persist definitive rejection or uncertain error.
 	if requestErr != nil {
+		persistCtx, persistCancel := withCustomTimeout(context.Background(), 5*time.Second)
+		defer persistCancel()
+		history.Message = appSyncFailedKey
+		appUpdates := map[string]interface{}{"last_error": history.Message}
+		if clientErr != nil || errors.Is(requestErr, errSyncRequestRejected) {
+			finished := time.Now().UTC()
+			history.Status, history.FinishedAt = syncHistoryFailed, &finished
+			appUpdates["status"] = AppStatusError
+		}
+		if err := s.db.WithContext(persistCtx).Transaction(func(tx *gorm.DB) error {
+			if err := s.Scoped(tx).Model(history).Updates(map[string]interface{}{
+				"status":      history.Status,
+				"message":     history.Message,
+				"finished_at": history.FinishedAt,
+			}).Error; err != nil {
+				return err
+			}
+			return s.Scoped(tx).Model(&ArgoCDApplication{}).Where(idWhereClause, id).Updates(appUpdates).Error
+		}); err != nil {
+			return nil, err
+		}
+		if clientErr != nil {
+			return nil, clientErr
+		}
 		return nil, errors.New(appSyncFailedKey)
 	}
+
 	return &SyncHistoryResponse{
 		ID:         history.ID,
 		Revision:   history.Revision,

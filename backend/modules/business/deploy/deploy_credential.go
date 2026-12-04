@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 
 	"gorm.io/gorm"
@@ -339,4 +341,49 @@ func validateCredentialReferenceRequest(req StartTaskRequest) error {
 		return errors.New("business.deploy.credential.inline_forbidden")
 	}
 	return nil
+}
+
+// ResolvedDeployCredential carries decrypted SSH material resolved from the
+// deploy credential vault for one authorized consumer (e.g. CMDB collection).
+type ResolvedDeployCredential struct {
+	Username   string
+	AuthMode   string
+	Password   string
+	PrivateKey string
+}
+
+// ResolveCredentialForHost loads and decrypts an active deploy credential visible
+// in the caller's tenant and DataScope and compatible with hostBusinessScopeID.
+func (s *DeployService) ResolveCredentialForHost(ctx context.Context, credentialID uint64, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedDeployCredential, error) {
+	if s == nil || s.db == nil {
+		return ResolvedDeployCredential{}, errors.New("database.not_initialized")
+	}
+	if credentialID == 0 {
+		return ResolvedDeployCredential{}, errors.New("business.deploy.credential.required")
+	}
+	owner := s.WithTenantContext(tenantcontext.From(ctx))
+	ref, err := owner.loadVisibleCredential(credentialID, dataScope)
+	if err != nil {
+		return ResolvedDeployCredential{}, err
+	}
+	if ref.BusinessScopeID != 0 && hostBusinessScopeID != 0 && ref.BusinessScopeID != hostBusinessScopeID {
+		return ResolvedDeployCredential{}, errors.New("business.deploy.credential.out_of_scope")
+	}
+	if ref.Status != bizScopeStatusActive {
+		return ResolvedDeployCredential{}, errors.New("business.deploy.credential.inactive")
+	}
+	secret, err := decryptDeployCredential(ref.SecretEncrypted)
+	if err != nil {
+		return ResolvedDeployCredential{}, err
+	}
+	resolved := ResolvedDeployCredential{
+		Username: ref.Username,
+		AuthMode: ref.AuthMode,
+	}
+	if ref.AuthMode == deployCredentialAuthModePrivateKey {
+		resolved.PrivateKey = secret
+	} else {
+		resolved.Password = secret
+	}
+	return resolved, nil
 }

@@ -385,6 +385,15 @@ func (s *Service) Delete(id uint64, dataScopes ...*common.DataScopeReq) error {
 				return errors.New(bizScopeInUseKey)
 			}
 		}
+		var envCount int64
+		if err := s.Scoped(s.db.Model(&BusinessEnvironment{})).
+			Where("business_scope_id = ?", id).
+			Count(&envCount).Error; err != nil {
+			return err
+		}
+		if envCount > 0 {
+			return errors.New(bizScopeInUseKey)
+		}
 		result := s.Scoped(s.db).Delete(&BizScope{}, id)
 		if result.Error != nil {
 			return result.Error

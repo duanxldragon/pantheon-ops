@@ -92,5 +92,10 @@
   "business.bizscope.catalogSummaryFailed": "服务目录统计加载失败",
   "business.bizscope.catalogApplications": "应用",
   "business.bizscope.catalogServices": "服务",
-  "business.bizscope.catalogInstances": "实例"
+  "business.bizscope.catalogInstances": "实例",
+  "business.bizscope.searchPlaceholder": "按业务域名称或编码搜索",
+  "business.bizscope.hero.activePage": "本页启用",
+  "business.bizscope.hero.prodPage": "本页生产",
+  "business.bizscope.field.createdAt": "创建时间",
+  "business.bizscope.availableHostsSearchPlaceholder": "搜索未绑定主机名或 IP"
 }

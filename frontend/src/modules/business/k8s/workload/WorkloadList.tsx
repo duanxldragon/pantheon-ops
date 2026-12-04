@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
+  Input,
   InputNumber,
   Message,
   Popconfirm,
@@ -163,23 +164,31 @@ export default function WorkloadList() {
   // The selection is tagged with the link signature so a new link (or any user
   // change) is honoured without a setState-in-effect reset.
   const [searchParams] = useSearchParams();
-  const linkSignature = `${searchParams.get('clusterId') ?? ''}|${searchParams.get('namespace') ?? ''}|${searchParams.get('kind') ?? ''}`;
   const linkedClusterId = Number(searchParams.get('clusterId')) || undefined;
   const linkedNamespace = searchParams.get('namespace') ?? '';
   const linkedKindRaw = (searchParams.get('kind') ?? '').toLowerCase();
   const linkedKind = ['deployment', 'statefulset', 'daemonset'].includes(linkedKindRaw) ? linkedKindRaw : '';
-  const [selection, setSelection] = useState({ signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind });
+  const linkedKeyword = (searchParams.get('name') ?? searchParams.get('keyword') ?? '').trim();
+  const linkSignature = `${linkedClusterId ?? ''}|${linkedNamespace}|${linkedKind}|${linkedKeyword}`;
+  const [selection, setSelection] = useState({
+    signature: linkSignature,
+    clusterId: linkedClusterId,
+    namespace: linkedNamespace,
+    kind: linkedKind,
+    keyword: linkedKeyword,
+  });
   const clusterId = selection.signature === linkSignature ? selection.clusterId : linkedClusterId;
   const namespace = selection.signature === linkSignature ? selection.namespace : linkedNamespace;
   const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
-  const updateSelection = useCallback((patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string }>) => {
+  const keyword = selection.signature === linkSignature ? selection.keyword : linkedKeyword;
+  const updateSelection = useCallback((patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string; keyword: string }>) => {
     setSelection((current) => {
       const base = current.signature === linkSignature
         ? current
-        : { signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind };
+        : { signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind, keyword: linkedKeyword };
       return { ...base, ...patch, signature: linkSignature };
     });
-  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind]);
+  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword]);
   const [data, setData] = useState<K8sWorkloadRow[]>([]);
   const [continueToken, setContinueToken] = useState('');
   const [loading, setLoading] = useState(false);
@@ -279,23 +288,31 @@ export default function WorkloadList() {
     });
   }, [loadData]);
 
+  const filteredData = useMemo(() => {
+    const trimmed = keyword.trim().toLowerCase();
+    if (!trimmed) {
+      return data;
+    }
+    return data.filter((item) => item.name.toLowerCase().includes(trimmed));
+  }, [data, keyword]);
+
   const hasMore = Boolean(continueToken);
   const heroMetrics = useMemo(
     () => [
       // With an open cursor the loaded count is page-sized, never the full total.
-      { key: 'total', label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'), value: data.length },
+      { key: 'total', label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'), value: filteredData.length },
       {
         key: 'ready',
         label: t('business.k8s.workload.hero.ready'),
-        value: data.filter((item) => item.status === 'ready').length,
+        value: filteredData.filter((item) => item.status === 'ready').length,
       },
       {
         key: 'progressing',
         label: t('business.k8s.workload.hero.progressing'),
-        value: data.filter((item) => item.status === 'progressing').length,
+        value: filteredData.filter((item) => item.status === 'progressing').length,
       },
     ],
-    [data, hasMore, t],
+    [filteredData, hasMore, t],
   );
 
   const handleScale = useCallback(async () => {
@@ -520,9 +537,9 @@ export default function WorkloadList() {
           metrics={heroMetrics}
         />
         <SearchToolbar
-          keyword={namespace}
-          keywordPlaceholder={t('business.k8s.workload.field.namespacePlaceholder')}
-          onKeywordChange={(value) => updateSelection({ namespace: value })}
+          keyword={keyword}
+          keywordPlaceholder={t('business.k8s.workload.field.namePlaceholder')}
+          onKeywordChange={(value) => updateSelection({ keyword: value })}
           inlineFilters={
             <>
               <Select
@@ -541,6 +558,13 @@ export default function WorkloadList() {
                   </Select.Option>
                 ))}
               </Select>
+              <Input
+                allowClear
+                placeholder={t('business.k8s.workload.field.namespacePlaceholder')}
+                value={namespace}
+                onChange={(value) => updateSelection({ namespace: value })}
+                style={{ width: 180 }}
+              />
               <Select
                 allowClear
                 placeholder={t('business.k8s.workload.field.kind')}
@@ -555,16 +579,16 @@ export default function WorkloadList() {
               </Select>
             </>
           }
-          hasActiveFilters={Boolean(namespace || kind)}
+          hasActiveFilters={Boolean(keyword || namespace || kind)}
           onClearAll={() => {
-            updateSelection({ namespace: '', kind: '' });
+            updateSelection({ keyword: '', namespace: '', kind: '' });
           }}
         />
         <WorkloadTablePanel
           clusterId={clusterId}
           loading={loading}
           error={error}
-          data={data}
+          data={filteredData}
           columns={columns}
           onRetry={loadData}
           hasMore={hasMore}

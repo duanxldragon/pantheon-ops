@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-04-ops-grok-ux-service-catalog",
+  "title": "服务目录下钻与 CMDB 关联",
+  "goal": "由应用下钻服务、由服务下钻实例，再进入有权限查看的运行资源。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/service",
+    "business/cmdb"
+  ],
+  "status": "planned",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-04-ops-grok-ux-remediation",
+  "parentTaskPacket": ".harness/tasks/2026-12-04-ops-grok-ux-remediation/2026-12-04-ops-grok-ux-remediation.task.md",
+  "taskDoc": ".harness/tasks/2026-12-04-ops-grok-ux-service-catalog/2026-12-04-ops-grok-ux-service-catalog.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-04-ops-p0-security-and-blockers"
+  ],
+  "baseline": {
+    "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "UX-03",
+    "UX-15"
+  ],
+  "sourceRefs": [
+    "docs/reviews/pantheon-ops-grok审查文档.md",
+    "frontend/src/modules/business/service/index.ts",
+    "frontend/src/modules/business/service/ServiceCatalog.tsx",
+    "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+    ".harness/evidence/2026-11-30-ops-ux-14-instance-runtime-links/summary.md",
+    ".harness/evidence/2026-11-30-ops-cmdb-asset-lifecycle/summary.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "保留目录下的应用、服务、服务实例列表，清理父页面和页内三组重复入口。应用行按应用筛服务，服务行按服务筛实例；保留当前筛选、分页、刷新和返回行为，切 Tab 不再丢弃筛选上下文；VM 实例直接显示主机名与 IP（不再仅显示 Host #id）并展示 healthMessage。",
+      "复用实例运行态深链与主机详情关系区，按实际数据展示主机、工作负载、部署任务及反向的已知关联；补齐 service 三条子路由 pagePermission 与 HasActiveHostReferences 租户上下文、CMDB 分组左树右表真过滤联动、CMDB Host Create/Update/Import DataScope 校验，以及 CMDB 主机存储/沉淀已信任 SSH 指纹与复用部署凭据库采集能力。同步菜单、角色和 i18n。"
+    ],
+    "out": [
+      "全局拓扑、推断不存在的 CMDB 关系或增加资产类别。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/summary.md",
+      ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/commands.json",
+      ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/service/index.ts",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "按任务范围同步该业务模块的 seed、权限、locale、测试与验收文档。"
+    ],
+    "doNotTouch": [
+      "Base 锁定快照的共享产品源码（变更由 Base 承接）",
+      "已发布迁移、历史验收凭证及生产配置"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "三列表可独立直达；旧父路径可进入有权限的落点。应用 A 下钻只显示 A 的服务，服务 S 下钻只显示 S 的实例，刷新和返回后筛选可追溯。",
+    "有权限的实例/主机关联可按键盘打开目标详情或受权列表并返回；无授权、归属变化或资源删除时不展示目标详情数据。现有列表创建、分页和 VM 部署入口继续通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "前端运行 `npm run test:smoke:business:service`、`npm run test:smoke:business:cmdb`、`npm run check:menu-contract`；为父路径兼容、上下钻和受限关联补断言。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/",
+    "reviewPath": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "在任务证据目录保存候选 SHA、命令与退出码、受权角色与状态检查、截图和适用 provider 回执。",
+    "检查 1440×900、390px、受影响暗色状态和键盘焦点；独立评审按 L2 留回执或显式缺口。"
+  ],
+  "humanGates": [
+    "随父计划完成维护者最终视觉与功能验收；质量门禁异常按仓库契约处理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-grok-ux-service-catalog/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-grok-ux-service-catalog/2026-12-04-ops-grok-ux-service-catalog.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-04-ops-grok-ux-remediation/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-04-ops-grok-ux-service-catalog/review.md"
+}

@@ -5,6 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -29,7 +30,7 @@ func EncryptSecret(plaintext string) (string, error) {
 		return "", nil
 	}
 
-	key, err := loadEncryptionKey()
+	key, _, err := loadEncryptionKeys()
 	if err != nil {
 		return "", err
 	}
@@ -53,7 +54,8 @@ func EncryptSecret(plaintext string) (string, error) {
 	return argoCDEncryptionVersion + ":" + base64.StdEncoding.EncodeToString(sealed), nil
 }
 
-// DecryptSecret decrypts sensitive data.
+// DecryptSecret decrypts sensitive data, falling back to the legacy ASCII-slice
+// key for historical 64-char hex ciphertexts created prior to hex decoding.
 func DecryptSecret(ciphertext string) (string, error) {
 	if ciphertext == "" {
 		return "", nil
@@ -69,35 +71,46 @@ func DecryptSecret(ciphertext string) (string, error) {
 		return "", errCiphertextMalformed
 	}
 
-	key, err := loadEncryptionKey()
+	key, legacyKey, err := loadEncryptionKeys()
 	if err != nil {
 		return "", err
 	}
 
+	if plain, decErr := openGCM(key, raw); decErr == nil {
+		return plain, nil
+	} else if !errors.Is(decErr, errCiphertextTampered) || len(legacyKey) == 0 {
+		return "", decErr
+	}
+
+	return openGCM(legacyKey, raw)
+}
+
+func openGCM(key, raw []byte) (string, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", errEncryptionKeyInvalid
 	}
-
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
 		return "", errEncryptionKeyInvalid
 	}
-
 	if len(raw) < gcm.NonceSize() {
 		return "", errCiphertextMalformed
 	}
-
 	nonce, cipherData := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
 	plain, err := gcm.Open(nil, nonce, cipherData, nil)
 	if err != nil {
 		return "", errCiphertextTampered
 	}
-
 	return string(plain), nil
 }
 
 func loadEncryptionKey() ([]byte, error) {
+	primary, _, err := loadEncryptionKeys()
+	return primary, err
+}
+
+func loadEncryptionKeys() (primary []byte, legacy []byte, err error) {
 	// Try ArgoCD specific key first
 	raw := strings.TrimSpace(os.Getenv(encryptionKeyEnv))
 	if raw == "" {
@@ -105,25 +118,27 @@ func loadEncryptionKey() ([]byte, error) {
 		raw = strings.TrimSpace(os.Getenv("PANTHEON_ENCRYPTION_KEY"))
 	}
 	if raw == "" {
-		return nil, errEncryptionKeyMissing
+		return nil, nil, errEncryptionKeyMissing
+	}
+
+	// If 64 hex characters, decode to the full 32-byte (256-bit) key and retain
+	// the legacy first-32-ASCII-bytes key for decrypting historical ciphertexts.
+	if len(raw) == 64 {
+		if decoded, decErr := hex.DecodeString(raw); decErr == nil && len(decoded) == 32 {
+			return decoded, []byte(raw[:32]), nil
+		}
+		return []byte(raw[:32]), nil, nil
 	}
 
 	// If exactly 32 bytes, use as-is
 	if len(raw) == 32 {
-		return []byte(raw), nil
+		return []byte(raw), nil, nil
 	}
 
 	// Try base64 decode
-	key, err := base64.StdEncoding.DecodeString(raw)
-	if err == nil && len(key) == 32 {
-		return key, nil
+	if key, decErr := base64.StdEncoding.DecodeString(raw); decErr == nil && len(key) == 32 {
+		return key, nil, nil
 	}
 
-	// If 64 characters, might be hex
-	if len(raw) == 64 {
-		// Use first 32 bytes as key
-		return []byte(raw[:32]), nil
-	}
-
-	return nil, errEncryptionKeyInvalid
+	return nil, nil, errEncryptionKeyInvalid
 }

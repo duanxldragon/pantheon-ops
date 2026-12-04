@@ -4,6 +4,26 @@
 
 ## 当前工作
 
+### 2026-12-04 Ops 全局审查与 Grok UX 整合整改待开发
+
+[开发计划](./tasks/2026-12-04-ops-grok-ux-remediation/plan.md) 已在同一父任务下整合调整为 **1 个父任务 + 12 个子任务**（均为 `planned`，不另起第二批父任务）：
+- **Batch 0（P0 最优先止血）**：[P0 安全边界与阻断级硬伤止血](./tasks/2026-12-04-ops-p0-security-and-blockers/manifest.json)，清零全局源码审查发现的 12 项跨租户、命令注入、通知失效、幂等冲突与前端功能阻断问题。
+- **Batch 1（Ops 独立推进，与 Base 方案 B 并行）**：业务域、服务目录与 CMDB、文件分发（凭据/指纹资产化）、部署编排与执行、告警处置与评估器。
+- **Batch 2（跨仓消费 Base 方案 B）**：[消费 Base 方案 B 正式发行](./tasks/2026-12-04-ops-base-plan-b-consumption/manifest.json)，待 `pantheon-base` 发布安全加固 + 方案 B 底座扩展（`<ChartBox>`、CodeMirror 6、Dashboard 业务插槽、`RegisterShutdownHook` 等）正式 release 后重建消费。
+- **Batch 3（去表单化核心工作台）**：Kubernetes 上下文与详情、运维首页、监控趋势/日志/链路、Argo CD 应用详情与同步。
+- **Batch 4（真实执行能力补齐）**：[补齐半成品与空壳模块真实执行能力](./tasks/2026-12-04-ops-real-executors-k8s-and-obs/manifest.json)（`k8s/helm`、`k8s/install`、`k8s/ingress&storage`、`MonitoringTarget http_sd`、`filedist` S3/MinIO 与原子传输）。
+
+`pantheon-base` 侧对应的方案 B 前置排期（2 项 P1）与往后排的通用后台能力补齐（1 项 P2 deferred）已同步登记于 `pantheon-base/.harness/tasks/`。
+
+### 2026-12-04 多集群 K8s RBAC 权限体系与统一资源同步架构演进（后续专项）
+
+依据 [pantheon-ops权限整改.txt](../docs/reviews/pantheon-ops权限整改.txt) 经源码对照评估修正后，已单列新父计划 [2026-12-04-ops-k8s-rbac-and-sync-architecture](./tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/plan.md)（1 父 + 5 子，均为 `planned`，排在上方整合整改 Batch 0/2 之后推进，不阻塞当前批次收口）：
+- **Stage 1（P1）**：[多集群授权模型与预定义角色](./tasks/2026-12-04-ops-k8s-authz-model-and-rbac-grants/manifest.json)（租户-集群/Namespace 7 态授权、四类非 `cluster-admin` 预定义角色模板、平台与集群权限分离、升级替代旧 `NamespaceBinding`）。
+- **Stage 2（P1）**：[受控 Impersonation 与声明式 RBAC 同步](./tasks/2026-12-04-ops-k8s-impersonation-and-rbac-sync/manifest.json)（对调原方案认证顺序：优先零外部依赖的受控 Impersonation + K8s 原生 RBAC，配声明式异步同步、高优撤销、专属标签防误删外部 RBAC、外部高危漂移告警与联动 Base `OwnerLifecycleReader` 回收禁用用户权限）。
+- **Stage 3（P1）**：[统一同步中心与 K8s 骨架资源自动发现](./tasks/2026-12-04-ops-sync-center-and-k8s-discovery/manifest.json)（三类数据所有权、单集群租约锁、K8s 低频骨架 List+对账+可控 Watch，高频 Pod/Event 不落爆 CMDB，打通 `业务域→应用→Deployment→Node→VM` 关联）。
+- **Stage 4（P2 / `deferred`）**：[内网 OIDC 身份认证独立化](./tasks/2026-12-04-ops-k8s-oidc-identity-federation/manifest.json)（先做集群 API Server 兼容性 PoC，按需激活支撑 `kubectl` 直连与脱离 KubeSphere）。
+- **Stage 5（P2 / `deferred`）**：[扩展虚拟机、数据库与中间件自动发现](./tasks/2026-12-04-ops-infra-discovery-expansion/manifest.json)（复用 Stage 3 统一同步中心按需扩展）。
+
 ### 2026-12-04 最终自动化验收完成
 
 用户将最终人工验收与历史门禁处理全部委托给执行代理后，完成最终自动化验收与仓库级回填。最终代码 `npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
@@ -18,7 +38,7 @@
 - 34 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)，含租户总览修复后截图。
 - 仓库历史门禁已全部处理：29 个 evidence 文件补齐 schema，41 个现代 task packet 规范化，81 个 review 补齐 machine-readable block，57 个 runtime-sensitive evidence 记录 `runtimeGap`；`check:harness-evidence`、`check:task-packet`、`check:harness-review`、`check:harness-runtime-evidence`、`check:harness-encoding`、`check:harness-docs` 等全部 exit 0。
 
-按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
+该轮验收检查点为 **97 个任务已完成**。最新计数见 [TASK_INDEX](./TASK_INDEX.md)。Argo CD provider 已完整收口，包括 connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵。
 
 显式 gap：无。最终验收由用户明确委托执行代理完成，以 56/56 路由巡检、34 张截图与 397/397 smoke 作为验收证据。
 

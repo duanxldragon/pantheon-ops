@@ -1167,7 +1167,7 @@ func TestDeployTaskFixedTemplateUsesUploadedSourceURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start task: %v", err)
 	}
-	if !strings.Contains(runner.script, `SOURCE_URL="https://files.internal.local/deploy/nginx-1.30.2.tar.gz"`) {
+	if !strings.Contains(runner.script, `SOURCE_URL='https://files.internal.local/deploy/nginx-1.30.2.tar.gz'`) {
 		t.Fatalf("expected uploaded source url in script, got: %s", runner.script)
 	}
 	if strings.Contains(runner.script, "https://nginx.org/download/") {
@@ -1225,7 +1225,7 @@ func TestDeployFixedTemplateScriptsRenderForBuiltInComponents(t *testing.T) {
 				Action:         TaskActionInstall,
 				TemplateParams: datatypes.JSON([]byte(`{"installRoot":"/data/minio","dataRoot":"/data/minio/data","serviceName":"minio","apiPort":"9000","consolePort":"9001","rootUser":"minioadmin","rootPassword":"Minio_123"}`)),
 			},
-			expectScript: []string{"dl.minio.org.cn/server/minio/release/linux-amd64/minio", `MINIO_ROOT_USER="$ROOT_USER"`, `MINIO_ROOT_PASSWORD="$ROOT_PASSWORD"`, "ROOT_PASSWORD='Minio_123'", "ExecStart=/data/minio/bin/minio server", "--connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2", `systemctl stop "minio" >/dev/null 2>&1 || true`, `pkill -f "/data/minio/bin/minio" >/dev/null 2>&1 || true`},
+			expectScript: []string{"dl.minio.org.cn/server/minio/release/linux-amd64/minio", `MINIO_ROOT_USER="$ROOT_USER"`, `MINIO_ROOT_PASSWORD="$ROOT_PASSWORD_ENV"`, "ROOT_PASSWORD='Minio_123'", "chmod 0600", "ExecStart=/data/minio/bin/minio server", "--connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2", `systemctl stop "minio" >/dev/null 2>&1 || true`, `pkill -f "/data/minio/bin/minio" >/dev/null 2>&1 || true`},
 		},
 		{
 			name: "harbor",

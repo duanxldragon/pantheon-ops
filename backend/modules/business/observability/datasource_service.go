@@ -37,7 +37,7 @@ func NewDatasourceService(db *gorm.DB) *DatasourceService {
 	// Configure SSRF validator for observability datasources
 	// Allow common observability ports: 80, 443, 8080, 9090 (Prometheus), 3000 (Loki/Grafana)
 	validator := ssrf.DefaultValidator()
-	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 16686} // Added 3100 for Loki, 16686 for Tempo/Jaeger
+	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 3200, 8428, 16686} // Added 3100 (Loki), 3200 (Tempo), 8428 (VictoriaMetrics), 16686 (Jaeger)
 
 	return &DatasourceService{
 		db:            db,
@@ -557,7 +557,7 @@ func (s *DatasourceService) proxyJSONContext(parent context.Context, record *Pro
 	baseURL.Path = path.Join(baseURL.Path, requestPath)
 	method := http.MethodGet
 	var bodyReader io.Reader
-	if s.tenantBound && (record.Type == sourceKindPrometheus || record.Type == sourceKindVictoriaMetrics || record.Type == "loki") {
+	if s.tenantBound && (record.Type == sourceKindPrometheus || record.Type == sourceKindVictoriaMetrics) {
 		method = http.MethodPost
 		bodyReader = strings.NewReader(values.Encode())
 		baseURL.RawQuery = ""
@@ -627,7 +627,7 @@ func applyDatasourceAuth(req *http.Request, username, password, bearerToken stri
 
 func testDatasourceConnection(datasourceType, rawURL, username, password, bearerToken string, timeout int) (bool, error) {
 	validator := ssrf.DefaultValidator()
-	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 16686}
+	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 3200, 8428, 16686}
 	return testDatasourceConnectionContext(context.Background(), validator, datasourceType, rawURL, username, password, bearerToken, timeout, nil)
 }
 

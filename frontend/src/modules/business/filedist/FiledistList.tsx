@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -21,7 +21,7 @@ import {
   Typography,
   Upload,
 } from '@arco-design/web-react';
-import { IconDelete, IconPlus, IconUpload } from '@arco-design/web-react/icon';
+import { IconDelete, IconPlus, IconSend, IconUpload } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
   AppModal,
@@ -37,16 +37,18 @@ import {
 } from '../../../components';
 import { usePermission } from '../../../hooks/usePermission';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
+import { formatDateTime } from '../../../core/format/dateTime';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../bizscope/api';
 import { getGroupList, type GroupRow } from '../cmdb/group/api';
 import DeployTargetSelector from '../deploy/task/DeployTargetSelector';
-import type { DeployTargetResolution } from '../deploy/api';
+import { getDeployCredentialList, type DeployCredentialRow, type DeployTargetResolution } from '../deploy/api';
 import PasswordInput from '../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../shared/SecretTextArea';
 import { isTaskActive, TASK_STATUSES, taskStatusColor } from './taskState';
 import { buildCreateTaskPayload, type CreateTaskFormValues } from './createTaskPayload';
 import {
   FINGERPRINT_PAGE_SIZE,
+  parseKnownHostsFingerprints,
   reviewHostFingerprints,
   type FingerprintEntry,
 } from './fingerprintReview';
@@ -116,6 +118,10 @@ export default function FiledistList() {
   } = useFileChoices(createVisible);
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
   const [groups, setGroups] = useState<Array<{ id: number; label: string }>>([]);
+  const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
+  const [prefilledFile, setPrefilledFile] = useState<FileRecordRow | null>(null);
+  const [knownHostsPaste, setKnownHostsPaste] = useState('');
+  const [parsingKnownHosts, setParsingKnownHosts] = useState(false);
   const [selectedScopeId, setSelectedScopeId] = useState<number>();
   const [targetResolution, setTargetResolution] = useState<DeployTargetResolution | null>(null);
   const [fingerprints, setFingerprints] = useState<Record<string, FingerprintEntry>>({});
@@ -237,13 +243,17 @@ export default function FiledistList() {
     [loadTasks, t],
   );
 
-  const openCreate = useCallback(async () => {
+  const canListCredentials = hasPerm('business:deploy:credential:list');
+
+  const openCreate = useCallback(async (initialFile?: FileRecordRow) => {
     createGeneration.current += 1;
     const activation = ++createOptionsGeneration.current;
     createController.current?.abort();
     const controller = new AbortController();
     createController.current = controller;
     createForm.resetFields();
+    setPrefilledFile(initialFile ?? null);
+    setKnownHostsPaste('');
     setTargetResolution(null);
     setFingerprints({});
     setFingerprintPage(1);
@@ -255,9 +265,17 @@ export default function FiledistList() {
     setFileChoicesPage(1);
     setScopeOptions([]);
     setGroups([]);
+    setCredentials([]);
     setCreateOptionsError(null);
     setCreateOptionsLoading(true);
     setCreateVisible(true);
+    if (initialFile) {
+      const displayName = initialFile.fileName || initialFile.name || initialFile.displayName || `#${initialFile.id}`;
+      createForm.setFieldsValue({
+        fileId: initialFile.id,
+        name: t('business.filedist.quickDistributeTaskName', { name: displayName }).slice(0, 128),
+      });
+    }
     try {
       const [scopeResponse, groupResponse] = await Promise.all([
         getBizScopeOptions(controller.signal),
@@ -268,6 +286,17 @@ export default function FiledistList() {
       setGroups(
         flattenGroups(groupResponse || []).map((group) => ({ id: group.id, label: group.name })),
       );
+      if (canListCredentials) {
+        void getDeployCredentialList()
+          .then((items) => {
+            if (!controller.signal.aborted && activation === createOptionsGeneration.current) {
+              setCredentials(items || []);
+            }
+          })
+          .catch(() => {
+            // Credential lookup is optional; keep manual entry usable.
+          });
+      }
     } catch (requestError) {
       if (!controller.signal.aborted && activation === createOptionsGeneration.current)
         setCreateOptionsError(requestError);
@@ -275,7 +304,7 @@ export default function FiledistList() {
       if (!controller.signal.aborted && activation === createOptionsGeneration.current)
         setCreateOptionsLoading(false);
     }
-  }, [createForm, searchFileChoices, setFileChoicesPage]);
+  }, [canListCredentials, createForm, searchFileChoices, setFileChoicesPage, t]);
 
   const closeCreate = useCallback(() => {
     if (createInFlight.current) return;
@@ -285,6 +314,8 @@ export default function FiledistList() {
     setCreateVisible(false);
     setCreateSubmitting(false);
     setCreateError(null);
+    setPrefilledFile(null);
+    setKnownHostsPaste('');
     setTargetResolution(null);
     setFingerprints({});
     setFingerprintPage(1);
@@ -292,6 +323,29 @@ export default function FiledistList() {
     setScheduledAtRaw(undefined);
     createForm.resetFields();
   }, [createForm]);
+
+  const handleParseKnownHosts = useCallback(async () => {
+    if (!targetResolution || !knownHostsPaste.trim()) return;
+    setParsingKnownHosts(true);
+    try {
+      const result = await parseKnownHostsFingerprints(knownHostsPaste, targetResolution.hosts);
+      if (result.matchedCount === 0) {
+        Message.warning(t('business.filedist.create.knownHostsNoMatch'));
+        return;
+      }
+      setFingerprints((previous) => ({ ...previous, ...result.matched }));
+      Message.success(t('business.filedist.create.knownHostsMatched', { count: result.matchedCount }));
+    } finally {
+      setParsingKnownHosts(false);
+    }
+  }, [knownHostsPaste, t, targetResolution]);
+
+  const selectableFiles = useMemo(() => {
+    if (!prefilledFile || createFiles.some((item) => item.id === prefilledFile.id)) {
+      return createFiles;
+    }
+    return [prefilledFile, ...createFiles];
+  }, [createFiles, prefilledFile]);
 
   const fingerprintReview = useMemo(
     () => reviewHostFingerprints(targetResolution?.hosts ?? [], fingerprints),
@@ -387,7 +441,7 @@ export default function FiledistList() {
     createOptionsError ||
     fileChoicesLoading ||
     fileChoicesError ||
-    !createFiles.length ||
+    !selectableFiles.length ||
     !targetResolution ||
     !selectedScopeId ||
     targetResolution.selection.businessScopeId !== selectedScopeId ||
@@ -397,28 +451,16 @@ export default function FiledistList() {
     fingerprintReview.problemCount > 0,
   );
 
+  const canCreate = hasPerm('business:filedist:create');
+
   const fileColumns = useMemo<ColumnProps<FileRecordRow>[]>(
     () => [
       {
         title: t('business.filedist.fileName'),
         dataIndex: 'name',
-        width: 320,
+        width: 280,
         fixed: 'left',
-        render: (_: unknown, row) => (
-          <Space>
-            <span>{row.fileName || row.name || row.displayName || '-'}</span>
-            {hasPerm('business:filedist:delete') ? (
-              <Popconfirm
-                title={t('business.filedist.deleteConfirm')}
-                onOk={() => void handleDeleteFile(row)}
-              >
-                <Button type="text" status="danger" size="small" icon={<IconDelete />}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
-        ),
+        render: (_: unknown, row) => row.fileName || row.name || row.displayName || '-',
       },
       {
         title: t('business.filedist.size'),
@@ -451,14 +493,53 @@ export default function FiledistList() {
         title: t('business.filedist.createdAt'),
         dataIndex: 'createdAt',
         width: 190,
-        render: (_: unknown, row) => row.createdAt || row.uploadedAt || '-',
+        render: (_: unknown, row) => {
+          const raw = row.createdAt || row.uploadedAt;
+          return raw ? formatDateTime(raw) : '-';
+        },
+      },
+      {
+        title: t('common.action'),
+        width: 220,
+        fixed: 'right',
+        render: (_: unknown, row) => (
+          <Space>
+            {canCreate ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<IconSend />}
+                onClick={() => void openCreate(row)}
+              >
+                {t('business.filedist.quickDistribute')}
+              </Button>
+            ) : null}
+            {hasPerm('business:filedist:delete') ? (
+              <Popconfirm
+                title={t('business.filedist.deleteConfirm')}
+                onOk={() => void handleDeleteFile(row)}
+              >
+                <Button type="text" status="danger" size="small" icon={<IconDelete />}>
+                  {t('common.delete')}
+                </Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        ),
       },
     ],
-    [handleDeleteFile, hasPerm, t],
+    [canCreate, handleDeleteFile, hasPerm, openCreate, t],
   );
   const taskColumns = useMemo<ColumnProps<DistributionTaskRow>[]>(
     () => [
-      { title: t('business.filedist.taskName'), dataIndex: 'name', width: 220 },
+      {
+        title: t('business.filedist.taskName'),
+        dataIndex: 'name',
+        width: 220,
+        render: (_: unknown, row) => (
+          <Link to={`/business/filedist/tasks/${row.id}`}>{row.name}</Link>
+        ),
+      },
       {
         title: t('business.filedist.fileName'),
         dataIndex: 'fileName',
@@ -478,12 +559,36 @@ export default function FiledistList() {
         ),
       },
       {
+        title: t('business.filedist.targetSummary'),
+        width: 200,
+        render: (_: unknown, row) => (
+          <Space size={6} wrap>
+            <Tag color="green">
+              {t('business.filedist.targetSuccessRatio', {
+                success: row.successCount ?? 0,
+                total: row.totalTargets ?? 0,
+              })}
+            </Tag>
+            {(row.failedCount ?? 0) > 0 ? (
+              <Tag color="red">
+                {t('business.filedist.targetFailedBadge', { count: row.failedCount })}
+              </Tag>
+            ) : null}
+          </Space>
+        ),
+      },
+      {
         title: t('business.filedist.progress'),
         dataIndex: 'progress',
         width: 100,
         render: (_: unknown, row) => `${row.progress ?? 0}%`,
       },
-      { title: t('business.filedist.totalHosts'), dataIndex: 'totalTargets', width: 110 },
+      {
+        title: t('business.filedist.createdAt'),
+        dataIndex: 'createdAt',
+        width: 180,
+        render: (_: unknown, row) => (row.createdAt ? formatDateTime(row.createdAt) : '-'),
+      },
       {
         title: t('common.action'),
         width: 150,
@@ -512,7 +617,6 @@ export default function FiledistList() {
   );
 
   const activeTab = location.pathname.includes('/tasks') ? 'tasks' : 'files';
-  const canCreate = hasPerm('business:filedist:create');
 
   return (
     <PageContainer>
@@ -698,15 +802,32 @@ export default function FiledistList() {
           setSelectedFile(null);
         }}
         onOk={() => void submitUpload()}
+        okButtonProps={{ disabled: !selectedFile }}
         confirmLoading={uploading}
       >
         <Upload
           showUploadList={false}
           autoUpload={false}
-          onChange={(fileList) => setSelectedFile(fileList[0]?.originFile || null)}
+          onChange={(fileList) => {
+            const latest = fileList[fileList.length - 1];
+            setSelectedFile(latest?.originFile || null);
+          }}
         >
           <Button icon={<IconUpload />}>{t('business.filedist.selectFile')}</Button>
         </Upload>
+        {selectedFile ? (
+          <div className="filedist-upload-preview">
+            <Space direction="vertical" size={2}>
+              <Typography.Text style={{ fontWeight: 500 }}>{selectedFile.name}</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {formatSize(selectedFile.size)}
+              </Typography.Text>
+            </Space>
+            <Button type="text" size="mini" status="danger" onClick={() => setSelectedFile(null)}>
+              {t('common.clear')}
+            </Button>
+          </div>
+        ) : null}
       </Modal>
       <AppModal
         size="xl"
@@ -752,7 +873,7 @@ export default function FiledistList() {
                   searchFileChoices(value);
                 }}
               >
-                {createFiles.map((file) => (
+                {selectableFiles.map((file) => (
                   <Select.Option key={file.id} value={file.id}>
                     {file.fileName || file.name} · {formatSize(file.fileSize || file.size || 0)}
                   </Select.Option>
@@ -830,6 +951,36 @@ export default function FiledistList() {
             {targetResolution && targetResolution.hosts.length > 0 ? (
               <>
                 <Divider orientation="left">{t('business.filedist.create.targetConfig')}</Divider>
+                {credentials.length > 0 ? (
+                  <Form.Item
+                    label={t('business.filedist.create.credentialPreset')}
+                    extra={t('business.filedist.create.credentialPresetHint')}
+                  >
+                    <Select
+                      allowClear
+                      placeholder={t('business.filedist.create.credentialPresetPlaceholder')}
+                      onChange={(credId) => {
+                        const chosen = credentials.find((item) => item.id === credId);
+                        if (!chosen) return;
+                        const nextMode = chosen.authMode === 'private_key' ? 'privateKey' : 'password';
+                        setAuthMode(nextMode);
+                        createForm.setFieldsValue({
+                          username: chosen.username,
+                          password: undefined,
+                          privateKey: undefined,
+                        });
+                      }}
+                    >
+                      {credentials
+                        .filter((item) => item.status === 'active' && (item.businessScopeId === 0 || item.businessScopeId === selectedScopeId))
+                        .map((item) => (
+                          <Select.Option key={item.id} value={item.id}>
+                            {`${item.name} (${item.username})`}
+                          </Select.Option>
+                        ))}
+                    </Select>
+                  </Form.Item>
+                ) : null}
                 <div className="filedist-target-config">
                   <Form.Item
                     field="username"
@@ -912,6 +1063,29 @@ export default function FiledistList() {
                       stale: fingerprintReview.staleCount,
                     })}
                   </Typography.Text>
+                  <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                    <Input.TextArea
+                      autoSize={{ minRows: 2, maxRows: 5 }}
+                      value={knownHostsPaste}
+                      onChange={setKnownHostsPaste}
+                      placeholder={t('business.filedist.create.knownHostsPlaceholder')}
+                    />
+                    <Space>
+                      <Button
+                        size="small"
+                        loading={parsingKnownHosts}
+                        disabled={!knownHostsPaste.trim()}
+                        onClick={() => void handleParseKnownHosts()}
+                      >
+                        {t('business.filedist.create.knownHostsParse')}
+                      </Button>
+                      {knownHostsPaste ? (
+                        <Button size="small" type="text" onClick={() => setKnownHostsPaste('')}>
+                          {t('common.clear')}
+                        </Button>
+                      ) : null}
+                    </Space>
+                  </Space>
                   {fingerprintReview.staleCount > 0 ? (
                     <Alert
                       type="warning"

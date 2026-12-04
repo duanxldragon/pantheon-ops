@@ -16,10 +16,11 @@ const permissions = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@/modules/business/filedist/api', () => api);
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ hasPerm: () => permissions.allowed }) }));
 vi.mock('@/api/request', () => ({ isForbiddenRequestError: (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'forbidden', isRequestError: (error: unknown) => error instanceof Error && 'kind' in error }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useParams: () => ({ id: '1' }), useLocation: () => ({ pathname: '/business/filedist/tasks' }) }));
+vi.mock('react-router-dom', () => ({ Link: ({ children, to }: { children?: React.ReactNode; to: string }) => createElement('a', { href: to }, children), useNavigate: () => vi.fn(), useParams: () => ({ id: '1' }), useLocation: () => ({ pathname: '/business/filedist/tasks' }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/modules/business/bizscope/api', () => ({ getBizScopeOptions: vi.fn() }));
 vi.mock('@/modules/business/cmdb/group/api', () => ({ getGroupList: vi.fn() }));
+vi.mock('@/modules/business/deploy/api', () => ({ getDeployCredentialList: vi.fn().mockResolvedValue({ items: [] }) }));
 vi.mock('@/modules/business/deploy/task/DeployTargetSelector', () => ({ default: () => null }));
 vi.mock('@/components/patterns/forms/PasswordInput', () => ({ default: () => null }));
 vi.mock('@/components', () => ({
@@ -41,7 +42,7 @@ vi.mock('@arco-design/web-react', () => {
     Result: ({ subTitle, extra }: { subTitle: React.ReactNode; extra: React.ReactNode }) => createElement('div', {}, subTitle, extra),
     Alert: ({ content }: { content?: React.ReactNode }) => createElement('div', {}, content), Card: Container, Descriptions: Container, Space: Container, Tag: Container, Progress: Container, Tabs,
     Form: Object.assign(Container, { Item: Container, useForm: () => [{ resetFields: vi.fn(), setFieldsValue: vi.fn(), validate: vi.fn() }] }),
-    Input: Object.assign(Container, { TextArea: Container }), Select: Object.assign(Container, { Option: Container }), DatePicker: Container, Divider: Container, InputNumber: Container, Pagination: Container, Modal: () => null, Upload: Container,
+    Input: Object.assign(Container, { TextArea: Container }), Select: Object.assign(Container, { Option: Container }), DatePicker: Container, Divider: Container, InputNumber: Container, Pagination: Container, Modal: () => null, Upload: Container, Switch: Container, Typography: { Text: Container, Title: Container },
     Button: ({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) => createElement('button', { onClick, disabled }, children),
     Popconfirm: ({ children, onOk }: { children: React.ReactNode; onOk: () => void }) => createElement('div', {}, children, createElement('button', { onClick: onOk }, 'confirm-cancel')),
     Message: notifications,

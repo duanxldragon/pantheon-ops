@@ -120,7 +120,7 @@ func (c *VeleroClient) GetVersion(ctx context.Context) (string, error) {
 		return "", err
 	}
 	for _, d := range deployments.Items {
-		if d.Name == "velero" {
+		if d.Name == "velero" && len(d.Spec.Template.Spec.Containers) > 0 {
 			image := d.Spec.Template.Spec.Containers[0].Image
 			return image, nil
 		}

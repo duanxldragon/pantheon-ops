@@ -37,7 +37,7 @@ func (h *Handler) ListEnvironments(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	items, err := h.svc(c).ListEnvironments(scopeID, &query)
+	items, err := h.svc(c).ListEnvironments(scopeID, &query, common.GetDataScope(c))
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -52,7 +52,7 @@ func (h *Handler) EnvironmentOptions(c *gin.Context) {
 		return
 	}
 	activeOnly := c.Query("activeOnly") == "true"
-	items, err := h.svc(c).ListEnvironmentOptions(scopeID, activeOnly)
+	items, err := h.svc(c).ListEnvironmentOptions(scopeID, activeOnly, common.GetDataScope(c))
 	if err != nil {
 		failBizScopeError(c, err)
 		return
@@ -72,7 +72,7 @@ func (h *Handler) CreateEnvironment(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.svc(c).CreateEnvironment(scopeID, &req)
+	item, serviceErr := h.svc(c).CreateEnvironment(scopeID, &req, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -96,7 +96,7 @@ func (h *Handler) UpdateEnvironment(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	item, serviceErr := h.svc(c).UpdateEnvironment(scopeID, envID, &req)
+	item, serviceErr := h.svc(c).UpdateEnvironment(scopeID, envID, &req, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
@@ -115,7 +115,7 @@ func (h *Handler) DeleteEnvironment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if serviceErr := h.svc(c).DeleteEnvironment(scopeID, envID); serviceErr != nil {
+	if serviceErr := h.svc(c).DeleteEnvironment(scopeID, envID, common.GetDataScope(c)); serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return
 	}
@@ -132,7 +132,7 @@ func (h *Handler) GetEnvironment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	item, serviceErr := h.svc(c).GetEnvironment(scopeID, envID)
+	item, serviceErr := h.svc(c).GetEnvironment(scopeID, envID, common.GetDataScope(c))
 	if serviceErr != nil {
 		failBizScopeError(c, serviceErr)
 		return

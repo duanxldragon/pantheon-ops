@@ -1,6 +1,8 @@
 package bizscope
 
 import (
+	"errors"
+	"net/http"
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -8,6 +10,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 const (
@@ -218,13 +221,14 @@ func (h *Handler) Import(c *gin.Context) {
 		common.Fail(c, common.CodeError, "import.file.read.error")
 		return
 	}
+	defer func() { _ = file.Close() }()
 	records, err := impexp.ReadCSV(file)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, "import.file.invalid_csv")
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	result, err := h.svc(c).Import(records, createdBy)
+	result, err := h.svc(c).Import(records, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.Fail(c, common.CodeError, "bizscope.import_failed")
 		return
@@ -233,13 +237,38 @@ func (h *Handler) Import(c *gin.Context) {
 }
 
 func failBizScopeError(c *gin.Context, err error) {
-	common.Fail(c, common.CodeError, resolveBizScopeErrorKey(err))
+	common.Fail(c, bizScopeErrorCode(err), resolveBizScopeErrorKey(err))
+}
+
+func bizScopeErrorCode(err error) int {
+	if err == nil {
+		return common.CodeError
+	}
+	if code := common.CodeForError(err); code != common.CodeError {
+		return code
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return common.CodeNotFound
+	}
+	switch common.ErrMessage(err) {
+	case msgParamInvalid, envStatusInvalid, envCodeInvalid, envNameRequired, envStatusRequired, envTypeInvalid, envTypeRequired:
+		return common.CodeParamInvalid
+	case "permission.denied":
+		return common.CodeForbidden
+	case bizScopeNotFoundKey, envNotFoundKey:
+		return common.CodeNotFound
+	case bizScopeCodeExistsKey, bizScopeInUseKey, envCodeExistsKey:
+		return http.StatusConflict
+	default:
+		return common.CodeError
+	}
 }
 
 func resolveBizScopeErrorKey(err error) string {
 	switch message := common.ErrMessage(err); message {
 	case bizScopeCodeExistsKey, bizScopeInUseKey, bizScopeNotFoundKey, msgParamInvalid,
-		envCodeExistsKey, envNotFoundKey, envStatusInvalid, envCodeInvalid, envNameRequired, envStatusRequired:
+		"permission.denied",
+		envCodeExistsKey, envNotFoundKey, envStatusInvalid, envCodeInvalid, envNameRequired, envStatusRequired, envTypeInvalid, envTypeRequired:
 		return message
 	default:
 		return "request.failed"
