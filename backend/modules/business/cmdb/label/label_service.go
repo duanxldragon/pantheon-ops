@@ -215,7 +215,7 @@ func (s *LabelService) Update(id uint64, req UpdateLabelSchemaRequest) (*LabelSc
 	if req.Description != nil {
 		updates["description"] = strings.TrimSpace(*req.Description)
 	}
-	if err := s.Scoped(s.db.Model(&row)).Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.Model(&row)).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.Scoped(s.db).First(&row, id).Error; err != nil {

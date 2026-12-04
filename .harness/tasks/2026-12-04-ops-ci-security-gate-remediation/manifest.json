@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-04-ops-ci-security-gate-remediation",
+  "title": "CI 安全门禁与 SonarCloud 质量门禁整改",
+  "goal": "清除 frontend 依赖高危漏洞与新代码安全漏洞，使 main 的 Security Gates 与 SonarCloud 质量门禁转绿，同时不改动质量门禁规则本身。",
+  "primaryLayer": "business/*",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "parentTask": null,
+  "parentTaskPacket": null,
+  "taskDoc": ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/2026-12-04-ops-ci-security-gate-remediation.task.md",
+  "owner": "质量门禁",
+  "activation": "core",
+  "dependencies": [
+    "2026-11-30-ops-sonarcloud-scan",
+    "2026-12-03-ops-live-acceptance"
+  ],
+  "baseline": {
+    "mainCommit": "033f9d2676fe1d071e79f6528cd703c3daa76a58",
+    "foundationVersion": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    ".github/workflows/security.yml",
+    ".github/workflows/sonarcloud.yml",
+    "sonar-project.properties",
+    "frontend/package.json",
+    "frontend/package-lock.json",
+    "backend/modules/business/cmdb/group/group_service.go",
+    "backend/modules/business/cmdb/label/label_service.go",
+    "backend/modules/business/deploy/deploy_credential.go",
+    "backend/modules/business/deploy/deploy_service.go",
+    "backend/modules/business/deploy/deploy_template_service.go",
+    "backend/modules/business/filedist/storage_service.go",
+    "backend/modules/business/k8s/backup/backup_service.go",
+    "backend/modules/business/observability/notification_service.go",
+    "backend/modules/business/service/service.go"
+  ],
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "frontend devDependency 图升级到无高危版本（minimatch/glob/typescript-eslint/eslint）。",
+      "11 个 gosecurity:S3649 GORM 绑定参数误报按既有 tenant_plan_store.go 先例加行尾 NOSONAR 并注明理由。",
+      ".harness/** 证据脚本从 Sonar 分析范围排除（证据原件保持字节不变）。"
+    ],
+    "out": [
+      "Sonar 371 个存量 code smell 整改。",
+      "质量门禁规则、必需检查策略或 Sonar 自定义质量门禁的修改。",
+      "pantheon-base 仓库的门禁与分支交付（该目录当前不是 git 仓库）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/2026-12-04-ops-ci-security-gate-remediation.task.md",
+      ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/manifest.json",
+      ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/commands.json",
+      ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/summary.md",
+      ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/review.md"
+    ],
+    "modify": [
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "sonar-project.properties",
+      "backend/modules/business/cmdb/group/group_service.go",
+      "backend/modules/business/cmdb/label/label_service.go",
+      "backend/modules/business/deploy/deploy_credential.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "backend/modules/business/deploy/deploy_template_service.go",
+      "backend/modules/business/filedist/storage_service.go",
+      "backend/modules/business/k8s/backup/backup_service.go",
+      "backend/modules/business/observability/notification_service.go",
+      "backend/modules/business/service/service.go",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "backend/modules/system/**",
+      "backend/internal/**",
+      "frontend/src/**",
+      "foundation-release.lock.json",
+      ".harness/evidence/** 历史证据原件"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "frontend `npm audit --audit-level=high` 返回 0 vulnerabilities。",
+    "SonarCloud 新代码安全评级回到 1（A），质量门禁由 ERROR 转 OK。",
+    "`go build ./...`、`go vet`、`gofmt -l`、`tsc -b`、ESLint 与 `npm run build` 全部通过。",
+    "main 上 Security Gates 与 SonarCloud Scan 工作流为 success。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd frontend && npm audit --registry=https://registry.npmjs.org --audit-level=high",
+      "cd frontend && npm run type-check && npm run lint && npm run build",
+      "cd backend && go build ./... && go vet ./modules/business/...",
+      "cd backend && gofmt -l <changed business files>"
+    ],
+    "runtimeEvidence": [
+      "GitHub Actions main push / pull_request 运行结果。",
+      "SonarCloud qualitygates/project_status 返回 OK。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/",
+    "reviewPath": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/review.md"
+  },
+  "runtimeSensitive": false,
+  "evidenceRequired": [
+    "记录实际命令、退出码与关键输出。",
+    "记录 Sonar/NOSONAR 处置依据与残留 code smell 显式 gap。"
+  ],
+  "humanGates": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/2026-12-04-ops-ci-security-gate-remediation.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/review.md"
+}

@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-04-ops-ci-security-gate-remediation",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "head": "9949b33c (branch verify/ops-ux-final-acceptance-20261202) + gate remediation working tree",
+    "foundation": "pantheon-base-v0.19.1",
+    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "environment": "Windows host, Go 1.26.11 windows/amd64, Node v24.14.0 / npm 11.9.0, frontend node_modules reinstalled from the updated lockfile."
+  },
+  "commands": [
+    {
+      "command": "npm audit --registry=https://registry.npmjs.org --audit-level=high",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Before the fix the same command reported 13 high vulnerabilities (eslint/@typescript-eslint chain, glob 13.0.6, minimatch 11.0.1, nyc/test-exclude/vite-plugin-istanbul). After the override/upgrade the post-install audit reports 0 vulnerabilities."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "tsc -b with the upgraded eslint/typescript-eslint graph."
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "eslint . clean with eslint ^10.16.0 and typescript-eslint ^8.74.0."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Prebuild contract checks + vite build completed; only the pre-existing Login.tsx ineffective-dynamic-import warning remains."
+    },
+    {
+      "command": "go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All packages build after adding the NOSONAR annotations."
+    },
+    {
+      "command": "go vet ./modules/business/cmdb/... ./modules/business/deploy/... ./modules/business/filedist/... ./modules/business/k8s/... ./modules/business/observability/... ./modules/business/service/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No findings."
+    },
+    {
+      "command": "gofmt -l <9 changed business files>",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "No files reported."
+    },
+    {
+      "command": "npm run check:gorm-sql-literal",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Repository GORM literalness checker still passes with the annotations."
+    }
+  ],
+  "knownGaps": [
+    "SonarCloud quality gate result is only observable after the pull request / main analysis; local runs cannot prove the gate flipped from ERROR to OK.",
+    "371 pre-existing code smells in the new-code period remain open; they do not block the Sonar way gate (maintainability rating is already 1).",
+    "No independent L2 review was obtained; recorded as an explicit review gap."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-ci-security-gate-remediation/2026-12-04-ops-ci-security-gate-remediation.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-ci-security-gate-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "runtimeGap": "No runtime/browser probe was needed: the change is dependency, Sonar analysis scope and annotation only; no behaviour path changed."
+}

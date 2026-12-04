@@ -149,7 +149,7 @@ func (s *NotificationService) UpdateChannel(id uint64, dto NotificationChannelDT
 		"config":  configJSON,
 	}
 
-	return s.tenantDB().Model(&NotificationChannel{}).Where("id = ?", id).Updates(updates).Error
+	return s.tenantDB().Model(&NotificationChannel{}).Where("id = ?", id).Updates(updates).Error // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 }
 
 // DeleteChannel removes a channel.

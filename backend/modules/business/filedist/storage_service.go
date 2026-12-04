@@ -441,7 +441,7 @@ func (s *StorageService) ListFiles(query FileRecordListQuery, scopes ...*common.
 // GetFileByID retrieves a file record by ID.
 func (s *StorageService) GetFileByID(id uint64, scopes ...*common.DataScopeReq) (*FileRecordResponse, error) {
 	var record FileRecord
-	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyFileScope).First(&record, id).Error; err != nil {
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyFileScope).First(&record, id).Error; err != nil { // NOSONAR gosecurity:S3649 - primary-key lookup through a bound parameter
 		return nil, err
 	}
 
