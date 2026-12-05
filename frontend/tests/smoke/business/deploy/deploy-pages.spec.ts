@@ -408,7 +408,7 @@ test.describe('Deploy business module smoke', () => {
       await expect(page.locator('.system-page-hero')).toBeVisible();
       await expect(page.locator('.system-list__table-card')).toBeVisible();
       await expect(page.locator('.page-header')).toBeVisible();
-      await expect(page.getByText('任务状态流转', { exact: true })).toBeVisible();
+      await expect(page.getByRole('list', { name: '任务状态流转' })).toBeVisible();
       await expect(page.locator('.deploy-page__status-flow')).toBeVisible();
       await expect(page.getByRole('button', { name: '编辑' })).toBeVisible();
       await expect(page.getByText('主机执行明细', { exact: true })).toBeVisible();
