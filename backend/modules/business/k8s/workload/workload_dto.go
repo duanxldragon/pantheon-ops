@@ -37,11 +37,12 @@ type WorkloadListResponse struct {
 
 // PodItem summarizes a Kubernetes pod.
 type PodItem struct {
-	Name      string `json:"name"`
-	Status    string `json:"status"`
-	NodeName  string `json:"nodeName"`
-	Restarts  int32  `json:"restarts"`
-	CreatedAt string `json:"createdAt"`
+	Name       string   `json:"name"`
+	Status     string   `json:"status"`
+	NodeName   string   `json:"nodeName"`
+	Restarts   int32    `json:"restarts"`
+	CreatedAt  string   `json:"createdAt"`
+	Containers []string `json:"containers,omitempty"`
 }
 
 // PodListResponse contains Kubernetes pod summaries.
@@ -75,5 +76,22 @@ type ScaleRequest struct {
 	// required validator: for a non-pointer int32, 0 is indistinguishable from
 	// "missing" and the validator rejects it as param_invalid.
 	Replicas        *int32 `json:"replicas" binding:"required,min=0"`
+	ResourceVersion string `json:"resourceVersion"`
+}
+
+// WorkloadYAMLResponse returns the full editable YAML manifest of a workload.
+//
+//nolint:revive // retained as the public workload YAML DTO name.
+type WorkloadYAMLResponse struct {
+	Kind            string `json:"kind"`
+	Namespace       string `json:"namespace"`
+	Name            string `json:"name"`
+	ResourceVersion string `json:"resourceVersion"`
+	YAML            string `json:"yaml"`
+}
+
+// UpdateWorkloadYAMLRequest applies an updated YAML manifest to a workload.
+type UpdateWorkloadYAMLRequest struct {
+	YAML            string `json:"yaml" binding:"required"`
 	ResourceVersion string `json:"resourceVersion"`
 }

@@ -38,5 +38,10 @@
   "business.bizscope.catalogSummaryFailed": "Échec du chargement du résumé du catalogue",
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
-  "business.bizscope.catalogInstances": "Instances"
+  "business.bizscope.catalogInstances": "Instances",
+  "business.bizscope.searchPlaceholder": "Rechercher par nom ou code du domaine",
+  "business.bizscope.hero.activePage": "Actifs (page)",
+  "business.bizscope.hero.prodPage": "Production (page)",
+  "business.bizscope.field.createdAt": "Créé le",
+  "business.bizscope.availableHostsSearchPlaceholder": "Rechercher un hôte ou IP non lié"
 }

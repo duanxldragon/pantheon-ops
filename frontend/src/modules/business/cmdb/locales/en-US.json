@@ -230,5 +230,9 @@
   "business.cmdb.host.relatedInstanceState": "Observed state",
   "business.cmdb.host.recentDeploys": "Recent deployments",
   "business.cmdb.host.recentDeploysEmpty": "No deployment task yet",
-  "business.cmdb.host.recentDeploysFailed": "Failed to load recent deployments"
+  "business.cmdb.host.recentDeploysFailed": "Failed to load recent deployments",
+  "business.cmdb.host.notFound": "Host not found or inaccessible",
+  "business.cmdb.collect.credentialPreset": "Use Saved Deploy Credential (Optional)",
+  "business.cmdb.collect.credentialPresetHint": "Prefills SSH username and auth mode from a deploy credential; enter secret manually for security.",
+  "business.cmdb.collect.credentialPresetPlaceholder": "Select saved credential preset"
 }

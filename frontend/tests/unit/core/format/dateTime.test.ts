@@ -81,6 +81,13 @@ describe('formatDateTime', () => {
     expect(formatDateTime('0001-01-01 00:00:00')).toBe('-')
     expect(formatDate('0001-01-01')).toBe('-')
   })
+
+  it('appends UTC timezone offset only when showTimeZone is true', () => {
+    const withoutTz = formatDateTime('2026-07-22 14:30:00')
+    const withTz = formatDateTime('2026-07-22 14:30:00', { showTimeZone: true })
+    expect(withoutTz).toBe('2026-07-22 14:30')
+    expect(withTz).toMatch(/^2026-07-22 14:30 UTC[+-]\d{2}:\d{2}$/)
+  })
 })
 
 describe('formatRelativeTime', () => {

@@ -27,7 +27,6 @@ import {
 } from '@arco-design/web-react/icon';
 import {
   AppTable,
-  SearchToolbar,
   GovernanceSummaryBar,
   PageContainer,
   PageEmpty,
@@ -36,13 +35,15 @@ import {
 } from '../../../../components';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import { usePermission } from '../../../../hooks/usePermission';
+import { useOpsContext } from '../../shared/opsContextStore';
+import K8sContextBar from '../components/K8sContextBar';
 import {
-  getK8sClusterList,
   getK8sBackupList,
   getK8sScheduleList,
   getK8sRestoreList,
   getK8sStorageLocationList,
   getK8sVeleroStatus,
+  createK8sBackup,
   createK8sSchedule,
   updateK8sSchedule,
   deleteK8sSchedule,
@@ -54,7 +55,6 @@ import {
   createK8sStorageLocation,
   deleteK8sStorageLocation,
   syncK8sBackupResources,
-  type K8sClusterRow,
   type K8sBackupRow,
   type K8sScheduleRow,
   type K8sRestoreRow,
@@ -99,11 +99,21 @@ function splitNamespaces(raw?: string): string[] {
     .filter(Boolean);
 }
 
+interface ManualBackupFormValues {
+  name: string;
+  backupType: string;
+  namespaces?: string;
+  labelSelector?: string;
+  includePvs: boolean;
+  ttl: number;
+  storageLocation?: string;
+}
+
 export default function BackupList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
-  const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
-  const [clusterId, setClusterId] = useState<number | undefined>();
+  const { context: opsContext } = useOpsContext();
+  const [clusterId, setClusterId] = useState<number | undefined>(() => opsContext.clusterId);
   const [tab, setTab] = useState<BackupTab>('backups');
   const [backupData, setBackupData] = useState<K8sBackupRow[]>([]);
   const [scheduleData, setScheduleData] = useState<K8sScheduleRow[]>([]);
@@ -114,12 +124,14 @@ export default function BackupList() {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  const [manualBackupModal, setManualBackupModal] = useState(false);
   const [scheduleModal, setScheduleModal] = useState<{ open: boolean; editing?: K8sScheduleRow }>({
     open: false,
   });
   const [restoreModal, setRestoreModal] = useState(false);
   const [locationModal, setLocationModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [manualBackupForm] = Form.useForm<ManualBackupFormValues>();
   const [scheduleForm] = Form.useForm<ScheduleFormValues>();
   const [restoreForm] = Form.useForm<RestoreFormValues>();
   const [locationForm] = Form.useForm<LocationFormValues>();
@@ -127,21 +139,6 @@ export default function BackupList() {
   const canCreate = hasPerm('business:k8s:backup:create');
   const canUpdate = hasPerm('business:k8s:backup:update');
   const canDelete = hasPerm('business:k8s:backup:delete');
-
-  const loadClusters = useCallback(async () => {
-    try {
-      const result = await getK8sClusterList({ page: 1, pageSize: 100 });
-      setClusters(result.items);
-    } catch {
-      // best-effort
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadClusters();
-    });
-  }, [loadClusters]);
 
   const loadData = useCallback(async () => {
     if (!clusterId) {
@@ -353,6 +350,33 @@ export default function BackupList() {
         await loadData();
       } catch {
         Message.error(t('business.k8s.backup.restore.createFailed'));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [clusterId, loadData, t],
+  );
+
+  const submitManualBackup = useCallback(
+    async (values: ManualBackupFormValues) => {
+      if (!clusterId) return;
+      setSubmitting(true);
+      try {
+        await createK8sBackup({
+          name: values.name,
+          clusterId,
+          backupType: values.backupType || 'namespace',
+          includedNamespaces: splitNamespaces(values.namespaces),
+          labelSelector: values.labelSelector || undefined,
+          includePvs: values.includePvs,
+          ttl: values.ttl ?? 72,
+          storageLocation: values.storageLocation || undefined,
+        });
+        Message.success(t('business.k8s.backup.manual.createSuccess'));
+        setManualBackupModal(false);
+        await loadData();
+      } catch {
+        Message.error(t('business.k8s.backup.manual.createFailed'));
       } finally {
         setSubmitting(false);
       }
@@ -717,6 +741,28 @@ export default function BackupList() {
 
   const primaryAction = useMemo(() => {
     if (!canCreate || !clusterId) return null;
+    if (tab === 'backups') {
+      return (
+        <Button
+          type="primary"
+          icon={<IconPlus />}
+          onClick={() => {
+            manualBackupForm.setFieldsValue({
+              name: `backup-${Date.now()}`,
+              backupType: opsContext.namespace ? 'namespace' : 'cluster',
+              namespaces: opsContext.namespace || '',
+              labelSelector: '',
+              includePvs: true,
+              ttl: 72,
+              storageLocation: locationData.find((item) => item.isDefault)?.name || '',
+            });
+            setManualBackupModal(true);
+          }}
+        >
+          {t('business.k8s.backup.manual.trigger')}
+        </Button>
+      );
+    }
     if (tab === 'schedules') {
       return (
         <Button type="primary" icon={<IconPlus />} onClick={() => openScheduleModal()}>
@@ -765,7 +811,7 @@ export default function BackupList() {
       );
     }
     return null;
-  }, [backupData, canCreate, clusterId, locationForm, openScheduleModal, restoreForm, t, tab]);
+  }, [backupData, canCreate, clusterId, locationData, locationForm, manualBackupForm, openScheduleModal, opsContext.namespace, restoreForm, t, tab]);
 
   return (
     <PageContainer>
@@ -780,22 +826,12 @@ export default function BackupList() {
           }
           metrics={heroMetrics}
         />
-        <SearchToolbar
-          onClearAll={() => setClusterId(undefined)}
-          inlineFilters={
+        <K8sContextBar
+          clusterId={clusterId}
+          showNamespace={false}
+          onClusterChange={(value) => setClusterId(value)}
+          extra={
             <>
-              <Select
-                placeholder={t('business.k8s.storage.field.cluster')}
-                value={clusterId}
-                onChange={(value) => setClusterId(value)}
-                style={{ width: 220 }}
-              >
-                {clusters.map((cluster) => (
-                  <Select.Option key={cluster.id} value={cluster.id}>
-                    {cluster.name}
-                  </Select.Option>
-                ))}
-              </Select>
               <Button
                 icon={<IconSync />}
                 loading={syncing}
@@ -830,6 +866,52 @@ export default function BackupList() {
           <div style={{ marginTop: 16 }}>{tabContent}</div>
         </Card>
       </Space>
+
+      <Modal
+        title={t('business.k8s.backup.manual.title')}
+        visible={manualBackupModal}
+        confirmLoading={submitting}
+        onOk={() => manualBackupForm.submit()}
+        onCancel={() => setManualBackupModal(false)}
+        unmountOnExit
+      >
+        <Form form={manualBackupForm} layout="vertical" onSubmit={submitManualBackup}>
+          <Form.Item
+            label={t('business.k8s.backup.field.name')}
+            field="name"
+            rules={[{ required: true, message: t('business.k8s.backup.form.required') }]}
+          >
+            <Input placeholder="manual-backup-01" />
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.manual.type')} field="backupType">
+            <Select>
+              <Select.Option value="cluster">{t('business.k8s.backup.manual.typeCluster')}</Select.Option>
+              <Select.Option value="namespace">{t('business.k8s.backup.manual.typeNamespace')}</Select.Option>
+            </Select>
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.field.namespaces')} field="namespaces">
+            <Input placeholder="default,app" />
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.manual.labelSelector')} field="labelSelector">
+            <Input placeholder="app=web" />
+          </Form.Item>
+          <Form.Item label="TTL (h)" field="ttl">
+            <InputNumber min={1} max={8760} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.field.storageLocation')} field="storageLocation">
+            <Select allowClear placeholder={t('business.k8s.backup.form.defaultLocation')}>
+              {locationData.map((location) => (
+                <Select.Option key={location.id} value={location.name}>
+                  {location.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item label={t('business.k8s.backup.manual.includePvs')} field="includePvs" triggerPropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title={

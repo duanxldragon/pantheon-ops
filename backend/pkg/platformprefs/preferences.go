@@ -8,6 +8,7 @@ import (
 // PlatformPreference stores the user's platform-level UI preferences.
 type PlatformPreference struct {
 	Theme       string `json:"theme,omitempty"`
+	ColorMode   string `json:"colorMode,omitempty"`
 	Language    string `json:"language,omitempty"`
 	LayoutMode  string `json:"layoutMode,omitempty"`
 	DensityMode string `json:"densityMode,omitempty"`
@@ -19,6 +20,11 @@ var (
 		"emerald": {},
 		"violet":  {},
 		"slate":   {},
+	}
+	allowedColorModes = map[string]struct{}{
+		"light":  {},
+		"dark":   {},
+		"system": {},
 	}
 	allowedLanguages = map[string]struct{}{
 		"zh-CN": {},
@@ -58,11 +64,12 @@ func Normalize(preferences *PlatformPreference) *PlatformPreference {
 
 	normalized := &PlatformPreference{
 		Theme:       normalizeValue(preferences.Theme, allowedThemes),
+		ColorMode:   normalizeValue(preferences.ColorMode, allowedColorModes),
 		Language:    normalizeValue(preferences.Language, allowedLanguages),
 		LayoutMode:  normalizeValue(preferences.LayoutMode, allowedLayoutModes),
 		DensityMode: normalizeValue(preferences.DensityMode, allowedDensityModes),
 	}
-	if normalized.Theme == "" && normalized.Language == "" && normalized.LayoutMode == "" && normalized.DensityMode == "" {
+	if normalized.Theme == "" && normalized.ColorMode == "" && normalized.Language == "" && normalized.LayoutMode == "" && normalized.DensityMode == "" {
 		return nil
 	}
 	return normalized
@@ -83,6 +90,7 @@ func Marshal(preferences *PlatformPreference) (string, error) {
 
 type rawPlatformPreferencePayload struct {
 	Theme          string `json:"theme"`
+	ColorMode      string `json:"colorMode"`
 	Language       string `json:"language"`
 	LayoutMode     string `json:"layoutMode"`
 	DensityMode    string `json:"densityMode"`
@@ -101,6 +109,7 @@ func parseRaw(raw string) (*PlatformPreference, error) {
 
 	return &PlatformPreference{
 		Theme:       payload.Theme,
+		ColorMode:   payload.ColorMode,
 		Language:    firstNonEmpty(payload.Language, payload.Lang, payload.Locale),
 		LayoutMode:  firstNonEmpty(payload.LayoutMode, payload.Layout, payload.NavigationMode),
 		DensityMode: firstNonEmpty(payload.DensityMode, payload.Density),

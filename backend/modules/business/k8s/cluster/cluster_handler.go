@@ -124,7 +124,7 @@ func (h *ClusterHandler) Create(c *gin.Context) {
 		deptID = scope.DeptID
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
-	resp, err := h.service(c).Create(req, createdBy, deptID)
+	resp, err := h.service(c).Create(req, createdBy, deptID, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.cluster.create_failed")
 		return

@@ -1063,6 +1063,7 @@ const RoleList: React.FC = () => {
             ) : null}
             {!loading && !(error && data.length === 0) && data.length > 0 ? (
               <AppTable<RoleRow>
+                viewKey="system.iam.roles"
                 className="system-list__table"
                 data={data}
                 columns={columns}

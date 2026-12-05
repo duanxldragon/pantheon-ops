@@ -100,8 +100,8 @@ func (VeleroRestore) TableName() string {
 type VeleroStorageLocation struct {
 	ID              uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
 	TenantID        uint64         `gorm:"column:tenant_id;not null;default:0;uniqueIndex:uni_biz_velero_storage_location_name,priority:1" json:"-"`
-	Name            string         `gorm:"size:128;not null;uniqueIndex:uni_biz_velero_storage_location_name,priority:2" json:"name"`
-	ClusterID       uint64         `gorm:"not null;default:0;index:idx_biz_velero_storage_location_cluster" json:"clusterId"`
+	Name            string         `gorm:"size:128;not null;uniqueIndex:uni_biz_velero_storage_location_name,priority:3" json:"name"`
+	ClusterID       uint64         `gorm:"not null;default:0;index:idx_biz_velero_storage_location_cluster;uniqueIndex:uni_biz_velero_storage_location_name,priority:2" json:"clusterId"`
 	Provider        string         `gorm:"size:32;not null" json:"provider"` // aws, azure, gcp, minio
 	Bucket          string         `gorm:"size:128;not null" json:"bucket"`
 	Region          string         `gorm:"size:64" json:"region,omitempty"`

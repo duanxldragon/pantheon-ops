@@ -22,11 +22,16 @@ import (
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	networkingv1 "k8s.io/api/networking/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 )
 
 const (
 	msgParamInvalid     = "common.param_invalid"
+	msgIngressConflict  = "k8s.ingress.resource_version_conflict"
+	msgIngressNotFound  = "k8s.ingress.not_found"
+	codeConflict        = 409
 	opTimeout           = 30 * time.Second
 	ingressStatusActive = "active"
 )
@@ -47,6 +52,7 @@ type Ingress struct {
 	Status          string         `gorm:"size:50;default:active" json:"status"`
 	LoadBalancerIP  string         `gorm:"column:load_balancer_ip;size:255" json:"loadBalancerIp"`
 	Hosts           datatypes.JSON `gorm:"type:json" json:"hosts"`
+	ResourceVersion string         `gorm:"column:resource_version;size:64" json:"resourceVersion"`
 	CreatedBy       string         `gorm:"size:64" json:"createdBy"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	UpdatedAt       time.Time      `json:"updatedAt"`
@@ -378,24 +384,56 @@ func (s *IngressService) Sync(id uint64, dataScope *common.DataScopeReq) (*Ingre
 	return &updated, nil
 }
 
-// Delete removes an ingress snapshot after verifying the namespace binding.
+// Delete removes an ingress from the live cluster (when configured) and its DB snapshot.
 func (s *IngressService) Delete(id uint64, dataScope *common.DataScopeReq) error {
+	return s.DeleteWithResourceVersion(id, "", dataScope)
+}
+
+// DeleteWithResourceVersion removes an ingress from the live cluster with RV optimistic locking and deletes the DB snapshot.
+func (s *IngressService) DeleteWithResourceVersion(id uint64, expectedResourceVersion string, dataScope *common.DataScopeReq) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
 	var record Ingress
-	if err := s.db.Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
+	if err := s.scoped(s.db).Scopes(database.WithDataScope(dataScope)).First(&record, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("k8s.ingress.not_found")
+			return common.NewNotFound(msgIngressNotFound)
 		}
 		return err
 	}
-	if s.namespaceSvc != nil {
-		if err := s.namespaceSvc.RequireWrite(record.ClusterID, record.Namespace, "delete"); err != nil {
+	if s.namespaceSvc == nil {
+		return errors.New("k8s.namespace.binding_required")
+	}
+	if err := s.namespaceSvc.RequireWrite(record.ClusterID, record.Namespace, "delete"); err != nil {
+		return err
+	}
+	if s.clusterSvc != nil {
+		clientset, err := s.clusterSvc.GetClientset(record.ClusterID, dataScope)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+		defer cancel()
+		if err := deleteIngressWithClientset(ctx, clientset, record.Namespace, record.Name, expectedResourceVersion); err != nil {
 			return err
 		}
 	}
 	return s.scoped(s.db).Delete(&Ingress{}, id).Error
+}
+
+func deleteIngressWithClientset(ctx context.Context, clientset kubernetes.Interface, namespace, name, expectedRV string) error {
+	opts := metav1.DeleteOptions{}
+	if strings.TrimSpace(expectedRV) != "" {
+		rv := strings.TrimSpace(expectedRV)
+		opts.Preconditions = &metav1.Preconditions{ResourceVersion: &rv}
+	}
+	if err := clientset.NetworkingV1().Ingresses(namespace).Delete(ctx, name, opts); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+		return classifyIngressK8sError(err, "k8s.ingress.delete_failed")
+	}
+	return nil
 }
 
 // IngressHandler exposes ingress snapshot endpoints.
@@ -419,6 +457,9 @@ func (h *IngressHandler) service(c *gin.Context) *IngressService {
 // RegisterRoutes registers ingress endpoints.
 func (h *IngressHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/ingresses", h.List)
+	r.GET("/ingresses/:id", h.Get)
+	r.POST("/ingresses", h.Create)
+	r.PUT("/ingresses/:id", h.Update)
 	r.POST("/ingresses/sync", h.SyncCluster)
 	r.POST("/ingresses/:id/sync", h.Sync)
 	r.DELETE("/ingresses/:id", h.Delete)
@@ -431,6 +472,9 @@ func (h *IngressHandler) RegisterRoutes(r gin.IRoutes) {
 // mapped and every other failure keeps CodeError — the same contract
 // PlatformHandler.failServiceError applies for the service package.
 func ingressErrorCode(err error) int {
+	if errors.Is(err, common.ErrConflict) {
+		return codeConflict
+	}
 	code := common.CodeForError(err)
 	if code != common.CodeError || err == nil {
 		return code
@@ -501,7 +545,7 @@ func (h *IngressHandler) Sync(c *gin.Context) {
 	common.Success(c, gin.H{"synced": true, "item": record})
 }
 
-// Delete handles ingress snapshot deletion.
+// Delete handles ingress deletion from cluster and snapshot DB.
 func (h *IngressHandler) Delete(c *gin.Context) {
 	common.SetAuditMetadata(c, "k8s.ingress.audit.delete", common.BusinessDelete)
 
@@ -514,7 +558,7 @@ func (h *IngressHandler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
 		return
 	}
-	if err := h.service(c).Delete(id, common.GetDataScope(c)); err != nil {
+	if err := h.service(c).DeleteWithResourceVersion(id, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, ingressErrorCode(err), err, "k8s.ingress.delete_failed")
 		return
 	}
@@ -560,11 +604,15 @@ func fromK8s(item *networkingv1.Ingress, tenantID, clusterID, businessScopeID, d
 		Status:          ingressStatusActive,
 		LoadBalancerIP:  lbIP,
 		Hosts:           jsonBytes(hosts),
+		ResourceVersion: item.ResourceVersion,
 	}
 }
 
 // fromK8sRulePaths maps one ingress rule's HTTP paths onto the snapshot shape.
 func fromK8sRulePaths(rule networkingv1.IngressRule) []IngressRulePath {
+	if rule.HTTP == nil {
+		return []IngressRulePath{}
+	}
 	paths := make([]IngressRulePath, 0, len(rule.HTTP.Paths))
 	for _, p := range rule.HTTP.Paths {
 		paths = append(paths, fromK8sRulePath(p))

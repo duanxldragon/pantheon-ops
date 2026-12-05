@@ -9,7 +9,7 @@ import { Tree, Typography, Space, Button, Tag } from '@arco-design/web-react';
 import { IconCode, IconDownload } from '@arco-design/web-react/icon';
 import type { TreeDataType } from '@arco-design/web-react/es/Tree/interface';
 import { useTranslation } from 'react-i18next';
-import { AppDrawer } from '../../../components';
+import { AppDrawer, CodeEditor, type CodeEditorLanguage } from '../../../components';
 import './CodePreview.css';
 
 import type { GeneratedFile } from '../generator/exporter';
@@ -88,6 +88,24 @@ export const CodePreview: React.FC<CodePreviewProps> = ({
     }
   };
 
+  // 映射代码编辑器语言
+  const resolveEditorLanguage = (language: string, filePath: string): CodeEditorLanguage => {
+    const normalized = language.toLowerCase();
+    const lowerPath = filePath.toLowerCase();
+    if (normalized === 'json' || lowerPath.endsWith('.json')) {
+      return 'json';
+    }
+    if (
+      normalized === 'yaml' ||
+      normalized === 'yml' ||
+      lowerPath.endsWith('.yaml') ||
+      lowerPath.endsWith('.yml')
+    ) {
+      return 'yaml';
+    }
+    return 'text';
+  };
+
   // 获取语言标签
   const getLanguageTag = (language: string) => {
     const colorMap: Record<string, string> = {
@@ -141,9 +159,15 @@ export const CodePreview: React.FC<CodePreviewProps> = ({
                 {selectedFile.path}
               </Typography.Text>
 
-              <pre className="generator-code-preview__pre">
-                <code>{selectedFile.content}</code>
-              </pre>
+              <CodeEditor
+                readOnly
+                showCopy
+                validate={false}
+                language={resolveEditorLanguage(selectedFile.language, selectedFile.path)}
+                value={selectedFile.content}
+                height="calc(100dvh - 280px)"
+                ariaLabel={selectedFile.path}
+              />
             </div>
           ) : (
             <div className="generator-code-preview__empty">

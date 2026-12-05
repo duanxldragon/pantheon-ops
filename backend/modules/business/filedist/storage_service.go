@@ -1,8 +1,10 @@
 package filedist
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5" // #nosec G501 -- MD5 is a non-security integrity fingerprint here; SHA-256 is computed alongside it.
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,11 +18,14 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/security/ssrf"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
+
+const maxFileDistPageSize = 200
 
 var storageSecretFields = []string{"secretAccessKey", "accessKeySecret"}
 
@@ -29,6 +34,7 @@ type StorageService struct {
 	db              *gorm.DB
 	defaultBasePath string
 	tenantCtx       *tenant.Context
+	ssrfValidator   *ssrf.Validator
 }
 
 // WithTenantContext binds the request tenant to a shallow service clone.
@@ -233,11 +239,11 @@ func (s *StorageService) UpdateStorage(id uint64, dto StorageDTO) error {
 	}
 
 	if dto.IsDefault {
-		_ = s.db.Model(&FileStorage{}).Where("is_default = ? AND id != ?", true, id).Update("is_default", false).Error
+		_ = s.tenantScoped(s.db.Model(&FileStorage{})).Where("is_default = ? AND id != ?", true, id).Update("is_default", false).Error
 		updates["is_default"] = true
 	}
 
-	return s.db.Model(&FileStorage{}).Where("id = ?", id).Updates(updates).Error
+	return s.tenantScoped(s.db.Model(&FileStorage{})).Where("id = ?", id).Updates(updates).Error // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 }
 
 // DeleteStorage removes a storage location.
@@ -294,6 +300,30 @@ func sanitizeUploadFileName(name string) (string, error) {
 	return cleaned, nil
 }
 
+// sanitizeDiskFileName turns a logical upload filename into a cross-platform
+// safe filename component for local disk storage (Windows forbids `"`, `:`,
+// `*`, `?`, `<`, `>`, `|`, control chars, and trailing dots/spaces). The
+// original sanitized name is preserved in DB metadata for Content-Disposition.
+func sanitizeDiskFileName(name string) string {
+	var b strings.Builder
+	b.Grow(len(name))
+	for _, r := range name {
+		switch {
+		case r < 0x20 || r == 0x7f:
+			b.WriteByte('_')
+		case strings.ContainsRune(`"*:<>?\/|;`, r):
+			b.WriteByte('_')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	diskName := strings.TrimRight(strings.TrimSpace(b.String()), ". ")
+	if diskName == "" || diskName == "." || diskName == ".." {
+		return "file"
+	}
+	return diskName
+}
+
 // UploadFile stores a file and creates a record.
 func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io.Reader, size int64, uploadedBy string, owners ...*common.DataScopeReq) (*FileRecordResponse, error) {
 	// Get storage
@@ -303,8 +333,12 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 	}
 
 	// Check storage capacity
-	if storage.UsedSize+size > storage.MaxSize {
-		return nil, fmt.Errorf("storage_full: used %d, max %d", storage.UsedSize, storage.MaxSize)
+	var remaining int64
+	if storage.MaxSize > 0 {
+		remaining = storage.MaxSize - storage.UsedSize
+		if remaining <= 0 || (size > 0 && size > remaining) {
+			return nil, fmt.Errorf("storage_full: used %d, max %d", storage.UsedSize, storage.MaxSize)
+		}
 	}
 
 	// Generate unique path. The caller-supplied name is reduced to a single safe path
@@ -314,43 +348,97 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 		return nil, err
 	}
 	now := time.Now()
+	randSuffix := make([]byte, 8)
+	var suffix string
+	if _, err := rand.Read(randSuffix); err == nil {
+		suffix = hex.EncodeToString(randSuffix)
+	} else {
+		suffix = fmt.Sprintf("%d", now.UnixNano())
+	}
+	diskName := sanitizeDiskFileName(safeName)
 	relativePath := filepath.Join(
 		now.Format("2006/01/02"),
-		fmt.Sprintf("%d-%s", now.Unix(), safeName),
+		fmt.Sprintf("%d-%s-%s", now.Unix(), suffix, diskName),
 	)
-	fullPath, err := resolveWithinRoot(storage.BasePath, relativePath)
-	if err != nil {
-		return nil, err
-	}
 
-	// Create directory
-	if err := os.MkdirAll(filepath.Dir(fullPath), 0750); err != nil {
-		return nil, fmt.Errorf("create_directory_failed: %w", err)
+	var (
+		written   int64
+		md5sum    string
+		sha256sum string
+		cleanupFn func()
+	)
+	if isObjectStorageType(storage.Type) {
+		relativePath = filepath.ToSlash(relativePath)
+		client, clientErr := buildObjectStorageClient(&storage, s.ssrfValidator)
+		if clientErr != nil {
+			return nil, clientErr
+		}
+		var buf bytes.Buffer
+		md5Hash := md5.New() // #nosec G401 -- MD5 is kept as a non-security integrity fingerprint; SHA-256 accompanies it.
+		sha256Hash := sha256.New()
+		src := reader
+		if storage.MaxSize > 0 {
+			src = io.LimitReader(reader, remaining+1)
+		}
+		n, copyErr := io.Copy(io.MultiWriter(&buf, md5Hash, sha256Hash), src)
+		if copyErr != nil {
+			return nil, fmt.Errorf("write_file_failed: %w", copyErr)
+		}
+		if storage.MaxSize > 0 && n > remaining {
+			return nil, fmt.Errorf("storage_full: used %d, max %d", storage.UsedSize, storage.MaxSize)
+		}
+		objKey := objectStorageKey(storage.BasePath, relativePath)
+		putCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if putErr := client.PutObject(putCtx, objKey, buf.Bytes(), "application/octet-stream"); putErr != nil {
+			return nil, putErr
+		}
+		written = n
+		md5sum = hex.EncodeToString(md5Hash.Sum(nil))
+		sha256sum = hex.EncodeToString(sha256Hash.Sum(nil))
+		cleanupFn = func() {
+			delCtx, delCancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer delCancel()
+			_ = client.DeleteObject(delCtx, objKey)
+		}
+	} else {
+		fullPath, pathErr := resolveWithinRoot(storage.BasePath, relativePath)
+		if pathErr != nil {
+			return nil, pathErr
+		}
+		if mkErr := os.MkdirAll(filepath.Dir(fullPath), 0750); mkErr != nil {
+			return nil, fmt.Errorf("create_directory_failed: %w", mkErr)
+		}
+		file, createErr := os.Create(fullPath) // #nosec G304 -- fullPath is resolveWithinRoot(output of sanitizeUploadFileName), proven to stay inside the storage root.
+		if createErr != nil {
+			return nil, fmt.Errorf("create_file_failed: %w", createErr)
+		}
+		md5Hash := md5.New() // #nosec G401 -- MD5 is kept as a non-security integrity fingerprint; SHA-256 accompanies it.
+		sha256Hash := sha256.New()
+		src := reader
+		if storage.MaxSize > 0 {
+			src = io.LimitReader(reader, remaining+1)
+		}
+		n, copyErr := io.Copy(io.MultiWriter(file, md5Hash, sha256Hash), src)
+		if copyErr != nil {
+			_ = file.Close()
+			_ = os.Remove(fullPath)
+			return nil, fmt.Errorf("write_file_failed: %w", copyErr)
+		}
+		if storage.MaxSize > 0 && n > remaining {
+			_ = file.Close()
+			_ = os.Remove(fullPath)
+			return nil, fmt.Errorf("storage_full: used %d, max %d", storage.UsedSize, storage.MaxSize)
+		}
+		if closeErr := file.Close(); closeErr != nil {
+			_ = os.Remove(fullPath)
+			return nil, fmt.Errorf("close_file_failed: %w", closeErr)
+		}
+		written = n
+		md5sum = hex.EncodeToString(md5Hash.Sum(nil))
+		sha256sum = hex.EncodeToString(sha256Hash.Sum(nil))
+		cleanupFn = func() { _ = os.Remove(fullPath) }
 	}
-
-	// Write file and calculate MD5 + SHA-256
-	file, err := os.Create(fullPath) // #nosec G304 -- fullPath is resolveWithinRoot(output of sanitizeUploadFileName), proven to stay inside the storage root.
-	if err != nil {
-		return nil, fmt.Errorf("create_file_failed: %w", err)
-	}
-
-	md5Hash := md5.New() // #nosec G401 -- MD5 is kept as a non-security integrity fingerprint; SHA-256 accompanies it.
-	sha256Hash := sha256.New()
-	written, err := io.Copy(io.MultiWriter(file, md5Hash, sha256Hash), reader)
-	if err != nil {
-		_ = file.Close()
-		_ = os.Remove(fullPath)
-		return nil, fmt.Errorf("write_file_failed: %w", err)
-	}
-	// Closing flushes the stored bytes; if it fails the record must not claim a
-	// file that never reached disk.
-	if err := file.Close(); err != nil {
-		_ = os.Remove(fullPath)
-		return nil, fmt.Errorf("close_file_failed: %w", err)
-	}
-
-	md5sum := hex.EncodeToString(md5Hash.Sum(nil))
-	sha256sum := hex.EncodeToString(sha256Hash.Sum(nil))
 
 	// Create file record
 	record := &FileRecord{
@@ -369,7 +457,7 @@ func (s *StorageService) UploadFile(storageID uint64, fileName string, reader io
 	}
 
 	if err := s.db.Create(record).Error; err != nil {
-		_ = os.Remove(fullPath)
+		cleanupFn()
 		return nil, err
 	}
 
@@ -393,7 +481,11 @@ func (s *StorageService) ListFiles(query FileRecordListQuery, scopes ...*common.
 		db = db.Where("name LIKE ?", "%"+query.Keyword+"%")
 	}
 	if query.Tag != "" {
-		db = db.Where("JSON_CONTAINS(tags, ?)", fmt.Sprintf("\"%s\"", query.Tag))
+		encodedTag, err := json.Marshal(query.Tag)
+		if err != nil {
+			return nil, err
+		}
+		db = db.Where("JSON_CONTAINS(tags, ?)", string(encodedTag))
 	}
 
 	var total int64
@@ -406,6 +498,9 @@ func (s *StorageService) ListFiles(query FileRecordListQuery, scopes ...*common.
 	}
 	if query.PageSize <= 0 {
 		query.PageSize = 20
+	}
+	if query.PageSize > maxFileDistPageSize {
+		query.PageSize = maxFileDistPageSize
 	}
 
 	var records []FileRecord
@@ -463,14 +558,27 @@ func (s *StorageService) DeleteFile(id uint64, scopes ...*common.DataScopeReq) e
 		return err
 	}
 
-	// Delete physical file. A stored path that no longer resolves inside its storage root is
-	// refused instead of being removed, so a tampered or migrated record cannot delete files
-	// outside the storage location.
-	fullPath, err := resolveWithinRoot(storage.BasePath, record.Path)
-	if err != nil {
-		return err
+	// Delete physical object/file.
+	if isObjectStorageType(storage.Type) {
+		client, clientErr := buildObjectStorageClient(&storage, s.ssrfValidator)
+		if clientErr != nil {
+			return clientErr
+		}
+		delCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := client.DeleteObject(delCtx, objectStorageKey(storage.BasePath, record.Path)); err != nil {
+			return err
+		}
+	} else {
+		// A stored path that no longer resolves inside its storage root is
+		// refused instead of being removed, so a tampered or migrated record cannot delete files
+		// outside the storage location.
+		fullPath, err := resolveWithinRoot(storage.BasePath, record.Path)
+		if err != nil {
+			return err
+		}
+		_ = os.Remove(fullPath)
 	}
-	_ = os.Remove(fullPath)
 
 	// Delete record
 	if err := s.db.Delete(&record).Error; err != nil {
@@ -492,18 +600,85 @@ func (s *StorageService) GetFilePath(id uint64, scopes ...*common.DataScopeReq) 
 }
 
 func (s *StorageService) getFilePathContext(ctx context.Context, id uint64, scopes ...*common.DataScopeReq) (string, error) {
-	db := scopedQuery(s.tenantScoped(s.db.WithContext(ctx)), scopesOf(scopes), applyFileScope)
+	recordDB := scopedQuery(s.tenantScoped(s.db.WithContext(ctx)), scopesOf(scopes), applyFileScope)
 	var record FileRecord
-	if err := db.First(&record, id).Error; err != nil {
+	if err := recordDB.First(&record, id).Error; err != nil {
 		return "", err
 	}
 
 	var storage FileStorage
-	if err := db.First(&storage, record.StorageID).Error; err != nil {
+	if err := s.tenantScoped(s.db.WithContext(ctx)).First(&storage, record.StorageID).Error; err != nil {
 		return "", err
 	}
 
 	return resolveWithinRoot(storage.BasePath, record.Path)
+}
+
+// OpenFileStream opens a stored file for streaming downloads from either local disk or S3/MinIO/OSS.
+func (s *StorageService) OpenFileStream(ctx context.Context, id uint64, scopes ...*common.DataScopeReq) (io.ReadCloser, error) {
+	recordDB := scopedQuery(s.tenantScoped(s.db.WithContext(ctx)), scopesOf(scopes), applyFileScope)
+	var record FileRecord
+	if err := recordDB.First(&record, id).Error; err != nil {
+		return nil, err
+	}
+	var storage FileStorage
+	if err := s.tenantScoped(s.db.WithContext(ctx)).First(&storage, record.StorageID).Error; err != nil {
+		return nil, err
+	}
+	if isObjectStorageType(storage.Type) {
+		client, err := buildObjectStorageClient(&storage, s.ssrfValidator)
+		if err != nil {
+			return nil, err
+		}
+		return client.GetObject(ctx, objectStorageKey(storage.BasePath, record.Path))
+	}
+	fullPath, err := resolveWithinRoot(storage.BasePath, record.Path)
+	if err != nil {
+		return nil, err
+	}
+	return os.Open(fullPath) // #nosec G304 -- fullPath is proven inside storage root by resolveWithinRoot.
+}
+
+// MaterializeFileForTransfer returns a readable local file path for SFTP transfer,
+// downloading object-storage files into a temporary file cleaned up by cleanup().
+func (s *StorageService) MaterializeFileForTransfer(ctx context.Context, id uint64, scopes ...*common.DataScopeReq) (string, func(), error) {
+	recordDB := scopedQuery(s.tenantScoped(s.db.WithContext(ctx)), scopesOf(scopes), applyFileScope)
+	var record FileRecord
+	if err := recordDB.First(&record, id).Error; err != nil {
+		return "", func() {}, err
+	}
+	var storage FileStorage
+	if err := s.tenantScoped(s.db.WithContext(ctx)).First(&storage, record.StorageID).Error; err != nil {
+		return "", func() {}, err
+	}
+	if !isObjectStorageType(storage.Type) {
+		p, err := resolveWithinRoot(storage.BasePath, record.Path)
+		return p, func() {}, err
+	}
+	client, err := buildObjectStorageClient(&storage, s.ssrfValidator)
+	if err != nil {
+		return "", func() {}, err
+	}
+	stream, err := client.GetObject(ctx, objectStorageKey(storage.BasePath, record.Path))
+	if err != nil {
+		return "", func() {}, err
+	}
+	defer func() { _ = stream.Close() }()
+	tmp, err := os.CreateTemp("", "pantheon-s3-transfer-*")
+	if err != nil {
+		return "", func() {}, err
+	}
+	tmpPath := tmp.Name()
+	if _, err := io.Copy(tmp, stream); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		return "", func() {}, err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return "", func() {}, err
+	}
+	return tmpPath, func() { _ = os.Remove(tmpPath) }, nil
 }
 
 func (s *StorageService) toStorageResponse(r *FileStorage) *StorageResponse {

@@ -100,17 +100,17 @@ func buildComponentHealthCheck(templateCode string, params map[string]any) strin
 		if apiPort == "" {
 			apiPort = "9000"
 		}
-		return fmt.Sprintf("curl -fsS http://127.0.0.1:%s/minio/health/live >/dev/null 2>&1", apiPort)
+		return fmt.Sprintf("curl -fsS -- http://127.0.0.1:%s/minio/health/live >/dev/null 2>&1", apiPort)
 	case TemplateCodeHarborOffline:
 		if httpPort == "" {
 			httpPort = "80"
 		}
-		return fmt.Sprintf("curl -fsS http://127.0.0.1:%s/api/v2.0/health >/dev/null 2>&1", httpPort)
+		return fmt.Sprintf("curl -fsS -- http://127.0.0.1:%s/api/v2.0/health >/dev/null 2>&1", httpPort)
 	case TemplateCodePrometheusSystemd:
 		if webPort == "" {
 			webPort = "9090"
 		}
-		return fmt.Sprintf("curl -fsS http://127.0.0.1:%s/-/healthy >/dev/null 2>&1", webPort)
+		return fmt.Sprintf("curl -fsS -- http://127.0.0.1:%s/-/healthy >/dev/null 2>&1", webPort)
 	default:
 		return ""
 	}
@@ -161,7 +161,12 @@ func (s *DeployService) persistDeployTaskSecrets(taskID uint64, secretParams map
 				return result.Error
 			}
 			if result.RowsAffected == 0 {
+				tenantID := resolveTaskTenantID(tx, taskID)
+				if tenantID == 0 {
+					tenantID = s.TenantOwnerID()
+				}
 				if err := tx.Create(&DeployTaskSecret{
+					TenantID:        tenantID,
 					TaskID:          taskID,
 					SecretKey:       strings.TrimSpace(key),
 					SecretEncrypted: encrypted,

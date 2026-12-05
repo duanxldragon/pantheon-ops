@@ -28,6 +28,7 @@ const (
 	errServiceNotFound      = "business.service.service_not_found"
 	errServiceCodeExist     = "business.service.service_code_exists"
 	errServiceInUse         = "business.service.service_in_use"
+	errInstanceInUse        = "business.service.instance_in_use"
 	errInstanceNotFound     = "business.service.instance_not_found"
 	errTargetInvalid        = "business.service.target_invalid"
 	errTargetNotFound       = "business.service.target_not_found"
@@ -480,9 +481,10 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 	if err := db.Order(orderIDDesc).Offset((q.Page - 1) * q.PageSize).Limit(q.PageSize).Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	hostsByID := m.loadInstanceHostRefs(context.Background(), rows, scope)
 	items := make([]InstanceResponse, 0, len(rows))
 	for i := range rows {
-		item, err := m.instanceResponse(&rows[i], scope)
+		item, err := m.instanceResponseWithHosts(context.Background(), &rows[i], scope, hostsByID)
 		if err != nil {
 			return nil, err
 		}
@@ -932,12 +934,58 @@ func (m *Manager) instanceResponse(row *ServiceInstance, scope *common.DataScope
 }
 
 func (m *Manager) instanceResponseWithContext(ctx context.Context, row *ServiceInstance, scope *common.DataScopeReq) (InstanceResponse, error) {
+	hostsByID := m.loadInstanceHostRefs(ctx, []ServiceInstance{*row}, scope)
+	return m.instanceResponseWithHosts(ctx, row, scope, hostsByID)
+}
+
+func (m *Manager) instanceResponseWithHosts(ctx context.Context, row *ServiceInstance, scope *common.DataScopeReq, hostsByID map[uint64]bizcap.HostRef) (InstanceResponse, error) {
 	normalizeInstanceState(row)
 	svc, err := m.GetService(ctx, row.ServiceID, scope)
 	if err != nil {
 		return InstanceResponse{}, err
 	}
-	return InstanceResponse{ID: row.ID, ServiceID: row.ServiceID, ServiceCode: svc.Code, ServiceName: svc.Name, ApplicationID: svc.ApplicationID, BusinessScopeID: svc.BusinessScopeID, DeptID: svc.DeptID, Environment: row.Environment, TargetType: row.TargetType, HostID: row.HostID, K8sClusterID: row.K8sClusterID, Namespace: row.Namespace, WorkloadKind: row.WorkloadKind, WorkloadName: row.WorkloadName, DesiredVersion: row.DesiredVersion, CurrentVersion: row.CurrentVersion, RollbackVersion: row.RollbackVersion, DesiredState: row.DesiredState, ObservedState: row.ObservedState, HealthState: row.HealthState, HealthObservedAt: row.HealthObservedAt, HealthMessage: row.HealthMessage, HealthRevision: row.HealthRevision, LastTransitionID: row.LastTransitionID, LastTransitionAt: row.LastTransitionAt, LifecycleVersion: row.LifecycleVersion, Status: row.Status, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}, nil
+	hostName := ""
+	hostIP := ""
+	if row.TargetType == TargetTypeVM && row.HostID > 0 {
+		if h, ok := hostsByID[row.HostID]; ok {
+			hostName = h.Hostname
+			hostIP = h.IP
+		}
+	}
+	return InstanceResponse{ID: row.ID, ServiceID: row.ServiceID, ServiceCode: svc.Code, ServiceName: svc.Name, ApplicationID: svc.ApplicationID, BusinessScopeID: svc.BusinessScopeID, DeptID: svc.DeptID, Environment: row.Environment, TargetType: row.TargetType, HostID: row.HostID, HostName: hostName, HostIP: hostIP, K8sClusterID: row.K8sClusterID, Namespace: row.Namespace, WorkloadKind: row.WorkloadKind, WorkloadName: row.WorkloadName, DesiredVersion: row.DesiredVersion, CurrentVersion: row.CurrentVersion, RollbackVersion: row.RollbackVersion, DesiredState: row.DesiredState, ObservedState: row.ObservedState, HealthState: row.HealthState, HealthObservedAt: row.HealthObservedAt, HealthMessage: row.HealthMessage, HealthRevision: row.HealthRevision, LastTransitionID: row.LastTransitionID, LastTransitionAt: row.LastTransitionAt, LifecycleVersion: row.LifecycleVersion, Status: row.Status, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}, nil
+}
+
+func (m *Manager) loadInstanceHostRefs(ctx context.Context, rows []ServiceInstance, scope *common.DataScopeReq) map[uint64]bizcap.HostRef {
+	result := make(map[uint64]bizcap.HostRef)
+	if m.cmdbReader == nil || len(rows) == 0 {
+		return result
+	}
+	hostIDs := make([]uint64, 0, len(rows))
+	seen := make(map[uint64]struct{}, len(rows))
+	for i := range rows {
+		if rows[i].TargetType != TargetTypeVM || rows[i].HostID == 0 {
+			continue
+		}
+		if _, ok := seen[rows[i].HostID]; ok {
+			continue
+		}
+		seen[rows[i].HostID] = struct{}{}
+		hostIDs = append(hostIDs, rows[i].HostID)
+	}
+	if len(hostIDs) == 0 {
+		return result
+	}
+	page, err := m.cmdbReader.GetByIDs(tenantcontext.With(ctx, m.TenantCtx), bizcap.HostIDsQuery{
+		HostIDs:   hostIDs,
+		DataScope: scope,
+	})
+	if err != nil {
+		return result
+	}
+	for _, h := range page.Items {
+		result[h.ID] = h
+	}
+	return result
 }
 
 func (m *Manager) instanceRef(row *ServiceInstance, svc ServiceRef) InstanceRef {

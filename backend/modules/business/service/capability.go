@@ -45,8 +45,12 @@ var _ bizcap.ServiceInstanceStateApplier = (*Manager)(nil)
 
 // HasActiveHostReferences reports whether a host is referenced by an active service instance.
 func (m *Manager) HasActiveHostReferences(ctx context.Context, hostID uint64, scope *common.DataScopeReq) (bool, error) {
+	owner := *m
+	if owner.TenantCtx == nil {
+		owner.TenantCtx = tenantcontext.From(ctx)
+	}
 	var count int64
-	err := m.instanceQuery(scope).WithContext(ctx).
+	err := owner.instanceQuery(scope).WithContext(ctx).
 		Where("target_type = ? AND host_id = ? AND desired_state <> ?", TargetTypeVM, hostID, DesiredStateRetired).
 		Count(&count).Error
 	return count > 0, err

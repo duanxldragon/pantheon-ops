@@ -27,12 +27,7 @@ const repoRoot = join(frontendRoot, '..');
 
 function runCommand(binary, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, args, {
-      cwd,
-      shell: false,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    const child = spawn(binary, args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');

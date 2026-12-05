@@ -66,11 +66,12 @@ type UpdateHostRequest struct {
 }
 
 type CollectRequest struct {
-	SSHUser         string `json:"sshUser" binding:"required"`
+	CredentialID    uint64 `json:"credentialId"`
+	SSHUser         string `json:"sshUser"`
 	SSHPassword     string `json:"sshPassword"`
 	SSHPrivateKey   string `json:"sshPrivateKey"`
-	HostFingerprint string `json:"hostFingerprint" binding:"required"`
-	AuthMode        string `json:"authMode" binding:"required"`
+	HostFingerprint string `json:"hostFingerprint"`
+	AuthMode        string `json:"authMode"`
 }
 
 type UpdateStatusRequest struct {
@@ -92,6 +93,7 @@ type HostResponse struct {
 	Hostname               string              `json:"hostname"`
 	IP                     string              `json:"ip"`
 	SSHPort                int                 `json:"sshPort"`
+	SSHHostFingerprint     string              `json:"sshHostFingerprint"`
 	OS                     string              `json:"os"`
 	OSVersion              string              `json:"osVersion"`
 	CPUCores               int                 `json:"cpuCores"`

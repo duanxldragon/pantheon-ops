@@ -40,8 +40,12 @@ func TestArgoCDTenantRegistryAndSync(t *testing.T) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/applications":
 			creates.Add(1)
+		case r.Method == http.MethodPut && r.URL.Path == "/api/v1/applications/app-a":
+			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/applications/app-a/sync":
 			syncs.Add(1)
+		case (r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodDelete) && strings.HasPrefix(r.URL.Path, "/api/v1/repositories"):
+			w.WriteHeader(http.StatusOK)
 		default:
 			t.Errorf("unexpected provider request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusBadRequest)
@@ -141,6 +145,7 @@ func TestArgoCDTenantRegistryAndSync(t *testing.T) {
 	updatedAt := time.Now().UTC().Add(time.Minute).Truncate(time.Second)
 	fixedClockDB := f.DB.Session(&gorm.Session{NowFunc: func() time.Time { return updatedAt }})
 	fixedClock := NewArgoCDService(fixedClockDB).WithTenantContext(context.Background(), f.TenantA)
+	fixedClock.newClient = svc.newClient
 	requireArgoCDSuccess(t, fixedClock.UpdateRepository(repo.ID, repoReq))
 	requireArgoCDSuccess(t, fixedClock.UpdateRepository(repo.ID, repoReq))
 	var storedRepo ArgoCDRepository

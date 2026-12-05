@@ -76,7 +76,7 @@ func (s *DeployService) dashboardVisibleTasks(ctx context.Context, rows []dashbo
 		ids[i] = rows[i].ID
 	}
 	var hosts []DeployTaskHost
-	if err := s.db.WithContext(ctx).Model(&DeployTaskHost{}).Select("task_id, host_id").
+	if err := s.scoped(s.db.WithContext(ctx).Model(&DeployTaskHost{})).Select("task_id, host_id").
 		Where("task_id IN ?", ids).Order("id DESC").Limit(128).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (s *DeployService) dashboardVisibleTasks(ctx context.Context, rows []dashbo
 	for i := range hosts {
 		hostIDs[i] = hosts[i].HostID
 	}
-	page, err := s.hostReader.GetByIDs(ctx, bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: scope})
+	page, err := s.hostReader.GetByIDs(s.ownerContext(ctx), bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: scope})
 	if err != nil {
 		return nil, err
 	}

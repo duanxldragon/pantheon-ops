@@ -12,6 +12,7 @@ import {
   Popconfirm,
   Select,
   Space,
+  Tabs,
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
@@ -19,7 +20,6 @@ import { IconPlus, IconUndo, IconEye, IconRefresh } from '@arco-design/web-react
 import {
   AppModal,
   AppTable,
-  SearchToolbar,
   GovernanceSummaryBar,
   ListHeaderActions,
   PageContainer,
@@ -30,6 +30,7 @@ import {
   buildStandardPagination,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import { useOpsContext } from '../../shared/opsContextStore';
 import { canRetryFromStatus, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusTone, taskStatusLabelKey } from '../../shared/taskStatus';
 import {
   createK8sRelease,
@@ -44,6 +45,8 @@ import {
   type K8sReleasePreview,
   type K8sReleaseRow,
 } from '../api';
+import K8sContextBar from '../components/K8sContextBar';
+import HelmPanel from '../helm/HelmPanel';
 import '../../../../assets/list-page.css';
 
 const FormItem = Form.Item;
@@ -59,8 +62,15 @@ function formatTime(value?: string): string {
 export default function ReleaseList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
+  const { context: opsContext } = useOpsContext();
+  const [activeTab, setActiveTab] = useState<'releases' | 'helm'>('releases');
   const [data, setData] = useState<K8sReleaseRow[]>([]);
-  const [query, setQuery] = useState<K8sReleaseListQuery>({ page: 1, pageSize: 20 });
+  const [query, setQuery] = useState<K8sReleaseListQuery>(() => ({
+    page: 1,
+    pageSize: 20,
+    clusterId: opsContext.clusterId,
+    namespace: opsContext.namespace,
+  }));
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -287,61 +297,57 @@ export default function ReleaseList() {
           description={t('business.k8s.release.hero.title')}
           metrics={heroMetrics}
         />
-        {canCreate ? (
-          <ListHeaderActions
-            primary={
-              <Button type="primary" icon={<IconPlus />} onClick={() => setVisible(true)}>
-                {t('business.k8s.release.create')}
-              </Button>
-            }
-          />
-        ) : null}
-        <SearchToolbar
-          keyword={query.namespace ?? ''}
-          keywordPlaceholder={t('business.k8s.release.field.namespacePlaceholder')}
-          onKeywordChange={(namespace) => setQuery((current) => ({ ...current, namespace: namespace || undefined, page: 1 }))}
-          inlineFilters={
-            <Select
-              allowClear
-              placeholder={t('business.k8s.release.field.cluster')}
-              value={query.clusterId}
-              onChange={(clusterId) => setQuery((current) => ({ ...current, clusterId: clusterId || undefined, page: 1 }))}
-              style={{ width: 200 }}
-            >
-              {clusters.map((cluster) => (
-                <Select.Option key={cluster.id} value={cluster.id}>
-                  {cluster.name}
-                </Select.Option>
-              ))}
-            </Select>
-          }
-          hasActiveFilters={Boolean(query.namespace || query.clusterId)}
-          onClearAll={() => setQuery({ page: 1, pageSize: 20 })}
+        <K8sContextBar
+          clusterId={query.clusterId}
+          namespace={query.namespace ?? ''}
+          allowClearCluster
+          onClusterChange={(clusterId) => setQuery((current) => ({ ...current, clusterId, page: 1 }))}
+          onNamespaceChange={(namespace) => setQuery((current) => ({ ...current, namespace: namespace || undefined, page: 1 }))}
         />
         <Card className="page-panel system-list__table-card">
-          {loading && data.length === 0 ? <PageLoading /> : null}
-          {error && data.length === 0 ? <PageError onRetry={() => loadData(query)} /> : null}
-          {!loading && !error && data.length === 0 ? (
-            <PageEmpty description={t('business.k8s.release.empty')} />
-          ) : null}
-          {!loading && !(error && data.length === 0) && data.length > 0 ? (
-            <AppTable
-              rowKey="id"
-              columns={columns}
-              data={data}
-              scroll={{ x: 'max-content' }}
-              pagination={buildStandardPagination(t, {
-                current: query.page || 1,
-                pageSize: query.pageSize || 20,
-                total,
-                onChange: (page, pageSize) => {
-                  const nextQuery = { ...query, page, pageSize };
-                  setQuery(nextQuery);
-                  loadData(nextQuery);
-                },
-              })}
-            />
-          ) : null}
+          <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as 'releases' | 'helm')}>
+            <Tabs.TabPane key="releases" title={t('operations.k8s.release.menu')}>
+              {canCreate ? (
+                <ListHeaderActions
+                  primary={
+                    <Button type="primary" icon={<IconPlus />} onClick={() => setVisible(true)}>
+                      {t('business.k8s.release.create')}
+                    </Button>
+                  }
+                />
+              ) : null}
+              {loading && data.length === 0 ? <PageLoading /> : null}
+              {error && data.length === 0 ? <PageError onRetry={() => loadData(query)} /> : null}
+              {!loading && !error && data.length === 0 ? (
+                <PageEmpty description={t('business.k8s.release.empty')} />
+              ) : null}
+              {!loading && !(error && data.length === 0) && data.length > 0 ? (
+                <AppTable
+                  rowKey="id"
+                  columns={columns}
+                  data={data}
+                  scroll={{ x: 'max-content' }}
+                  pagination={buildStandardPagination(t, {
+                    current: query.page || 1,
+                    pageSize: query.pageSize || 20,
+                    total,
+                    onChange: (page, pageSize) => {
+                      const nextQuery = { ...query, page, pageSize };
+                      setQuery(nextQuery);
+                      loadData(nextQuery);
+                    },
+                  })}
+                />
+              ) : null}
+            </Tabs.TabPane>
+            <Tabs.TabPane key="helm" title={t('business.k8s.helm.tabTitle')}>
+              <HelmPanel
+                clusterId={query.clusterId}
+                namespace={query.namespace}
+                canManage={canCreate}
+              />
+            </Tabs.TabPane>
+          </Tabs>
         </Card>
       </Space>
 

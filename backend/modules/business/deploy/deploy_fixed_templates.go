@@ -3,6 +3,7 @@ package deploy
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -300,7 +301,7 @@ func renderMySQLSystemdScript(pkg DeployPackage, task DeployTask) (string, error
 	serviceName := templateParamString(params, "serviceName", "mysqld")
 	port := templateParamString(params, "port", "3306")
 	rootPassword := templateParamString(params, "rootPassword", "")
-	if action != TaskActionUninstall && strings.TrimSpace(rootPassword) == "" {
+	if action != TaskActionUninstall && (strings.TrimSpace(rootPassword) == "" || strings.ContainsAny(rootPassword, "\r\n\x00")) {
 		return "", errors.New(errDeployTaskTemplateParamsInvalid)
 	}
 	if action == TaskActionUninstall {
@@ -512,7 +513,7 @@ func renderMinIOSystemdScript(pkg DeployPackage, task DeployTask) (string, error
 	consolePort := templateParamString(params, "consolePort", "9001")
 	rootUser := templateParamString(params, "rootUser", "minioadmin")
 	rootPassword := templateParamString(params, "rootPassword", "")
-	if action != TaskActionUninstall && strings.TrimSpace(rootPassword) == "" {
+	if action != TaskActionUninstall && (strings.TrimSpace(rootPassword) == "" || strings.ContainsAny(rootPassword, "\r\n\x00")) {
 		return "", errors.New(errDeployTaskTemplateParamsInvalid)
 	}
 	if action == TaskActionUninstall {
@@ -534,6 +535,7 @@ echo "MinIO uninstall completed"
 		return "", err
 	}
 	extractScript := minioArtifactInstallScript(archiveName)
+	envEscapedPassword := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`").Replace(rootPassword)
 	return fmt.Sprintf(`set -e
 INSTALL_ROOT="%s"
 DATA_ROOT="%s"
@@ -542,6 +544,7 @@ API_PORT="%s"
 CONSOLE_PORT="%s"
 ROOT_USER="%s"
 ROOT_PASSWORD=%s
+ROOT_PASSWORD_ENV=%s
 PKG_DIR="/tmp/%s"
 ARCHIVE_NAME="%s"
 mkdir -p "$PKG_DIR" "$INSTALL_ROOT/bin" "$DATA_ROOT"
@@ -551,10 +554,11 @@ mkdir -p "$PKG_DIR" "$INSTALL_ROOT/bin" "$DATA_ROOT"
 id minio >/dev/null 2>&1 || useradd --system --home-dir "$INSTALL_ROOT" --shell /sbin/nologin minio
 cat > "/etc/default/${SERVICE_NAME}" <<EOF
 MINIO_ROOT_USER="$ROOT_USER"
-MINIO_ROOT_PASSWORD="$ROOT_PASSWORD"
+MINIO_ROOT_PASSWORD="$ROOT_PASSWORD_ENV"
 MINIO_VOLUMES=%s
 MINIO_OPTS=--address :%s --console-address :%s
 EOF
+chmod 0600 "/etc/default/${SERVICE_NAME}"
 chown -R minio:minio "$INSTALL_ROOT" "$DATA_ROOT"
 chmod +x "$INSTALL_ROOT/bin/minio"
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
@@ -579,7 +583,7 @@ systemctl restart "${SERVICE_NAME}"
 systemctl status "${SERVICE_NAME}" --no-pager
 rm -rf "$PKG_DIR"
 echo "MinIO installed at $INSTALL_ROOT"
-`, installRoot, dataRoot, serviceName, apiPort, consolePort, rootUser, shellQuoteSingle(rootPassword), serviceName, archiveName, downloadScript, extractScript, buildServiceStopAndDrainScript(serviceName, filepath.ToSlash(filepath.Join(installRoot, "bin", "minio"))), dataRoot, apiPort, consolePort, serviceName, installRoot), nil
+`, installRoot, dataRoot, serviceName, apiPort, consolePort, rootUser, shellQuoteSingle(rootPassword), shellQuoteSingle(envEscapedPassword), serviceName, archiveName, downloadScript, extractScript, buildServiceStopAndDrainScript(serviceName, filepath.ToSlash(filepath.Join(installRoot, "bin", "minio"))), dataRoot, apiPort, consolePort, serviceName, installRoot), nil
 }
 
 func renderHarborOfflineScript(pkg DeployPackage, task DeployTask) (string, error) {
@@ -609,8 +613,8 @@ echo "Harbor uninstall completed"
 		return "", err
 	}
 	// FZ-02: the admin password must survive YAML single-quoted transport in
-	// harbor.yml, so single quotes cannot be part of the value.
-	if strings.Contains(adminPassword, "'") {
+	// harbor.yml, so single quotes and line breaks cannot be part of the value.
+	if strings.ContainsAny(adminPassword, "'\r\n") {
 		return "", errors.New(errDeployTaskTemplateParamsInvalid)
 	}
 	return fmt.Sprintf(`set -e
@@ -665,7 +669,7 @@ func buildSourceFetchScript(pkg DeployPackage, fallbackURL string, targetDirExpr
 			return "", "", err
 		}
 		return artifactName, fmt.Sprintf(`SOURCE_URL=%s
-curl --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 -fsSL "$SOURCE_URL" -o %s/%s
+curl --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 -fsSL -o %s/%s -- "$SOURCE_URL"
 `, shellQuoteSingle(pkg.SourceURL), targetDirExpr, shellQuoteSingle(artifactName)), nil
 	}
 	if fallbackURL == "" {
@@ -674,8 +678,8 @@ curl --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 -fsSL "$SOURC
 	if err := validateDeploySourceURL(fallbackURL); err != nil {
 		return "", "", err
 	}
-	return artifactName, fmt.Sprintf(`curl --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 -fsSL %s -o %s/%s
-`, shellQuoteSingle(fallbackURL), targetDirExpr, shellQuoteSingle(artifactName)), nil
+	return artifactName, fmt.Sprintf(`curl --connect-timeout 15 --max-time 300 --retry 2 --retry-delay 2 -fsSL -o %s/%s -- %s
+`, targetDirExpr, shellQuoteSingle(artifactName), shellQuoteSingle(fallbackURL)), nil
 }
 
 func minioArtifactInstallScript(artifactName string) string {
@@ -914,15 +918,25 @@ func validateDeployPackageSource(fileName, sourceURL string) error {
 }
 
 func validateDeploySourceURL(value string) error {
-	if strings.TrimSpace(value) == "" {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
 		return errors.New(errDeployTaskPackageSourceMissing)
 	}
-	for _, r := range value {
+	for _, r := range trimmed {
 		if unicode.IsControl(r) || unicode.IsSpace(r) {
 			return errors.New(errDeployTaskTemplateParamsInvalid)
 		}
 	}
-	return nil
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed == nil || strings.TrimSpace(parsed.Host) == "" {
+		return errors.New(errDeployTaskTemplateParamsInvalid)
+	}
+	switch strings.ToLower(parsed.Scheme) {
+	case "http", "https":
+		return nil
+	default:
+		return errors.New(errDeployTaskTemplateParamsInvalid)
+	}
 }
 
 func validateFixedPathValue(value string) error {

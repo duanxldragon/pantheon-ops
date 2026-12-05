@@ -247,7 +247,7 @@ export function getK8sWorkloadPods(
   continueToken?: string,
 ) {
   return apiRequest<K8sPodListResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/pods`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/pods`,
     method: 'get',
     params: { limit, continue: continueToken },
   });
@@ -255,14 +255,14 @@ export function getK8sWorkloadPods(
 
 export function getK8sWorkloadEvents(clusterId: number, namespace: string, kind: string, name: string) {
   return apiRequest<K8sEventListResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/events`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/events`,
     method: 'get',
   });
 }
 
 export function scaleK8sWorkload(clusterId: number, namespace: string, kind: string, name: string, replicas: number) {
   return apiRequest<{ scaled: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/scale`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/scale`,
     method: 'post',
     data: { replicas },
   });
@@ -270,8 +270,37 @@ export function scaleK8sWorkload(clusterId: number, namespace: string, kind: str
 
 export function restartK8sWorkload(clusterId: number, namespace: string, kind: string, name: string) {
   return apiRequest<{ restarted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/restart`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/restart`,
     method: 'post',
+  });
+}
+
+export interface K8sWorkloadYAMLResp {
+  kind: string;
+  namespace: string;
+  name: string;
+  resourceVersion: string;
+  yaml: string;
+}
+
+export function getK8sWorkloadYAML(clusterId: number, namespace: string, kind: string, name: string) {
+  return apiRequest<K8sWorkloadYAMLResp>({
+    url: `/business/k8s/clusters/${clusterId}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
+    method: 'get',
+  });
+}
+
+export function updateK8sWorkloadYAML(
+  clusterId: number,
+  namespace: string,
+  kind: string,
+  name: string,
+  data: { yaml: string; resourceVersion?: string },
+) {
+  return apiRequest<K8sWorkloadYAMLResp>({
+    url: `/business/k8s/clusters/${clusterId}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
+    method: 'put',
+    data,
   });
 }
 
@@ -430,9 +459,38 @@ export function createK8sConfigMap(clusterId: number, namespace: string, data: {
   });
 }
 
+export interface K8sConfigMapDetail {
+  name: string;
+  namespace: string;
+  data: Record<string, string>;
+  resourceVersion: string;
+}
+
+export function getK8sConfigMapDetail(clusterId: number, namespace: string, name: string) {
+  return apiRequest<K8sConfigMapDetail>({
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
+    method: 'get',
+    params: { namespace },
+  });
+}
+
+export function updateK8sConfigMap(
+  clusterId: number,
+  namespace: string,
+  name: string,
+  data: { data: Record<string, string>; resourceVersion?: string },
+) {
+  return apiRequest<K8sConfigMapRow>({
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
+    method: 'put',
+    params: { namespace },
+    data,
+  });
+}
+
 export function deleteK8sConfigMap(clusterId: number, namespace: string, name: string) {
   return apiRequest<{ deleted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps/${name}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
     method: 'delete',
     params: { namespace },
   });
@@ -466,6 +524,36 @@ export function createK8sSecret(clusterId: number, namespace: string, data: { na
   return apiRequest<K8sSecretRow>({
     url: `/business/k8s/clusters/${clusterId}/secrets`,
     method: 'post',
+    params: { namespace },
+    data,
+  });
+}
+
+export interface K8sSecretDetail {
+  name: string;
+  namespace: string;
+  type: string;
+  keys: string[];
+  resourceVersion: string;
+}
+
+export function getK8sSecretDetail(clusterId: number, namespace: string, name: string) {
+  return apiRequest<K8sSecretDetail>({
+    url: `/business/k8s/clusters/${clusterId}/secrets/${encodeURIComponent(name)}`,
+    method: 'get',
+    params: { namespace },
+  });
+}
+
+export function updateK8sSecret(
+  clusterId: number,
+  namespace: string,
+  name: string,
+  data: { type?: string; data: Record<string, string>; resourceVersion?: string },
+) {
+  return apiRequest<K8sSecretRow>({
+    url: `/business/k8s/clusters/${clusterId}/secrets/${encodeURIComponent(name)}`,
+    method: 'put',
     params: { namespace },
     data,
   });
@@ -624,10 +712,56 @@ export function syncK8sIngresses(clusterId: number, namespace?: string) {
   });
 }
 
-export function deleteK8sIngress(id: number) {
+export interface K8sIngressDetail extends K8sIngressRow {
+  resourceVersion?: string;
+}
+
+export interface K8sIngressCreatePayload {
+  clusterId: number;
+  namespace: string;
+  name: string;
+  ingressClass?: string;
+  rules: K8sIngressRule[];
+  tls?: K8sIngressTLS[];
+  annotations?: Record<string, string>;
+}
+
+export interface K8sIngressUpdatePayload {
+  ingressClass?: string;
+  rules: K8sIngressRule[];
+  tls?: K8sIngressTLS[];
+  annotations?: Record<string, string>;
+  resourceVersion?: string;
+}
+
+export function getK8sIngressDetail(id: number) {
+  return apiRequest<K8sIngressDetail>({
+    url: `/business/k8s/ingresses/${id}`,
+    method: 'get',
+  });
+}
+
+export function createK8sIngress(data: K8sIngressCreatePayload) {
+  return apiRequest<K8sIngressDetail>({
+    url: '/business/k8s/ingresses',
+    method: 'post',
+    data,
+  });
+}
+
+export function updateK8sIngress(id: number, data: K8sIngressUpdatePayload) {
+  return apiRequest<K8sIngressDetail>({
+    url: `/business/k8s/ingresses/${id}`,
+    method: 'put',
+    data,
+  });
+}
+
+export function deleteK8sIngress(id: number, resourceVersion?: string) {
   return apiRequest<{ deleted: boolean }>({
     url: `/business/k8s/ingresses/${id}`,
     method: 'delete',
+    params: resourceVersion ? { resourceVersion } : undefined,
   });
 }
 
@@ -741,10 +875,29 @@ export function syncK8sPVCs(clusterId: number) {
   });
 }
 
-export function deleteK8sPVC(id: number) {
+export interface K8sPVCCreatePayload {
+  clusterId: number;
+  namespace: string;
+  name: string;
+  storageClass?: string;
+  requestStorage: string;
+  accessModes: string[];
+  volumeMode?: string;
+}
+
+export function createK8sPVC(data: K8sPVCCreatePayload) {
+  return apiRequest<K8sPVCRow>({
+    url: '/business/k8s/storage/pvcs',
+    method: 'post',
+    data,
+  });
+}
+
+export function deleteK8sPVC(id: number, resourceVersion?: string) {
   return apiRequest<{ deleted: boolean }>({
     url: `/business/k8s/storage/pvcs/${id}`,
     method: 'delete',
+    params: resourceVersion ? { resourceVersion } : undefined,
   });
 }
 
@@ -953,4 +1106,658 @@ export function syncK8sBackupResources(clusterId: number) {
 
 export function deleteK8sStorageLocation(id: number) {
   return apiRequest<{ deleted: boolean }>({ url: `/business/k8s/backup/locations/${id}`, method: 'delete' });
+}
+
+// --- Helm Releases ---
+
+export interface K8sHelmReleaseRow {
+  id: number;
+  name: string;
+  namespace: string;
+  clusterId: number;
+  chartName: string;
+  chartVersion: string;
+  appVersion?: string;
+  revision: number;
+  status: string;
+  values?: string;
+  notes?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
+export interface K8sHelmRevisionRow {
+  revision: number;
+  status: string;
+  chart?: string;
+  appVersion?: string;
+  description?: string;
+  updated?: string;
+}
+
+export interface K8sHelmDryRunResp {
+  name: string;
+  namespace: string;
+  chartName: string;
+  chartVersion?: string;
+  manifest?: string;
+  notes?: string;
+  warnings?: string[];
+  status?: string;
+}
+
+export function getK8sHelmReleases(params: { clusterId?: number; namespace?: string; name?: string }) {
+  return apiRequest<{ items: K8sHelmReleaseRow[]; total: number }>({
+    url: '/business/k8s/helm/releases',
+    method: 'get',
+    params,
+  });
+}
+
+export function dryRunK8sHelmRelease(data: {
+  clusterId: number;
+  namespace: string;
+  name: string;
+  chartName: string;
+  chartVersion?: string;
+  repoUrl?: string;
+  values?: string;
+}) {
+  return apiRequest<K8sHelmDryRunResp>({
+    url: '/business/k8s/helm/releases/dry-run',
+    method: 'post',
+    data,
+  });
+}
+
+export function installK8sHelmRelease(data: {
+  clusterId: number;
+  namespace: string;
+  name: string;
+  chartName: string;
+  chartVersion?: string;
+  repoUrl?: string;
+  values?: string;
+}) {
+  return apiRequest<K8sHelmReleaseRow>({
+    url: '/business/k8s/helm/releases',
+    method: 'post',
+    data,
+  });
+}
+
+export function upgradeK8sHelmReleaseById(
+  id: number,
+  data: { chartVersion?: string; values?: string; reuseValues?: boolean },
+) {
+  return apiRequest<K8sHelmReleaseRow>({
+    url: `/business/k8s/helm/releases/${id}/upgrade`,
+    method: 'put',
+    data,
+  });
+}
+
+export function rollbackK8sHelmRelease(id: number, revision: number) {
+  return apiRequest<{ rolledBack?: boolean; revision?: number }>({
+    url: `/business/k8s/helm/releases/${id}/rollback`,
+    method: 'post',
+    data: { revision },
+  });
+}
+
+export function uninstallK8sHelmRelease(id: number) {
+  return apiRequest<{ uninstalled?: boolean }>({
+    url: `/business/k8s/helm/releases/${id}/uninstall`,
+    method: 'post',
+  });
+}
+
+export function syncK8sHelmReleases(clusterId: number, namespace?: string) {
+  return apiRequest<{ synced: number }>({
+    url: '/business/k8s/helm/releases/sync',
+    method: 'post',
+    data: { clusterId, namespace: namespace || undefined },
+  });
+}
+
+export function getK8sHelmReleaseHistory(id: number) {
+  return apiRequest<{ items: K8sHelmRevisionRow[]; total?: number }>({
+    url: `/business/k8s/helm/releases/${id}/history`,
+    method: 'get',
+  });
+}
+
+// --- Cluster Installs (Canonical /business/k8s/installs) ---
+
+export interface K8sInstallStep {
+  name: string;
+  status: string;
+  message?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface K8sInstallRow {
+  id: number;
+  name: string;
+  k8sVersion: string;
+  installMode?: string;
+  status: string;
+  progress: number;
+  currentStep?: string;
+  message?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface K8sInstallLogsResp {
+  id: number;
+  status: string;
+  progress: number;
+  steps?: K8sInstallStep[];
+  logs?: string;
+  message?: string;
+}
+
+export function getK8sInstallList(params?: { status?: string; page?: number; pageSize?: number }) {
+  return apiRequest<{ items: K8sInstallRow[]; total: number }>({
+    url: '/business/k8s/installs',
+    method: 'get',
+    params,
+  });
+}
+
+export function createK8sInstall(data: {
+  name: string;
+  k8sVersion: string;
+  installMode?: string;
+  masterNodes: string[];
+  workerNodes?: string[];
+  podCidr?: string;
+  serviceCidr?: string;
+}) {
+  return apiRequest<K8sInstallRow>({
+    url: '/business/k8s/installs',
+    method: 'post',
+    data,
+  });
+}
+
+export function getK8sInstallLogs(id: number) {
+  return apiRequest<K8sInstallLogsResp>({
+    url: `/business/k8s/installs/${id}/logs`,
+    method: 'get',
+  });
+}
+
+export function retryK8sInstall(id: number) {
+  return apiRequest<K8sInstallRow>({
+    url: `/business/k8s/installs/${id}/retry`,
+    method: 'post',
+  });
+}
+
+export function cancelK8sInstall(id: number) {
+  return apiRequest<K8sInstallRow>({
+    url: `/business/k8s/installs/${id}/cancel`,
+    method: 'post',
+  });
+}
+
+// --- K8s RBAC Authorization & OIDC (Stage 1/2/4) ---
+
+export interface K8sRbacRoleTemplate {
+  code: string;
+  name: string;
+  scope: string;
+  description?: string;
+  nonClusterAdmin?: boolean;
+  rulesSummary?: string[];
+}
+
+export interface K8sTenantClusterGrantRow {
+  id: number;
+  tenantId?: number;
+  businessScopeId?: number;
+  businessScopeName?: string;
+  clusterId: number;
+  clusterName?: string;
+  allowedNamespaces?: string[];
+  allowedRoleTemplates?: string[];
+  status?: string;
+  remark?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type K8sRbacGrantStatus =
+  | 'Pending'
+  | 'Active'
+  | 'Updating'
+  | 'Revoking'
+  | 'Revoked'
+  | 'Failed'
+  | 'Drifted';
+
+export interface K8sRbacGrantRow {
+  id: number;
+  clusterId: number;
+  clusterName?: string;
+  userId?: number;
+  username?: string;
+  subjectName?: string;
+  roleTemplate: string;
+  scopeType?: string;
+  namespaces?: string[];
+  status: K8sRbacGrantStatus | string;
+  expiresAt?: string;
+  reason?: string;
+  lastError?: string;
+  lastReconciledAt?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface K8sRbacDriftRow {
+  id: number;
+  grantId?: number;
+  clusterId: number;
+  clusterName?: string;
+  resourceKind?: string;
+  resourceName?: string;
+  namespace?: string;
+  severity?: string;
+  status: string;
+  summary?: string;
+  detectedAt?: string;
+}
+
+export interface K8sOidcConfig {
+  clusterId: number;
+  issuerUrl: string;
+  clientId: string;
+  usernameClaim?: string;
+  usernamePrefix?: string;
+  groupsClaim?: string;
+  groupsPrefix?: string;
+  caData?: string;
+  enabled?: boolean;
+}
+
+export interface K8sOidcProbeResp {
+  compatible: boolean;
+  issuerUrl?: string;
+  authorizationEndpoint?: string;
+  tokenEndpoint?: string;
+  jwksUri?: string;
+  message?: string;
+  recommendedFlags?: string[];
+  warnings?: string[];
+}
+
+export interface K8sOidcKubeconfigResp {
+  kubeconfig: string;
+  summary?: {
+    clusterName?: string;
+    apiServerUrl?: string;
+    namespace?: string;
+    username?: string;
+    nonPrivileged?: boolean;
+  };
+}
+
+export function getK8sRbacTemplates() {
+  return apiRequest<{ items?: K8sRbacRoleTemplate[] } | K8sRbacRoleTemplate[]>({
+    url: '/business/k8s/rbac/templates',
+    method: 'get',
+  });
+}
+
+export function getK8sTenantClusterGrants(params?: { clusterId?: number; businessScopeId?: number }) {
+  return apiRequest<{ items: K8sTenantClusterGrantRow[]; total?: number }>({
+    url: '/business/k8s/rbac/tenant-grants',
+    method: 'get',
+    params,
+  });
+}
+
+export function createK8sTenantClusterGrant(data: {
+  clusterId: number;
+  businessScopeId?: number;
+  tenantId?: number;
+  allowedNamespaces?: string[];
+  allowedRoleTemplates?: string[];
+  remark?: string;
+}) {
+  return apiRequest<K8sTenantClusterGrantRow>({
+    url: '/business/k8s/rbac/tenant-grants',
+    method: 'post',
+    data,
+  });
+}
+
+export function deleteK8sTenantClusterGrant(id: number) {
+  return apiRequest<{ deleted: boolean }>({
+    url: `/business/k8s/rbac/tenant-grants/${id}`,
+    method: 'delete',
+  });
+}
+
+export function getK8sRbacGrants(params?: { clusterId?: number; status?: string; roleTemplate?: string; page?: number; pageSize?: number }) {
+  return apiRequest<{ items: K8sRbacGrantRow[]; total?: number }>({
+    url: '/business/k8s/rbac/grants',
+    method: 'get',
+    params,
+  });
+}
+
+export function createK8sRbacGrant(data: {
+  clusterId: number;
+  userId?: number;
+  username?: string;
+  subjectName?: string;
+  roleTemplate: string;
+  namespaces?: string[];
+  expiresAt?: string;
+  reason?: string;
+}) {
+  return apiRequest<K8sRbacGrantRow>({
+    url: '/business/k8s/rbac/grants',
+    method: 'post',
+    data,
+  });
+}
+
+export function approveK8sRbacGrant(id: number) {
+  return apiRequest<K8sRbacGrantRow>({
+    url: `/business/k8s/rbac/grants/${id}/approve`,
+    method: 'post',
+  });
+}
+
+export function revokeK8sRbacGrant(id: number, reason?: string) {
+  return apiRequest<K8sRbacGrantRow>({
+    url: `/business/k8s/rbac/grants/${id}/revoke`,
+    method: 'post',
+    data: { reason: reason || '' },
+  });
+}
+
+export function retryK8sRbacGrant(id: number) {
+  return apiRequest<K8sRbacGrantRow>({
+    url: `/business/k8s/rbac/grants/${id}/retry`,
+    method: 'post',
+  });
+}
+
+export function reconcileK8sRbacGrants(clusterId?: number) {
+  return apiRequest<{ reconciled?: number }>({
+    url: '/business/k8s/rbac/grants/reconcile',
+    method: 'post',
+    data: clusterId ? { clusterId } : {},
+  });
+}
+
+export function getK8sRbacDrifts(params?: { clusterId?: number; status?: string }) {
+  return apiRequest<{ items: K8sRbacDriftRow[]; total?: number }>({
+    url: '/business/k8s/rbac/drifts',
+    method: 'get',
+    params,
+  });
+}
+
+export function acknowledgeK8sRbacDrift(id: number) {
+  return apiRequest<{ acknowledged?: boolean }>({
+    url: `/business/k8s/rbac/drifts/${id}/acknowledge`,
+    method: 'post',
+  });
+}
+
+export function getK8sOidcConfig(clusterId: number) {
+  return apiRequest<K8sOidcConfig>({
+    url: `/business/k8s/rbac/oidc/config/${clusterId}`,
+    method: 'get',
+    skipErrorMessage: true,
+  });
+}
+
+export function saveK8sOidcConfig(data: K8sOidcConfig) {
+  return apiRequest<K8sOidcConfig>({
+    url: '/business/k8s/rbac/oidc/config',
+    method: 'put',
+    data,
+  });
+}
+
+export function probeK8sOidc(data: { clusterId: number; config?: K8sOidcConfig; apiServerUrl?: string }) {
+  return apiRequest<K8sOidcProbeResp>({
+    url: '/business/k8s/rbac/oidc/probe',
+    method: 'post',
+    data,
+  });
+}
+
+export function generateK8sOidcKubeconfig(data: {
+  clusterId: number;
+  clusterName?: string;
+  apiServerUrl?: string;
+  caDataBase64?: string;
+  namespace?: string;
+}) {
+  return apiRequest<K8sOidcKubeconfigResp>({
+    url: '/business/k8s/rbac/oidc/kubeconfig',
+    method: 'post',
+    data,
+  });
+}
+
+// --- K8s Unified Sync Center (Stage 3/5) ---
+
+export interface K8sSyncHealthResp {
+  totalSources: number;
+  healthySources: number;
+  unreachableSources: number;
+  openDrifts: number;
+  criticalOpenDrifts: number;
+  resourcesByLifecycle?: Record<string, number>;
+  recentFailedTasks?: number;
+}
+
+export interface K8sSyncSourceRow {
+  id: number;
+  name: string;
+  sourceType: string;
+  clusterId?: number;
+  clusterName?: string;
+  endpoint?: string;
+  intervalSeconds?: number;
+  enabled: boolean;
+  healthStatus?: string;
+  lastSyncedAt?: string;
+  lastError?: string;
+}
+
+export interface K8sSyncTaskRow {
+  id: number;
+  sourceId: number;
+  sourceName?: string;
+  status: string;
+  discoveredCount?: number;
+  driftedCount?: number;
+  durationMs?: number;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export type K8sSyncLifecycleState =
+  | 'Discovered'
+  | 'Managed'
+  | 'Drifted'
+  | 'Unreachable'
+  | 'Deleted';
+
+export interface K8sSyncResourceRow {
+  id: number;
+  sourceId?: number;
+  clusterId?: number;
+  clusterName?: string;
+  resourceKind: string;
+  resourceName: string;
+  namespace?: string;
+  lifecycleState: K8sSyncLifecycleState | string;
+  businessScopeId?: number;
+  businessScopeName?: string;
+  ownerTeam?: string;
+  appName?: string;
+  lastSeenAt?: string;
+}
+
+export interface K8sSyncDriftRow {
+  id: number;
+  resourceId?: number;
+  clusterId?: number;
+  resourceKind?: string;
+  resourceName?: string;
+  namespace?: string;
+  severity?: string;
+  status: string;
+  diffSummary?: string;
+  detectedAt?: string;
+}
+
+export interface K8sSyncLineageNode {
+  id: string;
+  kind: string;
+  name: string;
+  namespace?: string;
+  lifecycleState?: string;
+  metadata?: Record<string, string>;
+}
+
+export interface K8sSyncLineageEdge {
+  from: string;
+  to: string;
+  relation?: string;
+}
+
+export interface K8sSyncLineageResp {
+  nodes: K8sSyncLineageNode[];
+  edges: K8sSyncLineageEdge[];
+}
+
+export function getK8sSyncHealth() {
+  return apiRequest<K8sSyncHealthResp>({
+    url: '/business/k8s/sync/health',
+    method: 'get',
+    skipErrorMessage: true,
+  });
+}
+
+export function getK8sSyncSources(params?: { clusterId?: number; sourceType?: string }) {
+  return apiRequest<{ items: K8sSyncSourceRow[]; total?: number }>({
+    url: '/business/k8s/sync/sources',
+    method: 'get',
+    params,
+  });
+}
+
+export function createK8sSyncSource(data: {
+  name: string;
+  sourceType: string;
+  clusterId?: number;
+  endpoint?: string;
+  intervalSeconds?: number;
+  enabled?: boolean;
+}) {
+  return apiRequest<K8sSyncSourceRow>({
+    url: '/business/k8s/sync/sources',
+    method: 'post',
+    data,
+  });
+}
+
+export function deleteK8sSyncSource(id: number) {
+  return apiRequest<{ deleted: boolean }>({
+    url: `/business/k8s/sync/sources/${id}`,
+    method: 'delete',
+  });
+}
+
+export function triggerK8sSyncSource(id: number) {
+  return apiRequest<K8sSyncTaskRow>({
+    url: `/business/k8s/sync/sources/${id}/trigger`,
+    method: 'post',
+  });
+}
+
+export function getK8sSyncTasks(params?: { sourceId?: number; status?: string; page?: number; pageSize?: number }) {
+  return apiRequest<{ items: K8sSyncTaskRow[]; total?: number }>({
+    url: '/business/k8s/sync/tasks',
+    method: 'get',
+    params,
+  });
+}
+
+export function getK8sSyncResources(params?: {
+  sourceId?: number;
+  clusterId?: number;
+  resourceKind?: string;
+  namespace?: string;
+  lifecycleState?: string;
+  businessScopeId?: number;
+}) {
+  return apiRequest<{ items: K8sSyncResourceRow[]; total?: number }>({
+    url: '/business/k8s/sync/resources',
+    method: 'get',
+    params,
+  });
+}
+
+export function updateK8sSyncResourceOwnership(
+  id: number,
+  data: { businessScopeId?: number; ownerTeam?: string; appName?: string },
+) {
+  return apiRequest<K8sSyncResourceRow>({
+    url: `/business/k8s/sync/resources/${id}/ownership`,
+    method: 'put',
+    data,
+  });
+}
+
+export function getK8sSyncDrifts(params?: { clusterId?: number; status?: string; severity?: string }) {
+  return apiRequest<{ items: K8sSyncDriftRow[]; total?: number }>({
+    url: '/business/k8s/sync/drifts',
+    method: 'get',
+    params,
+  });
+}
+
+export function acknowledgeK8sSyncDrift(id: number) {
+  return apiRequest<{ acknowledged?: boolean }>({
+    url: `/business/k8s/sync/drifts/${id}/acknowledge`,
+    method: 'post',
+  });
+}
+
+export function resolveK8sSyncDrift(id: number) {
+  return apiRequest<{ resolved?: boolean }>({
+    url: `/business/k8s/sync/drifts/${id}/resolve`,
+    method: 'post',
+  });
+}
+
+export function getK8sSyncLineage(params?: {
+  businessScopeId?: number;
+  clusterId?: number;
+  appName?: string;
+  deploymentName?: string;
+}) {
+  return apiRequest<K8sSyncLineageResp>({
+    url: '/business/k8s/sync/lineage',
+    method: 'get',
+    params,
+  });
 }

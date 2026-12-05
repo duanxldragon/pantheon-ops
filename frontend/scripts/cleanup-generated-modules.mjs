@@ -120,7 +120,6 @@ function readTrackedFiles(repoBase) {
   const output = execFileSync('git', ['-C', repoBase, 'ls-files', '-z'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
-    windowsHide: true,
   });
   return new Set(output.split('\0').filter(Boolean).map(normalizePath));
 }
@@ -322,7 +321,6 @@ function readIndexBaseline(filePath, repoBase, required = false) {
     return execFileSync('git', ['-C', repoBase, 'show', `:${relative}`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-      windowsHide: true,
     });
   } catch {
     if (required) {

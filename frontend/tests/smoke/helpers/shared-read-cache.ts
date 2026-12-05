@@ -39,10 +39,6 @@ export async function installSharedPageReadCache(
   const routePattern = options.routePattern ?? '**/api/v1/**';
   const shouldHandleRequest = options.shouldHandleRequest
     ?? ((request: { method: string; url: URL }) => request.method === 'GET');
-  // Concurrent reads for the same key (for example two components mounting at
-  // once, or a navigation racing a refetch) must share one provider fetch.
-  // Fetching twice lets one response be disposed underneath the other reader.
-  const inflight = new Map<string, Promise<CachedReadResponse>>();
 
   await page.route(routePattern, async (route) => {
     const request = route.request();
@@ -59,32 +55,17 @@ export async function installSharedPageReadCache(
       return;
     }
 
-    let pending = inflight.get(cacheKey);
-    if (!pending) {
-      pending = (async () => {
-        const response = await route.fetch();
-        const body = await response.text();
-        const csrfToken = response.headers()['x-csrf-token'];
-        return {
-          status: response.status(),
-          contentType: response.headers()['content-type'] || 'application/json',
-          body,
-          headers: csrfToken ? { 'x-csrf-token': csrfToken } : undefined,
-        };
-      })();
-      inflight.set(cacheKey, pending);
-      pending.finally(() => inflight.delete(cacheKey)).catch(() => {});
-    }
+    const response = await route.fetch();
+    const body = await response.text();
+    const csrfToken = response.headers()['x-csrf-token'];
+    const cachedResponse: CachedReadResponse = {
+      status: response.status(),
+      contentType: response.headers()['content-type'] || 'application/json',
+      body,
+      headers: csrfToken ? { 'x-csrf-token': csrfToken } : undefined,
+    };
 
-    let cachedResponse: CachedReadResponse;
-    try {
-      cachedResponse = await pending;
-    } catch {
-      await route.abort().catch(() => {});
-      return;
-    }
-
-    if (shouldCacheSharedReadResponse(request.method(), cachedResponse.status)) {
+    if (shouldCacheSharedReadResponse(request.method(), response.status())) {
       cache.set(cacheKey, cachedResponse);
     }
 

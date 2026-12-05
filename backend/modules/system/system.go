@@ -1,6 +1,7 @@
 package system
 
 import (
+	"github.com/duanxldragon/pantheon-base/backend/modules/system/config/extensions"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,7 @@ func InitSystemModule(r *gin.RouterGroup, db *gorm.DB) {
 	modules = append(modules, initConfigModules(deps)...)
 	modules = append(modules, initI18nModules(deps)...)
 	modules = append(modules, initAuditModules(deps)...)
+	modules = append(modules, extensions.RegisterModule(r, db, systemGroupOptions(deps, false)))
 
 	// 注册底座模块
 	contracts.RegisterBackendModules(r, db, modules...)

@@ -17,7 +17,7 @@ English version: [PROJECT_INHERITANCE.en.md](./PROJECT_INHERITANCE.en.md)
 仓库中并存多套版本字段，含义不同、不能相互替代：
 
 - `foundation-release.lock.json`：唯一权威继承基线。`releaseVersion`、`baseCommit` 与资产 SHA256 决定重建内容与 CI policy。
-- `VERSION`：继承自锁定 Base 快照的产品版本，必须与 lock 的 `releaseVersion` 数值一致（当前 `0.19.1`）。方法更新不改它；与 lock 不一致即视为继承漂移。
+- `VERSION`：继承自锁定 Base 快照的产品版本，必须与 lock 的 `releaseVersion` 数值一致（当前 `0.20.0`）。方法更新不改它；与 lock 不一致即视为继承漂移。
 - `SHELL_VERSION.json`：锁定快照内 consumer shell 的 pin（`1.5.0`，`compatibleMethodKit` 1.5.0）。它描述 Base 仓库外壳，不等于 Ops 直接消费的方法版本。
 - `.harness/method-consumption.json`：Ops 直接消费的方法 kit 版本（`methodVersion`，当前 `1.5.0`）与规范化文本哈希；方法更新只改这里与 receipt。
 - `frontend/package.json` 的 `name`/`version`：Base UI 包身份（`@duanxldragon/pantheon-base-ui` `0.11.2`），随 Base release 变化，与 `VERSION` 无关。
@@ -28,7 +28,7 @@ Ops 的 `quality.yml` 单独配置跨层边界与 checker wiring 检查；`check
 ## 1. 所有权
 
 - `pantheon-base`：拥有 `platform`、`system/*`、共享前后端、生成器和产品级工程配置。
-- `pantheon-ops`：拥有 `business/bizscope`、`business/cmdb`、`business/deploy`、业务 smoke、业务设计和仓库身份。
+- `pantheon-ops`：拥有 `business/bizscope`、`business/cmdb`、`business/service`、`business/deploy`、`business/filedist`、`business/k8s`、`business/observability`、`business/cicd`、`business/metrics`、`business/opsinit`、`business/capability`、业务 smoke、业务设计和仓库身份。
 - `business-overlay.json`：Ops 唯一机器可读资产清单和装配清单。
 - `.business-overlay-report.json`：每次重建输出的 Base commit、Ops 文件哈希、生成文件和 import 重写记录。
 
@@ -54,8 +54,8 @@ Base 的菜单契约门禁（`check-menu-contract.mjs`）按命名约定发现�
 ```powershell
 # 1. 从 GitHub 查询最新稳定的正式 Base release，下载四个资产，校验 SHA256、
 # manifest 和不可变 tag，全部成功后才更新 Ops 锁文件。
-# 本次锁定 GitHub 正式发布的 v0.19.1。
-npm run fetch:base-release -- --release pantheon-base-v0.19.1
+# 本次锁定 GitHub 正式发布的 v0.20.0。
+npm run fetch:base-release -- --release pantheon-base-v0.20.0
 
 # 2. 从该正式锁定版本重建暂存树，不覆盖当前 Ops。
 npm run rebuild:from-base -- --target .tmp/clean-base-overlay
@@ -98,7 +98,7 @@ npm run check:shared-drift -- --root .tmp/clean-base-overlay
 > 以下英文 marker 供 `../pantheon-base/scripts/harness/check-inheritance-contract.mjs` 机械校验，请勿翻译或删除；版本变化时必须与 `foundation-release.lock.json` 同步更新。
 
 - Base repository: `../pantheon-base`
-- Base version: `pantheon-base-v0.19.1` (`7f5cc804b86394724d42a60dbbb559b610fa2279`)
+- Base version: `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`)
 - If a foundation rule must change, update `pantheon-base` first
 
 ## 8. 业务数据迁移

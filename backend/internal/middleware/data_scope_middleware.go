@@ -118,7 +118,7 @@ func DataScopeMiddleware(db *gorm.DB) gin.HandlerFunc {
 		// 例外：租户内角色（tenant_admin / tenant_member）由 tenant scope 无条件收窄，
 		// 本策略（平台级、按 dept 的行级机制）不适用于它们，否则租户成员会因没有
 		// system_role_data_scope 行而落入 fail-closed 分支，每个请求都 500。
-		if db != nil && !scope.IsAdmin && !hasTenantLocalRole(roleKeys) {
+		if db != nil && !scope.IsAdmin && !allTenantLocalRoles(roleKeys) {
 			if applyRoleDataScopePolicy(db, scope, tenantID) {
 				slog.Warn("data scope: policy lookup failed, denying request", "roles", strings.Join(roleKeys, ","))
 				if clientAcceptsJSON(c) {
@@ -192,6 +192,10 @@ func applyRoleDataScopePolicy(db *gorm.DB, scope *common.DataScopeReq, tenantID 
 		return true
 	}
 	if len(scope.RoleKeys) == 0 {
+		// Fail-closed: an authenticated non-admin without any role must never
+		// inherit mode=all.
+		scope.Mode = common.DataScopeModeSelf
+		scope.DeptIDs = nil
 		return false
 	}
 	for _, roleKey := range scope.RoleKeys {
@@ -229,7 +233,7 @@ func applyRoleDataScopePolicy(db *gorm.DB, scope *common.DataScopeReq, tenantID 
 	scope.Mode = resolveDataScopeMode(policies)
 	switch scope.Mode {
 	case common.DataScopeModeCustom:
-		scope.DeptIDs = resolveCustomDataScopeDeptIDs(policies)
+		scope.DeptIDs = resolveCombinedCustomDeptIDs(db, scope.DeptID, policies)
 	case common.DataScopeModeDeptAndChildren:
 		scope.DeptIDs = loadDeptAndChildrenIDs(db, scope.DeptID)
 	case common.DataScopeModeDept, common.DataScopeModeSelf:
@@ -417,6 +421,37 @@ func isValidDataScopePolicyMode(mode string) bool {
 	}
 }
 
+func resolveCombinedCustomDeptIDs(db *gorm.DB, userDeptID uint64, policies []SystemRoleDataScope) []uint64 {
+	seen := make(map[uint64]struct{})
+	result := make([]uint64, 0)
+	add := func(id uint64) {
+		if id == 0 {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	for _, policy := range policies {
+		switch strings.TrimSpace(policy.Mode) {
+		case common.DataScopeModeCustom:
+			for _, deptID := range parseDataScopeDeptIDs(policy.DeptIDs) {
+				add(deptID)
+			}
+		case common.DataScopeModeDeptAndChildren:
+			for _, deptID := range loadDeptAndChildrenIDs(db, userDeptID) {
+				add(deptID)
+			}
+		case common.DataScopeModeDept:
+			add(userDeptID)
+		}
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i] < result[j] })
+	return result
+}
+
 func resolveCustomDataScopeDeptIDs(policies []SystemRoleDataScope) []uint64 {
 	seen := make(map[uint64]struct{})
 	result := make([]uint64, 0)
@@ -475,6 +510,18 @@ func hasAdministrativeRole(roleKeys []string) bool {
 // the fail-closed lookup and every request it makes would 500. A tenant admin is
 // already covered by hasAdministrativeRole; routing both through this predicate
 // keeps a single, list-driven definition of "tenant scoped".
+func allTenantLocalRoles(roleKeys []string) bool {
+	if len(roleKeys) == 0 {
+		return false
+	}
+	for _, roleKey := range roleKeys {
+		if !tenant.IsTenantScopedRoleKey(roleKey) {
+			return false
+		}
+	}
+	return true
+}
+
 func hasTenantLocalRole(roleKeys []string) bool {
 	for _, roleKey := range roleKeys {
 		if tenant.IsTenantScopedRoleKey(roleKey) {

@@ -100,6 +100,8 @@ func (h *WorkloadHandler) PodLogs(c *gin.Context) {
 		return
 	}
 	container := c.Query("container")
+	previous, _ := strconv.ParseBool(c.Query("previous"))
+	tailLines := parseLogTailLines(c.Query("tailLines"))
 
 	// Frame origin, ownership and provider work in that order so a rejected
 	// handshake never opens a namespace or provider stream.
@@ -115,7 +117,7 @@ func (h *WorkloadHandler) PodLogs(c *gin.Context) {
 	}
 	clientset, err := h.service(c).clusterSvc.GetClientset(clusterID, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.workload.pods_failed")
+		common.FailWithError(c, workloadErrorCode(err), err, "k8s.workload.pods_failed")
 		return
 	}
 
@@ -165,16 +167,38 @@ func (h *WorkloadHandler) PodLogs(c *gin.Context) {
 		}
 	}()
 
-	streamPodLogs(ctx, writer, clientset, namespace, podName, container)
+	streamPodLogs(ctx, writer, clientset, namespace, podName, buildPodLogOptions(container, previous, tailLines))
 }
 
-func streamPodLogs(ctx context.Context, writer *logWriter, clientset kubernetes.Interface, namespace, podName, container string) {
-	tail := int64(logTailLines)
-	req := clientset.CoreV1().Pods(namespace).GetLogs(podName, &corev1.PodLogOptions{
+func parseLogTailLines(raw string) int64 {
+	const maxLogTailLines = 5000
+	if raw == "" {
+		return logTailLines
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n <= 0 {
+		return logTailLines
+	}
+	if n > maxLogTailLines {
+		return maxLogTailLines
+	}
+	return n
+}
+
+func buildPodLogOptions(container string, previous bool, tailLines int64) *corev1.PodLogOptions {
+	if tailLines <= 0 {
+		tailLines = logTailLines
+	}
+	return &corev1.PodLogOptions{
 		Container: container,
-		Follow:    true,
-		TailLines: &tail,
-	})
+		Previous:  previous,
+		Follow:    !previous,
+		TailLines: &tailLines,
+	}
+}
+
+func streamPodLogs(ctx context.Context, writer *logWriter, clientset kubernetes.Interface, namespace, podName string, opts *corev1.PodLogOptions) {
+	req := clientset.CoreV1().Pods(namespace).GetLogs(podName, opts)
 	stream, err := req.Stream(ctx)
 	if err != nil {
 		_ = writer.write(websocket.TextMessage, []byte("failed to open pod log stream: "+err.Error()))

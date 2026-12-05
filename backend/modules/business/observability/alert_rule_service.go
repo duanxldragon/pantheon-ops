@@ -261,11 +261,18 @@ func (s *AlertRuleService) ToggleEnabled(id uint64, enabled bool, scopes ...*com
 
 // RecordEvent records an alert event.
 func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status string) error {
+	_, err := s.RecordEventReturningID(ruleID, value, status)
+	return err
+}
+
+// RecordEventReturningID records an alert event and returns the persisted event ID.
+func (s *AlertRuleService) RecordEventReturningID(ruleID uint64, value float64, status string) (uint64, error) {
 	var rule AlertRule
 	if err := s.tenantDB().First(&rule, ruleID).Error; err != nil {
-		return err
+		return 0, err
 	}
 
+	now := time.Now()
 	event := &AlertEvent{
 		TenantID:    s.tenantID,
 		DeptID:      rule.DeptID,
@@ -277,23 +284,29 @@ func (s *AlertRuleService) RecordEvent(ruleID uint64, value float64, status stri
 		Query:       rule.Query,
 		Labels:      rule.Labels,
 		Annotations: rule.Annotations,
-		FiredAt:     time.Now(),
+		FiredAt:     now,
+	}
+	if status == "resolved" {
+		event.ResolvedAt = &now
 	}
 
 	if err := s.db.Create(event).Error; err != nil {
-		return err
+		return 0, err
 	}
 
 	// Update rule statistics
 	updates := map[string]interface{}{
-		"last_evaluation": time.Now(),
+		"last_evaluation": now,
 	}
 	if status == "firing" {
-		updates["last_fired"] = time.Now()
+		updates["last_fired"] = now
 		updates["fired_count"] = gorm.Expr("fired_count + 1")
 	}
 
-	return s.tenantDB().Model(&rule).Updates(updates).Error
+	if err := s.tenantDB().Model(&rule).Updates(updates).Error; err != nil {
+		return event.ID, err
+	}
+	return event.ID, nil
 }
 
 // ListEvents returns alert events.
@@ -386,20 +399,98 @@ func (s *AlertRuleService) toEventResponse(e *AlertEvent) *AlertEventResponse {
 	_ = json.Unmarshal(e.Annotations, &annotations)
 
 	return &AlertEventResponse{
-		ID:          e.ID,
-		DeptID:      e.DeptID,
-		RuleID:      e.RuleID,
-		RuleName:    e.RuleName,
-		Severity:    e.Severity,
-		Status:      e.Status,
-		Value:       e.Value,
-		Query:       e.Query,
-		Labels:      labels,
-		Annotations: annotations,
-		FiredAt:     e.FiredAt,
-		ResolvedAt:  e.ResolvedAt,
-		CreatedAt:   e.CreatedAt,
+		ID:              e.ID,
+		DeptID:          e.DeptID,
+		RuleID:          e.RuleID,
+		RuleName:        e.RuleName,
+		Severity:        e.Severity,
+		Status:          e.Status,
+		Value:           e.Value,
+		Query:           e.Query,
+		Labels:          labels,
+		Annotations:     annotations,
+		FiredAt:         e.FiredAt,
+		AckBy:           e.AckBy,
+		AckAt:           e.AckAt,
+		SilencedUntil:   e.SilencedUntil,
+		DispositionNote: e.DispositionNote,
+		ResolvedAt:      e.ResolvedAt,
+		CreatedAt:       e.CreatedAt,
 	}
+}
+
+// AckEvent marks a fired alert event as acknowledged by the operator.
+func (s *AlertRuleService) AckEvent(id uint64, actor, note string, scopes ...*common.DataScopeReq) (*AlertEventResponse, error) {
+	var event AlertEvent
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	event.Status = "acknowledged"
+	event.AckBy = strings.TrimSpace(actor)
+	event.AckAt = &now
+	if trimmed := strings.TrimSpace(note); trimmed != "" {
+		event.DispositionNote = trimmed
+	}
+	if err := s.tenantDB().Save(&event).Error; err != nil {
+		return nil, err
+	}
+	return s.toEventResponse(&event), nil
+}
+
+// SilenceEvent silences an alert event for durationMinutes and records the operator reason.
+func (s *AlertRuleService) SilenceEvent(id uint64, actor string, durationMinutes int, reason string, scopes ...*common.DataScopeReq) (*AlertEventResponse, error) {
+	if durationMinutes == 0 {
+		durationMinutes = 60
+	}
+	if durationMinutes < 1 || durationMinutes > 43200 {
+		return nil, errAlertRuleInvalid
+	}
+	var event AlertEvent
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	until := now.Add(time.Duration(durationMinutes) * time.Minute)
+	event.Status = "silenced"
+	event.SilencedUntil = &until
+	if event.AckBy == "" {
+		event.AckBy = strings.TrimSpace(actor)
+	}
+	if event.AckAt == nil {
+		event.AckAt = &now
+	}
+	if trimmed := strings.TrimSpace(reason); trimmed != "" {
+		event.DispositionNote = trimmed
+	}
+	if err := s.tenantDB().Save(&event).Error; err != nil {
+		return nil, err
+	}
+	return s.toEventResponse(&event), nil
+}
+
+// ResolveEvent marks an alert event as resolved and records the resolution timestamp and note.
+func (s *AlertRuleService) ResolveEvent(id uint64, actor, note string, scopes ...*common.DataScopeReq) (*AlertEventResponse, error) {
+	var event AlertEvent
+	if err := s.tenantDB().Scopes(database.WithDataScope(firstDataScope(scopes))).First(&event, id).Error; err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	event.Status = "resolved"
+	event.ResolvedAt = &now
+	if event.AckBy == "" {
+		event.AckBy = strings.TrimSpace(actor)
+	}
+	if event.AckAt == nil {
+		event.AckAt = &now
+	}
+	if trimmed := strings.TrimSpace(note); trimmed != "" {
+		event.DispositionNote = trimmed
+	}
+	if err := s.tenantDB().Save(&event).Error; err != nil {
+		return nil, err
+	}
+	return s.toEventResponse(&event), nil
 }
 
 // Create persists a new alert rule in a transaction that locks its datasource.

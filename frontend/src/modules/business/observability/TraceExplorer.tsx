@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Input, Message, Select, Space, Tag } from '@arco-design/web-react';
+import { Alert, Button, Card, Input, Message, Select, Space, Tabs, Tag } from '@arco-design/web-react';
 import { IconEye, IconSearch } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
@@ -14,12 +14,41 @@ import {
   PageLoading,
   SearchToolbar,
 } from '../../../components';
-import { getDatasourceList, getTrace, searchTraces, type DatasourceRow, type TempoTraceSummary, type QueryRecipe } from './api';
+import TimeRangeFilter, { type TimeRangePreset } from '../../../components/patterns/filters/TimeRangeFilter';
+import { getDatasourceList, getTrace, listTempoServices, searchTraces, type DatasourceRow, type TempoTraceSummary, type QueryRecipe } from './api';
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
 import { copyQueryRecipe, initialQueryRecipe, queryTimeBounds, utcInputTime, useQueryWorkspaceIdentity } from './queryWorkspaceState';
 import { isForbiddenRequestError } from '../../../api/request';
+import TraceWaterfall from './TraceWaterfall';
 import './log-explorer.css';
 import '../../../assets/list-page.css';
+
+const TRACE_TIME_PRESETS: readonly TimeRangePreset[] = [
+  { labelKey: 'business.observability.chart.preset15m', minutes: 15 },
+  { labelKey: 'business.observability.chart.preset1h', hours: 1 },
+  { labelKey: 'business.observability.chart.preset6h', hours: 6 },
+  { labelKey: 'business.observability.chart.preset24h', hours: 24 },
+];
+
+function readTraceDeepLink() {
+  const defaultStart = new Date(Date.now() - 15 * 60_000).toISOString().slice(0, 16);
+  const defaultEnd = new Date().toISOString().slice(0, 16);
+  if (typeof window === 'undefined') {
+    return { service: '', traceId: '', start: defaultStart, end: defaultEnd };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const service = (params.get('service') ?? '').trim().slice(0, 128);
+  const traceId = (params.get('traceId') ?? '').trim().slice(0, 128);
+  const startMs = Date.parse(params.get('start') ?? '');
+  const endMs = Date.parse(params.get('end') ?? '');
+  const validRange = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
+  return {
+    service,
+    traceId,
+    start: validRange ? new Date(startMs).toISOString().slice(0, 16) : defaultStart,
+    end: validRange ? new Date(endMs).toISOString().slice(0, 16) : defaultEnd,
+  };
+}
 
 function traceStartTime(value?: string) {
   if (!value) return '-';
@@ -35,9 +64,22 @@ function traceDuration(row: TempoTraceSummary) {
 
 export default function TraceExplorer() {
   const { t } = useTranslation();
+  const [initialDeepLink] = useState(() => readTraceDeepLink());
   const [datasources, setDatasources] = useState<DatasourceRow[]>([]);
   const [datasourceId, setDatasourceId] = useState<number>();
-  const [recipe, setRecipe] = useState<QueryRecipe>(() => initialQueryRecipe('tempo'));
+  const [services, setServices] = useState<string[]>([]);
+  const [selectedService, setSelectedService] = useState<string>(() => initialDeepLink.service);
+  const [traceIdLookup, setTraceIdLookup] = useState<string>(() => initialDeepLink.traceId);
+  const [recipe, setRecipe] = useState<QueryRecipe>(() => {
+    const base = initialQueryRecipe('tempo');
+    if (initialDeepLink.service) {
+      return {
+        ...base,
+        rules: [{ field: 'service', op: '=', value: initialDeepLink.service }],
+      };
+    }
+    return base;
+  });
   const [restored, setRestored] = useState(false);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [items, setItems] = useState<TempoTraceSummary[]>([]);
@@ -48,8 +90,8 @@ export default function TraceExplorer() {
   const [detailTraceId, setDetailTraceId] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const [start, setStart] = useState(() => new Date(Date.now() - 15 * 60_000).toISOString().slice(0, 16));
-  const [end, setEnd] = useState(() => new Date().toISOString().slice(0, 16));
+  const [start, setStart] = useState(() => initialDeepLink.start);
+  const [end, setEnd] = useState(() => initialDeepLink.end);
   const [stopped, setStopped] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [detailError, setDetailError] = useState(false);
@@ -95,6 +137,24 @@ export default function TraceExplorer() {
     })();
     return () => controller.abort();
   }, [epoch, snapshot, isCurrent]);
+
+  useEffect(() => {
+    if (!datasourceId || typeof listTempoServices !== 'function') {
+      queueMicrotask(() => setServices([]));
+      return;
+    }
+    const controller = new AbortController();
+    void listTempoServices(datasourceId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setServices(Array.isArray(res?.services) ? res.services : []);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setServices([]);
+      });
+    return () => controller.abort();
+  }, [datasourceId]);
 
   const executeQuery = useCallback(async () => {
     if (!datasourceId) {
@@ -181,15 +241,57 @@ export default function TraceExplorer() {
           ]}
         />
         <SearchToolbar
+          keyword={traceIdLookup}
+          keywordPlaceholder={t('business.observability.traces.traceIdPlaceholder')}
+          onKeywordChange={(value) => setTraceIdLookup(value)}
           inlineFilters={
-            <Select aria-label={t('business.observability.common.datasource')} value={datasourceId} placeholder={t('business.observability.common.datasource')} style={{ width: 240 }} onChange={chooseDatasource}>
-              {datasources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}
-            </Select>
+            <>
+              <Select aria-label={t('business.observability.common.datasource')} value={datasourceId} placeholder={t('business.observability.common.datasource')} style={{ width: 220 }} onChange={chooseDatasource}>
+                {datasources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}
+              </Select>
+              <Select
+                allowClear
+                showSearch
+                aria-label={t('business.observability.traces.field.service')}
+                value={selectedService || undefined}
+                placeholder={t('business.observability.traces.servicePlaceholder')}
+                style={{ width: 200 }}
+                onChange={(val) => {
+                  const svc = String(val ?? '').trim();
+                  setSelectedService(svc);
+                  setRecipe((prev) => ({
+                    ...prev,
+                    rules: svc ? [{ field: 'service', op: '=', value: svc }] : [],
+                  }));
+                }}
+              >
+                {services.map((svc) => (
+                  <Select.Option key={svc} value={svc}>{svc}</Select.Option>
+                ))}
+              </Select>
+            </>
           }
-          hasActiveFilters={false}
-          onClearAll={() => undefined}
+          hasActiveFilters={Boolean(traceIdLookup || selectedService)}
+          onClearAll={() => {
+            setTraceIdLookup('');
+            setSelectedService('');
+            setRecipe((prev) => ({ ...prev, rules: [] }));
+          }}
           extra={<Space wrap>
-            <Button type="primary" icon={<IconSearch />} disabled={loading} onClick={() => void executeQuery()}>{t('common.search')}</Button>
+            <Button
+              type="primary"
+              icon={<IconSearch />}
+              disabled={loading}
+              onClick={() => {
+                if (traceIdLookup.trim()) {
+                  void openDetail(traceIdLookup.trim());
+                } else {
+                  void executeQuery();
+                }
+              }}
+            >
+              {t('common.search')}
+            </Button>
             <Button disabled={!loading} onClick={stopQuery}>{t('business.observability.logs.stop')}</Button>
           </Space>}
         />
@@ -197,6 +299,17 @@ export default function TraceExplorer() {
         {restored && <Alert type="info" content={t('business.observability.workspace.restoredRun')} />}
         {historyUnavailable && <Alert type="warning" content={t('business.observability.workspace.historyUnavailable')} />}
         <div className="observability-log-range">
+          <TimeRangeFilter
+            value={{ startedAt: start.replace('T', ' '), endedAt: end.replace('T', ' ') }}
+            presets={TRACE_TIME_PRESETS}
+            onChange={({ startedAt, endedAt }) => {
+              const sIso = new Date(startedAt).toISOString();
+              const eIso = new Date(endedAt).toISOString();
+              setStart(sIso.slice(0, 16));
+              setEnd(eIso.slice(0, 16));
+              setRecipe((prev) => ({ ...prev, time: { mode: 'absolute', start: sIso, end: eIso } }));
+            }}
+          />
           <label>{t('business.observability.logs.startUTC')}<Input type="datetime-local" step="0.001" value={start} onChange={(value) => { setStart(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(value), end: utcInputTime(end) } }); }} /></label>
           <label>{t('business.observability.logs.endUTC')}<Input type="datetime-local" step="0.001" value={end} onChange={(value) => { setEnd(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(start), end: utcInputTime(value) } }); }} /></label>
           <span>{t('business.observability.traces.budget')}</span>
@@ -223,7 +336,16 @@ export default function TraceExplorer() {
       >
         {detailLoading ? <PageLoading /> : null}
         {detailError && <PageError onRetry={() => void openDetail(detailTraceId)} />}
-        {!detailLoading && detail ? <pre tabIndex={0} role="region" aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })} style={{ margin: 0, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(detail, null, 2)}</pre> : null}
+        {!detailLoading && detail ? (
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <TraceWaterfall detail={detail} />
+            <Tabs defaultActiveTab="raw">
+              <Tabs.TabPane key="raw" title={t('business.observability.traces.rawJsonTab')}>
+                <pre tabIndex={0} role="region" aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })} style={{ margin: 0, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(detail, null, 2)}</pre>
+              </Tabs.TabPane>
+            </Tabs>
+          </Space>
+        ) : null}
         {!detailLoading && !detail && !detailError ? <PageEmpty description={t('business.observability.traces.detailEmpty')} /> : null}
       </AppDrawer>
     </PageContainer>

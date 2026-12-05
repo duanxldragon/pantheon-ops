@@ -6,7 +6,9 @@ package secret
 import (
 	"context"
 	"errors"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
@@ -20,10 +22,15 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 )
 
 const (
 	msgParamInvalid = "common.param_invalid"
+	msgConflict     = "k8s.secret.resource_version_conflict"
+	msgNotFound     = "k8s.secret.not_found"
+	msgUpdateFailed = "k8s.secret.update_failed"
+	codeConflict    = 409
 	opTimeout       = 30 * time.Second
 )
 
@@ -72,6 +79,13 @@ type CreateSecretRequest struct {
 	Name string            `json:"name" binding:"required"`
 	Type string            `json:"type"`
 	Data map[string]string `json:"data"`
+}
+
+// UpdateSecretRequest contains fields accepted when updating a Secret.
+type UpdateSecretRequest struct {
+	Type            string            `json:"type"`
+	Data            map[string]string `json:"data"`
+	ResourceVersion string            `json:"resourceVersion"`
 }
 
 // SecretService manages live Kubernetes Secrets through client-go.
@@ -127,7 +141,7 @@ func (s *SecretService) List(clusterID uint64, query SecretListQuery, dataScope 
 
 	list, err := clientset.CoreV1().Secrets(query.Namespace).List(ctx, metav1.ListOptions{Limit: pkg.NormalizeListLimit(query.Limit), Continue: query.ContinueToken})
 	if err != nil {
-		return nil, errors.New("k8s.secret.list_failed")
+		return nil, classifyK8sError(err, "k8s.secret.list_failed")
 	}
 	items := make([]SecretItem, 0, len(list.Items))
 	for i := range list.Items {
@@ -159,13 +173,9 @@ func (s *SecretService) Get(clusterID uint64, namespace, name string, dataScope 
 
 	sc, err := clientset.CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return nil, errors.New("k8s.secret.not_found")
+		return nil, classifyK8sError(err, msgNotFound)
 	}
-	keys := make([]string, 0, len(sc.Data))
-	for k := range sc.Data {
-		keys = append(keys, k)
-	}
-	return &SecretDetail{Name: sc.Name, Namespace: sc.Namespace, Type: string(sc.Type), Keys: keys, ResourceVersion: sc.ResourceVersion}, nil
+	return toSecretDetail(sc), nil
 }
 
 // Create creates a Secret and returns metadata plus key names.
@@ -199,13 +209,64 @@ func (s *SecretService) Create(clusterID uint64, namespace string, req CreateSec
 	}
 	created, err := clientset.CoreV1().Secrets(namespace).Create(ctx, sc, metav1.CreateOptions{})
 	if err != nil {
-		return nil, errors.New("k8s.secret.create_failed")
+		return nil, classifyK8sError(err, "k8s.secret.create_failed")
 	}
-	keys := make([]string, 0, len(created.Data))
-	for k := range created.Data {
+	return toSecretDetail(created), nil
+}
+
+// Update replaces Secret data in the live cluster with optimistic locking,
+// returning only metadata and key names so sensitive values are never exposed.
+func (s *SecretService) Update(clusterID uint64, namespace, name string, req UpdateSecretRequest, dataScope *common.DataScopeReq) (*SecretDetail, error) {
+	if strings.TrimSpace(namespace) == "" || strings.TrimSpace(name) == "" {
+		return nil, common.NewBadRequest(msgParamInvalid)
+	}
+	if s.namespaceSvc == nil {
+		return nil, errors.New("k8s.namespace.binding_required")
+	}
+	if err := s.namespaceSvc.RequireWrite(clusterID, namespace, "secret:update"); err != nil {
+		return nil, err
+	}
+	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	defer cancel()
+
+	return updateSecretWithClientset(ctx, clientset, namespace, name, req)
+}
+
+func updateSecretWithClientset(ctx context.Context, clientset kubernetes.Interface, namespace, name string, req UpdateSecretRequest) (*SecretDetail, error) {
+	current, err := clientset.CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return nil, classifyK8sError(err, msgNotFound)
+	}
+	if req.ResourceVersion != "" && current.ResourceVersion != req.ResourceVersion {
+		return nil, common.NewConflict(msgConflict)
+	}
+	updated := current.DeepCopy()
+	if strings.TrimSpace(req.Type) != "" {
+		updated.Type = corev1.SecretType(req.Type)
+	}
+	data := make(map[string][]byte, len(req.Data))
+	for k, v := range req.Data {
+		data[k] = []byte(v)
+	}
+	updated.Data = data
+	result, err := clientset.CoreV1().Secrets(namespace).Update(ctx, updated, metav1.UpdateOptions{})
+	if err != nil {
+		return nil, classifyK8sError(err, msgUpdateFailed)
+	}
+	return toSecretDetail(result), nil
+}
+
+func toSecretDetail(sc *corev1.Secret) *SecretDetail {
+	keys := make([]string, 0, len(sc.Data))
+	for k := range sc.Data {
 		keys = append(keys, k)
 	}
-	return &SecretDetail{Name: created.Name, Namespace: created.Namespace, Type: string(created.Type), Keys: keys, ResourceVersion: created.ResourceVersion}, nil
+	sort.Strings(keys)
+	return &SecretDetail{Name: sc.Name, Namespace: sc.Namespace, Type: string(sc.Type), Keys: keys, ResourceVersion: sc.ResourceVersion}
 }
 
 // Delete removes a Secret from a namespace.
@@ -233,12 +294,39 @@ func (s *SecretService) DeleteWithResourceVersion(clusterID uint64, namespace, n
 		options.Preconditions = &metav1.Preconditions{ResourceVersion: &expectedResourceVersion}
 	}
 	if err := clientset.CoreV1().Secrets(namespace).Delete(ctx, name, options); err != nil {
-		if apierrors.IsConflict(err) || apierrors.IsInvalid(err) {
-			return common.NewConflict("k8s.secret.resource_version_conflict")
-		}
-		return errors.New("k8s.secret.delete_failed")
+		return classifyK8sError(err, "k8s.secret.delete_failed")
 	}
 	return nil
+}
+
+func classifyK8sError(err error, fallbackKey string) error {
+	switch {
+	case apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err):
+		return common.NewConflict(msgConflict)
+	case apierrors.IsNotFound(err):
+		return common.NewNotFound(msgNotFound)
+	case apierrors.IsForbidden(err):
+		return common.NewForbidden("k8s.rbac.permission_denied")
+	case apierrors.IsInvalid(err) || apierrors.IsBadRequest(err):
+		return common.NewBadRequest(msgParamInvalid)
+	default:
+		return errors.New(fallbackKey)
+	}
+}
+
+func secretErrorCode(err error) int {
+	if errors.Is(err, common.ErrConflict) {
+		return codeConflict
+	}
+	code := common.CodeForError(err)
+	if code != common.CodeError || err == nil {
+		return code
+	}
+	switch err.Error() {
+	case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
+		return common.CodeForbidden
+	}
+	return common.CodeError
 }
 
 // SecretHandler exposes Kubernetes Secret routes.
@@ -263,6 +351,7 @@ func (h *SecretHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/clusters/:id/secrets", h.List)
 	r.POST("/clusters/:id/secrets", h.Create)
 	r.GET("/clusters/:id/secrets/:name", h.Get)
+	r.PUT("/clusters/:id/secrets/:name", h.Update)
 	r.DELETE("/clusters/:id/secrets/:name", h.Delete)
 }
 
@@ -280,7 +369,7 @@ func (h *SecretHandler) List(c *gin.Context) {
 	}
 	resp, err := h.service(c).List(clusterID, query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.secret.list_failed")
+		common.FailWithError(c, secretErrorCode(err), err, "k8s.secret.list_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -295,7 +384,7 @@ func (h *SecretHandler) Get(c *gin.Context) {
 	}
 	resp, err := h.service(c).Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.secret.not_found")
+		common.FailWithError(c, secretErrorCode(err), err, msgNotFound)
 		return
 	}
 	common.Success(c, resp)
@@ -326,7 +415,38 @@ func (h *SecretHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.service(c).Create(clusterID, namespace, req, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.secret.create_failed")
+		common.FailWithError(c, secretErrorCode(err), err, "k8s.secret.create_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// Update handles Secret updates.
+func (h *SecretHandler) Update(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.secret.audit.update", common.BusinessUpdate)
+
+	clusterID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	namespace := c.Query("namespace")
+	if namespace == "" {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	var req UpdateSecretRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeSecret, rbac.ActionUpdate) {
+		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		return
+	}
+	resp, err := h.service(c).Update(clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, secretErrorCode(err), err, msgUpdateFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -351,7 +471,7 @@ func (h *SecretHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.service(c).DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.secret.delete_failed")
+		common.FailWithError(c, secretErrorCode(err), err, "k8s.secret.delete_failed")
 		return
 	}
 	common.Success(c, nil)

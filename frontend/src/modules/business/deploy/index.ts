@@ -96,6 +96,7 @@ export const DeployModule = defineModule({
     'business:deploy:task:pause',
     'business:deploy:task:resume',
     'business:deploy:task:retry',
+    'business:deploy:task:rollback',
     'business:deploy:task:cancel',
     'business:deploy:task:mark-result',
     'business:deploy:task:export',

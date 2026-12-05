@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 
 	"gorm.io/gorm"
@@ -151,7 +152,7 @@ func (s *HostService) ensureHostRetirable(row *Host, dataScope *common.DataScope
 	if s.serviceRefs == nil {
 		return nil
 	}
-	active, err := s.serviceRefs.HasActiveHostReferences(context.Background(), row.ID, dataScope)
+	active, err := s.serviceRefs.HasActiveHostReferences(tenantcontext.With(context.Background(), s.TenantCtx), row.ID, dataScope)
 	if err != nil {
 		return err
 	}

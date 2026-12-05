@@ -8,6 +8,13 @@ import type { DeployPackageRow } from '../api';
 
 export type TemplateStepType = 'package' | 'script' | DeployComponentStepType;
 
+export const PLATFORM_SCRIPT_KEYS = ['linux', 'redhat', 'debian', 'ubuntu'] as const;
+
+export type TemplateVariableEntry = {
+  key?: string;
+  value?: string;
+};
+
 export type TemplateFormValues = {
   name: string;
   version: string;
@@ -18,6 +25,7 @@ export type TemplateFormValues = {
   packageId?: number;
   description?: string;
   parameterValues?: Record<string, string>;
+  variableEntries?: TemplateVariableEntry[];
   parameterSchemaJson?: string;
   steps?: Array<{
     stepCode?: string;
@@ -35,6 +43,7 @@ export type TemplateFormValues = {
     conditionParamValue?: string;
     failurePolicy?: string;
     continueOnHostFailure?: boolean;
+    platformScripts?: Record<string, string>;
     platformScriptsJson?: string;
   }>;
 };
@@ -127,6 +136,48 @@ export function buildTemplateStepParams(
   return result;
 }
 
+export function toTemplateVariableEntries(schema?: Record<string, unknown>): TemplateVariableEntry[] {
+  return Object.entries(schema || {}).map(([key, value]) => ({
+    key,
+    value: stringifyValue(value, ''),
+  }));
+}
+
+export function serializeTemplateVariableEntries(entries?: TemplateVariableEntry[]): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const entry of entries || []) {
+    const key = (entry?.key || '').trim();
+    if (!key) continue;
+    result[key] = (entry?.value ?? '').trim();
+  }
+  return result;
+}
+
+export function extractPlatformScripts(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const trimmedKey = key.trim();
+    if (!trimmedKey || trimmedKey === '_invalid' || typeof value !== 'string') continue;
+    result[trimmedKey] = value;
+  }
+  return result;
+}
+
+export function serializePlatformScripts(scripts?: Record<string, string>): Record<string, string> | undefined {
+  if (!scripts) return undefined;
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(scripts)) {
+    const trimmedKey = key.trim();
+    const trimmedVal = (value || '').trim();
+    if (!trimmedKey || trimmedKey === '_invalid' || !trimmedVal) continue;
+    result[trimmedKey] = trimmedVal;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export function buildTemplateStepConfig(
   step: NonNullable<TemplateFormValues['steps']>[number],
   stepType: TemplateStepType,
@@ -144,7 +195,10 @@ export function buildTemplateStepConfig(
   if ((step.postcheckCommand || '').trim()) {
     result.postcheckCommand = step.postcheckCommand?.trim();
   }
-  if ((step.platformScriptsJson || '').trim()) {
+  const structuredScripts = serializePlatformScripts(step.platformScripts);
+  if (structuredScripts) {
+    result.platformScripts = structuredScripts;
+  } else if ((step.platformScriptsJson || '').trim()) {
     const parsed = parseTemplateJsonObject(step.platformScriptsJson, false);
     if (!parsed.ok || !platformScriptsShapeValid(parsed.value)) {
       throw new Error(parsed.ok ? 'platformScripts values must be non-empty strings' : parsed.error);

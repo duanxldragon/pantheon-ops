@@ -133,10 +133,12 @@ export async function getHostList(params?: HostListQuery, signal?: AbortSignal) 
   return { ...result, items: result.items.map(normalizeHostRow) };
 }
 
-export async function getHostDetail(id: number) {
+export async function getHostDetail(id: number, signal?: AbortSignal, skipErrorMessage = false) {
   const result = await apiRequest<HostRow>({
     url: `/business/cmdb/hosts/${id}`,
     method: 'get',
+    signal,
+    skipErrorMessage,
   });
   return normalizeHostRow(result);
 }

@@ -38,5 +38,10 @@
   "business.bizscope.catalogSummaryFailed": "カタログ集計の読み込みに失敗しました",
   "business.bizscope.catalogApplications": "アプリケーション",
   "business.bizscope.catalogServices": "サービス",
-  "business.bizscope.catalogInstances": "インスタンス"
+  "business.bizscope.catalogInstances": "インスタンス",
+  "business.bizscope.searchPlaceholder": "ビジネススコープ名またはコードで検索",
+  "business.bizscope.hero.activePage": "有効（当ページ）",
+  "business.bizscope.hero.prodPage": "本番（当ページ）",
+  "business.bizscope.field.createdAt": "作成日時",
+  "business.bizscope.availableHostsSearchPlaceholder": "未割当のホスト名または IP で検索"
 }

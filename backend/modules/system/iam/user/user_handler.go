@@ -22,7 +22,7 @@ func NewUserHandler(s *UserService) *UserHandler {
 // instead of h.service directly, otherwise they read and write platform-global
 // rows.
 func (h *UserHandler) svc(c *gin.Context) *UserService {
-	return h.service.WithTenantContext(tenant.FromGin(c))
+	return h.service.WithTenantContext(tenant.FromGin(c)).WithDataScope(common.GetDataScope(c))
 }
 
 // GetProfile 获取个人中心信息。

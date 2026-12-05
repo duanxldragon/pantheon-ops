@@ -2,6 +2,7 @@ import React from 'react';
 import { Tag, Typography } from '@arco-design/web-react';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import QuotaRatio from './QuotaRatio';
+import type { TFunction } from 'i18next';
 
 /**
  * The cell renderers both tenant-ops list pages share.
@@ -30,7 +31,7 @@ export const planTone: Record<string, string> = {
   enterprise: 'orange',
 };
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = TFunction;
 
 /** A status/role tag: the tone comes from the caller's table, the label from i18n. */
 export function renderStatusTag(

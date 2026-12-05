@@ -1,6 +1,8 @@
 package k8s
 
 import (
+	"context"
+
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/backup"
@@ -15,6 +17,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/secret"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/service"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/storage"
+	k8ssync "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/sync"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/workload"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
@@ -109,19 +112,21 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	serviceSvc := service.NewServiceService(clusterSvc, namespaceSvc)
 
 	helmSvc := helm.NewHelmService(db)
+	helmSvc.SetK8sServices(clusterSvc, namespaceSvc)
 	helmHandler := helm.NewHelmHandler(helmSvc)
 
 	ingressSvc := ingress.NewIngressService(db, clusterSvc, namespaceSvc)
 	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
 
-	// Initialize K8s Install module on a tenant-scoped group. The path stays
-	// /api/v1/install, but token, tenant context, authorization and data scope
-	// now apply; no permission route owns it yet, so it stays admin-only.
+	// Initialize K8s Install module: canonical routes live under
+	// /api/v1/business/k8s/installs (registered below), while retaining the
+	// legacy /api/v1/install group for backward compatibility.
 	installGroup, err := contracts.TenantScopedBusinessGroup(r, "/install", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
 	if err != nil {
 		panic(err)
 	}
 	installSvc := install.InitInstallModule(installGroup, db, hostService)
+	installSvc.SetClusterService(clusterSvc)
 
 	// Velero Backup module (v1.2 real integration: CRD create/delete, status
 	// reconciler, tenant + data scope on reads). Routes use the same
@@ -132,8 +137,23 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	}
 	backup.InitBackupModule(backupGroup, db, clusterSvc, namespaceSvc)
 
-	// Initialize RBAC module
+	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
 	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)
+	if ownerReader, oErr := contracts.RegisteredBusinessOwnerLifecycleReader(); oErr == nil && ownerReader != nil {
+		rbacSvc.Controller().SetOwnerLifecycleReader(ownerReader)
+	}
+	userHook := rbacSvc.UserStatusChangeHook()
+	contracts.RegisterUserStatusChangeHook("k8s-rbac-revoke", func(ctx context.Context, evt contracts.UserStatusChangeEvent) {
+		_ = userHook(ctx, evt.TenantID, evt.UserID, evt.Action)
+	})
+	contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
+
+	// Initialize Unified Sync Center module (Stage 3/5).
+	syncEngine := k8ssync.InitSyncCenterModule(db, database.RDB, clusterSvc)
+	if len(readers) > 0 && readers[0] != nil {
+		syncEngine.SetBizScopeReader(readers[0])
+	}
+	contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
 
 	workloadHandler := workload.NewWorkloadHandler(workloadSvc, rbacSvc)
 	configMapHandler := configmap.NewConfigMapHandler(configMapSvc, rbacSvc)
@@ -145,10 +165,15 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	contracts.RegisterBackendModules(r, db, contracts.FuncModule{
 		ModuleName: k8sModuleKey,
 		MigrateFunc: func(_ *gorm.DB) error {
-			return migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc)
+			return migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine)
 		},
 		BootstrapFunc: func(_ *gorm.DB) error {
-			return migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc)
+			if err := migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine); err != nil {
+				return err
+			}
+			rbacSvc.Start(context.Background())
+			syncEngine.Start(context.Background())
+			return nil
 		},
 		SeedMenusFunc: seedMenus,
 		SeedI18nFunc:  seedI18n,
@@ -168,7 +193,9 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 			helmHandler.RegisterRoutes(k8s)
 			ingressHandler.RegisterRoutes(k8s)
 			storageHandler.RegisterRoutes(k8s)
-			// Install and RBAC routes are already registered in their Init functions
+			installSvc.RegisterRoutes(k8s)
+			rbacSvc.RegisterRoutes(k8s)
+			syncEngine.RegisterRoutes(k8s)
 		},
 	})
 	return NewTargetReader(clusterSvc)

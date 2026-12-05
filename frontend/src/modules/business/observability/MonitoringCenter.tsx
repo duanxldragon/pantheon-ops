@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag } from '@arco-design/web-react';
-import { IconDelete, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
+import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Typography } from '@arco-design/web-react';
+import { IconCopy, IconDelete, IconPlus, IconRefresh, IconThunderbolt } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import type { EChartsOption } from 'echarts';
 import {
   AppModal,
   AppTable,
@@ -14,6 +15,9 @@ import {
   PageLoading,
   SearchToolbar,
 } from '../../../components';
+import ChartBox from '../../../components/data-display/ChartBox';
+import TimeRangeFilter, { type TimeRangePreset } from '../../../components/patterns/filters/TimeRangeFilter';
+import { formatDateTime } from '../../../core/format/dateTime';
 import { usePermission, isForbiddenRequestError } from '@duanxldragon/pantheon-base-ui';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../bizscope/api';
 import { getHostList, type HostRow } from '../cmdb/host/api';
@@ -24,10 +28,14 @@ import {
   deleteMonitoringTarget,
   getDatasourceList,
   getMonitoringTargetList,
-  testDatasourceConnection,
+  listMetricLabels,
+  probeMonitoringTarget,
   queryMetrics,
+  queryMetricsRange,
+  testDatasourceConnection,
   type DatasourcePayload,
   type DatasourceRow,
+  type MetricsRangeSeries,
   type MonitoringTargetRow,
   type QueryDuration,
   type QueryRecipe,
@@ -62,6 +70,12 @@ function datasourceTypeColor(value: string): string {
   return 'arcoblue';
 }
 
+function targetHealthColor(health: string): string {
+  if (health === 'up' || health === 'healthy') return 'green';
+  if (health === 'down' || health === 'unhealthy') return 'red';
+  return 'orange';
+}
+
 function datasourceStatusColor(value: string): string {
   if (value === 'healthy') {
     return 'green';
@@ -74,18 +88,98 @@ function datasourceStatusColor(value: string): string {
 
 interface MetricResultRow { id: number; series: string; timestamp: string; value: string }
 
+const METRICS_TIME_PRESETS: readonly TimeRangePreset[] = [
+  { labelKey: 'business.observability.chart.preset15m', minutes: 15 },
+  { labelKey: 'business.observability.chart.preset1h', hours: 1 },
+  { labelKey: 'business.observability.chart.preset6h', hours: 6 },
+  { labelKey: 'business.observability.chart.preset24h', hours: 24 },
+  { labelKey: 'business.observability.chart.preset7d', hours: 168 },
+];
+
+function extractRangeSeries(resp: { series?: MetricsRangeSeries[]; data?: { result?: Array<{ metric: Record<string, string>; values?: [number, string][] }> } } | null | undefined): MetricsRangeSeries[] {
+  if (!resp) return [];
+  if (Array.isArray(resp.series) && resp.series.length > 0) {
+    return resp.series;
+  }
+  const matrix = resp.data?.result;
+  if (!Array.isArray(matrix)) return [];
+  return matrix.map((item) => ({
+    metric: item.metric ?? {},
+    points: (item.values ?? [])
+      .map(([ts, val]) => ({ timestamp: Number(ts) * 1000, value: Number(val) }))
+      .filter((p) => Number.isFinite(p.timestamp) && Number.isFinite(p.value)),
+  }));
+}
+
+function buildMetricsChartOption(seriesList: MetricsRangeSeries[]): EChartsOption {
+  const series = seriesList.slice(0, 12).map((item, idx) => {
+    const label = Object.entries(item.metric)
+      .slice(0, 3)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(', ');
+    return {
+      name: label || `series-${idx + 1}`,
+      type: 'line' as const,
+      showSymbol: false,
+      smooth: true,
+      data: item.points.map((pt) => [pt.timestamp > 1e12 ? pt.timestamp : pt.timestamp * 1000, pt.value]),
+    };
+  });
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { type: 'scroll', bottom: 0 },
+    grid: { left: 48, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'time' },
+    yAxis: { type: 'value', scale: true },
+    series,
+  };
+}
+
+function readMetricsDeepLink() {
+  if (typeof window === 'undefined') {
+    return { tab: 'queries' as const, query: '', time: { mode: 'relative' as const, duration: '15m' as QueryDuration } };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get('tab');
+  const tab = rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets' ? rawTab : 'queries';
+  const query = (params.get('query') ?? '').trim().slice(0, 512);
+  const start = params.get('start') ?? '';
+  const end = params.get('end') ?? '';
+  const startMs = Date.parse(start);
+  const endMs = Date.parse(end);
+  const time: QueryTime = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+    ? { mode: 'absolute', start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() }
+    : { mode: 'relative', duration: '15m' };
+  return { tab, query, time };
+}
+
+function buildPromqlFromRecipe(recipe: QueryRecipe | null, rawQuery: string): string {
+  if (rawQuery.trim()) return rawQuery.trim();
+  if (!recipe || !recipe.rules.length) return 'up';
+  const metricRule = recipe.rules.find((r) => r.field === '__name__' || r.field === 'metric');
+  const metricName = metricRule?.value?.trim() || 'up';
+  const filters = recipe.rules
+    .filter((r) => r !== metricRule && r.field && r.value)
+    .map((r) => `${r.field}${r.op === '!=' ? '!=' : '='}"${r.value}"`)
+    .join(',');
+  return filters ? `${metricName}{${filters}}` : metricName;
+}
+
 function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const { t } = useTranslation();
   const key = (suffix: string) => `business.observability.workspace.${suffix}`;
   const metricSources = sources.filter((source) => source.type === 'prometheus' || source.type === 'victoriametrics');
+  const [initialDeepLink] = useState(() => readMetricsDeepLink());
   const [sourceId, setSourceId] = useState<number>();
   const source = metricSources.find((item) => item.id === sourceId);
   const kind = source?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus';
-  const [recipe, setRecipe] = useState<QueryRecipe | null>(() => initialQueryRecipe('prometheus'));
-  const [rawQuery, setRawQuery] = useState('');
-  const [time, setTime] = useState<QueryTime>({ mode: 'relative', duration: '15m' });
+  const [recipe, setRecipe] = useState<QueryRecipe | null>(() => (initialDeepLink.query ? null : initialQueryRecipe('prometheus')));
+  const [rawQuery, setRawQuery] = useState(() => initialDeepLink.query);
+  const [time, setTime] = useState<QueryTime>(() => initialDeepLink.time);
   const [limit, setLimit] = useState(100);
   const [rows, setRows] = useState<MetricResultRow[]>([]);
+  const [rangeSeries, setRangeSeries] = useState<MetricsRangeSeries[]>([]);
+  const [availableLabels, setAvailableLabels] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -93,9 +187,10 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [completed, setCompleted] = useState<{ start: string; end: string; limit: number; warningCount: number } | null>(null);
   const request = useRef<AbortController | null>(null);
+  const preserveDeepLink = useRef(Boolean(initialDeepLink.query));
   const clear = useCallback(() => {
     request.current?.abort(); request.current = null;
-    setRows([]); setLoading(false); setError(false); setCompleted(null); setRestored(false); setHistoryUnavailable(false);
+    setRows([]); setRangeSeries([]); setLoading(false); setError(false); setCompleted(null); setRestored(false); setHistoryUnavailable(false);
   }, []);
   const { epoch, snapshot, isCurrent } = useQueryWorkspaceIdentity(useCallback(() => {
     clear(); setSourceId(undefined); setRecipe(null); setRawQuery(''); setForbidden(false);
@@ -109,10 +204,32 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
       if (!active) return;
       clear();
       const next = sources.find((item) => (item.type === 'prometheus' || item.type === 'victoriametrics') && item.isDefault) ?? sources.find((item) => item.type === 'prometheus' || item.type === 'victoriametrics');
-      setSourceId(next?.id); setRecipe(initialQueryRecipe(next?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus'));
+      setSourceId(next?.id);
+      if (preserveDeepLink.current) {
+        preserveDeepLink.current = false;
+      } else {
+        setRecipe(initialQueryRecipe(next?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus'));
+      }
     });
     return () => { active = false; };
   }, [sources, sourceId, clear]);
+  useEffect(() => {
+    if (!source || typeof listMetricLabels !== 'function') {
+      queueMicrotask(() => setAvailableLabels([]));
+      return;
+    }
+    const controller = new AbortController();
+    void listMetricLabels(source.id, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setAvailableLabels((res?.labels ?? res?.data ?? []).slice(0, 20));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAvailableLabels([]);
+      });
+    return () => controller.abort();
+  }, [source]);
   useEffect(() => () => { request.current?.abort(); }, []);
   const restore = useCallback((value: QueryRestoration) => {
     setSourceId(value.datasourceId); setRecipe(value.recipe); setRawQuery(''); setTime(value.time); setLimit(value.limit); setRestored(true); setForbidden(false);
@@ -142,6 +259,22 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
         return { id, series: labels.map(([field, value]) => `${field.slice(0, 80)}=${value.slice(0, 160)}`).join(', '), timestamp: date.toISOString(), value: item.value[1].slice(0, 80) };
       });
       setRows(values); setCompleted({ ...bounds, limit: rowLimit, warningCount: warnings?.length ?? 0 }); setHistoryUnavailable(response.historyUnavailable);
+      if (typeof queryMetricsRange === 'function') {
+        const promql = buildPromqlFromRecipe(safeRecipe, rawQuery);
+        void queryMetricsRange(
+          source.id,
+          { query: promql, start: bounds.start, end: bounds.end, step: '60s' },
+          controller.signal,
+        )
+          .then((rangeResp) => {
+            if (!controller.signal.aborted && isCurrent(captured)) {
+              setRangeSeries(extractRangeSeries(rangeResp));
+            }
+          })
+          .catch(() => {
+            // range chart is progressive enhancement; instant table remains authoritative
+          });
+      }
     } catch (failure) {
       if (controller.signal.aborted || request.current !== controller || !isCurrent(captured)) return;
       if (isForbiddenRequestError(failure)) deny(); else setError(true);
@@ -149,6 +282,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
       if (request.current === controller) { request.current = null; setLoading(false); }
     }
   };
+  const chartOption = useMemo(() => buildMetricsChartOption(rangeSeries), [rangeSeries]);
   const columns: ColumnProps<MetricResultRow>[] = [
     { title: t(key('series')), dataIndex: 'series', ellipsis: true },
     { title: t(key('sampleTime')), dataIndex: 'timestamp', width: 240 },
@@ -159,11 +293,54 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
       inlineFilters={<Select aria-label={t('business.observability.common.datasource')} value={sourceId} placeholder={t('business.observability.common.datasource')} style={{ width: 240 }} onChange={(id) => { clear(); setSourceId(id); setRawQuery(''); setForbidden(false); setRecipe(initialQueryRecipe(metricSources.find((item) => item.id === id)?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus')); }}>{metricSources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select>}
       extra={<Space wrap><Button type="primary" disabled={loading || forbidden || !source || (!recipe && !rawQuery.trim())} onClick={() => void run()}>{t(key('run'))}</Button><Button disabled={!loading} onClick={clear}>{t('business.observability.logs.stop')}</Button></Space>} />
     <QueryWorkspaceHistory selectionKey={JSON.stringify([rawQuery, time, limit])} sourceId={sourceId} kind={kind} sources={metricSources} recipe={recipe} onRecipeChange={(value) => { clear(); setRecipe(value); setRawQuery(''); if (value) setLimit(value.limit); }} onBeforeRestore={clear} onRestore={restore} onDenied={deny} epoch={epoch} forbidden={forbidden} />
-    {!recipe && <div className="observability-workspace-controls"><Select aria-label={t(key('duration'))} value={time.mode === 'relative' ? time.duration : 'absolute'} style={{ width: 180 }} onChange={(duration) => { clear(); setTime({ mode: 'relative', duration: duration as QueryDuration }); }}>{time.mode === 'absolute' && <Select.Option value="absolute" disabled>{t(key('absoluteRestored'))}</Select.Option>}{['5m', '15m', '1h', '6h', '24h'].map((duration) => <Select.Option key={duration} value={duration}>{t(key(`duration.${duration}`))}</Select.Option>)}</Select></div>}
+    {!recipe && (
+      <div className="observability-workspace-controls">
+        <Select aria-label={t(key('duration'))} value={time.mode === 'relative' ? time.duration : 'absolute'} style={{ width: 180 }} onChange={(duration) => { clear(); setTime({ mode: 'relative', duration: duration as QueryDuration }); }}>
+          {time.mode === 'absolute' && <Select.Option value="absolute" disabled>{t(key('absoluteRestored'))}</Select.Option>}
+          {['5m', '15m', '1h', '6h', '24h'].map((duration) => <Select.Option key={duration} value={duration}>{t(key(`duration.${duration}`))}</Select.Option>)}
+        </Select>
+        <TimeRangeFilter
+          value={time.mode === 'absolute' ? { startedAt: time.start, endedAt: time.end } : {}}
+          presets={METRICS_TIME_PRESETS}
+          onChange={({ startedAt, endedAt }) => {
+            clear();
+            setTime({ mode: 'absolute', start: new Date(startedAt).toISOString(), end: new Date(endedAt).toISOString() });
+          }}
+        />
+      </div>
+    )}
+    {!recipe && availableLabels.length > 0 ? (
+      <Space wrap size={6}>
+        <span>{t('business.observability.chart.quickLabels')}</span>
+        {availableLabels.slice(0, 10).map((label) => (
+          <Tag
+            key={label}
+            size="small"
+            style={{ cursor: 'pointer' }}
+            onClick={() => {
+              setRawQuery((prev) => (prev ? `${prev} ${label}=""` : `{${label}=""}`));
+            }}
+          >
+            {label}
+          </Tag>
+        ))}
+      </Space>
+    ) : null}
     <div className="observability-workspace-controls"><label>{t('business.observability.logs.limit')} <InputNumber aria-label={t('business.observability.logs.limit')} min={1} max={1000} value={limit} onChange={(value) => { if (Number.isInteger(value) && value >= 1 && value <= 1000) { clear(); setLimit(value); if (recipe) setRecipe({ ...recipe, limit: value }); } }} /></label><span className="observability-workspace-note">{t(key('metricsBudget'))}</span></div>
     {restored && <Alert type="info" content={t(key('restoredRun'))} />}
     {historyUnavailable && <Alert type="warning" content={t(key('historyUnavailable'))} />}
     {completed && completed.warningCount > 0 && <Alert type="warning" content={t(key('metricsPartial'), { count: completed.warningCount })} />}
+    {rangeSeries.length > 0 ? (
+      <Card className="page-panel" title={t('business.observability.chart.trendTitle')}>
+        <ChartBox
+          option={chartOption}
+          height={260}
+          loading={loading}
+          empty={rangeSeries.length === 0}
+          ariaLabel={t('business.observability.chart.trendTitle')}
+        />
+      </Card>
+    ) : null}
     <Card className="page-panel system-list__table-card">
       {completed && <p className="observability-workspace-note">{t(key('metricsContext'), completed)}</p>}
       {loading && <PageLoading />}
@@ -319,26 +496,76 @@ export default function MonitoringCenter() {
     }
   }, [datasourceForm, load, t]);
 
+  const [probingTargetId, setProbingTargetId] = useState<number | null>(null);
+  const httpSdUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/api/v1/business/observability/targets/http-sd`
+    : '/api/v1/business/observability/targets/http-sd';
+
+  const handleProbeTarget = useCallback(async (id: number) => {
+    setProbingTargetId(id);
+    try {
+      const res = await probeMonitoringTarget(id);
+      Message.success(
+        t('business.observability.monitoring.probeSuccess', {
+          status: res.healthStatus || res.status || 'ok',
+        }),
+      );
+      await load();
+    } catch {
+      Message.error(t('business.observability.monitoring.probeFailed'));
+    } finally {
+      setProbingTargetId(null);
+    }
+  }, [load, t]);
+
   const targetColumns = useMemo<ColumnProps<MonitoringTargetRow>[]>(
     () => [
-      { title: t('observability.metric_source.name'), dataIndex: 'targetName', width: 200 },
-      { title: t('business.observability.monitoring.field.cmdbHost'), dataIndex: 'hostName', width: 200, render: (_: unknown, row) => row.hostName ? `${row.hostName} (${row.hostIp ?? '-'})` : '-' },
-      { title: t('observability.metric_source.type'), dataIndex: 'targetType', width: 140 },
-      { title: t('observability.metric_source.endpoint'), dataIndex: 'endpoint', width: 260, ellipsis: true },
-      { title: t('business.observability.metricSource.metricsPath'), dataIndex: 'metricsPath', width: 150 },
-      { title: t('observability.metric_source.status'), dataIndex: 'status', width: 110, render: (_: unknown, row) => <Tag color={row.status === 'up' ? 'green' : 'orange'}>{row.status}</Tag> },
+      { title: t('observability.metric_source.name'), dataIndex: 'targetName', width: 180 },
+      { title: t('business.observability.monitoring.field.cmdbHost'), dataIndex: 'hostName', width: 180, render: (_: unknown, row) => row.hostName ? `${row.hostName} (${row.hostIp ?? '-'})` : '-' },
+      { title: t('observability.metric_source.type'), dataIndex: 'targetType', width: 120 },
+      { title: t('observability.metric_source.endpoint'), dataIndex: 'endpoint', width: 240, ellipsis: true },
+      { title: t('business.observability.metricSource.metricsPath'), dataIndex: 'metricsPath', width: 130 },
+      {
+        title: t('observability.metric_source.status'),
+        dataIndex: 'healthStatus',
+        width: 120,
+        render: (_: unknown, row) => {
+          const health = row.healthStatus || row.status;
+          return <Tag color={targetHealthColor(health)}>{health}</Tag>;
+        },
+      },
+      {
+        title: t('business.observability.monitoring.lastProbeAt'),
+        dataIndex: 'lastProbeAt',
+        width: 170,
+        render: (val?: string) => (val ? formatDateTime(val) : '-'),
+      },
       {
         title: t('common.action'),
-        width: 90,
+        width: 180,
         fixed: 'right',
-        render: (_: unknown, row) => canDelete ? (
-          <Popconfirm title={t('observability.metric_source.delete_confirm')} onOk={async () => { await deleteMonitoringTarget(row.id); await load(); }}>
-            <Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button>
-          </Popconfirm>
-        ) : null,
+        render: (_: unknown, row) => (
+          <Space>
+            {canTest ? (
+              <Button
+                type="text"
+                icon={<IconThunderbolt />}
+                loading={probingTargetId === row.id}
+                onClick={() => void handleProbeTarget(row.id)}
+              >
+                {t('business.observability.monitoring.probeNow')}
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Popconfirm title={t('observability.metric_source.delete_confirm')} onOk={async () => { await deleteMonitoringTarget(row.id); await load(); }}>
+                <Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        ),
       },
     ],
-    [canDelete, load, t],
+    [canDelete, canTest, handleProbeTarget, load, probingTargetId, t],
   );
 
   const datasourceColumns = useMemo<ColumnProps<DatasourceRow>[]>(
@@ -380,11 +607,32 @@ export default function MonitoringCenter() {
             { key: 'datasources', label: t('business.observability.monitoring.hero.datasources'), value: datasources.length },
           ]}
         />
-          <Tabs defaultActiveTab="targets">
+          <Tabs defaultActiveTab={readMetricsDeepLink().tab}>
             <TabPane key="queries" title={t('business.observability.workspace.metricsTab')}>
               {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
             </TabPane>
             <TabPane key="targets" title={t('business.observability.monitoring.targetsTab')}>
+              <Alert
+                type="info"
+                style={{ marginBottom: 12 }}
+                content={
+                  <Space wrap>
+                    <span>{t('business.observability.monitoring.httpSdLabel')}</span>
+                    <Typography.Text code>{httpSdUrl}</Typography.Text>
+                    <Button
+                      type="text"
+                      size="mini"
+                      icon={<IconCopy />}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(httpSdUrl);
+                        Message.success(t('common.copied'));
+                      }}
+                    >
+                      {t('common.copy')}
+                    </Button>
+                  </Space>
+                }
+              />
               <SearchToolbar onClearAll={() => undefined} extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined} />
               <Card className="page-panel system-list__table-card">
                 {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : targets.length === 0 ? <PageEmpty description={t('business.observability.metricSource.empty')} /> : <AppTable rowKey="id" columns={targetColumns} data={targets} pagination={false} scroll={{ x: 'max-content' }} />}

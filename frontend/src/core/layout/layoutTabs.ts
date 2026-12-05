@@ -1,3 +1,4 @@
+import { getShellHomePath } from '../router/defaultPath';
 import { OPENED_TABS_STORAGE_KEY } from '../shellState';
 
 export interface OpenedPageTab {
@@ -8,43 +9,62 @@ export interface OpenedPageTab {
   pinned?: boolean;
 }
 
-export type TabActionKey = 'close' | 'closeOthers' | 'closeRight' | 'closeAll' | 'togglePin';
+export type TabActionKey =
+  | 'refresh'
+  | 'close'
+  | 'closeOthers'
+  | 'closeRight'
+  | 'closeAll'
+  | 'togglePin';
 
 export function buildOpenedPageTab(
   path: string,
   fallbackTitle: string,
   options: Partial<OpenedPageTab> = {},
+  homePath: string = getShellHomePath(),
 ): OpenedPageTab {
   return {
     path,
     titleKey: options.titleKey,
     fallbackTitle,
-    closable: options.closable ?? path !== '/dashboard',
-    pinned: options.pinned ?? path === '/dashboard',
+    closable: options.closable ?? path !== homePath,
+    pinned: options.pinned ?? path === homePath,
   };
 }
 
-export function normalizeOpenedPageTab(item: OpenedPageTab): OpenedPageTab {
+export function normalizeOpenedPageTab(
+  item: OpenedPageTab,
+  homePath: string = getShellHomePath(),
+): OpenedPageTab {
   return {
     ...item,
-    closable: item.path !== '/dashboard' && item.closable !== false,
-    pinned: item.path === '/dashboard' || Boolean(item.pinned),
+    closable: item.path !== homePath && item.closable !== false,
+    pinned: item.path === homePath || Boolean(item.pinned),
   };
 }
 
-export function normalizeOpenedTabs(tabs: OpenedPageTab[]): OpenedPageTab[] {
-  return tabs.map((item) => normalizeOpenedPageTab(item));
+export function normalizeOpenedTabs(
+  tabs: OpenedPageTab[],
+  homePath: string = getShellHomePath(),
+): OpenedPageTab[] {
+  return tabs.map((item) => normalizeOpenedPageTab(item, homePath));
 }
 
-export function orderOpenedTabs(tabs: OpenedPageTab[]): OpenedPageTab[] {
-  const dashboardTabs = tabs.filter((item) => item.path === '/dashboard');
-  const pinnedTabs = tabs.filter((item) => item.path !== '/dashboard' && item.pinned);
-  const regularTabs = tabs.filter((item) => item.path !== '/dashboard' && !item.pinned);
-  return [...dashboardTabs, ...pinnedTabs, ...regularTabs];
+export function orderOpenedTabs(
+  tabs: OpenedPageTab[],
+  homePath: string = getShellHomePath(),
+): OpenedPageTab[] {
+  const homeTabs = tabs.filter((item) => item.path === homePath);
+  const pinnedTabs = tabs.filter((item) => item.path !== homePath && item.pinned);
+  const regularTabs = tabs.filter((item) => item.path !== homePath && !item.pinned);
+  return [...homeTabs, ...pinnedTabs, ...regularTabs];
 }
 
-export function limitOpenedTabs(tabs: OpenedPageTab[]): OpenedPageTab[] {
-  const orderedTabs = orderOpenedTabs(tabs);
+export function limitOpenedTabs(
+  tabs: OpenedPageTab[],
+  homePath: string = getShellHomePath(),
+): OpenedPageTab[] {
+  const orderedTabs = orderOpenedTabs(tabs, homePath);
   const protectedTabs = orderedTabs.filter((item) => item.pinned);
   const regularTabs = orderedTabs.filter((item) => !item.pinned);
   const regularCapacity = 8 - protectedTabs.length;
@@ -54,7 +74,7 @@ export function limitOpenedTabs(tabs: OpenedPageTab[]): OpenedPageTab[] {
   return [...protectedTabs, ...regularTabs.slice(-regularCapacity)];
 }
 
-export function readOpenedTabs(): OpenedPageTab[] {
+export function readOpenedTabs(homePath: string = getShellHomePath()): OpenedPageTab[] {
   try {
     const rawValue = globalThis.localStorage.getItem(OPENED_TABS_STORAGE_KEY);
     if (!rawValue) {
@@ -67,7 +87,9 @@ export function readOpenedTabs(): OpenedPageTab[] {
     return orderOpenedTabs(
       normalizeOpenedTabs(
         parsed.filter((item) => typeof item.path === 'string' && item.path.startsWith('/')),
+        homePath,
       ),
+      homePath,
     );
   } catch {
     return [];
@@ -84,7 +106,9 @@ export function selectAccessibleTabs(
 export function mergeOpenedTabsIntoState(
   currentTabs: OpenedPageTab[],
   nextTab: OpenedPageTab,
-  dashboardTitle: string,
+  homeTitle: string,
+  homePath: string = getShellHomePath(),
+  homeTitleKey = 'dashboard.title',
 ): OpenedPageTab[] {
   const existingIndex = currentTabs.findIndex((item) => item.path === nextTab.path);
   const mergedTabs =
@@ -95,15 +119,20 @@ export function mergeOpenedTabsIntoState(
             : item,
         )
       : [...currentTabs, nextTab];
-  const dashboardTab = buildOpenedPageTab('/dashboard', dashboardTitle, {
-    titleKey: 'dashboard.title',
-    closable: false,
-    pinned: true,
-  });
-  const normalizedTabs = mergedTabs.some((item) => item.path === '/dashboard')
+  const homeTab = buildOpenedPageTab(
+    homePath,
+    homeTitle,
+    {
+      titleKey: homeTitleKey,
+      closable: false,
+      pinned: true,
+    },
+    homePath,
+  );
+  const normalizedTabs = mergedTabs.some((item) => item.path === homePath)
     ? mergedTabs
-    : [dashboardTab, ...mergedTabs];
-  const limitedTabs = limitOpenedTabs(normalizeOpenedTabs(normalizedTabs));
+    : [homeTab, ...mergedTabs];
+  const limitedTabs = limitOpenedTabs(normalizeOpenedTabs(normalizedTabs, homePath), homePath);
   globalThis.localStorage.setItem(OPENED_TABS_STORAGE_KEY, JSON.stringify(limitedTabs));
   return limitedTabs;
 }

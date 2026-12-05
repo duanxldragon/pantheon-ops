@@ -112,7 +112,7 @@ func (h *BackupHandler) CreateStorageLocation(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	common.SetAuditMetadata(c, "创建 Velero 存储位置", common.BusinessInsert)
 
-	resp, err := h.service(c).CreateStorageLocation(req, createdBy)
+	resp, err := h.service(c).CreateStorageLocation(req, createdBy, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_create_failed")
 		return
@@ -132,7 +132,7 @@ func (h *BackupHandler) ListStorageLocations(c *gin.Context) {
 		}
 		clusterID = parsed
 	}
-	resp, err := h.service(c).ListStorageLocationsByCluster(clusterID)
+	resp, err := h.service(c).ListStorageLocationsByCluster(clusterID, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_list_failed")
 		return
@@ -147,7 +147,7 @@ func (h *BackupHandler) GetStorageLocation(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.service(c).GetStorageLocation(id)
+	resp, err := h.service(c).GetStorageLocation(id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_get_failed")
 		return
@@ -169,7 +169,7 @@ func (h *BackupHandler) UpdateStorageLocation(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "更新 Velero 存储位置", common.BusinessUpdate)
 
-	if err := h.service(c).UpdateStorageLocation(id, req); err != nil {
+	if err := h.service(c).UpdateStorageLocation(id, req, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_update_failed")
 		return
 	}
@@ -185,7 +185,7 @@ func (h *BackupHandler) DeleteStorageLocation(c *gin.Context) {
 	}
 	common.SetAuditMetadata(c, "删除 Velero 存储位置", common.BusinessDelete)
 
-	if err := h.service(c).DeleteStorageLocation(id); err != nil {
+	if err := h.service(c).DeleteStorageLocation(id, common.GetDataScope(c)); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.backup.location_delete_failed")
 		return
 	}

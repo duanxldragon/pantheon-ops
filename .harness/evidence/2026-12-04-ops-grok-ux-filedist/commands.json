@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-04-ops-grok-ux-filedist",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows MinGW64 CGO + MySQL 8.0.36 + Redis 7 + Real Host 115.190.251.143 (k3s v1.37.2, ArgoCD v3.1.7, Velero v1.19.0, MinIO, Prometheus, VictoriaMetrics, Loki, Tempo)",
+    "head": "feat/ops-2026-12-04-remediation"
+  },
+  "commands": [
+    {
+      "command": "go test -race -count=1 -timeout 20m ./modules/business/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All 31/31 business packages passed with CGO race detector against real MySQL 8.0 and isolated Redis."
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=origin/main --timeout 5m ./modules/business/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 issues across all modified and new business Go packages."
+    },
+    {
+      "command": "npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 TS/ESLint errors, all 14 prebuild static contract gates passed, Vite build succeeded, 70/70 test files (492/492 tests) passed."
+    },
+    {
+      "command": "npm run check:business-boundaries && npm run check:gorm-sql-literal && npm run check:business-overlay && npm run check:shared-drift && npm run check:structure && npm run check:duplication",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "900 shared files verified against pantheon-base-v0.20.0 (0 unexpected drift), 0 boundary/SQL-literal/structure findings, duplication 0.98%."
+    },
+    {
+      "command": "Real-host end-to-end live acceptance against 115.190.251.143 + Playwright 12-route browser visual check (1440x900 & 390x844, light/dark)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "9/9 live domain acceptance checks passed; 12/12 Playwright browser routes passed with 0 console/page errors and 0px overflow. Full sanitized log: .harness/evidence/2026-12-04-ops-grok-ux-filedist/runtime-verification.txt"
+    }
+  ],
+  "knownGaps": [],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-04-ops-grok-ux-filedist/runtime-verification.txt"
+  ],
+  "runtimeMetrics": [
+    "115.190.251.143 live acceptance: 9/9 domain scenarios passed; Prometheus/VM query_range series=1; MonitoringTarget probe=up; Playwright 12/12 routes 0 console/page errors & 0px overflow."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/dashboard",
+      "checkedStates": [
+        "default",
+        "dark"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Playwright Chromium live verification passed across 12 Ops routes at 1440x900 (light & dark, 0 console/page errors, 0px horizontal overflow); transient PNG captures omitted from Git and summarized in runtime-verification.txt."
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/k8s/cluster",
+      "checkedStates": [
+        "mobile"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Playwright Chromium mobile verification passed across 12 Ops routes at 390x844 (0 console/page errors, 0px horizontal overflow); transient PNG captures omitted from Git and summarized in runtime-verification.txt."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-grok-ux-filedist/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-grok-ux-filedist/2026-12-04-ops-grok-ux-filedist.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-04-ops-grok-ux-remediation/plan.md"
+    ]
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-04-ops-grok-ux-filedist/runtime-verification.txt",
+    ".harness/evidence/2026-12-04-ops-grok-ux-filedist/summary.md",
+    ".harness/evidence/2026-12-04-ops-grok-ux-filedist/review.md"
+  ]
+}

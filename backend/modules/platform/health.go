@@ -89,6 +89,26 @@ func logHealthDependencyFailure(dependency, requestID string, err error) {
 
 func RegisterHealthRoutes(r *gin.RouterGroup, db *gorm.DB) {
 	r.GET("/health", healthHandler(db))
+	r.GET("/healthz", livenessHandler())
+	r.GET("/readyz", healthHandler(db))
+}
+
+// RegisterRootHealthRoutes exposes standard Kubernetes liveness/readiness
+// probes at the engine root (/healthz, /readyz) without an /api/v1 prefix.
+func RegisterRootHealthRoutes(r *gin.Engine, db *gorm.DB) {
+	r.GET("/healthz", livenessHandler())
+	r.GET("/readyz", healthHandler(db))
+}
+
+func livenessHandler() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		common.SuccessWithStatus(c, http.StatusOK, healthResp{
+			Status:    "ok",
+			Service:   "pantheon-platform",
+			Timestamp: time.Now().UTC().Format(time.RFC3339),
+			RequestID: common.GetRequestID(c),
+		})
+	}
 }
 
 func healthHandler(db *gorm.DB) gin.HandlerFunc {

@@ -500,7 +500,7 @@ test.describe('Service business module smoke', () => {
       await page.getByRole('tab', { name: '服务实例', exact: true }).click();
       const instancePanel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
       await expect(instancePanel).toContainText(`${token}-service`);
-      await expect(instancePanel).toContainText(`主机 #${hostId}`);
+      await expect(instancePanel).toContainText(new RegExp(`${token}-host|主机 #${hostId}`));
       await expectNoVisibleServiceI18nKeys(page);
       await page.screenshot({ path: testInfo.outputPath('service-catalog-desktop.png') });
       expect(consoleErrors).toEqual([]);
@@ -576,7 +576,7 @@ test.describe('Service instance deploy entry (T20)', () => {
     expect(instanceReads().at(-1)?.searchParams.get('page')).toBe('1');
 
     await panel.locator('.arco-select-view').filter({ hasText: '目标类型' }).click();
-    await page.locator('.arco-select-option:visible').filter({ hasText: /^k8s$/ }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^(k8s|Kubernetes)$/i }).click();
     await expect.poll(() => instanceReads().some((url) => url.searchParams.get('targetType') === 'k8s')).toBe(true);
 
     await panel.locator('.arco-select-view').filter({ hasText: '状态' }).click();

@@ -147,6 +147,9 @@ export function deleteBizScope(id: number) {
 
 export interface BizScopeQuery {
   keyword?: string;
+  code?: string;
+  name?: string;
+  owner?: string;
   environment?: string;
   status?: string;
 }

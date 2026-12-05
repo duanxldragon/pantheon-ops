@@ -1,5 +1,6 @@
 export interface UserPlatformPreferences {
   theme?: 'indigo' | 'emerald' | 'violet' | 'slate';
+  colorMode?: 'light' | 'dark' | 'system';
   language?: 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR' | 'fr-FR';
   layoutMode?: 'vertical' | 'horizontal';
   densityMode?: 'comfortable' | 'compact';

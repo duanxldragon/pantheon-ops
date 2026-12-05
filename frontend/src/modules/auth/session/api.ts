@@ -87,6 +87,13 @@ export function revokeSession(sessionId: string) {
   });
 }
 
+export function revokeOtherSessions() {
+  return apiRequest<{ revokedCount?: number; revoked?: boolean }>({
+    url: '/auth/sessions/revoke-others',
+    method: 'post',
+  });
+}
+
 // Every caller treats logout as best effort: AppLayout awaits it through
 // resolveSilently and then tears down local state regardless of the outcome.
 // During a session teardown the CSRF pair is usually already gone, so the

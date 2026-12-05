@@ -238,10 +238,31 @@ func (s *ArgoCDService) toServerResponse(r *ArgoCDServer) *ServerResponse {
 
 // AddRepository registers a Git repository both in Argo CD and in the local registry.
 func (s *ArgoCDService) AddRepository(req AddRepositoryRequest, createdBy string) (*RepositoryResponse, error) {
-	// Verify server exists
+	// Verify server exists inside caller's tenant before any remote call.
 	var server ArgoCDServer
 	if err := s.Scoped(s.db).Where(idWhereClause, req.ServerID).First(&server).Error; err != nil {
 		return nil, fmt.Errorf("server.not_found: %w", err)
+	}
+
+	authToken, err := DecryptSecret(server.AuthToken)
+	if err != nil {
+		return nil, fmt.Errorf("decryption_failed: %w", err)
+	}
+	client, err := s.newClient(server.Endpoint, authToken, server.CACert)
+	if err != nil {
+		return nil, err
+	}
+	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 10*time.Second)
+	defer cancel()
+	if err := client.CreateRepository(opCtx, RepositoryPayload{
+		Repo:     req.RepoURL,
+		Name:     req.Name,
+		Type:     req.Type,
+		Username: req.Username,
+		Password: req.Password,
+		SSHKey:   req.SSHKey,
+	}); err != nil {
+		return nil, fmt.Errorf("argocd.repo_create_failed: %w", err)
 	}
 
 	// Encrypt sensitive fields
@@ -264,7 +285,7 @@ func (s *ArgoCDService) AddRepository(req AddRepositoryRequest, createdBy string
 		Username:  req.Username,
 		Password:  encryptedPassword,
 		SSHKey:    encryptedSSHKey,
-		Status:    ArgoCDStatusUnknown,
+		Status:    ArgoCDStatusConnected,
 		CreatedBy: createdBy,
 	}
 	if err := s.db.Create(record).Error; err != nil {
@@ -299,13 +320,59 @@ func (s *ArgoCDService) GetRepository(id uint64) (*RepositoryResponse, error) {
 	return s.toRepositoryResponse(&record), nil
 }
 
-// UpdateRepository re-registers the repository identified by id with the values of req.
+// UpdateRepository updates the repository in Argo CD and in the local registry.
 func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) error {
+	var existing ArgoCDRepository
+	if err := s.Scoped(s.db).First(&existing, id).Error; err != nil {
+		return err
+	}
+	var server ArgoCDServer
+	if err := s.Scoped(s.db).First(&server, existing.ServerID).Error; err != nil {
+		return fmt.Errorf("server.not_found: %w", err)
+	}
+	authToken, err := DecryptSecret(server.AuthToken)
+	if err != nil {
+		return fmt.Errorf("decryption_failed: %w", err)
+	}
+	password := req.Password
+	if password == "" && existing.Password != "" {
+		if plain, decErr := DecryptSecret(existing.Password); decErr == nil {
+			password = plain
+		}
+	}
+	sshKey := req.SSHKey
+	if sshKey == "" && existing.SSHKey != "" {
+		if plain, decErr := DecryptSecret(existing.SSHKey); decErr == nil {
+			sshKey = plain
+		}
+	}
+	username := req.Username
+	if username == "" {
+		username = existing.Username
+	}
+	client, err := s.newClient(server.Endpoint, authToken, server.CACert)
+	if err != nil {
+		return err
+	}
+	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 10*time.Second)
+	defer cancel()
+	if err := client.UpdateRepository(opCtx, existing.RepoURL, RepositoryPayload{
+		Repo:     req.RepoURL,
+		Name:     req.Name,
+		Type:     req.Type,
+		Username: username,
+		Password: password,
+		SSHKey:   sshKey,
+	}); err != nil {
+		return fmt.Errorf("argocd.repo_update_failed: %w", err)
+	}
+
 	updates := map[string]interface{}{
 		"repo_url": req.RepoURL,
 		"name":     req.Name,
 		"branch":   req.Branch,
 		"type":     req.Type,
+		"status":   ArgoCDStatusConnected,
 	}
 	if req.Username != "" {
 		updates["username"] = req.Username
@@ -329,6 +396,27 @@ func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) er
 
 // DeleteRepository removes the repository from Argo CD and from the local registry.
 func (s *ArgoCDService) DeleteRepository(id uint64) error {
+	var existing ArgoCDRepository
+	if err := s.Scoped(s.db).First(&existing, id).Error; err != nil {
+		return err
+	}
+	var server ArgoCDServer
+	if err := s.Scoped(s.db).First(&server, existing.ServerID).Error; err != nil {
+		return fmt.Errorf("server.not_found: %w", err)
+	}
+	authToken, err := DecryptSecret(server.AuthToken)
+	if err != nil {
+		return fmt.Errorf("decryption_failed: %w", err)
+	}
+	client, err := s.newClient(server.Endpoint, authToken, server.CACert)
+	if err != nil {
+		return err
+	}
+	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 10*time.Second)
+	defer cancel()
+	if err := client.DeleteRepository(opCtx, existing.RepoURL); err != nil {
+		return fmt.Errorf("argocd.repo_delete_failed: %w", err)
+	}
 	return changedArgoCDRow(s.Scoped(s.db).Delete(&ArgoCDRepository{}, id))
 }
 
@@ -436,30 +524,66 @@ func (s *ArgoCDService) GetApplication(id uint64) (*ApplicationResponse, error) 
 	return s.toApplicationResponse(&record), nil
 }
 
-// UpdateApplication applies req to the stored application identified by id.
+// UpdateApplication updates the application on the remote Argo CD server and locally.
 func (s *ArgoCDService) UpdateApplication(id uint64, req UpdateApplicationRequest) error {
+	var record ArgoCDApplication
+	if err := s.Scoped(s.db).First(&record, id).Error; err != nil {
+		return err
+	}
 	updates := map[string]interface{}{}
 	if req.SourceRepoURL != "" {
 		updates["source_repo_url"] = req.SourceRepoURL
+		record.SourceRepoURL = req.SourceRepoURL
 	}
 	if req.SourcePath != "" {
 		updates["source_path"] = req.SourcePath
+		record.SourcePath = req.SourcePath
 	}
 	if req.SourceTargetRev != "" {
 		updates["source_target_rev"] = req.SourceTargetRev
+		record.SourceTargetRev = req.SourceTargetRev
 	}
 	if req.DestinationServer != "" {
 		updates["destination_server"] = req.DestinationServer
+		record.DestinationServer = req.DestinationServer
 	}
 	if req.DestinationNS != "" {
 		updates["destination_ns"] = req.DestinationNS
+		record.DestinationNS = req.DestinationNS
 	}
 	if req.Project != "" {
 		updates["project"] = req.Project
+		record.Project = req.Project
 	}
 	if len(updates) == 0 {
-		var record ArgoCDApplication
-		return s.Scoped(s.db).First(&record, id).Error
+		return nil
+	}
+
+	var server ArgoCDServer
+	if err := s.Scoped(s.db).First(&server, record.ServerID).Error; err != nil {
+		return fmt.Errorf("server.not_found: %w", err)
+	}
+	authToken, err := DecryptSecret(server.AuthToken)
+	if err != nil {
+		return fmt.Errorf("decryption_failed: %w", err)
+	}
+	client, err := s.newClient(server.Endpoint, authToken, server.CACert)
+	if err != nil {
+		return err
+	}
+	payload := &CreateApplicationPayload{}
+	payload.Metadata.Name = record.Name
+	payload.Spec.Project = record.Project
+	payload.Spec.Source.RepoURL = record.SourceRepoURL
+	payload.Spec.Source.Path = record.SourcePath
+	payload.Spec.Source.TargetRevision = record.SourceTargetRev
+	payload.Spec.Destination.Server = record.DestinationServer
+	payload.Spec.Destination.Namespace = record.DestinationNS
+
+	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 10*time.Second)
+	defer cancel()
+	if err := client.UpdateApplication(opCtx, record.Name, payload); err != nil {
+		return fmt.Errorf("argocd.update_failed: %w", err)
 	}
 	return s.updateOwned(&ArgoCDApplication{}, id, updates)
 }
@@ -498,6 +622,12 @@ func (s *ArgoCDService) DeleteApplication(id uint64) error {
 // SyncApplication records request acceptance. Only reconciliation of the remote
 // operation and health can complete its history successfully.
 func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistoryResponse, error) {
+	return s.SyncApplicationWithOptions(id, SyncOptions{Revision: revision})
+}
+
+// SyncApplicationWithOptions records request acceptance and forwards revision, prune, and dryRun options to Argo CD.
+func (s *ArgoCDService) SyncApplicationWithOptions(id uint64, opts SyncOptions) (*SyncHistoryResponse, error) {
+	revision := opts.Revision
 	var record ArgoCDApplication
 	if err := s.Scoped(s.db).First(&record, id).Error; err != nil {
 		return nil, err
@@ -516,7 +646,12 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 	opCtx, cancel := withCustomTimeout(s.db.Statement.Context, 30*time.Second)
 	defer cancel()
 	history := &ArgoCDSyncHistory{}
-	var requestErr error
+	var appName string
+	alreadyRunning := false
+
+	// Phase 1: short transaction to validate source consistency, deduplicate
+	// concurrent syncs, create the running history row, and release the FOR UPDATE
+	// row lock BEFORE performing any external HTTP call to ArgoCD.
 	err = s.db.WithContext(opCtx).Transaction(func(tx *gorm.DB) error {
 		var current ArgoCDApplication
 		if err := s.Scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
@@ -531,51 +666,72 @@ func (s *ArgoCDService) SyncApplication(id uint64, revision string) (*SyncHistor
 				return errors.New("business.cicd.application.syncInProgress")
 			}
 			*history = pending
+			alreadyRunning = true
 			return nil
 		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+		appName = current.Name
 		*history = ArgoCDSyncHistory{TenantID: current.TenantID, ApplicationID: id, Revision: revision, Status: syncHistoryRunning, StartedAt: time.Now().UTC()}
 		if err := tx.Create(history).Error; err != nil {
 			return err
 		}
 		updates := map[string]interface{}{"status": appStatusProgressing, "sync_status": AppStatusUnknown, "health_status": HealthUnknown, "last_error": ""}
-		// Leave time to persist the request result after the HTTP budget expires.
-		requestCtx, requestCancel := withCustomTimeout(opCtx, 10*time.Second)
-		// A client construction failure is a pre-flight rejection: the sync request
-		// never left this host, so the outcome is definitive and is recorded as a
-		// failed request instead of leaving the previous status painted as current.
-		if clientErr != nil {
-			requestErr = clientErr
-		} else {
-			requestErr = client.SyncApplication(requestCtx, current.Name, revision)
-		}
-		requestCancel()
-		if requestErr != nil {
-			history.Message = appSyncFailedKey
-			if clientErr != nil || errors.Is(requestErr, errSyncRequestRejected) {
-				finished := time.Now().UTC()
-				history.Status, history.FinishedAt = syncHistoryFailed, &finished
-				updates["status"] = AppStatusError
-			}
-			// Transport/5xx failures may lose an acceptance response. Keep them
-			// pending so later observation can establish the actual outcome.
-			if err := s.Scoped(tx).Model(history).Updates(map[string]interface{}{"status": history.Status, "message": history.Message, "finished_at": history.FinishedAt}).Error; err != nil {
-				return err
-			}
-			updates["last_error"] = history.Message
-		}
 		return s.Scoped(tx).Model(&current).Updates(updates).Error
 	})
 	if err != nil {
 		return nil, err
 	}
-	if clientErr != nil {
-		return nil, clientErr
+	if alreadyRunning {
+		return &SyncHistoryResponse{
+			ID:         history.ID,
+			Revision:   history.Revision,
+			Status:     history.Status,
+			Message:    history.Message,
+			StartedAt:  history.StartedAt,
+			FinishedAt: history.FinishedAt,
+		}, nil
 	}
+
+	// Phase 2: execute the external ArgoCD HTTP sync call outside the DB transaction.
+	requestCtx, requestCancel := withCustomTimeout(opCtx, 10*time.Second)
+	var requestErr error
+	if clientErr != nil {
+		requestErr = clientErr
+	} else {
+		requestErr = client.SyncApplicationWithOptions(requestCtx, appName, opts)
+	}
+	requestCancel()
+
+	// Phase 3: short transaction to persist definitive rejection or uncertain error.
 	if requestErr != nil {
+		persistCtx, persistCancel := withCustomTimeout(context.Background(), 5*time.Second)
+		defer persistCancel()
+		history.Message = appSyncFailedKey
+		appUpdates := map[string]interface{}{"last_error": history.Message}
+		if clientErr != nil || errors.Is(requestErr, errSyncRequestRejected) {
+			finished := time.Now().UTC()
+			history.Status, history.FinishedAt = syncHistoryFailed, &finished
+			appUpdates["status"] = AppStatusError
+		}
+		if err := s.db.WithContext(persistCtx).Transaction(func(tx *gorm.DB) error {
+			if err := s.Scoped(tx).Model(history).Updates(map[string]interface{}{
+				"status":      history.Status,
+				"message":     history.Message,
+				"finished_at": history.FinishedAt,
+			}).Error; err != nil {
+				return err
+			}
+			return s.Scoped(tx).Model(&ArgoCDApplication{}).Where(idWhereClause, id).Updates(appUpdates).Error
+		}); err != nil {
+			return nil, err
+		}
+		if clientErr != nil {
+			return nil, clientErr
+		}
 		return nil, errors.New(appSyncFailedKey)
 	}
+
 	return &SyncHistoryResponse{
 		ID:         history.ID,
 		Revision:   history.Revision,

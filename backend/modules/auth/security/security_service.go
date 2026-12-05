@@ -336,7 +336,7 @@ func (s *Service) getSecurityEventRetentionOptions() []int {
 		SettingValue string `gorm:"column:setting_value"`
 	}
 	if err := s.db.Table("system_setting").Select("setting_value").
-		Where("setting_key = ?", "audit.security_event_retention_options").Take(&row).Error; err != nil {
+		Where("tenant_id = ? AND setting_key = ?", tenant.PlatformGlobalTenantID, "audit.security_event_retention_options").Take(&row).Error; err != nil {
 		return fallback
 	}
 	var values []int
@@ -471,7 +471,7 @@ func (s *Service) getSecurityEventRetentionDays() int {
 		SettingValue string `gorm:"column:setting_value"`
 	}
 	if err := s.db.Table("system_setting").Select("setting_value").
-		Where("setting_key = ?", "audit.security_event_retention_days").Take(&row).Error; err != nil {
+		Where("tenant_id = ? AND setting_key = ?", tenant.PlatformGlobalTenantID, "audit.security_event_retention_days").Take(&row).Error; err != nil {
 		return defaultSecurityEventRetentionDays
 	}
 	value, err := strconv.Atoi(strings.TrimSpace(row.SettingValue))

@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,52 +10,95 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
+)
+
+const (
+	maxDeployExportRows     = 5000
+	deployExportPageSize    = 100
+	errImportImmutableError = "business.deploy.import.immutable"
 )
 
 var deployPackageCSVHeaders = []string{"name", "version", "description", "installCommand", "uninstallCommand", "executionMode", "templateCode", "templateConfig", "sourceObjectKey", "sourceFileName", "sourceUrl", "status"}
 var deployTemplateCSVHeaders = []string{"name", "version", "description", "category", "executionMode", "defaultAction", "packageId", "templateCode", "templateConfig", "parameterSchema", "status", "steps"}
 var deployTaskCSVHeaders = []string{"id", "name", "templateName", "templateVersion", "packageName", "packageVersion", "businessScopeName", "serviceName", "serviceInstanceName", "action", "targetType", "executorType", "status", "startedAt", "finishedAt", "remark"}
 
-// ExportPackages builds a CSV file for deploy packages.
+// ExportPackages builds a CSV file for deploy packages across all matching pages
+// up to maxDeployExportRows instead of stopping at the 10-row list default.
 func (s *DeployService) ExportPackages(query PackageQuery) (*impexp.CSVFile, error) {
-	list, err := s.ListPackages(query)
-	if err != nil {
-		return nil, err
-	}
-	rows := make([][]string, 0, len(list.Items))
-	for _, p := range list.Items {
-		config, _ := json.Marshal(p.TemplateConfig)
-		rows = append(rows, []string{p.Name, p.Version, p.Description, p.InstallCommand, p.UninstallCommand, p.ExecutionMode, p.TemplateCode, string(config), p.SourceObjectKey, p.SourceFileName, p.SourceURL, p.Status})
+	rows := make([][]string, 0)
+	query.Page = 1
+	query.PageSize = deployExportPageSize
+	for len(rows) < maxDeployExportRows {
+		list, err := s.ListPackages(query)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range list.Items {
+			if len(rows) >= maxDeployExportRows {
+				break
+			}
+			config, _ := json.Marshal(p.TemplateConfig)
+			rows = append(rows, []string{p.Name, p.Version, p.Description, p.InstallCommand, p.UninstallCommand, p.ExecutionMode, p.TemplateCode, string(config), p.SourceObjectKey, p.SourceFileName, p.SourceURL, p.Status})
+		}
+		if len(list.Items) < query.PageSize || int64(len(rows)) >= list.Total {
+			break
+		}
+		query.Page++
 	}
 	return &impexp.CSVFile{Filename: "deploy-packages.csv", Headers: deployPackageCSVHeaders, Rows: rows}, nil
 }
 
-// ExportTemplates builds a CSV file for deploy templates.
+// ExportTemplates builds a CSV file for deploy templates across all matching pages
+// up to maxDeployExportRows instead of stopping at the 10-row list default.
 func (s *DeployService) ExportTemplates(query TemplateQuery) (*impexp.CSVFile, error) {
-	list, err := s.ListTemplates(query)
-	if err != nil {
-		return nil, err
-	}
-	rows := make([][]string, 0, len(list.Items))
-	for _, t := range list.Items {
-		config, _ := json.Marshal(t.TemplateConfig)
-		schema, _ := json.Marshal(t.ParameterSchema)
-		steps, _ := json.Marshal(t.Steps)
-		rows = append(rows, []string{t.Name, t.Version, t.Description, t.Category, t.ExecutionMode, t.DefaultAction, fmt.Sprint(t.PackageID), t.TemplateCode, string(config), string(schema), t.Status, string(steps)})
+	rows := make([][]string, 0)
+	query.Page = 1
+	query.PageSize = deployExportPageSize
+	for len(rows) < maxDeployExportRows {
+		list, err := s.ListTemplates(query)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range list.Items {
+			if len(rows) >= maxDeployExportRows {
+				break
+			}
+			config, _ := json.Marshal(t.TemplateConfig)
+			schema, _ := json.Marshal(t.ParameterSchema)
+			steps, _ := json.Marshal(t.Steps)
+			rows = append(rows, []string{t.Name, t.Version, t.Description, t.Category, t.ExecutionMode, t.DefaultAction, fmt.Sprint(t.PackageID), t.TemplateCode, string(config), string(schema), t.Status, string(steps)})
+		}
+		if len(list.Items) < query.PageSize || int64(len(rows)) >= list.Total {
+			break
+		}
+		query.Page++
 	}
 	return &impexp.CSVFile{Filename: "deploy-templates.csv", Headers: deployTemplateCSVHeaders, Rows: rows}, nil
 }
 
-// ExportTasks builds a CSV file for deploy tasks.
+// ExportTasks builds a CSV file for deploy tasks across all matching pages
+// up to maxDeployExportRows instead of stopping at the 10-row list default.
 func (s *DeployService) ExportTasks(query TaskQuery, scope *common.DataScopeReq) (*impexp.CSVFile, error) {
-	list, err := s.ListTasks(query, scope)
-	if err != nil {
-		return nil, err
-	}
-	rows := make([][]string, 0, len(list.Items))
-	for _, t := range list.Items {
-		rows = append(rows, []string{fmt.Sprint(t.ID), t.Name, t.TemplateName, t.TemplateVersion, t.PackageName, t.PackageVersion, t.BusinessScopeName, t.ServiceName, t.ServiceInstanceName, t.Action, t.TargetType, t.ExecutorType, t.Status, formatDeployTime(t.StartedAt), formatDeployTime(t.FinishedAt), t.Remark})
+	rows := make([][]string, 0)
+	query.Page = 1
+	query.PageSize = deployExportPageSize
+	for len(rows) < maxDeployExportRows {
+		list, err := s.ListTasks(query, scope)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range list.Items {
+			if len(rows) >= maxDeployExportRows {
+				break
+			}
+			rows = append(rows, []string{fmt.Sprint(t.ID), t.Name, t.TemplateName, t.TemplateVersion, t.PackageName, t.PackageVersion, t.BusinessScopeName, t.ServiceName, t.ServiceInstanceName, t.Action, t.TargetType, t.ExecutorType, t.Status, formatDeployTime(t.StartedAt), formatDeployTime(t.FinishedAt), t.Remark})
+		}
+		if len(list.Items) < query.PageSize || int64(len(rows)) >= list.Total {
+			break
+		}
+		query.Page++
 	}
 	return &impexp.CSVFile{Filename: "deploy-tasks.csv", Headers: deployTaskCSVHeaders, Rows: rows}, nil
 }
@@ -66,7 +110,9 @@ func formatDeployTime(value *time.Time) string {
 	return value.Format(time.RFC3339)
 }
 
-// ImportPackages validates and applies package CSV records transactionally.
+// ImportPackages validates all CSV rows up front (including source URLs,
+// fixed-template definitions, and immutable-lock checks) and persists them
+// atomically in a single transaction only when every row is valid.
 func (s *DeployService) ImportPackages(records [][]string, actor string) (*impexp.ImportResult, error) {
 	result := &impexp.ImportResult{Errors: []impexp.ImportError{}}
 	if len(records) == 0 {
@@ -77,28 +123,73 @@ func (s *DeployService) ImportPackages(records [][]string, actor string) (*impex
 	if !requireHeaders(result, index, deployPackageCSVHeaders[:2]) {
 		return result, nil
 	}
-	return result, s.db.Transaction(func(tx *gorm.DB) error {
-		return importPackageCSVRows(tx, s.Scope(), s.TenantOwnerID(), records[1:], index, actor, result)
-	})
-}
 
-// importPackageCSVRows applies the package data rows of an uploaded CSV. A
-// failed row validation stops the remaining rows from being applied.
-func importPackageCSVRows(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
-	for rowNo, record := range records {
+	parsed := make([]packageCSVRow, 0, len(records)-1)
+	for rowNo, record := range records[1:] {
 		if impexp.IsCSVRecordEmpty(record) {
 			continue
 		}
 		row := parsePackageCSV(record, index, result, rowNo+2)
-		if result.Failed > 0 {
-			continue
+		if err := s.validatePackageCSVImmutable(row, result, rowNo+2); err != nil {
+			return nil, err
 		}
-		if err := upsertPackageCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
-			return err
-		}
+		parsed = append(parsed, row)
 	}
-	result.Applied = result.Failed == 0
+	if result.Failed > 0 {
+		result.Applied = false
+		return result, nil
+	}
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		scope := s.Scope()
+		tenantID := s.TenantOwnerID()
+		for _, row := range parsed {
+			if err := upsertPackageCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
+				return err
+			}
+		}
+		result.Applied = true
+		return nil
+	})
+	return result, err
+}
+
+func (s *DeployService) validatePackageCSVImmutable(row packageCSVRow, result *impexp.ImportResult, rowNum int) error {
+	if s.db == nil || row.Name == "" || row.Version == "" {
+		return nil
+	}
+	var existing DeployPackage
+	err := s.scoped(s.db).Where("name = ? AND version = ?", row.Name, row.Version).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	referenced, err := s.isPackageReferenced(existing.ID)
+	if err != nil {
+		return err
+	}
+	if !referenced {
+		return nil
+	}
+	if packageCSVChangesExecutionDefinition(existing, row) {
+		impexp.AppendImportError(result, rowNum, "name", errDeployPackageImmutable)
+	}
 	return nil
+}
+
+func packageCSVChangesExecutionDefinition(existing DeployPackage, row packageCSVRow) bool {
+	if strings.TrimSpace(existing.InstallCommand) != strings.TrimSpace(row.InstallCommand) ||
+		strings.TrimSpace(existing.UninstallCommand) != strings.TrimSpace(row.UninstallCommand) ||
+		strings.TrimSpace(existing.ExecutionMode) != strings.TrimSpace(row.ExecutionMode) ||
+		strings.TrimSpace(existing.TemplateCode) != strings.TrimSpace(row.TemplateCode) ||
+		strings.TrimSpace(existing.SourceObjectKey) != strings.TrimSpace(row.SourceObjectKey) ||
+		strings.TrimSpace(existing.SourceFileName) != strings.TrimSpace(row.SourceFileName) ||
+		strings.TrimSpace(existing.SourceURL) != strings.TrimSpace(row.SourceURL) {
+		return true
+	}
+	return !bytes.Equal(bytes.TrimSpace(existing.TemplateConfig), bytes.TrimSpace(row.TemplateConfig))
 }
 
 // upsertPackageCSVRow updates the package identified by name and version, or
@@ -106,7 +197,7 @@ func importPackageCSVRows(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID u
 func upsertPackageCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, row packageCSVRow, actor string, result *impexp.ImportResult) error {
 	var item DeployPackage
 	err := scope(tx).Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	if err == nil {
@@ -131,8 +222,21 @@ type packageCSVRow struct {
 func (r packageCSVRow) updates(actor string) map[string]any {
 	return map[string]any{"description": r.Description, "install_command": r.InstallCommand, "uninstall_command": r.UninstallCommand, "execution_mode": r.ExecutionMode, "template_code": r.TemplateCode, "template_config": r.TemplateConfig, "source_object_key": r.SourceObjectKey, "source_file_name": r.SourceFileName, "source_url": r.SourceURL, "status": r.Status, "updated_by": actor}
 }
+
 func parsePackageCSV(record []string, index map[string]int, result *impexp.ImportResult, row int) packageCSVRow {
-	r := packageCSVRow{Name: strings.TrimSpace(impexp.ReadCSVField(record, index, "name")), Version: strings.TrimSpace(impexp.ReadCSVField(record, index, "version")), Description: impexp.ReadCSVField(record, index, "description"), InstallCommand: impexp.ReadCSVField(record, index, "installCommand"), UninstallCommand: impexp.ReadCSVField(record, index, "uninstallCommand"), ExecutionMode: strings.TrimSpace(impexp.ReadCSVField(record, index, "executionMode")), TemplateCode: strings.TrimSpace(impexp.ReadCSVField(record, index, "templateCode")), SourceObjectKey: impexp.ReadCSVField(record, index, "sourceObjectKey"), SourceFileName: impexp.ReadCSVField(record, index, "sourceFileName"), SourceURL: impexp.ReadCSVField(record, index, "sourceUrl"), Status: strings.TrimSpace(impexp.ReadCSVField(record, index, "status"))}
+	r := packageCSVRow{
+		Name:             strings.TrimSpace(impexp.ReadCSVField(record, index, "name")),
+		Version:          strings.TrimSpace(impexp.ReadCSVField(record, index, "version")),
+		Description:      impexp.ReadCSVField(record, index, "description"),
+		InstallCommand:   impexp.ReadCSVField(record, index, "installCommand"),
+		UninstallCommand: impexp.ReadCSVField(record, index, "uninstallCommand"),
+		ExecutionMode:    strings.TrimSpace(impexp.ReadCSVField(record, index, "executionMode")),
+		TemplateCode:     strings.TrimSpace(impexp.ReadCSVField(record, index, "templateCode")),
+		SourceObjectKey:  strings.TrimSpace(impexp.ReadCSVField(record, index, "sourceObjectKey")),
+		SourceFileName:   strings.TrimSpace(impexp.ReadCSVField(record, index, "sourceFileName")),
+		SourceURL:        strings.TrimSpace(impexp.ReadCSVField(record, index, "sourceUrl")),
+		Status:           strings.TrimSpace(impexp.ReadCSVField(record, index, "status")),
+	}
 	if r.Name == "" {
 		impexp.AppendImportError(result, row, "name", "deploypackage.name_required")
 	}
@@ -142,14 +246,30 @@ func parsePackageCSV(record []string, index map[string]int, result *impexp.Impor
 	if r.ExecutionMode == "" {
 		r.ExecutionMode = ExecutionModeFixed
 	}
+	if !validExecutionMode(r.ExecutionMode) {
+		impexp.AppendImportError(result, row, "executionMode", "deploypackage.invalid")
+	}
 	if r.Status == "" {
 		r.Status = PackageStatusEnabled
 	}
+	if !validPackageStatus(r.Status) {
+		impexp.AppendImportError(result, row, "status", "deploypackage.invalid")
+	}
+	var configMap map[string]any
 	raw := strings.TrimSpace(impexp.ReadCSVField(record, index, "templateConfig"))
-	if raw != "" && !json.Valid([]byte(raw)) {
-		impexp.AppendImportError(result, row, "templateConfig", "deploypackage.template_config_invalid")
-	} else if raw != "" {
-		r.TemplateConfig = []byte(raw)
+	if raw != "" {
+		if !json.Valid([]byte(raw)) {
+			impexp.AppendImportError(result, row, "templateConfig", "deploypackage.template_config_invalid")
+		} else {
+			r.TemplateConfig = []byte(raw)
+			_ = json.Unmarshal(r.TemplateConfig, &configMap)
+		}
+	}
+	if err := validateTemplateDefinition(r.ExecutionMode, r.TemplateCode, configMap); err != nil {
+		impexp.AppendImportError(result, row, "templateCode", err.Error())
+	}
+	if err := validateDeployPackageSource(r.SourceFileName, r.SourceURL); err != nil {
+		impexp.AppendImportError(result, row, "sourceUrl", err.Error())
 	}
 	return r
 }
@@ -161,6 +281,7 @@ func csvHeaderIndex(headers []string) map[string]int {
 	}
 	return index
 }
+
 func requireHeaders(result *impexp.ImportResult, index map[string]int, headers []string) bool {
 	ok := true
 	for _, h := range headers {
@@ -172,7 +293,9 @@ func requireHeaders(result *impexp.ImportResult, index map[string]int, headers [
 	return ok
 }
 
-// ImportTemplates validates and applies template CSV records transactionally.
+// ImportTemplates validates all CSV rows up front (including immutable locks,
+// StepConfig types, and DAG acyclicity) and writes them atomically in a single
+// transaction only when every row is valid.
 func (s *DeployService) ImportTemplates(records [][]string, actor string) (*impexp.ImportResult, error) {
 	result := &impexp.ImportResult{Errors: []impexp.ImportError{}}
 	if len(records) == 0 {
@@ -183,33 +306,105 @@ func (s *DeployService) ImportTemplates(records [][]string, actor string) (*impe
 	if !requireHeaders(result, index, deployTemplateCSVHeaders[:2]) {
 		return result, nil
 	}
-	return result, s.db.Transaction(func(tx *gorm.DB) error {
-		return importTemplateCSVRows(tx, s.Scope(), s.TenantOwnerID(), records[1:], index, actor, result)
-	})
-}
 
-// importTemplateCSVRows applies the template data rows of an uploaded CSV. A
-// failed row validation stops the remaining rows from being applied.
-func importTemplateCSVRows(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, records [][]string, index map[string]int, actor string, result *impexp.ImportResult) error {
-	for rowNo, record := range records {
+	parsed := make([]templateCSVRow, 0, len(records)-1)
+	for rowNo, record := range records[1:] {
 		if impexp.IsCSVRecordEmpty(record) {
 			continue
 		}
-		row := parseTemplateCSV(record, index, result, rowNo+2)
-		if result.Failed > 0 {
-			continue
+		rowNum := rowNo + 2
+		row := parseTemplateCSV(record, index, result, rowNum)
+		steps, ok := readTemplateCSVSteps(record, index, result, rowNum)
+		if ok {
+			row.Steps = steps
+			validateTemplateCSVSteps(steps, result, rowNum)
 		}
-		steps, ok := readTemplateCSVSteps(record, index, result, rowNo+2)
-		if !ok {
-			continue
+		if err := s.validateTemplateCSVImmutable(row, result, rowNum); err != nil {
+			return nil, err
 		}
-		row.Steps = steps
-		if err := upsertTemplateCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
-			return err
-		}
+		parsed = append(parsed, row)
 	}
-	result.Applied = result.Failed == 0
+	if result.Failed > 0 {
+		result.Applied = false
+		return result, nil
+	}
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		scope := s.Scope()
+		tenantID := s.TenantOwnerID()
+		for _, row := range parsed {
+			if err := upsertTemplateCSVRow(tx, scope, tenantID, row, actor, result); err != nil {
+				return err
+			}
+		}
+		result.Applied = true
+		return nil
+	})
+	return result, err
+}
+
+func validateTemplateCSVSteps(steps []TemplateStepPayload, result *impexp.ImportResult, rowNum int) {
+	if len(steps) == 0 {
+		return
+	}
+	modelSteps := make([]DeployTemplateStep, 0, len(steps))
+	for i, step := range steps {
+		if err := validateStepConfigTypes(step.StepConfig); err != nil {
+			impexp.AppendImportError(result, rowNum, "steps", err.Error())
+			return
+		}
+		stepConfigRaw, err := json.Marshal(step.StepConfig)
+		if err != nil {
+			impexp.AppendImportError(result, rowNum, "steps", "deploytemplate.steps_invalid")
+			return
+		}
+		code := strings.TrimSpace(step.StepCode)
+		if code == "" {
+			code = fmt.Sprintf("step-%d", i+1)
+		}
+		modelSteps = append(modelSteps, DeployTemplateStep{
+			StepCode:   code,
+			StepConfig: datatypes.JSON(stepConfigRaw),
+		})
+	}
+	if err := validateTemplateStepDAG(modelSteps); err != nil {
+		impexp.AppendImportError(result, rowNum, "steps", errDeployTaskTemplateInvalid)
+	}
+}
+
+func (s *DeployService) validateTemplateCSVImmutable(row templateCSVRow, result *impexp.ImportResult, rowNum int) error {
+	if s.db == nil || row.Name == "" || row.Version == "" {
+		return nil
+	}
+	var existing DeployTemplate
+	err := s.scoped(s.db).Where("name = ? AND version = ?", row.Name, row.Version).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	referenced, err := s.isTemplateReferenced(existing.ID)
+	if err != nil {
+		return err
+	}
+	if !referenced {
+		return nil
+	}
+	if templateCSVChangesExecutionDefinition(existing, row) {
+		impexp.AppendImportError(result, rowNum, "name", errDeployTemplateImmutable)
+	}
 	return nil
+}
+
+func templateCSVChangesExecutionDefinition(existing DeployTemplate, row templateCSVRow) bool {
+	if strings.TrimSpace(existing.ExecutionMode) != strings.TrimSpace(row.ExecutionMode) ||
+		strings.TrimSpace(existing.DefaultAction) != strings.TrimSpace(row.DefaultAction) ||
+		strings.TrimSpace(existing.TemplateCode) != strings.TrimSpace(row.TemplateCode) ||
+		len(row.Steps) > 0 {
+		return true
+	}
+	return false
 }
 
 type templateCSVRow struct {
@@ -222,17 +417,17 @@ func (r templateCSVRow) updates(actor string) map[string]any {
 }
 
 // parseTemplateCSV reads the template columns of one CSV record and reports the
-// required-key errors.
+// required-key and domain validation errors.
 func parseTemplateCSV(record []string, index map[string]int, result *impexp.ImportResult, row int) templateCSVRow {
 	r := templateCSVRow{
 		Name:          strings.TrimSpace(impexp.ReadCSVField(record, index, "name")),
 		Version:       strings.TrimSpace(impexp.ReadCSVField(record, index, "version")),
 		Description:   impexp.ReadCSVField(record, index, "description"),
-		Category:      impexp.ReadCSVField(record, index, "category"),
-		ExecutionMode: impexp.ReadCSVField(record, index, "executionMode"),
-		DefaultAction: impexp.ReadCSVField(record, index, "defaultAction"),
-		TemplateCode:  impexp.ReadCSVField(record, index, "templateCode"),
-		Status:        impexp.ReadCSVField(record, index, "status"),
+		Category:      strings.TrimSpace(impexp.ReadCSVField(record, index, "category")),
+		ExecutionMode: strings.TrimSpace(impexp.ReadCSVField(record, index, "executionMode")),
+		DefaultAction: strings.TrimSpace(impexp.ReadCSVField(record, index, "defaultAction")),
+		TemplateCode:  strings.TrimSpace(impexp.ReadCSVField(record, index, "templateCode")),
+		Status:        strings.TrimSpace(impexp.ReadCSVField(record, index, "status")),
 	}
 	if r.Name == "" {
 		impexp.AppendImportError(result, row, "name", "deploytemplate.name_required")
@@ -240,13 +435,36 @@ func parseTemplateCSV(record []string, index map[string]int, result *impexp.Impo
 	if r.Version == "" {
 		impexp.AppendImportError(result, row, "version", "deploytemplate.version_required")
 	}
+	if r.ExecutionMode == "" {
+		r.ExecutionMode = ExecutionModeFixed
+	}
+	if !validExecutionMode(r.ExecutionMode) {
+		impexp.AppendImportError(result, row, "executionMode", "deploytemplate.invalid")
+	}
+	if r.DefaultAction == "" {
+		r.DefaultAction = TaskActionInstall
+	} else {
+		r.DefaultAction = normalizeTaskAction(r.DefaultAction)
+	}
+	if !validTaskAction(r.DefaultAction) {
+		impexp.AppendImportError(result, row, "defaultAction", "deploytemplate.invalid")
+	}
+	if r.Status == "" {
+		r.Status = TemplateStatusEnabled
+	}
+	if !validTemplateStatus(r.Status) {
+		impexp.AppendImportError(result, row, "status", "deploytemplate.invalid")
+	}
+	if err := validateTemplateDefinition(r.ExecutionMode, r.TemplateCode, nil); err != nil {
+		impexp.AppendImportError(result, row, "templateCode", err.Error())
+	}
 	return r
 }
 
 // readTemplateCSVSteps decodes the JSON step payload of one CSV record. It
 // returns false when the payload is invalid and the row must be skipped.
 func readTemplateCSVSteps(record []string, index map[string]int, result *impexp.ImportResult, row int) ([]TemplateStepPayload, bool) {
-	rawSteps := impexp.ReadCSVField(record, index, "steps")
+	rawSteps := strings.TrimSpace(impexp.ReadCSVField(record, index, "steps"))
 	if rawSteps == "" {
 		return nil, true
 	}
@@ -284,12 +502,12 @@ func upsertTemplateCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID u
 	default:
 		return err
 	}
-	return replaceTemplateCSVSteps(tx, item.ID, row.Steps)
+	return replaceTemplateCSVSteps(tx, tenantID, item.ID, row.Steps)
 }
 
 // replaceTemplateCSVSteps rewrites the persisted step rows of a template; an
 // empty payload keeps the existing steps untouched.
-func replaceTemplateCSVSteps(tx *gorm.DB, templateID uint64, steps []TemplateStepPayload) error {
+func replaceTemplateCSVSteps(tx *gorm.DB, tenantID, templateID uint64, steps []TemplateStepPayload) error {
 	if len(steps) == 0 {
 		return nil
 	}
@@ -297,7 +515,23 @@ func replaceTemplateCSVSteps(tx *gorm.DB, templateID uint64, steps []TemplateSte
 		return err
 	}
 	for i := range steps {
-		if err := tx.Create(&DeployTemplateStep{TemplateID: templateID, StepCode: steps[i].StepCode, StepName: steps[i].StepName, StepType: steps[i].StepType, Action: steps[i].Action, PackageID: steps[i].PackageID, PackageName: steps[i].PackageName, PackageVersion: steps[i].PackageVersion, TemplateCode: steps[i].TemplateCode, Sort: steps[i].Sort}).Error; err != nil {
+		stepConfigRaw, _ := json.Marshal(steps[i].StepConfig)
+		templateParamsRaw, _ := json.Marshal(steps[i].TemplateParams)
+		if err := tx.Create(&DeployTemplateStep{
+			TenantID:       tenantID,
+			TemplateID:     templateID,
+			StepCode:       steps[i].StepCode,
+			StepName:       steps[i].StepName,
+			StepType:       steps[i].StepType,
+			Action:         steps[i].Action,
+			PackageID:      steps[i].PackageID,
+			PackageName:    steps[i].PackageName,
+			PackageVersion: steps[i].PackageVersion,
+			TemplateCode:   steps[i].TemplateCode,
+			TemplateParams: datatypes.JSON(templateParamsRaw),
+			StepConfig:     datatypes.JSON(stepConfigRaw),
+			Sort:           steps[i].Sort,
+		}).Error; err != nil {
 			return err
 		}
 	}

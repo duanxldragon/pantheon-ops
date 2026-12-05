@@ -27,6 +27,7 @@ import {
   buildStandardPagination,
 } from '../../../../components';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
+import SecretTextArea from '../../shared/SecretTextArea';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import {
@@ -70,6 +71,7 @@ export default function DeployCredentialList() {
   const [editing, setEditing] = useState<DeployCredentialRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<CredentialFormValues>();
+  const watchedAuthMode = Form.useWatch('authMode', form) ?? 'password';
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -364,7 +366,14 @@ export default function DeployCredentialList() {
             rules={editing ? [] : [{ required: true, message: t('business.deploy.credential.secretRequired') }]}
             extra={t('business.deploy.credential.secretHint')}
           >
-            <PasswordInput autoComplete="new-password" />
+            {watchedAuthMode === 'private_key' ? (
+              <SecretTextArea
+                autoSize={{ minRows: 5, maxRows: 12 }}
+                placeholder={t('business.deploy.credential.privateKeyPlaceholder')}
+              />
+            ) : (
+              <PasswordInput autoComplete="new-password" />
+            )}
           </Form.Item>
           {editing ? (
             <Form.Item label={t('business.deploy.credential.statusLabel')} field="status">

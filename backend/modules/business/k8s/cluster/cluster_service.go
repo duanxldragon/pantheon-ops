@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"net"
 	"strings"
 	"time"
 
@@ -75,6 +76,14 @@ func (s *ClusterService) SetReferenceChecker(checker ReferenceChecker) {
 // SetBizScopeReader configures the business-scope reader used during cluster updates.
 func (s *ClusterService) SetBizScopeReader(reader bizcap.BizScopeReader) {
 	s.bizScopeReader = reader
+}
+
+// SetClientDialOverride injects a custom dialer into the underlying client pool
+// for test fixtures routing validated API server addresses to a local server.
+func (s *ClusterService) SetClientDialOverride(dial func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	if s.clientPool != nil {
+		s.clientPool.SetDialOverride(dial)
+	}
 }
 
 // Migrate creates or upgrades the Kubernetes cluster schema.
@@ -165,7 +174,7 @@ func (s *ClusterService) GetByIDWithContext(ctx context.Context, id uint64, data
 }
 
 // Create registers a Kubernetes cluster after validating and encrypting its kubeconfig.
-func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, deptID uint64) (*ClusterResponse, error) {
+func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, deptID uint64, scopes ...*common.DataScopeReq) (*ClusterResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
@@ -182,9 +191,14 @@ func (s *ClusterService) Create(req CreateClusterRequest, createdBy string, dept
 		return nil, err
 	}
 
+	var dataScope *common.DataScopeReq
+	if len(scopes) > 0 {
+		dataScope = scopes[0]
+	}
+
 	businessScopeName := ""
 	if req.BusinessScopeID > 0 {
-		scope, err := s.getBusinessScope(req.BusinessScopeID, nil)
+		scope, err := s.getBusinessScope(req.BusinessScopeID, dataScope)
 		if err != nil {
 			return nil, err
 		}
@@ -318,7 +332,7 @@ func (s *ClusterService) Delete(id uint64, dataScope *common.DataScopeReq) error
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	return s.WithClusterLock(id, dataScope, func(tx *gorm.DB, _ *Cluster) error {
+	err := s.WithClusterLock(id, dataScope, func(tx *gorm.DB, _ *Cluster) error {
 		if s.referenceChecker != nil {
 			hasReferences, err := s.referenceChecker.HasReferences(context.Background(), tx, id)
 			if err != nil {
@@ -337,6 +351,10 @@ func (s *ClusterService) Delete(id uint64, dataScope *common.DataScopeReq) error
 		}
 		return nil
 	})
+	if err == nil && s.clientPool != nil {
+		s.clientPool.Evict(id)
+	}
+	return err
 }
 
 // WithClusterLock serializes operations that mutate a cluster or create

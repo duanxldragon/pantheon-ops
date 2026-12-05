@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 
@@ -45,19 +46,34 @@ type DistributionService struct {
 // WithTenantContext binds the request tenant to a shallow service clone. Async
 // workers still reload ownership from the durable row, never from this field.
 func (s *DistributionService) WithTenantContext(ctx *tenant.Context) *DistributionService {
-	// Field-by-field so the request-scoped clone does not copy the runtime mutex.
+	// Lock runtimeMu while reading lifecycle fields so request cloning cannot
+	// race with Start()/Stop() mutations on the root service instance.
+	s.runtimeMu.Lock()
+	runtimeCtx := s.runtimeCtx
+	runtimeCancel := s.runtimeCancel
+	runtimeDone := s.runtimeDone
+	runtimeLeaseDone := s.runtimeLeaseDone
+	releaseLease := s.releaseLease
+	runtimeStopped := s.runtimeStopped
+	s.runtimeMu.Unlock()
+
+	storageSvc := s.storageService
+	if storageSvc != nil {
+		storageSvc = storageSvc.WithTenantContext(ctx)
+	}
+
 	clone := &DistributionService{
 		db:               s.db,
-		storageService:   s.storageService,
+		storageService:   storageSvc,
 		transferEngine:   s.transferEngine,
 		targetSelection:  s.targetSelection,
 		authorizer:       s.authorizer,
-		runtimeCtx:       s.runtimeCtx,
-		runtimeCancel:    s.runtimeCancel,
-		runtimeDone:      s.runtimeDone,
-		runtimeLeaseDone: s.runtimeLeaseDone,
-		releaseLease:     s.releaseLease,
-		runtimeStopped:   s.runtimeStopped,
+		runtimeCtx:       runtimeCtx,
+		runtimeCancel:    runtimeCancel,
+		runtimeDone:      runtimeDone,
+		runtimeLeaseDone: runtimeLeaseDone,
+		releaseLease:     releaseLease,
+		runtimeStopped:   runtimeStopped,
 		tenantCtx:        ctx,
 	}
 	return clone
@@ -187,6 +203,9 @@ func (s *DistributionService) ListTasks(query TaskListQuery, scopes ...*common.D
 	if query.PageSize <= 0 {
 		query.PageSize = 20
 	}
+	if query.PageSize > maxFileDistPageSize {
+		query.PageSize = maxFileDistPageSize
+	}
 
 	var tasks []DistributionTask
 	offset := (query.Page - 1) * query.PageSize
@@ -302,6 +321,81 @@ func (s *DistributionService) GetTaskProgress(taskID uint64, scopes ...*common.D
 		"runningHosts":    running,
 		"hosts":           targets,
 	}, nil
+}
+
+// GetTaskEvents returns the chronological lifecycle events derived from a task
+// and its targets.
+func (s *DistributionService) GetTaskEvents(taskID uint64, scopes ...*common.DataScopeReq) ([]DistributionEventResponse, error) {
+	var task DistributionTask
+	if err := scopedQuery(s.tenantScoped(s.db), scopesOf(scopes), applyTaskScope).First(&task, taskID).Error; err != nil {
+		return nil, err
+	}
+	var targets []DistributionTarget
+	if err := s.tenantScoped(s.db.Model(&DistributionTarget{})).Where(whereTaskByID, taskID).Order("created_at ASC, id ASC").Find(&targets).Error; err != nil {
+		return nil, err
+	}
+
+	events := make([]DistributionEventResponse, 0, 3+len(targets)*2)
+	events = append(events, DistributionEventResponse{
+		TaskID:    task.ID,
+		Type:      "task_created",
+		Message:   fmt.Sprintf("task %s created with %d targets", task.Name, task.TotalTargets),
+		CreatedAt: task.CreatedAt,
+	})
+	if task.StartedAt != nil {
+		events = append(events, DistributionEventResponse{
+			TaskID:    task.ID,
+			Type:      "task_started",
+			Message:   fmt.Sprintf("task %s started", task.Name),
+			CreatedAt: *task.StartedAt,
+		})
+	}
+	for _, target := range targets {
+		if target.StartedAt != nil {
+			events = append(events, DistributionEventResponse{
+				TaskID:    task.ID,
+				TargetID:  target.ID,
+				Type:      "target_started",
+				Message:   fmt.Sprintf("transfer to %s:%d (%s) started", target.Host, target.Port, target.TargetPath),
+				CreatedAt: *target.StartedAt,
+			})
+		}
+		if target.FinishedAt != nil {
+			msg := fmt.Sprintf("transfer to %s:%d (%s) %s", target.Host, target.Port, target.TargetPath, target.Status)
+			if target.Error != "" {
+				msg = fmt.Sprintf("%s: %s", msg, target.Error)
+			}
+			events = append(events, DistributionEventResponse{
+				TaskID:    task.ID,
+				TargetID:  target.ID,
+				Type:      "target_" + target.Status,
+				Message:   msg,
+				CreatedAt: *target.FinishedAt,
+			})
+		}
+	}
+	if task.FinishedAt != nil {
+		msg := fmt.Sprintf("task %s %s (%d/%d succeeded)", task.Name, task.Status, task.SuccessCount, task.TotalTargets)
+		if task.Error != "" {
+			msg = fmt.Sprintf("%s: %s", msg, task.Error)
+		}
+		events = append(events, DistributionEventResponse{
+			TaskID:    task.ID,
+			Type:      "task_" + task.Status,
+			Message:   msg,
+			CreatedAt: *task.FinishedAt,
+		})
+	}
+
+	sort.SliceStable(events, func(i, j int) bool {
+		return events[i].CreatedAt.Before(events[j].CreatedAt)
+	})
+	for i := range events {
+		if i >= 0 {
+			events[i].ID = uint64(i) + 1
+		}
+	}
+	return events, nil
 }
 
 // CancelTask cancels a running task.

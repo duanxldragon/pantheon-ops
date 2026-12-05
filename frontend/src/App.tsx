@@ -23,7 +23,7 @@ import {
 import { findFirstNavigableMenuPath } from './modules/system/iam/menu/api';
 import { useMenuStore } from './store/useMenuStore';
 import { checkPermission } from './core/permission/checkPermission';
-import { resolveDefaultAuthedPath } from './core/router/defaultPath';
+import { getShellHomePath, resolveDefaultAuthedPath } from './core/router/defaultPath';
 
 const BaseLayout = lazy(() => import('./core/layout/AppLayout'));
 const LoginPage = lazy(() =>
@@ -74,7 +74,7 @@ const DefaultHomeRedirect = () => {
   if (
     loading &&
     menuTree.length === 0 &&
-    targetPath === '/dashboard' &&
+    targetPath === getShellHomePath() &&
     !userInfo.perms?.includes('platform:dashboard:view') &&
     !userInfo.roles?.includes('admin')
   ) {

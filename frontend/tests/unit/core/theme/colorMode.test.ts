@@ -14,6 +14,7 @@ describe('normalizeColorMode', () => {
   it('returns light for unknown value', () => expect(normalizeColorMode('blue')).toBe('light'))
   it('returns dark for dark', () => expect(normalizeColorMode('dark')).toBe('dark'))
   it('returns light for light', () => expect(normalizeColorMode('light')).toBe('light'))
+  it('returns system for system', () => expect(normalizeColorMode('system')).toBe('system'))
 })
 
 describe('getStoredColorMode', () => {
@@ -90,5 +91,48 @@ describe('usePantheonColorMode', () => {
     const initial = result.current.colorMode
     act(() => result.current.toggleColorMode())
     expect(result.current.colorMode).toBe(initial === 'dark' ? 'light' : 'dark')
+  })
+
+  it('supports system mode and resolves DOM attributes from prefers-color-scheme', () => {
+    const listeners: Array<(event: MediaQueryListEvent) => void> = []
+    let matchesDark = true
+    const originalMatchMedia = globalThis.matchMedia
+    Object.defineProperty(globalThis, 'matchMedia', {
+      configurable: true,
+      value: () => ({
+        get matches() {
+          return matchesDark
+        },
+        media: '(prefers-color-scheme: dark)',
+        addEventListener: (_event: string, listener: (e: MediaQueryListEvent) => void) => {
+          listeners.push(listener)
+        },
+        removeEventListener: (_event: string, listener: (e: MediaQueryListEvent) => void) => {
+          const idx = listeners.indexOf(listener)
+          if (idx >= 0) listeners.splice(idx, 1)
+        },
+      }),
+    })
+
+    try {
+      const { result } = renderHook(() => usePantheonColorMode())
+      act(() => result.current.setColorMode('system'))
+      expect(result.current.colorMode).toBe('system')
+      expect(result.current.resolvedColorMode).toBe('dark')
+      expect(document.documentElement.dataset.colorMode).toBe('dark')
+      expect(localStorage.getItem('pantheon_color_mode')).toBe('system')
+
+      matchesDark = false
+      act(() => {
+        listeners.forEach((fn) => fn({ matches: false } as MediaQueryListEvent))
+      })
+      expect(result.current.resolvedColorMode).toBe('light')
+      expect(document.documentElement.dataset.colorMode).toBe('light')
+    } finally {
+      Object.defineProperty(globalThis, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      })
+    }
   })
 })

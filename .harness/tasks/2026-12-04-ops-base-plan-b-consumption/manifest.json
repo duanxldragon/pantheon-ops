@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-04-ops-base-plan-b-consumption",
+  "title": "消费 Base 方案 B 正式发行与工作台底座接入",
+  "goal": "通过官方 foundation release 消费 Base 方案 B 扩展点（图表原语、YAML/Diff 编辑器、Dashboard 业务插槽与优雅退出钩子），解锁 Ops 去表单化核心页面。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/opsinit",
+    "business/shared"
+  ],
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "parentTask": "2026-12-04-ops-grok-ux-remediation",
+  "parentTaskPacket": ".harness/tasks/2026-12-04-ops-grok-ux-remediation/2026-12-04-ops-grok-ux-remediation.task.md",
+  "taskDoc": ".harness/tasks/2026-12-04-ops-base-plan-b-consumption/2026-12-04-ops-base-plan-b-consumption.task.md",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-04-ops-p0-security-and-blockers"
+  ],
+  "externalDependencies": [
+    "pantheon-base:2026-12-04-base-security-and-tenant-hardening",
+    "pantheon-base:2026-12-04-base-ops-workbench-extensions"
+  ],
+  "baseline": {
+    "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "PLAN-B-BASE-SYNC"
+  ],
+  "sourceRefs": [
+    "foundation-release.lock.json",
+    "business-overlay.json",
+    "docs/PROJECT_INHERITANCE.md",
+    "backend/modules/business/opsinit/opsinit.go",
+    "frontend/src/modules/business/shared/dashboardWidgets.ts"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/contracts/PLATFORM_CONTRACT.md"
+  ],
+  "scope": {
+    "in": [
+      "在 pantheon-base 完成安全加固与方案 B 底座扩展并发布不可变 Foundation Release 后，通过 `fetch:base-release` + `rebuild:from-base` 在暂存树重建并校验 SHA256、overlay 契约与共享漂移。",
+      "将 `opsinit.go` 后台协程（deploy/filedist/argocd/backup/alertEvaluator）统一注册到 Base 新增的 `contracts.RegisterShutdownHook`，替代独立信号监听与 `context.Background()` 悬挂协程。",
+      "同步更新 `docs/PROJECT_INHERITANCE.md` 版本锚点与实际业务模块清单（补齐全部 11 后端 / 8 前端业务域，消除文档漂移），并在 `business/shared` 建立业务域上下文与 Base `<ChartBox>` / CodeMirror / 增强 `TaskLogViewer` 适配入口。"
+    ],
+    "out": [
+      "绕过官方 foundation release 直接复制 Base HEAD 文件、改动具体业务页面展示（归属 Batch 3 各模块子任务）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/summary.md",
+      ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/commands.json",
+      ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "docs/PROJECT_INHERITANCE.md",
+      "backend/modules/business/opsinit/opsinit.go",
+      "backend/modules/business/k8s/backup/backup.go",
+      "backend/modules/business/observability/observability.go",
+      "frontend/src/modules/business/shared/opsContextStore.ts",
+      "按重建结果更新生成清单与回归测试。"
+    ],
+    "doNotTouch": [
+      "未通过暂存验证前不得覆盖 Ops 主工作树",
+      "已发布迁移、历史验收凭证及生产配置"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "官方 Foundation Release 四个资产 SHA256、lock 文件、`VERSION` 与 `PROJECT_INHERITANCE.md` 锚点完全一致，`check:business-overlay` 与 `check:shared-drift` 全绿。",
+    "所有 Ops 后台协程经由 Base Shutdown Hook 优雅停机排空，无 goroutine 泄漏；Windows MinGW+CGO `go test -race ./...` 与前端 lint/type-check/build/smoke 全绿。",
+    "Base 方案 B 交付的 `<ChartBox>`、CodeMirror YAML/Diff、增强 `TaskLogViewer` 与 Dashboard 自定义 `render` 插槽在 Ops 暂存树中可正常导入编译。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "执行 `npm run fetch:base-release -- --release <tag>`、`npm run rebuild:from-base -- --target .tmp/clean-base-overlay`、`npm run check:business-foundation`、`npm run check:shared-drift`、Windows CGO `go test -race ./...` 与前端全量构建/smoke。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/",
+    "reviewPath": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "default",
+        "dark",
+        "mobile"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification across 12 Ops routes (0 console errors, 0 page errors, 0px overflow)",
+      "evidenceRef": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/runtime-verification.txt"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "官方 release tag、四个资产 SHA256、暂存树重建与漂移校验输出、优雅退出测试与全量构建/race 回执。"
+  ],
+  "humanGates": [
+    "L2 基线替换 human gate：暂存树验证全部通过后由维护者确认替换 Ops 工作树。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-04-ops-base-plan-b-consumption/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-04-ops-base-plan-b-consumption/2026-12-04-ops-base-plan-b-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-04-ops-grok-ux-remediation/plan.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md"
+}

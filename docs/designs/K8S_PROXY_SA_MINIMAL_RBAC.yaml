@@ -1,0 +1,142 @@
+# Pantheon Ops Minimal-Privilege Platform Proxy ServiceAccount Manifest
+#
+# Security Invariants:
+# 1. NEVER bind this ServiceAccount to the built-in Kubernetes `cluster-admin` ClusterRole.
+# 2. All user-initiated Kubernetes operations MUST use server-derived Impersonation
+#    (User: pantheon:t<tenantId>:u<userId>, Group: pantheon:t<tenantId>).
+# 3. Direct RBAC reconciliation by the proxy SA is restricted to:
+#    - Predefined managed ClusterRoles (`pantheon-ops:k8s_viewer`, `pantheon-ops:k8s_operator`,
+#      `pantheon-ops:k8s_namespace_admin`, `pantheon-ops:k8s_cluster_admin`)
+#    - Managed RoleBindings / ClusterRoleBindings carrying label
+#      `pantheon-ops.io/managed-by=pantheon-ops` (enforced by controller guard + ValidatingAdmissionPolicy).
+# 4. Read-only discovery verbs exclude `secrets` and high-churn `pods`/`events` persistence.
+# 5. Pair this manifest with a cluster ValidatingAdmissionPolicy / OPA Gatekeeper rule that:
+#    - Allows `pantheon-ops-proxy` to impersonate ONLY users matching `^pantheon:t[0-9]+:u[0-9]+$`
+#      and groups matching `^pantheon:t[0-9]+$` (never `system:masters`).
+#    - Allows `pantheon-ops-proxy` to mutate/delete ONLY RoleBindings/ClusterRoleBindings labeled
+#      `pantheon-ops.io/managed-by=pantheon-ops`.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pantheon-ops-system
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pantheon-ops-proxy
+  namespace: pantheon-ops-system
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+    pantheon-ops.io/component: k8s-proxy
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pantheon-ops-proxy-minimal
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+    pantheon-ops.io/component: k8s-proxy
+rules:
+  # Controlled server-side Impersonation ONLY (never grant wildcard verbs or cluster-admin).
+  - apiGroups: [""]
+    resources: ["users", "groups"]
+    verbs: ["impersonate"]
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["userextras/pantheon.tenant", "userextras/pantheon.user"]
+    verbs: ["impersonate"]
+
+  # Declarative RBAC controller: manage ONLY predefined ClusterRoles & managed bindings.
+  # Controller enforces `pantheon-ops.io/managed-by=pantheon-ops` on every create/update/delete.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames:
+      - "pantheon-ops:k8s_viewer"
+      - "pantheon-ops:k8s_operator"
+      - "pantheon-ops:k8s_namespace_admin"
+      - "pantheon-ops:k8s_cluster_admin"
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    verbs: ["create", "list", "watch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings", "clusterrolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Unified Sync Center read-only skeleton resource discovery (NO secrets read!).
+  - apiGroups: [""]
+    resources:
+      - "nodes"
+      - "namespaces"
+      - "services"
+      - "persistentvolumes"
+      - "persistentvolumeclaims"
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - "deployments"
+      - "statefulsets"
+      - "daemonsets"
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources:
+      - "ingresses"
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pantheon-ops-proxy-minimal
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+    pantheon-ops.io/component: k8s-proxy
+subjects:
+  - kind: ServiceAccount
+    name: pantheon-ops-proxy
+    namespace: pantheon-ops-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pantheon-ops-proxy-minimal
+---
+# Optional Kubernetes >= 1.30 ValidatingAdmissionPolicy restricting RBAC mutations
+# by pantheon-ops-proxy exclusively to objects carrying `pantheon-ops.io/managed-by=pantheon-ops`.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: pantheon-ops-proxy-managed-rbac-only
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["rolebindings", "clusterrolebindings"]
+  matchConditions:
+    - name: is-pantheon-proxy
+      expression: "request.userInfo.username == 'system:serviceaccount:pantheon-ops-system:pantheon-ops-proxy'"
+  validations:
+    - expression: >
+        (request.operation == 'DELETE'
+          ? (has(oldObject.metadata.labels) && oldObject.metadata.labels['pantheon-ops.io/managed-by'] == 'pantheon-ops')
+          : (has(object.metadata.labels) && object.metadata.labels['pantheon-ops.io/managed-by'] == 'pantheon-ops'))
+      message: "pantheon-ops-proxy may only mutate or delete RBAC bindings labeled pantheon-ops.io/managed-by=pantheon-ops"
+    - expression: >
+        request.operation == 'DELETE' || object.roleRef.name != 'cluster-admin'
+      message: "pantheon-ops-proxy is prohibited from binding native cluster-admin"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: pantheon-ops-proxy-managed-rbac-only
+  labels:
+    pantheon-ops.io/managed-by: pantheon-ops
+spec:
+  policyName: pantheon-ops-proxy-managed-rbac-only
+  validationActions: ["Deny"]

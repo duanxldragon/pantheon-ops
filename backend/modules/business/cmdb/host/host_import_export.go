@@ -178,13 +178,17 @@ func (s *HostService) Import(records [][]string, dataScope *common.DataScopeReq,
 	if err != nil {
 		return nil, err
 	}
+	tenantIPs, err := s.loadTenantHostIPsForImport()
+	if err != nil {
+		return nil, err
+	}
 	scopeCodes := extractHostImportScopeCodes(records, headerIndex)
 	scopesByCode, err := s.loadHostImportScopes(scopeCodes, dataScope)
 	if err != nil {
 		return nil, err
 	}
 
-	rows := parseHostImportRows(records, headerIndex, result, existingByIP, scopesByCode)
+	rows := parseHostImportRows(records, headerIndex, result, existingByIP, tenantIPs, scopesByCode, dataScope)
 
 	if result.Failed > 0 {
 		return result, nil
@@ -207,6 +211,18 @@ func (s *HostService) loadHostsForImport(dataScope *common.DataScopeReq) (map[st
 		existingByIP[hosts[i].IP] = &hosts[i]
 	}
 	return existingByIP, nil
+}
+
+func (s *HostService) loadTenantHostIPsForImport() (map[string]struct{}, error) {
+	var ips []string
+	if err := s.Scoped(s.db.Model(&Host{})).Pluck("ip", &ips).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[string]struct{}, len(ips))
+	for _, ip := range ips {
+		result[ip] = struct{}{}
+	}
+	return result, nil
 }
 
 func extractHostImportScopeCodes(records [][]string, headerIndex map[string]int) []string {
@@ -242,6 +258,7 @@ func parseHostImportRow(
 	rowNumber int,
 	result *impexp.ImportResult,
 	scopesByCode map[string]bizcap.BizScopeRef,
+	dataScope *common.DataScopeReq,
 ) hostImportRow {
 	row := hostImportRow{
 		Hostname:  strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "hostname")),
@@ -314,7 +331,12 @@ func parseHostImportRow(
 	if deptID < 0 {
 		impexp.AppendImportError(result, rowNumber, "deptId", importMsgParamInvalid)
 	} else {
-		row.DeptID = uint64(deptID)
+		validatedDeptID, err := validateHostDept(uint64(deptID), dataScope)
+		if err != nil {
+			impexp.AppendImportError(result, rowNumber, "deptId", "permission.denied")
+		} else {
+			row.DeptID = validatedDeptID
+		}
 	}
 
 	if row.Status != "" {
@@ -370,18 +392,21 @@ func parseHostImportLabels(raw string, rowNumber int, result *impexp.ImportResul
 }
 
 // parseHostImportRows turns the data records into host rows, flagging IPs that
-// repeat inside the file and attaching the existing host.
+// repeat inside the file or collide with a host outside the caller's DataScope,
+// and attaching the existing visible host.
 func parseHostImportRows(
 	records [][]string,
 	headerIndex map[string]int,
 	result *impexp.ImportResult,
 	existingByIP map[string]*Host,
+	tenantIPs map[string]struct{},
 	scopesByCode map[string]bizcap.BizScopeRef,
+	dataScope *common.DataScopeReq,
 ) []hostImportRow {
 	rows := make([]hostImportRow, 0, len(records)-1)
 	seenIP := make(map[string]int, len(records)-1)
 	impexp.ForEachDataRow(records, func(rowNumber int, record []string) {
-		row := parseHostImportRow(record, headerIndex, rowNumber, result, scopesByCode)
+		row := parseHostImportRow(record, headerIndex, rowNumber, result, scopesByCode, dataScope)
 		if row.IP != "" {
 			if firstRow, ok := seenIP[row.IP]; ok {
 				impexp.AppendImportError(result, rowNumber, "ip", fmt.Sprintf("import.duplicate.row.%d", firstRow))
@@ -390,6 +415,11 @@ func parseHostImportRows(
 			}
 		}
 		row.Existing = existingByIP[row.IP]
+		if row.Existing == nil && row.IP != "" {
+			if _, existsInOtherDept := tenantIPs[row.IP]; existsInOtherDept {
+				impexp.AppendImportError(result, rowNumber, "ip", "permission.denied")
+			}
+		}
 		rows = append(rows, row)
 	})
 	return rows

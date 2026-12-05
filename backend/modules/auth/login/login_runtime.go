@@ -147,6 +147,7 @@ func (s *Runtime) Migrate() error {
 		&SystemLoginThrottle{},
 		&mfa.SystemAuthFactor{},
 		&mfa.SystemAuthMFAChallenge{},
+		&mfa.SystemAuthMFARecoveryCode{},
 		&security.SystemAuthSecurityEvent{},
 		&security.SystemUserPasswordHistory{},
 	); err != nil {
@@ -608,6 +609,40 @@ func (s *Runtime) RevokeOwnedSession(userID uint64, currentSessionID, targetSess
 	return s.sessionSvc.RevokeOwnedSession(userID, currentSessionID, targetSessionID)
 }
 
+func (s *Runtime) RevokeOtherOwnedSessions(userID uint64, currentSessionID string) (int64, error) {
+	return s.sessionSvc.RevokeOtherOwnedSessions(userID, currentSessionID)
+}
+
+func (s *Runtime) GetMFAStatus(ctx context.Context, userID uint64) (*mfa.StatusResp, error) {
+	return s.mfaSvc.GetStatus(ctx, userID)
+}
+
+func (s *Runtime) BeginSelfMFASetup(ctx context.Context, userID uint64, username string) (*mfa.SelfSetupResp, error) {
+	return s.mfaSvc.BeginSelfSetup(ctx, userID, username)
+}
+
+func (s *Runtime) ConfirmSelfMFAEnable(ctx context.Context, userID uint64, code string) (*mfa.EnableResp, error) {
+	return s.mfaSvc.ConfirmSelfEnable(ctx, userID, code)
+}
+
+func (s *Runtime) DisableSelfMFA(ctx context.Context, userID uint64, password, code string) error {
+	if _, err := s.securitySvc.VerifyPasswordForOperationWithContext(ctx, userID, "", password); err != nil {
+		return err
+	}
+	return s.mfaSvc.DisableSelf(ctx, userID, code)
+}
+
+func (s *Runtime) RegenerateMFARecoveryCodes(ctx context.Context, userID uint64, password string) ([]string, error) {
+	if _, err := s.securitySvc.VerifyPasswordForOperationWithContext(ctx, userID, "", password); err != nil {
+		return nil, err
+	}
+	return s.mfaSvc.RegenerateRecoveryCodes(ctx, userID)
+}
+
+func (s *Runtime) AdminResetUserMFA(ctx context.Context, targetUserID uint64) error {
+	return s.mfaSvc.AdminResetUserMFA(ctx, targetUserID)
+}
+
 func (s *Runtime) CleanupHistoricSessions(retentionDays int, startedAt, endedAt string) (int64, error) {
 	_ = s.ReloadSettings()
 	return s.sessionSvc.CleanupHistoricSessions(retentionDays, startedAt, endedAt)
@@ -698,6 +733,7 @@ func (s *Runtime) UpdateCurrentUserPreferences(userID uint64, req *UserPlatformP
 	previousPreferences := platformprefs.Parse(u.PreferenceJSON)
 	nextPreferences := platformprefs.Normalize(&platformprefs.PlatformPreference{
 		Theme:       req.Theme,
+		ColorMode:   req.ColorMode,
 		Language:    req.Language,
 		LayoutMode:  req.LayoutMode,
 		DensityMode: req.DensityMode,

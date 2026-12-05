@@ -1,8 +1,10 @@
 import { defineModule } from '@duanxldragon/pantheon-base-ui';
+import { cicdDashboardWidgets } from '../shared/OpsHomeWidgets';
 
 export const CICDModule = defineModule({
   name: 'cicd',
   scope: 'business',
+  dashboardWidgets: cicdDashboardWidgets,
   routes: [
     {
       path: 'business/cicd/argocd',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeployTargetResolution } from '../../../../src/modules/business/deploy/api';
 import {
   FINGERPRINT_PAGE_SIZE,
+  parseKnownHostsFingerprints,
   reviewHostFingerprints,
   type FingerprintEntry,
 } from '../../../../src/modules/business/filedist/fingerprintReview';
@@ -46,5 +47,25 @@ describe('filedist batch fingerprint review', () => {
     expect(review.problemCount).toBe(120);
     expect(review.firstProblemIndex).toBe(0);
     expect(Math.ceil(hosts.length / FINGERPRINT_PAGE_SIZE)).toBe(12);
+  });
+
+  it('parses known_hosts and ssh-keygen lines into matched host fingerprints', async () => {
+    const hosts = [host(11), host(12), host(13)];
+    const directFp = fingerprint('Z');
+    const keygenFp = fingerprint('K');
+    // Standard known_hosts line with valid base64 payload ("hello-ssh-key")
+    const base64Key = Buffer.from('hello-ssh-key').toString('base64');
+    const raw = [
+      `# comment line`,
+      `10.0.0.11 ${directFp}`,
+      `256 ${keygenFp} host-12 (ED25519)`,
+      `[10.0.0.13]:2222 ssh-ed25519 ${base64Key}`,
+    ].join('\n');
+
+    const result = await parseKnownHostsFingerprints(raw, hosts);
+    expect(result.matchedCount).toBe(3);
+    expect(result.matched['11']?.value).toBe(directFp);
+    expect(result.matched['12']?.value).toBe(keygenFp);
+    expect(result.matched['13']?.value).toMatch(/^SHA256:[A-Za-z0-9+/]{43}$/);
   });
 });

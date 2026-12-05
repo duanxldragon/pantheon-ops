@@ -5,18 +5,21 @@ import {
   Card,
   Descriptions,
   Form,
+  Grid,
   Input,
   Message,
   Popconfirm,
   Select,
   Space,
   Switch,
+  Tabs,
   Tag,
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconArrowDown, IconArrowUp, IconClose, IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
+import { IconArrowDown, IconArrowUp, IconClose, IconDelete, IconDown, IconDownload, IconEdit, IconEye, IconPlus, IconRight } from '@arco-design/web-react/icon';
 import {
+  AppDrawer,
   AppModal,
   AppTable,
   SearchToolbar,
@@ -62,20 +65,24 @@ import '../../../../assets/list-page.css';
 import '../deploy.css';
 
 import {
+  PLATFORM_SCRIPT_KEYS,
   buildInitialTemplateValues,
   buildTemplateDefaultParams,
   buildTemplateStepCondition,
   buildTemplateStepConfig,
   buildTemplateStepParams,
-  parseTemplateJsonObject,
-  parseTemplateVariables,
-  platformScriptsShapeValid,
+  extractPlatformScripts,
   readConfigField,
+  serializeTemplateVariableEntries,
   stringArrayValue,
   stringifyValue,
+  toTemplateVariableEntries,
   type TemplateFormValues,
   type TemplateStepType,
 } from './deployTemplateListForm';
+
+const CONDITION_TYPES = ['always', 'on_success', 'on_failure', 'on_changed', 'param_equals'] as const;
+const FAILURE_POLICIES = ['fail_fast', 'continue_hosts', 'continue_steps'] as const;
 
 const templateStatusColorMap: Record<string, string> = {
   enabled: 'green',
@@ -119,6 +126,7 @@ export default function DeployTemplateList() {
   const watchedSteps = Form.useWatch('steps', form);
   const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
+  const [collapsedSteps, setCollapsedSteps] = useState<Record<number, boolean>>({});
   const dagCheck = useMemo(() => analyzeTemplateDag(watchedSteps), [watchedSteps]);
   const [data, setData] = useState<DeployTemplateRow[]>([]);
   const [packages, setPackages] = useState<DeployPackageRow[]>([]);
@@ -145,9 +153,14 @@ export default function DeployTemplateList() {
 
   const focusStep = (index: number) => {
     setActiveStepIndex(index);
+    setCollapsedSteps((prev) => ({ ...prev, [index]: false }));
     const node = stepRefs.current[index];
     node?.scrollIntoView?.({ block: 'center' });
     node?.focus?.();
+  };
+
+  const toggleStepCollapsed = (index: number) => {
+    setCollapsedSteps((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
   const removeStepDependency = (stepIndex: number, dependency: string) => {
@@ -266,6 +279,7 @@ export default function DeployTemplateList() {
   const openCreate = () => {
     setEditing(null);
     setActiveStepIndex(null);
+    setCollapsedSteps({});
     setSelectedDefaultPackageId(undefined);
     form.resetFields();
     form.setFieldsValue({
@@ -273,8 +287,8 @@ export default function DeployTemplateList() {
       executionMode: 'orchestrated',
       defaultAction: 'install',
       parameterValues: {},
-      parameterSchemaJson: '{}',
-      steps: [{ stepName: '', stepCode: 'step_1', stepType: 'script', action: 'install', dependencies: [], failurePolicy: 'fail_fast', continueOnHostFailure: false }],
+      variableEntries: [],
+      steps: [{ stepName: '', stepCode: 'step_1', stepType: 'script', action: 'install', dependencies: [], conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} }],
     });
     setVisible(true);
   };
@@ -282,6 +296,7 @@ export default function DeployTemplateList() {
   const openEdit = (row: DeployTemplateRow) => {
     setEditing(row);
     setActiveStepIndex(null);
+    setCollapsedSteps({});
     setSelectedDefaultPackageId(row.packageId || undefined);
     form.setFieldsValue({
       name: row.name,
@@ -293,7 +308,7 @@ export default function DeployTemplateList() {
       packageId: row.packageId || undefined,
       description: row.description,
       parameterValues: buildInitialTemplateValues(row.parameterSchema || {}),
-      parameterSchemaJson: JSON.stringify(row.parameterSchema || {}, null, 2),
+      variableEntries: toTemplateVariableEntries(row.parameterSchema || {}),
       steps: row.steps?.length
         ? row.steps.map((step) => ({
             stepCode: step.stepCode,
@@ -311,9 +326,9 @@ export default function DeployTemplateList() {
             conditionParamValue: stringifyValue(readConfigField(step.condition || step.stepConfig?.condition, 'value'), ''),
             failurePolicy: step.failurePolicy || stringifyValue(step.stepConfig?.failurePolicy, 'fail_fast'),
             continueOnHostFailure: Boolean(step.continueOnHostFailure),
-            platformScriptsJson: stringifyValue(step.stepConfig?.platformScripts, ''),
+            platformScripts: extractPlatformScripts(step.stepConfig?.platformScripts),
           }))
-        : [{ stepName: row.name, stepType: 'package', action: row.defaultAction || 'install', packageId: row.packageId || undefined }],
+        : [{ stepName: row.name, stepType: 'package', action: row.defaultAction || 'install', packageId: row.packageId || undefined, conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} }],
     });
     setVisible(true);
   };
@@ -334,7 +349,7 @@ export default function DeployTemplateList() {
       return;
     }
     const parameterSchema = {
-      ...parseTemplateVariables(values.parameterSchemaJson),
+      ...serializeTemplateVariableEntries(values.variableEntries),
       ...buildTemplateDefaultParams(values.parameterValues),
     };
     const payload: DeployTemplatePayload = {
@@ -568,19 +583,27 @@ export default function DeployTemplateList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate ? (
+            canCreate || canExport || canImport ? (
               <ListHeaderActions
-                utility={(
-                  <Space>
-                    <Button icon={<IconDownload />} disabled={!canExport} onClick={() => { void exportDeployTemplates({ keyword: queryKeyword, status: queryStatus }); }}>{t('common.export')}</Button>
-                    <ImportCsvButton disabled={!canImport} onSelect={(file) => { void handleImport(file); }}>{t('common.import')}</ImportCsvButton>
-                  </Space>
-                )}
-                primary={(
-                  <Button type="primary" icon={<IconPlus />} onClick={openCreate}>
-                    {t('common.add')}
-                  </Button>
-                )}
+                utility={
+                  canExport || canImport ? (
+                    <Space>
+                      {canExport ? (
+                        <Button icon={<IconDownload />} onClick={() => { void exportDeployTemplates({ keyword: queryKeyword, status: queryStatus }); }}>{t('common.export')}</Button>
+                      ) : null}
+                      {canImport ? (
+                        <ImportCsvButton onSelect={(file) => { void handleImport(file); }}>{t('common.import')}</ImportCsvButton>
+                      ) : null}
+                    </Space>
+                  ) : undefined
+                }
+                primary={
+                  canCreate ? (
+                    <Button type="primary" icon={<IconPlus />} onClick={openCreate}>
+                      {t('common.add')}
+                    </Button>
+                  ) : undefined
+                }
               />
             ) : undefined
           }
@@ -657,45 +680,69 @@ export default function DeployTemplateList() {
           setDetailRecord(null);
         }}
       />
-      <AppModal
+      <AppDrawer
         title={editing ? t('business.deploy.template.editTitle') : t('business.deploy.template.createTitle')}
         visible={visible}
-        footer={null}
+        width="min(960px, 100vw)"
+        footer={
+          <SubmitBar
+            loading={submitting}
+            onCancel={() => {
+              setVisible(false);
+              form.resetFields();
+            }}
+            onSubmit={handleSubmit}
+          />
+        }
         onCancel={() => {
           setVisible(false);
           form.resetFields();
         }}
       >
         <Form form={form} layout="vertical">
-          <Form.Item field="name" label={t('business.deploy.template.name')} rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="version" label={t('business.deploy.template.version')} rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="category" label={t('business.deploy.template.category')}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="status" label={t('business.deploy.template.status')} initialValue="enabled">
-            <Select>
-              <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
-              <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
-            </Select>
-          </Form.Item>
-          <Form.Item field="executionMode" label={t('business.deploy.template.mode')} initialValue="orchestrated">
-            <Select>
-              <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
-              <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
-            </Select>
-          </Form.Item>
-          <Form.Item field="defaultAction" label={t('business.deploy.template.defaultAction')} initialValue="install">
-            <Select>
-              <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
-              <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
-              <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
-              <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
-            </Select>
-          </Form.Item>
+          <Grid.Row gutter={16}>
+            <Grid.Col xs={24} md={12}>
+              <Form.Item field="name" label={t('business.deploy.template.name')} rules={[{ required: true }]}>
+                <Input />
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={6}>
+              <Form.Item field="version" label={t('business.deploy.template.version')} rules={[{ required: true }]}>
+                <Input />
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={6}>
+              <Form.Item field="category" label={t('business.deploy.template.category')}>
+                <Input />
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={8}>
+              <Form.Item field="status" label={t('business.deploy.template.status')} initialValue="enabled">
+                <Select>
+                  <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
+                  <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
+                </Select>
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={8}>
+              <Form.Item field="executionMode" label={t('business.deploy.template.mode')} initialValue="orchestrated">
+                <Select>
+                  <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
+                  <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
+                </Select>
+              </Form.Item>
+            </Grid.Col>
+            <Grid.Col xs={24} md={8}>
+              <Form.Item field="defaultAction" label={t('business.deploy.template.defaultAction')} initialValue="install">
+                <Select>
+                  <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
+                  <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
+                  <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
+                  <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
+                </Select>
+              </Form.Item>
+            </Grid.Col>
+          </Grid.Row>
           <Form.Item field="packageId" label={t('business.deploy.template.package')}>
             <Select
               allowClear
@@ -717,31 +764,57 @@ export default function DeployTemplateList() {
           </Form.Item>
           {selectedDefaultTemplateEntry ? (
             <Form.Item label={t('business.deploy.template.defaultParams')}>
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              <Grid.Row gutter={12}>
                 {selectedDefaultTemplateEntry.parameters.map((item) => (
-                  <Form.Item key={item.key} field={`parameterValues.${item.key}`} label={t(item.labelKey)}>
-                    {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
-                  </Form.Item>
+                  <Grid.Col key={item.key} xs={24} md={12}>
+                    <Form.Item field={`parameterValues.${item.key}`} label={t(item.labelKey)}>
+                      {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
+                    </Form.Item>
+                  </Grid.Col>
                 ))}
-              </Space>
+              </Grid.Row>
             </Form.Item>
           ) : null}
           <Form.Item
-            field="parameterSchemaJson"
             label={t('business.deploy.template.variables')}
-            extra={t('business.deploy.template.variablesHint')}
-            rules={[{
-              validator: (value, callback) => {
-                const parsed = parseTemplateJsonObject(value, true);
-                if (parsed.ok) {
-                  callback();
-                  return;
-                }
-                callback(`${t('business.deploy.template.parameterSchemaInvalid')} (${parsed.error})`);
-              },
-            }]}
+            extra={t('business.deploy.template.variablesKvHint')}
           >
-            <Input.TextArea autoSize={{ minRows: 5, maxRows: 12 }} placeholder='{"appPort":"8080","installRoot":"/opt/app"}' />
+            <Form.List field="variableEntries">
+              {(varFields, { add: addVar, remove: removeVar }) => (
+                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  {varFields.map((varField, varIndex) => (
+                    <Grid.Row key={varField.key} gutter={8} align="center">
+                      <Grid.Col span={9}>
+                        <Form.Item
+                          field={`variableEntries[${varIndex}].key`}
+                          rules={[{ required: true, message: t('business.deploy.template.variableKeyRequired') }]}
+                          style={{ marginBottom: 0 }}
+                        >
+                          <Input placeholder={t('business.deploy.template.variableKeyPlaceholder')} />
+                        </Form.Item>
+                      </Grid.Col>
+                      <Grid.Col span={13}>
+                        <Form.Item field={`variableEntries[${varIndex}].value`} style={{ marginBottom: 0 }}>
+                          <Input placeholder={t('business.deploy.template.variableValuePlaceholder')} />
+                        </Form.Item>
+                      </Grid.Col>
+                      <Grid.Col span={2}>
+                        <Button
+                          type="text"
+                          aria-label={t('business.deploy.template.removeVariable')}
+                          onClick={() => removeVar(varIndex)}
+                        >
+                          <IconClose />
+                        </Button>
+                      </Grid.Col>
+                    </Grid.Row>
+                  ))}
+                  <Button type="dashed" size="small" icon={<IconPlus />} onClick={() => addVar({ key: '', value: '' })}>
+                    {t('business.deploy.template.addVariable')}
+                  </Button>
+                </Space>
+              )}
+            </Form.List>
           </Form.Item>
           <Form.Item field="description" label={t('business.deploy.template.description')}>
             <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
@@ -872,6 +945,17 @@ export default function DeployTemplateList() {
                       currentStepType,
                       stepPackage,
                     );
+                    const isCollapsed = Boolean(collapsedSteps[index]);
+                    const currentConditionType = watchedStep?.conditionType || 'always';
+                    const currentFailurePolicy = watchedStep?.failurePolicy || 'fail_fast';
+                    const currentStepName = watchedStep?.stepName || '';
+                    const currentStepCode = watchedStep?.stepCode || `step_${index + 1}`;
+                    const stepPlatformKeys = Array.from(
+                      new Set([
+                        ...PLATFORM_SCRIPT_KEYS,
+                        ...Object.keys(watchedStep?.platformScripts || {}),
+                      ]),
+                    );
                     return (
                       <div
                         key={field.key}
@@ -887,25 +971,45 @@ export default function DeployTemplateList() {
                         }}
                       >
                         <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                          <Space align="start" style={{ width: '100%', justifyContent: 'space-between' }}>
-                            <Typography.Text style={{ fontWeight: 600 }}>
-                              {t('business.deploy.template.stepTitle', { index: index + 1 })}
-                            </Typography.Text>
+                          <Space align="center" style={{ width: '100%', justifyContent: 'space-between' }}>
+                            <Space size={8} wrap>
+                              <Button
+                                type="text"
+                                size="mini"
+                                aria-label={t(isCollapsed ? 'common.expand' : 'common.collapse')}
+                                onClick={() => toggleStepCollapsed(index)}
+                              >
+                                {isCollapsed ? <IconRight /> : <IconDown />}
+                              </Button>
+                              <Typography.Text style={{ fontWeight: 600 }}>
+                                {t('business.deploy.template.stepTitle', { index: index + 1 })}
+                                {currentStepName ? ` · ${currentStepName}` : ''}
+                              </Typography.Text>
+                              <Tag size="small">{currentStepCode}</Tag>
+                              <Tag size="small" color={templateStepTypeColorMap[currentStepType] || 'gray'}>
+                                {t(`business.deploy.template.stepType.${currentStepType}`)}
+                              </Tag>
+                              <Tag size="small" color="arcoblue">
+                                {t(`business.deploy.template.failurePolicy.${currentFailurePolicy}`)}
+                              </Tag>
+                            </Space>
                             <Space size={4}>
                               <Button
                                 type="text"
-                                icon={<IconArrowUp />}
                                 disabled={index === 0}
                                 aria-label={t('business.deploy.template.moveStepUp')}
                                 onClick={() => move(index, index - 1)}
-                              />
+                              >
+                                <IconArrowUp />
+                              </Button>
                               <Button
                                 type="text"
-                                icon={<IconArrowDown />}
                                 disabled={index === fields.length - 1}
                                 aria-label={t('business.deploy.template.moveStepDown')}
                                 onClick={() => move(index, index + 1)}
-                              />
+                              >
+                                <IconArrowDown />
+                              </Button>
                               <Popconfirm
                                 title={t('common.deleteConfirm')}
                                 onOk={() => remove(index)}
@@ -914,158 +1018,206 @@ export default function DeployTemplateList() {
                                 <Button
                                   type="text"
                                   status="danger"
-                                  icon={<IconDelete />}
                                   disabled={fields.length === 1}
                                   aria-label={t('common.delete')}
-                                />
+                                >
+                                  <IconDelete />
+                                </Button>
                               </Popconfirm>
                             </Space>
                           </Space>
-                          <Form.Item field={`steps[${index}].stepName`} label={t('business.deploy.template.stepName')}>
-                            <Input />
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].stepCode`} label={t('business.deploy.template.stepCode')}>
-                            <Input />
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].stepType`} label={t('business.deploy.template.stepTypeLabel')}>
-                            <Select>
-                              <Select.Option value="package">{t('business.deploy.template.stepType.package')}</Select.Option>
-                              <Select.Option value="script">{t('business.deploy.template.stepType.script')}</Select.Option>
-                              {deployComponentStepTypes.map((item) => (
-                                <Select.Option key={item} value={item}>
-                                  {t(`business.deploy.template.stepType.${item}`)}
-                                </Select.Option>
-                              ))}
-                            </Select>
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].packageId`} label={t('business.deploy.template.stepPackage')}>
-                            <Select
-                              allowClear
-                              showSearch
-                              onChange={(value) => {
-                                const nextPackage = value ? packageMap.get(Number(value)) : undefined;
-                                const nextEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
-                                (form as unknown as { setFieldValue: (path: string, value: unknown) => void }).setFieldValue(
-                                  `steps[${index}].parameterValues`,
-                                  buildInitialTemplateValues(nextEntry ? buildDeployTemplateDefaultParameters(nextEntry.code) : {}),
-                                );
-                              }}
-                            >
-                              {packages.map((item) => (
-                                <Select.Option key={item.id} value={item.id}>
-                                  {item.name} {item.version}
-                                </Select.Option>
-                              ))}
-                            </Select>
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].dependencies`} label={t('business.deploy.template.stepDependencies')}>
-                            <Select mode="multiple" allowClear placeholder={t('business.deploy.template.stepDependenciesPlaceholder')}>
-                              {fields.map((_, candidateIndex) => {
-                                if (candidateIndex === index) return null;
-                                const rawCode = (form as unknown as { getFieldValue: (path: string) => unknown }).getFieldValue(`steps[${candidateIndex}].stepCode`);
-                                const code = typeof rawCode === 'string' ? rawCode : '';
-                                return code ? <Select.Option key={code} value={code}>{code}</Select.Option> : null;
-                              })}
-                            </Select>
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].conditionType`} label={t('business.deploy.template.stepCondition')} initialValue="always">
-                            <Select>
-                              <Select.Option value="always">always</Select.Option>
-                              <Select.Option value="on_success">on_success</Select.Option>
-                              <Select.Option value="on_failure">on_failure</Select.Option>
-                              <Select.Option value="on_changed">on_changed</Select.Option>
-                              <Select.Option value="param_equals">param_equals</Select.Option>
-                            </Select>
-                          </Form.Item>
-                          <Space style={{ width: '100%' }}>
-                            <Form.Item field={`steps[${index}].conditionParamKey`} label={t('business.deploy.template.stepConditionKey')}>
-                              <Input placeholder="variable" />
-                            </Form.Item>
-                            <Form.Item field={`steps[${index}].conditionParamValue`} label={t('business.deploy.template.stepConditionValue')}>
-                              <Input placeholder="value" />
-                            </Form.Item>
-                          </Space>
-                          <Form.Item field={`steps[${index}].failurePolicy`} label={t('business.deploy.template.stepFailurePolicy')} initialValue="fail_fast">
-                            <Select>
-                              <Select.Option value="fail_fast">fail_fast</Select.Option>
-                              <Select.Option value="continue_hosts">continue_hosts</Select.Option>
-                              <Select.Option value="continue_steps">continue_steps</Select.Option>
-                            </Select>
-                          </Form.Item>
-                          <Form.Item
-                            field={`steps[${index}].continueOnHostFailure`}
-                            label={t('business.deploy.template.continueOnHostFailure')}
-                            tooltip={t('business.deploy.template.continueOnHostFailure.tooltip')}
-                            triggerPropName="checked"
-                            initialValue={false}
-                          >
-                            <Switch />
-                            <Typography.Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
-                              {t('business.deploy.template.continueOnHostFailure.hint')}
-                            </Typography.Text>
-                          </Form.Item>
-                          <Form.Item field={`steps[${index}].action`} label={t('business.deploy.template.stepAction')}>
-                            <Select>
-                              <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
-                              <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
-                              <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
-                              <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
-                            </Select>
-                          </Form.Item>
-                          {currentStepType === 'script' ? (
-                            <>
-                              <Form.Item
-                                field={`steps[${index}].scriptContent`}
-                                label={t('business.deploy.template.stepScript')}
-                                rules={[{ required: true }]}
-                              >
-                                <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} />
-                              </Form.Item>
-                              <Form.Item
-                                field={`steps[${index}].precheckCommand`}
-                                label={t('business.deploy.template.stepPrecheck')}
-                              >
-                                <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} />
-                              </Form.Item>
-                              <Form.Item
-                                field={`steps[${index}].postcheckCommand`}
-                                label={t('business.deploy.template.stepPostcheck')}
-                              >
-                                <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} />
-                              </Form.Item>
-                              <Form.Item
-                                field={`steps[${index}].platformScriptsJson`}
-                                label={t('business.deploy.template.stepPlatformScripts')}
-                                extra={t('business.deploy.template.stepPlatformScriptsHint')}
-                                rules={[{
-                                  validator: (value, callback) => {
-                                    const parsed = parseTemplateJsonObject(value, true);
-                                    if (parsed.ok && platformScriptsShapeValid(parsed.value)) {
-                                      callback();
-                                      return;
-                                    }
-                                    const detail = parsed.ok ? 'object values must be non-empty strings' : parsed.error;
-                                    callback(`${t('business.deploy.template.platformScriptsInvalid', { index: index + 1 })} (${detail})`);
-                                  },
-                                }]}
-                              >
-                                <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} placeholder='{"linux":"...","redhat":"...","debian":"..."}' />
-                              </Form.Item>
-                            </>
-                          ) : null}
-                          {stepTemplateEntry ? (
-                            <>
-                              {stepTemplateEntry.parameters.map((item) => (
-                                <Form.Item
-                                  key={`${field.key}-${item.key}`}
-                                  field={`steps[${index}].parameterValues.${item.key}`}
-                                  label={t(item.labelKey)}
-                                >
-                                  {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
+                          <div style={{ display: isCollapsed ? 'none' : 'block' }}>
+                            <Grid.Row gutter={12}>
+                              <Grid.Col xs={24} md={12}>
+                                <Form.Item field={`steps[${index}].stepName`} label={t('business.deploy.template.stepName')}>
+                                  <Input />
                                 </Form.Item>
-                              ))}
-                            </>
-                          ) : null}
+                              </Grid.Col>
+                              <Grid.Col xs={24} md={12}>
+                                <Form.Item field={`steps[${index}].stepCode`} label={t('business.deploy.template.stepCode')}>
+                                  <Input />
+                                </Form.Item>
+                              </Grid.Col>
+                              <Grid.Col xs={24} md={8}>
+                                <Form.Item field={`steps[${index}].stepType`} label={t('business.deploy.template.stepTypeLabel')}>
+                                  <Select>
+                                    <Select.Option value="package">{t('business.deploy.template.stepType.package')}</Select.Option>
+                                    <Select.Option value="script">{t('business.deploy.template.stepType.script')}</Select.Option>
+                                    {deployComponentStepTypes.map((item) => (
+                                      <Select.Option key={item} value={item}>
+                                        {t(`business.deploy.template.stepType.${item}`)}
+                                      </Select.Option>
+                                    ))}
+                                  </Select>
+                                </Form.Item>
+                              </Grid.Col>
+                              <Grid.Col xs={24} md={8}>
+                                <Form.Item field={`steps[${index}].action`} label={t('business.deploy.template.stepAction')}>
+                                  <Select>
+                                    <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
+                                    <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
+                                    <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
+                                    <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
+                                  </Select>
+                                </Form.Item>
+                              </Grid.Col>
+                              <Grid.Col xs={24} md={8}>
+                                <Form.Item field={`steps[${index}].packageId`} label={t('business.deploy.template.stepPackage')}>
+                                  <Select
+                                    allowClear
+                                    showSearch
+                                    onChange={(value) => {
+                                      const nextPackage = value ? packageMap.get(Number(value)) : undefined;
+                                      const nextEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
+                                      (form as unknown as { setFieldValue: (path: string, value: unknown) => void }).setFieldValue(
+                                        `steps[${index}].parameterValues`,
+                                        buildInitialTemplateValues(nextEntry ? buildDeployTemplateDefaultParameters(nextEntry.code) : {}),
+                                      );
+                                    }}
+                                  >
+                                    {packages.map((item) => (
+                                      <Select.Option key={item.id} value={item.id}>
+                                        {item.name} {item.version}
+                                      </Select.Option>
+                                    ))}
+                                  </Select>
+                                </Form.Item>
+                              </Grid.Col>
+                            </Grid.Row>
+                            <Form.Item field={`steps[${index}].dependencies`} label={t('business.deploy.template.stepDependencies')}>
+                              <Select mode="multiple" allowClear placeholder={t('business.deploy.template.stepDependenciesPlaceholder')}>
+                                {fields.map((_, candidateIndex) => {
+                                  if (candidateIndex === index) return null;
+                                  const rawCode = (form as unknown as { getFieldValue: (path: string) => unknown }).getFieldValue(`steps[${candidateIndex}].stepCode`);
+                                  const code = typeof rawCode === 'string' ? rawCode : '';
+                                  return code ? <Select.Option key={code} value={code}>{code}</Select.Option> : null;
+                                })}
+                              </Select>
+                            </Form.Item>
+                            <Grid.Row gutter={12}>
+                              <Grid.Col xs={24} md={12}>
+                                <Form.Item field={`steps[${index}].conditionType`} label={t('business.deploy.template.stepCondition')} initialValue="always">
+                                  <Select>
+                                    {CONDITION_TYPES.map((cond) => (
+                                      <Select.Option key={cond} value={cond}>
+                                        {t(`business.deploy.template.conditionType.${cond}`)}
+                                      </Select.Option>
+                                    ))}
+                                  </Select>
+                                </Form.Item>
+                              </Grid.Col>
+                              <Grid.Col xs={24} md={12}>
+                                <Form.Item field={`steps[${index}].failurePolicy`} label={t('business.deploy.template.stepFailurePolicy')} initialValue="fail_fast">
+                                  <Select>
+                                    {FAILURE_POLICIES.map((policy) => (
+                                      <Select.Option key={policy} value={policy}>
+                                        {t(`business.deploy.template.failurePolicy.${policy}`)}
+                                      </Select.Option>
+                                    ))}
+                                  </Select>
+                                </Form.Item>
+                              </Grid.Col>
+                            </Grid.Row>
+                            {currentConditionType === 'param_equals' ? (
+                              <Grid.Row gutter={12}>
+                                <Grid.Col xs={24} md={12}>
+                                  <Form.Item field={`steps[${index}].conditionParamKey`} label={t('business.deploy.template.stepConditionKey')}>
+                                    <Input placeholder={t('business.deploy.template.variableKeyPlaceholder')} />
+                                  </Form.Item>
+                                </Grid.Col>
+                                <Grid.Col xs={24} md={12}>
+                                  <Form.Item field={`steps[${index}].conditionParamValue`} label={t('business.deploy.template.stepConditionValue')}>
+                                    <Input placeholder={t('business.deploy.template.variableValuePlaceholder')} />
+                                  </Form.Item>
+                                </Grid.Col>
+                              </Grid.Row>
+                            ) : null}
+                            <Form.Item
+                              field={`steps[${index}].continueOnHostFailure`}
+                              label={t('business.deploy.template.continueOnHostFailure')}
+                              tooltip={t('business.deploy.template.continueOnHostFailure.tooltip')}
+                              extra={t('business.deploy.template.continueOnHostFailure.hint')}
+                              triggerPropName="checked"
+                              initialValue={false}
+                            >
+                              <Switch />
+                            </Form.Item>
+                            {currentStepType === 'script' ? (
+                              <>
+                                <Form.Item
+                                  field={`steps[${index}].scriptContent`}
+                                  label={t('business.deploy.template.stepScript')}
+                                  rules={[{ required: true }]}
+                                >
+                                  <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 4, maxRows: 12 }} />
+                                </Form.Item>
+                                <Grid.Row gutter={12}>
+                                  <Grid.Col xs={24} md={12}>
+                                    <Form.Item
+                                      field={`steps[${index}].precheckCommand`}
+                                      label={t('business.deploy.template.stepPrecheck')}
+                                    >
+                                      <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
+                                    </Form.Item>
+                                  </Grid.Col>
+                                  <Grid.Col xs={24} md={12}>
+                                    <Form.Item
+                                      field={`steps[${index}].postcheckCommand`}
+                                      label={t('business.deploy.template.stepPostcheck')}
+                                    >
+                                      <Input.TextArea className="deploy-page__log" autoSize={{ minRows: 2, maxRows: 5 }} />
+                                    </Form.Item>
+                                  </Grid.Col>
+                                </Grid.Row>
+                                <Form.Item
+                                  label={t('business.deploy.template.stepPlatformScripts')}
+                                  extra={t('business.deploy.template.stepPlatformScriptsTabHint')}
+                                >
+                                  <Tabs type="card" size="small">
+                                    {stepPlatformKeys.map((platformKey) => {
+                                      const hasContent = Boolean((watchedStep?.platformScripts?.[platformKey] || '').trim());
+                                      return (
+                                        <Tabs.TabPane
+                                          key={platformKey}
+                                          title={
+                                            <Space size={4}>
+                                              <span>{platformKey}</span>
+                                              {hasContent ? <Tag size="small" color="green">✓</Tag> : null}
+                                            </Space>
+                                          }
+                                        >
+                                          <Form.Item
+                                            field={`steps[${index}].platformScripts.${platformKey}`}
+                                            style={{ marginBottom: 0, marginTop: 8 }}
+                                          >
+                                            <Input.TextArea
+                                              className="deploy-page__log"
+                                              autoSize={{ minRows: 4, maxRows: 10 }}
+                                              placeholder={t('business.deploy.template.platformScriptPlaceholder', { platform: platformKey })}
+                                            />
+                                          </Form.Item>
+                                        </Tabs.TabPane>
+                                      );
+                                    })}
+                                  </Tabs>
+                                </Form.Item>
+                              </>
+                            ) : null}
+                            {stepTemplateEntry ? (
+                              <Grid.Row gutter={12}>
+                                {stepTemplateEntry.parameters.map((item) => (
+                                  <Grid.Col key={`${field.key}-${item.key}`} xs={24} md={12}>
+                                    <Form.Item
+                                      field={`steps[${index}].parameterValues.${item.key}`}
+                                      label={t(item.labelKey)}
+                                    >
+                                      {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
+                                    </Form.Item>
+                                  </Grid.Col>
+                                ))}
+                              </Grid.Row>
+                            ) : null}
+                          </div>
                         </Space>
                       </div>
                     );
@@ -1074,7 +1226,7 @@ export default function DeployTemplateList() {
                     key="add-step"
                     type="dashed"
                     icon={<IconPlus />}
-                    onClick={() => add({ stepName: '', stepCode: `step_${fields.length + 1}`, stepType: 'script', action: form.getFieldValue('defaultAction') || 'install', dependencies: [], failurePolicy: 'fail_fast', continueOnHostFailure: false })}
+                    onClick={() => add({ stepName: '', stepCode: `step_${fields.length + 1}`, stepType: 'script', action: form.getFieldValue('defaultAction') || 'install', dependencies: [], conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} })}
                   >
                     {t('business.deploy.template.addStep')}
                   </Button>
@@ -1083,9 +1235,8 @@ export default function DeployTemplateList() {
               </Form.List>
             </Space>
           </Form.Item>
-          <SubmitBar loading={submitting} onCancel={() => setVisible(false)} onSubmit={handleSubmit} />
         </Form>
-      </AppModal>
+      </AppDrawer>
     </PageContainer>
   );
 }

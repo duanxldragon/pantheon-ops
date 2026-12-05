@@ -102,7 +102,7 @@ const SettingOverviewPage: React.FC = () => {
           <PageRequestError
             error={error}
             onRetry={() => {
-              globalThis.location.reload();
+              void reload();
             }}
           />
         ) : null}

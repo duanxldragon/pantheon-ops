@@ -4,13 +4,14 @@ import { type MenuNode, findFirstNavigableMenuPath } from '../../modules/system/
 import { renderMenuIcon } from '../menu/icon';
 import { findRouteByPath } from '../router/modules';
 import { preloadRouteComponent } from '../router/prefetch';
+import type { TFunction } from 'i18next';
 
 export interface LayoutBreadcrumbItem {
   path: string;
   label: string;
 }
 
-type TranslateLabel = (key: string, options?: Record<string, unknown>) => string;
+type TranslateLabel = TFunction;
 type NavigateToPath = (path: string) => void;
 
 interface MenuRenderOptions {
@@ -181,9 +182,7 @@ const PLATFORM_ONLY_MENU_PATHS = new Set([
 ]);
 
 function isPlatformOnlyMenu(item: MenuNode): boolean {
-  return (
-    PLATFORM_ONLY_MENU_MODULES.has(item.module) || PLATFORM_ONLY_MENU_PATHS.has(item.path)
-  );
+  return PLATFORM_ONLY_MENU_MODULES.has(item.module) || PLATFORM_ONLY_MENU_PATHS.has(item.path);
 }
 
 // isHiddenByCapabilities is the single place the capability rules apply:

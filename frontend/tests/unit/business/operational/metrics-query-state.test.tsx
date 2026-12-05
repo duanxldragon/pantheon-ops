@@ -5,15 +5,17 @@ import MonitoringCenter from '../../../../src/modules/business/observability/Mon
 const remote=vi.hoisted(()=>({query:vi.fn(),sources:vi.fn(),targets:vi.fn(),scopes:vi.fn(),hasPerm:vi.fn<(permission:string)=>boolean>(()=>true),listeners:new Set<()=>void>(),form:{validate:vi.fn(),resetFields:vi.fn()}}));
 vi.mock('react-i18next',()=>({useTranslation:()=>({t:(key:string,options?:{count?:number})=>key+(options?.count===undefined?'':':'+options.count)})}));
 vi.mock('@duanxldragon/pantheon-base-ui',()=>({usePermission:()=>({hasPerm:remote.hasPerm}),isForbiddenRequestError:(error:{status?:number})=>error?.status===403,useAuthStore:{subscribe:(listener:()=>void)=>{remote.listeners.add(listener);return ()=>remote.listeners.delete(listener);}}}));
-vi.mock('../../../../src/modules/business/observability/api',()=>({queryMetrics:remote.query,getDatasourceList:remote.sources,getMonitoringTargetList:remote.targets,createDatasource:vi.fn(),createMonitoringTarget:vi.fn(),deleteDatasource:vi.fn(),deleteMonitoringTarget:vi.fn(),testDatasourceConnection:vi.fn()}));
+vi.mock('../../../../src/modules/business/observability/api',()=>({queryMetrics:remote.query,queryMetricsRange:()=>Promise.resolve({historyUnavailable:false,result:{status:'success',data:{resultType:'matrix',result:[]}}}),listMetricLabels:()=>Promise.resolve([]),getDatasourceList:remote.sources,getMonitoringTargetList:remote.targets,probeMonitoringTarget:vi.fn(),getMonitoringTargetHttpSdUrl:()=>'/api/v1/business/observability/monitoring-targets/http-sd',createDatasource:vi.fn(),createMonitoringTarget:vi.fn(),deleteDatasource:vi.fn(),deleteMonitoringTarget:vi.fn(),testDatasourceConnection:vi.fn()}));
 vi.mock('../../../../src/modules/business/bizscope/api',()=>({getBizScopeOptions:remote.scopes}));
 vi.mock('../../../../src/modules/business/observability/QueryWorkspaceHistory',()=>({default:()=>null}));
 vi.mock('../../../../src/components/patterns/forms/PasswordInput',()=>({default:()=>null}));
+vi.mock('../../../../src/components/data-display/ChartBox',()=>({default:()=>null}));
+vi.mock('../../../../src/components/patterns/filters/TimeRangeFilter',()=>({default:()=>null}));
 vi.mock('@arco-design/web-react',()=>{
   const Box=({children}:{children?:ReactNode})=><div>{children}</div>;
   const Select=Object.assign(({children,value,onChange,...props}:{children:ReactNode;value:number;onChange:(value:number)=>void;'aria-label'?:string})=><select aria-label={props['aria-label']} value={value} onChange={(event)=>onChange(Number(event.target.value))}>{children}</select>,{Option:({children,value}:{children:ReactNode;value:number})=><option value={value}>{children}</option>});
   const Tabs=Object.assign(({children,defaultActiveTab}:{children:ReactNode;defaultActiveTab:string})=>{const [active,setActive]=useState(defaultActiveTab);const panes=Children.toArray(children) as ReactElement<{title:string;children:ReactNode}>[];return <div>{panes.map((pane)=><button role="tab" key={pane.key} onClick={()=>setActive(String(pane.key).replace(/^\.\$/,''))}>{pane.props.title}</button>)}{panes.find((pane)=>String(pane.key).replace(/^\.\$/,'')===active)?.props.children}</div>;},{TabPane:Box});
-  return {Space:Box,Card:Box,Tag:Box,Tabs,Form:Object.assign(Box,{Item:Box,useForm:()=>[remote.form]}),Select,Input:Object.assign(Box,{TextArea:Box}),InputNumber:()=>null,Switch:()=>null,Alert:({content}:{content:ReactNode})=><p>{content}</p>,Button:({children,disabled,onClick}:{children:ReactNode;disabled?:boolean;onClick?:()=>void})=><button disabled={disabled} onClick={onClick}>{children}</button>,Popconfirm:Box,Message:{success:vi.fn(),error:vi.fn()}};
+  return {Space:Box,Card:Box,Tag:Box,Typography:{Text:Box},Tabs,Form:Object.assign(Box,{Item:Box,useForm:()=>[remote.form]}),Select,Input:Object.assign(Box,{TextArea:Box}),InputNumber:()=>null,Switch:()=>null,Alert:({content}:{content:ReactNode})=><p>{content}</p>,Button:({children,disabled,onClick}:{children:ReactNode;disabled?:boolean;onClick?:()=>void})=><button disabled={disabled} onClick={onClick}>{children}</button>,Popconfirm:Box,Message:{success:vi.fn(),error:vi.fn()}};
 });
 vi.mock('../../../../src/components',()=>{
   const Box=({children}:{children?:ReactNode})=><div>{children}</div>;
@@ -51,7 +53,7 @@ describe('metrics query workspace lifecycle',()=>{
   });
   it.each([403,502])('isolates a deferred BizScope %s to the create-target form',async(status)=>{
     let reject!:(error:unknown)=>void;remote.scopes.mockReturnValue(new Promise((_resolve,fail)=>{reject=fail;}));remote.query.mockResolvedValue(result);
-    render(<MonitoringCenter/>);fireEvent.click(await screen.findByRole('button',{name:'business.observability.monitoring.addTarget'}));
+    render(<MonitoringCenter/>);fireEvent.click(await screen.findByRole('tab',{name:'business.observability.monitoring.targetsTab'}));fireEvent.click(await screen.findByRole('button',{name:'business.observability.monitoring.addTarget'}));
     await waitFor(()=>expect(remote.scopes).toHaveBeenCalledOnce());await act(async()=>reject({status,message:'sensitive-scope-failure'}));
     await screen.findByText(status===403?'business.observability.workspace.forbidden':'request-error');
     fireEvent.click(screen.getByRole('button',{name:'close-form'}));await openQueries();await screen.findByText('Prometheus');await run();await screen.findByText('job=metrics-fixture1');
@@ -75,7 +77,7 @@ describe('metrics query workspace lifecycle',()=>{
   });
   it('aborts a pending BizScope form request on close and discards the ignored-abort reply',async()=>{
     let resolve!:(value:unknown)=>void;remote.scopes.mockReturnValueOnce(new Promise((done)=>{resolve=done;}));
-    render(<MonitoringCenter/>);fireEvent.click(await screen.findByRole('button',{name:'business.observability.monitoring.addTarget'}));await waitFor(()=>expect(remote.scopes).toHaveBeenCalledOnce());
+    render(<MonitoringCenter/>);fireEvent.click(await screen.findByRole('tab',{name:'business.observability.monitoring.targetsTab'}));fireEvent.click(await screen.findByRole('button',{name:'business.observability.monitoring.addTarget'}));await waitFor(()=>expect(remote.scopes).toHaveBeenCalledOnce());
     const signal=remote.scopes.mock.calls[0][0] as AbortSignal;fireEvent.click(screen.getByRole('button',{name:'close-form'}));expect(signal.aborted).toBe(true);
     await act(async()=>resolve([{id:99,name:'private-late-scope'}]));fireEvent.click(screen.getByRole('button',{name:'business.observability.monitoring.addTarget'}));
     await waitFor(()=>expect(remote.scopes).toHaveBeenCalledTimes(2));expect(document.body.textContent).not.toContain('private-late-scope');

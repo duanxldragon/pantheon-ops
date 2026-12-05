@@ -17,7 +17,7 @@ func RegisterPlatformRoutes(r *gin.RouterGroup, db *gorm.DB, orgGovernanceTaskLo
 	tokenMiddleware := middleware.TokenAuthMiddleware(database.RDB)
 	tenantModeLoader := tenant.NewModeLoader(func() string {
 		var value string
-		if db == nil || db.Table("system_setting").Where("setting_key = ?", "platform.tenant_mode").Pluck("setting_value", &value).Error != nil {
+		if db == nil || db.Table("system_setting").Where("tenant_id = ? AND setting_key = ?", tenant.PlatformGlobalTenantID, "platform.tenant_mode").Pluck("setting_value", &value).Error != nil {
 			return tenant.ModeCompat
 		}
 		return value

@@ -181,18 +181,18 @@ func initIAMModules(deps *systemModuleDependencies) []contracts.BackendModule {
 					systemProtected.GET("/profile", deps.userHandler.GetProfile)
 					systemProtected.PUT("/profile", deps.userHandler.UpdateProfile)
 					systemProtected.GET("/user/import-template", deps.userHandler.DownloadImportTemplate)
-					systemProtected.GET(routeUserByID, deps.userHandler.GetUserDetail)
 					systemProtected.POST("/user", deps.userHandler.CreateUser)
 					systemProtected.POST("/user/import", deps.userHandler.ImportUsers)
-					systemProtected.POST("/user/batch-status", deps.userHandler.BatchUpdateUserStatus)
-					systemProtected.POST("/user/batch-delete", middleware.SecureActionMiddleware(), deps.userHandler.BatchDeleteUsers)
-					systemProtected.PUT(routeUserByID, deps.userHandler.UpdateUser)
-					systemProtected.PUT("/user/:id/reset-password", middleware.SecureActionMiddleware(), deps.userHandler.ResetPassword)
-					systemProtected.DELETE(routeUserByID, middleware.SecureActionMiddleware(), deps.userHandler.DeleteUser)
 				}
 				{
 					systemDataScoped.GET("/user/list", deps.userHandler.GetUserList)
 					systemDataScoped.POST("/user/export", deps.userHandler.ExportUsers)
+					systemDataScoped.GET(routeUserByID, deps.userHandler.GetUserDetail)
+					systemDataScoped.POST("/user/batch-status", deps.userHandler.BatchUpdateUserStatus)
+					systemDataScoped.POST("/user/batch-delete", middleware.SecureActionMiddleware(), deps.userHandler.BatchDeleteUsers)
+					systemDataScoped.PUT(routeUserByID, deps.userHandler.UpdateUser)
+					systemDataScoped.PUT("/user/:id/reset-password", middleware.SecureActionMiddleware(), deps.userHandler.ResetPassword)
+					systemDataScoped.DELETE(routeUserByID, middleware.SecureActionMiddleware(), deps.userHandler.DeleteUser)
 				}
 			},
 		},

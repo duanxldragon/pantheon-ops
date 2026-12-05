@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Form, Input, Message, Popconfirm, Select, Space, Switch, Tabs, Tag } from '@arco-design/web-react';
-import { IconDelete, IconEdit, IconPlayArrow, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
+import { Alert, Button, Card, Form, Input, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Tooltip, Typography } from '@arco-design/web-react';
+import { IconDelete, IconEdit, IconEye, IconPlayArrow, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
 import {
@@ -93,10 +93,30 @@ function canDeployInstance(row: ServiceInstanceRow) {
     row.desiredState !== 'retired' && row.observedState !== 'retired';
 }
 
+const KNOWN_RUNTIME_TYPES = new Set(['vm', 'k8s', 'hybrid']);
+const KNOWN_OBSERVED_STATES = new Set(['running', 'failed', 'pending', 'deploying', 'stopped', 'retired', 'unknown']);
+const KNOWN_HEALTH_STATES = new Set(['healthy', 'unhealthy', 'degraded', 'unknown']);
+
+function translateRuntimeType(t: (key: string) => string, value?: string) {
+  const normalized = (value || '').trim().toLowerCase();
+  return KNOWN_RUNTIME_TYPES.has(normalized) ? t(`business.service.catalog.runtime.${normalized}`) : (value || '-');
+}
+
+function translateObservedState(t: (key: string) => string, value?: string) {
+  const normalized = (value || '').trim().toLowerCase();
+  return KNOWN_OBSERVED_STATES.has(normalized) ? t(`business.service.instance.state.${normalized}`) : (value || '-');
+}
+
+function translateHealthState(t: (key: string) => string, value?: string) {
+  const normalized = (value || '').trim().toLowerCase();
+  return KNOWN_HEALTH_STATES.has(normalized) ? t(`business.service.instance.health.${normalized}`) : (value || '-');
+}
+
 interface CatalogQuery {
   page: number;
   pageSize: number;
   keyword?: string;
+  applicationId?: number;
   serviceId?: number;
   environment?: string;
   targetType?: string;
@@ -207,7 +227,7 @@ function CatalogTabPanel<T>({
         keywordPlaceholder={keywordPlaceholder}
         onKeywordChange={keywordPlaceholder ? (keyword) => onQueryChange({ ...query, page: 1, keyword }) : undefined}
         hasActiveFilters={Boolean(query.keyword) || Boolean(filtersActive)}
-        onClearAll={() => onQueryChange({ ...query, page: 1, keyword: '', serviceId: undefined, environment: undefined, targetType: undefined, status: undefined })}
+        onClearAll={() => onQueryChange({ ...query, page: 1, keyword: '', applicationId: undefined, serviceId: undefined, environment: undefined, targetType: undefined, status: undefined })}
         extra={canCreate ? <Button type="primary" icon={<IconPlus />} disabled={addDisabled} onClick={onAdd}>{addLabel}</Button> : undefined}
       />
       {filters ? <Space wrap>{filters}</Space> : null}
@@ -407,22 +427,33 @@ export default function ServiceCatalog() {
   const suffix = location.pathname.split('/').pop();
   const activeTab = suffix === 'applications' || suffix === 'services' || suffix === 'instances' ? suffix : 'applications';
   const urlScopeId = (() => {
-    const value = Number(new URLSearchParams(location.search).get('businessScopeId') || 0);
+    const value = Number(searchParams.get('businessScopeId') || 0);
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  })();
+  const urlApplicationId = (() => {
+    const value = Number(searchParams.get('applicationId') || 0);
+    return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  })();
+  const urlServiceId = (() => {
+    const value = Number(searchParams.get('serviceId') || 0);
     return Number.isSafeInteger(value) && value > 0 ? value : undefined;
   })();
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [instances, setInstances] = useState<ServiceInstanceRow[]>([]);
   const [applicationQuery, setApplicationQuery] = useState<CatalogQuery>(() => (urlScopeId ? { ...initialQuery, businessScopeId: urlScopeId } : initialQuery));
-  const [serviceQuery, setServiceQuery] = useState<CatalogQuery>(() => (urlScopeId ? { ...initialQuery, businessScopeId: urlScopeId } : initialQuery));
-  const [instanceQuery, setInstanceQuery] = useState<CatalogQuery>(() => {
-    const serviceId = Number(new URLSearchParams(location.search).get('serviceId') || 0);
-    return {
-      ...initialQuery,
-      ...(urlScopeId ? { businessScopeId: urlScopeId } : {}),
-      ...(Number.isSafeInteger(serviceId) && serviceId > 0 ? { serviceId } : {}),
-    };
-  });
+  const [serviceQuery, setServiceQuery] = useState<CatalogQuery>(() => ({
+    ...initialQuery,
+    ...(urlScopeId ? { businessScopeId: urlScopeId } : {}),
+    ...(urlApplicationId ? { applicationId: urlApplicationId } : {}),
+  }));
+  const [instanceQuery, setInstanceQuery] = useState<CatalogQuery>(() => ({
+    ...initialQuery,
+    ...(urlScopeId ? { businessScopeId: urlScopeId } : {}),
+    ...(urlServiceId ? { serviceId: urlServiceId } : {}),
+  }));
+  const [debouncedAppKeyword, setDebouncedAppKeyword] = useState(applicationQuery.keyword ?? '');
+  const [debouncedServiceKeyword, setDebouncedServiceKeyword] = useState(serviceQuery.keyword ?? '');
   const [scopeEnvOptions, setScopeEnvOptions] = useState<EnvironmentOption[]>([]);
   const [instanceEnvironmentOptions, setInstanceEnvironmentOptions] = useState<EnvironmentOption[]>([]);
   const [instanceEnvironmentDefined, setInstanceEnvironmentDefined] = useState(false);
@@ -447,7 +478,9 @@ export default function ServiceCatalog() {
   const [applicationKeyword, setApplicationKeyword] = useState('');
   const [serviceKeyword, setServiceKeyword] = useState('');
   const [targetKeyword, setTargetKeyword] = useState('');
-  const listAbort = useRef<AbortController | null>(null);
+  const appAbort = useRef<AbortController | null>(null);
+  const serviceAbort = useRef<AbortController | null>(null);
+  const instanceAbort = useRef<AbortController | null>(null);
   const [applicationForm] = Form.useForm<ApplicationFormValues>();
   const [serviceForm] = Form.useForm<ServiceFormValues>();
   const [instanceForm] = Form.useForm<InstanceFormValues>();
@@ -457,7 +490,39 @@ export default function ServiceCatalog() {
   const canDelete = hasPerm('business:service:delete');
   const canDeploy = hasPerm('business:deploy:task:create');
   const canReadInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canViewHosts = hasPerm('business:cmdb:host:view') || hasPerm('business:cmdb:host:detail');
+  const canOpenWorkload = hasPerm('business:k8s:workload:list');
   const detailInstance = instances.find((row) => row.id === instanceDetailId);
+
+  useEffect(() => {
+    const timer = globalThis.setTimeout(() => setDebouncedAppKeyword(applicationQuery.keyword ?? ''), 250);
+    return () => globalThis.clearTimeout(timer);
+  }, [applicationQuery.keyword]);
+
+  useEffect(() => {
+    const timer = globalThis.setTimeout(() => setDebouncedServiceKeyword(serviceQuery.keyword ?? ''), 250);
+    return () => globalThis.clearTimeout(timer);
+  }, [serviceQuery.keyword]);
+
+  // Sync deep-link / drill-down URL parameters into tab query states.
+  useEffect(() => {
+    queueMicrotask(() => {
+      if (urlApplicationId !== undefined) {
+        setServiceQuery((current) =>
+          current.applicationId === urlApplicationId
+            ? current
+            : { ...current, page: 1, applicationId: urlApplicationId },
+        );
+      }
+      if (urlServiceId !== undefined) {
+        setInstanceQuery((current) =>
+          current.serviceId === urlServiceId
+            ? current
+            : { ...current, page: 1, serviceId: urlServiceId },
+        );
+      }
+    });
+  }, [urlApplicationId, urlServiceId]);
 
   const closeInstanceDetails = () => {
     const params = new URLSearchParams(searchParams);
@@ -580,35 +645,105 @@ export default function ServiceCatalog() {
     setInstanceVisible(true);
   }, [instanceForm]);
 
-  const load = useCallback(async () => {
-    listAbort.current?.abort();
+  const loadApplications = useCallback(async () => {
+    if (!canReadInstances) return;
+    appAbort.current?.abort();
     const controller = new AbortController();
-    listAbort.current = controller;
+    appAbort.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const [applicationResponse, serviceResponse, instanceResponse] = await Promise.all([
-        getApplicationList(applicationQuery, controller.signal),
-        getServiceList(serviceQuery, controller.signal),
-        getServiceInstanceList(instanceQuery, controller.signal),
-      ]);
+      const response = await getApplicationList({
+        page: applicationQuery.page,
+        pageSize: applicationQuery.pageSize,
+        keyword: debouncedAppKeyword || undefined,
+        status: applicationQuery.status,
+        businessScopeId: applicationQuery.businessScopeId,
+      }, controller.signal);
       if (controller.signal.aborted) return;
-      setApplications(applicationResponse.items);
-      setServices(serviceResponse.items);
-      setInstances(instanceResponse.items);
-      setTotals({ applications: applicationResponse.total, services: serviceResponse.total, instances: instanceResponse.total });
+      setApplications(response.items);
+      setTotals((prev) => ({ ...prev, applications: response.total }));
     } catch (requestError) {
       if (!controller.signal.aborted) setError(requestError);
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [applicationQuery, serviceQuery, instanceQuery]);
+  }, [applicationQuery.businessScopeId, applicationQuery.page, applicationQuery.pageSize, applicationQuery.status, canReadInstances, debouncedAppKeyword]);
+
+  const loadServices = useCallback(async () => {
+    if (!canReadInstances) return;
+    serviceAbort.current?.abort();
+    const controller = new AbortController();
+    serviceAbort.current = controller;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getServiceList({
+        page: serviceQuery.page,
+        pageSize: serviceQuery.pageSize,
+        keyword: debouncedServiceKeyword || undefined,
+        applicationId: serviceQuery.applicationId,
+        status: serviceQuery.status,
+        businessScopeId: serviceQuery.businessScopeId,
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      setServices(response.items);
+      setTotals((prev) => ({ ...prev, services: response.total }));
+    } catch (requestError) {
+      if (!controller.signal.aborted) setError(requestError);
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [canReadInstances, debouncedServiceKeyword, serviceQuery.applicationId, serviceQuery.businessScopeId, serviceQuery.page, serviceQuery.pageSize, serviceQuery.status]);
+
+  const loadInstances = useCallback(async () => {
+    if (!canReadInstances) return;
+    instanceAbort.current?.abort();
+    const controller = new AbortController();
+    instanceAbort.current = controller;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getServiceInstanceList({
+        page: instanceQuery.page,
+        pageSize: instanceQuery.pageSize,
+        serviceId: instanceQuery.serviceId,
+        environment: instanceQuery.environment,
+        targetType: instanceQuery.targetType,
+        status: instanceQuery.status,
+        businessScopeId: instanceQuery.businessScopeId,
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      setInstances(response.items);
+      setTotals((prev) => ({ ...prev, instances: response.total }));
+    } catch (requestError) {
+      if (!controller.signal.aborted) setError(requestError);
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [canReadInstances, instanceQuery.businessScopeId, instanceQuery.environment, instanceQuery.page, instanceQuery.pageSize, instanceQuery.serviceId, instanceQuery.status, instanceQuery.targetType]);
+
+  const load = useCallback(async () => {
+    await Promise.all([loadApplications(), loadServices(), loadInstances()]);
+  }, [loadApplications, loadInstances, loadServices]);
 
   useEffect(() => {
     let active = true;
-    queueMicrotask(() => { if (active) void load(); });
-    return () => { active = false; listAbort.current?.abort(); };
-  }, [load]);
+    queueMicrotask(() => { if (active) void loadApplications(); });
+    return () => { active = false; appAbort.current?.abort(); };
+  }, [loadApplications]);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) void loadServices(); });
+    return () => { active = false; serviceAbort.current?.abort(); };
+  }, [loadServices]);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => { if (active) void loadInstances(); });
+    return () => { active = false; instanceAbort.current?.abort(); };
+  }, [loadInstances]);
 
   const submitApplication = useCallback(async () => {
     const values = await applicationForm.validate();
@@ -693,25 +828,90 @@ export default function ServiceCatalog() {
     catch (requestError) { operationFailed(requestError); }
   }, [load, operationFailed]);
 
+  const buildServicesUrl = useCallback((appId: number) => {
+    const params = new URLSearchParams();
+    if (selectedScopeId) params.set('businessScopeId', String(selectedScopeId));
+    params.set('applicationId', String(appId));
+    return `/business/service-catalog/services?${params.toString()}`;
+  }, [selectedScopeId]);
+
+  const buildInstancesUrl = useCallback((serviceId: number) => {
+    const params = new URLSearchParams();
+    if (selectedScopeId) params.set('businessScopeId', String(selectedScopeId));
+    params.set('serviceId', String(serviceId));
+    return `/business/service-catalog/instances?${params.toString()}`;
+  }, [selectedScopeId]);
+
   const applicationColumns = useMemo<ColumnProps<ApplicationRow>[]>(() => [
     { title: t('business.service.catalog.field.code'), dataIndex: 'code', width: 150, render: (value: string) => <Tag color="arcoblue">{value}</Tag> },
-    { title: t('business.service.catalog.field.application'), dataIndex: 'name', width: 200 },
+    {
+      title: t('business.service.catalog.field.application'),
+      dataIndex: 'name',
+      width: 200,
+      render: (_: unknown, row) => <Link to={buildServicesUrl(row.id)}>{row.name}</Link>,
+    },
     { title: t('business.service.catalog.field.scope'), dataIndex: 'businessScopeName', width: 180 },
     { title: t('business.service.catalog.field.owner'), dataIndex: 'owner', width: 140 },
-    { title: t('business.service.catalog.field.services'), dataIndex: 'serviceCount', width: 100 },
+    {
+      title: t('business.service.catalog.field.services'),
+      dataIndex: 'serviceCount',
+      width: 100,
+      render: (value: number, row) => <Link to={buildServicesUrl(row.id)}>{value}</Link>,
+    },
     { title: t('business.service.catalog.field.active'), dataIndex: 'status', width: 90, render: (_: unknown, row) => <Switch checked={row.status === 'active'} disabled={!canUpdate} onChange={(active) => void toggleApplication(row, active)} /> },
-    { title: t('common.action'), width: 180, fixed: 'right', render: (_: unknown, row) => <Space>{canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openApplication(row)}>{t('common.edit')}</Button> : null}{canDelete ? <Popconfirm title={t('business.service.catalog.applicationDeleteConfirm', { name: row.name })} onOk={async () => { await deleteApplication(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}</Space> },
-  ], [canDelete, canUpdate, load, openApplication, t, toggleApplication]);
+    {
+      title: t('common.action'),
+      width: 260,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <Space>
+          <Link to={buildServicesUrl(row.id)} className="arco-link">
+            <IconEye /> {t('business.service.catalog.viewServices')}
+          </Link>
+          {canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openApplication(row)}>{t('common.edit')}</Button> : null}
+          {canDelete ? <Popconfirm title={t('business.service.catalog.applicationDeleteConfirm', { name: row.name })} onOk={async () => { await deleteApplication(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}
+        </Space>
+      ),
+    },
+  ], [buildServicesUrl, canDelete, canUpdate, load, openApplication, t, toggleApplication]);
 
   const serviceColumns = useMemo<ColumnProps<ServiceRow>[]>(() => [
     { title: t('business.service.catalog.field.code'), dataIndex: 'code', width: 150, render: (value: string) => <Tag color="arcoblue">{value}</Tag> },
-    { title: t('business.service.catalog.field.service'), dataIndex: 'name', width: 190 },
+    {
+      title: t('business.service.catalog.field.service'),
+      dataIndex: 'name',
+      width: 190,
+      render: (_: unknown, row) => <Link to={buildInstancesUrl(row.id)}>{row.name}</Link>,
+    },
     { title: t('business.service.catalog.field.application'), dataIndex: 'applicationName', width: 190 },
-    { title: t('business.service.catalog.field.runtime'), dataIndex: 'runtimeType', width: 120 },
-    { title: t('business.service.catalog.field.instances'), dataIndex: 'instanceCount', width: 100 },
+    {
+      title: t('business.service.catalog.field.runtime'),
+      dataIndex: 'runtimeType',
+      width: 120,
+      render: (value: string) => <Tag color={value === 'k8s' ? 'purple' : value === 'hybrid' ? 'arcoblue' : 'cyan'}>{translateRuntimeType(t, value)}</Tag>,
+    },
+    {
+      title: t('business.service.catalog.field.instances'),
+      dataIndex: 'instanceCount',
+      width: 100,
+      render: (value: number, row) => <Link to={buildInstancesUrl(row.id)}>{value}</Link>,
+    },
     { title: t('business.service.catalog.field.active'), dataIndex: 'status', width: 90, render: (_: unknown, row) => <Switch checked={row.status === 'active'} disabled={!canUpdate} onChange={(active) => void toggleService(row, active)} /> },
-    { title: t('common.action'), width: 180, fixed: 'right', render: (_: unknown, row) => <Space>{canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openService(row)}>{t('common.edit')}</Button> : null}{canDelete ? <Popconfirm title={t('business.service.catalog.serviceDeleteConfirm', { name: row.name })} onOk={async () => { await deleteService(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}</Space> },
-  ], [canDelete, canUpdate, load, openService, t, toggleService]);
+    {
+      title: t('common.action'),
+      width: 260,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <Space>
+          <Link to={buildInstancesUrl(row.id)} className="arco-link">
+            <IconEye /> {t('business.service.catalog.viewInstances')}
+          </Link>
+          {canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openService(row)}>{t('common.edit')}</Button> : null}
+          {canDelete ? <Popconfirm title={t('business.service.catalog.serviceDeleteConfirm', { name: row.name })} onOk={async () => { await deleteService(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}
+        </Space>
+      ),
+    },
+  ], [buildInstancesUrl, canDelete, canUpdate, load, openService, t, toggleService]);
 
   const instanceColumns = useMemo<ColumnProps<ServiceInstanceRow>[]>(() => [
     {
@@ -725,11 +925,57 @@ export default function ServiceCatalog() {
       },
     },
     { title: t('business.service.instance.environment'), dataIndex: 'environment', width: 110 },
-    { title: t('business.service.instance.target'), dataIndex: 'targetType', width: 100, render: (value: string) => <Tag color={instanceTargetTypeColor(value)}>{value}</Tag> },
-    { title: t('business.service.catalog.field.binding'), width: 260, render: (_: unknown, row) => row.targetType === 'vm' ? t('business.service.catalog.hostBinding', { id: row.hostId }) : `${row.namespace}/${row.workloadKind}/${row.workloadName}` },
+    {
+      title: t('business.service.instance.target'),
+      dataIndex: 'targetType',
+      width: 110,
+      render: (value: string) => <Tag color={instanceTargetTypeColor(value)}>{translateRuntimeType(t, value)}</Tag>,
+    },
+    {
+      title: t('business.service.catalog.field.binding'),
+      width: 280,
+      render: (_: unknown, row) => {
+        if (row.targetType === 'vm') {
+          const label = t('business.service.catalog.hostBinding', { id: row.hostId });
+          return row.hostId && canViewHosts ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link> : label;
+        }
+        const label = `${row.namespace}/${row.workloadKind}/${row.workloadName}`;
+        if (canOpenWorkload && row.k8sClusterId && row.namespace && row.workloadName) {
+          const query = new URLSearchParams({
+            clusterId: String(row.k8sClusterId),
+            namespace: row.namespace,
+            kind: row.workloadKind,
+            name: row.workloadName,
+          });
+          return <Link to={`/business/k8s/workload?${query.toString()}`}>{label}</Link>;
+        }
+        return label;
+      },
+    },
     { title: t('business.service.instance.currentVersion'), dataIndex: 'currentVersion', width: 120, render: (value: string) => value || '-' },
-    { title: t('business.service.instance.observed'), dataIndex: 'observedState', width: 120, render: (value: string) => <Tag color={instanceObservedStateColor(value)}>{value}</Tag> },
-    { title: t('business.service.instance.health'), dataIndex: 'healthState', width: 110, render: (value: string) => <Tag color={instanceHealthStateColor(value)}>{value}</Tag> },
+    {
+      title: t('business.service.instance.observed'),
+      dataIndex: 'observedState',
+      width: 120,
+      render: (value: string) => <Tag color={instanceObservedStateColor(value)}>{translateObservedState(t, value)}</Tag>,
+    },
+    {
+      title: t('business.service.instance.health'),
+      dataIndex: 'healthState',
+      width: 220,
+      render: (value: string, row) => (
+        <Space direction="vertical" size={2}>
+          <Tag color={instanceHealthStateColor(value)}>{translateHealthState(t, value)}</Tag>
+          {row.healthMessage ? (
+            <Tooltip content={row.healthMessage}>
+              <Typography.Text type="secondary" style={{ fontSize: 12, maxWidth: 200 }} ellipsis>
+                {row.healthMessage}
+              </Typography.Text>
+            </Tooltip>
+          ) : null}
+        </Space>
+      ),
+    },
     {
       title: t('common.action'),
       width: 330,
@@ -761,12 +1007,45 @@ export default function ServiceCatalog() {
         </Space>
       ),
     },
-  ], [canDelete, canDeploy, canReadInstances, canUpdate, load, navigate, openInstance, searchParams, t]);
+  ], [canDelete, canDeploy, canOpenWorkload, canReadInstances, canUpdate, canViewHosts, load, navigate, openInstance, searchParams, t]);
 
   const allowedTargetTypes = resolveAllowedTargetTypes(targetService?.runtimeType);
 
+  const serviceFilters = serviceQuery.applicationId ? (
+    <Tag
+      closable
+      color="arcoblue"
+      onClose={() => {
+        setServiceQuery((current) => ({ ...current, page: 1, applicationId: undefined }));
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('applicationId');
+        setSearchParams(nextParams, { replace: true });
+      }}
+    >
+      {t('business.service.catalog.filter.applicationTag', {
+        name: applications.find((item) => item.id === serviceQuery.applicationId)?.name ?? `#${serviceQuery.applicationId}`,
+      })}
+    </Tag>
+  ) : null;
+
   const instanceFilters = (
     <>
+      {instanceQuery.serviceId ? (
+        <Tag
+          closable
+          color="arcoblue"
+          onClose={() => {
+            setInstanceQuery((current) => ({ ...current, page: 1, serviceId: undefined }));
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete('serviceId');
+            setSearchParams(nextParams, { replace: true });
+          }}
+        >
+          {t('business.service.catalog.filter.serviceTag', {
+            name: services.find((item) => item.id === instanceQuery.serviceId)?.name ?? `#${instanceQuery.serviceId}`,
+          })}
+        </Tag>
+      ) : null}
       <Select
         allowClear
         value={instanceQuery.environment}
@@ -783,7 +1062,7 @@ export default function ServiceCatalog() {
         style={{ width: 150 }}
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, targetType: value })}
       >
-        {['vm', 'k8s'].map((value) => <Select.Option key={value} value={value}>{value}</Select.Option>)}
+        {['vm', 'k8s'].map((value) => <Select.Option key={value} value={value}>{translateRuntimeType(t, value)}</Select.Option>)}
       </Select>
       <Select
         allowClear
@@ -815,6 +1094,14 @@ export default function ServiceCatalog() {
     instanceForm.setFieldsValue({ serviceId, targetType, environment: undefined });
   };
 
+  if (!canReadInstances) {
+    return (
+      <PageContainer>
+        <PageEmpty description={t('common.forbidden')} />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
@@ -844,7 +1131,17 @@ export default function ServiceCatalog() {
           </Select>
           <CatalogLookupNotice error={filterScopes.error} />
         </Space> : null}
-        {!error ? <Tabs activeTab={activeTab} onChange={(key) => void navigate(`/business/service-catalog/${key}`)}>
+        {!error ? <Tabs
+          activeTab={activeTab}
+          onChange={(key) => {
+            const nextParams = new URLSearchParams();
+            if (selectedScopeId) {
+              nextParams.set('businessScopeId', String(selectedScopeId));
+            }
+            const qs = nextParams.toString();
+            void navigate(`/business/service-catalog/${key}${qs ? `?${qs}` : ''}`);
+          }}
+        >
           <TabPane key="applications" title={t('business.service.catalog.applicationsTab')}>
             <CatalogTabPanel
               rows={applications}
@@ -877,6 +1174,8 @@ export default function ServiceCatalog() {
               total={totals.services}
               onQueryChange={setServiceQuery}
               keywordPlaceholder={t('business.service.catalog.serviceKeyword')}
+              filters={serviceFilters}
+              filtersActive={Boolean(serviceQuery.applicationId)}
             />
           </TabPane>
           <TabPane key="instances" title={t('business.service.catalog.instancesTab')}>

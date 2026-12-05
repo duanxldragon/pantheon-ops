@@ -109,6 +109,7 @@ func InitAuthModule(r *gin.RouterGroup, db *gorm.DB, userRepo authuser.Repositor
 					systemProtected.POST("/session/cleanup", middleware.SecureActionMiddleware(), authHandler.CleanupHistoricSessions)
 					systemProtected.POST("/session/batch-revoke", middleware.SecureActionMiddleware(), authHandler.BatchRevokeSessions)
 					systemProtected.DELETE("/session/:id", middleware.SecureActionMiddleware(), authHandler.RevokeAnySession)
+					systemProtected.POST("/user/:id/reset-mfa", middleware.SecureActionMiddleware(), authHandler.AdminResetUserMFA)
 				}
 
 				authV2 := r.Group("/auth").Use(middleware.TokenAuthMiddleware(database.RDB)).Use(middleware.PlatformScopeTenantContextMiddleware(tenantModeLoader, db)).Use(middleware.CasbinMiddleware())
@@ -120,7 +121,13 @@ func InitAuthModule(r *gin.RouterGroup, db *gorm.DB, userRepo authuser.Repositor
 					authV2.PUT("/me/preferences", authHandler.UpdateCurrentUserPreferences)
 					authV2.GET("/security", authHandler.GetSecurityOverview)
 					authV2.PUT("/password", authHandler.UpdatePassword)
+					authV2.GET("/mfa/status", authHandler.GetMFAStatus)
+					authV2.POST("/mfa/setup", authHandler.BeginSelfMFASetup)
+					authV2.POST("/mfa/enable", authHandler.ConfirmSelfMFAEnable)
+					authV2.POST("/mfa/disable", authHandler.DisableSelfMFA)
+					authV2.POST("/mfa/recovery-codes/regenerate", authHandler.RegenerateMFARecoveryCodes)
 					authV2.GET("/sessions", authHandler.GetSessions)
+					authV2.POST("/sessions/revoke-others", authHandler.RevokeOtherSessions)
 					authV2.DELETE("/sessions/:id", authHandler.RevokeSession)
 					authV2.GET("/login-logs", authHandler.GetOwnLoginLogs)
 				}

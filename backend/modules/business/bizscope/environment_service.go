@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/gorm"
@@ -27,7 +29,7 @@ const (
 var validEnvTypes = map[string]bool{"dev": true, "test": true, "prod": true}
 
 // ListEnvironments returns a filtered, paged set of environments for a scope.
-func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery) (*EnvironmentListPageResp, error) {
+func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery, dataScopes ...*common.DataScopeReq) (*EnvironmentListPageResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
@@ -40,7 +42,7 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery) 
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 10
 	}
-	if err := s.requireScope(scopeID); err != nil {
+	if err := s.requireScope(scopeID, firstDataScope(dataScopes)); err != nil {
 		return nil, err
 	}
 
@@ -74,9 +76,12 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery) 
 
 // ListEnvironmentOptions returns active environment definitions for a scope,
 // keyed by code, so callers can restrict deployments to defined environments.
-func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool) ([]EnvironmentOptionItem, error) {
+func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool, dataScopes ...*common.DataScopeReq) ([]EnvironmentOptionItem, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
+	}
+	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
+		return nil, err
 	}
 	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)).Order("id asc")
 	if activeOnly {
@@ -120,14 +125,14 @@ func (s *Service) EnvironmentCodes(ctx context.Context, scopeID uint64) ([]strin
 }
 
 // CreateEnvironment validates and creates an environment for a business scope.
-func (s *Service) CreateEnvironment(scopeID uint64, req *CreateEnvironmentRequest) (*EnvironmentListResp, error) {
+func (s *Service) CreateEnvironment(scopeID uint64, req *CreateEnvironmentRequest, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
 	if req == nil {
 		return nil, errors.New("param.invalid")
 	}
-	if err := s.requireScope(scopeID); err != nil {
+	if err := s.requireScope(scopeID, firstDataScope(dataScopes)); err != nil {
 		return nil, err
 	}
 	code := strings.TrimSpace(req.Code)
@@ -172,12 +177,15 @@ func (s *Service) CreateEnvironment(scopeID uint64, req *CreateEnvironmentReques
 }
 
 // UpdateEnvironment updates the provided fields of an existing environment.
-func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnvironmentRequest) (*EnvironmentListResp, error) {
+func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnvironmentRequest, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
 	if req == nil {
 		return nil, errors.New("param.invalid")
+	}
+	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
+		return nil, err
 	}
 	var row BusinessEnvironment
 	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
@@ -234,9 +242,12 @@ func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnviro
 }
 
 // DeleteEnvironment removes an environment; it fails if none exists.
-func (s *Service) DeleteEnvironment(scopeID uint64, id uint64) error {
+func (s *Service) DeleteEnvironment(scopeID uint64, id uint64, dataScopes ...*common.DataScopeReq) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
+	}
+	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
+		return err
 	}
 	result := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).Delete(&BusinessEnvironment{})
 	if result.Error != nil {
@@ -249,9 +260,12 @@ func (s *Service) DeleteEnvironment(scopeID uint64, id uint64) error {
 }
 
 // GetEnvironment returns a single environment for a business scope.
-func (s *Service) GetEnvironment(scopeID uint64, id uint64) (*EnvironmentListResp, error) {
+func (s *Service) GetEnvironment(scopeID uint64, id uint64, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
+	}
+	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
+		return nil, err
 	}
 	var row BusinessEnvironment
 	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
@@ -264,10 +278,18 @@ func (s *Service) GetEnvironment(scopeID uint64, id uint64) (*EnvironmentListRes
 	return &resp, nil
 }
 
-func (s *Service) requireScope(scopeID uint64) error {
-	if _, err := s.GetActive(context.Background(), scopeID, nil); err != nil {
-		if errors.Is(err, errors.New(bizScopeNotFoundKey)) {
-			return err
+func (s *Service) requireScope(scopeID uint64, dataScope *common.DataScopeReq) error {
+	if _, err := s.GetActive(context.Background(), scopeID, dataScope); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *Service) requireScopeVisible(scopeID uint64, dataScope *common.DataScopeReq) error {
+	var scope BizScope
+	if err := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).First(&scope, scopeID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New(bizScopeNotFoundKey)
 		}
 		return err
 	}

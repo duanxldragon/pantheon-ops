@@ -1,0 +1,259 @@
+/* Shared styles for Operations dashboard widgets, sticky K8s context bar, and SRE trace waterfall. */
+
+.ops-home-widget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.ops-home-widget__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: 6px;
+  background: var(--panel-muted);
+  border: 1px solid var(--panel-border);
+}
+
+.ops-home-widget__kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.ops-home-widget__kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.ops-home-widget__kpi-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ops-home-widget__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.ops-home-widget__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg-solid);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+
+.ops-home-widget__row:hover {
+  border-color: var(--brand-primary);
+  background: var(--panel-muted);
+}
+
+.ops-home-widget__row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ops-home-widget__row-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-home-widget__row-detail {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-home-widget__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-xs);
+}
+
+/* Sticky K8s context bar */
+.ops-context-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 8px;
+  background: var(--panel-bg-solid);
+  border: 1px solid var(--panel-border);
+}
+
+.ops-context-bar__selectors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.ops-context-bar__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.ops-context-bar__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.ops-context-bar__extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* Trace waterfall Gantt */
+.ops-trace-waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.ops-trace-waterfall__header {
+  display: grid;
+  grid-template-columns: 260px 1fr 84px;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ops-trace-waterfall__row {
+  display: grid;
+  grid-template-columns: 260px 1fr 84px;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--panel-bg-solid);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+.ops-trace-waterfall__row:hover {
+  background: var(--panel-muted);
+}
+
+.ops-trace-waterfall__row--selected {
+  border-color: var(--brand-primary);
+  background: var(--panel-muted);
+}
+
+.ops-trace-waterfall__row--error {
+  border-color: var(--color-error);
+}
+
+.ops-trace-waterfall__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.ops-trace-waterfall__op {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-trace-waterfall__track {
+  position: relative;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--panel-muted);
+  overflow: hidden;
+}
+
+.ops-trace-waterfall__bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 3px;
+  border-radius: 3px;
+  background: var(--brand-primary);
+}
+
+.ops-trace-waterfall__bar--error {
+  background: var(--color-error);
+}
+
+.ops-trace-waterfall__bar--alt1 {
+  background: var(--color-info);
+}
+
+.ops-trace-waterfall__bar--alt2 {
+  background: var(--color-success);
+}
+
+.ops-trace-waterfall__bar--alt3 {
+  background: var(--color-warning);
+}
+
+.ops-trace-waterfall__duration {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-secondary);
+}
+
+.ops-log-level-badge {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.ops-log-row-detail {
+  padding: var(--space-sm);
+  border-radius: 6px;
+  background: var(--panel-muted);
+  border: 1px solid var(--panel-border);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}

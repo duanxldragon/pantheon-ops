@@ -86,6 +86,13 @@ func (h *ObservabilityHandler) RegisterDatasourceRoutes(obs gin.IRoutes) {
 	obs.DELETE("/datasources/:id", h.DeleteDatasource)
 	obs.POST("/datasources/:id/test", h.TestDatasourceConnection)
 	obs.POST("/datasources/:id/query", h.RunQuery)
+	obs.POST("/datasources/:id/query-range", h.QueryRangeDatasource)
+	obs.GET("/datasources/:id/query-range", h.QueryRangeDatasource)
+	obs.POST("/datasources/:id/query_range", h.QueryRangeDatasource)
+	obs.GET("/datasources/:id/labels", h.DatasourceLabels)
+	obs.GET("/datasources/:id/label-values", h.DatasourceLabelValues)
+	obs.GET("/datasources/:id/series", h.DatasourceSeries)
+	obs.GET("/datasources/:id/tempo/services", h.TempoServices)
 	obs.POST("/datasources/:id/logs", h.RunQuery)
 	obs.POST("/datasources/:id/traces", h.RunQuery)
 	obs.GET("/datasources/:id/query", h.DeprecatedQuery)
@@ -123,6 +130,9 @@ func (h *ObservabilityHandler) RegisterLegacyRoutes(obs gin.IRoutes) {
 	// Alert Events
 	obs.GET("/alert-events", h.ListAlertEvents)
 	obs.GET("/alert-events/:id", h.GetAlertEvent)
+	obs.POST("/alert-events/:id/ack", h.AckAlertEvent)
+	obs.POST("/alert-events/:id/silence", h.SilenceAlertEvent)
+	obs.POST("/alert-events/:id/resolve", h.ResolveAlertEvent)
 
 	// Notification Channels
 	obs.POST("/notification-channels", h.CreateNotificationChannel)
@@ -345,6 +355,7 @@ func (h *ObservabilityHandler) GetTrace(c *gin.Context) {
 		queryFailure(c, checkErr)
 		return
 	}
+	result["spans"] = ExtractTempoWaterfallSpans(result)
 	common.Success(c, result)
 }
 
@@ -517,6 +528,10 @@ func (h *ObservabilityHandler) ToggleAlertRule(c *gin.Context) {
 
 // ListAlertEvents returns fired alerts matching the query.
 func (h *ObservabilityHandler) ListAlertEvents(c *gin.Context) {
+	if c.Query("dashboard") == "true" {
+		h.dashboardAlertEvents(c)
+		return
+	}
 	var query AlertEventListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
@@ -551,6 +566,101 @@ func (h *ObservabilityHandler) GetAlertEvent(c *gin.Context) {
 	}
 
 	resp := svc.toEventResponse(&event)
+	common.Success(c, resp)
+}
+
+// AckAlertEvent acknowledges a fired alert event.
+func (h *ObservabilityHandler) AckAlertEvent(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.alert_event.audit.ack", common.BusinessUpdate)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	var req AlertEventDispositionRequest
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
+	}
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	actor := c.GetString("username")
+	if actor == "" {
+		actor = strconv.FormatUint(common.GetUserID(c), 10)
+	}
+	resp, err := svc.AckEvent(id, actor, req.Note, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// SilenceAlertEvent silences an alert event for a bounded duration with reason.
+func (h *ObservabilityHandler) SilenceAlertEvent(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.alert_event.audit.silence", common.BusinessUpdate)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	var req AlertEventSilenceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	actor := c.GetString("username")
+	if actor == "" {
+		actor = strconv.FormatUint(common.GetUserID(c), 10)
+	}
+	resp, err := svc.SilenceEvent(id, actor, req.DurationMinutes, req.Reason, common.GetDataScope(c))
+	if errors.Is(err, errAlertRuleInvalid) {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if err != nil {
+		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// ResolveAlertEvent marks an alert event as resolved.
+func (h *ObservabilityHandler) ResolveAlertEvent(c *gin.Context) {
+	common.SetAuditMetadata(c, "observability.alert_event.audit.resolve", common.BusinessUpdate)
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	var req AlertEventDispositionRequest
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return
+		}
+	}
+	svc, ok := h.alertRules(c)
+	if !ok {
+		return
+	}
+	actor := c.GetString("username")
+	if actor == "" {
+		actor = strconv.FormatUint(common.GetUserID(c), 10)
+	}
+	resp, err := svc.ResolveEvent(id, actor, req.Note, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithCode(c, http.StatusNotFound, "not_found")
+		return
+	}
 	common.Success(c, resp)
 }
 

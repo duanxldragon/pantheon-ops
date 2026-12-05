@@ -27,9 +27,12 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
-	opTimeout       = 30 * time.Second
-	defaultClassKey = "storageclass.kubernetes.io/is-default-class"
+	msgParamInvalid    = "common.param_invalid"
+	msgStorageNotFound = "k8s.storage.not_found"
+	msgStorageConflict = "k8s.storage.resource_version_conflict"
+	codeConflict       = 409
+	opTimeout          = 30 * time.Second
+	defaultClassKey    = "storageclass.kubernetes.io/is-default-class"
 	// SQL fragments shared by the snapshot list queries below.
 	whereName     = "name = ?"
 	orderByIdDesc = "id DESC"
@@ -72,6 +75,7 @@ type PVC struct {
 	AccessModes     datatypes.JSON `gorm:"column:access_modes;type:json" json:"accessModes"`
 	VolumeMode      string         `gorm:"column:volume_mode;size:64" json:"volumeMode"`
 	Status          string         `gorm:"size:64;index" json:"status"`
+	ResourceVersion string         `gorm:"column:resource_version;size:64" json:"resourceVersion"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	UpdatedAt       time.Time      `json:"updatedAt"`
 }
@@ -316,6 +320,7 @@ func (s *StorageService) SyncPVCs(clusterID uint64, dataScope *common.DataScopeR
 			AccessModes:     jsonList(accessModes(pvc.Spec.AccessModes)),
 			VolumeMode:      volumeMode(pvc.Spec.VolumeMode),
 			Status:          string(pvc.Status.Phase),
+			ResourceVersion: pvc.ResourceVersion,
 		})
 	}
 	return len(rows), s.replaceRows(&PVC{}, clusterID, rows)
@@ -361,14 +366,15 @@ func (s *StorageService) SyncStorageClasses(clusterID uint64, dataScope *common.
 	return len(rows), s.replaceRows(&StorageClass{}, clusterID, rows)
 }
 
-// DeletePV removes one PV snapshot.
+// DeletePV removes one PV snapshot. PVs are cluster-scoped resources and do not
+// belong to a Kubernetes namespace.
 func (s *StorageService) DeletePV(id uint64, dataScope *common.DataScopeReq) error {
-	return s.deleteSnapshot(&PV{}, id, dataScope, true)
+	return s.deleteSnapshot(&PV{}, id, dataScope, false)
 }
 
-// DeletePVC removes one PVC snapshot after verifying the namespace binding.
+// DeletePVC removes a PVC from the live cluster (when configured) and its DB snapshot.
 func (s *StorageService) DeletePVC(id uint64, dataScope *common.DataScopeReq) error {
-	return s.deleteSnapshot(&PVC{}, id, dataScope, true)
+	return s.DeletePVCWithResourceVersion(id, "", dataScope)
 }
 
 // DeleteStorageClass removes one StorageClass snapshot.
@@ -483,12 +489,13 @@ func (h *StorageHandler) service(c *gin.Context) *StorageService {
 	return h.svc.WithTenantContext(tenant.FromGin(c))
 }
 
-// RegisterRoutes registers storage snapshot endpoints.
+// RegisterRoutes registers storage snapshot and PVC management endpoints.
 func (h *StorageHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/storage/pvs", h.ListPVs)
 	r.POST("/storage/pvs/sync", h.SyncPVs)
 	r.DELETE("/storage/pvs/:id", h.DeletePV)
 	r.GET("/storage/pvcs", h.ListPVCs)
+	r.POST("/storage/pvcs", h.CreatePVC)
 	r.POST("/storage/pvcs/sync", h.SyncPVCs)
 	r.DELETE("/storage/pvcs/:id", h.DeletePVC)
 	r.GET("/storage/storage-classes", h.ListStorageClasses)
@@ -518,7 +525,7 @@ func (h *StorageHandler) list(c *gin.Context, fn func(ListQuery, *common.DataSco
 	}
 	resp, err := fn(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.storage.list_failed")
+		common.FailWithError(c, storageErrorCode(err), err, "k8s.storage.list_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -553,7 +560,7 @@ func (h *StorageHandler) sync(c *gin.Context, auditTitle string, fn func(uint64,
 	}
 	rows, err := fn(req.ClusterID, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.storage.sync_failed")
+		common.FailWithError(c, storageErrorCode(err), err, "k8s.storage.sync_failed")
 		return
 	}
 	common.Success(c, SyncResponse{Synced: rows})
@@ -564,9 +571,24 @@ func (h *StorageHandler) DeletePV(c *gin.Context) {
 	h.delete(c, "k8s.storage.audit.delete_pv", h.service(c).DeletePV)
 }
 
-// DeletePVC handles PVC snapshot deletion.
+// DeletePVC handles PVC deletion in live cluster and DB snapshot.
 func (h *StorageHandler) DeletePVC(c *gin.Context) {
-	h.delete(c, "k8s.storage.audit.delete_pvc", h.service(c).DeletePVC)
+	common.SetAuditMetadata(c, "k8s.storage.audit.delete_pvc", common.BusinessDelete)
+
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeStorage, rbac.ActionDelete) {
+		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		return
+	}
+	if err := h.service(c).DeletePVCWithResourceVersion(id, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
+		common.FailWithError(c, storageErrorCode(err), err, "k8s.storage.delete_failed")
+		return
+	}
+	common.Success(c, nil)
 }
 
 // DeleteStorageClass handles StorageClass snapshot deletion.
@@ -587,7 +609,7 @@ func (h *StorageHandler) delete(c *gin.Context, auditTitle string, fn func(uint6
 		return
 	}
 	if err := fn(id, common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.storage.delete_failed")
+		common.FailWithError(c, storageErrorCode(err), err, "k8s.storage.delete_failed")
 		return
 	}
 	common.Success(c, nil)

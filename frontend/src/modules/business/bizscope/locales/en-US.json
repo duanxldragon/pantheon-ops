@@ -92,5 +92,10 @@
   "business.bizscope.catalogSummaryFailed": "Failed to load the catalog summary",
   "business.bizscope.catalogApplications": "Applications",
   "business.bizscope.catalogServices": "Services",
-  "business.bizscope.catalogInstances": "Instances"
+  "business.bizscope.catalogInstances": "Instances",
+  "business.bizscope.searchPlaceholder": "Search by scope name or code",
+  "business.bizscope.hero.activePage": "Active (Page)",
+  "business.bizscope.hero.prodPage": "Production (Page)",
+  "business.bizscope.field.createdAt": "Created At",
+  "business.bizscope.availableHostsSearchPlaceholder": "Search unbound hostname or IP"
 }

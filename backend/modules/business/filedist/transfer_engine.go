@@ -179,12 +179,13 @@ func (e *TransferEngine) processTask(ctx context.Context, task *TransferTask) {
 		return
 	}
 
-	// Get file path
-	filePath, err := e.storageService.getFilePathContext(ctx, task.FileID)
+	// Materialize local or S3/MinIO/OSS object file for SFTP transfer.
+	filePath, cleanupFile, err := e.storageService.MaterializeFileForTransfer(ctx, task.FileID)
 	if err != nil {
 		e.finishTarget(task.ID, statusFailed, 0, fmt.Sprintf("get_file_failed: %v", err))
 		return
 	}
+	defer cleanupFile()
 	if ctx.Err() != nil {
 		e.finishTarget(task.ID, statusFailed, 0, executionInterruptedKey)
 		return

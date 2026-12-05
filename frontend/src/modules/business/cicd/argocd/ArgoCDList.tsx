@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -18,6 +19,7 @@ import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
   IconDelete,
   IconEdit,
+  IconEye,
   IconHistory,
   IconPlus,
   IconRefresh,
@@ -35,8 +37,10 @@ import {
   PageLoading,
   SearchToolbar,
 } from '../../../../components';
+import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
+import ArgoCDAppDetailDrawer from './ArgoCDAppDetailDrawer';
 import {
   addArgoCDRepository,
   addArgoCDServer,
@@ -323,7 +327,13 @@ function ApplicationForm({
 export default function ArgoCDList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<ArgoCDTab>('applications');
+  const [keyword, setKeyword] = useState(() => (searchParams.get('keyword') ?? '').trim());
+  const [serverFilter, setServerFilter] = useState<number | undefined>();
+  const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
+  const [healthStatusFilter, setHealthStatusFilter] = useState<string>('');
+  const [detailApp, setDetailApp] = useState<ArgoCDApplicationRow | null>(null);
   const [servers, setServers] = useState<ArgoCDServerRow[]>([]);
   const [applications, setApplications] = useState<ArgoCDApplicationRow[]>([]);
   const [repositories, setRepositories] = useState<ArgoCDRepositoryRow[]>([]);
@@ -657,9 +667,34 @@ export default function ArgoCDList() {
     [canDelete, canManage, runAction, serverName, t],
   );
 
+  const filteredApplications = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return applications.filter((row) => {
+      if (serverFilter && row.serverId !== serverFilter) return false;
+      const syncVal = row.syncStatus || row.status || '';
+      if (syncStatusFilter && syncVal !== syncStatusFilter) return false;
+      if (healthStatusFilter && (row.healthStatus || '') !== healthStatusFilter) return false;
+      if (!kw) return true;
+      return (
+        row.name.toLowerCase().includes(kw) ||
+        (row.destinationNamespace || '').toLowerCase().includes(kw) ||
+        (row.sourceRepoUrl || '').toLowerCase().includes(kw)
+      );
+    });
+  }, [applications, healthStatusFilter, keyword, serverFilter, syncStatusFilter]);
+
   const applicationColumns = useMemo<ColumnProps<ArgoCDApplicationRow>[]>(
     () => [
-      { title: t(key('field.name')), dataIndex: 'name', width: 180 },
+      {
+        title: t(key('field.name')),
+        dataIndex: 'name',
+        width: 190,
+        render: (_: unknown, row) => (
+          <Button type="text" size="small" onClick={() => setDetailApp(row)}>
+            {row.name}
+          </Button>
+        ),
+      },
       { title: t(key('field.server')), dataIndex: 'serverId', width: 160, render: (_: unknown, row) => serverName(row.serverId) },
       { title: t(key('field.project')), dataIndex: 'project', width: 100 },
       { title: t(key('field.sourceRepoUrl')), dataIndex: 'sourceRepoUrl', width: 240, ellipsis: true },
@@ -678,7 +713,7 @@ export default function ArgoCDList() {
         title: t(key('field.status')),
         dataIndex: 'status',
         width: 110,
-        render: (_: unknown, row) => <Tag color={statusColor(row.status)}>{row.status}</Tag>,
+        render: (_: unknown, row) => <Tag color={statusColor(row.syncStatus || row.status)}>{row.syncStatus || row.status}</Tag>,
       },
       {
         title: t(key('field.health')),
@@ -702,14 +737,17 @@ export default function ArgoCDList() {
         title: t(key('field.lastSyncedAt')),
         dataIndex: 'lastSyncedAt',
         width: 170,
-        render: (_: unknown, row) => row.lastSyncedAt || '-',
+        render: (_: unknown, row) => (row.lastSyncedAt ? formatDateTime(row.lastSyncedAt) : '-'),
       },
       {
         title: t('common.action'),
-        width: 320,
+        width: 360,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions" wrap>
+            <Button type="text" size="small" icon={<IconEye />} onClick={() => setDetailApp(row)}>
+              {t('common.detail')}
+            </Button>
             {canManage ? (
               <>
                 <Button
@@ -818,12 +856,13 @@ export default function ArgoCDList() {
       if (repositories.length === 0) return <PageEmpty description={t(key('empty'))} />;
       return <AppTable rowKey="id" columns={repositoryColumns} data={repositories} pagination={false} scroll={{ x: 'max-content' }} />;
     }
-    if (applications.length === 0) return <PageEmpty description={t(key('empty'))} />;
-    return <AppTable rowKey="id" columns={applicationColumns} data={applications} pagination={false} scroll={{ x: 'max-content' }} />;
+    if (filteredApplications.length === 0) return <PageEmpty description={t(key('empty'))} />;
+    return <AppTable rowKey="id" columns={applicationColumns} data={filteredApplications} pagination={false} scroll={{ x: 'max-content' }} />;
   }, [
-    applications,
+    applications.length,
     applicationColumns,
     error,
+    filteredApplications,
     loadData,
     loading,
     repositories,
@@ -843,11 +882,55 @@ export default function ArgoCDList() {
           metrics={heroMetrics}
         />
         <SearchToolbar
-          onClearAll={() => undefined}
+          keyword={keyword}
+          keywordPlaceholder={t(key('filter.keywordPlaceholder'))}
+          onKeywordChange={setKeyword}
+          hasActiveFilters={Boolean(keyword || serverFilter || syncStatusFilter || healthStatusFilter)}
+          onClearAll={() => {
+            setKeyword('');
+            setServerFilter(undefined);
+            setSyncStatusFilter('');
+            setHealthStatusFilter('');
+          }}
           inlineFilters={
-            <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
-              {t(key('action.refreshList'))}
-            </Button>
+            <>
+              <Select
+                allowClear
+                placeholder={t(key('field.server'))}
+                value={serverFilter}
+                onChange={(val) => setServerFilter(val)}
+                style={{ width: 170 }}
+              >
+                {servers.map((srv) => (
+                  <Select.Option key={srv.id} value={srv.id}>{srv.name}</Select.Option>
+                ))}
+              </Select>
+              <Select
+                allowClear
+                placeholder={t(key('field.status'))}
+                value={syncStatusFilter || undefined}
+                onChange={(val) => setSyncStatusFilter(String(val ?? ''))}
+                style={{ width: 150 }}
+              >
+                {['Synced', 'OutOfSync', 'Progressing', 'Error'].map((item) => (
+                  <Select.Option key={item} value={item}>{item}</Select.Option>
+                ))}
+              </Select>
+              <Select
+                allowClear
+                placeholder={t(key('field.health'))}
+                value={healthStatusFilter || undefined}
+                onChange={(val) => setHealthStatusFilter(String(val ?? ''))}
+                style={{ width: 150 }}
+              >
+                {['Healthy', 'Degraded', 'Progressing', 'Missing', 'Suspended'].map((item) => (
+                  <Select.Option key={item} value={item}>{item}</Select.Option>
+                ))}
+              </Select>
+              <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
+                {t(key('action.refreshList'))}
+              </Button>
+            </>
           }
         />
         <Card className="page-panel system-list__table-card">
@@ -941,6 +1024,13 @@ export default function ArgoCDList() {
           />
         </Space>
       </AppModal>
+      <ArgoCDAppDetailDrawer
+        app={detailApp}
+        serverName={detailApp ? serverName(detailApp.serverId) : undefined}
+        canManage={canManage}
+        onClose={() => setDetailApp(null)}
+        onChanged={() => void loadData()}
+      />
     </PageContainer>
   );
 }

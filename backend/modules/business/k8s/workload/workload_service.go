@@ -254,11 +254,12 @@ func (s *WorkloadService) GetPods(clusterID uint64, namespace, kind, name string
 	for i := range podList.Items {
 		p := &podList.Items[i]
 		items = append(items, PodItem{
-			Name:      p.Name,
-			Status:    string(p.Status.Phase),
-			NodeName:  p.Spec.NodeName,
-			Restarts:  podRestarts(p),
-			CreatedAt: p.CreationTimestamp.Format(time.RFC3339),
+			Name:       p.Name,
+			Status:     string(p.Status.Phase),
+			NodeName:   p.Spec.NodeName,
+			Restarts:   podRestarts(p),
+			CreatedAt:  p.CreationTimestamp.Format(time.RFC3339),
+			Containers: podContainerNames(p),
 		})
 	}
 	return &PodListResponse{Items: items, Total: len(items), ContinueToken: podList.Continue}, nil
@@ -447,7 +448,7 @@ func scaleWorkload(ctx context.Context, clientset kubernetes.Interface, namespac
 func scaleDeployment(ctx context.Context, clientset kubernetes.Interface, namespace, name string, replicas int32, expectedResourceVersion string) error {
 	d, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return errors.New("k8s.workload.not_found")
+		return classifyWorkloadError(err, msgWorkloadNotFound)
 	}
 	if isResourceVersionMismatch(d.ResourceVersion, expectedResourceVersion) {
 		return common.NewConflict(msgResourceVersionConflict)
@@ -457,7 +458,7 @@ func scaleDeployment(ctx context.Context, clientset kubernetes.Interface, namesp
 		if apierrors.IsConflict(err) || apierrors.IsInvalid(err) {
 			return common.NewConflict(msgResourceVersionConflict)
 		}
-		return errors.New("k8s.workload.scale_failed")
+		return classifyWorkloadError(err, "k8s.workload.scale_failed")
 	}
 	return nil
 }
@@ -467,7 +468,7 @@ func scaleDeployment(ctx context.Context, clientset kubernetes.Interface, namesp
 func scaleStatefulSet(ctx context.Context, clientset kubernetes.Interface, namespace, name string, replicas int32, expectedResourceVersion string) error {
 	st, err := clientset.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return errors.New("k8s.workload.not_found")
+		return classifyWorkloadError(err, msgWorkloadNotFound)
 	}
 	if isResourceVersionMismatch(st.ResourceVersion, expectedResourceVersion) {
 		return common.NewConflict(msgResourceVersionConflict)
@@ -477,7 +478,7 @@ func scaleStatefulSet(ctx context.Context, clientset kubernetes.Interface, names
 		if apierrors.IsConflict(err) || apierrors.IsInvalid(err) {
 			return common.NewConflict(msgResourceVersionConflict)
 		}
-		return errors.New("k8s.workload.scale_failed")
+		return classifyWorkloadError(err, "k8s.workload.scale_failed")
 	}
 	return nil
 }
@@ -563,19 +564,19 @@ func (s *WorkloadService) workloadSelector(ctx context.Context, clientset kubern
 	case workloadKindStatefulSet:
 		st, err := clientset.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return "", errors.New("k8s.workload.not_found")
+			return "", classifyWorkloadError(err, msgWorkloadNotFound)
 		}
 		return metav1.FormatLabelSelector(st.Spec.Selector), nil
 	case workloadKindDaemonSet:
 		ds, err := clientset.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return "", errors.New("k8s.workload.not_found")
+			return "", classifyWorkloadError(err, msgWorkloadNotFound)
 		}
 		return metav1.FormatLabelSelector(ds.Spec.Selector), nil
 	default:
 		d, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return "", errors.New("k8s.workload.not_found")
+			return "", classifyWorkloadError(err, msgWorkloadNotFound)
 		}
 		return metav1.FormatLabelSelector(d.Spec.Selector), nil
 	}
@@ -625,6 +626,17 @@ func podRestarts(p *corev1.Pod) int32 {
 		restarts += cs.RestartCount
 	}
 	return restarts
+}
+
+func podContainerNames(p *corev1.Pod) []string {
+	names := make([]string, 0, len(p.Spec.Containers)+len(p.Spec.InitContainers))
+	for _, c := range p.Spec.Containers {
+		names = append(names, c.Name)
+	}
+	for _, c := range p.Spec.InitContainers {
+		names = append(names, c.Name)
+	}
+	return names
 }
 
 func age(t metav1.Time) string {

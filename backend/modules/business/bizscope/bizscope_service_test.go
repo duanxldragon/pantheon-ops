@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -295,12 +296,16 @@ func newBizScopeServiceWithCMDB(t *testing.T, db *gorm.DB) *Service {
 func TestFailBizScopeErrorReturnsCanonicalOrGenericKey(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	tests := []struct {
-		name string
-		err  error
-		want string
+		name     string
+		err      error
+		wantCode int
+		want     string
 	}{
-		{name: "canonical", err: errors.New(bizScopeCodeExistsKey), want: bizScopeCodeExistsKey},
-		{name: "generic fallback", err: errors.New("sql: connection refused"), want: "request.failed"},
+		{name: "conflict", err: errors.New(bizScopeCodeExistsKey), wantCode: http.StatusConflict, want: bizScopeCodeExistsKey},
+		{name: "not-found", err: errors.New(bizScopeNotFoundKey), wantCode: common.CodeNotFound, want: bizScopeNotFoundKey},
+		{name: "forbidden", err: errors.New("permission.denied"), wantCode: common.CodeForbidden, want: "permission.denied"},
+		{name: "bad-request", err: errors.New(envTypeInvalid), wantCode: common.CodeParamInvalid, want: envTypeInvalid},
+		{name: "generic fallback", err: errors.New("sql: connection refused"), wantCode: common.CodeError, want: "request.failed"},
 	}
 
 	for _, tt := range tests {
@@ -313,8 +318,8 @@ func TestFailBizScopeErrorReturnsCanonicalOrGenericKey(t *testing.T) {
 			if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if response.Code != common.CodeError || response.Message != tt.want {
-				t.Fatalf("unexpected response: code=%d message=%q", response.Code, response.Message)
+			if response.Code != tt.wantCode || response.Message != tt.want {
+				t.Fatalf("unexpected response: code=%d want=%d message=%q want=%q", response.Code, tt.wantCode, response.Message, tt.want)
 			}
 		})
 	}

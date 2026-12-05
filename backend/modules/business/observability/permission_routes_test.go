@@ -50,7 +50,7 @@ func TestObservabilityPermissionRoutesCoverAlertNotificationAndTargets(t *testin
 }
 
 func alertNotificationOrTarget(path string) bool {
-	for _, segment := range []string{"/alert-rules", "/alert-events", "/notification-channels", "/targets"} {
+	for _, segment := range []string{"/alert-rules", "/alert-events", "/notification-channels", "/targets", "/monitoring-targets"} {
 		if strings.Contains(path, segment) {
 			return true
 		}

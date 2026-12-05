@@ -112,7 +112,7 @@ func (m *Manager) transitionState(ctx context.Context, req InstanceStateTransiti
 		if err := biztx.RequireReadCommittedTransaction(m.db); err != nil {
 			return InstanceRef{}, err
 		}
-		if err := m.checkDeploymentReferences(ctx, row.ServiceID, row.ID, "business.service.instance_in_use"); err != nil {
+		if err := m.checkDeploymentReferences(ctx, row.ServiceID, row.ID, errInstanceInUse); err != nil {
 			return InstanceRef{}, err
 		}
 	}

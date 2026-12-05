@@ -69,6 +69,13 @@ func (h *ArgoCDHandler) RegisterRoutes(r gin.IRoutes) {
 	r.POST("/cicd/argocd/applications/:id/refresh", h.RefreshApplication)
 	r.POST("/cicd/argocd/applications/:id/rollback", h.RollbackApplication)
 	r.GET("/cicd/argocd/applications/:id/history", h.GetSyncHistory)
+	r.GET("/cicd/argocd/applications/:id/resource-tree", h.GetResourceTree)
+	r.GET("/cicd/argocd/applications/:id/diff", h.GetApplicationDiff)
+	r.GET("/cicd/argocd/applications/:id/sync-status", h.GetSyncStatus)
+
+	// Webhooks (HMAC signature verified, triggers incremental app refresh)
+	r.POST("/cicd/argocd/webhook", h.ReceiveWebhook)
+	r.POST("/cicd/argocd/webhooks/:source", h.ReceiveWebhook)
 }
 
 // --- Server ---
@@ -346,7 +353,7 @@ func (h *ArgoCDHandler) SyncApplication(c *gin.Context) {
 
 	common.SetAuditMetadata(c, "同步 ArgoCD 应用", common.BusinessUpdate)
 
-	resp, err := h.requestService(c).SyncApplication(id, req.Revision)
+	resp, err := h.requestService(c).SyncApplicationWithOptions(id, SyncOptions(req))
 	if err != nil {
 		failSyncAction(c, err, appSyncFailedKey)
 		return

@@ -7,9 +7,6 @@ package opsinit
 
 import (
 	"context"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
@@ -23,6 +20,7 @@ import (
 	observability "github.com/duanxldragon/pantheon-base/backend/modules/business/observability"
 	opsservice "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
@@ -84,6 +82,9 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
 		hostService.SetServiceInstanceReferenceReader(referenceReader)
 	}
+	if deployService != nil {
+		hostService.SetCredentialResolver(newCMDBCredentialAdapter(deployService))
+	}
 
 	// Observability module: migrate schema, then register routes.
 	observabilityModule := observability.InitObservabilityModule(r, db, bizScopeService)
@@ -98,16 +99,17 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	_ = cicd.InitCICDModule(r, db)
 
 	// File distribution module: migrate schema, then register routes.
-	fileDistModule := filedist.InitFileDistModule(r, db, "./uploads")
+	fileDistModule := filedist.InitFileDistModule(r, db, resolveFileDistUploadDir())
 	fileDistModule.SetTargetSelectionCapability(cmdbCapability)
+	if jobAuthorizer, err := contracts.RegisteredBusinessJobAuthorizationReader(); err == nil && jobAuthorizer != nil {
+		fileDistModule.SetFileDistributionAuthorizer(newFileDistJobAuthorizer(db, jobAuthorizer))
+	}
 	if err := fileDistModule.Migrate(db); err != nil {
 		panic(err)
 	}
-	// The locked Base Init adapter has no lifecycle context/cleanup callback.
-	// Own cancellation here without changing Base or claiming that its HTTP
-	// shutdown waits for business cleanup. Job authorization stays fail-closed
-	// until the public current-job/source authority contract is available.
-	extensionCtx, cancelExtensions := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// Wire graceful shutdown via Base v0.20.0 contracts.RegisterShutdownHook so
+	// server SIGTERM/SIGINT drains all Ops background loops before exit.
+	extensionCtx, cancelExtensions := context.WithCancel(context.Background())
 	stopExtensions, err := startExtensionRuntime(extensionCtx, fileDistModule, argocd.NewReconciler(db, 30*time.Second))
 	if err != nil {
 		cancelExtensions()
@@ -122,15 +124,20 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	}()
 	fileDistModule.RegisterRoutes(r)
 	routesRegistered = true
+	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db))
 	deployDone := make(chan struct{})
 	go func() {
 		defer close(deployDone)
 		deployService.RunQueueReconciler(extensionCtx)
 	}()
-	go func() {
-		<-extensionCtx.Done()
-		stopExtensions()
-		<-deployDone
+	contracts.RegisterShutdownHook("ops-background-loops", func(shutdownCtx context.Context) error {
 		cancelExtensions()
-	}()
+		stopExtensions()
+		select {
+		case <-deployDone:
+		case <-shutdownCtx.Done():
+			return shutdownCtx.Err()
+		}
+		return nil
+	})
 }

@@ -537,6 +537,7 @@ func preferencesEqual(previous, current *platformprefs.PlatformPreference) bool 
 		return false
 	}
 	return previous.Theme == current.Theme &&
+		previous.ColorMode == current.ColorMode &&
 		previous.Language == current.Language &&
 		previous.LayoutMode == current.LayoutMode &&
 		previous.DensityMode == current.DensityMode
@@ -559,7 +560,7 @@ func (h *AuthHandler) CleanupLoginLogs(c *gin.Context) {
 		return
 	}
 
-	clearedCount, err := h.service.CleanupLoginLogs(req.RetentionDays, req.StartedAt, req.EndedAt)
+	clearedCount, err := h.service.WithTenantContext(tenant.FromGin(c)).CleanupLoginLogs(req.RetentionDays, req.StartedAt, req.EndedAt)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "auth.login_log.cleanup.error")
 		return
@@ -576,7 +577,7 @@ func (h *AuthHandler) CleanupHistoricSessions(c *gin.Context) {
 		return
 	}
 
-	clearedCount, err := h.service.CleanupHistoricSessions(req.RetentionDays, req.StartedAt, req.EndedAt)
+	clearedCount, err := h.service.WithTenantContext(tenant.FromGin(c)).CleanupHistoricSessions(req.RetentionDays, req.StartedAt, req.EndedAt)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "auth.session.cleanup.error")
 		return

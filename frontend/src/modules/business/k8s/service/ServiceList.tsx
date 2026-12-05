@@ -12,10 +12,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   Card,
-  Input,
   Message,
   Popconfirm,
-  Select,
   Space,
   Tag,
 } from '@arco-design/web-react';
@@ -36,15 +34,15 @@ import {
 import { usePermission } from '../../../../hooks/usePermission';
 import { isRequestError } from '../../../../api/request';
 import { resolveFallbackMessageKey } from '../../../../api/requestErrorUtils';
+import { useOpsContext } from '../../shared/opsContextStore';
 import {
   createK8sService,
   deleteK8sService,
-  getK8sClusterList,
   getK8sServiceList,
   updateK8sService,
-  type K8sClusterRow,
   type K8sServiceRow,
 } from '../api';
+import K8sContextBar from '../components/K8sContextBar';
 import '../../../../assets/list-page.css';
 import ServiceEditor from './ServiceEditor';
 import { createServiceDraft, serviceDraftPayload } from './serviceDraft';
@@ -82,9 +80,9 @@ export default function ServiceList() {
   const { t } = useTranslation();
   const feedback = useRef<ServiceFeedbackHandle>(null);
   const { hasPerm } = usePermission();
-  const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
-  const [clusterId, setClusterId] = useState<number | undefined>();
-  const [namespace, setNamespace] = useState('');
+  const { context: opsContext } = useOpsContext();
+  const [clusterId, setClusterId] = useState<number | undefined>(() => opsContext.clusterId);
+  const [namespace, setNamespace] = useState<string>(() => opsContext.namespace ?? '');
   const [name, setName] = useState('');
   const [data, setData] = useState<K8sServiceRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -100,22 +98,6 @@ export default function ServiceList() {
   const canCreate = hasPerm('business:k8s:service:create');
   const canUpdate = hasPerm('business:k8s:service:update');
   const canDelete = hasPerm('business:k8s:service:delete');
-
-  const loadClusters = useCallback(async () => {
-    try {
-      const result = await getK8sClusterList({ page: 1, pageSize: 100 });
-      setClusters(result.items);
-      setClusterId((current) => current ?? result.items[0]?.id);
-    } catch (requestError) {
-      setError(requestError);
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadClusters();
-    });
-  }, [loadClusters]);
 
   const loadData = useCallback(async () => {
     if (!clusterId) {
@@ -323,41 +305,23 @@ export default function ServiceList() {
           description={t('business.k8s.service.hero.title')}
           metrics={metrics}
         />
+        <K8sContextBar
+          clusterId={clusterId}
+          namespace={namespace}
+          autoSelectFirstCluster
+          onClusterChange={(value) => {
+            setClusterId(value);
+            setData([]);
+          }}
+          onNamespaceChange={setNamespace}
+        />
         <SearchToolbar
           keyword={name}
           keywordPlaceholder={t('business.k8s.service.field.name')}
           onKeywordChange={setName}
-          inlineFilters={
-            <>
-              <Select
-                placeholder={t('business.k8s.service.field.cluster')}
-                value={clusterId}
-                disabled={Boolean(editor) || deleting !== null}
-                onChange={(value) => {
-                  setClusterId(value);
-                  setData([]);
-                }}
-                style={{ width: 220 }}
-              >
-                {clusters.map((cluster) => (
-                  <Select.Option key={cluster.id} value={cluster.id}>
-                    {cluster.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Input
-                allowClear
-                value={namespace}
-                placeholder={t('business.k8s.service.field.namespace')}
-                onChange={setNamespace}
-                style={{ width: 180 }}
-              />
-            </>
-          }
-          hasActiveFilters={Boolean(name || namespace)}
+          hasActiveFilters={Boolean(name)}
           onClearAll={() => {
             setName('');
-            setNamespace('');
           }}
         />
         <ListHeaderActions
@@ -393,7 +357,7 @@ export default function ServiceList() {
         <Card className="page-panel system-list__table-card">
           {loading && data.length === 0 ? <PageLoading /> : null}
           {error && data.length === 0 ? (
-            <PageError onRetry={clusterId ? loadData : loadClusters} />
+            <PageError onRetry={loadData} />
           ) : null}
           {!loading && !error && !clusterId ? (
             <PageEmpty description={t('business.k8s.service.selectCluster')} />

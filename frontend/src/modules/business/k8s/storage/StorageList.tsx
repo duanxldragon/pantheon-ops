@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   Card,
+  Form,
+  Input,
   Message,
   Popconfirm,
   Select,
@@ -11,10 +13,10 @@ import {
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconSync, IconDelete } from '@arco-design/web-react/icon';
+import { IconDelete, IconPlus, IconSync } from '@arco-design/web-react/icon';
 import {
+  AppModal,
   AppTable,
-  SearchToolbar,
   GovernanceSummaryBar,
   PageContainer,
   PageEmpty,
@@ -22,21 +24,23 @@ import {
   PageLoading,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import { useOpsContext } from '../../shared/opsContextStore';
 import {
-  getK8sClusterList,
-  getK8sPVList,
-  getK8sPVCList,
-  getK8sStorageClassList,
-  syncK8sPVs,
-  syncK8sPVCs,
-  syncK8sStorageClasses,
+  createK8sPVC,
   deleteK8sPV,
   deleteK8sPVC,
-  type K8sClusterRow,
-  type K8sPVRow,
+  getK8sPVCList,
+  getK8sPVList,
+  getK8sStorageClassList,
+  syncK8sPVCs,
+  syncK8sPVs,
+  syncK8sStorageClasses,
+  type K8sNamespaceRow,
   type K8sPVCRow,
+  type K8sPVRow,
   type K8sStorageClassRow,
 } from '../api';
+import K8sContextBar from '../components/K8sContextBar';
 import '../../../../assets/list-page.css';
 
 type StorageTab = 'pv' | 'pvc' | 'storageclass';
@@ -44,31 +48,23 @@ type StorageTab = 'pv' | 'pvc' | 'storageclass';
 export default function StorageList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
-  const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
-  const [clusterId, setClusterId] = useState<number | undefined>();
-  const [tab, setTab] = useState<StorageTab>('pv');
+  const { context: opsContext } = useOpsContext();
+  const [clusterId, setClusterId] = useState<number | undefined>(() => opsContext.clusterId);
+  const [namespace, setNamespace] = useState<string>(() => opsContext.namespace ?? '');
+  const [namespaces, setNamespaces] = useState<K8sNamespaceRow[]>([]);
+  const [tab, setTab] = useState<StorageTab>('pvc');
   const [pvData, setPvData] = useState<K8sPVRow[]>([]);
   const [pvcData, setPvcData] = useState<K8sPVCRow[]>([]);
   const [scData, setScData] = useState<K8sStorageClassRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  const [pvcModalVisible, setPvcModalVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [pvcForm] = Form.useForm();
+
+  const canUpdate = hasPerm('business:k8s:storage:update');
   const canDelete = hasPerm('business:k8s:storage:delete');
-
-  const loadClusters = useCallback(async () => {
-    try {
-      const result = await getK8sClusterList({ page: 1, pageSize: 100 });
-      setClusters(result.items);
-    } catch {
-      // best-effort
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadClusters();
-    });
-  }, [loadClusters]);
 
   const loadData = useCallback(async () => {
     if (!clusterId) {
@@ -82,12 +78,12 @@ export default function StorageList() {
     try {
       const [pvResult, pvcResult, scResult] = await Promise.all([
         getK8sPVList({ clusterId }),
-        getK8sPVCList({ clusterId }),
+        getK8sPVCList({ clusterId, namespace: namespace || undefined }),
         getK8sStorageClassList({ clusterId }),
       ]);
-      setPvData(pvResult.items);
-      setPvcData(pvcResult.items);
-      setScData(scResult.items);
+      setPvData(pvResult.items ?? []);
+      setPvcData(pvcResult.items ?? []);
+      setScData(scResult.items ?? []);
     } catch (requestError) {
       setError(requestError);
       setPvData([]);
@@ -97,7 +93,7 @@ export default function StorageList() {
     } finally {
       setLoading(false);
     }
-  }, [clusterId, t]);
+  }, [clusterId, namespace, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -111,7 +107,7 @@ export default function StorageList() {
       { key: 'pvc', label: 'PVC', value: pvcData.length },
       { key: 'sc', label: 'StorageClass', value: scData.length },
     ],
-    [pvData, pvcData, scData],
+    [pvData.length, pvcData.length, scData.length],
   );
 
   const handleSync = useCallback(
@@ -129,6 +125,31 @@ export default function StorageList() {
     },
     [clusterId, loadData, t],
   );
+
+  const handleCreatePVC = useCallback(async () => {
+    if (!clusterId) return;
+    setSubmitting(true);
+    try {
+      const values = await pvcForm.validate();
+      await createK8sPVC({
+        clusterId,
+        namespace: values.namespace,
+        name: values.name,
+        storageClass: values.storageClass || undefined,
+        requestStorage: values.requestStorage,
+        accessModes: Array.isArray(values.accessModes) ? values.accessModes : ['ReadWriteOnce'],
+        volumeMode: values.volumeMode || 'Filesystem',
+      });
+      Message.success(t('common.createSuccess'));
+      setPvcModalVisible(false);
+      pvcForm.resetFields();
+      await loadData();
+    } catch {
+      Message.error(t('common.createFailed'));
+    } finally {
+      setSubmitting(false);
+    }
+  }, [clusterId, loadData, pvcForm, t]);
 
   const handleDeletePV = useCallback(
     async (row: K8sPVRow) => {
@@ -283,7 +304,6 @@ export default function StorageList() {
       if (pvcData.length === 0) return <PageEmpty description={t('business.k8s.storage.pvc.empty')} />;
       return <AppTable rowKey="id" columns={pvcColumns} data={pvcData} pagination={false} scroll={{ x: 'max-content' }} />;
     }
-    // storageclass
     if (scData.length === 0) return <PageEmpty description={t('business.k8s.storage.sc.empty')} />;
     return <AppTable rowKey="id" columns={scColumns} data={scData} pagination={false} scroll={{ x: 'max-content' }} />;
   }, [clusterId, loading, error, tab, pvData, pvcData, scData, pvColumns, pvcColumns, scColumns, loadData, t]);
@@ -297,46 +317,96 @@ export default function StorageList() {
           description={t('business.k8s.storage.hero.title')}
           metrics={heroMetrics}
         />
-        <SearchToolbar
-          onClearAll={() => setClusterId(undefined)}
-          inlineFilters={
+        <K8sContextBar
+          clusterId={clusterId}
+          namespace={namespace}
+          onClusterChange={(value) => {
+            setClusterId(value);
+            setPvData([]);
+            setPvcData([]);
+            setScData([]);
+          }}
+          onNamespaceChange={setNamespace}
+          onNamespacesLoaded={setNamespaces}
+          extra={
             <>
-              <Select
-                placeholder={t('business.k8s.storage.field.cluster')}
-                value={clusterId}
-                onChange={(value) => {
-                  setClusterId(value);
-                  setPvData([]);
-                  setPvcData([]);
-                  setScData([]);
-                }}
-                style={{ width: 220 }}
-              >
-                {clusters.map((cluster) => (
-                  <Select.Option key={cluster.id} value={cluster.id}>
-                    {cluster.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Button
-                icon={<IconSync />}
-                onClick={() => void handleSync(tab)}
-                disabled={!clusterId || loading}
-              >
+              <Button icon={<IconSync />} onClick={() => void handleSync(tab)} disabled={!clusterId || loading}>
                 {t('business.k8s.storage.sync')}
               </Button>
+              {canUpdate ? (
+                <Button
+                  type="primary"
+                  icon={<IconPlus />}
+                  disabled={!clusterId}
+                  onClick={() => {
+                    pvcForm.setFieldsValue({
+                      namespace: namespace || namespaces[0]?.name || 'default',
+                      storageClass: scData.find((item) => item.isDefault)?.name || scData[0]?.name || '',
+                      requestStorage: '10Gi',
+                      accessModes: ['ReadWriteOnce'],
+                      volumeMode: 'Filesystem',
+                    });
+                    setPvcModalVisible(true);
+                  }}
+                >
+                  {t('business.k8s.storage.pvc.create')}
+                </Button>
+              ) : null}
             </>
           }
         />
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={tab} onChange={(key) => setTab(key as StorageTab)}>
-            <Tabs.TabPane key="pv" title={`PV (${pvData.length})`} />
             <Tabs.TabPane key="pvc" title={`PVC (${pvcData.length})`} />
+            <Tabs.TabPane key="pv" title={`PV (${pvData.length})`} />
             <Tabs.TabPane key="storageclass" title={`StorageClass (${scData.length})`} />
           </Tabs>
           <div style={{ marginTop: 16 }}>{tabContent}</div>
         </Card>
       </Space>
+
+      <AppModal
+        visible={pvcModalVisible}
+        footer={null}
+        title={t('business.k8s.storage.pvc.createTitle')}
+        onCancel={() => setPvcModalVisible(false)}
+      >
+        <Form form={pvcForm} layout="vertical">
+          <Form.Item field="namespace" label={t('business.k8s.storage.pvc.field.namespace')} rules={[{ required: true, message: t('common.required') }]}>
+            <Select showSearch allowCreate>
+              {namespaces.map((ns) => (
+                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item field="name" label={t('business.k8s.storage.pvc.field.name')} rules={[{ required: true, message: t('common.required') }]}>
+            <Input placeholder="data-pvc" />
+          </Form.Item>
+          <Form.Item field="storageClass" label={t('business.k8s.storage.pvc.field.storageClass')}>
+            <Select allowClear showSearch allowCreate>
+              {scData.map((sc) => (
+                <Select.Option key={sc.name} value={sc.name}>{sc.name}</Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+          <Form.Item field="requestStorage" label={t('business.k8s.storage.pvc.field.requestStorage')} rules={[{ required: true, message: t('common.required') }]}>
+            <Input placeholder="10Gi" />
+          </Form.Item>
+          <Form.Item field="accessModes" label={t('business.k8s.storage.pv.field.accessModes')} rules={[{ required: true, message: t('common.required') }]}>
+            <Select mode="multiple">
+              <Select.Option value="ReadWriteOnce">ReadWriteOnce</Select.Option>
+              <Select.Option value="ReadOnlyMany">ReadOnlyMany</Select.Option>
+              <Select.Option value="ReadWriteMany">ReadWriteMany</Select.Option>
+            </Select>
+          </Form.Item>
+          <Space>
+            <Button onClick={() => setPvcModalVisible(false)}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={submitting} onClick={() => void handleCreatePVC()}>
+              {t('common.create')}
+            </Button>
+          </Space>
+        </Form>
+      </AppModal>
     </PageContainer>
   );
 }

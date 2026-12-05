@@ -1,4 +1,5 @@
 import type { GovernanceCleanupMode } from './GovernanceCleanupBar';
+import type { TFunction } from 'i18next';
 
 export interface GovernanceCleanupLabels {
   retentionLabel: (option: number) => string;
@@ -11,9 +12,7 @@ export interface GovernanceCleanupLabels {
   rangeRequiredMessage: string;
 }
 
-export function buildGovernanceCleanupLabels(
-  t: (key: string, options?: Record<string, unknown>) => string,
-): GovernanceCleanupLabels {
+export function buildGovernanceCleanupLabels(t: TFunction): GovernanceCleanupLabels {
   return {
     retentionLabel: (option) => t('common.keepRecentDays', { count: option }),
     confirmTitle: t('common.cleanupIrreversibleWarning'),

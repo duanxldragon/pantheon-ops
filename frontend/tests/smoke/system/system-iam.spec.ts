@@ -412,12 +412,16 @@ test('user smoke: edit and detail work through the UI', async ({ page }) => {
       .poll(async () => (await findUserByUsername(page, accessToken, username))?.email)
       .toBe(nextEmail);
     await expect(userRow).toContainText(nextNickname);
+    await expect(userRow).toContainText('sm***@example.com');
+    await userRow.locator('.sensitive-text__toggle').first().click();
     await expect(userRow).toContainText(nextEmail);
 
     await userRow.getByRole('button', { name: '详情' }).click();
     const detailDialog = page.getByRole('dialog').filter({ hasText: username });
     await expect(detailDialog).toBeVisible();
     await expect(detailDialog.getByText(nextNickname).first()).toBeVisible();
+    await expect(detailDialog).toContainText('sm***@example.com');
+    await detailDialog.locator('.sensitive-text__toggle').first().click();
     await expect(detailDialog.getByText(nextEmail).first()).toBeVisible();
     await page.keyboard.press('Escape');
   } finally {

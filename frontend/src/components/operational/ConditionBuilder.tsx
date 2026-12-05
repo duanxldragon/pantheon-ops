@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button, Input, Select, Space, Tag } from '@arco-design/web-react';
+import { generateConditionNodeId } from './codeHelpers';
 import { validateConditionAst } from './conditionAst';
 import type {
   ConditionAstNode,
@@ -162,7 +163,7 @@ export default function ConditionBuilder({
     const field = fields.find((item) => !item.disabled && item.operators.length > 0);
     return {
       type: 'rule',
-      id: crypto.randomUUID(),
+      id: generateConditionNodeId(),
       field: field?.key || '',
       operator: field?.operators[0] || '',
       value: '',
@@ -174,7 +175,7 @@ export default function ConditionBuilder({
         ? { ...node, children: [...node.children, newRule()] }
         : {
             type: 'group',
-            id: crypto.randomUUID(),
+            id: generateConditionNodeId(),
             combinator: 'and',
             children: [node, newRule()],
           },
@@ -212,7 +213,7 @@ export default function ConditionBuilder({
                           ...current.children,
                           {
                             type: 'group',
-                            id: crypto.randomUUID(),
+                            id: generateConditionNodeId(),
                             combinator: 'and',
                             children: [newRule()],
                           },

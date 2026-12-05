@@ -10,6 +10,18 @@
   gap: 0;
 }
 
+.dashboard-governance-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  background: var(--panel-bg-solid);
+}
+
 .dashboard-hero-card {
   border: 1px solid color-mix(in srgb, var(--brand-primary) 8%, var(--panel-border));
   background: color-mix(in srgb, var(--brand-primary) 3%, var(--panel-bg-solid));

@@ -1,17 +1,20 @@
 import React, { useRef, useState } from 'react';
 import { Dropdown, Menu } from '@arco-design/web-react';
 import { IconClose, IconPushpin } from '@arco-design/web-react/icon';
+import { getShellHomePath } from '../router/defaultPath';
 import { preloadRouteComponent } from '../router/prefetch';
 import type { ShellLayoutMode } from '../shellState';
 import type { OpenedPageTab, TabActionKey } from './layoutTabs';
+import type { TFunction } from 'i18next';
 
-type TranslateLabel = (key: string, options?: Record<string, unknown>) => string;
+type TranslateLabel = TFunction;
 
 interface LayoutOpenedTabsProps {
   enabled: boolean;
   layoutMode: ShellLayoutMode;
   tabs: OpenedPageTab[];
   currentPath: string;
+  homePath?: string;
   onNavigate: (path: string) => void;
   onMoveTab: (dragPath: string, targetPath: string) => void;
   onTabAction: (targetPath: string, action: TabActionKey) => void;
@@ -43,6 +46,7 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
   layoutMode,
   tabs,
   currentPath,
+  homePath = getShellHomePath(),
   onNavigate,
   onMoveTab,
   onTabAction,
@@ -83,6 +87,7 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
       {tabs.map((item) => {
         const active = item.path === currentPath;
         const itemIndex = tabs.findIndex((tab) => tab.path === item.path);
+        const isHomeTab = item.path === homePath;
         const canCloseCurrent = item.closable && !item.pinned;
         const canCloseOthers = tabs.some(
           (tab) => tab.path !== item.path && tab.closable && !tab.pinned,
@@ -100,7 +105,8 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
                 onClickMenuItem={(key) => onTabAction(item.path, key as TabActionKey)}
                 className="app-shell__tab-menu"
               >
-                <Menu.Item key="togglePin" disabled={item.path === '/dashboard'}>
+                <Menu.Item key="refresh">{t('app.tab.refresh')}</Menu.Item>
+                <Menu.Item key="togglePin" disabled={isHomeTab}>
                   {item.pinned ? t('app.tab.unpin') : t('app.tab.pin')}
                 </Menu.Item>
                 <Menu.Item key="close" disabled={!canCloseCurrent}>
@@ -138,7 +144,7 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
               ]
                 .filter(Boolean)
                 .join(' ')}
-              draggable={item.path !== '/dashboard'}
+              draggable={!isHomeTab}
               onClick={() => onNavigate(item.path)}
               onMouseEnter={() => {
                 preloadRouteComponent(item.path).catch(() => undefined);
@@ -159,7 +165,7 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
                 }
               }}
               onDragStart={(event) => {
-                if (item.path === '/dashboard') {
+                if (isHomeTab) {
                   event.preventDefault();
                   return;
                 }
@@ -174,7 +180,7 @@ const LayoutOpenedTabs: React.FC<LayoutOpenedTabsProps> = ({
                 const dragTab = tabs.find((tab) => tab.path === draggingTabPath);
                 if (
                   !dragTab ||
-                  dragTab.path === '/dashboard' ||
+                  dragTab.path === homePath ||
                   Boolean(dragTab.pinned) !== Boolean(item.pinned)
                 ) {
                   return;

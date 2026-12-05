@@ -2,7 +2,7 @@ import { apiRequest } from '../../../api/request';
 import { downloadCsvFile, downloadFile } from '../../../api/file';
 import type { UserInfo, UserPlatformPreferences } from './types';
 
-export { getSessions, revokeSession } from '../session/api';
+export { getSessions, revokeOtherSessions, revokeSession } from '../session/api';
 export type { AuthSession } from '../session/api';
 export type { UserInfo, UserPlatformPreferences } from './types';
 
@@ -16,12 +16,7 @@ export interface SecurityOverview {
     phone?: string;
     roles?: string[];
     perms?: string[];
-    preferences?: {
-      theme?: 'indigo' | 'emerald' | 'violet' | 'slate';
-      language?: 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR' | 'fr-FR';
-      layoutMode?: 'vertical' | 'horizontal';
-      densityMode?: 'comfortable' | 'compact';
-    };
+    preferences?: UserPlatformPreferences;
   };
   currentSession?: {
     sessionId: string;

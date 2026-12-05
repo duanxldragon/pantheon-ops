@@ -3,9 +3,11 @@
 
 // === Core Router ===
 export * from './core/router/types';
+export * from './core/router/defaultPath';
 export * from './core/router/modules';
 export * from './core/router/componentRegistry';
 export * from './core/router/RoutePermissionGuard';
+export * from './core/layout/commandPaletteRegistry';
 
 // === Store ===
 export * from './store/useAuthStore';

@@ -301,35 +301,39 @@ function LabelSchemaBatchBar({
       clearSuccessText={t('common.clearSelectionSuccess')}
       onClear={onClear}
       prefixActions={
-        canCreate ? (
+        canCreate || canExport || canImport ? (
           <ListHeaderActions
             primary={
-              <Button
-                type="primary"
-                icon={<IconPlus />}
-                onClick={onCreate}
-              >
-                {t('common.add')}
-              </Button>
+              canCreate ? (
+                <Button
+                  type="primary"
+                  icon={<IconPlus />}
+                  onClick={onCreate}
+                >
+                  {t('common.add')}
+                </Button>
+              ) : undefined
             }
             utility={
-              <>
-                {canExport ? (
-                  <Button icon={<IconDownload />} onClick={onExport}>
-                    {t('common.export')}
-                  </Button>
-                ) : null}
-                {canImport ? (
-                  <>
-                    <Button icon={<IconDownload />} onClick={onDownloadTemplate}>
-                      {t('common.downloadTemplate')}
+              canExport || canImport ? (
+                <>
+                  {canExport ? (
+                    <Button icon={<IconDownload />} onClick={onExport}>
+                      {t('common.export')}
                     </Button>
-                    <ImportCsvButton disabled={!canImport} onSelect={onImport}>
-                      {t('common.import')}
-                    </ImportCsvButton>
-                  </>
-                ) : null}
-              </>
+                  ) : null}
+                  {canImport ? (
+                    <>
+                      <Button icon={<IconDownload />} onClick={onDownloadTemplate}>
+                        {t('common.downloadTemplate')}
+                      </Button>
+                      <ImportCsvButton disabled={!canImport} onSelect={onImport}>
+                        {t('common.import')}
+                      </ImportCsvButton>
+                    </>
+                  ) : null}
+                </>
+              ) : undefined
             }
           />
         ) : undefined

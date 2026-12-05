@@ -160,6 +160,46 @@ function OperationalWidget({ widget }: Readonly<{ widget: DashboardOperationalWi
     snapshot &&
     metadata.freshness.maxAgeMs !== undefined &&
     clock - Date.parse(snapshot.updatedAt) > metadata.freshness.maxAgeMs;
+  const renderSnapshotBody = () => {
+    if (!snapshot) {
+      return null;
+    }
+    if (widget.render) {
+      return (
+        widget.render({ snapshot, loading, stale: Boolean(stale), navigate }) ?? (
+          <PageEmpty description={t(metadata.emptyStateKey)} />
+        )
+      );
+    }
+    if (snapshot.items.length === 0) {
+      return <PageEmpty description={t(metadata.emptyStateKey)} />;
+    }
+    return (
+      <ul className="operational-dashboard-widget__items">
+        {snapshot.items
+          .slice(0, metadata.queryBudget.maxRenderItems ?? metadata.queryBudget.maxItems)
+          .map((item) => (
+            <li key={item.id}>
+              <Button
+                type="text"
+                onClick={() =>
+                  navigate(
+                    widget.path +
+                      (item.query ? '?' + new URLSearchParams(item.query).toString() : ''),
+                  )
+                }
+              >
+                <span>{item.label}</span>
+                {item.value !== undefined ? <strong>{item.value}</strong> : null}
+              </Button>
+              {item.detail ? (
+                <Typography.Text type="secondary">{item.detail}</Typography.Text>
+              ) : null}
+            </li>
+          ))}
+      </ul>
+    );
+  };
   return (
     <Card
       className="operational-dashboard-widget"
@@ -181,33 +221,7 @@ function OperationalWidget({ widget }: Readonly<{ widget: DashboardOperationalWi
       {snapshot ? (
         <>
           <FreshnessFlags snapshot={snapshot} loading={loading} stale={Boolean(stale)} />
-          {snapshot.items.length === 0 ? (
-            <PageEmpty description={t(metadata.emptyStateKey)} />
-          ) : (
-            <ul className="operational-dashboard-widget__items">
-              {snapshot.items
-                .slice(0, metadata.queryBudget.maxRenderItems ?? metadata.queryBudget.maxItems)
-                .map((item) => (
-                  <li key={item.id}>
-                    <Button
-                      type="text"
-                      onClick={() =>
-                        navigate(
-                          widget.path +
-                            (item.query ? '?' + new URLSearchParams(item.query).toString() : ''),
-                        )
-                      }
-                    >
-                      <span>{item.label}</span>
-                      {item.value !== undefined ? <strong>{item.value}</strong> : null}
-                    </Button>
-                    {item.detail ? (
-                      <Typography.Text type="secondary">{item.detail}</Typography.Text>
-                    ) : null}
-                  </li>
-                ))}
-            </ul>
-          )}
+          {renderSnapshotBody()}
         </>
       ) : null}
     </Card>

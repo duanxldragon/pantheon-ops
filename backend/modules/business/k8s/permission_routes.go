@@ -26,6 +26,7 @@ func registerK8sPermissionRoutes() error {
 	workloadPods := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/pods"},
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/events"},
+		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/yaml"},
 	}
 	configMapRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/configmaps"},
@@ -44,6 +45,7 @@ func registerK8sPermissionRoutes() error {
 	}
 	ingressRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/ingresses"},
+		{Method: "GET", Path: "/api/v1/business/k8s/ingresses/:id"},
 	}
 	storageRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/storage/pvs"},
@@ -110,6 +112,9 @@ func registerK8sPermissionRoutes() error {
 		}},
 		{Permission: "business:k8s:workload:list", Routes: workloadRead},
 		{Permission: "business:k8s:workload:view", Routes: workloadPods},
+		{Permission: "business:k8s:workload:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/yaml"},
+		}},
 		{Permission: "business:k8s:workload:scale", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/workloads/:namespace/:kind/:name/scale"},
 		}},
@@ -123,12 +128,18 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:configmap:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/configmaps"},
 		}},
+		{Permission: "business:k8s:configmap:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/configmaps/:name"},
+		}},
 		{Permission: "business:k8s:configmap:delete", Routes: []permissionroutes.Route{
 			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id/configmaps/:name"},
 		}},
 		{Permission: "business:k8s:secret:view", Routes: secretRead},
 		{Permission: "business:k8s:secret:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/secrets"},
+		}},
+		{Permission: "business:k8s:secret:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/secrets/:name"},
 		}},
 		{Permission: "business:k8s:secret:delete", Routes: []permissionroutes.Route{
 			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id/secrets/:name"},
@@ -158,7 +169,11 @@ func registerK8sPermissionRoutes() error {
 		}},
 		{Permission: "business:k8s:ingress:list", Routes: ingressRead},
 		{Permission: "business:k8s:ingress:view", Routes: ingressRead},
+		{Permission: "business:k8s:ingress:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/ingresses"},
+		}},
 		{Permission: "business:k8s:ingress:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/ingresses/:id"},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/sync"},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/:id/sync"},
 		}},
@@ -167,6 +182,9 @@ func registerK8sPermissionRoutes() error {
 		}},
 		{Permission: "business:k8s:storage:list", Routes: storageRead},
 		{Permission: "business:k8s:storage:view", Routes: storageRead},
+		{Permission: "business:k8s:storage:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/storage/pvcs"},
+		}},
 		{Permission: "business:k8s:storage:update", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/storage/pvs/sync"},
 			{Method: "POST", Path: "/api/v1/business/k8s/storage/pvcs/sync"},

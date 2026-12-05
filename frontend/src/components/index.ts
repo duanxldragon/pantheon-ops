@@ -1,5 +1,8 @@
 export { default as AppTable } from './data-display/AppTable';
+export { default as ChartBox, type ChartBoxProps } from './data-display/ChartBox';
 export { default as DateTimeMeta } from './data-display/DateTimeMeta';
+export { default as SensitiveText, type SensitiveTextProps } from './data-display/SensitiveText';
+export { maskSensitiveValue, type SensitiveTextType } from './data-display/sensitiveTextHelpers';
 export {
   default as UserAvatarContent,
   type UserAvatarContentProps,
@@ -37,7 +40,9 @@ export { buildGovernanceCleanupLabels } from './governance/governanceCleanupLabe
 export {
   default as TimeRangeFilter,
   TIME_RANGE_FILTER_FORMAT,
+  type TimeRangeFilterProps,
   type TimeRangeFilterValue,
+  type TimeRangePreset,
 } from './patterns/filters/TimeRangeFilter';
 export { default as PermissionAction } from './patterns/PermissionAction';
 export { default as SystemRowActions, type SystemRowAction } from './patterns/SystemRowActions';
@@ -72,6 +77,8 @@ export { default as SubmitBar } from './patterns/actions/SubmitBar';
 export { default as FormModalFooter } from './patterns/actions/FormModalFooter';
 export {
   ChangeDiff,
+  CodeDiffViewer,
+  CodeEditor,
   ConditionBuilder,
   ContextSelector,
   ExecutionStepRail,
@@ -79,6 +86,12 @@ export {
 } from './operational';
 export type {
   ChangeDiffLine,
+  CodeDiffMode,
+  CodeDiffViewerLabels,
+  CodeDiffViewerProps,
+  CodeEditorLabels,
+  CodeEditorLanguage,
+  CodeEditorProps,
   ConditionAstNode,
   ConditionFieldOption,
   ContextSelectorOption,

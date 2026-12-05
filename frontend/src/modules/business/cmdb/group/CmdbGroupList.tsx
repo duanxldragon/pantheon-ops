@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
   Card,
   Button,
@@ -153,6 +154,7 @@ export default function CmdbGroupList() {
   const [memberData, setMemberData] = useState<GroupMemberResp | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
+  const [treeFilterGroupId, setTreeFilterGroupId] = useState<number | null>(null);
   const [initialParentId, setInitialParentId] = useState<number | null>(null);
   const [queryKeyword, setQueryKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -184,9 +186,16 @@ export default function CmdbGroupList() {
 
   const filteredTreeData = useMemo(() => filterGroupTree(data, queryKeyword), [data, queryKeyword]);
   const filteredFlatData = useMemo(() => flattenGroups(filteredTreeData), [filteredTreeData]);
+  const tableFlatData = useMemo(() => {
+    if (!treeFilterGroupId) {
+      return filteredFlatData;
+    }
+    const targetNode = findGroupById(filteredTreeData, treeFilterGroupId);
+    return targetNode ? flattenGroups([targetNode]) : filteredFlatData;
+  }, [filteredFlatData, filteredTreeData, treeFilterGroupId]);
   const pagedFlatData = useMemo(
-    () => filteredFlatData.slice((page - 1) * pageSize, page * pageSize),
-    [filteredFlatData, page, pageSize],
+    () => tableFlatData.slice((page - 1) * pageSize, page * pageSize),
+    [tableFlatData, page, pageSize],
   );
 
   useEffect(() => {
@@ -198,17 +207,20 @@ export default function CmdbGroupList() {
       if (selectedGroupId && !flat.some((item) => item.id === selectedGroupId)) {
         setSelectedGroupId(flat[0]?.id ?? null);
       }
+      if (treeFilterGroupId && !flat.some((item) => item.id === treeFilterGroupId)) {
+        setTreeFilterGroupId(null);
+      }
     });
-  }, [filteredFlatData, selectedGroupId]);
+  }, [filteredFlatData, selectedGroupId, treeFilterGroupId]);
 
   useEffect(() => {
-    const maxPage = Math.max(1, Math.ceil(filteredFlatData.length / pageSize));
+    const maxPage = Math.max(1, Math.ceil(tableFlatData.length / pageSize));
     if (page > maxPage) {
       queueMicrotask(() => {
         setPage(maxPage);
       });
     }
-  }, [filteredFlatData.length, page, pageSize]);
+  }, [tableFlatData.length, page, pageSize]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -575,39 +587,43 @@ export default function CmdbGroupList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate ? (
+            canCreate || canExport || canImport ? (
               <ListHeaderActions
-                primary={(
-                  <Button
-                    type="primary"
-                    icon={<IconPlus />}
-                    onClick={() => {
-                      setEditing(null);
-                      setInitialParentId(null);
-                      setVisible(true);
-                    }}
-                  >
-                    {t('common.add')}
-                  </Button>
-                )}
+                primary={
+                  canCreate ? (
+                    <Button
+                      type="primary"
+                      icon={<IconPlus />}
+                      onClick={() => {
+                        setEditing(null);
+                        setInitialParentId(null);
+                        setVisible(true);
+                      }}
+                    >
+                      {t('common.add')}
+                    </Button>
+                  ) : undefined
+                }
                 utility={
-                  <>
-                    {canExport ? (
-                      <Button icon={<IconDownload />} onClick={handleExport}>
-                        {t('common.export')}
-                      </Button>
-                    ) : null}
-                    {canImport ? (
-                      <>
-                        <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
-                          {t('common.downloadTemplate')}
+                  canExport || canImport ? (
+                    <>
+                      {canExport ? (
+                        <Button icon={<IconDownload />} onClick={handleExport}>
+                          {t('common.export')}
                         </Button>
-                        <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
-                          {t('common.import')}
-                        </ImportCsvButton>
-                      </>
-                    ) : null}
-                  </>
+                      ) : null}
+                      {canImport ? (
+                        <>
+                          <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
+                            {t('common.downloadTemplate')}
+                          </Button>
+                          <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
+                            {t('common.import')}
+                          </ImportCsvButton>
+                        </>
+                      ) : null}
+                    </>
+                  ) : undefined
                 }
               />
             ) : undefined
@@ -635,9 +651,23 @@ export default function CmdbGroupList() {
         />
         <div className="cmdb-page__split">
           <Card className="page-panel cmdb-page__side-panel">
-            <Typography.Text className="cmdb-page__side-title">
-              {t('business.cmdb.group.tree.title')}
-            </Typography.Text>
+            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Typography.Text className="cmdb-page__side-title" style={{ marginBottom: 0 }}>
+                {t('business.cmdb.group.tree.title')}
+              </Typography.Text>
+              {treeFilterGroupId ? (
+                <Button
+                  type="text"
+                  size="mini"
+                  onClick={() => {
+                    setTreeFilterGroupId(null);
+                    setPage(1);
+                  }}
+                >
+                  {t('common.all')}
+                </Button>
+              ) : null}
+            </Space>
             <AsyncContentState
               loading={loading && data.length === 0}
               error={data.length === 0 ? error : null}
@@ -651,13 +681,19 @@ export default function CmdbGroupList() {
                 showLine
                 defaultExpandedKeys={defaultExpandedKeys}
                 treeData={groupTreeData}
-                selectedKeys={selectedGroupId ? [String(selectedGroupId)] : []}
+                selectedKeys={treeFilterGroupId ? [String(treeFilterGroupId)] : []}
                 onSelect={(keys) => {
                   const nextKey = keys[0];
-                  if (!nextKey) return;
+                  if (!nextKey) {
+                    setTreeFilterGroupId(null);
+                    setPage(1);
+                    return;
+                  }
                   const nextId = Number(nextKey);
                   if (!Number.isNaN(nextId)) {
                     setSelectedGroupId(nextId);
+                    setTreeFilterGroupId((current) => (current === nextId ? null : nextId));
+                    setPage(1);
                   }
                 }}
               />
@@ -668,7 +704,7 @@ export default function CmdbGroupList() {
               <AsyncContentState
                 loading={loading && data.length === 0}
                 error={data.length === 0 ? error : null}
-                empty={filteredFlatData.length === 0}
+                empty={tableFlatData.length === 0}
                 emptyText={t('business.cmdb.group.empty')}
                 failedText={t('common.loadFailedDesc')}
                 onRetry={loadData}
@@ -687,7 +723,7 @@ export default function CmdbGroupList() {
                   pagination={buildStandardPagination(t, {
                     current: page,
                     pageSize,
-                    total: filteredFlatData.length,
+                    total: tableFlatData.length,
                     onChange: (nextPage, nextPageSize) => {
                       setPage(nextPage || 1);
                       if (nextPageSize && nextPageSize !== pageSize) {
@@ -759,7 +795,13 @@ export default function CmdbGroupList() {
           <AppTable
             data={memberData.members}
             columns={[
-              { title: t('business.cmdb.host.hostname'), dataIndex: 'hostname' },
+              {
+                title: t('business.cmdb.host.hostname'),
+                dataIndex: 'hostname',
+                render: (_: unknown, row: GroupMemberRow) => (
+                  <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
+                ),
+              },
               { title: t('business.cmdb.host.ip'), dataIndex: 'ip' },
               {
                 title: t('business.cmdb.host.status'),

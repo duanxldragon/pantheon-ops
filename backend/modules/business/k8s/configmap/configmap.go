@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
@@ -18,10 +19,15 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 )
 
 const (
 	msgParamInvalid = "common.param_invalid"
+	msgConflict     = "k8s.configmap.resource_version_conflict"
+	msgNotFound     = "k8s.configmap.not_found"
+	msgUpdateFailed = "k8s.configmap.update_failed"
+	codeConflict    = 409
 	opTimeout       = 30 * time.Second
 )
 
@@ -67,6 +73,12 @@ type ConfigMapListQuery struct {
 type CreateConfigMapRequest struct {
 	Name string            `json:"name" binding:"required"`
 	Data map[string]string `json:"data"`
+}
+
+// UpdateConfigMapRequest contains ConfigMap update fields and optimistic lock version.
+type UpdateConfigMapRequest struct {
+	Data            map[string]string `json:"data"`
+	ResourceVersion string            `json:"resourceVersion"`
 }
 
 // ConfigMapService manages Kubernetes ConfigMaps through client-go.
@@ -122,7 +134,7 @@ func (s *ConfigMapService) List(clusterID uint64, query ConfigMapListQuery, data
 
 	list, err := clientset.CoreV1().ConfigMaps(query.Namespace).List(ctx, metav1.ListOptions{Limit: pkg.NormalizeListLimit(query.Limit), Continue: query.ContinueToken})
 	if err != nil {
-		return nil, errors.New("k8s.configmap.list_failed")
+		return nil, classifyK8sError(err, "k8s.configmap.list_failed")
 	}
 	items := make([]ConfigMapItem, 0, len(list.Items))
 	for i := range list.Items {
@@ -154,7 +166,7 @@ func (s *ConfigMapService) Get(clusterID uint64, namespace, name string, dataSco
 
 	cm, err := clientset.CoreV1().ConfigMaps(namespace).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return nil, errors.New("k8s.configmap.not_found")
+		return nil, classifyK8sError(err, msgNotFound)
 	}
 	return &ConfigMapDetail{Name: cm.Name, Namespace: cm.Namespace, Data: cm.Data, ResourceVersion: cm.ResourceVersion}, nil
 }
@@ -180,9 +192,47 @@ func (s *ConfigMapService) Create(clusterID uint64, namespace string, req Create
 	}
 	created, err := clientset.CoreV1().ConfigMaps(namespace).Create(ctx, cm, metav1.CreateOptions{})
 	if err != nil {
-		return nil, errors.New("k8s.configmap.create_failed")
+		return nil, classifyK8sError(err, "k8s.configmap.create_failed")
 	}
 	return &ConfigMapDetail{Name: created.Name, Namespace: created.Namespace, Data: created.Data, ResourceVersion: created.ResourceVersion}, nil
+}
+
+// Update replaces ConfigMap data in the live cluster with optimistic locking.
+func (s *ConfigMapService) Update(clusterID uint64, namespace, name string, req UpdateConfigMapRequest, dataScope *common.DataScopeReq) (*ConfigMapDetail, error) {
+	if strings.TrimSpace(namespace) == "" || strings.TrimSpace(name) == "" {
+		return nil, common.NewBadRequest(msgParamInvalid)
+	}
+	if s.namespaceSvc == nil {
+		return nil, errors.New("k8s.namespace.binding_required")
+	}
+	if err := s.namespaceSvc.RequireWrite(clusterID, namespace, "configmap:update"); err != nil {
+		return nil, err
+	}
+	clientset, err := s.clusterSvc.GetClientset(clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	defer cancel()
+
+	return updateConfigMapWithClientset(ctx, clientset, namespace, name, req)
+}
+
+func updateConfigMapWithClientset(ctx context.Context, clientset kubernetes.Interface, namespace, name string, req UpdateConfigMapRequest) (*ConfigMapDetail, error) {
+	current, err := clientset.CoreV1().ConfigMaps(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return nil, classifyK8sError(err, msgNotFound)
+	}
+	if req.ResourceVersion != "" && current.ResourceVersion != req.ResourceVersion {
+		return nil, common.NewConflict(msgConflict)
+	}
+	updated := current.DeepCopy()
+	updated.Data = req.Data
+	result, err := clientset.CoreV1().ConfigMaps(namespace).Update(ctx, updated, metav1.UpdateOptions{})
+	if err != nil {
+		return nil, classifyK8sError(err, msgUpdateFailed)
+	}
+	return &ConfigMapDetail{Name: result.Name, Namespace: result.Namespace, Data: result.Data, ResourceVersion: result.ResourceVersion}, nil
 }
 
 // Delete removes a ConfigMap.
@@ -210,12 +260,39 @@ func (s *ConfigMapService) DeleteWithResourceVersion(clusterID uint64, namespace
 		options.Preconditions = &metav1.Preconditions{ResourceVersion: &expectedResourceVersion}
 	}
 	if err := clientset.CoreV1().ConfigMaps(namespace).Delete(ctx, name, options); err != nil {
-		if apierrors.IsConflict(err) || apierrors.IsInvalid(err) {
-			return common.NewConflict("k8s.configmap.resource_version_conflict")
-		}
-		return errors.New("k8s.configmap.delete_failed")
+		return classifyK8sError(err, "k8s.configmap.delete_failed")
 	}
 	return nil
+}
+
+func classifyK8sError(err error, fallbackKey string) error {
+	switch {
+	case apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err):
+		return common.NewConflict(msgConflict)
+	case apierrors.IsNotFound(err):
+		return common.NewNotFound(msgNotFound)
+	case apierrors.IsForbidden(err):
+		return common.NewForbidden("k8s.rbac.permission_denied")
+	case apierrors.IsInvalid(err) || apierrors.IsBadRequest(err):
+		return common.NewBadRequest(msgParamInvalid)
+	default:
+		return errors.New(fallbackKey)
+	}
+}
+
+func configMapErrorCode(err error) int {
+	if errors.Is(err, common.ErrConflict) {
+		return codeConflict
+	}
+	code := common.CodeForError(err)
+	if code != common.CodeError || err == nil {
+		return code
+	}
+	switch err.Error() {
+	case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
+		return common.CodeForbidden
+	}
+	return common.CodeError
 }
 
 // ConfigMapHandler exposes ConfigMap HTTP endpoints.
@@ -240,6 +317,7 @@ func (h *ConfigMapHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/clusters/:id/configmaps", h.List)
 	r.POST("/clusters/:id/configmaps", h.Create)
 	r.GET("/clusters/:id/configmaps/:name", h.Get)
+	r.PUT("/clusters/:id/configmaps/:name", h.Update)
 	r.DELETE("/clusters/:id/configmaps/:name", h.Delete)
 }
 
@@ -257,7 +335,7 @@ func (h *ConfigMapHandler) List(c *gin.Context) {
 	}
 	resp, err := h.service(c).List(clusterID, query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.configmap.list_failed")
+		common.FailWithError(c, configMapErrorCode(err), err, "k8s.configmap.list_failed")
 		return
 	}
 	common.Success(c, resp)
@@ -272,7 +350,7 @@ func (h *ConfigMapHandler) Get(c *gin.Context) {
 	}
 	resp, err := h.service(c).Get(clusterID, c.Query("namespace"), c.Param("name"), common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.configmap.not_found")
+		common.FailWithError(c, configMapErrorCode(err), err, msgNotFound)
 		return
 	}
 	common.Success(c, resp)
@@ -303,7 +381,38 @@ func (h *ConfigMapHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.service(c).Create(clusterID, namespace, req, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.configmap.create_failed")
+		common.FailWithError(c, configMapErrorCode(err), err, "k8s.configmap.create_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// Update handles ConfigMap updates.
+func (h *ConfigMapHandler) Update(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.configmap.audit.update", common.BusinessUpdate)
+
+	clusterID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	namespace := c.Query("namespace")
+	if namespace == "" {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	var req UpdateConfigMapRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeConfigMap, rbac.ActionUpdate) {
+		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		return
+	}
+	resp, err := h.service(c).Update(clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, configMapErrorCode(err), err, msgUpdateFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -328,7 +437,7 @@ func (h *ConfigMapHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.service(c).DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.configmap.delete_failed")
+		common.FailWithError(c, configMapErrorCode(err), err, "k8s.configmap.delete_failed")
 		return
 	}
 	common.Success(c, nil)

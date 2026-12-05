@@ -4,6 +4,16 @@
 
 ## 当前工作
 
+### 2026-12-05 全局审查整改、方案 B 消费与 K8s RBAC/统一同步中心全量交付完成（19 项任务已闭环）
+
+本轮已按用户授权全部完成并闭环 2026-12-04 规划的 **19 项任务**（`2026-12-04-ops-grok-ux-remediation` 1 父 + 12 子，`2026-12-04-ops-k8s-rbac-and-sync-architecture` 1 父 + 5 子），当前无剩余 `planned` / `in-progress` 项（详见 [TASK_INDEX](./TASK_INDEX.md)）：
+
+- **Base 正式发行消费**：锁定并消费不可变正式发行 `pantheon-base-v0.20.0`（`f33b38d67e5aedb1784c292441579bbd1b62543d`），`check:shared-drift` 验证 900 个共享文件 0 意外漂移、34 个业务迁移全部就位。
+- **P0 安全与阻断止血 + UX-01..17 去表单化 + 真实执行器**：全部 12 项子任务完成并经 31/31 业务 Go 包 Windows MinGW64 CGO `-race`（真实 MySQL 8.0 + 隔离 Redis）、`golangci-lint`（0 issues）、前端 `type-check`/`lint`/`build`（14 项 prebuild 契约门禁全过）与 `test:unit`（70 文件 / 492 用例全绿）验证。
+- **K8s RBAC 与统一同步中心（Stages 1–5）**：完成版本化迁移 `000051_k8s_rbac_grants` 与 `000052_unified_sync_center`、4 类非 `cluster-admin` 预定义角色模板、受控 Impersonation、声明式异步 RBAC 同步控制器、OIDC 联邦与非特权 `kubectl oidc-login` Kubeconfig、统一同步引擎（MySQL/Redis CAS 租约锁、禁落库 Pod/Event、血缘拓扑）与 VM/MySQL/Redis 发现适配器，及前端 `K8sRbacConsole`/`K8sSyncCenter`/`K8sOidcWorkbench`。
+- **真机验收（`115.190.251.143`）**：9/9 域端到端全通（含真实 MinIO → 原子 SFTP + SHA-256 分发、真实 k3s v1.37.2 验证 TLS 下的 ConfigMap PUT / Ingress CRUD / PVC CRUD / Helm / Velero v1.19.0 / RBAC `Active`→`Revoked` / 62 骨架发现与 47 血缘节点 / OIDC Kubeconfig、ArgoCD v3.1.7 ResourceTree/Diff、Prometheus/VictoriaMetrics/Loki/Tempo + HTTP-SD + 实时探活 `up`）；Playwright 真浏览器 12/12 路由（1440×900 & 390×844 明暗主题）0 控制台错误、0 页面异常、0px 横向溢出。真机临时资源与本地隔离库已清理。
+- **历史任务背景**：[整合整改计划](./tasks/2026-12-04-ops-grok-ux-remediation/plan.md) · [验收矩阵](./evidence/2026-12-04-ops-grok-ux-remediation/acceptance-matrix.md) · [K8s RBAC 与统一同步架构计划](./tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/plan.md)。
+
 ### 2026-12-04 最终自动化验收完成
 
 用户将最终人工验收与历史门禁处理全部委托给执行代理后，完成最终自动化验收与仓库级回填。最终代码 `npm run test:smoke:all` **exit 0**，Platform **195/195**、System **119/119**、Business **83/83**，合计 **397 passed / 0 failed**。
@@ -18,7 +28,7 @@
 - 34 张桌面/暗色/390 截图见 [live acceptance](./evidence/2026-12-03-ops-live-acceptance/screenshots/)，含租户总览修复后截图。
 - 仓库历史门禁已全部处理：29 个 evidence 文件补齐 schema，41 个现代 task packet 规范化，81 个 review 补齐 machine-readable block，57 个 runtime-sensitive evidence 记录 `runtimeGap`；`check:harness-evidence`、`check:task-packet`、`check:harness-review`、`check:harness-runtime-evidence`、`check:harness-encoding`、`check:harness-docs` 等全部 exit 0。
 
-按 manifest 清点（与 [TASK_INDEX](./TASK_INDEX.md) 一致）：**97 项 = planned 0 / in-progress 0 / completed 97 / abandoned 0**。Argo CD provider 已完整收口：connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵均通过。
+该轮验收检查点为 **97 个任务已完成**。最新计数见 [TASK_INDEX](./TASK_INDEX.md)。Argo CD provider 已完整收口，包括 connection、应用 create/refresh/sync/rollback、reconciliation 与 viewer/operator 最小角色矩阵。
 
 显式 gap：无。最终验收由用户明确委托执行代理完成，以 56/56 路由巡检、34 张截图与 397/397 smoke 作为验收证据。
 

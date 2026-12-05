@@ -20,6 +20,7 @@ const STATUS_KIND: Record<TaskStatusDomain, Record<string, TaskStatusKind>> = {
   deploy: {
     draft: 'pending',
     pending: 'pending',
+    paused: 'pending',
     running: 'running',
     pause_requested: 'running',
     cancel_requested: 'running',

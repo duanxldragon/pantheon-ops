@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"os"
@@ -147,6 +148,7 @@ func buildRouter(env string) *gin.Engine {
 	r.Use(middleware.PrometheusMiddleware())
 	r.Use(middleware.CSRFMiddleware())
 	registerMetricsRoute(r, env)
+	platform.RegisterRootHealthRoutes(r, database.DB)
 	registerAPIRoutes(r)
 	// Provider-owned permission route bindings are compiled startup
 	// declarations; freeze them at the same seal point as the other registries
@@ -227,6 +229,9 @@ func runServer(r *gin.Engine) {
 	if envFlag("PANTHEON_MAINTENANCE_ENABLED") == envFlagFalse {
 		slog.Warn("background maintenance disabled by PANTHEON_MAINTENANCE_ENABLED=false")
 	} else {
+		if database.RDB != nil {
+			maintenance.Default().SetLocker(maintenance.NewRedisLocker(database.RDB))
+		}
 		interval := time.Duration(envIntDefault("PANTHEON_MAINTENANCE_INTERVAL_SECONDS", int(maintenance.DefaultInterval/time.Second))) * time.Second
 		slog.Info("background maintenance enabled", "interval", interval.String())
 		go maintenance.Run(ctx, maintenance.Default(), interval)
@@ -241,8 +246,10 @@ func runServer(r *gin.Engine) {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		slog.Error("http server shutdown error", "error", err)
 	}
+	contracts.RunShutdownHooks(shutdownCtx)
 	middleware.ShutdownOperationLog(shutdownCtx)
 	metrics.StopDBMetricsCollector() // Stop DB metrics goroutine
+	database.CloseRedis()
 	slog.Info("server stopped")
 }
 
@@ -284,7 +291,8 @@ func metricsAccessMiddleware() gin.HandlerFunc {
 			return
 		}
 		header := strings.TrimSpace(c.GetHeader("Authorization"))
-		if header != "Bearer "+expectedToken {
+		expected := "Bearer " + expectedToken
+		if subtle.ConstantTimeCompare([]byte(header), []byte(expected)) != 1 {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}
