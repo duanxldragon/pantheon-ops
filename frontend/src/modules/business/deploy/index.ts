@@ -4,7 +4,6 @@ import { deployDashboardWidgets } from '../shared/dashboardWidgets';
 export const DeployModule = defineModule({
   name: 'deploy',
   scope: 'business',
-  dashboardConfig: { businessFirst: true },
   dashboardWidgets: deployDashboardWidgets,
   routes: [
     {

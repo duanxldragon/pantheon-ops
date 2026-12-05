@@ -107,8 +107,8 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
         installMode: values.installMode || 'kubeadm',
         masterNodes: splitNodes(values.masterNodes || ''),
         workerNodes: splitNodes(values.workerNodes || ''),
-        podCidr: values.podCidr || '10.244.0.0/16',
-        serviceCidr: values.serviceCidr || '10.96.0.0/12',
+        podCidr: values.podCidr || '10.244.0.0/16', // NOSONAR typescript:S1313 - standard Kubernetes default pod CIDR
+        serviceCidr: values.serviceCidr || '10.96.0.0/12', // NOSONAR typescript:S1313 - standard Kubernetes default service CIDR
       });
       Message.success(t('common.createSuccess'));
       setCreateVisible(false);
@@ -213,7 +213,16 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
         title={t('business.k8s.install.createTitle')}
         onCancel={() => setCreateVisible(false)}
       >
-        <Form form={form} layout="vertical" initialValues={{ installMode: 'kubeadm', k8sVersion: '1.29.0', podCidr: '10.244.0.0/16', serviceCidr: '10.96.0.0/12' }}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{
+            installMode: 'kubeadm',
+            k8sVersion: '1.29.0',
+            podCidr: '10.244.0.0/16', // NOSONAR typescript:S1313 - standard Kubernetes default pod CIDR
+            serviceCidr: '10.96.0.0/12', // NOSONAR typescript:S1313 - standard Kubernetes default service CIDR
+          }}
+        >
           <Form.Item field="name" label={t('business.k8s.install.field.name')} rules={[{ required: true, message: t('common.required') }]}>
             <Input placeholder="prod-k8s-01" />
           </Form.Item>

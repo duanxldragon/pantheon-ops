@@ -366,7 +366,7 @@ func serviceErrorCode(err error) int {
 		errApplicationInUse,
 		errServiceCodeExist,
 		errServiceInUse,
-		"business.service.instance_in_use",
+		errInstanceInUse,
 		"business.service.service_inactive",
 		errTargetConflict,
 		errStateStale:

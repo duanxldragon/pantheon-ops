@@ -313,17 +313,40 @@ func (h *RBACHandler) UpsertOIDCConfig(c *gin.Context) {
 	common.Success(c, cfg)
 }
 
-// ProbeOIDC checks OIDC discovery and API server OIDC compatibility.
+// ProbeOIDC checks OIDC discovery and API server OIDC compatibility using the
+// persisted, tenant-scoped OIDC configuration for the requested cluster.
 func (h *RBACHandler) ProbeOIDC(c *gin.Context) {
 	var req struct {
-		Config       k8spkg.TenantOIDCConfig `json:"config" binding:"required"`
-		APIServerURL string                  `json:"apiServerUrl"`
+		ClusterID uint64 `json:"clusterId"`
+		Config    *struct {
+			ClusterID uint64 `json:"clusterId"`
+		} `json:"config"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, rbacMsgParamInvalid)
 		return
 	}
-	res, err := k8spkg.ProbeOIDCCompatibility(c.Request.Context(), req.Config, req.APIServerURL, nil)
+	clusterID := req.ClusterID
+	if clusterID == 0 && req.Config != nil {
+		clusterID = req.Config.ClusterID
+	}
+	if clusterID == 0 {
+		common.Fail(c, common.CodeParamInvalid, rbacMsgParamInvalid)
+		return
+	}
+	svc := h.service(c)
+	cfg, err := svc.GetOIDCConfig(c.Request.Context(), clusterID)
+	if err != nil {
+		common.FailWithError(c, common.CodeNotFound, err, "k8s.oidc.config_not_found")
+		return
+	}
+	apiServerURL := ""
+	if svc.clusterSvc != nil {
+		if cl, clErr := svc.clusterSvc.WithTenantContext(tenant.FromGin(c)).GetByIDWithContext(c.Request.Context(), clusterID, common.GetDataScope(c)); clErr == nil && cl != nil {
+			apiServerURL = cl.APIServer
+		}
+	}
+	res, err := k8spkg.ProbeOIDCCompatibility(c.Request.Context(), *cfg, apiServerURL, nil)
 	if err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.oidc.probe_failed")
 		return

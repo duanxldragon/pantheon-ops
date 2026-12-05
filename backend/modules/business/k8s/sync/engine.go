@@ -417,9 +417,7 @@ func (e *SyncEngine) UpdateSource(ctx context.Context, id uint64, req UpsertSync
 		}
 		updates["config_json"] = datatypes.JSON(b)
 	}
-	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).
-		Where("id = ?", src.ID).
-		Updates(updates).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where("id = ?", src.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return e.GetSource(ctx, src.ID)
@@ -769,9 +767,7 @@ func (e *SyncEngine) UpdatePlatformOwnership(ctx context.Context, id uint64, req
 	if row.LifecycleState == LifecycleDiscovered {
 		updates["lifecycle_state"] = LifecycleManaged
 	}
-	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncResourceState{})).
-		Where("id = ?", row.ID).
-		Updates(updates).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncResourceState{})).Where("id = ?", row.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	var updated SyncResourceState
@@ -907,15 +903,14 @@ func (e *SyncEngine) transitionDrift(ctx context.Context, id uint64, nextStatus,
 		return nil, common.ErrDatabaseNotInitialized
 	}
 	now := time.Now().UTC()
-	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"status":          nextStatus,
-			"acknowledged_by": strings.TrimSpace(actor),
-			"acknowledged_at": &now,
-			"remark":          strings.TrimSpace(remark),
-			"updated_at":      now,
-		})
+	driftUpdates := map[string]any{
+		"status":          nextStatus,
+		"acknowledged_by": strings.TrimSpace(actor),
+		"acknowledged_at": &now,
+		"remark":          strings.TrimSpace(remark),
+		"updated_at":      now,
+	}
+	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where("id = ?", id).Updates(driftUpdates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if res.Error != nil {
 		return nil, res.Error
 	}

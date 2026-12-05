@@ -587,7 +587,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		"state_version":            gorm.Expr("state_version + 1"),
 		"updated_at":               now,
 	}
-	if err := s.db.Model(&host).Updates(updates).Error; err != nil {
+	if err := s.db.Model(&host).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {

@@ -28,6 +28,7 @@ const (
 	errServiceNotFound      = "business.service.service_not_found"
 	errServiceCodeExist     = "business.service.service_code_exists"
 	errServiceInUse         = "business.service.service_in_use"
+	errInstanceInUse        = "business.service.instance_in_use"
 	errInstanceNotFound     = "business.service.instance_not_found"
 	errTargetInvalid        = "business.service.target_invalid"
 	errTargetNotFound       = "business.service.target_not_found"

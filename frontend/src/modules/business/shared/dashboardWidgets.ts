@@ -8,7 +8,7 @@ import type {
 import {
   createOpsWidgetRenderer,
   firingAlertsDashboardWidget,
-} from './opsHomeWidgets';
+} from './OpsHomeWidgets';
 
 interface SummaryRow {
   id: number;

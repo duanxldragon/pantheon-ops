@@ -247,7 +247,7 @@ export function getK8sWorkloadPods(
   continueToken?: string,
 ) {
   return apiRequest<K8sPodListResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/pods`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/pods`,
     method: 'get',
     params: { limit, continue: continueToken },
   });
@@ -255,14 +255,14 @@ export function getK8sWorkloadPods(
 
 export function getK8sWorkloadEvents(clusterId: number, namespace: string, kind: string, name: string) {
   return apiRequest<K8sEventListResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/events`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/events`,
     method: 'get',
   });
 }
 
 export function scaleK8sWorkload(clusterId: number, namespace: string, kind: string, name: string, replicas: number) {
   return apiRequest<{ scaled: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/scale`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/scale`,
     method: 'post',
     data: { replicas },
   });
@@ -270,7 +270,7 @@ export function scaleK8sWorkload(clusterId: number, namespace: string, kind: str
 
 export function restartK8sWorkload(clusterId: number, namespace: string, kind: string, name: string) {
   return apiRequest<{ restarted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${namespace}/${kind}/${name}/restart`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/restart`,
     method: 'post',
   });
 }
@@ -1531,7 +1531,7 @@ export function saveK8sOidcConfig(data: K8sOidcConfig) {
   });
 }
 
-export function probeK8sOidc(data: { config: K8sOidcConfig; apiServerUrl?: string }) {
+export function probeK8sOidc(data: { clusterId: number; config?: K8sOidcConfig; apiServerUrl?: string }) {
   return apiRequest<K8sOidcProbeResp>({
     url: '/business/k8s/rbac/oidc/probe',
     method: 'post',

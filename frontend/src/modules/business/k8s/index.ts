@@ -4,7 +4,6 @@ import { k8sDashboardWidgets } from '../shared/dashboardWidgets';
 export const K8sModule = defineModule({
   name: 'k8s',
   scope: 'business',
-  dashboardConfig: { businessFirst: true },
   dashboardWidgets: k8sDashboardWidgets,
   routes: [
     {

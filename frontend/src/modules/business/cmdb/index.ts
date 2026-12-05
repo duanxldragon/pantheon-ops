@@ -1,10 +1,9 @@
 import { defineModule } from '@duanxldragon/pantheon-base-ui';
-import { cmdbDashboardWidgets } from '../shared/opsHomeWidgets';
+import { cmdbDashboardWidgets } from '../shared/OpsHomeWidgets';
 
 export const CmdbModule = defineModule({
   name: 'cmdb',
   scope: 'business',
-  dashboardConfig: { businessFirst: true },
   dashboardWidgets: cmdbDashboardWidgets,
   routes: [
     {

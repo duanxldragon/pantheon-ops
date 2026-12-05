@@ -132,17 +132,15 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
     setProbing(true);
     try {
       const config = await readConfigValues();
-      const result = await probeK8sOidc({
-        config,
-        apiServerUrl: selectedCluster?.apiServer,
-      });
+      await saveK8sOidcConfig(config);
+      const result = await probeK8sOidc({ clusterId });
       setProbeResult(result);
     } catch {
       Message.error(t('business.k8s.oidc.probeFailed'));
     } finally {
       setProbing(false);
     }
-  }, [clusterId, readConfigValues, selectedCluster, t]);
+  }, [clusterId, readConfigValues, t]);
 
   const handleGenerate = useCallback(async () => {
     if (!clusterId) return;

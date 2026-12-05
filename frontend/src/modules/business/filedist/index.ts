@@ -1,10 +1,9 @@
 import { defineModule } from '@duanxldragon/pantheon-base-ui';
-import { filedistDashboardWidgets } from '../shared/opsHomeWidgets';
+import { filedistDashboardWidgets } from '../shared/OpsHomeWidgets';
 
 export const FiledistModule = defineModule({
   name: 'filedist',
   scope: 'business',
-  dashboardConfig: { businessFirst: true },
   dashboardWidgets: filedistDashboardWidgets,
   routes: [
     { path: 'business/filedist/files', routeName: 'filedist-file-list', titleKey: 'operations.filedist.menu', icon: 'storage', pagePermission: 'business:filedist:list', componentKey: 'business/filedist/FiledistList' },

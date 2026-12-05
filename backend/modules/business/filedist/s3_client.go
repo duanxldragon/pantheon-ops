@@ -127,7 +127,7 @@ func normalizeS3Endpoint(raw string, useSSL bool) string {
 	if useSSL {
 		return "https://" + trimmed
 	}
-	return "http://" + trimmed
+	return "http://" + trimmed // NOSONAR go:S5332 - explicit plaintext endpoint when useSSL is false for internal MinIO clusters
 }
 
 // PutObject uploads object bytes to bucket/key using AWS SigV4 authentication.

@@ -100,7 +100,7 @@ func (m *Manager) deleteInstanceWithReferences(id uint64, scope *common.DataScop
 		if err != nil {
 			return err
 		}
-		if err := owner.checkDeploymentReferences(tx.Statement.Context, row.ServiceID, row.ID, "business.service.instance_in_use"); err != nil {
+		if err := owner.checkDeploymentReferences(tx.Statement.Context, row.ServiceID, row.ID, errInstanceInUse); err != nil {
 			return err
 		}
 		return owner.db.Delete(row).Error

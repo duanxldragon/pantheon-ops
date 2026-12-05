@@ -106,9 +106,7 @@ func (s *K8sRBACService) UpsertTenantClusterGrant(ctx context.Context, req Upser
 		"updated_by":         strings.TrimSpace(actor),
 		"updated_at":         now,
 	}
-	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).
-		Where("id = ?", existing.ID).
-		Updates(updates).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).Where("id = ?", existing.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.db.WithContext(ctx).First(&existing, existing.ID).Error; err != nil {
@@ -383,9 +381,7 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 	if req.Remark != "" {
 		updates["remark"] = strings.TrimSpace(req.Remark)
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).
-		Where("id = ?", grant.ID).
-		Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -414,9 +410,7 @@ func (s *K8sRBACService) ApproveGrant(ctx context.Context, id uint64, approver s
 		"last_error":      "",
 		"updated_at":      now,
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).
-		Where("id = ?", grant.ID).
-		Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -440,9 +434,7 @@ func (s *K8sRBACService) RevokeGrant(ctx context.Context, id uint64, actor, reas
 		"last_error":    "",
 		"updated_at":    now,
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).
-		Where("id = ?", grant.ID).
-		Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -469,9 +461,7 @@ func (s *K8sRBACService) RetryGrant(ctx context.Context, id uint64) (*RBACGrant,
 		"retry_count": 0,
 		"updated_at":  time.Now().UTC(),
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).
-		Where("id = ?", grant.ID).
-		Updates(updates).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -700,20 +690,19 @@ func (s *K8sRBACService) UpsertOIDCConfig(ctx context.Context, req UpsertOIDCCon
 		}
 		return &cfg, nil
 	}
-	if err := s.db.WithContext(ctx).Model(&OIDCConfigModel{}).
-		Where("id = ?", existing.ID).
-		Updates(map[string]any{
-			"issuer_url":          cfg.IssuerURL,
-			"client_id":           cfg.ClientID,
-			"username_prefix":     cfg.UsernamePrefix,
-			"groups_claim":        cfg.GroupsClaim,
-			"token_ttl_seconds":   cfg.TokenTTLSeconds,
-			"revocation_endpoint": cfg.RevocationEndpoint,
-			"allowed_audiences":   datatypes.JSON(audRaw),
-			"enabled":             cfg.Enabled,
-			"updated_by":          strings.TrimSpace(actor),
-			"updated_at":          now,
-		}).Error; err != nil {
+	oidcUpdates := map[string]any{
+		"issuer_url":          cfg.IssuerURL,
+		"client_id":           cfg.ClientID,
+		"username_prefix":     cfg.UsernamePrefix,
+		"groups_claim":        cfg.GroupsClaim,
+		"token_ttl_seconds":   cfg.TokenTTLSeconds,
+		"revocation_endpoint": cfg.RevocationEndpoint,
+		"allowed_audiences":   datatypes.JSON(audRaw),
+		"enabled":             cfg.Enabled,
+		"updated_by":          strings.TrimSpace(actor),
+		"updated_at":          now,
+	}
+	if err := s.db.WithContext(ctx).Model(&OIDCConfigModel{}).Where("id = ?", existing.ID).Updates(oidcUpdates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return &cfg, nil

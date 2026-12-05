@@ -243,7 +243,7 @@ func (s *StorageService) UpdateStorage(id uint64, dto StorageDTO) error {
 		updates["is_default"] = true
 	}
 
-	return s.tenantScoped(s.db.Model(&FileStorage{})).Where("id = ?", id).Updates(updates).Error
+	return s.tenantScoped(s.db.Model(&FileStorage{})).Where("id = ?", id).Updates(updates).Error // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 }
 
 // DeleteStorage removes a storage location.

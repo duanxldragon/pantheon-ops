@@ -67,10 +67,10 @@ func ValidateInfraProbeTarget(rawHost string, port int, allowedPorts []int, allo
 
 	// Hostname validation via Base SSRF validator.
 	validator := ssrf.DefaultValidator()
-	validator.AllowedSchemes = []string{"http"}
+	validator.AllowedSchemes = []string{"https"}
 	validator.AllowedPorts = allowedPorts
 	validator.BlockPrivateIPs = !allowPrivateIPs
-	if err := validator.ValidateURL(fmt.Sprintf("http://%s:%d", h, port)); err != nil {
+	if err := validator.ValidateURL(fmt.Sprintf("https://%s:%d", h, port)); err != nil {
 		return fmt.Errorf("%w: %v", ErrProbeTargetBlocked, err)
 	}
 	return nil
