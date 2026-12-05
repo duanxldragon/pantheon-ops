@@ -410,7 +410,7 @@ test.describe('Deploy business module smoke', () => {
       await expect(page.locator('.page-header')).toBeVisible();
       await expect(page.getByText('任务状态流转', { exact: true })).toBeVisible();
       await expect(page.locator('.deploy-page__status-flow')).toBeVisible();
-      await expect(page.getByText('任务级操作', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '编辑' })).toBeVisible();
       await expect(page.getByText('主机执行明细', { exact: true })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath('deploy-task-detail.png'), fullPage: true });
     } finally {
@@ -685,7 +685,7 @@ test.describe('Deploy business module smoke', () => {
 
     try {
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'networkidle' });
-      await expect(page.getByText('任务级操作', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '编辑' })).toBeVisible();
       await page.getByRole('button', { name: '编辑' }).click();
 
       await expect(page).toHaveURL(new RegExp(`/business/deploy/task\\?editId=${task.id}$`));
@@ -852,7 +852,7 @@ test.describe('Deploy business module smoke', () => {
     await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
     await expect(page.locator('.system-page-hero')).toContainText('目标主机');
     await expect(page.getByRole('cell', { name: '业务域' })).toBeVisible();
-    await expect(page.getByText('installRoot', { exact: true })).toBeVisible();
+    await expect(page.getByText('安装路径', { exact: true })).toBeVisible();
     await expect(page.getByText('/data/nginx', { exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'SSH 执行' })).toBeVisible();
     await expect(page.locator('.system-list__table-card')).toContainText('失败');
