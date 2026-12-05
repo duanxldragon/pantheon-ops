@@ -15,7 +15,7 @@ import {
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import { IconRefresh } from '@arco-design/web-react/icon';
 import { useTranslation } from 'react-i18next';
-import { FormSection, SubmitBar } from '../../../../components';
+import { CodeEditor, FormSection, SubmitBar } from '../../../../components';
 import { pantheonThemeOptions } from '../../../../core/theme/theme';
 import { SUPPORTED_LOCALES } from '../../../../i18n';
 import type { SettingItem } from './api';
@@ -431,7 +431,7 @@ const SettingGroupForm: React.FC<SettingGroupFormProps> = ({
           label={label}
           extra={help}
         >
-          <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} />
+          <CodeEditor language="json" height={180} showCopy validate ariaLabel={label} />
         </FormItem>
       );
     }

@@ -2,6 +2,7 @@ import React from 'react';
 import { Avatar, Card, Descriptions, Grid, Space, Tag, Typography } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import type { UserDetail as UserDetailData } from './api';
+import { SensitiveText } from '../../../../components';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { translateRoleName } from '../role/display';
 
@@ -88,8 +89,14 @@ const UserDetailContent: React.FC<UserDetailContentProps> = ({ detail, orgEnable
                 { label: t('system.user.username'), value: detail.username || '-' },
                 { label: t('system.user.nickname'), value: detail.nickname || '-' },
                 { label: t('system.user.avatar'), value: detail.avatar || '-' },
-                { label: t('system.user.email'), value: detail.email || '-' },
-                { label: t('system.user.phone'), value: detail.phone || '-' },
+                {
+                  label: t('system.user.email'),
+                  value: <SensitiveText value={detail.email} type="email" />,
+                },
+                {
+                  label: t('system.user.phone'),
+                  value: <SensitiveText value={detail.phone} type="phone" />,
+                },
               ]}
             />
           </Card>

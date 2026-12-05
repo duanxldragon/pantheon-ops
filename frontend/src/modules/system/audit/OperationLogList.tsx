@@ -40,6 +40,7 @@ import {
   AppModal,
   AppTable,
   buildStandardPagination,
+  CodeEditor,
   GovernanceCleanupBar,
   GovernanceInsightDrawer,
   GovernanceRailSummary,
@@ -63,6 +64,7 @@ import {
 import { formatDateTime } from '../../../core/format/dateTime';
 import { usePermission } from '../../../hooks/usePermission';
 import '../../../assets/list-page.css';
+import type { TFunction } from 'i18next';
 const httpMethodSet = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD']);
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -294,10 +296,7 @@ function formatHandlerName(method: string) {
   return trimmed.replace(/-fm$/, '').replace(/^.*\//, '');
 }
 
-function getBusinessTypeMeta(
-  businessType: number,
-  t: (key: string, options?: Record<string, unknown>) => string,
-) {
+function getBusinessTypeMeta(businessType: number, t: TFunction) {
   const mapping: Record<number, { key: string; color: string }> = {
     0: { key: 'system.audit.businessType.other', color: 'gray' },
     1: { key: 'system.audit.businessType.insert', color: 'green' },
@@ -474,7 +473,7 @@ function getFailureMeta(
   };
 }
 
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+type TranslateFn = TFunction;
 
 const i18nLifecycleActionKeys: Record<string, string> = {
   observe: 'i18n.lifecycle.observe',
@@ -897,15 +896,12 @@ const DetailResultSection: React.FC<{ log: OperationLogRow }> = ({ log }) => {
   return <PlainResultSummaryCard log={log} />;
 };
 
-const rawPreStyle: React.CSSProperties = {
-  margin: 0,
-  whiteSpace: 'pre-wrap',
-  maxHeight: 220,
-  overflow: 'auto',
-};
-
 const OperationLogDetail: React.FC<{ log: OperationLogRow }> = ({ log }) => {
   const { t } = useTranslation();
+  const formattedParam = formatAuditRaw(log.operParam);
+  const formattedResult = formatAuditRaw(log.jsonResult);
+  const paramIsJson = safeParseJSON(log.operParam) !== null;
+  const resultIsJson = safeParseJSON(log.jsonResult) !== null;
   return (
     <Space direction="vertical" size={16} className="detail-stack">
       <DetailSummaryHeader log={log} />
@@ -915,10 +911,26 @@ const OperationLogDetail: React.FC<{ log: OperationLogRow }> = ({ log }) => {
       <I18nLifecycleParamCard log={log} />
       <DetailResultSection log={log} />
       <Card className="detail-panel-card" title={t('system.audit.operParam')} size="small">
-        <pre style={rawPreStyle}>{formatAuditRaw(log.operParam)}</pre>
+        <CodeEditor
+          readOnly
+          showCopy
+          validate={false}
+          language={paramIsJson ? 'json' : 'text'}
+          value={formattedParam}
+          height={200}
+          ariaLabel={t('system.audit.operParam')}
+        />
       </Card>
       <Card className="detail-panel-card" title={t('system.audit.jsonResult')} size="small">
-        <pre style={rawPreStyle}>{formatAuditRaw(log.jsonResult)}</pre>
+        <CodeEditor
+          readOnly
+          showCopy
+          validate={false}
+          language={resultIsJson ? 'json' : 'text'}
+          value={formattedResult}
+          height={200}
+          ariaLabel={t('system.audit.jsonResult')}
+        />
       </Card>
     </Space>
   );
@@ -1180,6 +1192,7 @@ const OperationLogList: React.FC = () => {
     },
     {
       title: t('system.audit.sourceDomain'),
+      dataIndex: 'sourceDomain',
       width: TABLE_COLUMN_WIDTH.identity,
       render: (_, record) => {
         const recordSourceMeta = getAuditSourceMeta(record);
@@ -1301,9 +1314,7 @@ const OperationLogList: React.FC = () => {
     if (selectedRowKeys.length > 0) {
       const selectedRows = data.filter((item) => selectedRowKeys.includes(item.id));
       if (selectedRows.length !== selectedRowKeys.length) {
-        message.warning(
-          t('common.exportCurrentPageSelectionOnly'),
-        );
+        message.warning(t('common.exportCurrentPageSelectionOnly'));
         return;
       }
       exportSelectedOperationLogs(selectedRows);
@@ -1346,6 +1357,7 @@ const OperationLogList: React.FC = () => {
       <PageEmpty />
     ) : (
       <AppTable<OperationLogRow>
+        viewKey="system.audit.operation-logs"
         className="system-list__table"
         rowKey="id"
         data={data}

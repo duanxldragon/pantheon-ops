@@ -10,7 +10,7 @@
     "system/iam",
     "system/config"
   ],
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "childTasks": [
@@ -32,8 +32,8 @@
   "dependencies": [],
   "baseline": {
     "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
-    "foundationVersion": "pantheon-base-v0.19.1",
-    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
     "recheckBeforeImplementation": true
   },
   "findingRefs": [
@@ -112,7 +112,25 @@
       "按 plan.md 执行同候选完整 smoke、Windows CGO/race 和继承校验，更新每个子任务的 summary 和父级验收矩阵。"
     ],
     "evidenceDir": ".harness/evidence/2026-12-04-ops-grok-ux-remediation/",
-    "reviewPath": ".harness/evidence/2026-12-04-ops-grok-ux-remediation/review.md"
+    "reviewPath": ".harness/evidence/2026-12-04-ops-grok-ux-remediation/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "default",
+        "dark",
+        "mobile"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification across 12 Ops routes (0 console errors, 0 page errors, 0px overflow)",
+      "evidenceRef": ".harness/evidence/2026-12-04-ops-grok-ux-remediation/runtime-verification.txt"
+    }
   },
   "runtimeSensitive": true,
   "evidenceRequired": [

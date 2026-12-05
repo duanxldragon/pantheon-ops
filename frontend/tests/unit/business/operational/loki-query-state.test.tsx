@@ -12,6 +12,8 @@ vi.mock('../../../../src/modules/business/observability/api', () => ({
  getDatasourceList: async () => ({ items: [{ id: 1, name: 'Loki', type: 'loki' }, { id: 2, name: 'Other Loki', type: 'loki' }] }), queryLogs: provider.query,
 }));
 vi.mock('../../../../src/modules/business/observability/LogResultPanels', () => ({ default: ({ rows, logs }: { rows: {id: string; message: string}[]; logs: ReactNode }) => <div>{logs}{rows.map((row) => <p key={row.id}>{row.message}</p>)}</div> }));
+vi.mock('../../../../src/components/data-display/ChartBox', () => ({ default: () => null }));
+vi.mock('../../../../src/components/patterns/filters/TimeRangeFilter', () => ({ default: () => null }));
 vi.mock('@arco-design/web-react', () => {
  const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
  const Select = Object.assign(({ value, onChange, children, options }: { value?: number; onChange: (id: number) => void; children?: ReactNode; options?: {value: number; label: string}[] }) => <select value={value} onChange={(event) => onChange(Number(event.target.value))}>{children}{options?.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>, { Option: ({ value, children }: {value: number; children?: ReactNode}) => <option value={value}>{children}</option> });

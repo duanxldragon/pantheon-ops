@@ -203,3 +203,69 @@ export function createTask(data: CreateTaskPayload) {
     skipErrorMessage: true,
   });
 }
+
+// --- Storage Configs (local / s3 / minio / oss) ---
+
+export type FiledistStorageDriver = 'local' | 's3' | 'minio' | 'oss';
+
+export interface FiledistStorageConfig {
+  endpoint?: string;
+  bucket?: string;
+  region?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  useSSL?: boolean;
+}
+
+export interface FiledistStorageRow {
+  id: number;
+  name: string;
+  type: FiledistStorageDriver | string;
+  basePath?: string;
+  config?: FiledistStorageConfig;
+  maxSize?: number;
+  isDefault: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FiledistStoragePayload {
+  name: string;
+  type: FiledistStorageDriver;
+  basePath?: string;
+  config?: FiledistStorageConfig;
+  maxSize?: number;
+  isDefault?: boolean;
+}
+
+export function getStorageList(signal?: AbortSignal) {
+  return apiRequest<{ items: FiledistStorageRow[]; total?: number }>({
+    url: '/business/filedist/storages',
+    method: 'get',
+    signal,
+    skipErrorMessage: true,
+  });
+}
+
+export function createStorage(data: FiledistStoragePayload) {
+  return apiRequest<FiledistStorageRow>({
+    url: '/business/filedist/storages',
+    method: 'post',
+    data,
+  });
+}
+
+export function updateStorage(id: number, data: FiledistStoragePayload) {
+  return apiRequest<FiledistStorageRow>({
+    url: `/business/filedist/storages/${id}`,
+    method: 'put',
+    data,
+  });
+}
+
+export function deleteStorage(id: number) {
+  return apiRequest<{ deleted: boolean }>({
+    url: `/business/filedist/storages/${id}`,
+    method: 'delete',
+  });
+}

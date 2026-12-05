@@ -27,12 +27,28 @@ export { LoginPageComponent as LoginPage } from './login/components/Login';
 export { login } from './login/api';
 export type { LoginPayload, LoginResp } from './login/api';
 
-export { verifyMFA } from './mfa/api';
-export type { MFAVerifyPayload } from './mfa/api';
+export {
+  verifyMFA,
+  getMFAStatus,
+  setupMFA,
+  enableMFA,
+  disableMFA,
+  regenerateMFARecoveryCodes,
+} from './mfa/api';
+export type {
+  MFAVerifyPayload,
+  MFAStatusResp,
+  MFASelfSetupResp,
+  MFAEnablePayload,
+  MFAEnableResp,
+  MFADisablePayload,
+  MFARecoveryCodesResp,
+} from './mfa/api';
 
 export {
   getSessions,
   revokeSession,
+  revokeOtherSessions,
   getAdminSessionList,
   revokeAdminSession,
   cleanupAdminSessions,

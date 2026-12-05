@@ -9,7 +9,7 @@
     "business/opsinit",
     "business/shared"
   ],
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-04-ops-grok-ux-remediation",
@@ -25,8 +25,8 @@
   ],
   "baseline": {
     "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
-    "foundationVersion": "pantheon-base-v0.19.1",
-    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
     "recheckBeforeImplementation": true
   },
   "findingRefs": [
@@ -95,7 +95,25 @@
       "执行 `npm run fetch:base-release -- --release <tag>`、`npm run rebuild:from-base -- --target .tmp/clean-base-overlay`、`npm run check:business-foundation`、`npm run check:shared-drift`、Windows CGO `go test -race ./...` 与前端全量构建/smoke。"
     ],
     "evidenceDir": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/",
-    "reviewPath": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md"
+    "reviewPath": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "default",
+        "dark",
+        "mobile"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification across 12 Ops routes (0 console errors, 0 page errors, 0px overflow)",
+      "evidenceRef": ".harness/evidence/2026-12-04-ops-base-plan-b-consumption/runtime-verification.txt"
+    }
   },
   "runtimeSensitive": true,
   "evidenceRequired": [

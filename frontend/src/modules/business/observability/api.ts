@@ -36,6 +36,9 @@ export interface MonitoringTargetRow {
   metricsPath: string;
   enabled: boolean;
   status: string;
+  healthStatus?: string;
+  lastProbeAt?: string;
+  lastError?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +73,10 @@ export interface AlertEventRow {
   annotations?: Record<string, string>;
   firedAt: string;
   resolvedAt?: string;
+  acknowledgedAt?: string;
+  acknowledgedBy?: string;
+  silencedUntil?: string;
+  dispositionNote?: string;
   createdAt?: string;
 }
 
@@ -348,3 +355,100 @@ export const restoreSavedView = (id: number, signal?: AbortSignal) => apiRequest
 export const deleteQueryHistory = (id?: number, signal?: AbortSignal) => apiRequest<{ deleted: boolean }>({ url: `${workspacePrefix}/query-history${id ? `/${id}` : ''}`, method: 'DELETE', signal, skipErrorMessage: true });
 export const deleteSavedView = (id: number, signal?: AbortSignal) => apiRequest<{ deleted: boolean }>({ url: `${workspacePrefix}/saved-views/${id}`, method: 'DELETE', signal, skipErrorMessage: true });
 export const saveQueryView = (datasourceId: number, recipe: QueryRecipe, signal?: AbortSignal, existing?: Pick<SavedViewRow, 'id' | 'revision'>) => apiRequest<SavedViewRow>({ url: `${workspacePrefix}/saved-views${existing ? `/${existing.id}` : ''}`, method: existing ? 'PUT' : 'POST', data: { datasourceId, recipe, ...(existing ? { expectedRevision: existing.revision } : {}) }, signal, skipErrorMessage: true });
+
+export interface MetricsRangePoint {
+  timestamp: number;
+  value: number;
+}
+
+export interface MetricsRangeSeries {
+  metric: Record<string, string>;
+  points: MetricsRangePoint[];
+}
+
+export interface MetricsRangeResp {
+  status?: string;
+  series?: MetricsRangeSeries[];
+  data?: {
+    resultType?: string;
+    result?: Array<{
+      metric: Record<string, string>;
+      values?: [number, string][];
+    }>;
+  };
+}
+
+export const queryMetricsRange = (
+  datasourceId: number,
+  data: { query: string; start: string | number; end: string | number; step?: string },
+  signal?: AbortSignal,
+) =>
+  apiRequest<MetricsRangeResp>({
+    url: `${workspacePrefix}/datasources/${datasourceId}/query-range`,
+    method: 'POST',
+    data,
+    signal,
+    timeout: 30000,
+    skipErrorMessage: true,
+  });
+
+export const listMetricLabels = (datasourceId: number, signal?: AbortSignal) =>
+  apiRequest<{ labels?: string[]; data?: string[] }>({
+    url: `${workspacePrefix}/datasources/${datasourceId}/labels`,
+    method: 'GET',
+    signal,
+    skipErrorMessage: true,
+  });
+
+export const listMetricLabelValues = (datasourceId: number, label: string, signal?: AbortSignal) =>
+  apiRequest<{ values?: string[]; data?: string[] }>({
+    url: `${workspacePrefix}/datasources/${datasourceId}/label-values`,
+    method: 'GET',
+    params: { label },
+    signal,
+    skipErrorMessage: true,
+  });
+
+export const listTempoServices = (datasourceId: number, signal?: AbortSignal) =>
+  apiRequest<{ services?: string[] }>({
+    url: `${workspacePrefix}/datasources/${datasourceId}/tempo/services`,
+    method: 'GET',
+    signal,
+    skipErrorMessage: true,
+  });
+
+export interface ProbeMonitoringTargetResp {
+  id: number;
+  healthStatus: string;
+  status: string;
+  latencyMs?: number;
+  lastProbeAt?: string;
+  lastError?: string;
+}
+
+export const probeMonitoringTarget = (id: number) =>
+  apiRequest<ProbeMonitoringTargetResp>({
+    url: `${workspacePrefix}/targets/${id}/probe`,
+    method: 'POST',
+  });
+
+export const ackAlertEvent = (id: number, note?: string) =>
+  apiRequest<AlertEventRow>({
+    url: `${workspacePrefix}/alert-events/${id}/ack`,
+    method: 'POST',
+    data: { note: note || '' },
+  });
+
+export const silenceAlertEvent = (id: number, durationMinutes: number, reason?: string) =>
+  apiRequest<AlertEventRow>({
+    url: `${workspacePrefix}/alert-events/${id}/silence`,
+    method: 'POST',
+    data: { durationMinutes, reason: reason || '' },
+  });
+
+export const resolveAlertEvent = (id: number, note?: string) =>
+  apiRequest<AlertEventRow>({
+    url: `${workspacePrefix}/alert-events/${id}/resolve`,
+    method: 'POST',
+    data: { note: note || '' },
+  });

@@ -5,6 +5,10 @@ import type {
   DashboardOperationalSnapshot,
   DashboardOperationalWidget,
 } from '../../../core/router/types';
+import {
+  createOpsWidgetRenderer,
+  firingAlertsDashboardWidget,
+} from './opsHomeWidgets';
 
 interface SummaryRow {
   id: number;
@@ -103,6 +107,16 @@ function loadSummary(options: WidgetOptions) {
   };
 }
 
+function resolveWidgetTone(options: WidgetOptions): 'danger' | 'warning' | 'info' {
+  if (options.status === 'failed' || options.status === 'error') {
+    return 'danger';
+  }
+  if (options.slot === 'attention-queue') {
+    return 'warning';
+  }
+  return 'info';
+}
+
 function widget(options: WidgetOptions): DashboardOperationalWidget {
   const owner = `business/${options.domain}` as const;
   return {
@@ -126,6 +140,11 @@ function widget(options: WidgetOptions): DashboardOperationalWidget {
       errorIsolation: 'widget',
     },
     dataSource: { timeoutMs: 5000, load: loadSummary(options) },
+    render: createOpsWidgetRenderer({
+      basePath: options.path,
+      tone: resolveWidgetTone(options),
+      countLabelKey: `business.dashboard.${options.key}.countLabel`,
+    }),
   };
 }
 
@@ -170,6 +189,7 @@ async function loadWorkloadSummary({ signal, maxItems }: { signal: AbortSignal; 
     timeRangeLabel: i18n.t('business.dashboard.workloadSample', { count: limit }), items };
 }
 export const observabilityDashboardWidgets = [
+  firingAlertsDashboardWidget,
   widget({ key: 'alertRules', domain: 'observability', slot: 'attention-queue', path: '/business/observability/alerts',
     url: '/business/observability/alert-rules', permission: 'business:observability:alert_rule:view', status: 'error', filters: true }),
   widget({ key: 'sources', domain: 'observability', slot: 'status-summary', path: '/business/observability/monitoring',

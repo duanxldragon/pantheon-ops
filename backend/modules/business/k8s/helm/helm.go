@@ -6,34 +6,36 @@
 package helm
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"k8s.io/client-go/kubernetes"
 )
 
-const msgParamInvalid = "common.param_invalid"
+const (
+	msgParamInvalid = "common.param_invalid"
+	msgHelmNotFound = "k8s.helm.not_found"
+	msgHelmConflict = "k8s.helm.conflict"
+	codeConflict    = 409
+	opTimeout       = 60 * time.Second
+)
 
-// registeredStatus is the only status a registration snapshot records. Helm
-// runtime states such as "deployed" describe an actual Chart execution, which
-// this module does not perform; a registration row must never be presented as
-// proof of one.
+// registeredStatus is used only for unexecuted legacy registration rows that
+// have never been reconciled or executed against a real Kubernetes cluster.
 const registeredStatus = "registered"
 
 // HelmRelease is the DB record of a Helm release.
-//
-// Status stores the original database value; service responses project it to
-// registeredStatus and preserve the original in response-only StoredStatus.
-// EffectiveStatus also returns registeredStatus for compatible clients.
-// The historical database default is unchanged to avoid altering existing
-// tables; Create always supplies registeredStatus explicitly.
 //
 //nolint:revive // the exported type name keeps the Helm domain prefix for API clarity.
 type HelmRelease struct {
@@ -44,6 +46,12 @@ type HelmRelease struct {
 	Namespace       string    `gorm:"size:255;not null;index" json:"namespace"`
 	Chart           string    `gorm:"size:255" json:"chart"`
 	Version         string    `gorm:"size:128" json:"version"`
+	AppVersion      string    `gorm:"column:app_version;size:128" json:"appVersion"`
+	Revision        int       `gorm:"default:0" json:"revision"`
+	ExecutionMode   string    `gorm:"column:execution_mode;size:32" json:"executionMode"`
+	ValuesYAML      string    `gorm:"column:values_yaml;type:longtext" json:"valuesYaml,omitempty"`
+	Manifest        string    `gorm:"type:longtext" json:"manifest,omitempty"`
+	Notes           string    `gorm:"type:text" json:"notes,omitempty"`
 	Status          string    `gorm:"size:64;default:deployed;index" json:"status"`
 	StoredStatus    string    `gorm:"-" json:"storedStatus"`
 	EffectiveStatus string    `gorm:"-" json:"effectiveStatus"`
@@ -54,19 +62,18 @@ type HelmRelease struct {
 // TableName returns the Helm release table name.
 func (HelmRelease) TableName() string { return "biz_k8s_helm_release" }
 
-// CreateHelmReleaseRequest contains Helm release creation fields.
-//
-// Status is accepted for wire compatibility with earlier clients but is
-// ignored: the service always persists registeredStatus, so a caller-supplied
-// runtime state ("deployed", "failed", ...) can never be recorded or returned
-// as an effective status.
+// CreateHelmReleaseRequest contains Helm release install/registration fields.
 type CreateHelmReleaseRequest struct {
-	Name      string `json:"name" binding:"required"`
-	ClusterID uint64 `json:"clusterId" binding:"required"`
-	Namespace string `json:"namespace" binding:"required"`
-	Chart     string `json:"chart"`
-	Version   string `json:"version"`
-	Status    string `json:"status"`
+	Name          string `json:"name" binding:"required"`
+	ClusterID     uint64 `json:"clusterId" binding:"required"`
+	Namespace     string `json:"namespace" binding:"required"`
+	Chart         string `json:"chart"`
+	Version       string `json:"version"`
+	AppVersion    string `json:"appVersion"`
+	ValuesYAML    string `json:"valuesYaml"`
+	ManifestsYAML string `json:"manifestsYaml"`
+	Execute       bool   `json:"execute"`
+	Status        string `json:"status"`
 }
 
 // ListQuery filters Helm release records.
@@ -82,19 +89,35 @@ type ListResponse struct {
 	Total int64         `json:"total"`
 }
 
-// HelmService manages Helm release snapshot records.
+// HelmService manages Helm releases with real K8s/Helm execution and DB tracking.
 //
 //nolint:revive // retained as the public service name for this package.
 type HelmService struct {
-	db        *gorm.DB
-	tenantCtx *tenant.Context
+	db               *gorm.DB
+	tenantCtx        *tenant.Context
+	clusterSvc       *cluster.ClusterService
+	namespaceSvc     *namespace.NamespaceService
+	clientsetFactory func(ctx context.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error)
+	cliRunner        CLIRunner
 }
 
 // WithTenantContext binds the request tenant to a shallow service clone.
 func (s *HelmService) WithTenantContext(ctx *tenant.Context) *HelmService {
 	clone := *s
 	clone.tenantCtx = ctx
+	if s.clusterSvc != nil {
+		clone.clusterSvc = s.clusterSvc.WithTenantContext(ctx)
+	}
+	if s.namespaceSvc != nil {
+		clone.namespaceSvc = s.namespaceSvc.WithTenantContext(ctx)
+	}
 	return &clone
+}
+
+// SetK8sServices wires cluster and namespace services for real cluster execution.
+func (s *HelmService) SetK8sServices(clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) {
+	s.clusterSvc = clusterSvc
+	s.namespaceSvc = namespaceSvc
 }
 
 func (s *HelmService) tenantScoped(db *gorm.DB) *gorm.DB {
@@ -167,11 +190,19 @@ func (s *HelmService) List(query ListQuery, dataScope *common.DataScopeReq) (*Li
 		return nil, err
 	}
 	for i := range items {
-		items[i].StoredStatus = items[i].Status
-		items[i].Status = registeredStatus
-		items[i].EffectiveStatus = registeredStatus
+		projectReleaseStatus(&items[i])
 	}
 	return &ListResponse{Items: items, Total: total}, nil
+}
+
+func projectReleaseStatus(item *HelmRelease) {
+	item.StoredStatus = item.Status
+	if item.Revision > 0 || item.ExecutionMode != "" {
+		item.EffectiveStatus = item.Status
+		return
+	}
+	item.Status = registeredStatus
+	item.EffectiveStatus = registeredStatus
 }
 
 // Create records a Helm release registration.
@@ -244,6 +275,13 @@ func (h *HelmHandler) serviceFor(c *gin.Context) *HelmService {
 func (h *HelmHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/helm/releases", h.List)
 	r.POST("/helm/releases", h.Create)
+	r.POST("/helm/releases/dry-run", h.DryRun)
+	r.POST("/helm/releases/upgrade", h.Upgrade)
+	r.POST("/helm/releases/sync", h.SyncFromCluster)
+	r.GET("/helm/releases/:id/history", h.History)
+	r.PUT("/helm/releases/:id/upgrade", h.UpgradeByID)
+	r.POST("/helm/releases/:id/rollback", h.Rollback)
+	r.POST("/helm/releases/:id/uninstall", h.Uninstall)
 	r.DELETE("/helm/releases/:id", h.Delete)
 }
 
@@ -256,13 +294,13 @@ func (h *HelmHandler) List(c *gin.Context) {
 	}
 	resp, err := h.serviceFor(c).List(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.helm.list_failed")
+		common.FailWithError(c, helmErrorCode(err), err, "k8s.helm.list_failed")
 		return
 	}
 	common.Success(c, resp)
 }
 
-// Create handles Helm release creation.
+// Create handles Helm release creation (executing against cluster when execute=true or manifests/values provided).
 func (h *HelmHandler) Create(c *gin.Context) {
 	common.SetAuditMetadata(c, "k8s.helm.audit.create", common.BusinessInsert)
 
@@ -272,9 +310,27 @@ func (h *HelmHandler) Create(c *gin.Context) {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
+	if req.Execute || strings.TrimSpace(req.ManifestsYAML) != "" {
+		record, err := h.serviceFor(c).Upgrade(UpgradeHelmReleaseRequest{
+			ClusterID:     req.ClusterID,
+			Namespace:     req.Namespace,
+			Name:          req.Name,
+			Chart:         req.Chart,
+			Version:       req.Version,
+			AppVersion:    req.AppVersion,
+			ValuesYAML:    req.ValuesYAML,
+			ManifestsYAML: req.ManifestsYAML,
+		}, common.GetDataScope(c))
+		if err != nil {
+			common.FailWithError(c, helmErrorCode(err), err, "k8s.helm.create_failed")
+			return
+		}
+		common.Success(c, record)
+		return
+	}
 	record, err := h.serviceFor(c).Create(req, createdBy)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.helm.create_failed")
+		common.FailWithError(c, helmErrorCode(err), err, "k8s.helm.create_failed")
 		return
 	}
 	common.Success(c, record)
@@ -290,7 +346,7 @@ func (h *HelmHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.serviceFor(c).Delete(id, common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.helm.delete_failed")
+		common.FailWithError(c, helmErrorCode(err), err, "k8s.helm.delete_failed")
 		return
 	}
 	common.Success(c, nil)

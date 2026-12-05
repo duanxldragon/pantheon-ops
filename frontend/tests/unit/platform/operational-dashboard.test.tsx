@@ -57,4 +57,19 @@ describe('operational dashboard isolation and budgets',()=>{
  it('does not request semantic-only registrations' ,()=>{
   const semantic=widget(async()=>snapshot());delete semantic.dataSource;const {container}=render(<OperationalDashboardWidgets widgets={[semantic]}/>);expect(container.childElementCount).toBe(0);
  });
+ it('supports optional custom render slot while keeping default list fallback',async()=>{
+  const load=vi.fn(async()=>snapshot());
+  const customWidget:DashboardOperationalWidget={
+   ...widget(load,'custom'),
+   render:({snapshot:snap,navigate:nav})=>(
+    <button type="button" onClick={()=>nav('/business/custom')}>
+     custom:{snap.items.length}
+    </button>
+   ),
+  };
+  render(<OperationalDashboardWidgets widgets={[customWidget]}/>);
+  const customBtn=await screen.findByText('custom:1');
+  fireEvent.click(customBtn);
+  expect(navigate).toHaveBeenCalledWith('/business/custom');
+ });
 });

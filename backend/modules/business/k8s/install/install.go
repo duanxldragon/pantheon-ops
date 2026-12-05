@@ -3,34 +3,65 @@
 package install
 
 import (
+	"context"
 	"errors"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"k8s.io/client-go/kubernetes"
 )
 
-const msgParamInvalid = "common.param_invalid"
+const (
+	msgParamInvalid  = "common.param_invalid"
+	msgListFailed    = "k8s.install.list_failed"
+	msgNotFound      = "k8s.install.not_found"
+	statusPending    = "pending"
+	statusRunning    = "running"
+	statusSucceeded  = "succeeded"
+	statusFailed     = "failed"
+	statusCancelled  = "cancelled"
+	installOpTimeout = 5 * time.Minute
+)
 
-const msgListFailed = "k8s.install.list_failed"
+// InstallStep tracks one discrete phase of a cluster/component installation.
+type InstallStep struct { //nolint:revive // domain-prefixed exported type matching InstallService convention
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Message    string `json:"message,omitempty"`
+	StartedAt  string `json:"startedAt,omitempty"`
+	FinishedAt string `json:"finishedAt,omitempty"`
+}
 
-// Install is a Kubernetes installation wizard record.
+// Install is a Kubernetes installation / component initialization task record.
 type Install struct {
-	ID          uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID    uint64    `gorm:"column:tenant_id;not null;default:0" json:"-"`
-	ClusterCode string    `gorm:"column:cluster_code;size:128;not null;index" json:"clusterCode"`
-	HostIP      string    `gorm:"column:host_ip;size:64;not null;index" json:"hostIP"`
-	InstallType string    `gorm:"column:install_type;size:16;not null;index" json:"installType"`
-	Version     string    `gorm:"size:64" json:"version"`
-	Status      string    `gorm:"size:32;default:pending;index" json:"status"`
-	Message     string    `gorm:"type:text" json:"message"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID           uint64     `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID     uint64     `gorm:"column:tenant_id;not null;default:0" json:"-"`
+	ClusterID    uint64     `gorm:"column:cluster_id;index" json:"clusterId"`
+	ClusterCode  string     `gorm:"column:cluster_code;size:128;not null;index" json:"clusterCode"`
+	HostIP       string     `gorm:"column:host_ip;size:64;not null;index" json:"hostIP"`
+	InstallType  string     `gorm:"column:install_type;size:32;not null;index" json:"installType"`
+	Component    string     `gorm:"column:component;size:128" json:"component"`
+	Namespace    string     `gorm:"column:namespace;size:128;default:kube-system" json:"namespace"`
+	Version      string     `gorm:"size:64" json:"version"`
+	ManifestYAML string     `gorm:"column:manifest_yaml;type:longtext" json:"manifestYaml,omitempty"`
+	Status       string     `gorm:"size:32;default:pending;index" json:"status"`
+	Progress     int        `gorm:"default:0" json:"progress"`
+	StepsJSON    string     `gorm:"column:steps_json;type:text" json:"stepsJson,omitempty"`
+	Logs         string     `gorm:"type:longtext" json:"logs,omitempty"`
+	Message      string     `gorm:"type:text" json:"message"`
+	StartedAt    *time.Time `gorm:"column:started_at" json:"startedAt,omitempty"`
+	FinishedAt   *time.Time `gorm:"column:finished_at" json:"finishedAt,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
 }
 
 // TableName returns the install record table name.
@@ -50,32 +81,65 @@ type ListResponse struct {
 	Total int64     `json:"total"`
 }
 
-// CreateInstallRequest contains install wizard fields.
+// CreateInstallRequest contains install wizard and component deployment fields.
 type CreateInstallRequest struct {
-	ClusterCode string `json:"clusterCode" binding:"required"`
-	HostIP      string `json:"hostIP" binding:"required"`
-	InstallType string `json:"installType" binding:"required"`
-	Version     string `json:"version"`
+	ClusterID    uint64 `json:"clusterId"`
+	ClusterCode  string `json:"clusterCode" binding:"required"`
+	HostIP       string `json:"hostIP" binding:"required"`
+	InstallType  string `json:"installType" binding:"required"`
+	Component    string `json:"component"`
+	Namespace    string `json:"namespace"`
+	Version      string `json:"version"`
+	ManifestYAML string `json:"manifestYaml"`
+	Execute      bool   `json:"execute"`
 }
 
-// InstallService manages Kubernetes install wizard records.
+// InstallService manages Kubernetes installation tasks and async execution.
 //
 //nolint:revive // retained as the public service name for this package.
 type InstallService struct {
-	db          *gorm.DB
-	hostService *host.HostService
+	db               *gorm.DB
+	hostService      *host.HostService
+	clusterSvc       *cluster.ClusterService
+	clientsetFactory func(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error)
+	mu               sync.Mutex
+	cancels          map[uint64]context.CancelFunc
+	wg               sync.WaitGroup
 }
 
 // NewInstallService creates an install record service.
 func NewInstallService(db *gorm.DB, hostService *host.HostService) *InstallService {
-	return &InstallService{db: db, hostService: hostService}
+	return &InstallService{
+		db:          db,
+		hostService: hostService,
+		cancels:     make(map[uint64]context.CancelFunc),
+	}
 }
 
-// InitInstallModule initialises the install module and registers its routes.
+// SetClusterService attaches a ClusterService for live K8s component installation.
+func (s *InstallService) SetClusterService(clusterSvc *cluster.ClusterService) {
+	s.clusterSvc = clusterSvc
+}
+
+// RegisterRoutes registers canonical /installs routes under the K8s business router group.
+func (s *InstallService) RegisterRoutes(r gin.IRoutes) {
+	r.GET("/installs", s.List)
+	r.POST("/installs", s.Create)
+	r.GET("/installs/:id", s.Get)
+	r.GET("/installs/:id/logs", s.GetLogs)
+	r.POST("/installs/:id/retry", s.Retry)
+	r.POST("/installs/:id/cancel", s.Cancel)
+}
+
+// InitInstallModule initialises the install module and registers legacy /install routes.
 func InitInstallModule(r gin.IRoutes, db *gorm.DB, hostService *host.HostService) *InstallService {
 	svc := NewInstallService(db, hostService)
 	r.GET("/install", svc.List)
 	r.POST("/install", svc.Create)
+	r.GET("/install/:id", svc.Get)
+	r.GET("/install/:id/logs", svc.GetLogs)
+	r.POST("/install/:id/retry", svc.Retry)
+	r.POST("/install/:id/cancel", svc.Cancel)
 	return svc
 }
 
@@ -127,7 +191,7 @@ func (s *InstallService) List(c *gin.Context) {
 	common.Success(c, ListResponse{Items: items, Total: total})
 }
 
-// Create records an install wizard intent after validating the target host.
+// Create records an install wizard task and launches async execution when targeting a cluster or requested.
 func (s *InstallService) Create(c *gin.Context) {
 	common.SetAuditMetadata(c, "k8s.install.audit.create", common.BusinessInsert)
 
@@ -137,7 +201,7 @@ func (s *InstallService) Create(c *gin.Context) {
 		return
 	}
 	installType := strings.ToLower(strings.TrimSpace(req.InstallType))
-	if installType != "k3s" && installType != "k8s" {
+	if installType != "k3s" && installType != "k8s" && installType != "addon" && installType != "component" {
 		common.Fail(c, common.CodeParamInvalid, "k8s.install.invalid_type")
 		return
 	}
@@ -152,17 +216,123 @@ func (s *InstallService) Create(c *gin.Context) {
 			return
 		}
 	}
+	ns := strings.TrimSpace(req.Namespace)
+	if ns == "" {
+		ns = "kube-system"
+	}
 	record := Install{
-		TenantID:    tenant.OwnerTenantID(tenant.FromGin(c)),
-		ClusterCode: strings.TrimSpace(req.ClusterCode),
-		HostIP:      strings.TrimSpace(req.HostIP),
-		InstallType: installType,
-		Version:     req.Version,
-		Status:      "pending",
+		TenantID:     tenant.OwnerTenantID(tenant.FromGin(c)),
+		ClusterID:    req.ClusterID,
+		ClusterCode:  strings.TrimSpace(req.ClusterCode),
+		HostIP:       strings.TrimSpace(req.HostIP),
+		InstallType:  installType,
+		Component:    strings.TrimSpace(req.Component),
+		Namespace:    ns,
+		Version:      strings.TrimSpace(req.Version),
+		ManifestYAML: req.ManifestYAML,
+		Status:       statusPending,
+		Progress:     0,
+		StepsJSON:    encodeSteps(initialSteps()),
 	}
 	if err := s.db.Create(&record).Error; err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.install.create_failed")
 		return
 	}
+	if req.Execute || req.ClusterID > 0 || strings.TrimSpace(req.Component) != "" || strings.TrimSpace(req.ManifestYAML) != "" {
+		s.launchAsync(record.ID, tenant.FromGin(c), common.GetDataScope(c))
+	}
 	common.Success(c, record)
+}
+
+// Get returns one install task detail scoped to the caller's tenant.
+func (s *InstallService) Get(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	rec, err := s.findByID(id, tenant.FromGin(c))
+	if err != nil {
+		common.FailWithError(c, installErrorCode(err), err, msgNotFound)
+		return
+	}
+	common.Success(c, rec)
+}
+
+// GetLogs returns live step progress and execution logs for an install task.
+func (s *InstallService) GetLogs(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	rec, err := s.findByID(id, tenant.FromGin(c))
+	if err != nil {
+		common.FailWithError(c, installErrorCode(err), err, msgNotFound)
+		return
+	}
+	common.Success(c, gin.H{
+		"id":       rec.ID,
+		"status":   rec.Status,
+		"progress": rec.Progress,
+		"steps":    decodeSteps(rec.StepsJSON),
+		"logs":     rec.Logs,
+		"message":  rec.Message,
+	})
+}
+
+// Retry resets a failed/cancelled/pending task and launches async execution.
+func (s *InstallService) Retry(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.install.audit.retry", common.BusinessUpdate)
+
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	rec, err := s.findByID(id, tenant.FromGin(c))
+	if err != nil {
+		common.FailWithError(c, installErrorCode(err), err, msgNotFound)
+		return
+	}
+	if rec.Status == statusRunning {
+		common.Fail(c, 409, "k8s.install.already_running")
+		return
+	}
+	rec.Status = statusPending
+	rec.Progress = 0
+	rec.Message = ""
+	rec.StepsJSON = encodeSteps(initialSteps())
+	if err := s.tenantDB(tenant.FromGin(c)).Save(rec).Error; err != nil {
+		common.FailWithError(c, common.CodeError, err, "k8s.install.retry_failed")
+		return
+	}
+	s.launchAsync(rec.ID, tenant.FromGin(c), common.GetDataScope(c))
+	common.Success(c, rec)
+}
+
+// Cancel cancels an in-flight install execution and marks the task cancelled.
+func (s *InstallService) Cancel(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.install.audit.cancel", common.BusinessUpdate)
+
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	rec, err := s.findByID(id, tenant.FromGin(c))
+	if err != nil {
+		common.FailWithError(c, installErrorCode(err), err, msgNotFound)
+		return
+	}
+	s.cancelExecution(id)
+	now := time.Now().UTC()
+	rec.Status = statusCancelled
+	rec.Message = "cancelled by operator"
+	rec.FinishedAt = &now
+	if err := s.tenantDB(tenant.FromGin(c)).Save(rec).Error; err != nil {
+		common.FailWithError(c, common.CodeError, err, "k8s.install.cancel_failed")
+		return
+	}
+	common.Success(c, rec)
 }

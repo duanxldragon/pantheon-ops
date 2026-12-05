@@ -230,6 +230,7 @@ func validateHostDept(requested uint64, dataScope *common.DataScopeReq) (uint64,
 	return 0, errors.New("permission.denied")
 }
 
+// Create registers a new CMDB host within the caller's tenant and data scope.
 func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes ...*common.DataScopeReq) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")

@@ -8,6 +8,9 @@ import { K8sModule } from './k8s';
 import { ObservabilityModule } from './observability';
 import { ServiceModule } from './service';
 import { BizScopeModule } from './bizscope';
+import { registerOpsCommandPalette } from './shared/opsCommandPalette';
+
+registerOpsCommandPalette();
 
 // Registration order mirrors the backend seed menu Sort so the sidebar shows
 // business entries as one continuous block before system governance.

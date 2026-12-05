@@ -294,8 +294,6 @@ async function provision() {
   const tenants = [];
   for (const spec of tenantSpecs) {
     const tenant = await provisionTenant(platform, spec);
-    tenants.push(tenant);
-    writeManifest({ run, tenants });
     // Seed the dictionary fixture through the TENANT ADMIN session. A tenant
     // administrator owns the tenant-scoped role and its Casbin domain policy, so
     // this call is authorised - the platform admin naming a tenant would not be.
@@ -308,6 +306,7 @@ async function provision() {
     if (after.length !== 1) {
       throw new Error(`t${tenant.id}: expected exactly 1 ${tenant.dictCode}, got ${after.length}`);
     }
+    tenants.push(tenant);
     console.log(`t${tenant.id}: ${tenant.code} provisioned (dict ${tenant.dictCode} ready)`);
   }
   writeManifest({ run, tenants });

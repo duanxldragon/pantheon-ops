@@ -11,6 +11,8 @@ interface DateTimeMetaProps {
   value?: Exclude<DateValue, undefined>;
   fallback?: React.ReactNode;
   showRelative?: boolean;
+  showTimeZone?: boolean;
+  withSeconds?: boolean;
   direction?: 'vertical' | 'horizontal';
   className?: string;
 }
@@ -19,6 +21,8 @@ const DateTimeMeta: React.FC<DateTimeMetaProps> = ({
   value,
   fallback = '-',
   showRelative = true,
+  showTimeZone = false,
+  withSeconds = false,
   direction = 'vertical',
   className,
 }) => {
@@ -28,13 +32,15 @@ const DateTimeMeta: React.FC<DateTimeMetaProps> = ({
     return <>{text}</>;
   }
 
+  const formatted = formatDateTime(value, { withSeconds, showTimeZone });
+
   if (!showRelative) {
-    return <Typography.Text className={className}>{formatDateTime(value)}</Typography.Text>;
+    return <Typography.Text className={className}>{formatted}</Typography.Text>;
   }
 
   return (
     <Space direction={direction} size={direction === 'vertical' ? 2 : 6} className={className}>
-      <Typography.Text>{formatDateTime(value)}</Typography.Text>
+      <Typography.Text>{formatted}</Typography.Text>
       <Typography.Text type="secondary">{formatRelativeTime(value)}</Typography.Text>
     </Space>
   );

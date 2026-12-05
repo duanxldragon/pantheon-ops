@@ -48,6 +48,9 @@ vi.mock('../../../src/modules/business/observability/api', () => ({
   updateNotificationChannel: vi.fn(),
   deleteNotificationChannel: vi.fn(),
   testNotificationChannel: vi.fn(),
+  ackAlertEvent: vi.fn().mockResolvedValue({ status: 'acknowledged' }),
+  silenceAlertEvent: vi.fn().mockResolvedValue({ status: 'silenced' }),
+  resolveAlertEvent: vi.fn().mockResolvedValue({ status: 'resolved' }),
 }));
 
 vi.mock('../../../src/components/patterns/forms/PasswordInput', () => ({ default: () => null }));

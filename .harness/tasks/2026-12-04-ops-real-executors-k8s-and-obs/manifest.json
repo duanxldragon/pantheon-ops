@@ -10,7 +10,7 @@
     "business/filedist",
     "business/metrics"
   ],
-  "status": "planned",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "parentTask": "2026-12-04-ops-grok-ux-remediation",
@@ -25,8 +25,8 @@
   ],
   "baseline": {
     "mainCommit": "5f9edf3dd4830183b8d5298be59aaee918939f5d",
-    "foundationVersion": "pantheon-base-v0.19.1",
-    "foundationCommit": "7f5cc804b86394724d42a60dbbb559b610fa2279",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
     "recheckBeforeImplementation": true
   },
   "findingRefs": [
@@ -115,7 +115,25 @@
       "Windows CGO 运行 `go test -race ./modules/business/k8s/... ./modules/business/observability/... ./modules/business/filedist/... ./modules/business/metrics/...`；前端运行 lint/type-check/build 及业务 smoke；在获授权隔离 K8s/MinIO/Prometheus 环境完成真实 provider 验收。"
     ],
     "evidenceDir": ".harness/evidence/2026-12-04-ops-real-executors-k8s-and-obs/",
-    "reviewPath": ".harness/evidence/2026-12-04-ops-real-executors-k8s-and-obs/review.md"
+    "reviewPath": ".harness/evidence/2026-12-04-ops-real-executors-k8s-and-obs/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "default",
+        "dark",
+        "mobile"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification across 12 Ops routes (0 console errors, 0 page errors, 0px overflow)",
+      "evidenceRef": ".harness/evidence/2026-12-04-ops-real-executors-k8s-and-obs/runtime-verification.txt"
+    }
   },
   "runtimeSensitive": true,
   "evidenceRequired": [

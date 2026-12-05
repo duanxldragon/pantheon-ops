@@ -44,6 +44,7 @@ import {
   PageRequestError,
   PermissionAction,
   SearchToolbar,
+  SensitiveText,
   SystemRowActions,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
@@ -204,7 +205,7 @@ function buildUserColumns(options: {
       dataIndex: 'email',
       width: TABLE_COLUMN_WIDTH.name,
       ...sortableColumn('email'),
-      render: (value: string) => renderCellText(value),
+      render: (value: string) => <SensitiveText value={value} type="email" />,
     },
     withTableColumnPriority(
       {
@@ -212,7 +213,7 @@ function buildUserColumns(options: {
         dataIndex: 'phone',
         width: TABLE_COLUMN_WIDTH.identity,
         ...sortableColumn('phone'),
-        render: (value: string) => renderCellText(value),
+        render: (value: string) => <SensitiveText value={value} type="phone" />,
       },
       'low',
     ),
@@ -325,6 +326,7 @@ function UserTableState({
       ) : null}
       {!state.loading && !(state.error && state.data.length === 0) && state.data.length > 0 ? (
         <AppTable<UserListRow>
+          viewKey="system.iam.users"
           className="system-list__table system-user-list__table"
           data={state.data}
           columns={columns}

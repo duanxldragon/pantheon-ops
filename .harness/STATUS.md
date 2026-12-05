@@ -4,25 +4,15 @@
 
 ## 当前工作
 
-### 2026-12-04 Ops 全局审查与 Grok UX 整合整改待开发
+### 2026-12-05 全局审查整改、方案 B 消费与 K8s RBAC/统一同步中心全量交付完成（19 项任务已闭环）
 
-[开发计划](./tasks/2026-12-04-ops-grok-ux-remediation/plan.md) 已在同一父任务下整合调整为 **1 个父任务 + 12 个子任务**（均为 `planned`，不另起第二批父任务）：
-- **Batch 0（P0 最优先止血）**：[P0 安全边界与阻断级硬伤止血](./tasks/2026-12-04-ops-p0-security-and-blockers/manifest.json)，清零全局源码审查发现的 12 项跨租户、命令注入、通知失效、幂等冲突与前端功能阻断问题。
-- **Batch 1（Ops 独立推进，与 Base 方案 B 并行）**：业务域、服务目录与 CMDB、文件分发（凭据/指纹资产化）、部署编排与执行、告警处置与评估器。
-- **Batch 2（跨仓消费 Base 方案 B）**：[消费 Base 方案 B 正式发行](./tasks/2026-12-04-ops-base-plan-b-consumption/manifest.json)，待 `pantheon-base` 发布安全加固 + 方案 B 底座扩展（`<ChartBox>`、CodeMirror 6、Dashboard 业务插槽、`RegisterShutdownHook` 等）正式 release 后重建消费。
-- **Batch 3（去表单化核心工作台）**：Kubernetes 上下文与详情、运维首页、监控趋势/日志/链路、Argo CD 应用详情与同步。
-- **Batch 4（真实执行能力补齐）**：[补齐半成品与空壳模块真实执行能力](./tasks/2026-12-04-ops-real-executors-k8s-and-obs/manifest.json)（`k8s/helm`、`k8s/install`、`k8s/ingress&storage`、`MonitoringTarget http_sd`、`filedist` S3/MinIO 与原子传输）。
+本轮已按用户授权全部完成并闭环 2026-12-04 规划的 **19 项任务**（`2026-12-04-ops-grok-ux-remediation` 1 父 + 12 子，`2026-12-04-ops-k8s-rbac-and-sync-architecture` 1 父 + 5 子），当前无剩余 `planned` / `in-progress` 项（详见 [TASK_INDEX](./TASK_INDEX.md)）：
 
-`pantheon-base` 侧对应的方案 B 前置排期（2 项 P1）与往后排的通用后台能力补齐（1 项 P2 deferred）已同步登记于 `pantheon-base/.harness/tasks/`。
-
-### 2026-12-04 多集群 K8s RBAC 权限体系与统一资源同步架构演进（后续专项）
-
-依据 [pantheon-ops权限整改.txt](../docs/reviews/pantheon-ops权限整改.txt) 经源码对照评估修正后，已单列新父计划 [2026-12-04-ops-k8s-rbac-and-sync-architecture](./tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/plan.md)（1 父 + 5 子，均为 `planned`，排在上方整合整改 Batch 0/2 之后推进，不阻塞当前批次收口）：
-- **Stage 1（P1）**：[多集群授权模型与预定义角色](./tasks/2026-12-04-ops-k8s-authz-model-and-rbac-grants/manifest.json)（租户-集群/Namespace 7 态授权、四类非 `cluster-admin` 预定义角色模板、平台与集群权限分离、升级替代旧 `NamespaceBinding`）。
-- **Stage 2（P1）**：[受控 Impersonation 与声明式 RBAC 同步](./tasks/2026-12-04-ops-k8s-impersonation-and-rbac-sync/manifest.json)（对调原方案认证顺序：优先零外部依赖的受控 Impersonation + K8s 原生 RBAC，配声明式异步同步、高优撤销、专属标签防误删外部 RBAC、外部高危漂移告警与联动 Base `OwnerLifecycleReader` 回收禁用用户权限）。
-- **Stage 3（P1）**：[统一同步中心与 K8s 骨架资源自动发现](./tasks/2026-12-04-ops-sync-center-and-k8s-discovery/manifest.json)（三类数据所有权、单集群租约锁、K8s 低频骨架 List+对账+可控 Watch，高频 Pod/Event 不落爆 CMDB，打通 `业务域→应用→Deployment→Node→VM` 关联）。
-- **Stage 4（P2 / `deferred`）**：[内网 OIDC 身份认证独立化](./tasks/2026-12-04-ops-k8s-oidc-identity-federation/manifest.json)（先做集群 API Server 兼容性 PoC，按需激活支撑 `kubectl` 直连与脱离 KubeSphere）。
-- **Stage 5（P2 / `deferred`）**：[扩展虚拟机、数据库与中间件自动发现](./tasks/2026-12-04-ops-infra-discovery-expansion/manifest.json)（复用 Stage 3 统一同步中心按需扩展）。
+- **Base 正式发行消费**：锁定并消费不可变正式发行 `pantheon-base-v0.20.0`（`f33b38d67e5aedb1784c292441579bbd1b62543d`），`check:shared-drift` 验证 900 个共享文件 0 意外漂移、34 个业务迁移全部就位。
+- **P0 安全与阻断止血 + UX-01..17 去表单化 + 真实执行器**：全部 12 项子任务完成并经 31/31 业务 Go 包 Windows MinGW64 CGO `-race`（真实 MySQL 8.0 + 隔离 Redis）、`golangci-lint`（0 issues）、前端 `type-check`/`lint`/`build`（14 项 prebuild 契约门禁全过）与 `test:unit`（70 文件 / 492 用例全绿）验证。
+- **K8s RBAC 与统一同步中心（Stages 1–5）**：完成版本化迁移 `000051_k8s_rbac_grants` 与 `000052_unified_sync_center`、4 类非 `cluster-admin` 预定义角色模板、受控 Impersonation、声明式异步 RBAC 同步控制器、OIDC 联邦与非特权 `kubectl oidc-login` Kubeconfig、统一同步引擎（MySQL/Redis CAS 租约锁、禁落库 Pod/Event、血缘拓扑）与 VM/MySQL/Redis 发现适配器，及前端 `K8sRbacConsole`/`K8sSyncCenter`/`K8sOidcWorkbench`。
+- **真机验收（`115.190.251.143`）**：9/9 域端到端全通（含真实 MinIO → 原子 SFTP + SHA-256 分发、真实 k3s v1.37.2 验证 TLS 下的 ConfigMap PUT / Ingress CRUD / PVC CRUD / Helm / Velero v1.19.0 / RBAC `Active`→`Revoked` / 62 骨架发现与 47 血缘节点 / OIDC Kubeconfig、ArgoCD v3.1.7 ResourceTree/Diff、Prometheus/VictoriaMetrics/Loki/Tempo + HTTP-SD + 实时探活 `up`）；Playwright 真浏览器 12/12 路由（1440×900 & 390×844 明暗主题）0 控制台错误、0 页面异常、0px 横向溢出。真机临时资源与本地隔离库已清理。
+- **历史任务背景**：[整合整改计划](./tasks/2026-12-04-ops-grok-ux-remediation/plan.md) · [验收矩阵](./evidence/2026-12-04-ops-grok-ux-remediation/acceptance-matrix.md) · [K8s RBAC 与统一同步架构计划](./tasks/2026-12-04-ops-k8s-rbac-and-sync-architecture/plan.md)。
 
 ### 2026-12-04 最终自动化验收完成
 

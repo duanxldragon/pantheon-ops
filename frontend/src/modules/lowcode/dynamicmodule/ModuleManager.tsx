@@ -50,11 +50,12 @@ import {
 } from '../../../components';
 import { SECONDARY_VERIFY_CANCELLED_ERROR } from '../../../components/feedback/secondaryVerifyController';
 import '../../../assets/list-page.css';
+import type { TFunction } from 'i18next';
 
 const moduleManagerWarmDataKeys = ['modules:registered'];
 const moduleManagerDiagnosticsColumnWidth = 112;
 const moduleManagerTimeColumnWidth = 128;
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+type TranslateFn = TFunction;
 
 function invalidateModuleManagerWarmData() {
   invalidateRouteWarmData('/system/modules', moduleManagerWarmDataKeys);

@@ -1,7 +1,8 @@
 export type DateValue = string | number | Date | null | undefined;
 
-interface FormatDateTimeOptions {
+export interface FormatDateTimeOptions {
   withSeconds?: boolean;
+  showTimeZone?: boolean;
 }
 
 type RelativeTimeUnit = Intl.RelativeTimeFormatUnit;
@@ -162,12 +163,25 @@ export function formatDate(value?: DateValue) {
   return formatDateParts(date, false, false);
 }
 
+export function formatTimeZoneOffset(date: Date = new Date()): string {
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const absMinutes = Math.abs(offsetMinutes);
+  const hours = String(Math.floor(absMinutes / 60)).padStart(2, '0');
+  const minutes = String(absMinutes % 60).padStart(2, '0');
+  return `UTC${sign}${hours}:${minutes}`;
+}
+
 export function formatDateTime(value?: DateValue, options?: FormatDateTimeOptions) {
   const date = parseDate(value);
   if (!date) {
     return getInvalidFallback(value);
   }
-  return formatDateParts(date, true, options?.withSeconds === true);
+  const formatted = formatDateParts(date, true, options?.withSeconds === true);
+  if (options?.showTimeZone === true) {
+    return `${formatted} ${formatTimeZoneOffset(date)}`;
+  }
+  return formatted;
 }
 
 export function formatRelativeTime(value?: DateValue, baseTime: DateValue = Date.now()) {

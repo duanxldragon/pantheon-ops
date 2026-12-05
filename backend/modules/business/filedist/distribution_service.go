@@ -391,7 +391,9 @@ func (s *DistributionService) GetTaskEvents(taskID uint64, scopes ...*common.Dat
 		return events[i].CreatedAt.Before(events[j].CreatedAt)
 	})
 	for i := range events {
-		events[i].ID = uint64(i + 1)
+		if i >= 0 {
+			events[i].ID = uint64(i) + 1
+		}
 	}
 	return events, nil
 }

@@ -1,9 +1,10 @@
 import type { PaginationProps } from '@arco-design/web-react/es/Pagination/interface';
 import React from 'react';
+import type { TFunction } from 'i18next';
 
 const DEFAULT_SIZE_OPTIONS = [10, 20, 50, 100];
 
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+type TranslateFn = TFunction;
 
 interface StandardPaginationOptions {
   current?: number;

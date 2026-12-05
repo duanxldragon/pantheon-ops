@@ -2,6 +2,9 @@ package filedist
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -79,6 +82,8 @@ func transferFailureKey(err error) string {
 		{"copy_failed", "business.filedist.task.copyFailed"},
 		{"verify_remote_file_failed", "business.filedist.task.verifyFailed"},
 		{"verify_remote_size_mismatch", "business.filedist.task.verifyFailed"},
+		{"verify_remote_hash_mismatch", "business.filedist.task.verifyFailed"},
+		{"rename_remote_file_failed", "business.filedist.task.remoteFileFailed"},
 		{"open_local_file_failed", "business.filedist.task.localFileFailed"},
 		{"stat_local_file_failed", "business.filedist.task.localFileFailed"},
 	} {
@@ -211,19 +216,13 @@ func (c *SFTPClient) UploadContext(ctx context.Context, localPath, remotePath st
 	}
 	c.mu.Lock()
 	client := c.sftpClient
+	sshClient := c.sshClient
 	c.mu.Unlock()
 	if client == nil {
 		return fmt.Errorf("not_connected")
 	}
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
-
-	// Open local file
-	localFile, err := os.Open(localPath) // #nosec G304 -- localPath comes from the transfer engine, which derives it from a stored filedist record path under the configured storage root.
-	if err != nil {
-		return fmt.Errorf("open_local_file_failed: %w", err)
-	}
-	defer func() { _ = localFile.Close() }()
 
 	// Create remote directory.
 	// Use path.Dir (slash-separated), never filepath.Dir: remote paths are
@@ -238,29 +237,133 @@ func (c *SFTPClient) UploadContext(ctx context.Context, localPath, remotePath st
 		return fmt.Errorf("create_remote_dir_failed: %w", err)
 	}
 
-	// Create remote file
-	remoteFile, err := client.Create(remotePath)
+	ops := &sftpRemoteFileOps{client: client, sshClient: sshClient}
+	return atomicUploadToRemote(ctx, ops, localPath, remoteDir, remotePath)
+}
+
+type remoteFileOps interface {
+	Create(p string) (io.WriteCloser, error)
+	Open(p string) (io.ReadCloser, error)
+	Remove(p string) error
+	PosixRename(oldp, newp string) error
+	Rename(oldp, newp string) error
+	RemoteSHA256(ctx context.Context, p string) (string, bool)
+}
+
+type sftpRemoteFileOps struct {
+	client    *sftp.Client
+	sshClient *ssh.Client
+}
+
+func (s *sftpRemoteFileOps) Create(p string) (io.WriteCloser, error) {
+	return s.client.Create(p)
+}
+
+func (s *sftpRemoteFileOps) Open(p string) (io.ReadCloser, error) {
+	return s.client.Open(p)
+}
+
+func (s *sftpRemoteFileOps) Remove(p string) error {
+	return s.client.Remove(p)
+}
+
+func (s *sftpRemoteFileOps) PosixRename(oldp, newp string) error {
+	return s.client.PosixRename(oldp, newp)
+}
+
+func (s *sftpRemoteFileOps) Rename(oldp, newp string) error {
+	return s.client.Rename(oldp, newp)
+}
+
+func (s *sftpRemoteFileOps) RemoteSHA256(_ context.Context, p string) (string, bool) {
+	if s.sshClient == nil {
+		return "", false
+	}
+	sess, err := s.sshClient.NewSession()
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = sess.Close() }()
+	quoted := "'" + strings.ReplaceAll(p, "'", "'\\''") + "'"
+	out, err := sess.Output("sha256sum " + quoted)
+	if err != nil {
+		return "", false
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) == 0 || len(fields[0]) != 64 {
+		return "", false
+	}
+	return strings.ToLower(fields[0]), true
+}
+
+func atomicUploadToRemote(ctx context.Context, ops remoteFileOps, localPath, remoteDir, remotePath string) error {
+	localFile, err := os.Open(localPath) // #nosec G304 -- localPath comes from the transfer engine, which derives it from a stored filedist record path under the configured storage root.
+	if err != nil {
+		return fmt.Errorf("open_local_file_failed: %w", err)
+	}
+	defer func() { _ = localFile.Close() }()
+
+	var rnd [8]byte
+	if _, err := rand.Read(rnd[:]); err != nil {
+		return fmt.Errorf("create_remote_file_failed: %w", err)
+	}
+	tmpPath := path.Join(remoteDir, ".pantheon-tmp-"+hex.EncodeToString(rnd[:]))
+
+	remoteFile, err := ops.Create(tmpPath)
 	if err != nil {
 		return fmt.Errorf("create_remote_file_failed: %w", err)
 	}
 
-	// Copy data
-	if _, err := io.Copy(remoteFile, &contextReader{ctx: ctx, reader: localFile}); err != nil {
+	localHash := sha256.New()
+	reader := io.TeeReader(&contextReader{ctx: ctx, reader: localFile}, localHash)
+	if _, err := io.Copy(remoteFile, reader); err != nil {
 		_ = remoteFile.Close()
+		_ = ops.Remove(tmpPath)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		return fmt.Errorf("copy_failed: %w", err)
 	}
-	// Closing flushes the remote handle; a failed close means the upload did
-	// not land, so it must not be reported as success.
 	if err := remoteFile.Close(); err != nil {
+		_ = ops.Remove(tmpPath)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		return fmt.Errorf("close_remote_file_failed: %w", err)
 	}
 
+	expectedSHA := hex.EncodeToString(localHash.Sum(nil))
+	actualSHA, ok := ops.RemoteSHA256(ctx, tmpPath)
+	if !ok {
+		rc, openErr := ops.Open(tmpPath)
+		if openErr != nil {
+			_ = ops.Remove(tmpPath)
+			return fmt.Errorf("verify_remote_file_failed: %w", openErr)
+		}
+		remoteHash := sha256.New()
+		_, copyErr := io.Copy(remoteHash, &contextReader{ctx: ctx, reader: rc})
+		_ = rc.Close()
+		if copyErr != nil {
+			_ = ops.Remove(tmpPath)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("verify_remote_file_failed: %w", copyErr)
+		}
+		actualSHA = hex.EncodeToString(remoteHash.Sum(nil))
+	}
+	if !strings.EqualFold(actualSHA, expectedSHA) {
+		_ = ops.Remove(tmpPath)
+		return fmt.Errorf("verify_remote_hash_mismatch: expected %s got %s", expectedSHA, actualSHA)
+	}
+
+	if err := ops.PosixRename(tmpPath, remotePath); err != nil {
+		_ = ops.Remove(remotePath)
+		if renameErr := ops.Rename(tmpPath, remotePath); renameErr != nil {
+			_ = ops.Remove(tmpPath)
+			return fmt.Errorf("rename_remote_file_failed: %w", renameErr)
+		}
+	}
 	return ctx.Err()
 }
 

@@ -18,6 +18,9 @@ func RegisterPermissionRoutes() error {
 		{Method: "GET", Path: prefix + "/applications"},
 		{Method: "GET", Path: applicationDetail},
 		{Method: "GET", Path: applicationDetail + "/history"},
+		{Method: "GET", Path: applicationDetail + "/resource-tree"},
+		{Method: "GET", Path: applicationDetail + "/diff"},
+		{Method: "GET", Path: applicationDetail + "/sync-status"},
 	}
 	return permissionroutes.Register("business:cicd", []permissionroutes.Binding{
 		{Permission: "business:cicd:argocd:list", Routes: reads},
@@ -33,6 +36,8 @@ func RegisterPermissionRoutes() error {
 			{Method: "POST", Path: applicationDetail + "/sync"},
 			{Method: "POST", Path: applicationDetail + "/refresh"},
 			{Method: "POST", Path: applicationDetail + "/rollback"},
+			{Method: "POST", Path: prefix + "/webhook"},
+			{Method: "POST", Path: prefix + "/webhooks/:source"},
 		}},
 		{Permission: "business:cicd:argocd:delete", Routes: []permissionroutes.Route{
 			{Method: "DELETE", Path: serverDetail},

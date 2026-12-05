@@ -22,7 +22,7 @@ func InitGeneratorModule(r *gin.RouterGroup, db *gorm.DB) {
 			return tenant.ModeCompat
 		}
 		var value string
-		if err := db.Table("system_setting").Where("setting_key = ?", "platform.tenant_mode").Pluck("setting_value", &value).Error; err != nil {
+		if err := db.Table("system_setting").Where("tenant_id = ? AND setting_key = ?", tenant.PlatformGlobalTenantID, "platform.tenant_mode").Pluck("setting_value", &value).Error; err != nil {
 			return tenant.ModeCompat
 		}
 		return value
@@ -35,6 +35,7 @@ func InitGeneratorModule(r *gin.RouterGroup, db *gorm.DB) {
 			readAPI := r.Group("/lowcode/generator").
 				Use(tokenMiddleware).
 				Use(middleware.PlatformScopeTenantContextMiddleware(tenantModeLoader, db)).
+				Use(middleware.PlatformCapabilityMiddleware()).
 				Use(middleware.CasbinMiddleware())
 			{
 				readAPI.GET("/datasources", handler.ListDatasources)
@@ -47,6 +48,7 @@ func InitGeneratorModule(r *gin.RouterGroup, db *gorm.DB) {
 			writeAPI := r.Group("/lowcode/generator").
 				Use(tokenMiddleware).
 				Use(middleware.PlatformScopeTenantContextMiddleware(tenantModeLoader, db)).
+				Use(middleware.PlatformCapabilityMiddleware()).
 				Use(middleware.CasbinMiddleware()).
 				Use(middleware.SecureActionMiddleware())
 			{

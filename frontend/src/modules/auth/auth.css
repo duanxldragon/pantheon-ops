@@ -97,6 +97,40 @@
   overflow-wrap: anywhere;
 }
 
+.auth-mfa-setup-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.auth-mfa-qr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  background: var(--panel-bg-solid);
+}
+
+.auth-mfa-recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.auth-mfa-recovery-code {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-muted);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  text-align: center;
+}
+
 @media (max-width: 768px) {
   .auth-inline-note,
   .auth-detail-summary {
@@ -104,7 +138,9 @@
     flex-direction: column;
   }
 
-  .auth-detail-grid {
+  .auth-detail-grid,
+  .auth-mfa-setup-grid,
+  .auth-mfa-recovery-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -27,7 +27,6 @@ function runPatchScript() {
       env: process.env,
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
     });
     let stdout = '';
     let stderr = '';

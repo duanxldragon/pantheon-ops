@@ -5,7 +5,6 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -283,15 +282,8 @@ func (h *FileDistHandler) DownloadFile(c *gin.Context) {
 		return
 	}
 
-	// Get file path
-	filePath, err := h.storageServiceFor(c).GetFilePath(id, common.GetDataScope(c))
-	if err != nil {
-		common.FailWithCode(c, http.StatusInternalServerError, "get_path_failed")
-		return
-	}
-
-	// Open file
-	file, err := os.Open(filePath) // #nosec G304 -- filePath is built by StorageService.GetFilePath from the stored record path, which is server-generated under the storage root.
+	// Open file stream (supports local disk and S3/MinIO/OSS object storage)
+	file, err := h.storageServiceFor(c).OpenFileStream(c.Request.Context(), id, common.GetDataScope(c))
 	if err != nil {
 		common.FailWithCode(c, http.StatusInternalServerError, "open_file_failed")
 		return

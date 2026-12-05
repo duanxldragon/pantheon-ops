@@ -50,7 +50,7 @@ func InitDynamicModule(r *gin.RouterGroup, db *gorm.DB) {
 			return tenant.ModeCompat
 		}
 		var value string
-		if err := db.Table("system_setting").Where("setting_key = ?", "platform.tenant_mode").Pluck("setting_value", &value).Error; err != nil {
+		if err := db.Table("system_setting").Where("tenant_id = ? AND setting_key = ?", tenant.PlatformGlobalTenantID, "platform.tenant_mode").Pluck("setting_value", &value).Error; err != nil {
 			return tenant.ModeCompat
 		}
 		return value
@@ -66,6 +66,7 @@ func InitDynamicModule(r *gin.RouterGroup, db *gorm.DB) {
 				readAPI := r.Group("/lowcode/dynamic-modules").
 					Use(tokenMiddleware).
 					Use(middleware.PlatformScopeTenantContextMiddleware(tenantModeLoader, db)).
+					Use(middleware.PlatformCapabilityMiddleware()).
 					Use(middleware.CasbinMiddleware()).
 					Use(DynamicModuleEnvGuard())
 				{
@@ -77,6 +78,7 @@ func InitDynamicModule(r *gin.RouterGroup, db *gorm.DB) {
 				writeAPI := r.Group("/lowcode/dynamic-modules").
 					Use(tokenMiddleware).
 					Use(middleware.PlatformScopeTenantContextMiddleware(tenantModeLoader, db)).
+					Use(middleware.PlatformCapabilityMiddleware()).
 					Use(middleware.CasbinMiddleware()).
 					Use(DynamicModuleEnvGuard()).
 					Use(middleware.SecureActionMiddleware())

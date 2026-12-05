@@ -1,4 +1,6 @@
+import type React from 'react';
 import type { LazyExoticComponent, ComponentType } from 'react';
+import type { NavigateFunction } from 'react-router-dom';
 import type { RegisteredComponentKey } from './componentRegistry';
 import type { MenuIconKey } from '../menu/icon';
 import type { PlanFeatureKey } from '../entitlements/plans';
@@ -115,23 +117,38 @@ export interface DashboardDomainOverviewWidget extends DashboardWidgetBase {
   summary: (summary: DashboardSummarySnapshot | null, t: TFunction) => string;
 }
 
+export interface DashboardOperationalWidgetRenderContext {
+  snapshot: DashboardOperationalSnapshot;
+  loading: boolean;
+  stale: boolean;
+  navigate: NavigateFunction;
+}
+
+export type DashboardOperationalWidgetRenderer = (
+  ctx: DashboardOperationalWidgetRenderContext,
+) => React.ReactNode;
+
 export interface DashboardStatusSummaryWidget extends DashboardWidgetBase {
   dataSource?: DashboardOperationalDataSource;
+  render?: DashboardOperationalWidgetRenderer;
   slot: 'status-summary';
 }
 
 export interface DashboardAttentionQueueWidget extends DashboardWidgetBase {
   dataSource?: DashboardOperationalDataSource;
+  render?: DashboardOperationalWidgetRenderer;
   slot: 'attention-queue';
 }
 
 export interface DashboardTrendSnapshotWidget extends DashboardWidgetBase {
   dataSource?: DashboardOperationalDataSource;
+  render?: DashboardOperationalWidgetRenderer;
   slot: 'trend-snapshot';
 }
 
 export interface DashboardRecentActivityWidget extends DashboardWidgetBase {
   dataSource?: DashboardOperationalDataSource;
+  render?: DashboardOperationalWidgetRenderer;
   slot: 'recent-activity';
 }
 
@@ -187,6 +204,11 @@ export interface ModuleMenuMeta {
   activeMenu?: string;
 }
 
+export interface ModuleDashboardConfig {
+  /** Keep visible business operational widgets primary and allow folding the platform governance baseline. */
+  businessFirst?: boolean;
+}
+
 export interface ModuleConfig {
   name: string;
   scope: ModuleScope;
@@ -194,6 +216,7 @@ export interface ModuleConfig {
   menus?: ModuleMenuMeta[];
   routeDataWarmers?: RouteDataWarmer[];
   dashboardWidgets?: DashboardWidgetDefinition[];
+  dashboardConfig?: ModuleDashboardConfig;
   permissions?: string[];
   i18nNamespaces?: string[];
   featureFlags?: string[];

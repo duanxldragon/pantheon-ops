@@ -2,10 +2,13 @@ package pkg
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,7 +20,208 @@ import (
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
 
-var errKubeconfigInvalid = errors.New("k8s.kubeconfig_invalid")
+// Impersonation and kubeconfig validation errors.
+var (
+	errKubeconfigInvalid            = errors.New("k8s.kubeconfig_invalid")
+	ErrImpersonationIdentityInvalid = errors.New("k8s.impersonation.identity_invalid")
+	ErrImpersonationHeaderSpoofed   = errors.New("k8s.impersonation.spoofed_header_rejected")
+	ErrImpersonationGroupForbidden  = errors.New("k8s.impersonation.privileged_group_forbidden")
+)
+
+const (
+	// ImpersonationSubjectPrefix is the immutable namespace prefix for every
+	// server-derived Kubernetes impersonated user and OIDC subject.
+	ImpersonationSubjectPrefix = "pantheon:"
+)
+
+// ImpersonationIdentity carries the authenticated platform user identity that
+// the proxy ServiceAccount will impersonate when talking to a Kubernetes API
+// server. The K8s UserName and base tenant Group are ALWAYS derived server-side
+// from TenantID and UserID — never from client-supplied headers or free-form
+// subject strings.
+type ImpersonationIdentity struct {
+	TenantID uint64
+	UserID   uint64
+	Username string
+	Groups   []string
+}
+
+// DualIdentityAudit records both the proxy ServiceAccount identity and the
+// impersonated end-user identity for dual-identity audit trails.
+type DualIdentityAudit struct {
+	ClusterID           uint64    `json:"clusterId"`
+	ProxyIdentity       string    `json:"proxyIdentity"`
+	ImpersonatedSubject string    `json:"impersonatedSubject"`
+	ImpersonatedGroups  []string  `json:"impersonatedGroups"`
+	TenantID            uint64    `json:"tenantId"`
+	UserID              uint64    `json:"userId"`
+	Username            string    `json:"username"`
+	RecordedAt          time.Time `json:"recordedAt"`
+}
+
+// ToAuditJSON serializes the dual-identity audit record for operation logs.
+func (a DualIdentityAudit) ToAuditJSON() string {
+	raw, err := json.Marshal(a)
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
+}
+
+// FormatImpersonationSubject derives the canonical Kubernetes User subject
+// from the immutable Base tenantId and userId: `pantheon:t<tenantId>:u<userId>`.
+func FormatImpersonationSubject(tenantID, userID uint64) string {
+	return fmt.Sprintf("%st%d:u%d", ImpersonationSubjectPrefix, tenantID, userID)
+}
+
+// FormatImpersonationTenantGroup derives the canonical Kubernetes tenant group
+// `pantheon:t<tenantId>`.
+func FormatImpersonationTenantGroup(tenantID uint64) string {
+	return fmt.Sprintf("%st%d", ImpersonationSubjectPrefix, tenantID)
+}
+
+// RejectSpoofedImpersonationHeaders fails closed if an incoming HTTP request
+// contains any client-supplied Kubernetes impersonation header (`Impersonate-*`
+// or `X-Impersonate-*`). Frontend or external callers must NEVER control
+// Kubernetes impersonation targets.
+func RejectSpoofedImpersonationHeaders(headers http.Header) error {
+	for name := range headers {
+		lower := strings.ToLower(strings.TrimSpace(name))
+		if strings.HasPrefix(lower, "impersonate-") || strings.HasPrefix(lower, "x-impersonate-") {
+			return fmt.Errorf("%w: header %q is forbidden from clients", ErrImpersonationHeaderSpoofed, name)
+		}
+	}
+	return nil
+}
+
+// DeriveImpersonationIdentity validates incoming headers against spoofing and
+// builds a server-derived ImpersonationIdentity from authenticated session
+// claims (tenantID, userID, username).
+func DeriveImpersonationIdentity(tenantID, userID uint64, username string, incomingHeaders http.Header, extraGroups ...string) (ImpersonationIdentity, error) {
+	if err := RejectSpoofedImpersonationHeaders(incomingHeaders); err != nil {
+		return ImpersonationIdentity{}, err
+	}
+	identity := ImpersonationIdentity{
+		TenantID: tenantID,
+		UserID:   userID,
+		Username: strings.TrimSpace(username),
+		Groups:   extraGroups,
+	}
+	if _, _, err := identity.Canonical(); err != nil {
+		return ImpersonationIdentity{}, err
+	}
+	return identity, nil
+}
+
+// Canonical validates the identity and returns the server-derived subject and
+// sanitized, deduplicated groups. Privileged Kubernetes system groups (such as
+// `system:masters`) are unconditionally rejected.
+func (id ImpersonationIdentity) Canonical() (subject string, groups []string, err error) {
+	if id.UserID == 0 {
+		return "", nil, fmt.Errorf("%w: userID must be greater than zero", ErrImpersonationIdentityInvalid)
+	}
+	subject = FormatImpersonationSubject(id.TenantID, id.UserID)
+	tenantGroup := FormatImpersonationTenantGroup(id.TenantID)
+	seen := map[string]struct{}{tenantGroup: {}}
+	groups = []string{tenantGroup}
+	for _, rawGroup := range id.Groups {
+		g := strings.TrimSpace(rawGroup)
+		if g == "" {
+			continue
+		}
+		if isForbiddenImpersonationGroup(g) {
+			return "", nil, fmt.Errorf("%w: group %q is not allowed", ErrImpersonationGroupForbidden, g)
+		}
+		if _, exists := seen[g]; exists {
+			continue
+		}
+		seen[g] = struct{}{}
+		groups = append(groups, g)
+	}
+	slices.Sort(groups[1:])
+	return subject, groups, nil
+}
+
+func isForbiddenImpersonationGroup(group string) bool {
+	lower := strings.ToLower(strings.TrimSpace(group))
+	if strings.HasPrefix(lower, "system:") || strings.HasPrefix(lower, "kubeadm:") {
+		return true
+	}
+	return lower == "cluster-admin"
+}
+
+// ExtractProxyIdentity returns the logical kubeconfig user identity representing
+// the platform proxy ServiceAccount (never secrets or token values).
+func ExtractProxyIdentity(kubeconfig string) string {
+	cfg, err := clientcmd.Load([]byte(kubeconfig))
+	if err != nil || cfg == nil {
+		return "unknown-proxy"
+	}
+	if ctx, ok := cfg.Contexts[cfg.CurrentContext]; ok && ctx != nil && strings.TrimSpace(ctx.AuthInfo) != "" {
+		return strings.TrimSpace(ctx.AuthInfo)
+	}
+	for name := range cfg.AuthInfos {
+		if strings.TrimSpace(name) != "" {
+			return strings.TrimSpace(name)
+		}
+	}
+	return "unknown-proxy"
+}
+
+// RESTConfigForIdentity builds a Kubernetes REST config that authenticates with
+// the minimal-privilege proxy kubeconfig and impersonates the server-derived
+// user identity. Any impersonation config embedded in the kubeconfig is wiped
+// and replaced by the canonical server-derived identity.
+func RESTConfigForIdentity(clusterID uint64, kubeconfig string, identity ImpersonationIdentity) (*rest.Config, DualIdentityAudit, error) {
+	subject, groups, err := identity.Canonical()
+	if err != nil {
+		return nil, DualIdentityAudit{}, err
+	}
+	restConfig, err := RESTConfigFromKubeconfig(kubeconfig)
+	if err != nil {
+		return nil, DualIdentityAudit{}, err
+	}
+	restConfig.Impersonate = rest.ImpersonationConfig{
+		UserName: subject,
+		Groups:   groups,
+		Extra: map[string][]string{
+			"pantheon.tenant": {strconv.FormatUint(identity.TenantID, 10)},
+			"pantheon.user":   {strconv.FormatUint(identity.UserID, 10)},
+		},
+	}
+	audit := DualIdentityAudit{
+		ClusterID:           clusterID,
+		ProxyIdentity:       ExtractProxyIdentity(kubeconfig),
+		ImpersonatedSubject: subject,
+		ImpersonatedGroups:  append([]string(nil), groups...),
+		TenantID:            identity.TenantID,
+		UserID:              identity.UserID,
+		Username:            strings.TrimSpace(identity.Username),
+		RecordedAt:          time.Now().UTC(),
+	}
+	return restConfig, audit, nil
+}
+
+// NewClientForIdentity builds a Kubernetes Clientset configured with controlled
+// server-side impersonation for the specified platform user identity.
+func NewClientForIdentity(clusterID uint64, kubeconfig string, identity ImpersonationIdentity) (*kubernetes.Clientset, DualIdentityAudit, error) {
+	return newClientForIdentityWithDialer(clusterID, kubeconfig, identity, nil)
+}
+
+func newClientForIdentityWithDialer(clusterID uint64, kubeconfig string, identity ImpersonationIdentity, dial func(ctx context.Context, network, addr string) (net.Conn, error)) (*kubernetes.Clientset, DualIdentityAudit, error) {
+	restConfig, audit, err := RESTConfigForIdentity(clusterID, kubeconfig, identity)
+	if err != nil {
+		return nil, DualIdentityAudit{}, err
+	}
+	if dial != nil {
+		restConfig.Dial = dial
+	}
+	clientset, err := kubernetes.NewForConfig(restConfig)
+	if err != nil {
+		return nil, DualIdentityAudit{}, errKubeconfigInvalid
+	}
+	return clientset, audit, nil
+}
 
 // NewClientFromKubeconfig builds a kubernetes Clientset from a raw kubeconfig
 // payload. The clientset is created lazily; no connection is established until
@@ -57,6 +261,9 @@ func validateEmbeddedCredentials(cfg *clientcmdapi.Config) error {
 		}
 		if auth.Exec != nil || auth.AuthProvider != nil || auth.TokenFile != "" || auth.ClientCertificate != "" || auth.ClientKey != "" {
 			return fmt.Errorf("%w: user %q requires exec/auth-provider or local credential files", errKubeconfigInvalid, name)
+		}
+		if strings.TrimSpace(auth.Impersonate) != "" || len(auth.ImpersonateGroups) > 0 || len(auth.ImpersonateUserExtra) > 0 {
+			return fmt.Errorf("%w: user %q embedded impersonation fields are forbidden", errKubeconfigInvalid, name)
 		}
 	}
 	for name, cl := range cfg.Clusters {

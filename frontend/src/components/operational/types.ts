@@ -20,6 +20,13 @@ export interface TaskLogViewerLabels extends OperationalStateLabels {
   resume: React.ReactNode;
   wrap: string;
   showingRows: string;
+  levelPlaceholder?: string;
+  sourcePlaceholder?: string;
+  copy?: React.ReactNode;
+  copied?: React.ReactNode;
+  download?: React.ReactNode;
+  followTail?: string;
+  bufferedCount?: string;
 }
 
 export interface ChangeDiffLine {
@@ -80,4 +87,6 @@ export interface ExecutionStep {
   status: 'pending' | 'running' | 'success' | 'warning' | 'failed' | 'skipped' | 'canceled';
   durationMs?: number;
   attempts?: number;
+  subtitle?: React.ReactNode;
+  errorSummary?: React.ReactNode;
 }

@@ -95,21 +95,25 @@ type AlertRuleListResponse struct {
 
 // AlertEvent represents a fired alert event.
 type AlertEvent struct {
-	ID          uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID    uint64         `gorm:"column:tenant_id;not null;default:0" json:"-"`
-	DeptID      uint64         `gorm:"column:dept_id;index" json:"deptId"`
-	RuleID      uint64         `gorm:"not null;index" json:"ruleId"`
-	RuleName    string         `gorm:"size:128;not null" json:"ruleName"`
-	Severity    string         `gorm:"size:32;not null" json:"severity"`
-	Status      string         `gorm:"size:32;not null" json:"status"` // firing, resolved
-	Value       float64        `json:"value"`
-	Query       string         `gorm:"type:text" json:"query"`
-	Labels      datatypes.JSON `json:"labels"`
-	Annotations datatypes.JSON `json:"annotations"`
-	FiredAt     time.Time      `gorm:"not null;index" json:"firedAt"`
-	ResolvedAt  *time.Time     `json:"resolvedAt,omitempty"`
-	CreatedAt   time.Time      `json:"createdAt"`
-	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+	ID              uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID        uint64         `gorm:"column:tenant_id;not null;default:0" json:"-"`
+	DeptID          uint64         `gorm:"column:dept_id;index" json:"deptId"`
+	RuleID          uint64         `gorm:"not null;index" json:"ruleId"`
+	RuleName        string         `gorm:"size:128;not null" json:"ruleName"`
+	Severity        string         `gorm:"size:32;not null" json:"severity"`
+	Status          string         `gorm:"size:32;not null" json:"status"` // firing, acknowledged, silenced, resolved
+	Value           float64        `json:"value"`
+	Query           string         `gorm:"type:text" json:"query"`
+	Labels          datatypes.JSON `json:"labels"`
+	Annotations     datatypes.JSON `json:"annotations"`
+	FiredAt         time.Time      `gorm:"not null;index" json:"firedAt"`
+	AckBy           string         `gorm:"column:ack_by;size:64" json:"ackBy,omitempty"`
+	AckAt           *time.Time     `gorm:"column:ack_at" json:"ackAt,omitempty"`
+	SilencedUntil   *time.Time     `gorm:"column:silenced_until" json:"silencedUntil,omitempty"`
+	DispositionNote string         `gorm:"column:disposition_note;type:text" json:"dispositionNote,omitempty"`
+	ResolvedAt      *time.Time     `json:"resolvedAt,omitempty"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 // TableName returns the biz_observability_alert_event table name.
@@ -119,19 +123,34 @@ func (AlertEvent) TableName() string {
 
 // AlertEventResponse is the fired-alert shape returned to clients.
 type AlertEventResponse struct {
-	ID          uint64            `json:"id"`
-	DeptID      uint64            `json:"deptId"`
-	RuleID      uint64            `json:"ruleId"`
-	RuleName    string            `json:"ruleName"`
-	Severity    string            `json:"severity"`
-	Status      string            `json:"status"`
-	Value       float64           `json:"value"`
-	Query       string            `json:"query"`
-	Labels      map[string]string `json:"labels"`
-	Annotations map[string]string `json:"annotations"`
-	FiredAt     time.Time         `json:"firedAt"`
-	ResolvedAt  *time.Time        `json:"resolvedAt,omitempty"`
-	CreatedAt   time.Time         `json:"createdAt"`
+	ID              uint64            `json:"id"`
+	DeptID          uint64            `json:"deptId"`
+	RuleID          uint64            `json:"ruleId"`
+	RuleName        string            `json:"ruleName"`
+	Severity        string            `json:"severity"`
+	Status          string            `json:"status"`
+	Value           float64           `json:"value"`
+	Query           string            `json:"query"`
+	Labels          map[string]string `json:"labels"`
+	Annotations     map[string]string `json:"annotations"`
+	FiredAt         time.Time         `json:"firedAt"`
+	AckBy           string            `json:"ackBy,omitempty"`
+	AckAt           *time.Time        `json:"ackAt,omitempty"`
+	SilencedUntil   *time.Time        `json:"silencedUntil,omitempty"`
+	DispositionNote string            `json:"dispositionNote,omitempty"`
+	ResolvedAt      *time.Time        `json:"resolvedAt,omitempty"`
+	CreatedAt       time.Time         `json:"createdAt"`
+}
+
+// AlertEventDispositionRequest carries an optional note for ack/resolve actions.
+type AlertEventDispositionRequest struct {
+	Note string `json:"note"`
+}
+
+// AlertEventSilenceRequest carries duration and reason for silencing an alert event.
+type AlertEventSilenceRequest struct {
+	DurationMinutes int    `json:"durationMinutes"`
+	Reason          string `json:"reason"`
 }
 
 // AlertEventListQuery filters and paginates alert events.

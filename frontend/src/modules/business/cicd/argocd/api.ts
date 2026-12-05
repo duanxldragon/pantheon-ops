@@ -159,11 +159,87 @@ export function deleteArgoCDApplication(id: number) {
   return apiRequest<{ deleted: boolean }>({ url: `/business/cicd/argocd/applications/${id}`, method: 'delete' });
 }
 
-export function syncArgoCDApplication(id: number, revision?: string) {
+export interface ArgoCDSyncOptions {
+  revision?: string;
+  prune?: boolean;
+  dryRun?: boolean;
+}
+
+export function syncArgoCDApplication(id: number, options?: string | ArgoCDSyncOptions) {
+  const data: ArgoCDSyncOptions =
+    typeof options === 'string' ? { revision: options } : (options ?? {});
   return apiRequest<{ id: number; status: string }>({
     url: `/business/cicd/argocd/applications/${id}/sync`,
     method: 'post',
-    data: { revision },
+    data,
+  });
+}
+
+export interface ArgoCDResourceTreeNode {
+  group?: string;
+  version?: string;
+  kind: string;
+  namespace?: string;
+  name: string;
+  uid?: string;
+  parentRefs?: Array<{ kind?: string; name?: string; uid?: string }>;
+  health?: { status?: string; message?: string };
+  syncStatus?: string;
+  status?: string;
+}
+
+export interface ArgoCDResourceTreeResp {
+  nodes: ArgoCDResourceTreeNode[];
+}
+
+export function getArgoCDResourceTree(appId: number) {
+  return apiRequest<ArgoCDResourceTreeResp>({
+    url: `/business/cicd/argocd/applications/${appId}/resource-tree`,
+    method: 'get',
+  });
+}
+
+export interface ArgoCDDiffItem {
+  group?: string;
+  kind: string;
+  namespace?: string;
+  name: string;
+  liveState?: string;
+  targetState?: string;
+  normalizedLiveState?: string;
+  predictedLiveState?: string;
+  modified?: boolean;
+}
+
+export interface ArgoCDDiffResp {
+  applicationName?: string;
+  revision?: string;
+  items: ArgoCDDiffItem[];
+}
+
+export function getArgoCDApplicationDiff(appId: number) {
+  return apiRequest<ArgoCDDiffResp>({
+    url: `/business/cicd/argocd/applications/${appId}/diff`,
+    method: 'get',
+  });
+}
+
+export interface ArgoCDSyncStatusResp {
+  applicationId?: number;
+  applicationName?: string;
+  syncStatus?: string;
+  healthStatus?: string;
+  revision?: string;
+  operationPhase?: string;
+  operationMessage?: string;
+  startedAt?: string;
+}
+
+export function getArgoCDSyncStatus(appId: number) {
+  return apiRequest<ArgoCDSyncStatusResp>({
+    url: `/business/cicd/argocd/applications/${appId}/sync-status`,
+    method: 'get',
+    skipErrorMessage: true,
   });
 }
 

@@ -330,8 +330,8 @@ func TestDataScopeMiddlewareMergesMultipleRolePoliciesDeterministically(t *testi
 		if scope.Mode != common.DataScopeModeCustom {
 			t.Fatalf("expected custom scope, got %+v", scope)
 		}
-		if len(scope.DeptIDs) != 2 || scope.DeptIDs[0] != 10 || scope.DeptIDs[1] != 20 {
-			t.Fatalf("expected merged custom dept ids [10 20], got %+v", scope.DeptIDs)
+		if len(scope.DeptIDs) != 3 || scope.DeptIDs[0] != 10 || scope.DeptIDs[1] != 20 || scope.DeptIDs[2] != 42 {
+			t.Fatalf("expected merged custom+dept ids [10 20 42], got %+v", scope.DeptIDs)
 		}
 		common.Success(c, gin.H{"mode": scope.Mode})
 	})

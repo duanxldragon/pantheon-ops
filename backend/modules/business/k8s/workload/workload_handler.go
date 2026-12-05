@@ -41,6 +41,8 @@ func (h *WorkloadHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/workloads", h.List)
 	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/pods", h.GetPods)
 	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/events", h.GetEvents)
+	r.GET("/clusters/:id/workloads/:namespace/:kind/:name/yaml", h.GetYAML)
+	r.PUT("/clusters/:id/workloads/:namespace/:kind/:name/yaml", h.UpdateYAML)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/scale", h.Scale)
 	r.POST("/clusters/:id/workloads/:namespace/:kind/:name/restart", h.Restart)
 	r.GET("/clusters/:id/pods/:namespace/:podName/logs", h.PodLogs)
@@ -137,23 +139,60 @@ func (h *WorkloadHandler) Restart(c *gin.Context) {
 	common.Success(c, nil)
 }
 
-// workloadErrorCode maps a stale-resource-version conflict (common.ErrConflict)
-// to code 409 so callers retry with a fresh resourceVersion. Namespace
-// ownership rejections are 403 — the caller cannot retry them away — matching
-// the service and ingress handlers; every other provider failure stays generic
-// code 500 under the same message key.
+// GetYAML returns the full YAML manifest of a workload.
+func (h *WorkloadHandler) GetYAML(c *gin.Context) {
+	clusterID, namespace, kind, name, ok := parseWorkloadParams(c)
+	if !ok {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	resp, err := h.service(c).GetYAML(clusterID, namespace, kind, name, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, workloadErrorCode(err), err, msgWorkloadNotFound)
+		return
+	}
+	common.Success(c, resp)
+}
+
+// UpdateYAML applies an edited YAML manifest to an existing workload.
+func (h *WorkloadHandler) UpdateYAML(c *gin.Context) {
+	common.SetAuditMetadata(c, "k8s.workload.audit.update_yaml", common.BusinessUpdate)
+
+	clusterID, namespace, kind, name, ok := parseWorkloadParams(c)
+	if !ok {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeForKind(kind), rbac.ActionUpdate) {
+		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		return
+	}
+	var req UpdateWorkloadYAMLRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	resp, err := h.service(c).UpdateYAML(clusterID, namespace, kind, name, req.YAML, req.ResourceVersion, common.GetDataScope(c))
+	if err != nil {
+		common.FailWithError(c, workloadErrorCode(err), err, msgWorkloadUpdateFail)
+		return
+	}
+	common.Success(c, resp)
+}
+
+// workloadErrorCode maps service failures into 400/401/403/404/409 envelope
+// codes instead of flattening every error to 500.
 func workloadErrorCode(err error) int {
 	if errors.Is(err, common.ErrConflict) {
 		return codeConflict
 	}
-	if errors.Is(err, common.ErrForbidden) {
-		return common.CodeForbidden
+	code := common.CodeForError(err)
+	if code != common.CodeError || err == nil {
+		return code
 	}
-	if err != nil {
-		switch err.Error() {
-		case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
-			return common.CodeForbidden
-		}
+	switch err.Error() {
+	case "k8s.namespace.binding_required", "k8s.namespace.binding_invalid", "k8s.namespace.action_forbidden":
+		return common.CodeForbidden
 	}
 	return common.CodeError
 }

@@ -223,12 +223,17 @@ func (c *ArgoCDClient) GetApplicationStatus(ctx context.Context, appName string)
 
 // SyncApplication triggers a sync operation for an application.
 func (c *ArgoCDClient) SyncApplication(ctx context.Context, appName, revision string) error {
+	return c.SyncApplicationWithOptions(ctx, appName, SyncOptions{Revision: revision})
+}
+
+// SyncApplicationWithOptions triggers a sync operation with revision, prune, and dryRun flags.
+func (c *ArgoCDClient) SyncApplicationWithOptions(ctx context.Context, appName string, opts SyncOptions) error {
 	reqURL := fmt.Sprintf("%s/api/v1/applications/%s/sync", c.endpoint, url.PathEscape(appName))
 
 	body := map[string]interface{}{
-		"revision": revision,
-		"prune":    false,
-		"dryRun":   false,
+		"revision": opts.Revision,
+		"prune":    opts.Prune,
+		"dryRun":   opts.DryRun,
 	}
 
 	jsonBody, err := json.Marshal(body)

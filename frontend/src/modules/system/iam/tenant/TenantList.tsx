@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Card,
@@ -94,10 +94,8 @@ interface TenantFormValues {
 
 const emptyQuery: TenantListQueryState = { keyword: '', page: 1, pageSize: 10 };
 
-// One bounded page of candidate users for the member picker. The user-list
-// endpoint caps a page at 100; 50 keeps the dropdown snappy and the request
-// single, and the picker filters this set locally instead of searching.
-const MEMBER_CANDIDATE_PAGE_SIZE = 50;
+const MEMBER_CANDIDATE_PAGE_SIZE = 20;
+const MEMBER_SEARCH_DEBOUNCE_MS = 250;
 
 const planTone: Record<string, string> = {
   free: 'gray',
@@ -193,6 +191,8 @@ const TenantList: React.FC = () => {
   const [memberForm] = Form.useForm<{ userId: number; role: string }>();
   const [memberCandidates, setMemberCandidates] = useState<UserListRow[]>([]);
   const [candidateLoading, setCandidateLoading] = useState(false);
+  const candidateSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const candidateRequestIdRef = useRef(0);
 
   const loadData = useCallback(async (next: TenantListQueryState) => {
     setLoading(true);
@@ -305,28 +305,58 @@ const TenantList: React.FC = () => {
     [reportUnexpectedError],
   );
 
-  // The member dialog used to ask for a raw numeric user id, which is how a
-  // typo became a membership row naming nobody. Candidates come from the
-  // existing user-list API under the scope the request interceptor already
-  // carries; this is a picker, not a second user browser, so it reads one
-  // bounded page (the server caps a page at 100) and filters it locally.
-  const loadMemberCandidates = useCallback(async () => {
-    if (!canBrowseUsers) {
-      setMemberCandidates([]);
-      return;
-    }
-    setCandidateLoading(true);
-    try {
-      const resp = await getUserList({ page: 1, pageSize: MEMBER_CANDIDATE_PAGE_SIZE });
-      setMemberCandidates(resp.items ?? []);
-    } catch {
-      // The request layer already reports the failure; an empty candidate list
-      // with its own empty state is the honest fallback for a picker.
-      setMemberCandidates([]);
-    } finally {
-      setCandidateLoading(false);
-    }
-  }, [canBrowseUsers]);
+  // Remote candidate search so tenants with >50 users can locate any eligible user.
+  const loadMemberCandidates = useCallback(
+    async (keyword?: string) => {
+      if (!canBrowseUsers) {
+        setMemberCandidates([]);
+        return;
+      }
+      const requestId = candidateRequestIdRef.current + 1;
+      candidateRequestIdRef.current = requestId;
+      setCandidateLoading(true);
+      try {
+        const trimmed = keyword?.trim();
+        const resp = await getUserList({
+          page: 1,
+          pageSize: MEMBER_CANDIDATE_PAGE_SIZE,
+          keyword: trimmed || undefined,
+        });
+        if (candidateRequestIdRef.current === requestId) {
+          setMemberCandidates(resp.items ?? []);
+        }
+      } catch {
+        if (candidateRequestIdRef.current === requestId) {
+          setMemberCandidates([]);
+        }
+      } finally {
+        if (candidateRequestIdRef.current === requestId) {
+          setCandidateLoading(false);
+        }
+      }
+    },
+    [canBrowseUsers],
+  );
+
+  const handleCandidateSearch = useCallback(
+    (keyword: string) => {
+      if (candidateSearchTimerRef.current) {
+        clearTimeout(candidateSearchTimerRef.current);
+      }
+      candidateSearchTimerRef.current = setTimeout(() => {
+        void loadMemberCandidates(keyword);
+      }, MEMBER_SEARCH_DEBOUNCE_MS);
+    },
+    [loadMemberCandidates],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (candidateSearchTimerRef.current) {
+        clearTimeout(candidateSearchTimerRef.current);
+      }
+    };
+  }, []);
 
   // Only the currently loaded member page is known here, so a member on a later
   // page can still be offered. That is survivable: re-adding a non-owner row
@@ -359,6 +389,11 @@ const TenantList: React.FC = () => {
   );
 
   const closeMembers = useCallback(() => {
+    if (candidateSearchTimerRef.current) {
+      clearTimeout(candidateSearchTimerRef.current);
+      candidateSearchTimerRef.current = null;
+    }
+    candidateRequestIdRef.current += 1;
     setMemberVisible(false);
     setMemberTarget(null);
     setMembers([]);
@@ -916,6 +951,8 @@ const TenantList: React.FC = () => {
           >
             <Select
               showSearch
+              filterOption={false}
+              onSearch={handleCandidateSearch}
               loading={candidateLoading}
               disabled={!canBrowseUsers}
               placeholder={t('system.tenant.member.userSelectSearch')}

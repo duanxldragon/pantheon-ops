@@ -4,7 +4,6 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
-  Input,
   InputNumber,
   Message,
   Popconfirm,
@@ -13,7 +12,7 @@ import {
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconRefresh, IconEye, IconInfoCircle } from '@arco-design/web-react/icon';
+import { IconRefresh, IconEye, IconInfoCircle, IconCode } from '@arco-design/web-react/icon';
 import {
   AppDrawer,
   AppModal,
@@ -26,19 +25,20 @@ import {
   PageLoading,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import { useOpsContext } from '../../shared/opsContextStore';
 import {
-  getK8sClusterList,
   getK8sWorkloadEvents,
   getK8sWorkloadList,
   getK8sWorkloadPods,
   restartK8sWorkload,
   scaleK8sWorkload,
-  type K8sClusterRow,
   type K8sEventRow,
   type K8sPodRow,
   type K8sWorkloadRow,
 } from '../api';
+import K8sContextBar from '../components/K8sContextBar';
 import PodLogViewer from './PodLogViewer';
+import WorkloadDetailDrawer from './WorkloadDetailDrawer';
 import '../../../../assets/list-page.css';
 
 const kindColor: Record<string, string> = {
@@ -159,7 +159,7 @@ function WorkloadPodsPanel({
 export default function WorkloadList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
-  const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
+  const { context: opsContext } = useOpsContext();
   // Stable deep link from a service instance: ?clusterId=&namespace=&kind=&name=.
   // The selection is tagged with the link signature so a new link (or any user
   // change) is honoured without a setState-in-effect reset.
@@ -172,23 +172,29 @@ export default function WorkloadList() {
   const linkSignature = `${linkedClusterId ?? ''}|${linkedNamespace}|${linkedKind}|${linkedKeyword}`;
   const [selection, setSelection] = useState({
     signature: linkSignature,
-    clusterId: linkedClusterId,
-    namespace: linkedNamespace,
+    clusterId: linkedClusterId ?? opsContext.clusterId,
+    namespace: linkedNamespace || opsContext.namespace || '',
     kind: linkedKind,
     keyword: linkedKeyword,
   });
-  const clusterId = selection.signature === linkSignature ? selection.clusterId : linkedClusterId;
-  const namespace = selection.signature === linkSignature ? selection.namespace : linkedNamespace;
+  const clusterId = (selection.signature === linkSignature ? selection.clusterId : linkedClusterId) ?? opsContext.clusterId;
+  const namespace = selection.signature === linkSignature ? selection.namespace : (linkedNamespace || opsContext.namespace || '');
   const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
   const keyword = selection.signature === linkSignature ? selection.keyword : linkedKeyword;
   const updateSelection = useCallback((patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string; keyword: string }>) => {
     setSelection((current) => {
       const base = current.signature === linkSignature
         ? current
-        : { signature: linkSignature, clusterId: linkedClusterId, namespace: linkedNamespace, kind: linkedKind, keyword: linkedKeyword };
+        : {
+            signature: linkSignature,
+            clusterId: linkedClusterId ?? opsContext.clusterId,
+            namespace: linkedNamespace || opsContext.namespace || '',
+            kind: linkedKind,
+            keyword: linkedKeyword,
+          };
       return { ...base, ...patch, signature: linkSignature };
     });
-  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword]);
+  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword, opsContext.clusterId, opsContext.namespace]);
   const [data, setData] = useState<K8sWorkloadRow[]>([]);
   const [continueToken, setContinueToken] = useState('');
   const [loading, setLoading] = useState(false);
@@ -210,24 +216,10 @@ export default function WorkloadList() {
   const [eventsLoading, setEventsLoading] = useState(false);
 
   const [logTarget, setLogTarget] = useState<{ clusterId: number; namespace: string; podName: string } | null>(null);
+  const [detailTarget, setDetailTarget] = useState<{ workload: K8sWorkloadRow; tab: 'overview' | 'logs' | 'yaml' } | null>(null);
 
   const canScale = hasPerm('business:k8s:workload:scale');
   const canRestart = hasPerm('business:k8s:workload:restart');
-
-  const loadClusters = useCallback(async () => {
-    try {
-      const result = await getK8sClusterList({ page: 1, pageSize: 100 });
-      setClusters(result.items);
-    } catch {
-      // cluster options load is best-effort
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadClusters();
-    });
-  }, [loadClusters]);
 
   const loadData = useCallback(async () => {
     if (!clusterId) {
@@ -403,7 +395,20 @@ export default function WorkloadList() {
         width: 130,
         render: (_: unknown, row) => <Tag color={kindColor[row.kind] || 'gray'}>{row.kind}</Tag>,
       },
-      { title: t('business.k8s.workload.field.name'), dataIndex: 'name', width: 200 },
+      {
+        title: t('business.k8s.workload.field.name'),
+        dataIndex: 'name',
+        width: 220,
+        render: (_: unknown, row) => (
+          <Button
+            type="text"
+            size="small"
+            onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}
+          >
+            {row.name}
+          </Button>
+        ),
+      },
       { title: t('business.k8s.workload.field.namespace'), dataIndex: 'namespace', width: 160 },
       {
         title: t('business.k8s.workload.field.replicas'),
@@ -435,10 +440,18 @@ export default function WorkloadList() {
       { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: 100 },
       {
         title: t('common.action'),
-        width: 300,
+        width: 340,
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
+            <Button
+              type="text"
+              size="small"
+              icon={<IconCode />}
+              onClick={() => setDetailTarget({ workload: row, tab: 'yaml' })}
+            >
+              {t('business.k8s.workload.detail.yaml')}
+            </Button>
             <Button type="text" size="small" icon={<IconEye />} onClick={() => void openPods(row)}>
               {t('business.k8s.workload.pods')}
             </Button>
@@ -536,52 +549,38 @@ export default function WorkloadList() {
           description={t('business.k8s.workload.hero.title')}
           metrics={heroMetrics}
         />
+        <K8sContextBar
+          clusterId={clusterId}
+          namespace={namespace}
+          onClusterChange={(nextId) => {
+            updateSelection({ clusterId: nextId, namespace: '' });
+            setData([]);
+            setContinueToken('');
+          }}
+          onNamespaceChange={(nextNs) => updateSelection({ namespace: nextNs })}
+        />
         <SearchToolbar
           keyword={keyword}
           keywordPlaceholder={t('business.k8s.workload.field.namePlaceholder')}
           onKeywordChange={(value) => updateSelection({ keyword: value })}
           inlineFilters={
-            <>
-              <Select
-                placeholder={t('business.k8s.workload.field.cluster')}
-                value={clusterId}
-                onChange={(value) => {
-                  updateSelection({ clusterId: value });
-                  setData([]);
-                  setContinueToken('');
-                }}
-                style={{ width: 220 }}
-              >
-                {clusters.map((cluster) => (
-                  <Select.Option key={cluster.id} value={cluster.id}>
-                    {cluster.name}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Input
-                allowClear
-                placeholder={t('business.k8s.workload.field.namespacePlaceholder')}
-                value={namespace}
-                onChange={(value) => updateSelection({ namespace: value })}
-                style={{ width: 180 }}
-              />
-              <Select
-                allowClear
-                placeholder={t('business.k8s.workload.field.kind')}
-                value={kind || undefined}
-                onChange={(value) => updateSelection({ kind: value || '' })}
-              >
-                {['deployment', 'statefulset', 'daemonset'].map((item) => (
-                  <Select.Option key={item} value={item}>
-                    {t(`business.k8s.workload.kind.${item}`)}
-                  </Select.Option>
-                ))}
-              </Select>
-            </>
+            <Select
+              allowClear
+              placeholder={t('business.k8s.workload.field.kind')}
+              value={kind || undefined}
+              onChange={(value) => updateSelection({ kind: value || '' })}
+              style={{ width: 180 }}
+            >
+              {['deployment', 'statefulset', 'daemonset'].map((item) => (
+                <Select.Option key={item} value={item}>
+                  {t(`business.k8s.workload.kind.${item}`)}
+                </Select.Option>
+              ))}
+            </Select>
           }
-          hasActiveFilters={Boolean(keyword || namespace || kind)}
+          hasActiveFilters={Boolean(keyword || kind)}
           onClearAll={() => {
-            updateSelection({ keyword: '', namespace: '', kind: '' });
+            updateSelection({ keyword: '', kind: '' });
           }}
         />
         <WorkloadTablePanel
@@ -669,6 +668,14 @@ export default function WorkloadList() {
           />
         ) : null}
       </AppDrawer>
+      <WorkloadDetailDrawer
+        clusterId={clusterId}
+        workload={detailTarget?.workload ?? null}
+        initialTab={detailTarget?.tab ?? 'overview'}
+        canEditYaml={canScale || canRestart}
+        onClose={() => setDetailTarget(null)}
+        onUpdated={() => void loadData()}
+      />
     </PageContainer>
   );
 }

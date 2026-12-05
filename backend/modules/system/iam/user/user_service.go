@@ -1,11 +1,13 @@
 package user
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common/security"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -34,6 +36,7 @@ type UserService struct {
 	// platform-internal paths, compat binds the platform-global population
 	// (tenant_id=0).
 	tenant.Scoper
+	dataScope *common.DataScopeReq
 }
 
 func WithSessionLifecycle(factory SessionLifecycleFactory) UserServiceOption {
@@ -51,6 +54,26 @@ func (s *UserService) WithTenantContext(ctx *tenant.Context) *UserService {
 	bound := *s
 	bound.TenantCtx = ctx
 	return &bound
+}
+
+// WithDataScope returns a shallow view of the service bound to a request
+// row-level DataScope so single-record and batch user operations enforce the
+// same visibility rules as list/export.
+func (s *UserService) WithDataScope(scope *common.DataScopeReq) *UserService {
+	if scope == nil {
+		return s
+	}
+	bound := *s
+	bound.dataScope = scope
+	return &bound
+}
+
+func (s *UserService) scopedUserQuery(db *gorm.DB) *gorm.DB {
+	query := s.Scoped(db.Model(&SystemUser{}))
+	if s.dataScope != nil {
+		query = query.Scopes(database.WithDataScope(s.dataScope))
+	}
+	return query
 }
 
 // NewUserService 构造函数
@@ -302,7 +325,7 @@ func (s *UserService) ListUsers(query *UserListQuery, dataScope *common.DataScop
 // id cannot be used to probe another tenant's population.
 func (s *UserService) loadTenantUser(userID uint64) (*SystemUser, error) {
 	var user SystemUser
-	if err := s.Scoped(s.db).First(&user, userID).Error; err != nil {
+	if err := s.scopedUserQuery(s.db).First(&user, userID).Error; err != nil {
 		return nil, database.TranslateNotFound(err, common.NewNotFound("user.not_found"))
 	}
 	return &user, nil
@@ -640,7 +663,7 @@ func (s *UserService) BatchUpdateUserStatus(userIDs []uint64, status int) (int, 
 	}
 
 	var users []SystemUser
-	if err := s.Scoped(s.db).Where("id IN ?", normalizedIDs).Find(&users).Error; err != nil {
+	if err := s.scopedUserQuery(s.db).Where("id IN ?", normalizedIDs).Find(&users).Error; err != nil {
 		return 0, err
 	}
 	if len(users) != len(normalizedIDs) {
@@ -654,7 +677,7 @@ func (s *UserService) BatchUpdateUserStatus(userIDs []uint64, status int) (int, 
 		}
 	}
 
-	if err := s.Scoped(s.db.Model(&SystemUser{})).
+	if err := s.scopedUserQuery(s.db.Model(&SystemUser{})).
 		Where("id IN ?", normalizedIDs).
 		Updates(map[string]any{
 			"status":     normalizeStatus(status),
@@ -667,6 +690,13 @@ func (s *UserService) BatchUpdateUserStatus(userIDs []uint64, status int) (int, 
 	if normalizeStatus(status) == common.StatusDisabled {
 		if err := s.revokeUsersAccess(normalizedIDs); err != nil {
 			return 0, err
+		}
+		for _, u := range users {
+			contracts.NotifyUserStatusChange(context.Background(), contracts.UserStatusChangeEvent{
+				TenantID: u.TenantID,
+				UserID:   u.ID,
+				Action:   "disabled",
+			})
 		}
 	}
 
@@ -705,7 +735,7 @@ func (s *UserService) DeleteUser(userID uint64) error {
 
 func (s *UserService) deleteUserInTransaction(tx *gorm.DB, userID uint64) error {
 	var user SystemUser
-	if err := s.Scoped(tx).First(&user, userID).Error; err != nil {
+	if err := s.scopedUserQuery(tx).First(&user, userID).Error; err != nil {
 		return err
 	}
 	if err := s.deleteUserAuthArtifacts(tx, userID); err != nil {

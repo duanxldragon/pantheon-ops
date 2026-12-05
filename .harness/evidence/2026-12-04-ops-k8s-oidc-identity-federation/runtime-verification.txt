@@ -1,0 +1,40 @@
+Pantheon Ops 2026-12-04 Full Verification & 115.190.251.143 Live Acceptance Log (Sanitized)
+Branch: feat/ops-2026-12-04-remediation
+Locked Foundation: pantheon-base-v0.20.0 (f33b38d67e5aedb1784c292441579bbd1b62543d)
+Date: 2026-12-05
+
+=== 1. Static & Overlay Gates ===
+- npm run check:business-boundaries: PASS (0 violations)
+- npm run check:gorm-sql-literal: PASS (0 violations)
+- npm run check:business-overlay: PASS (54 declared paths)
+- npm run check:shared-drift: PASS (900 shared files: 890 identical, 10 allowlisted, 0 modified, 0 missing, 34 migrations verified)
+- npm run check:structure: PASS (0 findings across 6310 tracked files)
+- npm run check:duplication: PASS (0.98% <= 3.00%)
+- npm run check:ui-tokens: PASS (0 errors)
+
+=== 2. Backend Verification (Windows MinGW64 CGO -race, Real MySQL 8.0 + Isolated Redis) ===
+- go vet ./...: PASS
+- golangci-lint run --new-from-rev=origin/main ./modules/business/...: PASS (0 issues)
+- go test -race -count=1 ./modules/business/...: PASS (all 31/31 business packages passed against real MySQL 8.0 and isolated Redis)
+
+=== 3. Frontend Verification ===
+- npm run type-check: PASS (0 errors)
+- npm run lint: PASS (0 errors, 0 warnings)
+- npm run build (14 prebuild static contract gates + tsc -b + vite build): PASS
+- npm run test:unit: PASS (70 passed files / 492 passed tests)
+
+=== 4. Real-Host End-to-End Live Acceptance (115.190.251.143, verified TLS k3s v1.37.2) ===
+[PASS] 01.Health+Auth+DashboardPosture: health=ok, readyz(database/migrations/redis)=ok, dashboardSections=[ops_posture]
+[PASS] 02.BizScope+CMDB+SSHCollect: BizScope+Environment+Host created, connectivityState=reachable
+[PASS] 03.ServiceCatalog: Application+Service created
+[PASS] 04.FileDist.MinIO+AtomicSFTP+Events: real 115 MinIO S3 upload -> MaterializeFileForTransfer -> atomic SFTP + SHA-256 verify -> taskStatus=completed, eventCount=5
+[PASS] 05.K8s.Cluster+Executors+Helm+Velero+Installs: nodes=1, ns=1, ConfigMap Create+PUT=true/true, Ingress CRUD=true/true/true, PVC CRUD=true/true/true, Helm DryRun/Install/History/Uninstall=true/true/true/true, Velero v1.19.0 Sync+BSL=true (1 location), Installs=true
+[PASS] 06.K8s.RBAC+Reconcile+Revoke+OIDC: 4 non-cluster-admin templates, grant reconciled Active -> revoked Revoked on real 115 k3s, OIDC kubeconfig generated with kubectl oidc-login plugin
+[PASS] 07.UnifiedSyncCenter.K8s+Lineage+VM: k8sTaskStatus=Succeeded, discoveredResources=62, highChurnBlocked=true (0 Pods/Events), lineage=47 nodes / 50 edges, vmTaskStatus=Succeeded (vmDiscovered=1)
+[PASS] 08.ArgoCD.Server+App+Tree+Diff+SyncStatus: real 115 ArgoCD v3.1.7 testOk=true, treeOk=true, diffOk=true, syncStatus=Synced
+[PASS] 09.Observability.Prom+VM+Loki+Tempo+HTTPSD+Probe: promRangeSeries=1, vmRangeOk=true, lokiTestOk=true, tempoServicesOk=true, httpSdGroups=6, probeHealth=up
+LIVE ACCEPTANCE SUMMARY: 9/9 PASSED (all temporary test resources on 115.190.251.143 cleaned up)
+
+=== 5. Playwright Real-Browser Visual & Functional Acceptance (1440x900 & 390x844, Light + Dark) ===
+12/12 Ops routes PASSED (/dashboard, /business/business-scope, /business/cmdb/host, /business/service-catalog, /business/deploy/task, /business/filedist/files, /business/k8s/cluster, /business/k8s/workload, /business/observability/monitoring, /business/observability/alerts, /business/observability/traces, /business/cicd/argocd)
+pageErrors=0 | consoleErrors=0 | horizontalOverflow(1440px)=0 | horizontalOverflow(390px)=0

@@ -4,6 +4,7 @@ import { observabilityDashboardWidgets } from '../shared/dashboardWidgets';
 export const ObservabilityModule = defineModule({
   name: 'observability',
   scope: 'business',
+  dashboardConfig: { businessFirst: true },
   dashboardWidgets: observabilityDashboardWidgets,
   routes: [
     {

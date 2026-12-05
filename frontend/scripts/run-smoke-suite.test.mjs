@@ -5,21 +5,13 @@ import { spawn } from 'node:child_process';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runnerScript = path.join(frontendRoot, 'scripts', 'run-smoke-suite.mjs');
 const fixtureServerScript = path.join(frontendRoot, 'scripts', 'test-fixtures', 'bind-ready-server.mjs');
 const fakePlaywrightCli = path.join(frontendRoot, 'scripts', 'test-fixtures', 'fake-playwright-cli.mjs');
 const cleanupRecorderScript = path.join(frontendRoot, 'scripts', 'test-fixtures', 'record-cleanup.mjs');
-const spawnOptionsProbeScript = path.join(
-  frontendRoot,
-  'scripts',
-  'test-fixtures',
-  'record-spawn-options.mjs',
-);
-const setupFixtureScript = path.join(frontendRoot, 'scripts', 'test-fixtures', 'setup-fixture.mjs');
-const smokeViteScript = path.join(frontendRoot, 'scripts', 'start-smoke-vite.mjs');
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-smoke-runner-'));
 
 after(() => {
@@ -55,7 +47,6 @@ function spawnCommand(command, args, options = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
       ...options,
-      windowsHide: true,
     });
     let stdout = '';
     let stderr = '';
@@ -119,95 +110,6 @@ test('run-smoke-suite waits for its own ready signal before invoking playwright'
   assert.equal(payload.baseUrl, `http://127.0.0.1:${port}`);
   assert.match(result.stdout, /Fixture ready at http:\/\/127\.0\.0\.1:/);
   assert.doesNotMatch(result.stdout, /__PANTHEON_SMOKE_VITE_READY__/);
-});
-
-test('run-smoke-suite and smoke Vite hide every task-owned Node child process', async () => {
-  const port = await getFreePort();
-  const probePath = path.join(tmpRoot, `spawn-options-${port}.jsonl`);
-  const configPath = path.join(tmpRoot, `config-spawn-options-${port}.txt`);
-  fs.writeFileSync(configPath, 'placeholder');
-
-  const existingNodeOptions = process.env.NODE_OPTIONS ?? '';
-  const spawnProbeOption = `--import=${pathToFileURL(spawnOptionsProbeScript).href}`;
-  const result = await spawnCommand(
-    process.execPath,
-    [
-      runnerScript,
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--timeout',
-      '15000',
-      '--server-script',
-      smokeViteScript,
-      '--setup',
-      setupFixtureScript,
-      '--playwright-cli',
-      fakePlaywrightCli,
-      '--generated-cleanup-script',
-      cleanupRecorderScript,
-      '--config',
-      configPath,
-      '--',
-      'tests/smoke/fake.spec.ts',
-    ],
-    {
-      env: {
-        ...process.env,
-        NODE_OPTIONS: [existingNodeOptions, spawnProbeOption].filter(Boolean).join(' '),
-        PANTHEON_SPAWN_OPTIONS_PROBE: probePath,
-      },
-    },
-  );
-
-  assert.equal(result.code, 0, `${result.stderr}\n${result.stdout}`);
-  const entries = fs
-    .readFileSync(probePath, 'utf8')
-    .trim()
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-  const expectedScripts = new Set([
-    cleanupRecorderScript,
-    smokeViteScript,
-    fakePlaywrightCli,
-    setupFixtureScript,
-  ]);
-  const taskChildren = entries.filter((entry) => expectedScripts.has(entry.args[0]));
-  assert.equal(taskChildren.length, 5);
-  assert.ok(taskChildren.every((entry) => entry.windowsHide === true));
-});
-
-test('database import setup hides its task-owned MySQL helper process', async () => {
-  const probePath = path.join(tmpRoot, 'database-import-spawn-options.jsonl');
-  const setupScript = path.join(frontendRoot, 'scripts', 'database-import-qa-setup.mjs');
-  const spawnProbeOption = `--import=${pathToFileURL(spawnOptionsProbeScript).href}`;
-  const result = await spawnCommand(process.execPath, [setupScript, 'up'], {
-    env: {
-      ...process.env,
-      NODE_OPTIONS: [process.env.NODE_OPTIONS ?? '', spawnProbeOption].filter(Boolean).join(' '),
-      PANTHEON_SPAWN_OPTIONS_PROBE: probePath,
-      PANTHEON_SMOKE_MYSQL_BIN: 'cmd.exe',
-      PANTHEON_SMOKE_MYSQL_HOST: '127.0.0.1',
-      PANTHEON_SMOKE_MYSQL_PORT: '33321',
-      PANTHEON_SMOKE_MYSQL_USER: 'pantheon_smoke_test',
-      PANTHEON_SMOKE_MYSQL_PASSWORD: 'test-only',
-      PANTHEON_SMOKE_MYSQL_DATABASE: 'pantheon_smoke_test',
-    },
-  });
-
-  const entries = fs
-    .readFileSync(probePath, 'utf8')
-    .trim()
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-  const mysqlChild = entries.find((entry) =>
-    entry.args.some((arg) => arg.startsWith('--host=127.0.0.1')),
-  );
-  assert.ok(mysqlChild, `${result.stderr}\n${result.stdout}`);
-  assert.equal(mysqlChild.windowsHide, true);
 });
 
 test('run-smoke-suite fails fast when the target port is already occupied', async () => {

@@ -55,7 +55,7 @@ spec:
             memory: 1Gi
         livenessProbe:
           httpGet:
-            path: /health
+            path: /healthz
             port: 8080
             scheme: HTTP
           initialDelaySeconds: 30
@@ -65,7 +65,7 @@ spec:
           failureThreshold: 3
         readinessProbe:
           httpGet:
-            path: /health
+            path: /readyz
             port: 8080
             scheme: HTTP
           initialDelaySeconds: 10

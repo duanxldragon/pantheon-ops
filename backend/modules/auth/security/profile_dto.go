@@ -20,6 +20,7 @@ type UserInfoResp struct {
 
 type UserPlatformPreferenceUpdateReq struct {
 	Theme       string `json:"theme"`
+	ColorMode   string `json:"colorMode"`
 	Language    string `json:"language"`
 	LayoutMode  string `json:"layoutMode"`
 	DensityMode string `json:"densityMode"`

@@ -51,6 +51,9 @@ type MonitoringTarget struct {
 	MetricsPath   string     `gorm:"size:255;default:/metrics" json:"metricsPath"`
 	Enabled       bool       `gorm:"not null;default:true" json:"enabled"`
 	Status        string     `gorm:"size:32;default:pending" json:"status"`
+	HealthStatus  string     `gorm:"column:health_status;size:32;default:unknown" json:"healthStatus"`
+	LastProbeAt   *time.Time `gorm:"column:last_probe_at" json:"lastProbeAt,omitempty"`
+	LastError     string     `gorm:"column:last_error;type:text" json:"lastError,omitempty"`
 	LastScrapedAt *time.Time `gorm:"column:last_scraped_at" json:"lastScrapedAt,omitempty"`
 	Remark        string     `gorm:"size:512" json:"remark"`
 	CreatedAt     time.Time  `json:"createdAt"`
@@ -181,6 +184,10 @@ func (m *ObservabilityModule) registerTargetRoutes(obs gin.IRoutes) {
 	obs.GET("/targets", m.ListTargets)
 	obs.POST("/targets", m.CreateTarget)
 	obs.DELETE("/targets/:id", m.DeleteTarget)
+	obs.GET("/targets/http-sd", m.HTTPServiceDiscovery)
+	obs.POST("/targets/:id/probe", m.ProbeTarget)
+	obs.GET("/monitoring-targets/http-sd", m.HTTPServiceDiscovery)
+	obs.POST("/monitoring-targets/:id/probe", m.ProbeTarget)
 }
 
 // cmdbHostForTarget loads the CMDB host referenced by a monitoring target in

@@ -1,0 +1,21 @@
+# 2026-12-04 Ops 全局审查与 Grok UX 整改验收矩阵
+
+- **候选分支**: `feat/ops-2026-12-04-remediation`
+- **底座基线**: `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`)
+- **真机目标**: `115.190.251.143` (k3s v1.37.2, ArgoCD v3.1.7, Velero v1.19.0, MinIO, Prometheus, VictoriaMetrics, Loki, Tempo)
+
+| Finding / Track        | Owner Task                                      | Implementation                                                                                    | Verification & Live Evidence                                                | Status |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------ |
+| P0 Security & Blockers | `2026-12-04-ops-p0-security-and-blockers`       | Tenant/SSRF/injection/idempotency/UI blocker fixes                                                | 31/31 Go `-race`, 70/70 Vitest, 9/9 live 115                                | PASS   |
+| UX-01 / UX-02 / UX-16  | `2026-12-04-ops-grok-ux-bizscope`               | BizScope workbench & host/env binding                                                             | 115 live create + Playwright `/business/business-scope`                     | PASS   |
+| UX-03 / UX-04          | `2026-12-04-ops-grok-ux-service-catalog`        | App→Service→Instance navigation & runtime links                                                   | 115 live create + Playwright `/business/service-catalog`                    | PASS   |
+| UX-05 / UX-06          | `2026-12-04-ops-grok-ux-filedist`               | Real AWS SigV4 S3/MinIO + Atomic SFTP SHA-256 + events                                            | 115 live MinIO→SFTP completed + 5 events + Playwright                       | PASS   |
+| UX-07 / UX-08          | `2026-12-04-ops-grok-ux-deploy`                 | Deploy credential page, SecretTextArea, SSH guard                                                 | deploy `-race` + Playwright `/business/deploy/task`                         | PASS   |
+| UX-09 / UX-10          | `2026-12-04-ops-grok-ux-alerting`               | Events-first AlertCenter + persisted Ack/Silence/Resolve + 6-step SRE deep links                  | Unit tests + Playwright `/business/observability/alerts`                    | PASS   |
+| Base Plan B            | `2026-12-04-ops-base-plan-b-consumption`        | Locked `pantheon-base-v0.20.0`, consumed ChartBox/CodeEditor/CodeDiffViewer/hooks                 | `check:shared-drift` 0 unexpected drift                                     | PASS   |
+| UX-11 / UX-12          | `2026-12-04-ops-grok-ux-k8s-context`            | Persistent `opsContextStore` + `K8sContextBar`                                                    | Unit tests + Playwright K8s routes                                          | PASS   |
+| UX-13                  | `2026-12-04-ops-grok-ux-ops-home`               | `opsinit/dashboard_provider.go` (`ops_posture`)                                                   | 115 live `/api/v1/dashboard/summary` + Playwright `/dashboard`              | PASS   |
+| UX-14 / UX-15          | `2026-12-04-ops-grok-ux-metrics-and-time`       | ChartBox PromQL trends, TimeRangeFilter, Loki histogram, Tempo Waterfall, HTTP-SD + Probe         | 115 live Prom/VM/Loki/Tempo + probe `up` + Playwright                       | PASS   |
+| UX-17                  | `2026-12-04-ops-grok-ux-argocd-detail`          | ArgoCD Detail Drawer (Overview/Tree/Diff/History)                                                 | 115 live ArgoCD v3.1.7 + Playwright `/business/cicd/argocd`                 | PASS   |
+| Real Executors         | `2026-12-04-ops-real-executors-k8s-and-obs`     | ConfigMap/Secret PUT, Workload YAML, Ingress/PVC CRUD, Helm, Velero, Installs                     | 115 live k3s all executors PASS                                             | PASS   |
+| RBAC & Sync S1–S5      | `2026-12-04-ops-k8s-rbac-and-sync-architecture` | 4 templates, Impersonation, Reconciler, Sync Center (62 skeleton, 0 Pod/Event), OIDC, VM/DB probe | 115 live Active→Revoked + 62 resources + 47 lineage nodes + OIDC kubeconfig | PASS   |

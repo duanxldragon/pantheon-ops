@@ -2,12 +2,14 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/authsession"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/gorm"
@@ -75,6 +77,12 @@ func NewDashboardService(db *gorm.DB, options ...DashboardServiceOption) *Dashbo
 }
 
 func (s *DashboardService) GetSummary() (*SummaryResp, error) {
+	return s.GetSummaryForCaller(context.Background(), contracts.DashboardSectionRequest{
+		TenantCtx: s.TenantCtx,
+	})
+}
+
+func (s *DashboardService) GetSummaryForCaller(ctx context.Context, caller contracts.DashboardSectionRequest) (*SummaryResp, error) {
 	if s.db == nil {
 		return nil, common.NewBadRequest("database.not_initialized")
 	}
@@ -82,10 +90,8 @@ func (s *DashboardService) GetSummary() (*SummaryResp, error) {
 	now := time.Now()
 	since := now.AddDate(0, 0, -summaryPeriodDays)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	// Read path stays read-only: inactive session sweeps run in pkg/maintenance.
 	idleMinutes := authsession.LoadSessionIdleMinutes(s.db, authsession.DefaultSessionIdleMinutes)
-	if err := authsession.CleanupInactiveSessions(s.db, now, idleMinutes); err != nil {
-		return nil, err
-	}
 	resp := &SummaryResp{
 		PeriodDays: summaryPeriodDays,
 	}
@@ -110,6 +116,13 @@ func (s *DashboardService) GetSummary() (*SummaryResp, error) {
 	}
 	if err := s.loadOrgGovernanceTasks(resp); err != nil {
 		return nil, err
+	}
+	if caller.TenantCtx == nil {
+		caller.TenantCtx = s.TenantCtx
+	}
+	if sections, todos := contracts.LoadDashboardSections(ctx, caller); len(sections) > 0 || len(todos) > 0 {
+		resp.BusinessSections = sections
+		resp.BusinessTodos = todos
 	}
 
 	return resp, nil

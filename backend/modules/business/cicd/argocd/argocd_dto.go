@@ -128,9 +128,49 @@ type ApplicationListResponse struct {
 	Total int64                 `json:"total"`
 }
 
-// SyncApplicationRequest selects the revision an application syncs to.
+// SyncApplicationRequest selects the revision and options for an application sync.
 type SyncApplicationRequest struct {
 	Revision string `json:"revision,omitempty"`
+	Prune    bool   `json:"prune,omitempty"`
+	DryRun   bool   `json:"dryRun,omitempty"`
+}
+
+// SyncOptions controls ArgoCD sync execution flags.
+type SyncOptions struct {
+	Revision string
+	Prune    bool
+	DryRun   bool
+}
+
+// ManagedResourceDiff represents live vs desired manifest state for one Kubernetes resource.
+type ManagedResourceDiff struct {
+	Group       string `json:"group"`
+	Version     string `json:"version"`
+	Kind        string `json:"kind"`
+	Namespace   string `json:"namespace"`
+	Name        string `json:"name"`
+	LiveState   string `json:"liveState"`
+	TargetState string `json:"targetState"`
+	Diffed      bool   `json:"diffed"`
+}
+
+// ApplicationDiffResponse returns Live vs Desired manifests for frontend CodeDiffViewer.
+type ApplicationDiffResponse struct {
+	ApplicationName string                `json:"applicationName"`
+	Revision        string                `json:"revision,omitempty"`
+	Items           []ManagedResourceDiff `json:"items"`
+}
+
+// ApplicationSyncStatusResponse returns real-time sync, health, and operation progress.
+type ApplicationSyncStatusResponse struct {
+	ApplicationID   uint64     `json:"applicationId"`
+	ApplicationName string     `json:"applicationName"`
+	SyncStatus      string     `json:"syncStatus"`
+	HealthStatus    string     `json:"healthStatus"`
+	Revision        string     `json:"revision"`
+	OperationPhase  string     `json:"operationPhase,omitempty"`
+	OperationMsg    string     `json:"operationMessage,omitempty"`
+	StartedAt       *time.Time `json:"startedAt,omitempty"`
 }
 
 // SyncHistoryResponse lists the recorded sync operations of an application.

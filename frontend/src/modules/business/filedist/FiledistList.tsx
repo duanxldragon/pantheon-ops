@@ -63,8 +63,10 @@ import {
   uploadFile,
   type CreateTaskPayload,
   type DistributionTaskRow,
+  type FiledistStorageRow,
   type FileRecordRow,
 } from './api';
+import FiledistStoragePanel from './FiledistStoragePanel';
 import '../../../assets/list-page.css';
 import './filedist.css';
 
@@ -100,6 +102,9 @@ export default function FiledistList() {
 
   const [uploadVisible, setUploadVisible] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadStorageId, setUploadStorageId] = useState<number | undefined>();
+  const [storages, setStorages] = useState<FiledistStorageRow[]>([]);
+  const [storageTabActive, setStorageTabActive] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [createVisible, setCreateVisible] = useState(false);
@@ -207,10 +212,11 @@ export default function FiledistList() {
     if (!selectedFile) return;
     setUploading(true);
     try {
-      await uploadFile(selectedFile);
+      await uploadFile(selectedFile, uploadStorageId);
       Message.success(t('business.filedist.uploadSuccess'));
       setUploadVisible(false);
       setSelectedFile(null);
+      setUploadStorageId(undefined);
       await loadFiles();
     } catch {
       Message.error(t('business.filedist.uploadFailed'));
@@ -616,7 +622,12 @@ export default function FiledistList() {
     [handleDeleteTask, hasPerm, navigate, t],
   );
 
-  const activeTab = location.pathname.includes('/tasks') ? 'tasks' : 'files';
+  let activeTab = 'files';
+  if (storageTabActive) {
+    activeTab = 'storages';
+  } else if (location.pathname.includes('/tasks')) {
+    activeTab = 'tasks';
+  }
 
   return (
     <PageContainer>
@@ -667,9 +678,14 @@ export default function FiledistList() {
           />
           <Tabs
             activeTab={activeTab}
-            onChange={(key) =>
-              navigate(key === 'tasks' ? '/business/filedist/tasks' : '/business/filedist/files')
-            }
+            onChange={(key) => {
+              if (key === 'storages') {
+                setStorageTabActive(true);
+                return;
+              }
+              setStorageTabActive(false);
+              navigate(key === 'tasks' ? '/business/filedist/tasks' : '/business/filedist/files');
+            }}
           >
             <Tabs.TabPane
               key="files"
@@ -791,6 +807,17 @@ export default function FiledistList() {
                 ) : null}
               </Space>
             </Tabs.TabPane>
+            <Tabs.TabPane
+              key="storages"
+              title={t('business.filedist.storageConfig.tabTitle')}
+            >
+              <FiledistStoragePanel
+                canCreate={canCreate}
+                canUpdate={hasPerm('business:filedist:update')}
+                canDelete={hasPerm('business:filedist:delete')}
+                onStoragesChange={setStorages}
+              />
+            </Tabs.TabPane>
           </Tabs>
         </Card>
       </Space>
@@ -800,21 +827,39 @@ export default function FiledistList() {
         onCancel={() => {
           setUploadVisible(false);
           setSelectedFile(null);
+          setUploadStorageId(undefined);
         }}
         onOk={() => void submitUpload()}
         okButtonProps={{ disabled: !selectedFile }}
         confirmLoading={uploading}
       >
-        <Upload
-          showUploadList={false}
-          autoUpload={false}
-          onChange={(fileList) => {
-            const latest = fileList[fileList.length - 1];
-            setSelectedFile(latest?.originFile || null);
-          }}
-        >
-          <Button icon={<IconUpload />}>{t('business.filedist.selectFile')}</Button>
-        </Upload>
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          {storages.length > 0 ? (
+            <Select
+              allowClear
+              value={uploadStorageId}
+              placeholder={t('business.filedist.storageConfig.selectHint')}
+              onChange={(val) => setUploadStorageId(val)}
+              style={{ width: '100%' }}
+            >
+              {storages.map((st) => (
+                <Select.Option key={st.id} value={st.id}>
+                  {`${st.name} (${st.type.toUpperCase()})`}
+                </Select.Option>
+              ))}
+            </Select>
+          ) : null}
+          <Upload
+            showUploadList={false}
+            autoUpload={false}
+            onChange={(fileList) => {
+              const latest = fileList[fileList.length - 1];
+              setSelectedFile(latest?.originFile || null);
+            }}
+          >
+            <Button icon={<IconUpload />}>{t('business.filedist.selectFile')}</Button>
+          </Upload>
+        </Space>
         {selectedFile ? (
           <div className="filedist-upload-preview">
             <Space direction="vertical" size={2}>

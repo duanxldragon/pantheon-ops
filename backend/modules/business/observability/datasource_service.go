@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -32,12 +33,34 @@ type DatasourceService struct {
 	checkpoint    func(*PrometheusDatasource) error
 }
 
+func observabilityAllowedPorts() []int {
+	ports := []int{80, 443, 8080, 9090, 3000, 3100, 3200, 8428, 16686}
+	raw := strings.TrimSpace(os.Getenv("PANTHEON_OBSERVABILITY_ALLOWED_PORTS"))
+	if raw == "" {
+		return ports
+	}
+	seen := make(map[int]struct{}, len(ports))
+	for _, p := range ports {
+		seen[p] = struct{}{}
+	}
+	for _, part := range strings.Split(raw, ",") {
+		p, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || p < 1 || p > 65535 {
+			continue
+		}
+		if _, ok := seen[p]; !ok {
+			ports = append(ports, p)
+			seen[p] = struct{}{}
+		}
+	}
+	return ports
+}
+
 // NewDatasourceService creates a new DatasourceService.
 func NewDatasourceService(db *gorm.DB) *DatasourceService {
 	// Configure SSRF validator for observability datasources
-	// Allow common observability ports: 80, 443, 8080, 9090 (Prometheus), 3000 (Loki/Grafana)
 	validator := ssrf.DefaultValidator()
-	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 3200, 8428, 16686} // Added 3100 (Loki), 3200 (Tempo), 8428 (VictoriaMetrics), 16686 (Jaeger)
+	validator.AllowedPorts = observabilityAllowedPorts()
 
 	return &DatasourceService{
 		db:            db,
@@ -627,7 +650,7 @@ func applyDatasourceAuth(req *http.Request, username, password, bearerToken stri
 
 func testDatasourceConnection(datasourceType, rawURL, username, password, bearerToken string, timeout int) (bool, error) {
 	validator := ssrf.DefaultValidator()
-	validator.AllowedPorts = []int{80, 443, 8080, 9090, 3000, 3100, 3200, 8428, 16686}
+	validator.AllowedPorts = observabilityAllowedPorts()
 	return testDatasourceConnectionContext(context.Background(), validator, datasourceType, rawURL, username, password, bearerToken, timeout, nil)
 }
 

@@ -39,6 +39,7 @@ import {
 import { formatDateTime } from '../../../core/format/dateTime';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import {
+  ackAlertEvent,
   createAlertRule,
   createNotificationChannel,
   deleteAlertRule,
@@ -48,6 +49,8 @@ import {
   getAlertRuleList,
   getDatasourceList,
   getNotificationChannelList,
+  resolveAlertEvent,
+  silenceAlertEvent,
   testNotificationChannel,
   toggleAlertRule,
   updateAlertRule,
@@ -519,6 +522,8 @@ export default function AlertCenter() {
   const [selectedEvent, setSelectedEvent] = useState<AlertEventRow | null>(null);
   const [eventDetailLoading, setEventDetailLoading] = useState(false);
   const [dispositionNote, setDispositionNote] = useState('');
+  const [silenceMinutes, setSilenceMinutes] = useState<number>(60);
+  const [dispositionSubmitting, setDispositionSubmitting] = useState(false);
   const [dispositions, setDispositions] = useState<DispositionMap>(() => loadDispositions());
   const [ruleForm] = Form.useForm<RuleFormValues>();
   const [channelForm] = Form.useForm<ChannelFormValues>();
@@ -615,30 +620,88 @@ export default function AlertCenter() {
   }, []);
 
   const recordDisposition = useCallback(
-    (action: AlertDispositionAction) => {
+    async (action: AlertDispositionAction) => {
       if (!selectedEvent || !canUpdateRule) return;
-      const key = String(selectedEvent.id);
-      const entry: AlertDispositionEntry = {
-        action,
-        note: dispositionNote.trim() || undefined,
-        at: new Date().toISOString(),
-      };
-      setDispositions((previous) => {
-        const next: DispositionMap = {
-          ...previous,
-          [key]: [...(previous[key] ?? []), entry],
+      const noteText = dispositionNote.trim() || undefined;
+      setDispositionSubmitting(true);
+      try {
+        let updated: AlertEventRow | undefined;
+        if (action === 'acknowledged') {
+          updated = await ackAlertEvent(selectedEvent.id, noteText);
+        } else if (action === 'silenced') {
+          updated = await silenceAlertEvent(selectedEvent.id, silenceMinutes || 60, noteText);
+        } else {
+          updated = await resolveAlertEvent(selectedEvent.id, noteText);
+        }
+        const key = String(selectedEvent.id);
+        const entry: AlertDispositionEntry = {
+          action,
+          note: noteText,
+          at: new Date().toISOString(),
         };
-        saveDispositions(next);
-        return next;
-      });
-      setDispositionNote('');
-      Message.success(
-        t('business.observability.alertCenter.eventDetail.dispositionSaved', {
-          status: t(`business.observability.alertCenter.eventStatus.${action}`),
-        }),
-      );
+        setDispositions((previous) => {
+          const next: DispositionMap = {
+            ...previous,
+            [key]: [...(previous[key] ?? []), entry],
+          };
+          saveDispositions(next);
+          return next;
+        });
+        if (updated) {
+          setSelectedEvent((current) => (current && current.id === selectedEvent.id ? { ...current, ...updated } : current));
+        }
+        setDispositionNote('');
+        Message.success(
+          t('business.observability.alertCenter.eventDetail.dispositionSaved', {
+            status: t(`business.observability.alertCenter.eventStatus.${action}`),
+          }),
+        );
+        await load();
+      } catch {
+        Message.error(t('business.observability.alertCenter.eventDetail.dispositionFailed'));
+      } finally {
+        setDispositionSubmitting(false);
+      }
     },
-    [canUpdateRule, dispositionNote, selectedEvent, t],
+    [canUpdateRule, dispositionNote, load, selectedEvent, silenceMinutes, t],
+  );
+
+  const openTracesDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const service = extractServiceLabel(labels);
+      const windowBounds = buildTroubleshootWindow(event);
+      const params = new URLSearchParams();
+      if (service) params.set('service', service);
+      params.set('start', windowBounds.start);
+      params.set('end', windowBounds.end);
+      navigate(`/business/observability/traces?${params.toString()}`);
+    },
+    [navigate, ruleById],
+  );
+
+  const openK8sWorkloadDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const namespace = labels.namespace || labels.exported_namespace || '';
+      const workload = labels.deployment || labels.workload || labels.app || extractServiceLabel(labels);
+      const params = new URLSearchParams();
+      if (namespace) params.set('namespace', namespace);
+      if (workload) params.set('keyword', workload);
+      navigate(`/business/k8s/workload?${params.toString()}`);
+    },
+    [navigate, ruleById],
+  );
+
+  const openArgoCDDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const app = labels.app || labels.application || extractServiceLabel(labels);
+      const params = new URLSearchParams();
+      if (app) params.set('keyword', app);
+      navigate(`/business/cicd/argocd?${params.toString()}`);
+    },
+    [navigate, ruleById],
   );
 
   const openMonitoringDeepLink = useCallback(
@@ -988,6 +1051,15 @@ export default function AlertCenter() {
                     {t('business.observability.alertCenter.eventDetail.openLogs')}
                   </Button>
                 ) : null}
+                <Button icon={<IconLaunch />} onClick={() => openTracesDeepLink(selectedEvent)}>
+                  {t('business.observability.alertCenter.eventDetail.openTraces')}
+                </Button>
+                <Button icon={<IconLaunch />} onClick={() => openK8sWorkloadDeepLink(selectedEvent)}>
+                  {t('business.observability.alertCenter.eventDetail.openK8s')}
+                </Button>
+                <Button icon={<IconLaunch />} onClick={() => openArgoCDDeepLink(selectedEvent)}>
+                  {t('business.observability.alertCenter.eventDetail.openArgoCD')}
+                </Button>
               </Space>
             </div>
 
@@ -1001,7 +1073,7 @@ export default function AlertCenter() {
                   <Alert
                     type="info"
                     style={{ marginBottom: 12 }}
-                    content={t('business.observability.alertCenter.eventDetail.dispositionLocalHint')}
+                    content={t('business.observability.alertCenter.eventDetail.dispositionPersistedHint')}
                   />
                   <Space direction="vertical" size={8} style={{ width: '100%' }}>
                     <Input
@@ -1010,13 +1082,24 @@ export default function AlertCenter() {
                       placeholder={t('business.observability.alertCenter.eventDetail.dispositionNotePlaceholder')}
                     />
                     <Space wrap>
-                      <Button type="outline" onClick={() => recordDisposition('acknowledged')}>
+                      <Select
+                        size="small"
+                        value={silenceMinutes}
+                        onChange={(val) => setSilenceMinutes(Number(val) || 60)}
+                        style={{ width: 130 }}
+                      >
+                        <Select.Option value={30}>30m</Select.Option>
+                        <Select.Option value={60}>1h</Select.Option>
+                        <Select.Option value={240}>4h</Select.Option>
+                        <Select.Option value={1440}>24h</Select.Option>
+                      </Select>
+                      <Button type="outline" loading={dispositionSubmitting} onClick={() => void recordDisposition('acknowledged')}>
                         {t('business.observability.alertCenter.eventDetail.actionAck')}
                       </Button>
-                      <Button type="outline" status="warning" onClick={() => recordDisposition('silenced')}>
+                      <Button type="outline" status="warning" loading={dispositionSubmitting} onClick={() => void recordDisposition('silenced')}>
                         {t('business.observability.alertCenter.eventDetail.actionSilence')}
                       </Button>
-                      <Button type="primary" status="success" onClick={() => recordDisposition('handled')}>
+                      <Button type="primary" status="success" loading={dispositionSubmitting} onClick={() => void recordDisposition('handled')}>
                         {t('business.observability.alertCenter.eventDetail.actionHandled')}
                       </Button>
                     </Space>

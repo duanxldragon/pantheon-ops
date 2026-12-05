@@ -7,14 +7,17 @@ import TraceExplorer from '../../../../src/modules/business/observability/TraceE
 const provider = vi.hoisted(() => ({ search: vi.fn(), detail: vi.fn(), sources: vi.fn(), warning: vi.fn(), error: vi.fn(), identities: new Set<() => void>() }));
 vi.mock('@duanxldragon/pantheon-base-ui', () => ({ useAuthStore: { subscribe: (listener: () => void) => { provider.identities.add(listener); return () => provider.identities.delete(listener); } } }));
 vi.mock('../../../../src/modules/business/observability/QueryWorkspaceHistory', () => ({ default: () => null }));
+vi.mock('../../../../src/components/patterns/filters/TimeRangeFilter', () => ({ default: () => null }));
+vi.mock('../../../../src/modules/business/observability/TraceWaterfall', () => ({ default: () => null }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../../src/modules/business/observability/api', () => ({
-  getDatasourceList: provider.sources, searchTraces: provider.search, getTrace: provider.detail,
+  getDatasourceList: provider.sources, searchTraces: provider.search, getTrace: provider.detail, listTempoServices: () => Promise.resolve([]),
 }));
 vi.mock('@arco-design/web-react', () => {
   const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
-  const Select = Object.assign(({ value, onChange, children, options, ...props }: { value?: number; onChange: (id: number) => void; children?: ReactNode; options?: { value: number; label: string }[]; 'aria-label'?: string }) => <select {...props} value={value} onChange={(event) => onChange(Number(event.target.value))}>{children}{options?.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>, { Option: ({ value, children }: { value: number; children?: ReactNode }) => <option value={value}>{children}</option> });
-  return { Card: Box, Space: Box, Tag: Box, Alert: ({ content }: { content: ReactNode }) => <div role="status">{content}</div>, Select,
+  const Select = Object.assign(({ value, onChange, children, options, allowClear: _ac, showSearch: _ss, ...props }: { value?: number | string; onChange: (id: number) => void; children?: ReactNode; options?: { value: number; label: string }[]; allowClear?: boolean; showSearch?: boolean; 'aria-label'?: string }) => <select {...props} value={value ?? ''} onChange={(event) => onChange(Number(event.target.value))}>{children}{options?.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>, { Option: ({ value, children }: { value: number | string; children?: ReactNode }) => <option value={value}>{children}</option> });
+  const Tabs = Object.assign(Box, { TabPane: Box });
+  return { Card: Box, Space: Box, Tag: Box, Tabs, Alert: ({ content }: { content: ReactNode }) => <div role="status">{content}</div>, Select,
     Input: ({ onChange, ...props }: Omit<React.ComponentProps<'input'>, 'onChange'> & { onChange: (value: string) => void }) => <input {...props} onChange={(event) => onChange(event.target.value)} />,
     Button: ({ children, disabled, onClick }: { children?: ReactNode; disabled?: boolean; onClick?: () => void }) => <button disabled={disabled} onClick={onClick}>{children}</button>, Message: { warning: provider.warning, error: provider.error } };
 });

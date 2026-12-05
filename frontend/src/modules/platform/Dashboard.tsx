@@ -3,8 +3,10 @@ import { Button, Card, Grid, Space, Statistic, Tag, Typography } from '@arco-des
 import {
   IconArrowRight,
   IconClockCircle,
+  IconDown,
   IconExclamationCircle,
   IconSafe,
+  IconUp,
 } from '@arco-design/web-react/icon';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -18,6 +20,7 @@ import {
 } from '../../components';
 import { renderMenuIcon } from '../../core/menu/icon';
 import { usePlanEntitlements } from '../../core/entitlements/usePlanEntitlements';
+import { registeredModules } from '../../core/router/modules';
 import { resolveRouteWarmData } from '../../core/router/prefetch';
 import { usePermission } from '../../hooks/usePermission';
 import { useMenuStore } from '../../store/useMenuStore';
@@ -204,7 +207,67 @@ function buildTodoRouteState(item: DashboardTodoItem) {
   };
 }
 
-const DashboardPage: React.FC = () => {
+function selectPrioritizedQuickActions(
+  visibilityContext: Parameters<typeof isDashboardWidgetVisible>[1],
+  t: ReturnType<typeof useTranslation>['t'],
+) {
+  const visibleQuickActions = dashboardQuickActionWidgets
+    .filter((widget) => isDashboardWidgetVisible(widget, visibilityContext))
+    .map((widget) => ({
+      key: widget.key,
+      path: widget.path,
+      title: t(widget.titleKey),
+      description: t(widget.descriptionKey),
+      icon: widget.icon,
+      isBusiness: widget.sourceDomain.startsWith('business/'),
+    }));
+
+  // Business quick-actions take priority so they are never crowded out by the platform quick-action cap.
+  const businessActions = visibleQuickActions
+    .filter((item) => item.isBusiness)
+    .sort((left, right) => left.key.localeCompare(right.key));
+  const platformActions = visibleQuickActions
+    .filter((item) => !item.isBusiness)
+    .sort((left, right) => compareByPriority(left.key, right.key, QUICK_ACTION_PRIORITY));
+
+  const limit = Math.max(QUICK_ACTION_LIMIT, businessActions.length);
+  return [...businessActions, ...platformActions].slice(0, limit);
+}
+
+function PlatformGovernanceToggle({
+  expanded,
+  onToggle,
+  t,
+}: Readonly<{
+  expanded: boolean;
+  onToggle: () => void;
+  t: ReturnType<typeof useTranslation>['t'];
+}>) {
+  return (
+    <div className="dashboard-governance-toggle">
+      <Typography.Text type="secondary">
+        {t('dashboard.platformGovernanceSection')}
+      </Typography.Text>
+      <Button
+        type="text"
+        size="small"
+        icon={expanded ? <IconUp /> : <IconDown />}
+        aria-expanded={expanded}
+        onClick={onToggle}
+      >
+        {expanded
+          ? t('dashboard.collapsePlatformGovernance')
+          : t('dashboard.expandPlatformGovernance')}
+      </Button>
+    </div>
+  );
+}
+
+interface DashboardPageProps {
+  businessFirst?: boolean;
+}
+
+const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { menuTree } = useMenuStore();
@@ -213,6 +276,7 @@ const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [governanceExpanded, setGovernanceExpanded] = useState<boolean | null>(null);
 
   const loadSummary = useCallback(async () => {
     setLoading(true);
@@ -298,26 +362,52 @@ const DashboardPage: React.FC = () => {
     [summary, t],
   );
 
-  const quickActions = useMemo(() => {
-    return dashboardQuickActionWidgets
-      .filter((widget) =>
-        isDashboardWidgetVisible(widget, {
+  const visibleOperationalWidgets = useMemo(
+    () =>
+      dashboardWidgetRegistry.filter(
+        (widget): widget is DashboardOperationalWidget =>
+          widget.slot !== 'quick-action' &&
+          widget.slot !== 'domain-overview' &&
+          isDashboardWidgetVisible(widget, {
+            menuTree,
+            hasPerm,
+            isAdmin,
+            isFeatureEnabled: hasFeature,
+          }),
+      ),
+    [hasFeature, hasPerm, isAdmin, menuTree],
+  );
+
+  const hasVisibleBusinessOperationalWidgets = useMemo(
+    () =>
+      visibleOperationalWidgets.some(
+        (widget) => Boolean(widget.dataSource) && widget.sourceDomain.startsWith('business/'),
+      ),
+    [visibleOperationalWidgets],
+  );
+
+  const hasBusinessFirstModuleConfig = useMemo(
+    () => registeredModules.some((module) => module.dashboardConfig?.businessFirst === true),
+    [],
+  );
+
+  const isBusinessFirstMode =
+    hasVisibleBusinessOperationalWidgets && (businessFirst ?? hasBusinessFirstModuleConfig);
+  const showPlatformGovernance = isBusinessFirstMode ? Boolean(governanceExpanded) : true;
+
+  const quickActions = useMemo(
+    () =>
+      selectPrioritizedQuickActions(
+        {
           menuTree,
           hasPerm,
           isAdmin,
           isFeatureEnabled: hasFeature,
-        }),
-      )
-      .map((widget) => ({
-        key: widget.key,
-        path: widget.path,
-        title: t(widget.titleKey),
-        description: t(widget.descriptionKey),
-        icon: widget.icon,
-      }))
-      .sort((left, right) => compareByPriority(left.key, right.key, QUICK_ACTION_PRIORITY))
-      .slice(0, QUICK_ACTION_LIMIT);
-  }, [hasFeature, hasPerm, isAdmin, menuTree, t]);
+        },
+        t,
+      ),
+    [hasFeature, hasPerm, isAdmin, menuTree, t],
+  );
 
   const domainCards = useMemo(
     () =>
@@ -523,15 +613,20 @@ const DashboardPage: React.FC = () => {
   const primaryAttentionItems = attentionItems;
   return (
     <PageContainer className="dashboard-page">
-      <OperationalDashboardWidgets widgets={dashboardWidgetRegistry.filter((widget): widget is DashboardOperationalWidget =>
-        widget.slot !== 'quick-action' && widget.slot !== 'domain-overview' &&
-        isDashboardWidgetVisible(widget, { menuTree, hasPerm, isAdmin, isFeatureEnabled: hasFeature }))} />
-      {loading && !summary ? (
+      <OperationalDashboardWidgets widgets={visibleOperationalWidgets} />
+      {isBusinessFirstMode ? (
+        <PlatformGovernanceToggle
+          expanded={showPlatformGovernance}
+          onToggle={() => setGovernanceExpanded(!showPlatformGovernance)}
+          t={t}
+        />
+      ) : null}
+      {showPlatformGovernance && loading && !summary ? (
         <Card className="page-panel dashboard-panel-card">
           <PageLoading />
         </Card>
       ) : null}
-      {error && !summary ? (
+      {showPlatformGovernance && error && !summary ? (
         <Card className="page-panel dashboard-panel-card">
           <PageRequestError
             error={error}
@@ -541,7 +636,7 @@ const DashboardPage: React.FC = () => {
           />
         </Card>
       ) : null}
-      {summary ? (
+      {showPlatformGovernance && summary ? (
         <Space direction="vertical" size={20} className="dashboard-grid">
           <Card className="page-panel dashboard-panel-card dashboard-hero-card">
             <div className="dashboard-hero-card__top">

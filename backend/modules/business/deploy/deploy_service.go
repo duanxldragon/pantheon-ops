@@ -2378,7 +2378,7 @@ func (s *DeployService) appendTaskEvent(event taskEventInput) error {
 		}
 		return tx.Create(&DeployTaskEvent{
 			TenantID: tenantID,
-			TaskID: event.taskID, TaskHostID: event.taskHostID, TaskStepID: event.taskStepID,
+			TaskID:   event.taskID, TaskHostID: event.taskHostID, TaskStepID: event.taskStepID,
 			Sequence: sequence, EventType: event.eventType, FromStatus: event.fromStatus,
 			ToStatus: event.toStatus, Actor: event.actor, RequestID: event.requestID,
 			Reason: event.reason, CreatedAt: time.Now(),
@@ -2499,7 +2499,7 @@ func (s *DeployService) appendLogChunk(taskID, taskHostID, taskStepID uint64, at
 			}
 			return tx.Create(&DeployTaskLogChunk{
 				TenantID: tenantID,
-				TaskID: taskID, TaskHostID: taskHostID, TaskStepID: taskStepID,
+				TaskID:   taskID, TaskHostID: taskHostID, TaskStepID: taskStepID,
 				Sequence: sequence, AttemptNo: attemptNo, Stream: stream, Content: segment, CreatedAt: time.Now(),
 			}).Error
 		})

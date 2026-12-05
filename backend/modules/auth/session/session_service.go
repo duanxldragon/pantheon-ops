@@ -400,6 +400,43 @@ func (s *Service) RevokeOwnedSession(userID uint64, currentSessionID, targetSess
 	return RevokeSessionArtifacts(targetSessionID)
 }
 
+// RevokeOtherOwnedSessions revokes all active sessions owned by userID except currentSessionID.
+const whereSessionIDsActive = "session_id IN ? AND revoked_at IS NULL"
+
+// RevokeOtherOwnedSessions revokes all active sessions owned by userID except currentSessionID.
+func (s *Service) RevokeOtherOwnedSessions(userID uint64, currentSessionID string) (int64, error) {
+	if s.db == nil {
+		return 0, common.ErrDatabaseNotInitialized
+	}
+	if userID == 0 {
+		return 0, common.ErrUnauthorized
+	}
+	var sessionIDs []string
+	q := s.db.Model(&SystemUserSession{}).Where("user_id = ? AND revoked_at IS NULL", userID)
+	if strings.TrimSpace(currentSessionID) != "" {
+		q = q.Where("session_id != ?", currentSessionID)
+	}
+	if err := q.Pluck("session_id", &sessionIDs).Error; err != nil {
+		return 0, err
+	}
+	if len(sessionIDs) == 0 {
+		return 0, nil
+	}
+	now := time.Now()
+	res := s.db.Model(&SystemUserSession{}).
+		Where(whereSessionIDsActive, sessionIDs).
+		Update("revoked_at", &now)
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	for _, sid := range sessionIDs {
+		if err := RevokeSessionArtifacts(sid); err != nil {
+			return res.RowsAffected, err
+		}
+	}
+	return res.RowsAffected, nil
+}
+
 // CleanupHistoricSessions removes expired session records.
 func (s *Service) CleanupHistoricSessions(retentionDays int, startedAt, endedAt string) (int64, error) {
 	if s.db == nil {
@@ -411,7 +448,7 @@ func (s *Service) CleanupHistoricSessions(retentionDays int, startedAt, endedAt 
 	}
 	now := time.Now()
 	policy := s.policy.GetSessionPolicy()
-	db := s.db.Table("system_user_session").Where("revoked_at IS NOT NULL")
+	db := s.Scoped(s.db.Table("system_user_session")).Where("revoked_at IS NOT NULL")
 	if window != nil {
 		db = db.Where("revoked_at >= ? AND revoked_at <= ?", window.StartedAt, window.EndedAt)
 	} else {
@@ -449,7 +486,7 @@ func (s *Service) BatchRevokeSessions(currentSessionID string, sessionIDs []stri
 	// blacklist their tokens via RevokeSessionArtifacts.
 	var scopedIDs []string
 	if err := s.Scoped(s.db.Model(&SystemUserSession{})).
-		Where("session_id IN ? AND revoked_at IS NULL", normalized).
+		Where(whereSessionIDsActive, normalized).
 		Pluck("session_id", &scopedIDs).Error; err != nil {
 		return 0, err
 	}
@@ -458,7 +495,7 @@ func (s *Service) BatchRevokeSessions(currentSessionID string, sessionIDs []stri
 	}
 	now := time.Now()
 	result := s.db.Model(&SystemUserSession{}).
-		Where("session_id IN ? AND revoked_at IS NULL", scopedIDs).
+		Where(whereSessionIDsActive, scopedIDs).
 		Updates(map[string]interface{}{"revoked_at": &now})
 	if result.Error != nil {
 		return result.RowsAffected, result.Error
@@ -511,7 +548,7 @@ func (s *Service) ListAllSessions(query *AdminSessionQuery) (*AdminSessionPageRe
 		ActiveCount  *int64
 		RevokedCount *int64
 	}{}
-	if err := base().Session(&gorm.Session{}).
+	if err := applyAdminSessionClientFilters(base(), query).
 		Select("SUM(CASE WHEN system_user_session.revoked_at IS NULL THEN 1 ELSE 0 END) AS active_count, " +
 			"SUM(CASE WHEN system_user_session.revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked_count").
 		Scan(&counts).Error; err != nil {
@@ -525,7 +562,7 @@ func (s *Service) ListAllSessions(query *AdminSessionQuery) (*AdminSessionPageRe
 	}
 
 	var rows []adminSessionRow
-	if err := base().Session(&gorm.Session{}).
+	if err := applyAdminSessionClientFilters(base(), query).
 		Select("system_user_session.session_id, system_user_session.user_id, system_user.username, system_user.nickname, system_user_session.last_ip, system_user_session.user_agent, system_user_session.refresh_expires_at, system_user_session.last_refresh_at, system_user_session.last_activity_at, system_user_session.revoked_at, system_user_session.created_at").
 		Order("system_user_session.created_at desc").
 		Offset(offset).Limit(pageSize).

@@ -18,7 +18,7 @@ import {
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { TFunction } from 'i18next';
-import { IconDelete, IconLeft, IconPlus, IconSync } from '@arco-design/web-react/icon';
+import { IconDelete, IconEdit, IconLeft, IconPlus, IconSync } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -42,16 +42,21 @@ import {
   deleteK8sSecret,
   getK8sClusterDetail,
   getK8sClusterNodes,
+  getK8sConfigMapDetail,
   getK8sConfigMaps,
   getK8sNamespaces,
+  getK8sSecretDetail,
   getK8sSecrets,
   syncK8sCluster,
+  updateK8sConfigMap,
+  updateK8sSecret,
   type K8sClusterRow,
   type K8sConfigMapRow,
   type K8sNamespaceRow,
   type K8sNodeRow,
   type K8sSecretRow,
 } from '../api';
+import HelmPanel from '../helm/HelmPanel';
 import '../../../../assets/list-page.css';
 import '../../cmdb/cmdb.css';
 
@@ -205,13 +210,20 @@ function buildNamespaceColumns(options: {
   return columns;
 }
 
+function formatKeyValue(data: Record<string, string>): string {
+  return Object.entries(data)
+    .map(([key, value]) => `${key}=${value}`)
+    .join('\n');
+}
+
 function buildConfigMapColumns(options: {
   t: TFunction;
   canManage: boolean;
   clusterId: number;
   load: () => Promise<void>;
+  onEdit: (row: K8sConfigMapRow) => void;
 }): ColumnProps<K8sConfigMapRow>[] {
-  const { t, canManage, clusterId, load } = options;
+  const { t, canManage, clusterId, load, onEdit } = options;
   const columns: ColumnProps<K8sConfigMapRow>[] = [
     { title: t('business.k8s.configmap.name'), dataIndex: 'name', width: 240 },
     { title: t('business.k8s.configmap.namespace'), dataIndex: 'namespace', width: 160 },
@@ -220,21 +232,26 @@ function buildConfigMapColumns(options: {
   if (canManage) {
     columns.push({
       title: t('common.action'),
-      width: 100,
+      width: 170,
       fixed: 'right',
       render: (_: unknown, row) => (
-        <Popconfirm
-          title={t('business.k8s.configmap.deleteConfirm', { name: row.name })}
-          onOk={async () => {
-            await deleteK8sConfigMap(clusterId, row.namespace, row.name);
-            Message.success(t('common.deleteSuccess'));
-            await load();
-          }}
-        >
-          <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-            {t('common.delete')}
+        <Space className="system-list__actions">
+          <Button type="text" size="small" icon={<IconEdit />} onClick={() => onEdit(row)}>
+            {t('common.edit')}
           </Button>
-        </Popconfirm>
+          <Popconfirm
+            title={t('business.k8s.configmap.deleteConfirm', { name: row.name })}
+            onOk={async () => {
+              await deleteK8sConfigMap(clusterId, row.namespace, row.name);
+              Message.success(t('common.deleteSuccess'));
+              await load();
+            }}
+          >
+            <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+              {t('common.delete')}
+            </Button>
+          </Popconfirm>
+        </Space>
       ),
     });
   }
@@ -246,8 +263,9 @@ function buildSecretColumns(options: {
   canManage: boolean;
   clusterId: number;
   load: () => Promise<void>;
+  onEdit: (row: K8sSecretRow) => void;
 }): ColumnProps<K8sSecretRow>[] {
-  const { t, canManage, clusterId, load } = options;
+  const { t, canManage, clusterId, load, onEdit } = options;
   const columns: ColumnProps<K8sSecretRow>[] = [
     { title: t('business.k8s.secret.name'), dataIndex: 'name', width: 240 },
     { title: t('business.k8s.secret.namespace'), dataIndex: 'namespace', width: 160 },
@@ -257,21 +275,26 @@ function buildSecretColumns(options: {
   if (canManage) {
     columns.push({
       title: t('common.action'),
-      width: 100,
+      width: 170,
       fixed: 'right',
       render: (_: unknown, row) => (
-        <Popconfirm
-          title={t('business.k8s.secret.deleteConfirm', { name: row.name })}
-          onOk={async () => {
-            await deleteK8sSecret(clusterId, row.namespace, row.name);
-            Message.success(t('common.deleteSuccess'));
-            await load();
-          }}
-        >
-          <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-            {t('common.delete')}
+        <Space className="system-list__actions">
+          <Button type="text" size="small" icon={<IconEdit />} onClick={() => onEdit(row)}>
+            {t('common.edit')}
           </Button>
-        </Popconfirm>
+          <Popconfirm
+            title={t('business.k8s.secret.deleteConfirm', { name: row.name })}
+            onOk={async () => {
+              await deleteK8sSecret(clusterId, row.namespace, row.name);
+              Message.success(t('common.deleteSuccess'));
+              await load();
+            }}
+          >
+            <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+              {t('common.delete')}
+            </Button>
+          </Popconfirm>
+        </Space>
       ),
     });
   }
@@ -463,7 +486,9 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
 
   const [namespaceVisible, setNamespaceVisible] = useState(false);
   const [configMapVisible, setConfigMapVisible] = useState(false);
+  const [editingConfigMap, setEditingConfigMap] = useState<{ namespace: string; name: string; resourceVersion?: string } | null>(null);
   const [secretVisible, setSecretVisible] = useState(false);
+  const [editingSecret, setEditingSecret] = useState<{ namespace: string; name: string; type: string; keys: string[]; resourceVersion?: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [namespaceForm] = Form.useForm();
   const [configMapForm] = Form.useForm();
@@ -587,40 +612,102 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
     }
   }, [clusterId, detail, loadNamespaces, namespaceForm, t]);
 
-  const handleCreateConfigMap = useCallback(async () => {
+  const openEditConfigMap = useCallback(async (row: K8sConfigMapRow) => {
+    try {
+      const detailResp = await getK8sConfigMapDetail(clusterId, row.namespace, row.name);
+      setEditingConfigMap({
+        namespace: detailResp.namespace || row.namespace,
+        name: detailResp.name || row.name,
+        resourceVersion: detailResp.resourceVersion,
+      });
+      configMapForm.setFieldsValue({
+        namespace: detailResp.namespace || row.namespace,
+        name: detailResp.name || row.name,
+        data: formatKeyValue(detailResp.data || {}),
+      });
+      setConfigMapVisible(true);
+    } catch {
+      Message.error(t('common.loadFailed'));
+    }
+  }, [clusterId, configMapForm, t]);
+
+  const openEditSecret = useCallback(async (row: K8sSecretRow) => {
+    try {
+      const detailResp = await getK8sSecretDetail(clusterId, row.namespace, row.name);
+      setEditingSecret({
+        namespace: detailResp.namespace || row.namespace,
+        name: detailResp.name || row.name,
+        type: detailResp.type || row.type,
+        keys: detailResp.keys ?? [],
+        resourceVersion: detailResp.resourceVersion,
+      });
+      secretForm.setFieldsValue({
+        namespace: detailResp.namespace || row.namespace,
+        name: detailResp.name || row.name,
+        type: detailResp.type || row.type || 'Opaque',
+        data: '',
+      });
+      setSecretVisible(true);
+    } catch {
+      Message.error(t('common.loadFailed'));
+    }
+  }, [clusterId, secretForm, t]);
+
+  const handleSaveConfigMap = useCallback(async () => {
     setSubmitting(true);
     try {
       const values = await configMapForm.validate();
-      await createK8sConfigMap(clusterId, values.namespace, {
-        name: values.name,
-        data: parseKeyValue(values.data || ''),
-      });
-      Message.success(t('common.createSuccess'));
+      const parsedData = parseKeyValue(values.data || '');
+      if (editingConfigMap) {
+        await updateK8sConfigMap(clusterId, editingConfigMap.namespace, editingConfigMap.name, {
+          data: parsedData,
+          resourceVersion: editingConfigMap.resourceVersion,
+        });
+        Message.success(t('common.updateSuccess'));
+      } else {
+        await createK8sConfigMap(clusterId, values.namespace, {
+          name: values.name,
+          data: parsedData,
+        });
+        Message.success(t('common.createSuccess'));
+      }
       setConfigMapVisible(false);
+      setEditingConfigMap(null);
       configMapForm.resetFields();
       await loadConfigMaps();
     } finally {
       setSubmitting(false);
     }
-  }, [clusterId, configMapForm, loadConfigMaps, t]);
+  }, [clusterId, configMapForm, editingConfigMap, loadConfigMaps, t]);
 
-  const handleCreateSecret = useCallback(async () => {
+  const handleSaveSecret = useCallback(async () => {
     setSubmitting(true);
     try {
       const values = await secretForm.validate();
-      await createK8sSecret(clusterId, values.namespace, {
-        name: values.name,
-        type: values.type || 'Opaque',
-        data: parseKeyValue(values.data || ''),
-      });
-      Message.success(t('common.createSuccess'));
+      const parsedData = parseKeyValue(values.data || '');
+      if (editingSecret) {
+        await updateK8sSecret(clusterId, editingSecret.namespace, editingSecret.name, {
+          type: values.type || editingSecret.type || 'Opaque',
+          data: parsedData,
+          resourceVersion: editingSecret.resourceVersion,
+        });
+        Message.success(t('common.updateSuccess'));
+      } else {
+        await createK8sSecret(clusterId, values.namespace, {
+          name: values.name,
+          type: values.type || 'Opaque',
+          data: parsedData,
+        });
+        Message.success(t('common.createSuccess'));
+      }
       setSecretVisible(false);
+      setEditingSecret(null);
       secretForm.resetFields();
       await loadSecrets();
     } finally {
       setSubmitting(false);
     }
-  }, [clusterId, loadSecrets, secretForm, t]);
+  }, [clusterId, editingSecret, loadSecrets, secretForm, t]);
 
   const nodeColumns = useMemo<ColumnProps<K8sNodeRow>[]>(
     () => buildNodeColumns(t),
@@ -633,13 +720,13 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
   );
 
   const configMapColumns = useMemo<ColumnProps<K8sConfigMapRow>[]>(
-    () => buildConfigMapColumns({ t, canManage, clusterId, load: loadConfigMaps }),
-    [canManage, clusterId, loadConfigMaps, t],
+    () => buildConfigMapColumns({ t, canManage, clusterId, load: loadConfigMaps, onEdit: (row) => void openEditConfigMap(row) }),
+    [canManage, clusterId, loadConfigMaps, openEditConfigMap, t],
   );
 
   const secretColumns = useMemo<ColumnProps<K8sSecretRow>[]>(
-    () => buildSecretColumns({ t, canManage, clusterId, load: loadSecrets }),
-    [canManage, clusterId, loadSecrets, t],
+    () => buildSecretColumns({ t, canManage, clusterId, load: loadSecrets, onEdit: (row) => void openEditSecret(row) }),
+    [canManage, clusterId, loadSecrets, openEditSecret, t],
   );
 
   if (loading) {
@@ -724,7 +811,11 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
                 rowKey={(record) => `${record.namespace}/${record.name}`}
                 canManage={canManage}
                 createLabel={t('business.k8s.configmap.create')}
-                onCreate={() => setConfigMapVisible(true)}
+                onCreate={() => {
+                  setEditingConfigMap(null);
+                  configMapForm.resetFields();
+                  setConfigMapVisible(true);
+                }}
                 hasMore={Boolean(configMapsToken)}
                 loadingMore={configMapsLoadingMore}
                 onLoadMore={loadMoreConfigMaps}
@@ -742,11 +833,18 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
                 rowKey={(record) => `${record.namespace}/${record.name}`}
                 canManage={canManage}
                 createLabel={t('business.k8s.secret.create')}
-                onCreate={() => setSecretVisible(true)}
+                onCreate={() => {
+                  setEditingSecret(null);
+                  secretForm.resetFields();
+                  setSecretVisible(true);
+                }}
                 hasMore={Boolean(secretsToken)}
                 loadingMore={secretsLoadingMore}
                 onLoadMore={loadMoreSecrets}
               />
+            </Tabs.TabPane>
+            <Tabs.TabPane key="helm" title={t('business.k8s.helm.tabTitle')}>
+              <HelmPanel clusterId={clusterId} canManage={canManage} />
             </Tabs.TabPane>
           </Tabs>
         </Card>
@@ -799,23 +897,30 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
       <AppModal
         visible={configMapVisible}
         footer={null}
-        title={t('business.k8s.configmap.createTitle')}
-        onCancel={() => setConfigMapVisible(false)}
+        title={editingConfigMap ? t('business.k8s.configmap.editTitle') : t('business.k8s.configmap.createTitle')}
+        onCancel={() => {
+          setConfigMapVisible(false);
+          setEditingConfigMap(null);
+        }}
       >
         <Form form={configMapForm} layout="vertical">
           <FormItem field="namespace" label={t('business.k8s.configmap.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.configmap.namespacePlaceholder')} />
+            <Select showSearch allowCreate disabled={Boolean(editingConfigMap)} placeholder={t('business.k8s.configmap.namespacePlaceholder')}>
+              {namespaces.map((ns) => (
+                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+              ))}
+            </Select>
           </FormItem>
           <FormItem field="name" label={t('business.k8s.configmap.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.configmap.namePlaceholder')} />
+            <Input disabled={Boolean(editingConfigMap)} placeholder={t('business.k8s.configmap.namePlaceholder')} />
           </FormItem>
           <FormItem field="data" label={t('business.k8s.configmap.data')} extra={t('business.k8s.configmap.dataHint')}>
             <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.configmap.dataPlaceholder')} />
           </FormItem>
           <Space>
-            <Button onClick={() => setConfigMapVisible(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleCreateConfigMap()}>
-              {t('common.create')}
+            <Button onClick={() => { setConfigMapVisible(false); setEditingConfigMap(null); }}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={submitting} onClick={() => void handleSaveConfigMap()}>
+              {editingConfigMap ? t('common.save') : t('common.create')}
             </Button>
           </Space>
         </Form>
@@ -824,30 +929,50 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
       <AppModal
         visible={secretVisible}
         footer={null}
-        title={t('business.k8s.secret.createTitle')}
-        onCancel={() => setSecretVisible(false)}
+        title={editingSecret ? t('business.k8s.secret.editTitle') : t('business.k8s.secret.createTitle')}
+        onCancel={() => {
+          setSecretVisible(false);
+          setEditingSecret(null);
+        }}
       >
         <Form form={secretForm} layout="vertical">
           <FormItem field="namespace" label={t('business.k8s.secret.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.secret.namespacePlaceholder')} />
+            <Select showSearch allowCreate disabled={Boolean(editingSecret)} placeholder={t('business.k8s.secret.namespacePlaceholder')}>
+              {namespaces.map((ns) => (
+                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+              ))}
+            </Select>
           </FormItem>
           <FormItem field="name" label={t('business.k8s.secret.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.secret.namePlaceholder')} />
+            <Input disabled={Boolean(editingSecret)} placeholder={t('business.k8s.secret.namePlaceholder')} />
           </FormItem>
           <FormItem field="type" label={t('business.k8s.secret.type')} initialValue="Opaque">
-            <Select>
+            <Select disabled={Boolean(editingSecret)}>
               {['Opaque', 'kubernetes.io/tls', 'kubernetes.io/dockerconfigjson'].map((item) => (
                 <Select.Option key={item} value={item}>{item}</Select.Option>
               ))}
             </Select>
           </FormItem>
-          <FormItem field="data" label={t('business.k8s.secret.data')} extra={t('business.k8s.secret.dataHint')}>
+          {editingSecret ? (
+            <FormItem label={t('business.k8s.secret.maskedKeys')}>
+              <Space wrap size={6}>
+                {editingSecret.keys.length > 0 ? editingSecret.keys.map((key) => (
+                  <Tag key={key} color="gray">{`${key}: ••••••`}</Tag>
+                )) : <Typography.Text type="secondary">-</Typography.Text>}
+              </Space>
+            </FormItem>
+          ) : null}
+          <FormItem
+            field="data"
+            label={t('business.k8s.secret.data')}
+            extra={editingSecret ? t('business.k8s.secret.editMaskedHint') : t('business.k8s.secret.dataHint')}
+          >
             <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.secret.dataPlaceholder')} />
           </FormItem>
           <Space>
-            <Button onClick={() => setSecretVisible(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleCreateSecret()}>
-              {t('common.create')}
+            <Button onClick={() => { setSecretVisible(false); setEditingSecret(null); }}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={submitting} onClick={() => void handleSaveSecret()}>
+              {editingSecret ? t('common.save') : t('common.create')}
             </Button>
           </Space>
         </Form>

@@ -9,6 +9,7 @@ import {
   Popconfirm,
   Select,
   Space,
+  Tabs,
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
@@ -27,6 +28,7 @@ import {
   TABLE_ACTION_COLUMN_WIDTH,
   buildStandardPagination,
 } from '../../../../components';
+import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import {
   createK8sCluster,
@@ -38,6 +40,10 @@ import {
   type K8sClusterRow,
 } from '../api';
 import ClusterForm from './ClusterForm';
+import K8sRbacConsole from '../rbac/K8sRbacConsole';
+import K8sOidcWorkbench from '../rbac/K8sOidcWorkbench';
+import K8sSyncCenter from '../sync/K8sSyncCenter';
+import InstallPanel from '../install/InstallPanel';
 import '../../../../assets/list-page.css';
 
 const emptyQuery: K8sClusterListQuery = {
@@ -69,6 +75,7 @@ export default function ClusterList() {
   const [submitting, setSubmitting] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
+  const [activeTab, setActiveTab] = useState<'clusters' | 'rbac' | 'sync' | 'oidc' | 'installs'>('clusters');
 
   const canCreate = hasPerm('business:k8s:cluster:create');
   const canUpdate = hasPerm('business:k8s:cluster:update');
@@ -214,7 +221,7 @@ export default function ClusterList() {
         title: t('business.k8s.cluster.field.lastSyncedAt'),
         dataIndex: 'lastSyncedAt',
         width: 180,
-        render: (_: unknown, row) => row.lastSyncedAt || '-',
+        render: (_: unknown, row) => (row.lastSyncedAt ? formatDateTime(row.lastSyncedAt) : '-'),
       },
       {
         title: t('common.action'),
@@ -286,114 +293,132 @@ export default function ClusterList() {
           description={t('business.k8s.cluster.hero.title')}
           metrics={heroMetrics}
         />
-        <SearchToolbar
-          keyword={query.keyword ?? ''}
-          keywordPlaceholder={t('business.k8s.cluster.field.keywordPlaceholder')}
-          onKeywordChange={(keyword) => updateQuery({ keyword })}
-          inlineFilters={
-            <>
-              <Select
-                allowClear
-                placeholder={t('business.k8s.cluster.field.environment')}
-                value={query.environment || undefined}
-                onChange={(environment) => updateQuery({ environment: environment || '' })}
-              >
-                {['dev', 'test', 'prod'].map((item) => (
-                  <Select.Option key={item} value={item}>
-                    {t(`business.k8s.cluster.environment.${item}`)}
-                  </Select.Option>
-                ))}
-              </Select>
-              <Select
-                allowClear
-                placeholder={t('business.k8s.cluster.field.status')}
-                value={query.status || undefined}
-                onChange={(status) => updateQuery({ status: status || '' })}
-              >
-                {['healthy', 'unreachable', 'unknown', 'degraded'].map((item) => (
-                  <Select.Option key={item} value={item}>
-                    {t(`business.k8s.cluster.status.${item}`)}
-                  </Select.Option>
-                ))}
-              </Select>
-            </>
-          }
-          advancedFilters={
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
-              <Input
-                allowClear
-                placeholder={t('business.k8s.cluster.field.name')}
-                value={query.keyword}
-                onChange={(keyword) => updateQuery({ keyword })}
-              />
-            </Space>
-          }
-          hasActiveFilters={Boolean(query.keyword || query.environment || query.status)}
-          onClearAll={() => {
-            setSelectedRowKeys([]);
-            setQuery(emptyQuery);
-          }}
-        />
-        <TableBatchActionBar
-          selectedCount={selectedRowKeys.length}
-          selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}
-          clearText={t('common.clearSelection')}
-          clearSuccessText={t('common.clearSelectionSuccess')}
-          onClear={() => setSelectedRowKeys([])}
-          prefixActions={
-            canCreate ? (
-              <ListHeaderActions
-                primary={
-                  <Button
-                    type="primary"
-                    icon={<IconPlus />}
-                    onClick={() => {
-                      setEditing(null);
-                      setVisible(true);
-                    }}
-                  >
-                    {t('common.add')}
-                  </Button>
-                }
-              />
-            ) : undefined
-          }
-        />
         <Card className="page-panel system-list__table-card">
-          {loading && data.length === 0 ? <PageLoading /> : null}
-          {error && data.length === 0 ? (
-            <PageError onRetry={() => loadData(query)} />
-          ) : null}
-          {!loading && !error && data.length === 0 ? (
-            <PageEmpty description={t('business.k8s.cluster.empty')} />
-          ) : null}
-          {!loading && !(error && data.length === 0) && data.length > 0 ? (
-            <AppTable
-              className="system-list__table"
-              rowKey="id"
-              data={data}
-              columns={columns}
-              scroll={{ x: 'max-content' }}
-              rowSelection={{
-                type: 'checkbox',
-                selectedRowKeys,
-                checkCrossPage: true,
-                preserveSelectedRowKeys: true,
-                fixed: true,
-                onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
-              }}
-              pagination={buildStandardPagination(t, {
-                current: query.page || 1,
-                pageSize: query.pageSize || 20,
-                total,
-                onChange: (page, pageSize) => {
-                  const nextQuery = { ...query, page, pageSize };
-                  setQuery(nextQuery);
-                  loadData(nextQuery);
-                },
-              })}
-            />
-          ) : null}
+          <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)}>
+            <Tabs.TabPane key="clusters" title={t('operations.k8s.cluster.menu')}>
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <SearchToolbar
+                  keyword={query.keyword ?? ''}
+                  keywordPlaceholder={t('business.k8s.cluster.field.keywordPlaceholder')}
+                  onKeywordChange={(keyword) => updateQuery({ keyword })}
+                  inlineFilters={
+                    <>
+                      <Select
+                        allowClear
+                        placeholder={t('business.k8s.cluster.field.environment')}
+                        value={query.environment || undefined}
+                        onChange={(environment) => updateQuery({ environment: environment || '' })}
+                      >
+                        {['dev', 'test', 'prod'].map((item) => (
+                          <Select.Option key={item} value={item}>
+                            {t(`business.k8s.cluster.environment.${item}`)}
+                          </Select.Option>
+                        ))}
+                      </Select>
+                      <Select
+                        allowClear
+                        placeholder={t('business.k8s.cluster.field.status')}
+                        value={query.status || undefined}
+                        onChange={(status) => updateQuery({ status: status || '' })}
+                      >
+                        {['healthy', 'unreachable', 'unknown', 'degraded'].map((item) => (
+                          <Select.Option key={item} value={item}>
+                            {t(`business.k8s.cluster.status.${item}`)}
+                          </Select.Option>
+                        ))}
+                      </Select>
+                    </>
+                  }
+                  advancedFilters={
+                    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                      <Input
+                        allowClear
+                        placeholder={t('business.k8s.cluster.field.name')}
+                        value={query.keyword}
+                        onChange={(keyword) => updateQuery({ keyword })}
+                      />
+                    </Space>
+                  }
+                  hasActiveFilters={Boolean(query.keyword || query.environment || query.status)}
+                  onClearAll={() => {
+                    setSelectedRowKeys([]);
+                    setQuery(emptyQuery);
+                  }}
+                />
+                <TableBatchActionBar
+                  selectedCount={selectedRowKeys.length}
+                  selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}
+                  clearText={t('common.clearSelection')}
+                  clearSuccessText={t('common.clearSelectionSuccess')}
+                  onClear={() => setSelectedRowKeys([])}
+                  prefixActions={
+                    canCreate ? (
+                      <ListHeaderActions
+                        primary={
+                          <Button
+                            type="primary"
+                            icon={<IconPlus />}
+                            onClick={() => {
+                              setEditing(null);
+                              setVisible(true);
+                            }}
+                          >
+                            {t('common.add')}
+                          </Button>
+                        }
+                      />
+                    ) : undefined
+                  }
+                />
+                {loading && data.length === 0 ? <PageLoading /> : null}
+                {error && data.length === 0 ? (
+                  <PageError onRetry={() => loadData(query)} />
+                ) : null}
+                {!loading && !error && data.length === 0 ? (
+                  <PageEmpty description={t('business.k8s.cluster.empty')} />
+                ) : null}
+                {!loading && !(error && data.length === 0) && data.length > 0 ? (
+                  <AppTable
+                    className="system-list__table"
+                    rowKey="id"
+                    data={data}
+                    columns={columns}
+                    scroll={{ x: 'max-content' }}
+                    rowSelection={{
+                      type: 'checkbox',
+                      selectedRowKeys,
+                      checkCrossPage: true,
+                      preserveSelectedRowKeys: true,
+                      fixed: true,
+                      onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
+                    }}
+                    pagination={buildStandardPagination(t, {
+                      current: query.page || 1,
+                      pageSize: query.pageSize || 20,
+                      total,
+                      onChange: (page, pageSize) => {
+                        const nextQuery = { ...query, page, pageSize };
+                        setQuery(nextQuery);
+                        loadData(nextQuery);
+                      },
+                    })}
+                  />
+                ) : null}
+              </Space>
+            </Tabs.TabPane>
+            <Tabs.TabPane key="rbac" title={t('business.k8s.rbac.tabTitle')}>
+              <K8sRbacConsole clusters={data} canManage={canUpdate || canCreate} />
+            </Tabs.TabPane>
+            <Tabs.TabPane key="sync" title={t('business.k8s.sync.tabTitle')}>
+              <K8sSyncCenter clusters={data} canManage={canUpdate || canCreate} />
+            </Tabs.TabPane>
+            <Tabs.TabPane key="oidc" title={t('business.k8s.oidc.tabTitle')}>
+              <K8sOidcWorkbench clusters={data} canManage={canUpdate || canCreate} />
+            </Tabs.TabPane>
+            <Tabs.TabPane key="installs" title={t('business.k8s.install.tabTitle')}>
+              <InstallPanel canManage={canCreate} />
+            </Tabs.TabPane>
+          </Tabs>
         </Card>
       </Space>
       <AppModal

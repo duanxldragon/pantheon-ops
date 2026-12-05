@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"strconv"
@@ -220,7 +221,16 @@ func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 		queryFailure(c, ErrQueryIntent)
 		return
 	}
-	request, compiled, intent, limit, mode, err := decodeRunQuery(c.Request.Body, source.Type, time.Now().UTC())
+	rawBody, readErr := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
+	if readErr != nil {
+		queryFailure(c, ErrQueryIntent)
+		return
+	}
+	if source.Type == sourceKindTempo && isDirectTempoFilterPayload(rawBody) {
+		h.runDirectTempoSearch(ctx, c, state, id, source, rawBody)
+		return
+	}
+	request, compiled, intent, limit, mode, err := decodeRunQuery(bytes.NewReader(rawBody), source.Type, time.Now().UTC())
 	if err != nil {
 		queryFailure(c, err)
 		return
@@ -303,6 +313,45 @@ func capQueryRows(result map[string]interface{}, limit int) {
 	if rows, ok := result["traces"].([]interface{}); ok && len(rows) > limit {
 		result["traces"] = rows[:limit]
 	}
+}
+
+func isDirectTempoFilterPayload(raw []byte) bool {
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return false
+	}
+	if _, hasRecipe := probe["recipe"]; hasRecipe {
+		return false
+	}
+	if _, hasRaw := probe["rawQuery"]; hasRaw {
+		return false
+	}
+	_, hasTraceID := probe["traceId"]
+	_, hasService := probe["service"]
+	return hasTraceID || hasService
+}
+
+func (h *ObservabilityHandler) runDirectTempoSearch(ctx context.Context, c *gin.Context, state *queryRequestState, id uint64, source *PrometheusDatasource, rawBody []byte) {
+	var req TraceSearchRequest
+	if err := json.Unmarshal(rawBody, &req); err != nil {
+		queryFailure(c, ErrQueryIntent)
+		return
+	}
+	result, err := state.datasource.SearchTempoByFilterContext(ctx, id, req, state.workspace.scope)
+	if err != nil {
+		if errors.Is(err, errLogQueryInvalid) {
+			queryFailure(c, ErrQueryIntent)
+			return
+		}
+		auditpolicy.SetOutcome(c, auditpolicy.OutcomeUpstream)
+		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		return
+	}
+	if releaseErr := state.checkSource(source); releaseErr != nil {
+		queryFailure(c, releaseErr)
+		return
+	}
+	common.Success(c, gin.H{"result": result})
 }
 
 // QueryHistory reads the query history workspace list.

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Tag } from '@arco-design/web-react';
 import type { ChangeDiffLabels, ChangeDiffLine, OperationalDataState } from './types';
+import { DEFAULT_SENSITIVE_KEY_PATTERN } from './codeHelpers';
 import './operational.css';
 
 export interface ChangeDiffProps {
@@ -18,7 +19,7 @@ export default function ChangeDiff({
   labels,
   state = 'ready',
   riskSummary,
-  sensitiveKeyPattern = /secret|token|password|credential/i,
+  sensitiveKeyPattern = DEFAULT_SENSITIVE_KEY_PATTERN,
 }: Readonly<ChangeDiffProps>) {
   const [showUnchanged, setShowUnchanged] = useState(false);
   const visibleLines = showUnchanged ? lines : lines.filter((line) => line.kind !== 'unchanged');

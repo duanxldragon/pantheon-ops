@@ -755,6 +755,7 @@ const MenuList: React.FC = () => {
   const renderTableView = () =>
     !loading && !(error && data.length === 0) && data.length > 0 && viewMode === 'table' ? (
       <AppTable<MenuNode>
+        viewKey="system.iam.menus"
         className="system-list__table"
         data={data}
         columns={columns}

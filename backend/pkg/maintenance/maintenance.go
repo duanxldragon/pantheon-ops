@@ -68,10 +68,22 @@ type taskState struct {
 // Registry owns the registered tasks plus their throttle/overlap state.
 // It is safe for concurrent use.
 type Registry struct {
-	mu    sync.Mutex
-	tasks map[string]*taskState
-	order []string
-	now   func() time.Time
+	mu     sync.Mutex
+	tasks  map[string]*taskState
+	order  []string
+	now    func() time.Time
+	locker DistributedLocker
+}
+
+// SetLocker attaches an optional distributed locker (e.g. Redis SET NX) so
+// multi-replica deployments do not run the same purge task concurrently.
+func (r *Registry) SetLocker(locker DistributedLocker) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.locker = locker
+	r.mu.Unlock()
 }
 
 // NewRegistry creates an empty registry.
@@ -192,7 +204,32 @@ func (r *Registry) run(ctx context.Context, name string, force bool) Result {
 	state.running = true
 	state.lastRun = now
 	task := state.task
+	locker := r.locker
 	r.mu.Unlock()
+
+	if locker != nil {
+		lockTTL := task.Interval
+		if lockTTL < 2*time.Minute {
+			lockTTL = 2 * time.Minute
+		}
+		release, acquired, err := locker.Acquire(ctx, task.Name, lockTTL)
+		if err != nil {
+			logging.Warn("maintenance distributed lock unavailable; falling back to local execution",
+				zap.String("task", task.Name), zap.Error(err))
+		} else if !acquired {
+			r.mu.Lock()
+			if st, exists := r.tasks[task.Name]; exists {
+				st.running = false
+			}
+			r.mu.Unlock()
+			result := Result{Name: task.Name, Outcome: OutcomeOverlap}
+			recordOutcome(result)
+			logging.Info("maintenance task skipped: held by another replica", zap.String("task", task.Name))
+			return result
+		} else {
+			defer release(context.WithoutCancel(ctx))
+		}
+	}
 
 	return r.finish(ctx, task)
 }
