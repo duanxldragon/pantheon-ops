@@ -576,7 +576,7 @@ test.describe('Service instance deploy entry (T20)', () => {
     expect(instanceReads().at(-1)?.searchParams.get('page')).toBe('1');
 
     await panel.locator('.arco-select-view').filter({ hasText: '目标类型' }).click();
-    await page.locator('.arco-select-option:visible').filter({ hasText: /^k8s$/ }).click();
+    await page.locator('.arco-select-option:visible').filter({ hasText: /^(k8s|Kubernetes)$/i }).click();
     await expect.poll(() => instanceReads().some((url) => url.searchParams.get('targetType') === 'k8s')).toBe(true);
 
     await panel.locator('.arco-select-view').filter({ hasText: '状态' }).click();

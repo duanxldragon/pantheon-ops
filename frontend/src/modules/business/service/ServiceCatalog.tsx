@@ -441,7 +441,6 @@ export default function ServiceCatalog() {
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [instances, setInstances] = useState<ServiceInstanceRow[]>([]);
-  const [hostMap, setHostMap] = useState<Map<number, HostRow>>(new Map());
   const [applicationQuery, setApplicationQuery] = useState<CatalogQuery>(() => (urlScopeId ? { ...initialQuery, businessScopeId: urlScopeId } : initialQuery));
   const [serviceQuery, setServiceQuery] = useState<CatalogQuery>(() => ({
     ...initialQuery,
@@ -746,23 +745,6 @@ export default function ServiceCatalog() {
     return () => { active = false; instanceAbort.current?.abort(); };
   }, [loadInstances]);
 
-  // Best-effort host lookup so VM instances display readable hostname & IP.
-  useEffect(() => {
-    if (!canViewHosts || !instances.some((item) => item.targetType === 'vm' && item.hostId > 0)) {
-      return;
-    }
-    const controller = new AbortController();
-    void getHostList({ page: 1, pageSize: 100, businessScopeId: selectedScopeId }, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        setHostMap(new Map(res.items.map((host) => [host.id, host])));
-      })
-      .catch(() => {
-        // Fallback to host ID display if CMDB list is unavailable.
-      });
-    return () => controller.abort();
-  }, [canViewHosts, instances, selectedScopeId]);
-
   const submitApplication = useCallback(async () => {
     const values = await applicationForm.validate();
     setSubmitting(true);
@@ -846,21 +828,19 @@ export default function ServiceCatalog() {
     catch (requestError) { operationFailed(requestError); }
   }, [load, operationFailed]);
 
-  const drillToServices = useCallback((app: ApplicationRow) => {
+  const buildServicesUrl = useCallback((appId: number) => {
     const params = new URLSearchParams();
     if (selectedScopeId) params.set('businessScopeId', String(selectedScopeId));
-    params.set('applicationId', String(app.id));
-    setServiceQuery((current) => ({ ...current, page: 1, applicationId: app.id, businessScopeId: selectedScopeId }));
-    void navigate(`/business/service-catalog/services?${params.toString()}`);
-  }, [navigate, selectedScopeId]);
+    params.set('applicationId', String(appId));
+    return `/business/service-catalog/services?${params.toString()}`;
+  }, [selectedScopeId]);
 
-  const drillToInstances = useCallback((service: ServiceRow) => {
+  const buildInstancesUrl = useCallback((serviceId: number) => {
     const params = new URLSearchParams();
     if (selectedScopeId) params.set('businessScopeId', String(selectedScopeId));
-    params.set('serviceId', String(service.id));
-    setInstanceQuery((current) => ({ ...current, page: 1, serviceId: service.id, businessScopeId: selectedScopeId }));
-    void navigate(`/business/service-catalog/instances?${params.toString()}`);
-  }, [navigate, selectedScopeId]);
+    params.set('serviceId', String(serviceId));
+    return `/business/service-catalog/instances?${params.toString()}`;
+  }, [selectedScopeId]);
 
   const applicationColumns = useMemo<ColumnProps<ApplicationRow>[]>(() => [
     { title: t('business.service.catalog.field.code'), dataIndex: 'code', width: 150, render: (value: string) => <Tag color="arcoblue">{value}</Tag> },
@@ -868,11 +848,7 @@ export default function ServiceCatalog() {
       title: t('business.service.catalog.field.application'),
       dataIndex: 'name',
       width: 200,
-      render: (_: unknown, row) => (
-        <Button type="text" size="small" style={{ padding: 0 }} onClick={() => drillToServices(row)}>
-          {row.name}
-        </Button>
-      ),
+      render: (_: unknown, row) => <Link to={buildServicesUrl(row.id)}>{row.name}</Link>,
     },
     { title: t('business.service.catalog.field.scope'), dataIndex: 'businessScopeName', width: 180 },
     { title: t('business.service.catalog.field.owner'), dataIndex: 'owner', width: 140 },
@@ -880,11 +856,7 @@ export default function ServiceCatalog() {
       title: t('business.service.catalog.field.services'),
       dataIndex: 'serviceCount',
       width: 100,
-      render: (value: number, row) => (
-        <Button type="text" size="small" style={{ padding: 0 }} onClick={() => drillToServices(row)}>
-          {value}
-        </Button>
-      ),
+      render: (value: number, row) => <Link to={buildServicesUrl(row.id)}>{value}</Link>,
     },
     { title: t('business.service.catalog.field.active'), dataIndex: 'status', width: 90, render: (_: unknown, row) => <Switch checked={row.status === 'active'} disabled={!canUpdate} onChange={(active) => void toggleApplication(row, active)} /> },
     {
@@ -893,15 +865,15 @@ export default function ServiceCatalog() {
       fixed: 'right',
       render: (_: unknown, row) => (
         <Space>
-          <Button type="text" icon={<IconEye />} onClick={() => drillToServices(row)}>
-            {t('business.service.catalog.viewServices')}
-          </Button>
+          <Link to={buildServicesUrl(row.id)} className="arco-link">
+            <IconEye /> {t('business.service.catalog.viewServices')}
+          </Link>
           {canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openApplication(row)}>{t('common.edit')}</Button> : null}
           {canDelete ? <Popconfirm title={t('business.service.catalog.applicationDeleteConfirm', { name: row.name })} onOk={async () => { await deleteApplication(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}
         </Space>
       ),
     },
-  ], [canDelete, canUpdate, drillToServices, load, openApplication, t, toggleApplication]);
+  ], [buildServicesUrl, canDelete, canUpdate, load, openApplication, t, toggleApplication]);
 
   const serviceColumns = useMemo<ColumnProps<ServiceRow>[]>(() => [
     { title: t('business.service.catalog.field.code'), dataIndex: 'code', width: 150, render: (value: string) => <Tag color="arcoblue">{value}</Tag> },
@@ -909,11 +881,7 @@ export default function ServiceCatalog() {
       title: t('business.service.catalog.field.service'),
       dataIndex: 'name',
       width: 190,
-      render: (_: unknown, row) => (
-        <Button type="text" size="small" style={{ padding: 0 }} onClick={() => drillToInstances(row)}>
-          {row.name}
-        </Button>
-      ),
+      render: (_: unknown, row) => <Link to={buildInstancesUrl(row.id)}>{row.name}</Link>,
     },
     { title: t('business.service.catalog.field.application'), dataIndex: 'applicationName', width: 190 },
     {
@@ -926,11 +894,7 @@ export default function ServiceCatalog() {
       title: t('business.service.catalog.field.instances'),
       dataIndex: 'instanceCount',
       width: 100,
-      render: (value: number, row) => (
-        <Button type="text" size="small" style={{ padding: 0 }} onClick={() => drillToInstances(row)}>
-          {value}
-        </Button>
-      ),
+      render: (value: number, row) => <Link to={buildInstancesUrl(row.id)}>{value}</Link>,
     },
     { title: t('business.service.catalog.field.active'), dataIndex: 'status', width: 90, render: (_: unknown, row) => <Switch checked={row.status === 'active'} disabled={!canUpdate} onChange={(active) => void toggleService(row, active)} /> },
     {
@@ -939,15 +903,15 @@ export default function ServiceCatalog() {
       fixed: 'right',
       render: (_: unknown, row) => (
         <Space>
-          <Button type="text" icon={<IconEye />} onClick={() => drillToInstances(row)}>
-            {t('business.service.catalog.viewInstances')}
-          </Button>
+          <Link to={buildInstancesUrl(row.id)} className="arco-link">
+            <IconEye /> {t('business.service.catalog.viewInstances')}
+          </Link>
           {canUpdate ? <Button type="text" icon={<IconEdit />} onClick={() => openService(row)}>{t('common.edit')}</Button> : null}
           {canDelete ? <Popconfirm title={t('business.service.catalog.serviceDeleteConfirm', { name: row.name })} onOk={async () => { await deleteService(row.id); await load(); }}><Button type="text" status="danger" icon={<IconDelete />}>{t('common.delete')}</Button></Popconfirm> : null}
         </Space>
       ),
     },
-  ], [canDelete, canUpdate, drillToInstances, load, openService, t, toggleService]);
+  ], [buildInstancesUrl, canDelete, canUpdate, load, openService, t, toggleService]);
 
   const instanceColumns = useMemo<ColumnProps<ServiceInstanceRow>[]>(() => [
     {
@@ -972,8 +936,7 @@ export default function ServiceCatalog() {
       width: 280,
       render: (_: unknown, row) => {
         if (row.targetType === 'vm') {
-          const host = hostMap.get(row.hostId);
-          const label = host ? `${host.hostname} (${host.ip})` : t('business.service.catalog.hostBinding', { id: row.hostId });
+          const label = t('business.service.catalog.hostBinding', { id: row.hostId });
           return row.hostId && canViewHosts ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link> : label;
         }
         const label = `${row.namespace}/${row.workloadKind}/${row.workloadName}`;
@@ -1044,7 +1007,7 @@ export default function ServiceCatalog() {
         </Space>
       ),
     },
-  ], [canDelete, canDeploy, canOpenWorkload, canReadInstances, canUpdate, canViewHosts, hostMap, load, navigate, openInstance, searchParams, t]);
+  ], [canDelete, canDeploy, canOpenWorkload, canReadInstances, canUpdate, canViewHosts, load, navigate, openInstance, searchParams, t]);
 
   const allowedTargetTypes = resolveAllowedTargetTypes(targetService?.runtimeType);
 
