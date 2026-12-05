@@ -131,7 +131,7 @@ test.describe('Deploy business module smoke', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('deploy task detail action opens a modal without leaving the list page', async ({ page, request }, testInfo) => {
+  test('deploy task detail action navigates to the task detail page', async ({ page, request }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -209,14 +209,13 @@ test.describe('Deploy business module smoke', () => {
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: '详情' }).click();
 
-      const modal = page.locator('.arco-modal:visible').last();
-      await expect(modal).toBeVisible();
-      await expect(modal).toContainText(`${token}-task`);
-      await expect(modal).toContainText(token);
-      await expect(modal).toContainText(`${token}-host`);
-      await expect(modal).toContainText('installed via modal smoke');
-      await expect(page).toHaveURL(/\/business\/deploy\/task$/);
-      await page.screenshot({ path: testInfo.outputPath('deploy-task-detail-modal.png'), fullPage: true });
+      await expect(page).toHaveURL(new RegExp(`/business/deploy/task/${task.id}$`));
+      const container = page.locator('.page-container:not([data-testid="route-content-fallback"]):visible');
+      await expect(container).toBeVisible();
+      await expect(container).toContainText(`${token}-task`);
+      await expect(container).toContainText(token);
+      await expect(container).toContainText(`${token}-host`);
+      await page.screenshot({ path: testInfo.outputPath('deploy-task-detail-route.png'), fullPage: true });
     } finally {
       await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
       await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);

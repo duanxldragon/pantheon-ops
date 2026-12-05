@@ -30,15 +30,17 @@ function buildLogWebSocketUrl(
   podName: string,
   options: { container?: string; previous?: boolean; tailLines?: number },
 ): string {
+  const safeClusterId = Number.isSafeInteger(clusterId) && clusterId > 0 ? String(clusterId) : '0';
   const proto = globalThis.location?.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = globalThis.location?.host ?? 'localhost';
-  const base = `${proto}//${host}/api/v1/business/k8s/clusters/${clusterId}/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(podName)}/logs`;
-  const params = new URLSearchParams();
-  if (options.container) params.set('container', options.container);
-  if (options.previous) params.set('previous', 'true');
-  if (options.tailLines) params.set('tailLines', String(options.tailLines));
-  const query = params.toString();
-  return query ? `${base}?${query}` : base;
+  const url = new URL(
+    `/api/v1/business/k8s/clusters/${encodeURIComponent(safeClusterId)}/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(podName)}/logs`,
+    `${proto}//${host}`,
+  );
+  if (options.container) url.searchParams.set('container', options.container);
+  if (options.previous) url.searchParams.set('previous', 'true');
+  if (options.tailLines) url.searchParams.set('tailLines', String(options.tailLines));
+  return url.toString();
 }
 
 export interface PodLogViewerProps {

@@ -468,7 +468,7 @@ export interface K8sConfigMapDetail {
 
 export function getK8sConfigMapDetail(clusterId: number, namespace: string, name: string) {
   return apiRequest<K8sConfigMapDetail>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
     method: 'get',
     params: { namespace },
   });
@@ -481,7 +481,7 @@ export function updateK8sConfigMap(
   data: { data: Record<string, string>; resourceVersion?: string },
 ) {
   return apiRequest<K8sConfigMapRow>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
     method: 'put',
     params: { namespace },
     data,
@@ -490,7 +490,7 @@ export function updateK8sConfigMap(
 
 export function deleteK8sConfigMap(clusterId: number, namespace: string, name: string) {
   return apiRequest<{ deleted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps/${name}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps/${encodeURIComponent(name)}`,
     method: 'delete',
     params: { namespace },
   });

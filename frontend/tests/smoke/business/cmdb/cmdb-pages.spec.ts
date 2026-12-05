@@ -133,7 +133,7 @@ test.describe('CMDB Host Management', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('host detail action opens a modal without leaving the list page', async ({ page, request }, testInfo) => {
+  test('host detail action navigates to the host detail page', async ({ page, request }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -169,13 +169,13 @@ test.describe('CMDB Host Management', () => {
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: '详情' }).click();
 
-      const modal = page.locator('.arco-modal:visible').last();
-      await expect(modal).toBeVisible();
-      await expect(modal).toContainText(host.hostname);
-      await expect(modal).toContainText(host.ip);
-      await expect(modal).toContainText('已装组件');
-      await expect(page).toHaveURL(/\/business\/cmdb\/host$/);
-      await page.screenshot({ path: testInfo.outputPath('cmdb-host-detail-modal.png'), fullPage: true });
+      await expect(page).toHaveURL(new RegExp(`/business/cmdb/host/${host.id}$`));
+      const container = page.locator('.page-container:not([data-testid="route-content-fallback"]):visible');
+      await expect(container).toBeVisible();
+      await expect(container).toContainText(host.hostname);
+      await expect(container).toContainText(host.ip);
+      await expect(container).toContainText('已装组件');
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-detail-route.png'), fullPage: true });
     } finally {
       await cleanupCmdbFixture(request, headers, token);
     }
@@ -186,17 +186,16 @@ test.describe('CMDB Host Management', () => {
     // the first host in a populated acceptance database and turns this
     // missing-ID recovery check into a successful detail render.
     await page.goto('/business/cmdb/host/987654321', { waitUntil: 'networkidle' });
-    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: /主机详情|加载失败/ }),
-    ).toBeVisible();
+    const container = page.locator('.page-container:not([data-testid="route-content-fallback"]):visible');
+    await expect(container).toBeVisible();
+    await expect(container).toContainText(/主机不存在|主机详情|加载失败|404/);
     const collectButton = page.getByRole('button', { name: '采集配置' });
     if (await collectButton.count()) {
       await collectButton.click();
       await expect(page.locator('.arco-modal')).toBeVisible();
       await page.keyboard.press('Escape');
     } else {
-      await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /返回|重试/ }).first()).toBeVisible();
     }
     await expectNoVisibleCmdbI18nKeys(page);
     await page.screenshot({ path: testInfo.outputPath('cmdb-host-detail.png'), fullPage: true });
