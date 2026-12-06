@@ -249,5 +249,8 @@
   "business.k8s.oidc.authorizationEndpoint": "認可エンドポイント",
   "business.k8s.oidc.tokenEndpoint": "トークンエンドポイント",
   "business.k8s.oidc.jwksUri": "JWKS 公開鍵 URI",
-  "business.k8s.ingress.field.loadBalancerIp": "ロードバランサー IP"
+  "business.k8s.ingress.field.loadBalancerIp": "ロードバランサー IP",
+  "business.k8s.namespace.action.ingress": "Ingress ルーティング",
+  "business.k8s.namespace.action.pvc": "PVC ストレージ",
+  "business.k8s.namespace.action.release": "Helm リリース"
 }

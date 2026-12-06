@@ -28,6 +28,9 @@ func registerFileDistPermissionRoutes() error {
 		{Permission: "business:filedist:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: fileDistAPIPrefix + "/storages"},
 			{Method: "POST", Path: fileDistAPIPrefix + "/files/upload"},
+			{Method: "POST", Path: fileDistAPIPrefix + "/files/upload/init"},
+			{Method: "POST", Path: fileDistAPIPrefix + "/files/upload/chunk"},
+			{Method: "POST", Path: fileDistAPIPrefix + "/files/upload/complete"},
 			{Method: "POST", Path: fileDistAPIPrefix + "/tasks"},
 		}},
 		{Permission: "business:filedist:update", Routes: []permissionroutes.Route{

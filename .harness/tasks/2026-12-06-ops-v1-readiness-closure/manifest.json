@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-06-ops-v1-readiness-closure",
+  "title": "Pantheon Ops v1.0 115 真机缺陷闭环与 ArgoCD/Deploy 流程图改造",
+  "goal": "闭环 115 真机全链路业务评估暴露的 P1/P2/P3 缺陷（FileDist 大文件分片上传、高吞吐并发 SFTP、Prometheus 模板解压兼容、多包编排 DAG、错误码语义、K8s 首页仪表板摘要、i18n 裸键与文案、Namespace 动作分组），并完成 ArgoCD 4 阶段 GitOps 流水线与 4 层 SVG 拓扑流程图、Deploy 任务实时执行 DAG 流程图及 K8s 47 节点血缘力导向图改造。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/filedist",
+    "business/deploy",
+    "business/k8s",
+    "business/cicd",
+    "business/cmdb",
+    "business/observability",
+    "business/shared"
+  ],
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "taskDoc": ".harness/tasks/2026-12-06-ops-v1-readiness-closure/2026-12-06-ops-v1-readiness-closure.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "baseline": {
+    "mainCommit": "1f3d7668",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "OPS-V1-115-EVALUATION-2026-12-06"
+  ],
+  "sourceRefs": [
+    "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md",
+    "docs/standards/FRONTEND-COMPONENT-USAGE.md"
+  ],
+  "scope": {
+    "in": [
+      "FileDist 4MB 分片上传协议（init/chunk/complete + SHA256 校验 + 租户/用户隔离 + 进度条）解决 >10MB 离线包 413 限制且不触碰底座全局 BodySizeLimit",
+      "FileDist SFTP 并发管线与 128KB 包长 + 256KB 缓冲区提速（115 真机吞吐由 ~25KB/s 提升至 87.1KB/s，提升 3.5x）",
+      "Deploy 固定 Prometheus 模板兼容上游根级目录结构、多包编排 DAG 允许顶层 packageId=0、不可变包更新返回 409 Conflict、K8s RBAC 缺失租户授权返回 400/403",
+      "K8s 首页仪表板补齐 /business/k8s/workloads?dashboard=true 与 /business/k8s/clusters?dashboard=true 摘要契约",
+      "ArgoCD 详情抽屉新增 4 阶段 GitOps 交付流水线 + 4 层 SVG 贝塞尔拓扑流程图（支持切换层级树、点击跳转 Diff 与 K8s 工作负载）；DeployTaskDetail 接入实时状态/耗时 DAG 流程图与日志联动；优化 K8s 47 节点血缘力导向图防重叠",
+      "清零 115 评估暴露的裸 i18n 键（business.deploy.task.create、operations.observability.alerts.menu、自定义 CMDB 标签分类回退）、修正监控序列数文案、补全 Namespace 动作分组（ingress/pvc/release），并同步五语 locale"
+    ],
+    "out": [
+      "不修改 pantheon-base 锁定底座共享源码（含全局 BodySizeLimit 与平台非业务首页卡片）"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/filedist/chunk_upload.go",
+      "backend/modules/business/filedist/chunk_upload_test.go",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDResourceFlowGraph.tsx",
+      ".harness/tasks/2026-12-06-ops-v1-readiness-closure/manifest.json",
+      ".harness/tasks/2026-12-06-ops-v1-readiness-closure/2026-12-06-ops-v1-readiness-closure.task.md",
+      ".harness/evidence/2026-12-06-ops-v1-readiness-closure/commands.json",
+      ".harness/evidence/2026-12-06-ops-v1-readiness-closure/summary.md",
+      ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md",
+      ".harness/evidence/2026-12-06-ops-v1-readiness-closure/runtime-verification.txt"
+    ],
+    "modify": [
+      "backend/modules/business/filedist/filedist_handler.go",
+      "backend/modules/business/filedist/permission_routes.go",
+      "backend/modules/business/filedist/sftp_client.go",
+      "backend/modules/business/deploy/deploy_fixed_templates.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "backend/modules/business/deploy/deploy_handler.go",
+      "backend/modules/business/k8s/cluster/cluster_handler.go",
+      "backend/modules/business/k8s/workload/workload_handler.go",
+      "backend/modules/business/k8s/workload/workload_service.go",
+      "backend/modules/business/k8s/rbac/handler.go",
+      "frontend/src/modules/business/...",
+      "frontend/src/i18n/resources/business/...",
+      "frontend/tests/unit/business/cicd/argocd-detail.test.tsx"
+    ],
+    "doNotTouch": [
+      "pantheon-base 锁定快照的共享产品源码"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality",
+      "visual-consistency"
+    ]
+  },
+  "acceptanceCriteria": [
+    "115 真机通过 FileDist 分片上传完成 11.6MB node_exporter、108.4MB prometheus、174.7MB jdk-17 全部 SHA256 校验，并通过并发 SFTP 完成 11.6MB 离线包真实分发（87.1 KB/s，3.5x 提速）",
+    "Deploy 不可变包更新返回 409 Conflict，多包编排 DAG 支持 packageId=0，K8s RBAC 缺失租户授权返回 400，K8s 工作负载与集群首页摘要返回 200 且首页业务卡片无加载失败",
+    "真实浏览器渲染通过：ArgoCD 4 阶段流水线 + 4 层 8 节点 7 边 SVG 拓扑流程图、Deploy 任务详情 4 节点 6 边实时状态 DAG 流程图、K8s 47 节点血缘拓扑、10 页面 0 console/page errors、0 裸 i18n 键、0px 水平溢出",
+    "check:shared-drift 0 非法漂移，check:business-ui-contract --strict 0 findings，Vitest 71/71（495/495）与后端 5 个改动模块单元测试全绿，五语 5,584 键 0 缺失"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/check-business-ui-contract.mjs --strict && npm run check:shared-drift && npm run check:business-overlay && npm run check:boundaries && npm run check:duplication && npm run check:gorm-sql-literal",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run audit:i18n-locales && npm run build",
+      "cd backend && go vet ./modules/business/filedist/... ./modules/business/deploy/... ./modules/business/k8s/cluster/... ./modules/business/k8s/workload/... ./modules/business/k8s/rbac/... && go test -count=1 ./modules/business/filedist/... ./modules/business/deploy/... ./modules/business/k8s/cluster/... ./modules/business/k8s/workload/... ./modules/business/k8s/rbac/..."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/",
+    "reviewPath": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900"
+      ],
+      "themes": [
+        "light"
+      ],
+      "states": [
+        "default"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification as ops_admin across 10 pages including Dashboard, Deploy Task Live DAG, ArgoCD 4-stage pipeline + 4-layer SVG flowchart, K8s 47-node lineage, FileDist library, CMDB host/label, and Observability Monitoring (0 page/console errors, 0 raw i18n keys, 0px overflow) plus cmdb-pages.spec.ts:504 pass",
+      "evidenceRef": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/runtime-verification.txt"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "115 真机分片上传与并发 SFTP 实测日志、后端 5 模块单测结果、前端 71/71 单测与 build/i18n 审计结果、Playwright 10 页面与流程图实测日志及 cmdb-pages.spec.ts:504 回归结果。"
+  ],
+  "humanGates": [
+    "维护者授权闭环 115 评估遗留缺陷、改造 ArgoCD/Deploy 等流程图，保留测试数据供人工验收并完成 PR 合并与分支清理。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-06-ops-v1-readiness-closure/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-06-ops-v1-readiness-closure/2026-12-06-ops-v1-readiness-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/",
+    "summaryFile": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md"
+}

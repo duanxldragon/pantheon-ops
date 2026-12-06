@@ -385,7 +385,7 @@ func (h *DeployHandler) UpdatePackage(c *gin.Context) {
 	}
 	resp, err := h.svc(c).UpdatePackage(id, req, currentActor(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "deploypackage.update_failed")
+		failDeployTaskError(c, err, "deploypackage.update_failed")
 		return
 	}
 	common.Success(c, resp)

@@ -249,5 +249,8 @@
   "business.k8s.oidc.authorizationEndpoint": "授权端点",
   "business.k8s.oidc.tokenEndpoint": "令牌端点",
   "business.k8s.oidc.jwksUri": "JWKS 公钥地址",
-  "business.k8s.ingress.field.loadBalancerIp": "负载均衡 IP"
+  "business.k8s.ingress.field.loadBalancerIp": "负载均衡 IP",
+  "business.k8s.namespace.action.ingress": "Ingress 路由管理",
+  "business.k8s.namespace.action.pvc": "PVC 存储管理",
+  "business.k8s.namespace.action.release": "Helm 发布管理"
 }

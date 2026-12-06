@@ -163,8 +163,14 @@ func (c *SFTPClient) ConnectContext(ctx context.Context) error {
 	}
 	sshClient := ssh.NewClient(clientConn, channels, requests)
 
-	// Open SFTP session
-	sftpClient, err := sftp.NewClient(sshClient)
+	// Open SFTP session with concurrent write pipelining and larger packets so
+	// large offline packages transfer at line rate over WAN links.
+	sftpClient, err := sftp.NewClient(
+		sshClient,
+		sftp.UseConcurrentWrites(true),
+		sftp.MaxPacketUnchecked(131072),
+		sftp.MaxConcurrentRequestsPerFile(64),
+	)
 	if err != nil {
 		_ = sshClient.Close()
 		return fmt.Errorf("sftp_session_failed: %w", err)
@@ -316,7 +322,8 @@ func atomicUploadToRemote(ctx context.Context, ops remoteFileOps, localPath, rem
 
 	localHash := sha256.New()
 	reader := io.TeeReader(&contextReader{ctx: ctx, reader: localFile}, localHash)
-	if _, err := io.Copy(remoteFile, reader); err != nil {
+	copyBuf := make([]byte, 256*1024)
+	if _, err := io.CopyBuffer(remoteFile, reader, copyBuf); err != nil {
 		_ = remoteFile.Close()
 		_ = ops.Remove(tmpPath)
 		if ctx.Err() != nil {

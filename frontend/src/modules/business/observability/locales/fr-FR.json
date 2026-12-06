@@ -127,5 +127,6 @@
   "business.observability.alertCenter.eventDetail.openK8s": "Ouvrir la charge de travail K8s",
   "business.observability.alertCenter.eventDetail.openArgoCD": "Ouvrir l'application ArgoCD",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "Les actions d'acquittement, de mise en silence et de résolution sont enregistrées dans le moteur d'alertes backend.",
-  "business.observability.alertCenter.eventDetail.dispositionFailed": "Échec de l'envoi du traitement de l'alerte"
+  "business.observability.alertCenter.eventDetail.dispositionFailed": "Échec de l'envoi du traitement de l'alerte",
+  "business.observability.metrics.limit": "Séries max"
 }

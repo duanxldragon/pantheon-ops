@@ -369,6 +369,14 @@ export function getDeployTemplateList(params?: ListQuery) {
   });
 }
 
+export function getDeployTemplateDetail(id: number) {
+  return apiRequest<DeployTemplateRow>({
+    url: `/business/deploy/templates/${id}`,
+    method: 'get',
+    skipErrorMessage: true,
+  });
+}
+
 export function createDeployTemplate(data: DeployTemplatePayload) {
   return apiRequest<DeployTemplateRow>({
     url: '/business/deploy/templates',

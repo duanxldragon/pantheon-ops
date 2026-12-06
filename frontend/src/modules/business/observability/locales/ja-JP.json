@@ -127,5 +127,6 @@
   "business.observability.alertCenter.eventDetail.openK8s": "K8s ワークロードを表示",
   "business.observability.alertCenter.eventDetail.openArgoCD": "ArgoCD アプリを表示",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "確認、サイレンス、解決済みの操作はバックエンドのアラートエンジンへ永続化されます。",
-  "business.observability.alertCenter.eventDetail.dispositionFailed": "アラート対処の送信に失敗しました。しばらくしてから再試行してください。"
+  "business.observability.alertCenter.eventDetail.dispositionFailed": "アラート対処の送信に失敗しました。しばらくしてから再試行してください。",
+  "business.observability.metrics.limit": "最大シリーズ数"
 }

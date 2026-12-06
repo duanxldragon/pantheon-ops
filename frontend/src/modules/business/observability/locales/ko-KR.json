@@ -127,5 +127,6 @@
   "business.observability.alertCenter.eventDetail.openK8s": "K8s 워크로드 보기",
   "business.observability.alertCenter.eventDetail.openArgoCD": "ArgoCD 앱 보기",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "확인, 무음 및 해결 상태는 백엔드 알림 엔진에 영구 저장됩니다.",
-  "business.observability.alertCenter.eventDetail.dispositionFailed": "알림 조치 제출에 실패했습니다. 잠시 후 다시 시도하세요"
+  "business.observability.alertCenter.eventDetail.dispositionFailed": "알림 조치 제출에 실패했습니다. 잠시 후 다시 시도하세요",
+  "business.observability.metrics.limit": "최대 시리즈 수"
 }

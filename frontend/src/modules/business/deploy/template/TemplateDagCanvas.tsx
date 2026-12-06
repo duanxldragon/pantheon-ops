@@ -11,21 +11,40 @@ interface EdgeCurve {
   isActive: boolean;
 }
 
+export interface DagStepRuntimeInfo {
+  readonly status: string;
+  readonly durationSec?: number;
+  readonly attemptNo?: number;
+}
+
 export interface TemplateDagCanvasProps {
   readonly dagCheck: TemplateDagCheck;
   readonly activeStepIndex?: number | null;
   readonly readOnly?: boolean;
+  readonly stepRuntimeByCode?: Readonly<Record<string, DagStepRuntimeInfo>>;
   readonly formatIssue?: (issue: TemplateDagIssue) => string;
   readonly onFocusStep?: (index: number) => void;
+  readonly onSelectStepCode?: (stepCode: string) => void;
   readonly onRemoveDependency?: (stepIndex: number, dependency: string) => void;
 }
+
+const RUNTIME_STATUS_COLOR: Record<string, string> = {
+  success: 'green',
+  running: 'arcoblue',
+  failed: 'red',
+  pending: 'gray',
+  skipped: 'orange',
+  canceled: 'gray',
+};
 
 export default function TemplateDagCanvas({
   dagCheck,
   activeStepIndex = null,
   readOnly = false,
+  stepRuntimeByCode,
   formatIssue,
   onFocusStep,
+  onSelectStepCode,
   onRemoveDependency,
 }: TemplateDagCanvasProps) {
   const { t } = useTranslation();
@@ -193,13 +212,21 @@ export default function TemplateDagCanvas({
                   {layer.map((node) => {
                     const isError = node.issues.length > 0;
                     const isActive = activeStepIndex === node.index;
+                    const runtime = node.code ? stepRuntimeByCode?.[node.code] : undefined;
+                    const runtimeClass = runtime?.status ? `is-status-${runtime.status}` : '';
+                    const isInteractive = Boolean((!readOnly && onFocusStep) || (onSelectStepCode && node.code));
                     const nodeClasses = [
                       'deploy-dag__node',
                       isError ? 'is-error' : '',
                       isActive ? 'is-active' : '',
+                      runtimeClass,
                     ]
                       .filter(Boolean)
                       .join(' ');
+                    const activateNode = () => {
+                      if (!readOnly && onFocusStep) onFocusStep(node.index);
+                      if (onSelectStepCode && node.code) onSelectStepCode(node.code);
+                    };
                     return (
                       <div
                         key={`dag-node-${node.index}`}
@@ -208,15 +235,13 @@ export default function TemplateDagCanvas({
                         }}
                         data-dag-node-index={node.index}
                         className={nodeClasses}
-                        role={!readOnly && onFocusStep ? 'button' : undefined}
-                        tabIndex={!readOnly && onFocusStep ? 0 : undefined}
-                        onClick={() => {
-                          if (!readOnly && onFocusStep) onFocusStep(node.index);
-                        }}
+                        role={isInteractive ? 'button' : undefined}
+                        tabIndex={isInteractive ? 0 : undefined}
+                        onClick={activateNode}
                         onKeyDown={(e) => {
-                          if (!readOnly && onFocusStep && (e.key === 'Enter' || e.key === ' ')) {
+                          if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
                             e.preventDefault();
-                            onFocusStep(node.index);
+                            activateNode();
                           }
                         }}
                       >
@@ -224,6 +249,12 @@ export default function TemplateDagCanvas({
                           <Typography.Text className="deploy-dag__node-title">
                             {node.index + 1}. {node.label}
                           </Typography.Text>
+                          {runtime ? (
+                            <Tag size="small" color={RUNTIME_STATUS_COLOR[runtime.status] || 'gray'}>
+                              {t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}
+                              {runtime.durationSec !== undefined ? ` · ${runtime.durationSec}s` : ''}
+                            </Tag>
+                          ) : null}
                           {!readOnly && onFocusStep ? (
                             <Button
                               size="mini"

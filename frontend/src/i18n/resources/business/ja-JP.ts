@@ -2613,7 +2613,23 @@ const generatedjaJPFallback = {
   "business.filedist.wizard.step3": "転送とフィンガープリント",
   "business.filedist.wizard.step4": "事前チェックと確認",
   "business.filedist.wizard.preflightBlocked": "事前チェックに失敗しました。以下の必須項目を補完してください。",
-  "business.filedist.wizard.preflightReady": "事前チェックに合格しました。すべての対象とホストフィンガープリントの検証が完了しています。"
+  "business.filedist.wizard.preflightReady": "事前チェックに合格しました。すべての対象とホストフィンガープリントの検証が完了しています。",
+  "business.deploy.task.create": "デプロイタスク作成",
+  "business.observability.metrics.limit": "最大シリーズ数",
+  "business.k8s.namespace.action.ingress": "Ingress ルーティング",
+  "business.k8s.namespace.action.pvc": "PVC ストレージ",
+  "business.k8s.namespace.action.release": "Helm リリース",
+  "business.cicd.argocd.flow.pipelineTitle": "GitOps デプロイパイプライン",
+  "business.cicd.argocd.flow.stageSource": "1. Git ソース",
+  "business.cicd.argocd.flow.stageController": "2. ArgoCD コントローラー",
+  "business.cicd.argocd.flow.stageTarget": "3. ターゲット Namespace",
+  "business.cicd.argocd.flow.stageState": "4. 同期とヘルス",
+  "business.cicd.argocd.flow.stageApp": "アプリケーション",
+  "business.cicd.argocd.flow.stageRootResources": "ワークロード・サービス",
+  "business.cicd.argocd.flow.stageControllers": "レプリカコントローラー",
+  "business.cicd.argocd.flow.stagePods": "Pod・エンドポイント",
+  "business.cicd.argocd.flow.modeGraph": "トポロジー図",
+  "business.cicd.argocd.flow.modeTree": "ツリー表示"
 };
 
 export default generatedjaJPFallback;

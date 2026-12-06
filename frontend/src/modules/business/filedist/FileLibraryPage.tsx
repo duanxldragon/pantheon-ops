@@ -7,6 +7,7 @@ import {
   Card,
   Message,
   Popconfirm,
+  Progress,
   Select,
   Space,
   Tabs,
@@ -66,6 +67,7 @@ export default function FileLibraryPage() {
   const [storages, setStorages] = useState<FiledistStorageRow[]>([]);
   const [storagesLoading, setStoragesLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const canCreate = hasPerm('business:filedist:create');
   const canUpdate = hasPerm('business:filedist:update');
@@ -120,8 +122,11 @@ export default function FileLibraryPage() {
   const submitUpload = async () => {
     if (!selectedFile) return;
     setUploading(true);
+    setUploadProgress(0);
     try {
-      await uploadFile(selectedFile, uploadStorageId);
+      await uploadFile(selectedFile, uploadStorageId, (percent) => {
+        setUploadProgress(percent);
+      });
       Message.success(t('business.filedist.uploadSuccess'));
       setUploadVisible(false);
       setSelectedFile(null);
@@ -131,6 +136,7 @@ export default function FileLibraryPage() {
       Message.error(t('business.filedist.uploadFailed'));
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -404,10 +410,19 @@ export default function FileLibraryPage() {
                 {formatSize(selectedFile.size)}
               </Typography.Text>
             </Space>
-            <Button type="text" size="mini" status="danger" onClick={() => setSelectedFile(null)}>
+            <Button
+              type="text"
+              size="mini"
+              status="danger"
+              disabled={uploading}
+              onClick={() => setSelectedFile(null)}
+            >
               {t('common.clear')}
             </Button>
           </div>
+        ) : null}
+        {uploading && uploadProgress !== null ? (
+          <Progress percent={uploadProgress} className="filedist-upload-progress" />
         ) : null}
       </AppModal>
     </PageContainer>

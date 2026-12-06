@@ -562,5 +562,6 @@
   "business.deploy.template.failurePolicy.continue_steps": "忽略错误继续后续步骤",
   "business.deploy.template.stepPlatformScriptsTabHint": "按目标系统切换页签编写多行 Shell 脚本，无需手动转义 JSON。",
   "business.deploy.template.platformScriptPlaceholder": "输入 {{platform}} 平台的执行脚本（支持多行）",
-  "business.deploy.template.removeVariable": "移除变量"
+  "business.deploy.template.removeVariable": "移除变量",
+  "business.deploy.task.create": "创建部署任务"
 }

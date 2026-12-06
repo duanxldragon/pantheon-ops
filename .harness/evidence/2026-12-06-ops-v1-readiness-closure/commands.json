@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-06-ops-v1-readiness-closure",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows + Local MySQL 8.0 (pantheon_ops_e2e_115) + Redis 7 + Real Host 115.190.251.143 (k3s v1.37.2+k3s1)",
+    "head": "feat/ops-2026-12-06-v1-readiness-closure"
+  },
+  "commands": [
+    {
+      "command": "node scripts/check-business-ui-contract.mjs --strict && npm run check:shared-drift && npm run check:business-overlay && npm run check:boundaries && npm run check:duplication && npm run check:gorm-sql-literal",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "UI contract 0/126 (0 legacy baseline), shared-drift 900 shared files (0 unexpected drift), business-overlay 54 declared paths OK, boundaries 0 findings, duplication 0.87% <= 3.00%, GORM SQL literal PASS."
+    },
+    {
+      "command": "npm run type-check && npm run lint && npm run test:unit && npm run audit:i18n-locales && npm run check:i18n-hardcode && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 TS/ESLint errors, Vitest 71/71 files (495/495 tests including extended argocd-detail.test.tsx), 5 locales 5584 keys (0 missing/extra/empty), all 14 prebuild checks + Vite build 2171 modules PASS."
+    },
+    {
+      "command": "go vet && go test -count=1 ./modules/business/filedist/... ./modules/business/deploy/... ./modules/business/k8s/cluster/... ./modules/business/k8s/workload/... ./modules/business/k8s/rbac/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All 5 touched business backend packages passed against local MySQL 8.0 including TestChunkUploadLifecycleAndIsolation."
+    },
+    {
+      "command": "Live 115.190.251.143 FileDist chunked upload + pipelined SFTP + API remediation verification as ops_admin",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Uploaded 11.6MB node_exporter (0.27s, 3 chunks), 108.4MB prometheus (2.29s, 28 chunks), 174.7MB jdk-17 (3.55s, 44 chunks) with SHA256 verification; SFTP distributed node_exporter to 115 at 87.1 KB/s (3.5x speedup); verified 409 immutable package, 400 RBAC missing grant, 200 multi-package DAG packageId=0, and 200 dashboard summaries."
+    },
+    {
+      "command": "Playwright Chromium real-browser ops_admin 10-page acceptance + cmdb-pages.spec.ts:504",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "10 pages verified at 1440x900: Dashboard business widgets all green, DeployTaskDetail live 4-node 6-edge DAG flowchart, ArgoCD 4-stage pipeline + 4-layer 8-node 7-curve SVG topology flowchart, K8s 47-node lineage graph, 0 page/console errors, 0 raw i18n keys, 0px overflow; cmdb-pages.spec.ts:504 passed."
+    }
+  ],
+  "knownGaps": [
+    "Windows MinGW64 gcc.exe linker failed with exit status 1 when compiling CGO -race binaries locally; Go -race coverage runs in GitHub Linux CI.",
+    "ArgoCD SVG flowchart live visual check mocked a 4-layer resource-tree payload in Playwright because no live ArgoCD controller is deployed on 115; real drawer & graph logic is also covered by Vitest."
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-06-ops-v1-readiness-closure/runtime-verification.txt"
+  ],
+  "runtimeMetrics": [
+    "115.190.251.143: chunked upload 11.6MB/0.27s, 108.4MB/2.29s, 174.7MB/3.55s (SHA256 verified); pipelined SFTP 87.1 KB/s (3.5x vs 25 KB/s baseline); Playwright 10/10 pages 0 errors, 0 raw i18n keys, 0px overflow."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "default"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Verified 4-stage GitOps pipeline on Overview and 4-layer 8-node 7-curve SVG topology flowchart on Resource Tree with Tree View toggle; transient PNG captures inspected and omitted from Git."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/deploy/task/4",
+      "checkedStates": [
+        "default"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Verified live 4-node 6-edge DAG execution flowchart with per-step green status/duration badges and click-to-filter log synchronization on real 115 deployment task."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-06-ops-v1-readiness-closure/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-06-ops-v1-readiness-closure/2026-12-06-ops-v1-readiness-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/",
+    "summaryFile": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md"
+    ]
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-06-ops-v1-readiness-closure/runtime-verification.txt",
+    ".harness/evidence/2026-12-06-ops-v1-readiness-closure/summary.md",
+    ".harness/evidence/2026-12-06-ops-v1-readiness-closure/review.md"
+  ]
+}

@@ -249,5 +249,8 @@
   "business.k8s.oidc.authorizationEndpoint": "인증 엔드포인트",
   "business.k8s.oidc.tokenEndpoint": "토큰 엔드포인트",
   "business.k8s.oidc.jwksUri": "JWKS 공개 키 URI",
-  "business.k8s.ingress.field.loadBalancerIp": "로드 밸런서 IP"
+  "business.k8s.ingress.field.loadBalancerIp": "로드 밸런서 IP",
+  "business.k8s.namespace.action.ingress": "Ingress 라우팅",
+  "business.k8s.namespace.action.pvc": "PVC 스토리지",
+  "business.k8s.namespace.action.release": "Helm 릴리스"
 }

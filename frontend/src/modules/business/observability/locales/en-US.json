@@ -127,5 +127,6 @@
   "business.observability.alertCenter.eventDetail.openK8s": "Open K8s Workload",
   "business.observability.alertCenter.eventDetail.openArgoCD": "Open ArgoCD App",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "Acknowledge, silence, and resolve actions are persisted to the backend alert engine.",
-  "business.observability.alertCenter.eventDetail.dispositionFailed": "Failed to submit alert disposition"
+  "business.observability.alertCenter.eventDetail.dispositionFailed": "Failed to submit alert disposition",
+  "business.observability.metrics.limit": "Max Series"
 }

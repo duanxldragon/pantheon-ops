@@ -61,6 +61,80 @@ func (s *WorkloadService) RequireLogAccess(ctx context.Context, clusterID uint64
 	return s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, namespaceName, dataScope)
 }
 
+// DashboardWorkloadItem is the compact sample row rendered by the Ops home dashboard widget.
+type DashboardWorkloadItem struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	Status    string `json:"status"`
+}
+
+// DashboardWorkloadSummary matches the frontend k8s workloads dashboard widget contract.
+type DashboardWorkloadSummary struct {
+	SampledAt       string                  `json:"sampledAt"`
+	Partial         bool                    `json:"partial"`
+	ClusterID       uint64                  `json:"clusterId,omitempty"`
+	BusinessScopeID uint64                  `json:"businessScopeId,omitempty"`
+	Items           []DashboardWorkloadItem `json:"items"`
+}
+
+func selectDashboardCluster(clusters []cluster.ClusterResponse) cluster.ClusterResponse {
+	for _, item := range clusters {
+		if strings.EqualFold(item.Status, "healthy") {
+			return item
+		}
+	}
+	return clusters[0]
+}
+
+// DashboardSummary samples up to limit Deployments from the first visible cluster
+// while honoring tenant and namespace bindings. Unreachable or empty clusters degrade
+// cleanly to an empty snapshot so the home widget never breaks.
+func (s *WorkloadService) DashboardSummary(limit int, dataScope *common.DataScopeReq) DashboardWorkloadSummary {
+	summary := DashboardWorkloadSummary{
+		SampledAt: time.Now().UTC().Format(time.RFC3339),
+		Partial:   true,
+		Items:     []DashboardWorkloadItem{},
+	}
+	if s.clusterSvc == nil {
+		return summary
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 8
+	}
+	clusters, err := s.clusterSvc.List(cluster.ClusterListQuery{Page: 1, PageSize: 20}, dataScope)
+	if err != nil || clusters == nil || len(clusters.Items) == 0 {
+		return summary
+	}
+	selected := selectDashboardCluster(clusters.Items)
+	summary.ClusterID = selected.ID
+	summary.BusinessScopeID = selected.BusinessScopeID
+
+	resp, err := s.List(WorkloadListQuery{
+		ClusterID: selected.ID,
+		Kind:      workloadKindDeployment,
+		Limit:     0,
+	}, dataScope)
+	if err != nil || resp == nil {
+		return summary
+	}
+	for _, item := range resp.Items {
+		if len(summary.Items) >= limit {
+			break
+		}
+		if strings.TrimSpace(item.Namespace) == "" || strings.TrimSpace(item.Name) == "" {
+			continue
+		}
+		summary.Items = append(summary.Items, DashboardWorkloadItem{
+			ID:        item.Namespace + "/" + item.Name,
+			Name:      item.Name,
+			Namespace: item.Namespace,
+			Status:    item.Status,
+		})
+	}
+	return summary
+}
+
 // List returns deployments, statefulsets and daemonsets for a cluster,
 // optionally filtered by namespace and kind. Kind accepts "deployment",
 // "statefulset" or "daemonset" (case-insensitive); an empty kind returns all.

@@ -562,5 +562,6 @@
   "business.deploy.template.failurePolicy.continue_steps": "오류 무시하고 다음 단계 계속 실행",
   "business.deploy.template.stepPlatformScriptsTabHint": "대상 운영체제 탭을 전환하여 여러 줄의 셸 스크립트를 작성할 수 있으며, JSON을 수동으로 이스케이프할 필요가 없습니다.",
   "business.deploy.template.platformScriptPlaceholder": "{{platform}} 플랫폼용 실행 스크립트를 입력하세요(여러 줄 지원)",
-  "business.deploy.template.removeVariable": "변수 제거"
+  "business.deploy.template.removeVariable": "변수 제거",
+  "business.deploy.task.create": "배포 작업 생성"
 }

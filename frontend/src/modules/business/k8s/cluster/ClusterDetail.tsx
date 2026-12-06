@@ -73,7 +73,10 @@ const NAMESPACE_ACTION_GROUPS: Record<string, string[]> = {
   configmap: ['configmap:create', 'configmap:delete'],
   secret: ['secret:create', 'secret:delete'],
   service: ['service:create', 'service:update', 'service:delete'],
+  ingress: ['ingress:create', 'ingress:update', 'ingress:delete'],
+  pvc: ['pvc:create', 'pvc:delete'],
   workload: ['workload:scale', 'workload:restart'],
+  release: ['release:create'],
 };
 
 function parseKeyValue(text: string): Record<string, string> {

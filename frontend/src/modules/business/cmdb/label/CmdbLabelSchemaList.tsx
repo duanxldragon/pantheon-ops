@@ -83,7 +83,7 @@ function buildLabelSchemaColumns(options: {
       dataIndex: 'category',
       width: 140,
       render: (_: unknown, row) => (
-        <Tag color="purple">{t(`business.cmdb.label.category.${row.category}`)}</Tag>
+        <Tag color="purple">{t(`business.cmdb.label.category.${row.category}`, { defaultValue: row.category })}</Tag>
       ),
     },
     {

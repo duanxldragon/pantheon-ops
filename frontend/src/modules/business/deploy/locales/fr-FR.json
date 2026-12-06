@@ -562,5 +562,6 @@
   "business.deploy.template.failurePolicy.continue_steps": "Poursuivre aux étapes suivantes",
   "business.deploy.template.stepPlatformScriptsTabHint": "Modifiez des scripts shell multilignes par onglet de système cible sans échappement JSON manuel.",
   "business.deploy.template.platformScriptPlaceholder": "Saisir le script multiligne pour {{platform}}",
-  "business.deploy.template.removeVariable": "Supprimer la variable"
+  "business.deploy.template.removeVariable": "Supprimer la variable",
+  "business.deploy.task.create": "Créer une tâche de déploiement"
 }

@@ -562,5 +562,6 @@
   "business.deploy.template.failurePolicy.continue_steps": "Continue Next Steps",
   "business.deploy.template.stepPlatformScriptsTabHint": "Edit multi-line shell scripts per OS platform tab without manual JSON escaping.",
   "business.deploy.template.platformScriptPlaceholder": "Enter multi-line script for {{platform}}",
-  "business.deploy.template.removeVariable": "Remove Variable"
+  "business.deploy.template.removeVariable": "Remove Variable",
+  "business.deploy.task.create": "Create Deploy Task"
 }

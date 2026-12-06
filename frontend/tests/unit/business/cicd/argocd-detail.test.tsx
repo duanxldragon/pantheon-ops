@@ -65,6 +65,32 @@ describe('ArgoCDAppDetailDrawer', () => {
           health: { status: 'Healthy' },
           syncStatus: 'OutOfSync',
         },
+        {
+          kind: 'Service',
+          namespace: 'checkout',
+          name: 'checkout-svc',
+          uid: 'u2',
+          health: { status: 'Healthy' },
+          syncStatus: 'Synced',
+        },
+        {
+          kind: 'ReplicaSet',
+          namespace: 'checkout',
+          name: 'checkout-api-6d8f9c',
+          uid: 'u3',
+          parentRefs: [{ kind: 'Deployment', name: 'checkout-api', uid: 'u1' }],
+          health: { status: 'Healthy' },
+          syncStatus: 'Synced',
+        },
+        {
+          kind: 'Pod',
+          namespace: 'checkout',
+          name: 'checkout-api-6d8f9c-x9k2p',
+          uid: 'u4',
+          parentRefs: [{ kind: 'ReplicaSet', name: 'checkout-api-6d8f9c', uid: 'u3' }],
+          health: { status: 'Healthy' },
+          syncStatus: 'Synced',
+        },
       ],
     });
     argoMocks.getArgoCDApplicationDiff.mockResolvedValue({
@@ -100,15 +126,32 @@ describe('ArgoCDAppDetailDrawer', () => {
     );
 
     expect(screen.getByText('checkout-prod')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'business.cicd.argocd.flow.pipelineTitle' })).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageSource')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageController')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageTarget')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageState')).toBeTruthy();
 
-    fireEvent.click(screen.getByText(/business\.cicd\.argocd\.detail\.tabResourceTree/));
+    fireEvent.click(screen.getByRole('tab', { name: /business\.cicd\.argocd\.detail\.tabResourceTree/ }));
     await waitFor(() => {
       expect(argoMocks.getArgoCDResourceTree).toHaveBeenCalledWith(7);
       expect(screen.getByText('checkout-api')).toBeTruthy();
     });
+    expect(screen.getByText('business.cicd.argocd.flow.stageApp')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageRootResources')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stageControllers')).toBeTruthy();
+    expect(screen.getByText('business.cicd.argocd.flow.stagePods')).toBeTruthy();
+    expect(screen.getByText('checkout-svc')).toBeTruthy();
+    expect(screen.getByText('checkout-api-6d8f9c-x9k2p')).toBeTruthy();
     expect(screen.getByText('business.cicd.argocd.detail.openK8sWorkload')).toBeTruthy();
 
-    fireEvent.click(screen.getByText(/business\.cicd\.argocd\.detail\.tabManifestDiff/));
+    // Switching to hierarchical tree fallback keeps resources visible
+    fireEvent.click(screen.getByText('business.cicd.argocd.flow.modeTree'));
+    expect(screen.getByText('checkout-api')).toBeTruthy();
+    fireEvent.click(screen.getByText('business.cicd.argocd.flow.modeGraph'));
+
+    // Clicking a node in the flowchart jumps straight to Manifest Diff
+    fireEvent.click(screen.getByText('checkout-api'));
     await waitFor(() => {
       expect(argoMocks.getArgoCDApplicationDiff).toHaveBeenCalledWith(7);
     });

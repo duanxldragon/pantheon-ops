@@ -403,3 +403,184 @@
 .ops-select-lg {
   min-width: 260px;
 }
+
+/* ArgoCD GitOps delivery pipeline & layered SVG resource topology flowchart */
+.ops-gitops-pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-muted);
+  overflow-x: auto;
+}
+
+.ops-gitops-pipeline__stage {
+  flex: 1 1 160px;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--surface-lift);
+}
+
+.ops-gitops-pipeline__connector {
+  display: flex;
+  align-items: center;
+  color: var(--text-tertiary);
+  font-weight: 600;
+  font-size: 16px;
+  user-select: none;
+}
+
+.ops-flow-canvas {
+  position: relative;
+  overflow-x: auto;
+  padding: var(--space-md);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-bg-solid);
+}
+
+.ops-flow-canvas__svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ops-flow-edge {
+  fill: none;
+  stroke: var(--text-tertiary);
+  stroke-width: 1.6;
+  opacity: 0.75;
+}
+
+.ops-flow-edge.is-healthy {
+  stroke: var(--color-success);
+}
+
+.ops-flow-edge.is-progressing {
+  stroke: var(--brand-primary);
+  stroke-dasharray: 5 3;
+}
+
+.ops-flow-edge.is-warning {
+  stroke: var(--color-warning);
+}
+
+.ops-flow-edge.is-danger {
+  stroke: var(--color-error);
+}
+
+.ops-flow-arrow.is-neutral {
+  fill: var(--text-tertiary);
+}
+
+.ops-flow-arrow.is-healthy {
+  fill: var(--color-success);
+}
+
+.ops-flow-arrow.is-progressing {
+  fill: var(--brand-primary);
+}
+
+.ops-flow-arrow.is-warning {
+  fill: var(--color-warning);
+}
+
+.ops-flow-arrow.is-danger {
+  fill: var(--color-error);
+}
+
+.ops-flow-layers {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 36px;
+  align-items: flex-start;
+}
+
+.ops-flow-layer {
+  flex: 1 0 215px;
+  min-width: 215px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel-muted);
+}
+
+.ops-flow-layer__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ops-flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-sm);
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--text-tertiary);
+  border-radius: 6px;
+  background: var(--surface-lift);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.ops-flow-node.is-healthy {
+  border-left-color: var(--color-success);
+}
+
+.ops-flow-node.is-progressing {
+  border-left-color: var(--brand-primary);
+}
+
+.ops-flow-node.is-warning {
+  border-left-color: var(--color-warning);
+}
+
+.ops-flow-node.is-danger {
+  border-left-color: var(--color-error);
+}
+
+.ops-flow-node.is-root {
+  border-color: var(--brand-primary);
+  border-left-width: 4px;
+}
+
+.ops-flow-node.is-clickable {
+  cursor: pointer;
+}
+
+.ops-flow-node.is-clickable:hover,
+.ops-flow-node.is-clickable:focus-visible {
+  border-color: var(--brand-primary);
+  outline: none;
+}
+
+.ops-flow-node__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.ops-flow-node__name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.ops-flow-node__meta {
+  margin-top: var(--space-xs);
+}

@@ -64,6 +64,9 @@ func (h *FileDistHandler) RegisterRoutes(filedist gin.IRoutes) {
 
 		// Files
 		filedist.POST("/files/upload", h.UploadFile)
+		filedist.POST("/files/upload/init", h.InitChunkUpload)
+		filedist.POST("/files/upload/chunk", h.UploadChunk)
+		filedist.POST("/files/upload/complete", h.CompleteChunkUpload)
 		filedist.GET("/files", h.ListFiles)
 		filedist.GET("/files/:id", h.GetFile)
 		filedist.GET("/files/:id/download", h.DownloadFile)
@@ -232,6 +235,86 @@ func (h *FileDistHandler) UploadFile(c *gin.Context) {
 		return
 	}
 
+	common.Success(c, resp)
+}
+
+func (h *FileDistHandler) resolveStorageID(c *gin.Context, requested uint64) (uint64, bool) {
+	if requested > 0 {
+		return requested, true
+	}
+	storages, err := h.storageServiceFor(c).ListStorages()
+	if err != nil || len(storages.Items) == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return 0, false
+	}
+	for _, storage := range storages.Items {
+		if storage.IsDefault {
+			return storage.ID, true
+		}
+	}
+	return storages.Items[0].ID, true
+}
+
+// InitChunkUpload creates a chunked upload session for files larger than the global request body cap.
+func (h *FileDistHandler) InitChunkUpload(c *gin.Context) {
+	var req ChunkUploadInitRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	storageID, ok := h.resolveStorageID(c, req.StorageID)
+	if !ok {
+		return
+	}
+	req.StorageID = storageID
+	resp, err := h.storageServiceFor(c).InitChunkUpload(req, common.GetUserID(c))
+	if err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "upload_init_failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// UploadChunk receives one bounded multipart chunk belonging to an active chunked upload session.
+func (h *FileDistHandler) UploadChunk(c *gin.Context) {
+	uploadID := strings.TrimSpace(c.PostForm("uploadId"))
+	chunkIndex, err := strconv.Atoi(strings.TrimSpace(c.PostForm("chunkIndex")))
+	if uploadID == "" || err != nil || chunkIndex < 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	file, _, err := c.Request.FormFile("file")
+	if err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_file")
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	written, err := h.storageServiceFor(c).SaveUploadChunk(uploadID, chunkIndex, file, common.GetUserID(c))
+	if err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "upload_chunk_failed")
+		return
+	}
+	common.Success(c, gin.H{"chunkIndex": chunkIndex, "size": written})
+}
+
+// CompleteChunkUpload finalizes all uploaded chunks into a stored file record.
+func (h *FileDistHandler) CompleteChunkUpload(c *gin.Context) {
+	var req ChunkUploadCompleteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	uploadedBy := c.GetString("username")
+	owner := &common.DataScopeReq{UserID: common.GetUserID(c)}
+	if scope := common.GetDataScope(c); scope != nil && scope.UserID == owner.UserID {
+		owner.DeptID = scope.DeptID
+	}
+	resp, err := h.storageServiceFor(c).CompleteChunkUpload(req.UploadID, uploadedBy, owner)
+	if err != nil {
+		common.FailWithCode(c, http.StatusBadRequest, "upload_complete_failed")
+		return
+	}
 	common.Success(c, resp)
 }
 

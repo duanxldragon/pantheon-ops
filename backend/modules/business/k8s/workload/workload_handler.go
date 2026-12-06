@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/dashboard"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -50,6 +51,12 @@ func (h *WorkloadHandler) RegisterRoutes(r gin.IRoutes) {
 
 // List returns workloads visible through a Kubernetes cluster.
 func (h *WorkloadHandler) List(c *gin.Context) {
+	if c.Query("dashboard") == "true" {
+		limit := dashboard.Limit(c.Query("limit"))
+		resp := h.service(c).DashboardSummary(limit, common.GetDataScope(c))
+		common.Success(c, resp)
+		return
+	}
 	var query WorkloadListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

@@ -1906,5 +1906,16 @@
   "business.filedist.wizard.step3": "전송 및 지문",
   "business.filedist.wizard.step4": "사전 점검 및 확인",
   "business.filedist.wizard.preflightBlocked": "사전 점검을 통과하지 못했습니다. 아래 필수 항목을 보완하세요",
-  "business.filedist.wizard.preflightReady": "사전 점검을 통과했습니다. 모든 대상과 호스트 지문 검증이 완료되었습니다"
+  "business.filedist.wizard.preflightReady": "사전 점검을 통과했습니다. 모든 대상과 호스트 지문 검증이 완료되었습니다",
+  "business.cicd.argocd.flow.pipelineTitle": "GitOps 배포 파이프라인",
+  "business.cicd.argocd.flow.stageSource": "1. Git 소스",
+  "business.cicd.argocd.flow.stageController": "2. ArgoCD 컨트롤러",
+  "business.cicd.argocd.flow.stageTarget": "3. 대상 네임스페이스",
+  "business.cicd.argocd.flow.stageState": "4. 동기화 및 상태",
+  "business.cicd.argocd.flow.stageApp": "애플리케이션",
+  "business.cicd.argocd.flow.stageRootResources": "워크로드 및 서비스",
+  "business.cicd.argocd.flow.stageControllers": "레플리카 컨트롤러",
+  "business.cicd.argocd.flow.stagePods": "Pod 및 엔드포인트",
+  "business.cicd.argocd.flow.modeGraph": "토폴로지 흐름도",
+  "business.cicd.argocd.flow.modeTree": "트리 보기"
 }
