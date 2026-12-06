@@ -848,6 +848,13 @@ rm -rf "$PKG_DIR/extract"
 mkdir -p "$PKG_DIR/extract"
 tar -xf "$PKG_DIR/$ARCHIVE_NAME" -C "$PKG_DIR/extract" --strip-components=1
 rsync -a --delete "$PKG_DIR/extract/" "$INSTALL_ROOT/"
+mkdir -p "$INSTALL_ROOT/bin"
+if [ -f "$INSTALL_ROOT/prometheus" ] && [ ! -f "$INSTALL_ROOT/bin/prometheus" ]; then
+  cp -f "$INSTALL_ROOT/prometheus" "$INSTALL_ROOT/bin/prometheus"
+fi
+if [ -f "$INSTALL_ROOT/promtool" ] && [ ! -f "$INSTALL_ROOT/bin/promtool" ]; then
+  cp -f "$INSTALL_ROOT/promtool" "$INSTALL_ROOT/bin/promtool"
+fi
 chmod +x "$INSTALL_ROOT/bin/prometheus" "$INSTALL_ROOT/bin/promtool"
 cat > %s <<EOF
 global:

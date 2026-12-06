@@ -114,15 +114,65 @@ export function getFileList(
   });
 }
 
-export function uploadFile(file: File, storageId?: number) {
-  const data = new FormData();
-  data.append('file', file);
-  if (storageId) data.append('storageId', String(storageId));
-  return apiRequest<FileRecordRow>({
-    url: '/business/filedist/files/upload',
+const CHUNK_UPLOAD_THRESHOLD = 4 * 1024 * 1024; // 4 MB chunks stay safely under the 10 MB global body limit
+
+export async function uploadFile(
+  file: File,
+  storageId?: number,
+  onProgress?: (percent: number) => void,
+): Promise<FileRecordRow> {
+  if (file.size <= CHUNK_UPLOAD_THRESHOLD) {
+    const data = new FormData();
+    data.append('file', file);
+    if (storageId) data.append('storageId', String(storageId));
+    const res = await apiRequest<FileRecordRow>({
+      url: '/business/filedist/files/upload',
+      method: 'post',
+      data,
+    });
+    onProgress?.(100);
+    return res;
+  }
+
+  const totalChunks = Math.ceil(file.size / CHUNK_UPLOAD_THRESHOLD);
+  const initResp = await apiRequest<{ uploadId: string; chunkSize: number }>({
+    url: '/business/filedist/files/upload/init',
     method: 'post',
-    data,
+    data: {
+      storageId: storageId || 0,
+      fileName: file.name,
+      totalSize: file.size,
+      totalChunks,
+    },
   });
+  const chunkSize = initResp.chunkSize > 0 ? initResp.chunkSize : CHUNK_UPLOAD_THRESHOLD;
+  const actualChunks = Math.ceil(file.size / chunkSize);
+
+  for (let idx = 0; idx < actualChunks; idx += 1) {
+    const start = idx * chunkSize;
+    const end = Math.min(file.size, start + chunkSize);
+    const slice = file.slice(start, end);
+    const form = new FormData();
+    form.append('uploadId', initResp.uploadId);
+    form.append('chunkIndex', String(idx));
+    form.append('file', slice, `${file.name}.part${idx}`);
+    await apiRequest<{ chunkIndex: number; size: number }>({
+      url: '/business/filedist/files/upload/chunk',
+      method: 'post',
+      data: form,
+      timeout: 120000,
+    });
+    onProgress?.(Math.min(99, Math.round(((idx + 1) / actualChunks) * 100)));
+  }
+
+  const completed = await apiRequest<FileRecordRow>({
+    url: '/business/filedist/files/upload/complete',
+    method: 'post',
+    data: { uploadId: initResp.uploadId },
+    timeout: 180000,
+  });
+  onProgress?.(100);
+  return completed;
 }
 
 export function deleteFile(id: number) {

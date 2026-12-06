@@ -249,5 +249,8 @@
   "business.k8s.oidc.authorizationEndpoint": "Point de terminaison d'autorisation",
   "business.k8s.oidc.tokenEndpoint": "Point de terminaison de jeton",
   "business.k8s.oidc.jwksUri": "URI JWKS",
-  "business.k8s.ingress.field.loadBalancerIp": "IP d'équilibrage de charge"
+  "business.k8s.ingress.field.loadBalancerIp": "IP d'équilibrage de charge",
+  "business.k8s.namespace.action.ingress": "Routage Ingress",
+  "business.k8s.namespace.action.pvc": "Stockage PVC",
+  "business.k8s.namespace.action.release": "Versions Helm"
 }

@@ -1901,5 +1901,16 @@
   "business.filedist.wizard.step3": "Transfer & Fingerprints",
   "business.filedist.wizard.step4": "Preflight & Confirm",
   "business.filedist.wizard.preflightBlocked": "Preflight checks blocked; resolve the following items",
-  "business.filedist.wizard.preflightReady": "Preflight checks passed; all targets and host fingerprints are verified"
+  "business.filedist.wizard.preflightReady": "Preflight checks passed; all targets and host fingerprints are verified",
+  "business.cicd.argocd.flow.pipelineTitle": "GitOps Delivery Pipeline",
+  "business.cicd.argocd.flow.stageSource": "1. Git Source",
+  "business.cicd.argocd.flow.stageController": "2. ArgoCD Controller",
+  "business.cicd.argocd.flow.stageTarget": "3. Target Namespace",
+  "business.cicd.argocd.flow.stageState": "4. Sync & Health",
+  "business.cicd.argocd.flow.stageApp": "Application",
+  "business.cicd.argocd.flow.stageRootResources": "Workloads & Services",
+  "business.cicd.argocd.flow.stageControllers": "Replica Controllers",
+  "business.cicd.argocd.flow.stagePods": "Pods & Endpoints",
+  "business.cicd.argocd.flow.modeGraph": "Topology Flow",
+  "business.cicd.argocd.flow.modeTree": "Tree View"
 }

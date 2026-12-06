@@ -62,6 +62,7 @@ import {
   deleteDeployTask,
   getDeployCredentialList,
   getDeployRollbackTask,
+  getDeployTemplateDetail,
   markDeployHostResult,
   pauseDeployTask,
   resumeDeployTask,
@@ -69,6 +70,7 @@ import {
   type DeployCredentialRow,
   type DeployTaskHostRow,
   type DeployTaskRow,
+  type DeployTemplateRow,
   type StartDeployTaskPayload,
 } from '../api';
 import '../../../../assets/list-page.css';
@@ -79,6 +81,8 @@ import { useDeployTaskStream } from './useDeployTaskStream';
 import { credentialsForTask } from './taskCredentials';
 import { deployFixedTemplateCatalog } from '../catalog';
 import DeployExecutionWorkbench from './DeployExecutionWorkbench';
+import TemplateDagCanvas, { type DagStepRuntimeInfo } from '../template/TemplateDagCanvas';
+import { analyzeTemplateDag } from '../template/dag';
 
 const TEMPLATE_PARAM_LABEL_MAP: Record<string, string> = Object.fromEntries(
   deployFixedTemplateCatalog.flatMap((entry) => entry.parameters.map((param) => [param.key, param.labelKey])),
@@ -633,6 +637,7 @@ export default function DeployTaskDetail() {
   const [startSubmitting, setStartSubmitting] = useState(false);
   const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
   const [rollbackChild, setRollbackChild] = useState<{ taskId: number; id: number } | null>(null);
+  const [taskTemplate, setTaskTemplate] = useState<DeployTemplateRow | null>(null);
 
   const canMark = hasPerm('business:deploy:task:mark-result');
   const canStart = hasPerm('business:deploy:task:start');
@@ -698,6 +703,75 @@ export default function DeployTaskDetail() {
       .catch(() => undefined);
     return () => { cancelled = true; };
   }, [task?.id, task?.status]);
+
+  // Load template steps for orchestrated DAG tasks so the execution flowchart
+  // mirrors the template DAG with live per-step status and duration badges.
+  useEffect(() => {
+    const templateId = task?.templateId;
+    if (!templateId || templateId <= 0) return;
+    let cancelled = false;
+    void getDeployTemplateDetail(templateId)
+      .then((detail) => { if (!cancelled) setTaskTemplate(detail); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [task?.templateId]);
+
+  const taskDagCheck = useMemo(() => {
+    if (!task?.templateId || !taskTemplate || taskTemplate.id !== task.templateId) return null;
+    if (!taskTemplate.steps || taskTemplate.steps.length === 0) return null;
+    return analyzeTemplateDag(taskTemplate.steps);
+  }, [task?.templateId, taskTemplate]);
+
+  const activeHostForDag = useMemo(() => {
+    const hosts = task?.hosts ?? [];
+    if (hosts.length === 0) return undefined;
+    const requestedHostId = detailSearchParams.get('host');
+    return hosts.find((host) => String(host.id) === requestedHostId)
+      ?? hosts.find((host) => host.status === 'failed')
+      ?? hosts[0];
+  }, [detailSearchParams, task?.hosts]);
+
+  const { stepRuntimeByCode, stepIdByCode } = useMemo(() => {
+    const runtime: Record<string, DagStepRuntimeInfo> = {};
+    const ids: Record<string, number> = {};
+    if (!activeHostForDag) return { stepRuntimeByCode: runtime, stepIdByCode: ids };
+    const hostSteps = (task?.steps ?? []).filter((step) => step.taskHostId === activeHostForDag.id);
+    for (const step of hostSteps) {
+      const startMs = step.startedAt ? Date.parse(step.startedAt) : Number.NaN;
+      const endMs = step.finishedAt ? Date.parse(step.finishedAt) : Number.NaN;
+      const durationSec =
+        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+          ? Math.max(0, Math.round((endMs - startMs) / 1000))
+          : undefined;
+      runtime[step.stepKey] = {
+        status: step.status,
+        durationSec,
+        attemptNo: step.attemptNo,
+      };
+      ids[step.stepKey] = step.id;
+    }
+    return { stepRuntimeByCode: runtime, stepIdByCode: ids };
+  }, [activeHostForDag, task?.steps]);
+
+  const activeDagStepIndex = useMemo(() => {
+    if (!taskDagCheck) return null;
+    const selectedStepId = detailSearchParams.get('step');
+    if (!selectedStepId) return null;
+    const matchedCode = Object.entries(stepIdByCode).find(([, stepId]) => String(stepId) === selectedStepId)?.[0];
+    if (!matchedCode) return null;
+    const node = taskDagCheck.nodes.find((item) => item.code === matchedCode);
+    return node ? node.index : null;
+  }, [detailSearchParams, stepIdByCode, taskDagCheck]);
+
+  const handleSelectDagStep = useCallback((stepCode: string) => {
+    const stepId = stepIdByCode[stepCode];
+    if (!stepId || !activeHostForDag) return;
+    const next = new URLSearchParams(detailSearchParams);
+    next.set('host', String(activeHostForDag.id));
+    next.set('step', String(stepId));
+    next.delete('firstError');
+    setDetailSearchParams(next, { replace: true });
+  }, [activeHostForDag, detailSearchParams, setDetailSearchParams, stepIdByCode]);
 
   // A result is only valid for the task it was loaded for; stale ids disappear
   // when the route changes without an extra state write inside the effect.
@@ -968,6 +1042,17 @@ export default function DeployTaskDetail() {
           handleRollbackTask={() => { void handleRollbackTask(); }}
           handleDeleteTask={handleDeleteTask}
         />
+        {taskDagCheck && taskDagCheck.nodes.length > 0 ? (
+          <Card className="page-panel">
+            <TemplateDagCanvas
+              dagCheck={taskDagCheck}
+              readOnly
+              activeStepIndex={activeDagStepIndex}
+              stepRuntimeByCode={stepRuntimeByCode}
+              onSelectStepCode={handleSelectDagStep}
+            />
+          </Card>
+        ) : null}
         <Card className="page-panel">
           <DeployExecutionWorkbench
             key={task.id}

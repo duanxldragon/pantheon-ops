@@ -418,6 +418,23 @@
   border-color: var(--color-error);
 }
 
+.deploy-dag__node.is-status-success {
+  border-left: 3px solid var(--color-success);
+}
+
+.deploy-dag__node.is-status-running {
+  border-left: 3px solid var(--brand-primary);
+}
+
+.deploy-dag__node.is-status-failed {
+  border-left: 3px solid var(--color-error);
+}
+
+.deploy-dag__node.is-status-pending,
+.deploy-dag__node.is-status-skipped {
+  border-left: 3px solid var(--text-tertiary);
+}
+
 .deploy-dag__node-head {
   display: flex;
   align-items: center;

@@ -1,6 +1,7 @@
 package rbac
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -151,7 +152,14 @@ func (h *RBACHandler) CreateGrant(c *gin.Context) {
 	}
 	grant, err := h.service(c).CreateGrant(c.Request.Context(), req, actorFromGin(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.rbac.grant_create_failed")
+		code := common.CodeError
+		switch {
+		case errors.Is(err, ErrTenantClusterGrantNotFound), errors.Is(err, ErrTenantClusterGrantDisabled):
+			code = common.CodeParamInvalid
+		case errors.Is(err, ErrTenantClusterCeilingExceed), errors.Is(err, ErrTenantClusterNamespaceDeny):
+			code = common.CodeForbidden
+		}
+		common.FailWithError(c, code, err, "k8s.rbac.grant_create_failed")
 		return
 	}
 	common.Success(c, grant)

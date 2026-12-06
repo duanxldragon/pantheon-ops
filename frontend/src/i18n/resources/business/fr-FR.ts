@@ -2613,7 +2613,23 @@ const generatedfrFRFallback = {
   "business.filedist.wizard.step3": "Transfert et empreintes",
   "business.filedist.wizard.step4": "Pré-vérification et confirmation",
   "business.filedist.wizard.preflightBlocked": "Pré-vérifications bloquées ; complétez les éléments suivants",
-  "business.filedist.wizard.preflightReady": "Pré-vérifications réussies ; toutes les cibles et empreintes d'hôtes sont vérifiées"
+  "business.filedist.wizard.preflightReady": "Pré-vérifications réussies ; toutes les cibles et empreintes d'hôtes sont vérifiées",
+  "business.deploy.task.create": "Créer une tâche de déploiement",
+  "business.observability.metrics.limit": "Séries max",
+  "business.k8s.namespace.action.ingress": "Routage Ingress",
+  "business.k8s.namespace.action.pvc": "Stockage PVC",
+  "business.k8s.namespace.action.release": "Versions Helm",
+  "business.cicd.argocd.flow.pipelineTitle": "Pipeline de déploiement GitOps",
+  "business.cicd.argocd.flow.stageSource": "1. Source Git",
+  "business.cicd.argocd.flow.stageController": "2. Contrôleur ArgoCD",
+  "business.cicd.argocd.flow.stageTarget": "3. Namespace cible",
+  "business.cicd.argocd.flow.stageState": "4. Synchro & Santé",
+  "business.cicd.argocd.flow.stageApp": "Application",
+  "business.cicd.argocd.flow.stageRootResources": "Charges & Services",
+  "business.cicd.argocd.flow.stageControllers": "Contrôleurs de réplicas",
+  "business.cicd.argocd.flow.stagePods": "Pods & Endpoints",
+  "business.cicd.argocd.flow.modeGraph": "Flux topologique",
+  "business.cicd.argocd.flow.modeTree": "Vue arborescente"
 };
 
 export default generatedfrFRFallback;

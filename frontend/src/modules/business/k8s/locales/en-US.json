@@ -249,5 +249,8 @@
   "business.k8s.oidc.authorizationEndpoint": "Authorization Endpoint",
   "business.k8s.oidc.tokenEndpoint": "Token Endpoint",
   "business.k8s.oidc.jwksUri": "JWKS URI",
-  "business.k8s.ingress.field.loadBalancerIp": "LoadBalancer IP"
+  "business.k8s.ingress.field.loadBalancerIp": "LoadBalancer IP",
+  "business.k8s.namespace.action.ingress": "Ingress Routing",
+  "business.k8s.namespace.action.pvc": "PVC Storage",
+  "business.k8s.namespace.action.release": "Helm Releases"
 }

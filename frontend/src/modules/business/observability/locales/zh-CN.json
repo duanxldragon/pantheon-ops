@@ -127,5 +127,6 @@
   "business.observability.alertCenter.eventDetail.openK8s": "查看 K8s 工作负载",
   "business.observability.alertCenter.eventDetail.openArgoCD": "查看 ArgoCD 应用",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "认领、静默与已处理状态将持久化提交至后端告警引擎。",
-  "business.observability.alertCenter.eventDetail.dispositionFailed": "提交告警处置操作失败，请稍后重试"
+  "business.observability.alertCenter.eventDetail.dispositionFailed": "提交告警处置操作失败，请稍后重试",
+  "business.observability.metrics.limit": "最多返回序列数"
 }

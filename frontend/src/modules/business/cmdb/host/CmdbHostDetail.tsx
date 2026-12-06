@@ -543,7 +543,7 @@ export default function CmdbHostDetail() {
               <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
             </Link>
             <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(host.hostname)}`}>
-              <Button size="small">{t('operations.observability.alerts.menu')}</Button>
+              <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
             </Link>
           </Space>
         </Card>

@@ -1125,8 +1125,13 @@ func (s *DeployService) applyTemplateToTaskUpdate(values *taskUpdateValues, req 
 
 func (s *DeployService) loadTaskPackage(packageID uint64, template *TemplateResponse, templateParams map[string]any) (DeployPackage, error) {
 	if packageID == 0 {
-		if template != nil && len(template.Steps) > 0 && templateHasOnlyScriptSteps(template.Steps) {
-			return DeployPackage{}, nil
+		if template != nil && len(template.Steps) > 0 {
+			if templateHasOnlyScriptSteps(template.Steps) {
+				return DeployPackage{}, nil
+			}
+			if firstPkgID, ok := firstSelfContainedStepPackageID(template.Steps); ok {
+				return s.loadTaskPackageReference(firstPkgID)
+			}
 		}
 		return DeployPackage{}, errors.New("business.deploy.task.packageRequired")
 	}
@@ -1170,6 +1175,26 @@ func templateHasOnlyScriptSteps(steps []TemplateStepResponse) bool {
 		}
 	}
 	return true
+}
+
+// firstSelfContainedStepPackageID returns the first referenced package ID when
+// every non-script step in an orchestrated template already declares its own
+// packageId, so multi-package DAG templates do not require a redundant
+// top-level packageId when creating a task.
+func firstSelfContainedStepPackageID(steps []TemplateStepResponse) (uint64, bool) {
+	var first uint64
+	for _, step := range steps {
+		if strings.TrimSpace(step.StepType) == TemplateStepTypeScript {
+			continue
+		}
+		if step.PackageID == 0 {
+			return 0, false
+		}
+		if first == 0 {
+			first = step.PackageID
+		}
+	}
+	return first, first > 0
 }
 
 func (s *DeployService) resolveTaskUpdateScopeName(values *taskUpdateValues, dataScope *common.DataScopeReq) (string, error) {

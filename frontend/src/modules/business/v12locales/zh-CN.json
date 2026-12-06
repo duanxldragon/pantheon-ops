@@ -1906,5 +1906,16 @@
   "business.filedist.wizard.step3": "传输与指纹",
   "business.filedist.wizard.step4": "预检与确认",
   "business.filedist.wizard.preflightBlocked": "预检未通过，请补全以下必选项",
-  "business.filedist.wizard.preflightReady": "预检通过，所有目标与主机指纹已核验就绪"
+  "business.filedist.wizard.preflightReady": "预检通过，所有目标与主机指纹已核验就绪",
+  "business.cicd.argocd.flow.pipelineTitle": "GitOps 部署流水线",
+  "business.cicd.argocd.flow.stageSource": "1. Git 制品源",
+  "business.cicd.argocd.flow.stageController": "2. ArgoCD 控制器",
+  "business.cicd.argocd.flow.stageTarget": "3. 目标命名空间",
+  "business.cicd.argocd.flow.stageState": "4. 同步与健康状态",
+  "business.cicd.argocd.flow.stageApp": "应用入口",
+  "business.cicd.argocd.flow.stageRootResources": "顶层工作负载与路由",
+  "business.cicd.argocd.flow.stageControllers": "副本控制器",
+  "business.cicd.argocd.flow.stagePods": "运行时 Pod / 终端节点",
+  "business.cicd.argocd.flow.modeGraph": "拓扑流程图",
+  "business.cicd.argocd.flow.modeTree": "层级树"
 }

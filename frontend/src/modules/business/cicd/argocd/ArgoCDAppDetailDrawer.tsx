@@ -9,6 +9,7 @@ import {
   Input,
   Message,
   Popconfirm,
+  Radio,
   Select,
   Space,
   Switch,
@@ -23,6 +24,7 @@ import { IconLaunch, IconRefresh, IconSync, IconUndo } from '@arco-design/web-re
 import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import ArgoCDResourceFlowGraph from './ArgoCDResourceFlowGraph';
 import {
   getArgoCDApplicationDiff,
   getArgoCDResourceTree,
@@ -95,6 +97,7 @@ export default function ArgoCDAppDetailDrawer({
   const pollRef = useRef<number | null>(null);
 
   const [treeNodes, setTreeNodes] = useState<ArgoCDResourceTreeNode[]>([]);
+  const [treeViewMode, setTreeViewMode] = useState<'flow' | 'tree'>('flow');
   const [treeLoading, setTreeLoading] = useState(false);
 
   const [diffItems, setDiffItems] = useState<ArgoCDDiffItem[]>([]);
@@ -404,6 +407,57 @@ export default function ArgoCDAppDetailDrawer({
         <Tabs activeTab={activeTab} onChange={(val) => setActiveTab(val as typeof activeTab)}>
           <Tabs.TabPane key="overview" title={t(key('detail.tabOverview'))}>
             <Space direction="vertical" size={16} className="ops-full-width">
+              <div className="ops-gitops-pipeline" role="region" aria-label={t(key('flow.pipelineTitle'))}>
+                <div className="ops-gitops-pipeline__stage">
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {t(key('flow.stageSource'))}
+                  </Typography.Text>
+                  <Typography.Text className="ops-text-strong" ellipsis={{ showTooltip: true }}>
+                    {app.sourceTargetRev || 'HEAD'}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" className="ops-text-caption" ellipsis={{ showTooltip: true }}>
+                    {app.sourcePath || app.sourceRepoUrl}
+                  </Typography.Text>
+                </div>
+                <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+                <div className="ops-gitops-pipeline__stage">
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {t(key('flow.stageController'))}
+                  </Typography.Text>
+                  <Typography.Text className="ops-text-strong" ellipsis={{ showTooltip: true }}>
+                    {serverName || `#${app.serverId}`}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {app.project || 'default'}
+                  </Typography.Text>
+                </div>
+                <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+                <div className="ops-gitops-pipeline__stage">
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {t(key('flow.stageTarget'))}
+                  </Typography.Text>
+                  <Typography.Text className="ops-text-strong" ellipsis={{ showTooltip: true }}>
+                    {app.destinationNamespace || 'default'}
+                  </Typography.Text>
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {t(key('detail.tabResourceTree'))}: {treeNodes.length || '-'}
+                  </Typography.Text>
+                </div>
+                <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+                <div className="ops-gitops-pipeline__stage">
+                  <Typography.Text type="secondary" className="ops-text-caption">
+                    {t(key('flow.stageState'))}
+                  </Typography.Text>
+                  <Space size={4} wrap>
+                    <Tag size="small" color={statusTagColor(syncStatus?.syncStatus || app.syncStatus || app.status)}>
+                      {syncStatus?.syncStatus || app.syncStatus || app.status}
+                    </Tag>
+                    <Tag size="small" color={statusTagColor(syncStatus?.healthStatus || app.healthStatus)}>
+                      {syncStatus?.healthStatus || app.healthStatus || '-'}
+                    </Tag>
+                  </Space>
+                </div>
+              </div>
               <Descriptions
                 column={2}
                 data={[
@@ -465,12 +519,44 @@ export default function ArgoCDAppDetailDrawer({
 
           <Tabs.TabPane key="tree" title={`${t(key('detail.tabResourceTree'))} (${treeNodes.length})`}>
             <Space direction="vertical" size={12} className="ops-full-width">
-              <Button size="small" icon={<IconRefresh />} loading={treeLoading} onClick={() => void loadTree()}>
-                {t('common.refresh')}
-              </Button>
+              <Space wrap>
+                <Button size="small" icon={<IconRefresh />} loading={treeLoading} onClick={() => void loadTree()}>
+                  {t('common.refresh')}
+                </Button>
+                <Radio.Group
+                  type="button"
+                  size="small"
+                  value={treeViewMode}
+                  onChange={(val) => setTreeViewMode(val as 'flow' | 'tree')}
+                >
+                  <Radio value="flow">{t(key('flow.modeGraph'))}</Radio>
+                  <Radio value="tree">{t(key('flow.modeTree'))}</Radio>
+                </Radio.Group>
+              </Space>
               {treeLoading ? <PageLoading /> : null}
               {!treeLoading && treeNodes.length === 0 ? <PageEmpty description={t(key('detail.treeEmpty'))} /> : null}
-              {!treeLoading && hierarchicalTreeData.length > 0 ? (
+              {!treeLoading && treeNodes.length > 0 && treeViewMode === 'flow' ? (
+                <ArgoCDResourceFlowGraph
+                  app={app}
+                  nodes={treeNodes}
+                  syncStatus={syncStatus?.syncStatus || app.syncStatus || app.status}
+                  healthStatus={syncStatus?.healthStatus || app.healthStatus}
+                  onSelectResource={(node) => {
+                    const targetKey = `${node.kind}/${node.namespace || ''}/${node.name}`;
+                    setSelectedDiffKey(targetKey);
+                    setActiveTab('diff');
+                    if (diffItems.length === 0 && !diffLoading) void loadDiff();
+                  }}
+                  onOpenWorkload={(node) => {
+                    const params = new URLSearchParams();
+                    if (node.namespace) params.set('namespace', node.namespace);
+                    params.set('kind', node.kind.toLowerCase());
+                    params.set('keyword', node.name);
+                    navigate(`/business/k8s/workload?${params.toString()}`);
+                  }}
+                />
+              ) : null}
+              {!treeLoading && treeViewMode === 'tree' && hierarchicalTreeData.length > 0 ? (
                 <Tree
                   autoExpandParent
                   showLine

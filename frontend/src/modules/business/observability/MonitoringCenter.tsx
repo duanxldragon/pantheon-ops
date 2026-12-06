@@ -327,7 +327,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
         ))}
       </Space>
     ) : null}
-    <div className="observability-workspace-controls"><label>{t('business.observability.logs.limit')} <InputNumber aria-label={t('business.observability.logs.limit')} min={1} max={1000} value={limit} onChange={(value) => { if (Number.isInteger(value) && value >= 1 && value <= 1000) { clear(); setLimit(value); if (recipe) setRecipe({ ...recipe, limit: value }); } }} /></label><span className="observability-workspace-note">{t(key('metricsBudget'))}</span></div>
+    <div className="observability-workspace-controls"><label>{t('business.observability.metrics.limit')} <InputNumber aria-label={t('business.observability.metrics.limit')} min={1} max={1000} value={limit} onChange={(value) => { if (Number.isInteger(value) && value >= 1 && value <= 1000) { clear(); setLimit(value); if (recipe) setRecipe({ ...recipe, limit: value }); } }} /></label><span className="observability-workspace-note">{t(key('metricsBudget'))}</span></div>
     {restored && <Alert type="info" content={t(key('restoredRun'))} />}
     {historyUnavailable && <Alert type="warning" content={t(key('historyUnavailable'))} />}
     {completed && completed.warningCount > 0 && <Alert type="warning" content={t(key('metricsPartial'), { count: completed.warningCount })} />}

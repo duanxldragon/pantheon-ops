@@ -2,6 +2,8 @@ package cluster
 
 import (
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -82,6 +84,46 @@ func (h *ClusterHandler) RotateCredential(c *gin.Context) {
 
 // List returns Kubernetes clusters visible in the request scope.
 func (h *ClusterHandler) List(c *gin.Context) {
+	if strings.EqualFold(strings.TrimSpace(c.Query("dashboard")), "true") {
+		limit := 8
+		if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
+			if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 && parsed <= 20 {
+				limit = parsed
+			}
+		}
+		resp, err := h.service(c).List(ClusterListQuery{Page: 1, PageSize: limit}, common.GetDataScope(c))
+		if err != nil {
+			common.FailWithError(c, common.CodeError, err, "k8s.cluster.list_failed")
+			return
+		}
+		type dashboardClusterItem struct {
+			ID              uint64 `json:"id"`
+			Name            string `json:"name"`
+			Status          string `json:"status"`
+			BusinessScopeID uint64 `json:"businessScopeId,omitempty"`
+			ObservedAt      string `json:"observedAt,omitempty"`
+		}
+		items := make([]dashboardClusterItem, 0, len(resp.Items))
+		for _, item := range resp.Items {
+			observedAt := strings.TrimSpace(item.LastSyncedAt)
+			if observedAt == "" {
+				observedAt = strings.TrimSpace(item.UpdatedAt)
+			}
+			items = append(items, dashboardClusterItem{
+				ID:              item.ID,
+				Name:            item.Name,
+				Status:          item.Status,
+				BusinessScopeID: item.BusinessScopeID,
+				ObservedAt:      observedAt,
+			})
+		}
+		common.Success(c, gin.H{
+			"items":     items,
+			"partial":   resp.Total > int64(len(items)),
+			"sampledAt": time.Now().UTC().Format(time.RFC3339Nano),
+		})
+		return
+	}
 	var query ClusterListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

@@ -1,0 +1,29 @@
+=== Pantheon Ops v1.0 Readiness Closure Runtime Verification ===
+Date: 2026-12-06
+Target Host: 115.190.251.143 (Ubuntu 24.04 LTS, k3s v1.37.2+k3s1)
+Local Preserved DB: MySQL 8.0 pantheon_ops_e2e_115 + Redis 7
+Test Operator: ops_admin (role: ops_business_admin, Ops-only menus)
+
+1. Live 115 API & FileDist Chunked Upload + Pipelined SFTP:
+   - Re-synced ops_business_admin Casbin policies (138 perms): status=200 code=200
+   - GET /business/k8s/workloads?dashboard=true&limit=8 -> HTTP 200 code=200
+   - GET /business/k8s/clusters?dashboard=true&limit=8 -> HTTP 200 code=200 (115 火山云 K3s 集群 healthy)
+   - PUT /business/deploy/packages/26 (immutable) -> HTTP 409 code=409 messageKey=business.deploy.package.immutable
+   - POST /business/k8s/rbac/grants (clusterId=99999) -> code=400 message=common.param_invalid
+   - POST /business/deploy/tasks (multi-package DAG templateId=6, packageId=0) -> HTTP 200 code=200 taskId=23
+   - Chunked Upload node_exporter-1.12.1.linux-amd64.tar.gz (11.60 MB, 3 chunks): 0.27s, SHA256 verified
+   - Pipelined SFTP node_exporter -> 115:/data/packages/: completed (100%) in 136.4s, 87.1 KB/s (3.5x vs 25 KB/s baseline)
+   - Chunked Upload prometheus-3.16.0.linux-amd64.tar.gz (108.41 MB, 28 chunks): 2.29s, SHA256 verified; live SFTP cancel verified
+   - Chunked Upload jdk-17.0.15_linux-x64_bin.tar.gz (174.71 MB, 44 chunks): 3.55s, SHA256 verified
+
+2. Real Browser Acceptance (Playwright Chromium 1440x900 as ops_admin):
+   - /dashboard: all 8 business widgets green (115 火山云 K3s 集群 healthy, 115-Prometheus-Prod healthy, Deployment sample 200), 0 raw keys, 0px overflow
+   - /business/deploy/task/4: Live DAG Flowchart rendered (nodes=4, runtimeStatusNodes=4, svgEdges=6), click-to-filter logs verified, 0 raw keys, 0px overflow
+   - /business/cicd/argocd (Detail Drawer Overview): 4-stage GitOps pipeline rendered (pipelineStages=4), 0 raw keys, 0px overflow
+   - /business/cicd/argocd (Detail Drawer Resource Tree): 4-layer SVG Topology Flowchart rendered (layers=4, nodes=8, svgCurves=7) with Tree View toggle, 0 raw keys, 0px overflow
+   - /business/k8s/sync (资源血缘拓扑 tab): 47-node force graph rendered cleanly without overlapping edge labels, 0 raw keys, 0px overflow
+   - /business/cmdb/host/1, /business/cmdb/label, /business/deploy/template, /business/observability/monitoring (最多返回序列数), /business/filedist/files: 0 raw keys, 0px overflow
+   - Total across 10 audited pages: pageErrors=0, consoleErrors=0
+
+3. Official Playwright Smoke Regression:
+   - tests/smoke/business/cmdb/cmdb-pages.spec.ts:504 (label management page loads without raw i18n keys): PASS (3.7s)

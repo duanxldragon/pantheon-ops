@@ -562,5 +562,6 @@
   "business.deploy.template.failurePolicy.continue_steps": "エラーを無視して後続ステップを実行",
   "business.deploy.template.stepPlatformScriptsTabHint": "対象 OS プラットフォームごとのタブで複数行のシェルスクリプトを編集できます。手動での JSON エスケープは不要です。",
   "business.deploy.template.platformScriptPlaceholder": "{{platform}} プラットフォーム用の実行スクリプトを入力（複数行可）",
-  "business.deploy.template.removeVariable": "変数を削除"
+  "business.deploy.template.removeVariable": "変数を削除",
+  "business.deploy.task.create": "デプロイタスク作成"
 }
