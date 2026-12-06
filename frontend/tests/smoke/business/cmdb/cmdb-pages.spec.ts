@@ -449,8 +449,8 @@ test.describe('CMDB Host Management', () => {
       createdHostIds.push(secondHost.id);
 
       await page.goto(`/business/business-scope/${createdScopeId}`, { waitUntil: 'networkidle' });
-      await expect(page.locator('.cmdb-page__hero-title')).toHaveText(scope.name);
-      await expect(page.locator('.cmdb-page__hero-grid')).toContainText('0');
+      await expect(page.getByRole('heading', { name: scope.name })).toBeVisible();
+      await expect(page.locator('.ops-kpi-grid')).toContainText('0');
 
       await page.getByRole('button', { name: '绑定主机' }).first().click();
       const drawer = page.locator('.app-drawer:visible');
@@ -467,7 +467,7 @@ test.describe('CMDB Host Management', () => {
       const boundRow = page.getByRole('row').filter({ hasText: firstHost.hostname }).first();
       await expect(boundRow).toBeVisible();
       await expect(boundRow).toContainText('已分配');
-      await expect(page.locator('.cmdb-page__hero-grid')).toContainText('1');
+      await expect(page.locator('.ops-kpi-grid')).toContainText('1');
 
       const scopeDetail = await expectBusinessSuccess<BizScope>(
         await request.get(`${apiBaseUrl}/business/bizscope/${createdScopeId}`, { headers }),
@@ -482,7 +482,7 @@ test.describe('CMDB Host Management', () => {
       await boundRow.getByRole('button', { name: '解绑' }).click();
       await page.getByRole('button', { name: '确定' }).last().click();
       await expect(page.getByText(firstHost.hostname)).toHaveCount(0);
-      await expect(page.locator('.cmdb-page__hero-grid')).toContainText('0');
+      await expect(page.locator('.ops-kpi-grid')).toContainText('0');
 
       const unboundHost = await expectBusinessSuccess<CmdbHost>(
         await request.get(`${apiBaseUrl}/business/cmdb/hosts/${firstHost.id}`, { headers }),

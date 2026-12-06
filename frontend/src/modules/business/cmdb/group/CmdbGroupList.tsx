@@ -710,6 +710,7 @@ export default function CmdbGroupList() {
                 onRetry={loadData}
               >
                 <AppTable
+                  className="system-list__table"
                   columns={columns}
                   data={pagedFlatData}
                   loading={loading}

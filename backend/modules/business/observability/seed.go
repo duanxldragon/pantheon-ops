@@ -292,7 +292,7 @@ func seedObservabilityI18n(db *gorm.DB) error {
 		{Locale: "zh-CN", Group: "menu", Key: logsMenuTitle, Value: "日志中心"},
 		{Locale: "en-US", Group: "menu", Key: logsMenuTitle, Value: "Log Center"},
 		{Locale: "zh-CN", Group: "menu", Key: tracesMenuTitle, Value: "链路追踪"},
-		{Locale: "en-US", Group: "menu", Key: tracesMenuTitle, Value: "Distributed Tracing"},
+		{Locale: "en-US", Group: "menu", Key: tracesMenuTitle, Value: "Trace Explorer"},
 		{Locale: "zh-CN", Group: "permission", Key: metricSourceCreatePermTitle, Value: "创建可观测数据源"},
 		{Locale: "en-US", Group: "permission", Key: metricSourceCreatePermTitle, Value: "Create observability data sources"},
 		{Locale: "zh-CN", Group: "permission", Key: metricSourceUpdatePermTitle, Value: "更新可观测数据源"},

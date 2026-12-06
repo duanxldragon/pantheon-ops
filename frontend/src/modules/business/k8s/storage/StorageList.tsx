@@ -22,6 +22,7 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  SearchToolbar,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
@@ -53,6 +54,7 @@ export default function StorageList() {
   const [namespace, setNamespace] = useState<string>(() => opsContext.namespace ?? '');
   const [namespaces, setNamespaces] = useState<K8sNamespaceRow[]>([]);
   const [tab, setTab] = useState<StorageTab>('pvc');
+  const [keyword, setKeyword] = useState('');
   const [pvData, setPvData] = useState<K8sPVRow[]>([]);
   const [pvcData, setPvcData] = useState<K8sPVCRow[]>([]);
   const [scData, setScData] = useState<K8sStorageClassRow[]>([]);
@@ -291,22 +293,36 @@ export default function StorageList() {
     [t],
   );
 
+  const qLower = keyword.trim().toLowerCase();
+  const filteredPv = useMemo(
+    () => (qLower ? pvData.filter((r) => r.name.toLowerCase().includes(qLower)) : pvData),
+    [pvData, qLower],
+  );
+  const filteredPvc = useMemo(
+    () => (qLower ? pvcData.filter((r) => `${r.namespace}/${r.name}`.toLowerCase().includes(qLower)) : pvcData),
+    [pvcData, qLower],
+  );
+  const filteredSc = useMemo(
+    () => (qLower ? scData.filter((r) => r.name.toLowerCase().includes(qLower)) : scData),
+    [scData, qLower],
+  );
+
   const tabContent = useMemo(() => {
     if (!clusterId) return <PageEmpty description={t('business.k8s.storage.selectClusterHint')} />;
     if (loading) return <PageLoading />;
     if (error && !loading) return <PageError onRetry={loadData} />;
 
     if (tab === 'pv') {
-      if (pvData.length === 0) return <PageEmpty description={t('business.k8s.storage.pv.empty')} />;
-      return <AppTable rowKey="id" columns={pvColumns} data={pvData} pagination={false} scroll={{ x: 'max-content' }} />;
+      if (filteredPv.length === 0) return <PageEmpty description={t('business.k8s.storage.pv.empty')} />;
+      return <AppTable className="system-list__table" rowKey="id" columns={pvColumns} data={filteredPv} pagination={false} scroll={{ x: 'max-content' }} />;
     }
     if (tab === 'pvc') {
-      if (pvcData.length === 0) return <PageEmpty description={t('business.k8s.storage.pvc.empty')} />;
-      return <AppTable rowKey="id" columns={pvcColumns} data={pvcData} pagination={false} scroll={{ x: 'max-content' }} />;
+      if (filteredPvc.length === 0) return <PageEmpty description={t('business.k8s.storage.pvc.empty')} />;
+      return <AppTable className="system-list__table" rowKey="id" columns={pvcColumns} data={filteredPvc} pagination={false} scroll={{ x: 'max-content' }} />;
     }
-    if (scData.length === 0) return <PageEmpty description={t('business.k8s.storage.sc.empty')} />;
-    return <AppTable rowKey="id" columns={scColumns} data={scData} pagination={false} scroll={{ x: 'max-content' }} />;
-  }, [clusterId, loading, error, tab, pvData, pvcData, scData, pvColumns, pvcColumns, scColumns, loadData, t]);
+    if (filteredSc.length === 0) return <PageEmpty description={t('business.k8s.storage.sc.empty')} />;
+    return <AppTable className="system-list__table" rowKey="id" columns={scColumns} data={filteredSc} pagination={false} scroll={{ x: 'max-content' }} />;
+  }, [clusterId, loading, error, tab, filteredPv, filteredPvc, filteredSc, pvColumns, pvcColumns, scColumns, loadData, t]);
 
   return (
     <PageContainer>
@@ -320,6 +336,7 @@ export default function StorageList() {
         <K8sContextBar
           clusterId={clusterId}
           namespace={namespace}
+          showNamespace={tab === 'pvc'}
           onClusterChange={(value) => {
             setClusterId(value);
             setPvData([]);
@@ -354,6 +371,13 @@ export default function StorageList() {
               ) : null}
             </>
           }
+        />
+        <SearchToolbar
+          keyword={keyword}
+          keywordPlaceholder={t('common.keyword')}
+          onKeywordChange={setKeyword}
+          hasActiveFilters={Boolean(keyword)}
+          onClearAll={() => setKeyword('')}
         />
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={tab} onChange={(key) => setTab(key as StorageTab)}>

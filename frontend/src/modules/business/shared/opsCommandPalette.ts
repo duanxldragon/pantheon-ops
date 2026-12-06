@@ -215,7 +215,7 @@ export function buildOpsCommandPaletteItems(ctx: CommandPaletteContext): Command
       subtitle: `${t('business.commandPalette.entity.service')} · ${svc.code}`,
       section: entitySection,
       searchText: `service ${svc.name} ${svc.code}`.toLowerCase(),
-      run: () => navigate(`/business/service/catalog?keyword=${encodeURIComponent(svc.name)}`),
+      run: () => navigate(`/business/service-catalog/services?keyword=${encodeURIComponent(svc.name)}`),
     });
   }
 

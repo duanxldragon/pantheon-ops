@@ -238,7 +238,8 @@ func (h *RBACHandler) RetryGrant(c *gin.Context) {
 	common.Success(c, grant)
 }
 
-// TriggerReconcile runs one synchronous reconciliation pass.
+// TriggerReconcile runs one synchronous reconciliation pass strictly scoped
+// to the caller's tenant (and optional clusterId).
 func (h *RBACHandler) TriggerReconcile(c *gin.Context) {
 	common.SetAuditMetadata(c, "k8s.rbac.audit.reconcile_trigger", common.BusinessOther)
 	ctrl := h.svc.Controller()
@@ -246,7 +247,12 @@ func (h *RBACHandler) TriggerReconcile(c *gin.Context) {
 		common.Fail(c, common.CodeError, "k8s.rbac.controller_not_initialized")
 		return
 	}
-	if err := ctrl.ReconcileOnce(c.Request.Context()); err != nil {
+	var req struct {
+		ClusterID uint64 `json:"clusterId"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	svc := h.service(c)
+	if err := ctrl.ReconcileOnceForTenant(c.Request.Context(), svc.TenantOwnerID(), req.ClusterID); err != nil {
 		common.FailWithError(c, common.CodeError, err, "k8s.rbac.reconcile_failed")
 		return
 	}
@@ -378,17 +384,25 @@ func (h *RBACHandler) GenerateOIDCKubeconfig(c *gin.Context) {
 		common.FailWithError(c, common.CodeError, err, "k8s.oidc.config_not_found")
 		return
 	}
-	apiURL := strings.TrimSpace(req.APIServerURL)
-	clusterName := strings.TrimSpace(req.ClusterName)
-	if (apiURL == "" || clusterName == "") && svc.clusterSvc != nil {
+	if !cfg.Enabled {
+		common.Fail(c, common.CodeForbidden, "k8s.oidc.disabled")
+		return
+	}
+	// Always prefer the server-authoritative Cluster APIServer URL & code over
+	// any client-supplied value so callers cannot redirect kubeconfig targets.
+	apiURL := ""
+	clusterName := ""
+	if svc.clusterSvc != nil {
 		if cl, clErr := svc.clusterSvc.WithTenantContext(tenant.FromGin(c)).GetByIDWithContext(c.Request.Context(), req.ClusterID, common.GetDataScope(c)); clErr == nil && cl != nil {
-			if apiURL == "" {
-				apiURL = cl.APIServer
-			}
-			if clusterName == "" {
-				clusterName = cl.Code
-			}
+			apiURL = strings.TrimSpace(cl.APIServer)
+			clusterName = strings.TrimSpace(cl.Code)
 		}
+	}
+	if apiURL == "" {
+		apiURL = strings.TrimSpace(req.APIServerURL)
+	}
+	if clusterName == "" {
+		clusterName = strings.TrimSpace(req.ClusterName)
 	}
 	if clusterName == "" {
 		clusterName = "cluster-" + strconv.FormatUint(req.ClusterID, 10)

@@ -10,6 +10,7 @@ import {
   Input,
   Message,
   Popconfirm,
+  Progress,
   Select,
   Space,
   Tabs,
@@ -30,6 +31,9 @@ import {
 import BusinessPageHeader from '../../shared/BusinessPageHeader';
 import BusinessDetailError from '../../shared/BusinessDetailError';
 import { isMissingDetail } from '../../shared/detailRequestError';
+import MetricCardGrid from '../../shared/MetricCardGrid';
+import StatusBadge from '../../shared/StatusBadge';
+import { useOpsContext } from '../../shared/opsContextStore';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -58,7 +62,7 @@ import {
 } from '../api';
 import HelmPanel from '../helm/HelmPanel';
 import '../../../../assets/list-page.css';
-import '../../cmdb/cmdb.css';
+import '../../shared/ops-shared.css';
 
 const FormItem = Form.Item;
 
@@ -70,13 +74,6 @@ const NAMESPACE_ACTION_GROUPS: Record<string, string[]> = {
   secret: ['secret:create', 'secret:delete'],
   service: ['service:create', 'service:update', 'service:delete'],
   workload: ['workload:scale', 'workload:restart'],
-};
-
-const statusColor: Record<string, string> = {
-  healthy: 'green',
-  unreachable: 'red',
-  unknown: 'gray',
-  degraded: 'orange',
 };
 
 function parseKeyValue(text: string): Record<string, string> {
@@ -372,7 +369,7 @@ function ClusterResourceTab<T>({
       ) : null}
       {!loading && !error && data.length > 0 ? (
         <>
-          <AppTable rowKey={rowKey} columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
+          <AppTable className="system-list__table" rowKey={rowKey} columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
           {hasMore ? (
             <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>{loadMoreButton}</Space>
           ) : null}
@@ -382,48 +379,79 @@ function ClusterResourceTab<T>({
   );
 }
 
-function ClusterHeroCard({ detail }: Readonly<{ detail: K8sClusterRow }>) {
+function ClusterHeroCard({
+  detail,
+  onNavigateResource,
+}: Readonly<{
+  detail: K8sClusterRow;
+  onNavigateResource: (path: string) => void;
+}>) {
   const { t } = useTranslation();
+  const nodeReadyPct = detail.totalNodes > 0 ? Math.round((detail.readyNodes / detail.totalNodes) * 100) : 0;
+  const podRunPct = detail.totalPods > 0 ? Math.round((detail.runningPods / detail.totalPods) * 100) : 0;
+
   return (
-    <Card className="page-panel system-page-hero cmdb-page__hero">
-      <div className="system-page-hero__top">
-        <div className="system-page-hero__copy">
-          <span className="system-page-hero__eyebrow">{t('business.k8s.cluster.hero.eyebrow')}</span>
-          <Typography.Title heading={5} className="system-page-hero__title cmdb-page__hero-title">
-            {detail.name}
-          </Typography.Title>
-          <Typography.Text type="secondary" className="system-page-hero__desc">
-            {detail.apiServer}
-          </Typography.Text>
-        </div>
-      </div>
-      <div className="cmdb-page__hero-grid">
-        <div className="cmdb-page__hero-metric">
-          <span className="cmdb-page__hero-label">{t('business.k8s.cluster.field.status')}</span>
-          <span className="cmdb-page__hero-value">
-            <Tag color={statusColor[detail.status] || 'gray'}>
-              {t(`business.k8s.cluster.status.${detail.status}`)}
-            </Tag>
-          </span>
-        </div>
-        <div className="cmdb-page__hero-metric">
-          <span className="cmdb-page__hero-label">{t('business.k8s.cluster.hero.nodes')}</span>
-          <span className="cmdb-page__hero-value">{`${detail.readyNodes}/${detail.totalNodes}`}</span>
-        </div>
-        <div className="cmdb-page__hero-metric">
-          <span className="cmdb-page__hero-label">{t('business.k8s.cluster.field.pods')}</span>
-          <span className="cmdb-page__hero-value">{`${detail.runningPods}/${detail.totalPods}`}</span>
-        </div>
-        <div className="cmdb-page__hero-metric">
-          <span className="cmdb-page__hero-label">{t('business.k8s.cluster.field.cpu')}</span>
-          <span className="cmdb-page__hero-value">{`${detail.cpuCapacity} C`}</span>
-        </div>
-        <div className="cmdb-page__hero-metric">
-          <span className="cmdb-page__hero-label">{t('business.k8s.cluster.field.memory')}</span>
-          <span className="cmdb-page__hero-value">{`${detail.memoryCapacity} GB`}</span>
-        </div>
-      </div>
-    </Card>
+    <Space direction="vertical" size={12} className="ops-full-width">
+      <MetricCardGrid
+        columns={4}
+        items={[
+          {
+            key: 'status',
+            label: t('business.k8s.cluster.field.status'),
+            value: (
+              <StatusBadge
+                status={detail.status}
+                label={t(`business.k8s.cluster.status.${detail.status}`)}
+              />
+            ),
+            hint: detail.apiServer || '-',
+          },
+          {
+            key: 'nodes',
+            label: t('business.k8s.cluster.hero.nodes'),
+            value: `${detail.readyNodes}/${detail.totalNodes}`,
+            hint: <Progress percent={nodeReadyPct} size="small" showText={false} />,
+          },
+          {
+            key: 'pods',
+            label: t('business.k8s.cluster.field.pods'),
+            value: `${detail.runningPods}/${detail.totalPods}`,
+            hint: <Progress percent={podRunPct} size="small" showText={false} />,
+          },
+          {
+            key: 'capacity',
+            label: `${t('business.k8s.cluster.field.cpu')} / ${t('business.k8s.cluster.field.memory')}`,
+            value: `${detail.cpuCapacity} C / ${Number(detail.memoryCapacity.toFixed(1))} GB`,
+            hint: detail.version || '-',
+          },
+        ]}
+      />
+      <Card className="page-panel" size="small">
+        <Space wrap size={8}>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/workload')}>
+            {t('operations.k8s.workload.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/service')}>
+            {t('operations.k8s.service.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/ingress')}>
+            {t('operations.k8s.ingress.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/storage')}>
+            {t('operations.k8s.storage.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/release')}>
+            {t('operations.k8s.release.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/k8s/backup')}>
+            {t('operations.k8s.backup.menu')}
+          </Button>
+          <Button size="small" onClick={() => onNavigateResource('/business/observability/monitoring')}>
+            {t('operations.observability.monitoring.menu')}
+          </Button>
+        </Space>
+      </Card>
+    </Space>
   );
 }
 
@@ -460,6 +488,7 @@ export default function ClusterDetail() {
 
 function ClusterDetailView({ clusterId }: { clusterId: number }) {
   const navigate = useNavigate();
+  const { updateContext } = useOpsContext();
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const [detail, setDetail] = useState<K8sClusterRow | null>(null);
@@ -768,7 +797,13 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
         }
       />
       <Space direction="vertical" size={16} className="system-page-template">
-        <ClusterHeroCard detail={detail} />
+        <ClusterHeroCard
+          detail={detail}
+          onNavigateResource={(path) => {
+            updateContext({ clusterId: detail.id });
+            navigate(path);
+          }}
+        />
         <ClusterSummaryCard detail={detail} />
         <Card className="page-panel">
           <Tabs defaultActiveTab="nodes">

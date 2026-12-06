@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Button,
   Card,
-  Input,
   Message,
   Popconfirm,
   Select,
@@ -13,7 +12,7 @@ import {
   Tag,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconDelete, IconEdit, IconEye, IconPlus, IconSync } from '@arco-design/web-react/icon';
+import { IconDelete, IconEdit, IconEye, IconPlus, IconSafe, IconSync } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -24,7 +23,6 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
-  TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
   buildStandardPagination,
 } from '../../../../components';
@@ -40,9 +38,6 @@ import {
   type K8sClusterRow,
 } from '../api';
 import ClusterForm from './ClusterForm';
-import K8sRbacConsole from '../rbac/K8sRbacConsole';
-import K8sOidcWorkbench from '../rbac/K8sOidcWorkbench';
-import K8sSyncCenter from '../sync/K8sSyncCenter';
 import InstallPanel from '../install/InstallPanel';
 import '../../../../assets/list-page.css';
 
@@ -74,13 +69,15 @@ export default function ClusterList() {
   const [editing, setEditing] = useState<K8sClusterRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
-  const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
-  const [activeTab, setActiveTab] = useState<'clusters' | 'rbac' | 'sync' | 'oidc' | 'installs'>('clusters');
+  const [activeTab, setActiveTab] = useState<'clusters' | 'installs'>('clusters');
 
   const canCreate = hasPerm('business:k8s:cluster:create');
   const canUpdate = hasPerm('business:k8s:cluster:update');
   const canDelete = hasPerm('business:k8s:cluster:delete');
   const canView = hasPerm('business:k8s:cluster:view');
+  const canSync = hasPerm('business:k8s:cluster:sync');
+  const canViewAccess = hasPerm('business:k8s:rbac:view') || hasPerm('business:k8s:oidc:view');
+  const canViewSyncCenter = hasPerm('business:k8s:sync:view');
 
   const loadData = useCallback(async (nextQuery: K8sClusterListQuery = query) => {
     setLoading(true);
@@ -121,7 +118,6 @@ export default function ClusterList() {
   );
 
   const updateQuery = (patch: Partial<K8sClusterListQuery>) => {
-    setSelectedRowKeys([]);
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   };
 
@@ -239,7 +235,7 @@ export default function ClusterList() {
                 {t('common.detail')}
               </Button>
             ) : null}
-            {canUpdate ? (
+            {canSync ? (
               <Button
                 type="text"
                 size="small"
@@ -281,7 +277,7 @@ export default function ClusterList() {
         ),
       },
     ],
-    [canDelete, canUpdate, canView, handleSync, loadData, navigate, query, syncingId, t],
+    [canDelete, canSync, canUpdate, canView, handleSync, loadData, navigate, query, syncingId, t],
   );
 
   return (
@@ -292,6 +288,20 @@ export default function ClusterList() {
           title={t('operations.k8s.cluster.menu')}
           description={t('business.k8s.cluster.hero.title')}
           metrics={heroMetrics}
+          action={
+            <Space size={8} wrap>
+              {canViewAccess ? (
+                <Button icon={<IconSafe />} onClick={() => navigate('/business/k8s/access')}>
+                  {t('operations.k8s.rbac.menu')}
+                </Button>
+              ) : null}
+              {canViewSyncCenter ? (
+                <Button icon={<IconSync />} onClick={() => navigate('/business/k8s/sync')}>
+                  {t('operations.k8s.sync.menu')}
+                </Button>
+              ) : null}
+            </Space>
+          }
         />
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)}>
@@ -329,29 +339,11 @@ export default function ClusterList() {
                       </Select>
                     </>
                   }
-                  advancedFilters={
-                    <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                      <Input
-                        allowClear
-                        placeholder={t('business.k8s.cluster.field.name')}
-                        value={query.keyword}
-                        onChange={(keyword) => updateQuery({ keyword })}
-                      />
-                    </Space>
-                  }
                   hasActiveFilters={Boolean(query.keyword || query.environment || query.status)}
                   onClearAll={() => {
-                    setSelectedRowKeys([]);
                     setQuery(emptyQuery);
                   }}
-                />
-                <TableBatchActionBar
-                  selectedCount={selectedRowKeys.length}
-                  selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}
-                  clearText={t('common.clearSelection')}
-                  clearSuccessText={t('common.clearSelectionSuccess')}
-                  onClear={() => setSelectedRowKeys([])}
-                  prefixActions={
+                  extra={
                     canCreate ? (
                       <ListHeaderActions
                         primary={
@@ -384,14 +376,6 @@ export default function ClusterList() {
                     data={data}
                     columns={columns}
                     scroll={{ x: 'max-content' }}
-                    rowSelection={{
-                      type: 'checkbox',
-                      selectedRowKeys,
-                      checkCrossPage: true,
-                      preserveSelectedRowKeys: true,
-                      fixed: true,
-                      onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
-                    }}
                     pagination={buildStandardPagination(t, {
                       current: query.page || 1,
                       pageSize: query.pageSize || 20,
@@ -405,15 +389,6 @@ export default function ClusterList() {
                   />
                 ) : null}
               </Space>
-            </Tabs.TabPane>
-            <Tabs.TabPane key="rbac" title={t('business.k8s.rbac.tabTitle')}>
-              <K8sRbacConsole clusters={data} canManage={canUpdate || canCreate} />
-            </Tabs.TabPane>
-            <Tabs.TabPane key="sync" title={t('business.k8s.sync.tabTitle')}>
-              <K8sSyncCenter clusters={data} canManage={canUpdate || canCreate} />
-            </Tabs.TabPane>
-            <Tabs.TabPane key="oidc" title={t('business.k8s.oidc.tabTitle')}>
-              <K8sOidcWorkbench clusters={data} canManage={canUpdate || canCreate} />
             </Tabs.TabPane>
             <Tabs.TabPane key="installs" title={t('business.k8s.install.tabTitle')}>
               <InstallPanel canManage={canCreate} />

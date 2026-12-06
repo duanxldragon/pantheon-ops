@@ -17,6 +17,7 @@ export const CmdbModule = defineModule({
       path: 'business/cmdb/host/:id',
       routeName: 'cmdb-host-detail',
       titleKey: 'operations.cmdb.host.detail',
+      activeMenu: '/business/cmdb/host',
       componentKey: 'business/cmdb/host/CmdbHostDetail',
       pagePermission: 'business:cmdb:host:detail',
     },

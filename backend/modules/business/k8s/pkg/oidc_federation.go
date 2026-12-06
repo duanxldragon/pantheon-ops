@@ -30,11 +30,17 @@ const (
 	MinOIDCTokenTTLSeconds = 300
 	// MaxOIDCTokenTTLSeconds caps kubeconfig OIDC token TTL to 24 hours.
 	MaxOIDCTokenTTLSeconds = 86400
+	// DefaultOIDCUsernameClaim binds kube-apiserver `--oidc-username-claim` to
+	// the immutable `sub` claim carrying `t<tenantId>:u<userId>`.
+	DefaultOIDCUsernameClaim = "sub"
 	// DefaultOIDCUsernamePrefix ensures kube-apiserver `--oidc-username-prefix`
 	// aligns with Stage 1/2 `pantheon:t<tenantId>:u<userId>` subjects.
 	DefaultOIDCUsernamePrefix = "pantheon:"
 	// DefaultOIDCGroupsClaim is the standard claim carrying `pantheon:t<tenantId>`.
 	DefaultOIDCGroupsClaim = "groups"
+	// DefaultOIDCGroupsPrefix is empty because group values already carry the
+	// canonical `pantheon:t<tenantId>` prefix.
+	DefaultOIDCGroupsPrefix = ""
 )
 
 // OIDCSubject returns the immutable OIDC `sub` claim derived from Base
@@ -66,8 +72,10 @@ type TenantOIDCConfig struct {
 	ClusterID          uint64   `json:"clusterId"`
 	IssuerURL          string   `json:"issuerUrl"`
 	ClientID           string   `json:"clientId"`
+	UsernameClaim      string   `json:"usernameClaim"`
 	UsernamePrefix     string   `json:"usernamePrefix"`
 	GroupsClaim        string   `json:"groupsClaim"`
+	GroupsPrefix       string   `json:"groupsPrefix"`
 	TokenTTLSeconds    int      `json:"tokenTtlSeconds"`
 	RevocationEndpoint string   `json:"revocationEndpoint,omitempty"`
 	AllowedAudiences   []string `json:"allowedAudiences,omitempty"`
@@ -96,8 +104,30 @@ func (c *TenantOIDCConfig) Validate() error {
 	if c.TokenTTLSeconds < MinOIDCTokenTTLSeconds || c.TokenTTLSeconds > MaxOIDCTokenTTLSeconds {
 		return fmt.Errorf("%w: tokenTtlSeconds must be between %d and %d", ErrOIDCConfigInvalid, MinOIDCTokenTTLSeconds, MaxOIDCTokenTTLSeconds)
 	}
+	if strings.TrimSpace(c.UsernameClaim) == "" {
+		c.UsernameClaim = DefaultOIDCUsernameClaim
+	} else {
+		c.UsernameClaim = strings.TrimSpace(c.UsernameClaim)
+		if c.UsernameClaim != DefaultOIDCUsernameClaim {
+			return fmt.Errorf("%w: usernameClaim must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernameClaim)
+		}
+	}
+	trimmedPrefix := strings.TrimSpace(c.UsernamePrefix)
+	if trimmedPrefix == "" {
+		c.UsernamePrefix = DefaultOIDCUsernamePrefix
+	} else if trimmedPrefix != DefaultOIDCUsernamePrefix {
+		return fmt.Errorf("%w: usernamePrefix must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernamePrefix)
+	} else {
+		c.UsernamePrefix = trimmedPrefix
+	}
 	if strings.TrimSpace(c.GroupsClaim) == "" {
 		c.GroupsClaim = DefaultOIDCGroupsClaim
+	} else {
+		c.GroupsClaim = strings.TrimSpace(c.GroupsClaim)
+	}
+	c.GroupsPrefix = strings.TrimSpace(c.GroupsPrefix)
+	if c.GroupsPrefix != DefaultOIDCGroupsPrefix {
+		return fmt.Errorf("%w: groupsPrefix must be empty because tenant groups already carry %q", ErrOIDCConfigInvalid, ImpersonationSubjectPrefix)
 	}
 	if c.RevocationEndpoint != "" {
 		revURL, err := url.Parse(strings.TrimSpace(c.RevocationEndpoint))

@@ -5,11 +5,11 @@ import {
   Button,
   Card,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Message,
   Popconfirm,
+  Progress,
   Select,
   Space,
   Tabs,
@@ -18,6 +18,7 @@ import {
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconPlus, IconUndo, IconEye, IconRefresh } from '@arco-design/web-react/icon';
 import {
+  AppDrawer,
   AppModal,
   AppTable,
   GovernanceSummaryBar,
@@ -26,9 +27,11 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  SearchToolbar,
   SubmitBar,
   buildStandardPagination,
 } from '../../../../components';
+import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
 import { canRetryFromStatus, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusTone, taskStatusLabelKey } from '../../shared/taskStatus';
@@ -55,8 +58,7 @@ const FormItem = Form.Item;
 // resolved by the shared task-status vocabulary so they match Deploy/FileDist.
 
 function formatTime(value?: string): string {
-  if (!value) return '-';
-  return value.replace('T', ' ').replace(/(\.\d+)?(Z|[+-]\d{2}:\d{2})$/, '');
+  return value ? formatDateTime(value) : '-';
 }
 
 export default function ReleaseList() {
@@ -72,6 +74,7 @@ export default function ReleaseList() {
     namespace: opsContext.namespace,
   }));
   const [total, setTotal] = useState(0);
+  const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -127,6 +130,35 @@ export default function ReleaseList() {
       void loadData();
     });
   }, [loadData]);
+
+  // Auto-poll active rollouts every 5 seconds (V-07).
+  const hasActiveRelease = useMemo(
+    () =>
+      data.some((item) => {
+        const kind = resolveTaskStatusKind('release', item.status);
+        return kind === 'pending' || kind === 'running';
+      }),
+    [data],
+  );
+  useEffect(() => {
+    if (!hasActiveRelease) return;
+    const timer = globalThis.setInterval(() => {
+      void loadData(query);
+    }, 5000);
+    return () => globalThis.clearInterval(timer);
+  }, [hasActiveRelease, loadData, query]);
+
+  const filteredData = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter((row) =>
+      [row.name, row.workloadName, row.namespace, row.imageAfter, row.status]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [data, keyword]);
 
   const summary = useMemo(
     () => summarizeTaskStatuses('release', data.map((item) => item.status)),
@@ -242,13 +274,22 @@ export default function ReleaseList() {
       {
         title: t('business.k8s.release.field.status'),
         dataIndex: 'status',
-        width: 120,
+        width: 150,
         render: (_: unknown, row) => {
           const kind = resolveTaskStatusKind('release', row.status);
+          const pct = kind === 'succeeded' ? 100 : kind === 'running' ? 60 : kind === 'failed' ? 100 : 15;
           return (
-            <Tag color={taskStatusTone(kind)}>
-              {t(`business.k8s.release.status.${row.status}`)}
-            </Tag>
+            <Space direction="vertical" size={2}>
+              <Tag color={taskStatusTone(kind)}>
+                {t(`business.k8s.release.status.${row.status}`)}
+              </Tag>
+              <Progress
+                percent={pct}
+                size="small"
+                showText={false}
+                status={kind === 'failed' ? 'error' : kind === 'succeeded' ? 'success' : 'normal'}
+              />
+            </Space>
           );
         },
       },
@@ -307,25 +348,35 @@ export default function ReleaseList() {
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as 'releases' | 'helm')}>
             <Tabs.TabPane key="releases" title={t('operations.k8s.release.menu')}>
-              {canCreate ? (
-                <ListHeaderActions
-                  primary={
-                    <Button type="primary" icon={<IconPlus />} onClick={() => setVisible(true)}>
-                      {t('business.k8s.release.create')}
-                    </Button>
-                  }
-                />
-              ) : null}
+              <SearchToolbar
+                keyword={keyword}
+                keywordPlaceholder={t('business.k8s.release.field.namePlaceholder')}
+                onKeywordChange={setKeyword}
+                hasActiveFilters={Boolean(keyword)}
+                onClearAll={() => setKeyword('')}
+                extra={
+                  canCreate ? (
+                    <ListHeaderActions
+                      primary={
+                        <Button type="primary" icon={<IconPlus />} onClick={() => setVisible(true)}>
+                          {t('business.k8s.release.create')}
+                        </Button>
+                      }
+                    />
+                  ) : undefined
+                }
+              />
               {loading && data.length === 0 ? <PageLoading /> : null}
               {error && data.length === 0 ? <PageError onRetry={() => loadData(query)} /> : null}
-              {!loading && !error && data.length === 0 ? (
+              {!loading && !error && filteredData.length === 0 ? (
                 <PageEmpty description={t('business.k8s.release.empty')} />
               ) : null}
-              {!loading && !(error && data.length === 0) && data.length > 0 ? (
+              {!loading && !(error && data.length === 0) && filteredData.length > 0 ? (
                 <AppTable
+                  className="system-list__table"
                   rowKey="id"
                   columns={columns}
-                  data={data}
+                  data={filteredData}
                   scroll={{ x: 'max-content' }}
                   pagination={buildStandardPagination(t, {
                     current: query.page || 1,
@@ -456,8 +507,8 @@ export default function ReleaseList() {
         )}
       </AppModal>
 
-      <Drawer
-        width={520}
+      <AppDrawer
+        size="sm"
         visible={detail !== null}
         title={t('business.k8s.release.rollout.title')}
         footer={null}
@@ -520,7 +571,7 @@ export default function ReleaseList() {
             ) : null}
           </Space>
         ) : null}
-      </Drawer>
+      </AppDrawer>
     </PageContainer>
   );
 }

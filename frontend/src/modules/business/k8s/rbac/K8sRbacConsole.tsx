@@ -1,26 +1,44 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   Button,
+  Card,
   Form,
   Input,
+  InputNumber,
   Message,
   Popconfirm,
   Select,
   Space,
   Tabs,
   Tag,
+  Tooltip,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconCheck, IconDelete, IconPlus, IconRefresh, IconSync } from '@arco-design/web-react/icon';
-import { AppModal, AppTable, PageEmpty, PageLoading } from '../../../../components';
+import {
+  AppModal,
+  AppTable,
+  ListHeaderActions,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  SearchToolbar,
+  SubmitBar,
+  buildStandardPagination,
+} from '../../../../components';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { usePermission } from '../../../../hooks/usePermission';
+import StatusBadge, { type StatusTone } from '../../shared/StatusBadge';
 import {
   acknowledgeK8sRbacDrift,
   approveK8sRbacGrant,
   createK8sRbacGrant,
   createK8sTenantClusterGrant,
   deleteK8sTenantClusterGrant,
+  getK8sClusterList,
+  getK8sNamespaces,
   getK8sRbacDrifts,
   getK8sRbacGrants,
   getK8sRbacTemplates,
@@ -29,6 +47,7 @@ import {
   retryK8sRbacGrant,
   revokeK8sRbacGrant,
   type K8sClusterRow,
+  type K8sNamespaceRow,
   type K8sRbacDriftRow,
   type K8sRbacGrantRow,
   type K8sRbacRoleTemplate,
@@ -36,25 +55,25 @@ import {
 } from '../api';
 
 export interface K8sRbacConsoleProps {
-  readonly clusters: K8sClusterRow[];
+  readonly clusters?: K8sClusterRow[];
   readonly canManage?: boolean;
 }
 
 const DEFAULT_ROLE_TEMPLATES: K8sRbacRoleTemplate[] = [
-  { code: 'k8s_viewer', name: 'k8s_viewer', scope: 'namespace', nonClusterAdmin: true },
-  { code: 'k8s_operator', name: 'k8s_operator', scope: 'namespace', nonClusterAdmin: true },
-  { code: 'k8s_namespace_admin', name: 'k8s_namespace_admin', scope: 'namespace', nonClusterAdmin: true },
-  { code: 'k8s_cluster_admin', name: 'k8s_cluster_admin', scope: 'cluster', nonClusterAdmin: true },
+  { name: 'k8s_viewer', displayName: 'K8s Viewer (Read-Only)', allowedScopes: ['namespace', 'cluster'], rank: 1 },
+  { name: 'k8s_operator', displayName: 'K8s Operator', allowedScopes: ['namespace'], rank: 2 },
+  { name: 'k8s_namespace_admin', displayName: 'K8s Namespace Admin', allowedScopes: ['namespace'], rank: 3 },
+  { name: 'k8s_cluster_admin', displayName: 'K8s Controlled Cluster Ops Admin', allowedScopes: ['cluster'], rank: 4 },
 ];
 
-const GRANT_STATUS_COLORS: Record<string, string> = {
-  Pending: 'orange',
-  Active: 'green',
-  Updating: 'arcoblue',
-  Revoking: 'gold',
-  Revoked: 'gray',
-  Failed: 'red',
-  Drifted: 'magenta',
+const GRANT_STATUS_TONE: Record<string, StatusTone> = {
+  Pending: 'warning',
+  Active: 'success',
+  Updating: 'running',
+  Revoking: 'warning',
+  Revoked: 'neutral',
+  Failed: 'danger',
+  Drifted: 'danger',
 };
 
 function splitList(raw?: string): string[] {
@@ -65,47 +84,119 @@ function splitList(raw?: string): string[] {
     .filter(Boolean);
 }
 
-export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacConsoleProps) {
+function templateKey(tpl: K8sRbacRoleTemplate): string {
+  return tpl.code || tpl.name || '';
+}
+
+function templateScopesLabel(tpl: K8sRbacRoleTemplate): string {
+  if (tpl.allowedScopes && tpl.allowedScopes.length > 0) {
+    return tpl.allowedScopes.join('/');
+  }
+  return tpl.scope || 'namespace';
+}
+
+export default function K8sRbacConsole({ clusters: propClusters, canManage: propCanManage }: K8sRbacConsoleProps) {
   const { t } = useTranslation();
+  const { hasPerm } = usePermission();
+
+  const canCreateGrant = propCanManage ?? hasPerm('business:k8s:rbac:create');
+  const canUpdateGrant = propCanManage ?? hasPerm('business:k8s:rbac:update');
+  const canApproveGrant = propCanManage ?? hasPerm('business:k8s:rbac:approve');
+  const canRevokeGrant = propCanManage ?? hasPerm('business:k8s:rbac:revoke');
+  const canDeleteTenantGrant = propCanManage ?? hasPerm('business:k8s:rbac:delete');
+  const canReconcile = propCanManage ?? hasPerm('business:k8s:rbac:reconcile');
+  const canAckDrift = propCanManage ?? hasPerm('business:k8s:rbac:drift');
+
+  const [fetchedClusters, setFetchedClusters] = useState<K8sClusterRow[]>([]);
+  const clusters = propClusters ?? fetchedClusters;
+
   const [subTab, setSubTab] = useState<'grants' | 'tenantGrants' | 'drifts'>('grants');
   const [clusterId, setClusterId] = useState<number | undefined>();
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [keyword, setKeyword] = useState<string>('');
+  const [grantPage, setGrantPage] = useState(1);
+  const [grantPageSize, setGrantPageSize] = useState(20);
+  const [grantTotal, setGrantTotal] = useState(0);
+
   const [templates, setTemplates] = useState<K8sRbacRoleTemplate[]>(DEFAULT_ROLE_TEMPLATES);
   const [grants, setGrants] = useState<K8sRbacGrantRow[]>([]);
   const [tenantGrants, setTenantGrants] = useState<K8sTenantClusterGrantRow[]>([]);
   const [drifts, setDrifts] = useState<K8sRbacDriftRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [reconciling, setReconciling] = useState(false);
 
   const [grantModalOpen, setGrantModalOpen] = useState(false);
   const [tenantModalOpen, setTenantModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [modalNamespaces, setModalNamespaces] = useState<K8sNamespaceRow[]>([]);
   const [grantForm] = Form.useForm();
   const [tenantForm] = Form.useForm();
 
+  const watchedGrantCluster = Form.useWatch('clusterId', grantForm) as number | undefined;
+  const watchedGrantRole = Form.useWatch('roleTemplate', grantForm) as string | undefined;
+  const watchedGrantScope = Form.useWatch('scopeType', grantForm) as string | undefined;
+
+  useEffect(() => {
+    if (propClusters) return;
+    let active = true;
+    void getK8sClusterList({ page: 1, pageSize: 100 })
+      .then((res) => {
+        if (active) setFetchedClusters(res.items ?? []);
+      })
+      .catch(() => {
+        if (active) setFetchedClusters([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [propClusters]);
+
+  useEffect(() => {
+    if (!grantModalOpen || !watchedGrantCluster) {
+      queueMicrotask(() => setModalNamespaces([]));
+      return;
+    }
+    let active = true;
+    void getK8sNamespaces(Number(watchedGrantCluster), true)
+      .then((res) => {
+        if (active) setModalNamespaces(res.items ?? []);
+      })
+      .catch(() => {
+        if (active) setModalNamespaces([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [grantModalOpen, watchedGrantCluster]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [tplRes, grantRes, tenantRes, driftRes] = await Promise.all([
-        getK8sRbacTemplates().catch(() => DEFAULT_ROLE_TEMPLATES),
+        getK8sRbacTemplates(),
         getK8sRbacGrants({
           clusterId,
           status: statusFilter || undefined,
-          page: 1,
-          pageSize: 100,
-        }).catch(() => ({ items: [] })),
-        getK8sTenantClusterGrants({ clusterId }).catch(() => ({ items: [] })),
-        getK8sRbacDrifts({ clusterId }).catch(() => ({ items: [] })),
+          page: grantPage,
+          pageSize: grantPageSize,
+        }),
+        getK8sTenantClusterGrants({ clusterId }),
+        getK8sRbacDrifts({ clusterId }),
       ]);
       const tplList = Array.isArray(tplRes) ? tplRes : tplRes?.items;
       setTemplates(tplList && tplList.length > 0 ? tplList : DEFAULT_ROLE_TEMPLATES);
       setGrants(grantRes.items ?? []);
+      setGrantTotal(grantRes.total ?? (grantRes.items ?? []).length);
       setTenantGrants(tenantRes.items ?? []);
       setDrifts(driftRes.items ?? []);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : t('common.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [clusterId, statusFilter]);
+  }, [clusterId, grantPage, grantPageSize, statusFilter, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -130,13 +221,15 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
     setSubmitting(true);
     try {
       const values = await grantForm.validate();
+      const scopeType = String(values.scopeType || 'namespace');
       await createK8sRbacGrant({
         clusterId: Number(values.clusterId),
+        userId: Number(values.userId),
         username: values.username?.trim() || undefined,
-        subjectName: values.subjectName?.trim() || values.username?.trim() || undefined,
-        roleTemplate: values.roleTemplate,
-        namespaces: splitList(values.namespaces),
-        reason: values.reason?.trim() || undefined,
+        scopeType,
+        namespace: scopeType === 'namespace' ? String(values.namespace || '').trim() : '',
+        roleTemplate: String(values.roleTemplate),
+        remark: values.remark?.trim() || undefined,
       });
       Message.success(t('common.createSuccess'));
       setGrantModalOpen(false);
@@ -155,9 +248,9 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
       const values = await tenantForm.validate();
       await createK8sTenantClusterGrant({
         clusterId: Number(values.clusterId),
-        businessScopeId: values.businessScopeId ? Number(values.businessScopeId) : undefined,
         allowedNamespaces: splitList(values.allowedNamespaces),
-        allowedRoleTemplates: values.allowedRoleTemplates ?? [],
+        maxRoleTemplate: String(values.maxRoleTemplate),
+        enabled: true,
         remark: values.remark?.trim() || undefined,
       });
       Message.success(t('common.createSuccess'));
@@ -177,6 +270,16 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
     return map;
   }, [clusters]);
 
+  const filteredGrants = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return grants;
+    return grants.filter((g) =>
+      [g.username, g.k8sSubjectName, g.subjectName, g.roleTemplate, g.namespace, g.scopeType]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+    );
+  }, [grants, keyword]);
+
   const grantColumns = useMemo<ColumnProps<K8sRbacGrantRow>[]>(
     () => [
       {
@@ -187,46 +290,82 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
       },
       {
         title: t('business.k8s.rbac.field.subject'),
-        dataIndex: 'subjectName',
-        width: 160,
-        render: (_: unknown, row) => row.subjectName || row.username || (row.userId ? `user:${row.userId}` : '-'),
+        dataIndex: 'username',
+        width: 150,
+        render: (_: unknown, row) => (
+          <Space direction="vertical" size={2}>
+            <span>{row.username || (row.userId ? `user #${row.userId}` : '-')}</span>
+            <code className="ops-home-widget__row-detail">
+              {row.k8sSubjectName || row.subjectName || '-'}
+            </code>
+          </Space>
+        ),
       },
       {
         title: t('business.k8s.rbac.field.roleTemplate'),
         dataIndex: 'roleTemplate',
-        width: 180,
-        render: (val: string) => <Tag color="arcoblue">{val}</Tag>,
+        width: 190,
+        render: (val: string) => (
+          <Space size={4}>
+            <Tag color={val === 'k8s_cluster_admin' ? 'red' : val === 'k8s_namespace_admin' ? 'orange' : 'arcoblue'}>
+              {val}
+            </Tag>
+          </Space>
+        ),
       },
       {
         title: t('business.k8s.rbac.field.namespaces'),
-        dataIndex: 'namespaces',
-        width: 200,
-        render: (val?: string[]) =>
-          val && val.length > 0 ? (
+        dataIndex: 'namespace',
+        width: 170,
+        render: (_: unknown, row) => {
+          if (row.scopeType === 'cluster') {
+            return <Tag size="small" color="purple">Cluster</Tag>;
+          }
+          const nsList = row.namespace ? [row.namespace] : row.namespaces ?? [];
+          return nsList.length > 0 ? (
             <Space size={4} wrap>
-              {val.map((ns) => (
+              {nsList.map((ns) => (
                 <Tag key={ns} size="small">{ns}</Tag>
               ))}
             </Space>
           ) : (
-            <Tag size="small" color="gray">*</Tag>
-          ),
+            <Tag size="small" color="gray">-</Tag>
+          );
+        },
       },
       {
         title: t('business.k8s.rbac.field.status'),
         dataIndex: 'status',
-        width: 120,
-        render: (status: string) => (
-          <Tag color={GRANT_STATUS_COLORS[status] || 'gray'}>
-            {t(`business.k8s.rbac.status.${status}`, { defaultValue: status })}
-          </Tag>
+        width: 180,
+        render: (_: unknown, row) => (
+          <Space direction="vertical" size={2}>
+            <StatusBadge
+              tone={GRANT_STATUS_TONE[row.status] || 'neutral'}
+              label={t(`business.k8s.rbac.status.${row.status}`, { defaultValue: row.status })}
+            />
+            {row.approvalStatus ? (
+              <Tag size="small" color={row.approvalStatus === 'approved' ? 'green' : 'orange'}>
+                {row.approvalStatus}
+              </Tag>
+            ) : null}
+            {row.lastError ? (
+              <Tooltip content={row.lastError}>
+                <Tag size="small" color="red">
+                  {row.lastError.length > 32 ? `${row.lastError.slice(0, 32)}…` : row.lastError}
+                </Tag>
+              </Tooltip>
+            ) : null}
+          </Space>
         ),
       },
       {
         title: t('business.k8s.rbac.field.lastReconciledAt'),
-        dataIndex: 'lastReconciledAt',
+        dataIndex: 'lastSyncedAt',
         width: 170,
-        render: (val?: string) => (val ? formatDateTime(val) : '-'),
+        render: (_: unknown, row) => {
+          const ts = row.lastSyncedAt || row.lastReconciledAt;
+          return ts ? formatDateTime(ts) : '-';
+        },
       },
       {
         title: t('common.action'),
@@ -234,21 +373,21 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
         fixed: 'right',
         render: (_: unknown, row) => (
           <Space className="system-list__actions">
-            {canManage && row.status === 'Pending' ? (
-              <Button
-                type="text"
-                size="small"
-                icon={<IconCheck />}
-                onClick={async () => {
+            {canApproveGrant && row.approvalStatus !== 'approved' && row.status === 'Pending' ? (
+              <Popconfirm
+                title={t('business.k8s.rbac.approve')}
+                onOk={async () => {
                   await approveK8sRbacGrant(row.id);
                   Message.success(t('business.k8s.rbac.approveSuccess'));
                   await loadData();
                 }}
               >
-                {t('business.k8s.rbac.approve')}
-              </Button>
+                <Button type="text" size="small" icon={<IconCheck />}>
+                  {t('business.k8s.rbac.approve')}
+                </Button>
+              </Popconfirm>
             ) : null}
-            {canManage && (row.status === 'Failed' || row.status === 'Drifted') ? (
+            {canUpdateGrant && (row.status === 'Failed' || row.status === 'Drifted') ? (
               <Button
                 type="text"
                 size="small"
@@ -262,7 +401,7 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
                 {t('common.retry')}
               </Button>
             ) : null}
-            {canManage && row.status !== 'Revoked' && row.status !== 'Revoking' ? (
+            {canRevokeGrant && row.status !== 'Revoked' && row.status !== 'Revoking' ? (
               <Popconfirm
                 title={t('business.k8s.rbac.revokeConfirm')}
                 onOk={async () => {
@@ -280,7 +419,7 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
         ),
       },
     ],
-    [canManage, clusterNameMap, loadData, t],
+    [canApproveGrant, canRevokeGrant, canUpdateGrant, clusterNameMap, loadData, t],
   );
 
   const tenantColumns = useMemo<ColumnProps<K8sTenantClusterGrantRow>[]>(
@@ -290,12 +429,6 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
         dataIndex: 'clusterId',
         width: 160,
         render: (_: unknown, row) => row.clusterName || clusterNameMap.get(row.clusterId) || `#${row.clusterId}`,
-      },
-      {
-        title: t('business.k8s.rbac.field.businessScope'),
-        dataIndex: 'businessScopeName',
-        width: 160,
-        render: (_: unknown, row) => row.businessScopeName || (row.businessScopeId ? `#${row.businessScopeId}` : '-'),
       },
       {
         title: t('business.k8s.rbac.field.namespaces'),
@@ -310,13 +443,31 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
       },
       {
         title: t('business.k8s.rbac.field.allowedTemplates'),
-        dataIndex: 'allowedRoleTemplates',
-        render: (val?: string[]) => (
-          <Space size={4} wrap>
-            {(val ?? []).map((tpl) => (
-              <Tag key={tpl} size="small" color="arcoblue">{tpl}</Tag>
-            ))}
-          </Space>
+        dataIndex: 'maxRoleTemplate',
+        width: 200,
+        render: (_: unknown, row) => {
+          const maxTpl = row.maxRoleTemplate;
+          if (maxTpl) {
+            return <Tag size="small" color={maxTpl === 'k8s_cluster_admin' ? 'red' : 'arcoblue'}>{maxTpl}</Tag>;
+          }
+          return (
+            <Space size={4} wrap>
+              {(row.allowedRoleTemplates ?? []).map((tpl) => (
+                <Tag key={tpl} size="small" color="arcoblue">{tpl}</Tag>
+              ))}
+            </Space>
+          );
+        },
+      },
+      {
+        title: t('business.k8s.rbac.field.status'),
+        dataIndex: 'enabled',
+        width: 110,
+        render: (enabled?: boolean) => (
+          <StatusBadge
+            tone={enabled === false ? 'neutral' : 'success'}
+            label={enabled === false ? t('common.disabled') : t('common.enabled')}
+          />
         ),
       },
       {
@@ -324,7 +475,7 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
         width: 110,
         fixed: 'right',
         render: (_: unknown, row) =>
-          canManage ? (
+          canDeleteTenantGrant ? (
             <Popconfirm
               title={t('business.k8s.rbac.deleteTenantConfirm')}
               onOk={async () => {
@@ -340,19 +491,33 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
           ) : null,
       },
     ],
-    [canManage, clusterNameMap, loadData, t],
+    [canDeleteTenantGrant, clusterNameMap, loadData, t],
   );
 
   const driftColumns = useMemo<ColumnProps<K8sRbacDriftRow>[]>(
     () => [
-      { title: t('business.k8s.rbac.field.resource'), dataIndex: 'resourceName', width: 200 },
-      { title: t('business.k8s.rbac.field.namespaces'), dataIndex: 'namespace', width: 140 },
-      { title: t('business.k8s.rbac.field.summary'), dataIndex: 'summary' },
+      {
+        title: t('business.k8s.rbac.field.resource'),
+        dataIndex: 'bindingName',
+        width: 220,
+        render: (_: unknown, row) => `${row.bindingKind || row.resourceKind || 'Binding'}/${row.bindingName || row.resourceName || '-'}`,
+      },
+      { title: t('business.k8s.rbac.field.namespaces'), dataIndex: 'namespace', width: 140, render: (v?: string) => v || '-' },
+      {
+        title: t('business.k8s.rbac.field.summary'),
+        dataIndex: 'details',
+        render: (_: unknown, row) => row.details || row.summary || '-',
+      },
       {
         title: t('business.k8s.rbac.field.status'),
         dataIndex: 'status',
         width: 120,
-        render: (status: string) => <Tag color={status === 'acknowledged' ? 'green' : 'red'}>{status}</Tag>,
+        render: (status: string) => (
+          <StatusBadge
+            tone={status === 'resolved' || status === 'acknowledged' ? 'success' : 'danger'}
+            label={status}
+          />
+        ),
       },
       {
         title: t('business.k8s.rbac.field.detectedAt'),
@@ -365,7 +530,7 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
         width: 130,
         fixed: 'right',
         render: (_: unknown, row) =>
-          canManage && row.status !== 'acknowledged' ? (
+          canAckDrift && row.status === 'open' ? (
             <Button
               type="text"
               size="small"
@@ -381,104 +546,175 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
           ) : null,
       },
     ],
-    [canManage, loadData, t],
+    [canAckDrift, loadData, t],
   );
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Space wrap size={12}>
-        <Select
-          allowClear
-          placeholder={t('business.k8s.rbac.field.cluster')}
-          value={clusterId}
-          onChange={(val) => setClusterId(val)}
-          style={{ width: 200 }}
-        >
-          {clusters.map((cluster) => (
-            <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
-          ))}
-        </Select>
-        <Select
-          allowClear
-          placeholder={t('business.k8s.rbac.field.status')}
-          value={statusFilter || undefined}
-          onChange={(val) => setStatusFilter(String(val ?? ''))}
-          style={{ width: 160 }}
-        >
-          {Object.keys(GRANT_STATUS_COLORS).map((status) => (
-            <Select.Option key={status} value={status}>
-              {t(`business.k8s.rbac.status.${status}`, { defaultValue: status })}
-            </Select.Option>
-          ))}
-        </Select>
-        <Button icon={<IconRefresh />} loading={loading} onClick={() => void loadData()}>
-          {t('common.refresh')}
-        </Button>
-        {canManage ? (
+    <Space direction="vertical" size={16} className="system-page-template">
+      <SearchToolbar
+        keyword={keyword}
+        onKeywordChange={setKeyword}
+        keywordPlaceholder={t('business.k8s.rbac.field.subject')}
+        onClearAll={() => {
+          setKeyword('');
+          setClusterId(undefined);
+          setStatusFilter('');
+          setGrantPage(1);
+        }}
+        inlineFilters={
           <>
-            <Button icon={<IconSync />} loading={reconciling} onClick={() => void handleReconcile()}>
-              {t('business.k8s.rbac.reconcile')}
-            </Button>
-            <Button
-              type="primary"
-              icon={<IconPlus />}
-              onClick={() => {
-                grantForm.setFieldsValue({
-                  clusterId: clusterId ?? clusters[0]?.id,
-                  roleTemplate: templates[0]?.code ?? 'k8s_viewer',
-                });
-                setGrantModalOpen(true);
+            <Select
+              allowClear
+              placeholder={t('business.k8s.rbac.field.cluster')}
+              value={clusterId}
+              onChange={(val) => {
+                setClusterId(val);
+                setGrantPage(1);
               }}
+              style={{ width: 200 }}
             >
-              {t('business.k8s.rbac.createGrant')}
-            </Button>
-            <Button
-              icon={<IconPlus />}
-              onClick={() => {
-                tenantForm.setFieldsValue({
-                  clusterId: clusterId ?? clusters[0]?.id,
-                  allowedRoleTemplates: ['k8s_viewer', 'k8s_operator'],
-                });
-                setTenantModalOpen(true);
+              {clusters.map((cluster) => (
+                <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
+              ))}
+            </Select>
+            <Select
+              allowClear
+              placeholder={t('business.k8s.rbac.field.status')}
+              value={statusFilter || undefined}
+              onChange={(val) => {
+                setStatusFilter(String(val ?? ''));
+                setGrantPage(1);
               }}
+              style={{ width: 160 }}
             >
-              {t('business.k8s.rbac.createTenantGrant')}
-            </Button>
+              {Object.keys(GRANT_STATUS_TONE).map((status) => (
+                <Select.Option key={status} value={status}>
+                  {t(`business.k8s.rbac.status.${status}`, { defaultValue: status })}
+                </Select.Option>
+              ))}
+            </Select>
           </>
-        ) : null}
-      </Space>
+        }
+      />
+
+      <ListHeaderActions
+        primary={
+          <Space size={8} wrap>
+            {canCreateGrant ? (
+              <Button
+                type="primary"
+                icon={<IconPlus />}
+                onClick={() => {
+                  grantForm.setFieldsValue({
+                    clusterId: clusterId ?? clusters[0]?.id,
+                    roleTemplate: templateKey(templates[0]) || 'k8s_viewer',
+                    scopeType: 'namespace',
+                  });
+                  setGrantModalOpen(true);
+                }}
+              >
+                {t('business.k8s.rbac.createGrant')}
+              </Button>
+            ) : null}
+            {canUpdateGrant ? (
+              <Button
+                icon={<IconPlus />}
+                onClick={() => {
+                  tenantForm.setFieldsValue({
+                    clusterId: clusterId ?? clusters[0]?.id,
+                    maxRoleTemplate: 'k8s_operator',
+                  });
+                  setTenantModalOpen(true);
+                }}
+              >
+                {t('business.k8s.rbac.createTenantGrant')}
+              </Button>
+            ) : null}
+          </Space>
+        }
+        utility={
+          <Space size={8}>
+            {canReconcile ? (
+              <Button icon={<IconSync />} loading={reconciling} onClick={() => void handleReconcile()}>
+                {t('business.k8s.rbac.reconcile')}
+              </Button>
+            ) : null}
+            <Button icon={<IconRefresh />} loading={loading} onClick={() => void loadData()}>
+              {t('common.refresh')}
+            </Button>
+          </Space>
+        }
+      />
 
       <Space wrap size={8}>
-        {templates.map((tpl) => (
-          <Tag key={tpl.code} color="arcoblue">
-            {`${tpl.code} (${tpl.scope})`}
-          </Tag>
-        ))}
+        {templates.map((tpl) => {
+          const id = templateKey(tpl);
+          return (
+            <Tag key={id} color={id === 'k8s_cluster_admin' ? 'red' : 'arcoblue'}>
+              {`${id} (${templateScopesLabel(tpl)})`}
+            </Tag>
+          );
+        })}
       </Space>
 
-      <Tabs activeTab={subTab} onChange={(key) => setSubTab(key as 'grants' | 'tenantGrants' | 'drifts')}>
-        <Tabs.TabPane key="grants" title={`${t('business.k8s.rbac.tab.grants')} (${grants.length})`}>
-          {loading ? <PageLoading /> : null}
-          {!loading && grants.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyGrants')} /> : null}
-          {!loading && grants.length > 0 ? (
-            <AppTable rowKey="id" columns={grantColumns} data={grants} pagination={false} scroll={{ x: 'max-content' }} />
-          ) : null}
-        </Tabs.TabPane>
-        <Tabs.TabPane key="tenantGrants" title={`${t('business.k8s.rbac.tab.tenantGrants')} (${tenantGrants.length})`}>
-          {loading ? <PageLoading /> : null}
-          {!loading && tenantGrants.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyTenantGrants')} /> : null}
-          {!loading && tenantGrants.length > 0 ? (
-            <AppTable rowKey="id" columns={tenantColumns} data={tenantGrants} pagination={false} scroll={{ x: 'max-content' }} />
-          ) : null}
-        </Tabs.TabPane>
-        <Tabs.TabPane key="drifts" title={`${t('business.k8s.rbac.tab.drifts')} (${drifts.length})`}>
-          {loading ? <PageLoading /> : null}
-          {!loading && drifts.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyDrifts')} /> : null}
-          {!loading && drifts.length > 0 ? (
-            <AppTable rowKey="id" columns={driftColumns} data={drifts} pagination={false} scroll={{ x: 'max-content' }} />
-          ) : null}
-        </Tabs.TabPane>
-      </Tabs>
+      {loadError ? (
+        <PageError description={loadError} onRetry={() => void loadData()} />
+      ) : (
+        <Card className="page-panel system-list__table-card">
+          <Tabs activeTab={subTab} onChange={(key) => setSubTab(key as 'grants' | 'tenantGrants' | 'drifts')}>
+            <Tabs.TabPane key="grants" title={`${t('business.k8s.rbac.tab.grants')} (${grantTotal})`}>
+              {loading ? <PageLoading /> : null}
+              {!loading && filteredGrants.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyGrants')} /> : null}
+              {!loading && filteredGrants.length > 0 ? (
+                <AppTable
+                  className="system-list__table"
+                  rowKey="id"
+                  columns={grantColumns}
+                  data={filteredGrants}
+                  pagination={buildStandardPagination(t, {
+                    current: grantPage,
+                    pageSize: grantPageSize,
+                    total: grantTotal,
+                    onChange: (p, ps) => {
+                      setGrantPage(p);
+                      setGrantPageSize(ps);
+                    },
+                  })}
+                  scroll={{ x: 'max-content' }}
+                />
+              ) : null}
+            </Tabs.TabPane>
+            <Tabs.TabPane key="tenantGrants" title={`${t('business.k8s.rbac.tab.tenantGrants')} (${tenantGrants.length})`}>
+              {loading ? <PageLoading /> : null}
+              {!loading && tenantGrants.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyTenantGrants')} /> : null}
+              {!loading && tenantGrants.length > 0 ? (
+                <AppTable
+                  className="system-list__table"
+                  rowKey="id"
+                  columns={tenantColumns}
+                  data={tenantGrants}
+                  pagination={false}
+                  scroll={{ x: 'max-content' }}
+                />
+              ) : null}
+            </Tabs.TabPane>
+            <Tabs.TabPane key="drifts" title={`${t('business.k8s.rbac.tab.drifts')} (${drifts.length})`}>
+              {loading ? <PageLoading /> : null}
+              {!loading && drifts.length === 0 ? <PageEmpty description={t('business.k8s.rbac.emptyDrifts')} /> : null}
+              {!loading && drifts.length > 0 ? (
+                <AppTable
+                  className="system-list__table"
+                  rowKey="id"
+                  columns={driftColumns}
+                  data={drifts}
+                  pagination={false}
+                  scroll={{ x: 'max-content' }}
+                />
+              ) : null}
+            </Tabs.TabPane>
+          </Tabs>
+        </Card>
+      )}
 
       <AppModal
         visible={grantModalOpen}
@@ -494,30 +730,63 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
               ))}
             </Select>
           </Form.Item>
-          <Form.Item field="username" label={t('business.k8s.rbac.field.subject')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder="alice@example.com" />
+          <Form.Item field="userId" label="Ops User ID" rules={[{ required: true, message: t('common.required') }]}>
+            <InputNumber min={1} placeholder="1" style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item field="username" label={t('business.k8s.rbac.field.subject')}>
+            <Input placeholder="alice" />
           </Form.Item>
           <Form.Item field="roleTemplate" label={t('business.k8s.rbac.field.roleTemplate')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select>
-              {templates.map((tpl) => (
-                <Select.Option key={tpl.code} value={tpl.code}>
-                  {`${tpl.code} — ${tpl.description || tpl.scope}`}
-                </Select.Option>
-              ))}
+            <Select
+              onChange={(val) => {
+                if (val === 'k8s_cluster_admin') {
+                  grantForm.setFieldValue('scopeType', 'cluster');
+                  grantForm.setFieldValue('namespace', '');
+                } else if (val === 'k8s_namespace_admin' || val === 'k8s_operator') {
+                  grantForm.setFieldValue('scopeType', 'namespace');
+                }
+              }}
+            >
+              {templates.map((tpl) => {
+                const id = templateKey(tpl);
+                return (
+                  <Select.Option key={id} value={id}>
+                    {`${id} — ${tpl.description || templateScopesLabel(tpl)}`}
+                  </Select.Option>
+                );
+              })}
             </Select>
           </Form.Item>
-          <Form.Item field="namespaces" label={t('business.k8s.rbac.field.namespaces')}>
-            <Input placeholder="default,prod-app" />
+          {watchedGrantRole === 'k8s_cluster_admin' ? (
+            <Alert
+              type="warning"
+              content="k8s_cluster_admin requires explicit second-person approval and never binds native cluster-admin."
+            />
+          ) : null}
+          <Form.Item field="scopeType" label="Scope" rules={[{ required: true, message: t('common.required') }]}>
+            <Select>
+              <Select.Option value="namespace" disabled={watchedGrantRole === 'k8s_cluster_admin'}>namespace</Select.Option>
+              <Select.Option value="cluster" disabled={watchedGrantRole === 'k8s_namespace_admin' || watchedGrantRole === 'k8s_operator'}>cluster</Select.Option>
+            </Select>
           </Form.Item>
-          <Form.Item field="reason" label={t('business.k8s.rbac.field.reason')}>
+          {watchedGrantScope !== 'cluster' ? (
+            <Form.Item field="namespace" label={t('business.k8s.rbac.field.namespaces')} rules={[{ required: true, message: t('common.required') }]}>
+              <Select allowCreate showSearch placeholder="default">
+                {modalNamespaces.map((ns) => (
+                  <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          ) : null}
+          <Form.Item field="remark" label={t('business.k8s.rbac.field.reason')}>
             <Input placeholder={t('business.k8s.rbac.field.reasonPlaceholder')} />
           </Form.Item>
-          <Space>
-            <Button onClick={() => setGrantModalOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleCreateGrant()}>
-              {t('common.create')}
-            </Button>
-          </Space>
+          <SubmitBar
+            onCancel={() => setGrantModalOpen(false)}
+            onSubmit={() => void handleCreateGrant()}
+            submitText={t('common.create')}
+            loading={submitting}
+          />
         </Form>
       </AppModal>
 
@@ -535,28 +804,26 @@ export default function K8sRbacConsole({ clusters, canManage = false }: K8sRbacC
               ))}
             </Select>
           </Form.Item>
-          <Form.Item field="businessScopeId" label={t('business.k8s.rbac.field.businessScopeId')}>
-            <Input type="number" placeholder="1" />
+          <Form.Item field="allowedNamespaces" label={t('business.k8s.rbac.field.namespaces')} rules={[{ required: true, message: t('common.required') }]}>
+            <Input placeholder="default,payments or *" />
           </Form.Item>
-          <Form.Item field="allowedNamespaces" label={t('business.k8s.rbac.field.namespaces')}>
-            <Input placeholder="default,payments" />
-          </Form.Item>
-          <Form.Item field="allowedRoleTemplates" label={t('business.k8s.rbac.field.allowedTemplates')}>
-            <Select mode="multiple">
-              {templates.map((tpl) => (
-                <Select.Option key={tpl.code} value={tpl.code}>{tpl.code}</Select.Option>
-              ))}
+          <Form.Item field="maxRoleTemplate" label={t('business.k8s.rbac.field.allowedTemplates')} rules={[{ required: true, message: t('common.required') }]}>
+            <Select>
+              {templates.map((tpl) => {
+                const id = templateKey(tpl);
+                return <Select.Option key={id} value={id}>{id}</Select.Option>;
+              })}
             </Select>
           </Form.Item>
           <Form.Item field="remark" label={t('business.k8s.cluster.field.remark')}>
             <Input />
           </Form.Item>
-          <Space>
-            <Button onClick={() => setTenantModalOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleCreateTenantGrant()}>
-              {t('common.create')}
-            </Button>
-          </Space>
+          <SubmitBar
+            onCancel={() => setTenantModalOpen(false)}
+            onSubmit={() => void handleCreateTenantGrant()}
+            submitText={t('common.create')}
+            loading={submitting}
+          />
         </Form>
       </AppModal>
     </Space>

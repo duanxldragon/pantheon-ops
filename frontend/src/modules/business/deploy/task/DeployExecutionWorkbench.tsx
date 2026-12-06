@@ -49,7 +49,12 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
   const capturedTimes = steps.map((step) => 'capturedAt' in step ? Date.parse(step.capturedAt as string) : Number.NaN).filter(Number.isFinite);
   const latestCapture = capturedTimes.length > 0 ? new Date(Math.max(...capturedTimes)).toISOString() : undefined;
   const active = ['pending', 'running', 'pause_requested', 'cancel_requested'].includes(task.status);
-  const { rows, state, truncated, reload } = useDeployTaskLogs(task.id, active, { hostId: selectedHost?.id, attemptNo: selectedAttempt, stepId: selectedStep?.id, firstError: params.get('firstError') === '1' });
+  const { rows, state, truncated, reload } = useDeployTaskLogs(
+    task.id,
+    active,
+    { hostId: selectedHost?.id, attemptNo: selectedAttempt, stepId: selectedStep?.id, firstError: params.get('firstError') === '1' },
+    task.stateVersion,
+  );
   const setSelection = (values: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
     next.delete('firstError');
@@ -65,8 +70,21 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
     .map((row) => ({ sequence: row.sequence, timestamp: row.createdAt, stream: row.stream, source: selectedHost?.hostname,
       content: row.content }));
   const stepStatuses = new Set(['pending', 'running', 'success', 'warning', 'failed', 'skipped', 'canceled']);
-  const rail: ExecutionStep[] = steps.map((step) => ({ id: String(step.id), title: step.stepKey,
-    attempts: step.attemptNo, status: (stepStatuses.has(step.status) ? step.status : 'warning') as ExecutionStep['status'] }));
+  const rail: ExecutionStep[] = steps.map((step) => {
+    const startMs = step.startedAt ? Date.parse(step.startedAt) : Number.NaN;
+    const endMs = step.finishedAt ? Date.parse(step.finishedAt) : Number.NaN;
+    const durationMs =
+      Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+        ? endMs - startMs
+        : undefined;
+    return {
+      id: String(step.id),
+      title: step.stepKey,
+      attempts: step.attemptNo,
+      durationMs,
+      status: (stepStatuses.has(step.status) ? step.status : 'warning') as ExecutionStep['status'],
+    };
+  });
   const labels = {
     loading: t('business.deploy.logs.loading'), empty: t('business.deploy.logs.empty'),
     error: t('business.deploy.logs.error'), forbidden: t('business.deploy.logs.forbidden'),
@@ -78,7 +96,7 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
     <section className="deploy-execution-workbench" aria-label={t('business.deploy.logs.context')}>
       <Space wrap>
         <Select virtualListProps={{ height: 240 }} value={selectedHost.id} onChange={chooseHost} aria-label={t('business.deploy.logs.host')}
-          options={hosts.map((host) => ({ value: host.id, label: `${host.hostname} / ${host.hostIp}` }))} />
+          options={hosts.map((host) => ({ value: host.id, label: `${host.hostname} / ${host.hostIp} (${t(`business.deploy.task.hostStatus.${host.status}`)})` }))} />
         {displayAttempts.length > 0 ? <Select value={selectedAttempt === undefined ? 'all' : String(selectedAttempt)}
           aria-label={t('business.deploy.logs.attempts')}
           options={[{ value: 'all', label: t('business.deploy.logs.allAttempts') }, ...displayAttempts.map((attempt) => ({ value: String(attempt), label: attempts.includes(attempt) ? `#${attempt}` : t('business.deploy.logs.unrecordedAttempt', { attempt }) }))]}
@@ -106,6 +124,8 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
         statusLabels={{
           pending: t('business.deploy.task.status.pending'), running: t('business.deploy.task.status.running'),
           success: t('business.deploy.task.status.success'), failed: t('business.deploy.task.status.failed'),
+          skipped: t('business.deploy.task.hostStatus.skipped'),
+          warning: t('business.observability.alertCenter.severity.warning'),
           canceled: t('business.deploy.task.status.canceled'),
         }}
         activeStepId={selectedStep ? String(selectedStep.id) : undefined}

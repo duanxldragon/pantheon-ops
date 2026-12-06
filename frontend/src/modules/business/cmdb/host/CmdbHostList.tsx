@@ -702,6 +702,7 @@ export default function CmdbHostList() {
             onRetry={() => loadData(query)}
           >
             <AppTable
+              className="system-list__table"
               columns={columns}
               data={data}
               loading={loading}

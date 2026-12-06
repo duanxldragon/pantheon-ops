@@ -140,7 +140,13 @@ func seedArgocdActionMenus(tx *gorm.DB) error {
 			if err := tx.Table("system_menu").Create(payload).Error; err != nil {
 				return err
 			}
+			if err := tx.Table("system_menu").Select("id").Where("module = ? AND perms = ?", cicdModuleKey, action.perm).Limit(1).Pluck("id", &actionID).Error; err != nil {
+				return err
+			}
 		} else if err := tx.Table("system_menu").Where("id = ?", actionID).Updates(payload).Error; err != nil {
+			return err
+		}
+		if err := ensureArgocdAdminBinding(tx, 0, action.perm); err != nil {
 			return err
 		}
 	}
@@ -233,17 +239,22 @@ func SeedPerms(db *gorm.DB) error {
 }
 
 func ensureArgocdAdminBinding(db *gorm.DB, menuID uint64, pagePermission string) error {
-	if menuID == 0 || !db.Migrator().HasTable("system_role") {
+	if (menuID == 0 && pagePermission == "") || !db.Migrator().HasTable("system_role") {
 		return nil
 	}
 	var roleID uint64
-	if err := db.Table("system_role").Select("id").Where("role_key = ?", "admin").Limit(1).Pluck("id", &roleID).Error; err != nil {
+	if err := db.Table("system_role").Select("id").Where("role_key = ? AND tenant_id = 0", "admin").Limit(1).Pluck("id", &roleID).Error; err != nil {
 		return err
+	}
+	if roleID == 0 {
+		if err := db.Table("system_role").Select("id").Where("role_key = ?", "admin").Limit(1).Pluck("id", &roleID).Error; err != nil {
+			return err
+		}
 	}
 	if roleID == 0 {
 		return nil
 	}
-	if db.Migrator().HasTable("system_role_menu") {
+	if menuID > 0 && db.Migrator().HasTable("system_role_menu") {
 		var count int64
 		if err := db.Table("system_role_menu").Where("role_id = ? AND menu_id = ?", roleID, menuID).Count(&count).Error; err != nil {
 			return err

@@ -5,18 +5,19 @@ import { useTaskDetail } from '@/modules/business/filedist/useTaskDetail';
 import { buildCreateTaskPayload } from '@/modules/business/filedist/createTaskPayload';
 import { canRetryTask, canStartTask, normalizeScheduledAt } from '@/modules/business/filedist/taskState';
 import FiledistDetail from '@/modules/business/filedist/FiledistDetail';
-import FiledistList from '@/modules/business/filedist/FiledistList';
+import FileLibraryPage from '@/modules/business/filedist/FileLibraryPage';
+import DistributionTaskList from '@/modules/business/filedist/DistributionTaskList';
 import { FILE_CHOICE_PAGE_SIZE, useFileChoices } from '@/modules/business/filedist/useFileChoices';
 import type { DistributionTaskRow } from '@/modules/business/filedist/api';
 import type { DeployTargetResolution } from '@/modules/business/deploy/api';
 
-const api = vi.hoisted(() => ({ getTaskDetail: vi.fn(), getTaskTargets: vi.fn(), getTaskEvents: vi.fn(), getFileList: vi.fn(), getTaskList: vi.fn(), deleteFile: vi.fn(), deleteTask: vi.fn(), uploadFile: vi.fn(), createTask: vi.fn(), startTask: vi.fn(), cancelTask: vi.fn(), retryTask: vi.fn() }));
+const api = vi.hoisted(() => ({ getTaskDetail: vi.fn(), getTaskTargets: vi.fn(), getTaskEvents: vi.fn(), getFileList: vi.fn(), getTaskList: vi.fn(), getStorageConfigList: vi.fn(), createStorageConfig: vi.fn(), updateStorageConfig: vi.fn(), deleteStorageConfig: vi.fn(), deleteFile: vi.fn(), deleteTask: vi.fn(), uploadFile: vi.fn(), createTask: vi.fn(), startTask: vi.fn(), cancelTask: vi.fn(), retryTask: vi.fn() }));
 const notifications = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 const permissions = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@/modules/business/filedist/api', () => api);
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ hasPerm: () => permissions.allowed }) }));
 vi.mock('@/api/request', () => ({ isForbiddenRequestError: (error: unknown) => error instanceof Error && 'kind' in error && error.kind === 'forbidden', isRequestError: (error: unknown) => error instanceof Error && 'kind' in error }));
-vi.mock('react-router-dom', () => ({ Link: ({ children, to }: { children?: React.ReactNode; to: string }) => createElement('a', { href: to }, children), useNavigate: () => vi.fn(), useParams: () => ({ id: '1' }), useLocation: () => ({ pathname: '/business/filedist/tasks' }) }));
+vi.mock('react-router-dom', () => ({ Link: ({ children, to }: { children?: React.ReactNode; to: string }) => createElement('a', { href: to }, children), useNavigate: () => vi.fn(), useParams: () => ({ id: '1' }), useLocation: () => ({ pathname: '/business/filedist/tasks' }), useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/modules/business/bizscope/api', () => ({ getBizScopeOptions: vi.fn() }));
 vi.mock('@/modules/business/cmdb/group/api', () => ({ getGroupList: vi.fn() }));
@@ -31,6 +32,7 @@ vi.mock('@/components', () => ({
   AppTable: ({ data, columns }: { data?: { id: number; name?: string }[]; columns?: { render?: (value: unknown, row: unknown) => React.ReactNode }[] }) => createElement('div', {}, 'targets', ...((data || []).map((row) => createElement('div', { key: row.id }, createElement('span', {}, row.name), columns?.at(-1)?.render?.(undefined, row))))),
   AppModal: () => null,
   GovernanceSummaryBar: () => null,
+  ListHeaderActions: () => null,
   SearchToolbar: ({ keyword, onKeywordChange }: { keyword: string; onKeywordChange: (value: string) => void }) => createElement('input', { 'aria-label': 'keyword', value: keyword, onChange: (event: React.ChangeEvent<HTMLInputElement>) => onKeywordChange(event.target.value) }),
   SubmitBar: () => null,
   buildStandardPagination: (_: unknown, options: unknown) => options,
@@ -40,8 +42,8 @@ vi.mock('@arco-design/web-react', () => {
   const Tabs = Object.assign(Container, { TabPane: Container });
   return {
     Result: ({ subTitle, extra }: { subTitle: React.ReactNode; extra: React.ReactNode }) => createElement('div', {}, subTitle, extra),
-    Alert: ({ content }: { content?: React.ReactNode }) => createElement('div', {}, content), Card: Container, Descriptions: Container, Space: Container, Tag: Container, Progress: Container, Tabs,
-    Form: Object.assign(Container, { Item: Container, useForm: () => [{ resetFields: vi.fn(), setFieldsValue: vi.fn(), validate: vi.fn() }] }),
+    Alert: ({ content }: { content?: React.ReactNode }) => createElement('div', {}, content), Card: Container, Descriptions: Container, Space: Container, Tag: Container, Progress: Container, Tabs, Steps: Object.assign(Container, { Step: Container }), Timeline: Object.assign(Container, { Item: Container }),
+    Form: Object.assign(Container, { Item: Container, useForm: () => [{ resetFields: vi.fn(), setFieldsValue: vi.fn(), getFieldsValue: vi.fn(() => ({})), validate: vi.fn() }] }),
     Input: Object.assign(Container, { TextArea: Container }), Select: Object.assign(Container, { Option: Container }), DatePicker: Container, Divider: Container, InputNumber: Container, Pagination: Container, Modal: () => null, Upload: Container, Switch: Container, Typography: { Text: Container, Title: Container },
     Button: ({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) => createElement('button', { onClick, disabled }, children),
     Popconfirm: ({ children, onOk }: { children: React.ReactNode; onOk: () => void }) => createElement('div', {}, children, createElement('button', { onClick: onOk }, 'confirm-cancel')),
@@ -52,7 +54,7 @@ const task = (id = 1, status = 'running'): DistributionTaskRow => ({ id, name: `
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: unknown) => void; const promise = new Promise<T>((accept, decline) => { resolve = accept; reject = decline; }); return { promise, resolve, reject }; }
 const advance = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
-beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks(); permissions.allowed = true; api.getTaskDetail.mockResolvedValue(task()); api.getTaskTargets.mockResolvedValue({ items: [] }); api.getTaskEvents.mockResolvedValue([]); api.getFileList.mockResolvedValue({ items: [], total: 0 }); api.getTaskList.mockResolvedValue({ items: [], total: 0 }); });
+beforeEach(() => { vi.useFakeTimers(); vi.resetAllMocks(); permissions.allowed = true; api.getTaskDetail.mockResolvedValue(task()); api.getTaskTargets.mockResolvedValue({ items: [] }); api.getTaskEvents.mockResolvedValue([]); api.getFileList.mockResolvedValue({ items: [], total: 0 }); api.getTaskList.mockResolvedValue({ items: [], total: 0 }); api.getStorageConfigList.mockResolvedValue([]); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('FileDist detail request lifetime', () => {
@@ -268,7 +270,7 @@ describe('FileDist list current-query refresh lifetime', () => {
     const list = kind === 'file' ? api.getFileList : api.getTaskList;
     const pending = deferred<{ items: { id: number; name: string; status: string }[]; total: number }>();
     list.mockRejectedValueOnce(new Error('initial failure')).mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ items: [{ id: 2, name: 'current-query', status: 'completed' }], total: 1 });
-    render(createElement(FiledistList)); await advance();
+    render(createElement(kind === 'file' ? FileLibraryPage : DistributionTaskList)); await advance();
     fireEvent.click(screen.getByText('retry-list')); await advance();
     const signal = list.mock.calls[1][1] as AbortSignal | undefined;
     fireEvent.change(screen.getByLabelText('keyword'), { target: { value: 'new-query' } }); await advance();
@@ -287,7 +289,7 @@ describe('FileDist list current-query refresh lifetime', () => {
     const slow = deferred<{ items: DistributionTaskRow[]; total: number }>();
     api.getTaskList.mockResolvedValueOnce({ items: [task(1), task(2, 'completed')], total: 2 }).mockReturnValueOnce(slow.promise).mockResolvedValue({ items: [task(1, 'completed')], total: 1 });
     api.deleteTask.mockResolvedValue({});
-    render(createElement(FiledistList)); await advance();
+    render(createElement(DistributionTaskList)); await advance();
     fireEvent.click(screen.getByText('confirm-cancel')); await advance();
     expect(api.getTaskList).toHaveBeenCalledTimes(2);
     await advance(15000);
@@ -300,7 +302,7 @@ describe('FileDist list current-query refresh lifetime', () => {
     const deletion = deferred<unknown>();
     api.getTaskList.mockResolvedValue({ items: [task(1, 'completed')], total: 1 });
     api.deleteTask.mockReturnValueOnce(deletion.promise);
-    render(createElement(FiledistList)); await advance();
+    render(createElement(DistributionTaskList)); await advance();
     fireEvent.click(screen.getByText('confirm-cancel'));
     fireEvent.change(screen.getByLabelText('keyword'), { target: { value: 'new-query' } }); await advance();
     await act(async () => { deletion.resolve({}); await deletion.promise; }); await advance();
@@ -311,7 +313,7 @@ describe('FileDist list current-query refresh lifetime', () => {
     const stalePoll = deferred<{ items: DistributionTaskRow[]; total: number }>();
     api.getTaskList.mockResolvedValueOnce({ items: [task(1), task(2, 'completed')], total: 2 }).mockReturnValueOnce(stalePoll.promise).mockResolvedValueOnce({ items: [task(1, 'completed')], total: 1 });
     api.deleteTask.mockResolvedValue({});
-    render(createElement(FiledistList)); await advance(); await advance(5000);
+    render(createElement(DistributionTaskList)); await advance(); await advance(5000);
     fireEvent.click(screen.getByText('confirm-cancel')); await advance();
     expect(api.getTaskList).toHaveBeenCalledTimes(2);
     await act(async () => { stalePoll.resolve({ items: [task(1), task(2, 'completed')], total: 2 }); await stalePoll.promise; }); await advance();

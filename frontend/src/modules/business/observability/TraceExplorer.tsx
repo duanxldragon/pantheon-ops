@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Input, Message, Select, Space, Tabs, Tag } from '@arco-design/web-react';
+import { Alert, Button, Card, Input, Message, Select, Space, Tag } from '@arco-design/web-react';
 import { IconEye, IconSearch } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
@@ -64,6 +65,7 @@ function traceDuration(row: TempoTraceSummary) {
 
 export default function TraceExplorer() {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const [initialDeepLink] = useState(() => readTraceDeepLink());
   const [datasources, setDatasources] = useState<DatasourceRow[]>([]);
   const [datasourceId, setDatasourceId] = useState<number>();
@@ -310,8 +312,13 @@ export default function TraceExplorer() {
               setRecipe((prev) => ({ ...prev, time: { mode: 'absolute', start: sIso, end: eIso } }));
             }}
           />
-          <label>{t('business.observability.logs.startUTC')}<Input type="datetime-local" step="0.001" value={start} onChange={(value) => { setStart(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(value), end: utcInputTime(end) } }); }} /></label>
-          <label>{t('business.observability.logs.endUTC')}<Input type="datetime-local" step="0.001" value={end} onChange={(value) => { setEnd(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(start), end: utcInputTime(value) } }); }} /></label>
+          <details>
+            <summary className="ops-text-caption">{t('business.observability.logs.startUTC')}</summary>
+            <Space wrap size={8}>
+              <label>{t('business.observability.logs.startUTC')}<Input type="datetime-local" step="0.001" value={start} onChange={(value) => { setStart(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(value), end: utcInputTime(end) } }); }} /></label>
+              <label>{t('business.observability.logs.endUTC')}<Input type="datetime-local" step="0.001" value={end} onChange={(value) => { setEnd(value); setRecipe({ ...recipe, time: { mode: 'absolute', start: utcInputTime(start), end: utcInputTime(value) } }); }} /></label>
+            </Space>
+          </details>
           <span>{t('business.observability.traces.budget')}</span>
         </div>
         <Card className="page-panel system-list__table-card">
@@ -337,13 +344,27 @@ export default function TraceExplorer() {
         {detailLoading ? <PageLoading /> : null}
         {detailError && <PageError onRetry={() => void openDetail(detailTraceId)} />}
         {!detailLoading && detail ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Space direction="vertical" size={16} className="ops-full-width">
+            <Space wrap>
+              {inRouter ? (
+                <Link to={`/business/observability/logs?keyword=${encodeURIComponent(detailTraceId)}`}>
+                  <Button size="small" type="outline">
+                    {t('business.observability.alertCenter.eventDetail.openLogs')}
+                  </Button>
+                </Link>
+              ) : (
+                <a href={`/business/observability/logs?keyword=${encodeURIComponent(detailTraceId)}`}>
+                  <Button size="small" type="outline">
+                    {t('business.observability.alertCenter.eventDetail.openLogs')}
+                  </Button>
+                </a>
+              )}
+            </Space>
             <TraceWaterfall detail={detail} />
-            <Tabs defaultActiveTab="raw">
-              <Tabs.TabPane key="raw" title={t('business.observability.traces.rawJsonTab')}>
-                <pre tabIndex={0} role="region" aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })} style={{ margin: 0, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{JSON.stringify(detail, null, 2)}</pre>
-              </Tabs.TabPane>
-            </Tabs>
+            <details open>
+              <summary className="ops-text-strong">{t('business.observability.traces.rawJsonTab')}</summary>
+              <pre tabIndex={0} role="region" aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })} className="ops-log-row-detail">{JSON.stringify(detail, null, 2)}</pre>
+            </details>
           </Space>
         ) : null}
         {!detailLoading && !detail && !detailError ? <PageEmpty description={t('business.observability.traces.detailEmpty')} /> : null}

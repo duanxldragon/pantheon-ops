@@ -158,26 +158,124 @@ func (s *K8sRBACService) Migrate() error {
 }
 
 // CheckHandlerPermission verifies that the current user may perform the given
-// action on the given resource type within the namespace of the cluster. A nil
-// service short-circuits to allow (backwards compatible with handlers that do
-// not wire RBAC).
+// action on the given resource type within the namespace of the cluster.
+//
+// Enforcement order:
+//  1. If UserActiveChecker is configured and marks the caller or tenant inactive,
+//     deny immediately (real-time guard before periodic revocation runs).
+//  2. If the cluster has RBAC governance configured (TenantClusterGrant or
+//     RBACGrant rows for the tenant+cluster), enforce EvaluateEffectiveK8sAccess
+//     strictly — even platform `admin` requires an Active, approved RBACGrant.
+//  3. Otherwise (clusters without RBAC governance rows yet), preserve legacy
+//     namespace-binding allowlist checks.
 func (s *K8sRBACService) CheckHandlerPermission(c *gin.Context, clusterID uint64, namespaceName, resourceType, action string) bool {
 	if s == nil {
 		return true
 	}
+	ctx := context.Background()
+	if c != nil && c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	tenantCtx := tenant.FromGin(c)
+	tenantID := s.WithTenantContext(tenantCtx).TenantOwnerID()
+	userID := uint64(0)
+	if c != nil {
+		userID = common.GetUserID(c)
+	}
+
+	// Real-time disabled user / suspended tenant guard.
+	if s.controller != nil && userID > 0 {
+		s.controller.mu.Lock()
+		activeChecker := s.controller.userActiveChecker
+		s.controller.mu.Unlock()
+		if activeChecker != nil {
+			tenantActive, userActive, err := activeChecker.IsOwnerActive(ctx, tenantID, userID)
+			if err == nil && (!tenantActive || !userActive) {
+				return false
+			}
+		}
+	}
+
 	roleKeys := common.GetRoleKeys(c)
+
+	// When RBAC governance is enabled for this tenant+cluster, EvaluateEffectiveK8sAccess
+	// is authoritative (no automatic platform admin cluster-admin bypass).
+	if s.db != nil && clusterID > 0 && userID > 0 && s.hasClusterRBACGovernance(ctx, tenantID, clusterID) {
+		k8sRes := mapResourceTypeToK8sResource(resourceType)
+		k8sVerb := mapActionToK8sVerb(action)
+		allowed, _, err := s.EvaluateEffectiveK8sAccess(ctx, tenantID, userID, clusterID, namespaceName, k8sRes, k8sVerb, roleKeys)
+		if err != nil {
+			return false
+		}
+		return allowed
+	}
+
 	for _, role := range roleKeys {
 		if strings.EqualFold(strings.TrimSpace(role), "admin") {
 			return true
 		}
 	}
 	// Platform-level permission is enforced by the Casbin middleware; here we
-	// only verify the namespace-scoped allow list.
-	ctx := context.Background()
-	if c != nil && c.Request != nil {
-		ctx = c.Request.Context()
+	// verify the namespace-scoped allow list for legacy ungoverned clusters.
+	return s.namespaceAllowsWithTenantContext(ctx, tenantCtx, clusterID, namespaceName, resourceType, action)
+}
+
+func (s *K8sRBACService) hasClusterRBACGovernance(ctx context.Context, tenantID, clusterID uint64) bool {
+	if s == nil || s.db == nil || clusterID == 0 {
+		return false
 	}
-	return s.namespaceAllowsWithTenantContext(ctx, tenant.FromGin(c), clusterID, namespaceName, resourceType, action)
+	var count int64
+	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).
+		Where("tenant_id = ? AND cluster_id = ?", tenantID, clusterID).
+		Count(&count).Error; err == nil && count > 0 {
+		return true
+	}
+	if err := s.db.WithContext(ctx).Model(&RBACGrant{}).
+		Where("tenant_id = ? AND cluster_id = ?", tenantID, clusterID).
+		Count(&count).Error; err == nil && count > 0 {
+		return true
+	}
+	return false
+}
+
+func mapResourceTypeToK8sResource(resourceType string) string {
+	switch strings.ToLower(strings.TrimSpace(resourceType)) {
+	case ResourceTypeDeployment:
+		return "deployments"
+	case ResourceTypeStatefulSet:
+		return "statefulsets"
+	case ResourceTypeDaemonSet:
+		return "daemonsets"
+	case ResourceTypeConfigMap:
+		return "configmaps"
+	case ResourceTypeSecret:
+		return "secrets"
+	case ResourceTypeService:
+		return "services"
+	case ResourceTypeIngress:
+		return "ingresses"
+	case ResourceTypeStorage, "pvc":
+		return "persistentvolumeclaims"
+	case "pod":
+		return "pods"
+	default:
+		return strings.ToLower(strings.TrimSpace(resourceType))
+	}
+}
+
+func mapActionToK8sVerb(action string) string {
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case ActionRead, "read", "list":
+		return "get"
+	case ActionCreate:
+		return "create"
+	case ActionUpdate, "scale", "restart":
+		return "patch"
+	case ActionDelete:
+		return "delete"
+	default:
+		return strings.ToLower(strings.TrimSpace(action))
+	}
 }
 
 // namespaceAllows checks the namespace binding allow list for a resource:action

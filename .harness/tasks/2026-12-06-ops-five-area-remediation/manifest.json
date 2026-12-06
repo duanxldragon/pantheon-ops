@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-06-ops-five-area-remediation",
+  "title": "Pantheon Ops 五项专项整改、三语国际化补齐与真机终验",
+  "goal": "完成菜单与信息架构、页面布局与交互、全局 UI 规范与设计门禁、流程可视化与任务执行体验、Ops/K8s 权限体系五项专项整改，补齐日/韩/法三语业务国际化与入口挂载，并通过 115 真机 k3s、本地 MySQL/Redis 及 Playwright 真实浏览器验收。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/bizscope",
+    "business/cmdb",
+    "business/service",
+    "business/deploy",
+    "business/filedist",
+    "business/k8s",
+    "business/cicd",
+    "business/observability",
+    "business/shared"
+  ],
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "taskDoc": ".harness/tasks/2026-12-06-ops-five-area-remediation/2026-12-06-ops-five-area-remediation.task.md",
+  "activation": "core",
+  "dependencies": [],
+  "baseline": {
+    "mainCommit": "741c9ea8f2db4ab58dbfcf93cd9e17c064ec7dcf",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "findingRefs": [
+    "FIVE-AREA-REMEDIATION-2026-12-06"
+  ],
+  "sourceRefs": [
+    "docs/audits/INITIAL-FIVE-AREA-AUDIT.md",
+    "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md"
+  ],
+  "contractAnchors": [
+    "DESIGN.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md",
+    "docs/standards/FRONTEND-COMPONENT-USAGE.md"
+  ],
+  "scope": {
+    "in": [
+      "专项一：菜单命名与信息架构整改（K8s 全局与集群内分离、FileDist 独立文件库与分发任务、服务目录去双重 Tab、业务域与详情页高亮及权限归属修复）",
+      "专项二：页面布局与业务交互合理性整改（Ingress 多规则/TLS 动态 Form.List、ClusterDetail/BizScopeDetail 统一 MetricCardGrid、Workload 5 Tab 工作台、部署/可观测/CMDB 跨模块闭环）",
+      "专项三：全局 UI 规范统一与设计门禁落盘（新增公共业务原语、新增 check-business-ui-contract 门禁并实现历史棘轮 0 基线）",
+      "专项四：流程可视化与任务执行体验（Deploy DAG SVG 画布、执行工作台主机时间线、FileDist 4 步向导、K8s 血缘 ECharts 拓扑、ArgoCD 层级树、TraceWaterfall 标尺与事件）",
+      "专项五：Ops 与 K8s 权限体系专项加固（Fail-Closed Impersonation 与控制面隔离、32 条细粒度权限路由、4 套模板硬化与保留命名空间守卫、四眼审批与外部篡改漂移自愈、OIDC 只读 Probe）",
+      "三语国际化补齐：补齐 ja-JP/ko-KR/fr-FR 全部 2,615 个业务翻译键并修复 rebuild-from-base.mjs 与运行时入口挂载"
+    ],
+    "out": [
+      "不修改 pantheon-base 锁定底座共享源码（通用平台/系统域非业务 i18n 键按 Base-First 原则留待 pantheon-base 上游处理）"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/audits/INITIAL-FIVE-AREA-AUDIT.md",
+      "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md",
+      "docs/standards/FRONTEND-COMPONENT-USAGE.md",
+      "docs/audits/FINAL-UI-CONSISTENCY-AUDIT.md",
+      "docs/audits/FINAL-MENU-ARCHITECTURE.md",
+      "docs/audits/FINAL-OPS-K8S-PERMISSION-MATRIX.md",
+      "docs/audits/FINAL-UI-ACCEPTANCE-MATRIX.md",
+      "docs/audits/FINAL-UX-ACCEPTANCE-MATRIX.md",
+      "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md",
+      "scripts/check-business-ui-contract.mjs",
+      "tests/scripts/check-business-ui-contract.test.mjs",
+      "config/business-ui-contract-baseline.json",
+      ".harness/evidence/2026-12-06-ops-five-area-remediation/summary.md",
+      ".harness/evidence/2026-12-06-ops-five-area-remediation/commands.json",
+      ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md",
+      ".harness/evidence/2026-12-06-ops-five-area-remediation/runtime-verification.txt"
+    ],
+    "modify": [
+      "backend/modules/business/...",
+      "frontend/src/modules/business/...",
+      "frontend/src/i18n/resources/...",
+      "scripts/business-overlay/rebuild-from-base.mjs",
+      "business-overlay.json",
+      ".github/workflows/quality.yml",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+      "DESIGN.md"
+    ],
+    "doNotTouch": [
+      "pantheon-base 锁定快照的共享产品源码"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality",
+      "visual-consistency"
+    ]
+  },
+  "acceptanceCriteria": [
+    "check-business-ui-contract --strict 0 findings（0 历史豁免），check:shared-drift 0 非法漂移，check:business-overlay 与 test:business-overlay 59/59 全通过",
+    "115.190.251.143:6443 k3s 真机 10 项 kubectl auth can-i / 四眼审批 / 伪造头 403 / 撤销清理 / 外部删 Binding 漂移自愈 / OIDC 只读 Probe 全部通过",
+    "Playwright 真实浏览器 25 路由亮色 1440x900、11 路由暗色 1440x900、11 路由移动端 390x844 与 6 项核心交互全部 0 错误 / 0px 溢出",
+    "ja-JP / ko-KR / fr-FR 全部 2,615 个业务键 100% 翻译并正确挂载生效"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:business-ui-contract && npm run test:business-ui-contract && npm run check:business-overlay && npm run test:business-overlay && npm run check:shared-drift && npm run check:encoding && npm run check:structure && npm run check:duplication",
+      "cd frontend && npm run lint && npm run type-check && npm run build && npx vitest run && npm run audit:i18n-locales",
+      "cd backend && go vet ./modules/business/... && go test -race -count=1 ./modules/business/k8s/... ./modules/business/filedist ./modules/business/cicd/... ./modules/business/cmdb/... ./modules/business/service ./modules/business/bizscope ./modules/business/deploy/orchestrator"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-five-area-remediation/",
+    "reviewPath": ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md",
+    "visualEvidence": {
+      "required": true,
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "default",
+        "dark",
+        "mobile"
+      ],
+      "verificationMethod": "Playwright Chromium real-browser verification across 25 Ops routes (light 25/25, dark 11/11, mobile 11/11, interactive UX 6/6, 0 console/page errors, 0 raw i18n keys, 0px overflow)",
+      "evidenceRef": ".harness/evidence/2026-12-06-ops-five-area-remediation/runtime-verification.txt"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "115 真机 k3s 10 项 RBAC/漂移/OIDC 实测日志、本地 MySQL 8.0 + Redis -race 集成结果、Playwright 25 路由亮/暗/移动验收日志及五语 i18n 审计结果。"
+  ],
+  "humanGates": [
+    "维护者授权完成开发、115 真机与本地全量验收、提 PR 合并及清理分支。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-06-ops-five-area-remediation/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-06-ops-five-area-remediation/2026-12-06-ops-five-area-remediation.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-five-area-remediation/",
+    "summaryFile": ".harness/evidence/2026-12-06-ops-five-area-remediation/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/audits/INITIAL-FIVE-AREA-AUDIT.md"
+    ]
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md"
+}

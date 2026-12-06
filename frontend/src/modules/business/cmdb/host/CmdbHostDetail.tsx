@@ -34,6 +34,7 @@ import { hostReliability, type HostReliabilityTone } from './reliability';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../../shared/SecretTextArea';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 import '../cmdb.css';
 
 const reliabilityColorMap: Record<HostReliabilityTone, string> = {
@@ -428,13 +429,13 @@ export default function CmdbHostDetail() {
               ) : recentTasks.length === 0 ? (
                 <PageEmpty description={t('business.cmdb.host.recentDeploysEmpty')} />
               ) : (
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space direction="vertical" size={8} className="ops-full-width">
                   {recentTasks.map((task) => (
-                    <Card key={task.id} className="page-panel" style={{ padding: 12 }}>
+                    <Card key={task.id} className="page-panel" size="small">
                       <Space wrap>
                         <Link to={`/business/deploy/task/${task.id}`}>{task.name}</Link>
                         <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                        <span className="ops-text-caption">
                           {task.finishedAt ? formatDateTime(task.finishedAt) : '-'}
                         </span>
                       </Space>
@@ -484,12 +485,12 @@ export default function CmdbHostDetail() {
         <Card className="page-panel">
           <FormSection title={t('business.cmdb.host.installedComponents')}>
             {host.installedComponents?.length ? (
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              <Space direction="vertical" size={8} className="ops-full-width">
                 {host.installedComponents.map((c) => (
                   <Card
                     key={`${c.name}-${c.version}`}
                     className="page-panel"
-                    style={{ padding: 12 }}
+                    size="small"
                   >
                     <Space direction="vertical" size={4}>
                       <Space>
@@ -500,7 +501,7 @@ export default function CmdbHostDetail() {
                           <Tag>{t(`business.deploy.task.executorType.${c.executorType}`)}</Tag>
                         ) : null}
                       </Space>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                      <div className="ops-text-caption">
                         {c.deployTaskName || '-'} ·{' '}
                         {c.deployedAt ? formatDateTime(c.deployedAt) : '-'}
                       </div>
@@ -516,12 +517,12 @@ export default function CmdbHostDetail() {
         <Card className="page-panel">
           <FormSection title={t('business.cmdb.host.matchedGroups')}>
             {host.matchedGroups?.length ? (
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              <Space direction="vertical" size={8} className="ops-full-width">
                 {host.matchedGroups.map((group) => (
-                  <Card key={group.id} className="page-panel" style={{ padding: 12 }}>
+                  <Card key={group.id} className="page-panel" size="small">
                     <Space direction="vertical" size={2}>
                       <span>{group.name}</span>
-                      <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+                      <span className="ops-text-caption">
                         {group.fullPath}
                       </span>
                     </Space>
@@ -532,6 +533,19 @@ export default function CmdbHostDetail() {
               <PageEmpty description={t('business.cmdb.host.matchedGroupsEmpty')} />
             )}
           </FormSection>
+        </Card>
+        <Card className="page-panel" size="small">
+          <Space wrap size={8}>
+            <Link to={`/business/observability/monitoring?host=${encodeURIComponent(host.hostname)}&ip=${encodeURIComponent(host.ip)}`}>
+              <Button size="small">{t('business.observability.alertCenter.eventDetail.openMonitoring')}</Button>
+            </Link>
+            <Link to={`/business/observability/logs?keyword=${encodeURIComponent(host.hostname)}`}>
+              <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+            </Link>
+            <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(host.hostname)}`}>
+              <Button size="small">{t('operations.observability.alerts.menu')}</Button>
+            </Link>
+          </Space>
         </Card>
       </Space>
       <AppModal

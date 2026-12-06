@@ -37,9 +37,12 @@ const BUSINESS_ENTRIES: Array<[string, RegExp]> = [
   ['/business/deploy/task', /部署任务/],
   // filedist (5)
   ['/business/filedist/files', /文件库/],
+  ['/business/filedist/tasks', /分发任务/],
   // k8s (6)
-  ['/business/k8s', /K8s 集群/],
-  ['/business/k8s/cluster', /K8s 集群/],
+  ['/business/k8s', /K8s 集群|集群管理/],
+  ['/business/k8s/cluster', /K8s 集群|集群管理/],
+  ['/business/k8s/access', /集群授权|RBAC/],
+  ['/business/k8s/sync', /资源同步与漂移|同步数据源/],
   ['/business/k8s/workload', /工作负载/],
   ['/business/k8s/service', /负载均衡服务/],
   ['/business/k8s/release', /创建发布/],
@@ -63,7 +66,7 @@ const BACKEND_SEED_ORDER = [
   '/business/business-scope',
   '/business/service-catalog',
   '/business/deploy',
-  '/business/filedist/files',
+  '/business/filedist',
   '/business/k8s',
   '/business/cicd/argocd',
   '/business/observability',

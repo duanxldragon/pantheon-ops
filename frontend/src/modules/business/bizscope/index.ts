@@ -25,7 +25,6 @@ export const BizScopeModule = defineModule({
       routeName: 'bizscope-host-binding',
       titleKey: 'operations.bizscope.hostBinding.menu',
       pagePermission: 'business:bizscope:view',
-      activeMenu: '/business/business-scope',
       componentKey: 'business/bizscope/HostBinding',
     },
     {
@@ -33,7 +32,6 @@ export const BizScopeModule = defineModule({
       routeName: 'bizscope-environments',
       titleKey: 'operations.bizscope.environment.menu',
       pagePermission: 'business:bizscope:environment',
-      activeMenu: '/business/business-scope',
       componentKey: 'business/bizscope/EnvironmentList',
     },
   ],

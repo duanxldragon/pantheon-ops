@@ -13,10 +13,12 @@ import {
   Switch,
   Tag,
   Tabs,
+  Timeline,
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { AppTable, PageContainer, PageEmpty, PageLoading } from '../../../components';
+import BusinessPageHeader from '../shared/BusinessPageHeader';
 import { usePermission } from '../../../hooks/usePermission';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
 import { formatDateTime } from '../../../core/format/dateTime';
@@ -151,16 +153,13 @@ export default function FiledistDetail() {
       render: (_, row) => errorMessage(row.error),
     },
   ];
-  const eventColumns: ColumnProps<DistributionEventRow>[] = [
-    {
-      title: t('business.filedist.time'),
-      dataIndex: 'createdAt',
-      width: 190,
-      render: (value: string | undefined) => (value ? formatDateTime(value) : '-'),
-    },
-    { title: t('business.filedist.type'), dataIndex: 'type', width: 130 },
-    { title: t('business.filedist.message'), dataIndex: 'message', width: 260 },
-  ];
+  const eventDotColor = (type?: string) => {
+    const lower = (type || '').toLowerCase();
+    if (lower.includes('fail') || lower.includes('error')) return 'red';
+    if (lower.includes('complete') || lower.includes('success')) return 'green';
+    if (lower.includes('cancel') || lower.includes('retry')) return 'orange';
+    return 'arcoblue';
+  };
   if (loading)
     return (
       <PageContainer>
@@ -184,12 +183,14 @@ export default function FiledistDetail() {
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
-        <Card className="page-panel">
-          <div className="filedist-detail__toolbar">
-            <Button type="text" onClick={() => navigate('/business/filedist/tasks')}>
-              {t('business.filedist.backToTasks')}
-            </Button>
+        <BusinessPageHeader
+          title={task.name || `${t('operations.filedist.task.detail')} #${task.id}`}
+          subtitle={task.fileName || undefined}
+          extra={
             <Space wrap>
+              <Button type="text" onClick={() => navigate('/business/filedist/tasks')}>
+                {t('business.filedist.backToTasks')}
+              </Button>
               <Button disabled={busy} onClick={refresh}>
                 {t('common.refresh')}
               </Button>
@@ -250,7 +251,9 @@ export default function FiledistDetail() {
                 </Button>
               ) : null}
             </Space>
-          </div>
+          }
+        />
+        <Card className="page-panel">
           {remoteUnknown ? (
             <Alert
               type="warning"
@@ -333,11 +336,22 @@ export default function FiledistDetail() {
               </div>
               {visibleTargets.length ? (
                 <AppTable
+                  className="system-list__table"
                   rowKey="id"
                   columns={targetColumns}
                   data={visibleTargets}
                   pagination={false}
                   scroll={{ x: 980 }}
+                  expandedRowRender={(row) =>
+                    row.error ? (
+                      <div className="filedist-target-error-detail">
+                        {errorMessage(row.error)}
+                      </div>
+                    ) : null
+                  }
+                  expandProps={{
+                    rowExpandable: (row) => Boolean(row.error),
+                  }}
                 />
               ) : (
                 <PageEmpty description={t(onlyFailedTargets ? 'business.filedist.noFailedTargets' : 'business.filedist.noTargets')} />
@@ -348,13 +362,22 @@ export default function FiledistDetail() {
               title={t('business.filedist.eventsTab', { count: events.length })}
             >
               {events.length ? (
-                <AppTable
-                  rowKey="id"
-                  columns={eventColumns}
-                  data={events}
-                  pagination={false}
-                  scroll={{ x: 600 }}
-                />
+                <div className="filedist-event-timeline">
+                  <Timeline>
+                    {events.map((ev: DistributionEventRow) => (
+                      <Timeline.Item
+                        key={ev.id}
+                        dotColor={eventDotColor(ev.type)}
+                        label={ev.createdAt ? formatDateTime(ev.createdAt) : '-'}
+                      >
+                        <Space size={8} wrap>
+                          <Tag size="small">{ev.type}</Tag>
+                          <Typography.Text>{ev.message}</Typography.Text>
+                        </Space>
+                      </Timeline.Item>
+                    ))}
+                  </Timeline>
+                </div>
               ) : (
                 <PageEmpty description={t('business.filedist.noEvents')} />
               )}

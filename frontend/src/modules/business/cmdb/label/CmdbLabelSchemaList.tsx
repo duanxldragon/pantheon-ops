@@ -231,6 +231,7 @@ function LabelSchemaTablePanel({
       ) : null}
       {!loading && !(error && data.length === 0) && data.length > 0 ? (
         <AppTable
+          className="system-list__table"
           columns={columns}
           data={data}
           loading={loading}

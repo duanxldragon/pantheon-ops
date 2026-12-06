@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -51,12 +52,13 @@ import {
 } from '../api';
 import { deployFixedTemplateCatalog, getDeployFixedTemplateCatalogEntry } from '../catalog';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 import '../deploy.css';
 
 function PackageDetailContent({ record }: Readonly<{ record: DeployPackageRow }>) {
   const { t } = useTranslation();
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <Space direction="vertical" size={16} className="ops-full-width">
       <Descriptions
         column={2}
         data={[
@@ -71,25 +73,25 @@ function PackageDetailContent({ record }: Readonly<{ record: DeployPackageRow }>
         ]}
       />
       <Card className="page-panel">
-        <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.package.description')}</Typography.Text>
-          <Typography.Paragraph style={{ marginBottom: 0 }}>
+        <Space direction="vertical" size={8} className="ops-full-width">
+          <Typography.Text className="ops-text-strong">{t('business.deploy.package.description')}</Typography.Text>
+          <Typography.Paragraph>
             {record.description || '-'}
           </Typography.Paragraph>
         </Space>
       </Card>
       {record.executionMode === 'fixed' ? (
         <Card className="page-panel">
-          <Space direction="vertical" size={8} style={{ width: '100%' }}>
-            <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.package.templateSummary')}</Typography.Text>
+          <Space direction="vertical" size={8} className="ops-full-width">
+            <Typography.Text className="ops-text-strong">{t('business.deploy.package.templateSummary')}</Typography.Text>
             <Typography.Text type="secondary">{record.templateCode ? t(`business.deploy.package.templateCode.${record.templateCode}`) : t('business.deploy.package.templateCode.custom')}</Typography.Text>
           </Space>
         </Card>
       ) : null}
       <Card className="page-panel">
-        <Space direction="vertical" size={8} style={{ width: '100%' }}>
-          <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.package.installCommand')}</Typography.Text>
-          <Typography.Paragraph className="deploy-page__log" copyable={Boolean(record.installCommand)} style={{ marginBottom: 0 }}>
+        <Space direction="vertical" size={8} className="ops-full-width">
+          <Typography.Text className="ops-text-strong">{t('business.deploy.package.installCommand')}</Typography.Text>
+          <Typography.Paragraph className="deploy-page__log" copyable={Boolean(record.installCommand)}>
             {record.installCommand || '-'}
           </Typography.Paragraph>
         </Space>
@@ -100,16 +102,20 @@ function PackageDetailContent({ record }: Readonly<{ record: DeployPackageRow }>
 
 function buildPackageColumns({
   t,
+  canDeployTask,
   canUpdate,
   canDelete,
   openDetail,
+  onDeploy,
   openEdit,
   handleDelete,
 }: {
   t: TFunction;
+  canDeployTask: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   openDetail: (row: DeployPackageRow) => void;
+  onDeploy: (row: DeployPackageRow) => void;
   openEdit: (row: DeployPackageRow) => void;
   handleDelete: (id: number) => void;
 }): ColumnProps<DeployPackageRow>[] {
@@ -156,7 +162,7 @@ function buildPackageColumns({
         row.latestTaskName ? (
           <Space direction="vertical" size={2}>
             <span>{row.latestTaskName}</span>
-            <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+            <span className="ops-text-caption">
               {row.latestTaskStatus || '-'} · {row.latestHostCount || 0}/{row.latestSuccessCount || 0}
             </span>
           </Space>
@@ -174,6 +180,11 @@ function buildPackageColumns({
           <Button type="text" size="small" icon={<IconEye />} onClick={() => openDetail(row)}>
             {t('common.detail')}
           </Button>
+          {canDeployTask && row.status === 'enabled' ? (
+            <Button type="text" size="small" onClick={() => onDeploy(row)}>
+              {t('business.deploy.task.create')}
+            </Button>
+          ) : null}
           {canUpdate && (
             <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
               {t('common.edit')}
@@ -194,6 +205,7 @@ function buildPackageColumns({
 
 export default function DeployPackageList() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { hasPerm } = usePermission();
   const governanceRail = useGovernanceRail();
   const [form] = Form.useForm();
@@ -219,6 +231,7 @@ export default function DeployPackageList() {
     [templateCode],
   );
 
+  const canDeployTask = hasPerm('business:deploy:task:create');
   const canCreate = hasPerm('business:deploy:package:create');
   const canExport = hasPerm('business:deploy:package:export');
   const canImport = hasPerm('business:deploy:package:import');
@@ -383,7 +396,16 @@ export default function DeployPackageList() {
     }
   };
 
-  const columns = buildPackageColumns({ t, canUpdate, canDelete, openDetail, openEdit, handleDelete });
+  const columns = buildPackageColumns({
+    t,
+    canDeployTask,
+    canUpdate,
+    canDelete,
+    openDetail,
+    onDeploy: (row) => navigate(`/business/deploy/task?packageId=${row.id}`),
+    openEdit,
+    handleDelete,
+  });
 
   if (loading && data.length === 0) {
     return <PageContainer><PageLoading /></PageContainer>;
@@ -618,17 +640,17 @@ export default function DeployPackageList() {
                 <Input />
               </Form.Item>
               {currentTemplateEntry ? (
-                <div style={{ marginBottom: 16, padding: 12, borderRadius: 6, background: 'var(--panel-muted)' }}>
+                <Card size="small" className="ops-mb-md">
                   <Space direction="vertical" size={6}>
-                    <span style={{ fontWeight: 500 }}>{t('business.deploy.package.templateSummary')}</span>
-                    <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+                    <span className="ops-text-strong">{t('business.deploy.package.templateSummary')}</span>
+                    <span className="ops-text-caption">
                       {t(currentTemplateEntry.summaryKey)}
                     </span>
                   </Space>
-                </div>
+                </Card>
               ) : null}
               <Form.Item field="sourceFileName" label={t('business.deploy.package.sourceFile')}>
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space direction="vertical" size={8} className="ops-full-width">
                   <Input readOnly placeholder={t('business.deploy.package.sourceFilePlaceholder')} />
                   <Space wrap>
                     <Button

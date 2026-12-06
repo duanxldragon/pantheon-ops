@@ -30,7 +30,7 @@ export default function K8sContextBar({
   showNamespace = true,
   allowClearCluster = false,
   allowClearNamespace = true,
-  autoSelectFirstCluster = false,
+  autoSelectFirstCluster = true,
   extra,
   onClusterChange,
   onNamespaceChange,
@@ -128,54 +128,62 @@ export default function K8sContextBar({
 
   return (
     <div className="ops-context-bar" role="region" aria-label={t('business.k8s.contextBar.ariaLabel')}>
-      <div className="ops-context-bar__group">
-        <span className="ops-context-bar__label">{t('business.k8s.contextBar.cluster')}</span>
-        <Select
-          allowClear={allowClearCluster}
-          showSearch
-          loading={loadingClusters}
-          placeholder={t('business.k8s.workload.field.cluster')}
-          value={effectiveClusterId}
-          onChange={handleClusterSelect}
-          style={{ width: 220 }}
-        >
-          {clusters.map((cluster) => (
-            <Select.Option key={cluster.id} value={cluster.id}>
-              {cluster.name}
-            </Select.Option>
-          ))}
-        </Select>
-        {activeCluster?.environment ? (
-          <Tag size="small" color="arcoblue">
-            {activeCluster.environment}
-          </Tag>
-        ) : null}
-      </div>
-
-      {showNamespace ? (
-        <div className="ops-context-bar__group">
-          <span className="ops-context-bar__label">{t('business.k8s.contextBar.namespace')}</span>
+      <div className="ops-context-bar__selectors">
+        <div className="ops-context-bar__field">
+          <span className="ops-context-bar__label">{t('business.k8s.contextBar.cluster')}</span>
           <Select
-            allowClear={allowClearNamespace}
+            allowClear={allowClearCluster}
             showSearch
-            allowCreate
-            disabled={!effectiveClusterId}
-            loading={loadingNamespaces}
-            placeholder={t('business.k8s.contextBar.allNamespaces')}
-            value={effectiveNamespace || undefined}
-            onChange={handleNamespaceSelect}
-            style={{ width: 200 }}
+            loading={loadingClusters}
+            placeholder={t('business.k8s.workload.field.cluster')}
+            value={effectiveClusterId}
+            onChange={handleClusterSelect}
+            style={{ width: 220 }}
           >
-            {namespaces.map((ns) => (
-              <Select.Option key={ns.name} value={ns.name}>
-                {ns.name}
+            {clusters.map((cluster) => (
+              <Select.Option key={cluster.id} value={cluster.id}>
+                {cluster.name}
               </Select.Option>
             ))}
           </Select>
+          {activeCluster?.environment ? (
+            <Tag size="small" color="arcoblue">
+              {activeCluster.environment}
+            </Tag>
+          ) : null}
+        </div>
+
+        {showNamespace ? (
+          <div className="ops-context-bar__field">
+            <span className="ops-context-bar__label">{t('business.k8s.contextBar.namespace')}</span>
+            <Select
+              allowClear={allowClearNamespace}
+              showSearch
+              allowCreate
+              disabled={!effectiveClusterId}
+              loading={loadingNamespaces}
+              placeholder={t('business.k8s.contextBar.allNamespaces')}
+              value={effectiveNamespace || undefined}
+              onChange={handleNamespaceSelect}
+              style={{ width: 200 }}
+            >
+              {namespaces.map((ns) => (
+                <Select.Option key={ns.name} value={ns.name}>
+                  {ns.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+      </div>
+
+      {extra ? (
+        <div className="ops-context-bar__extra">
+          <Space size={8} wrap>
+            {extra}
+          </Space>
         </div>
       ) : null}
-
-      {extra ? <Space size={8} wrap>{extra}</Space> : null}
     </div>
   );
 }

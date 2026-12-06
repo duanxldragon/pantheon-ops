@@ -222,6 +222,9 @@ jobs:
       - name: Check UI quality gate
         run: npm run check:ui-quality-gate
 
+      - name: Check business UI contract
+        run: npm run check:business-ui-contract
+
   frontend-contract:
     name: Frontend Contract
     needs:

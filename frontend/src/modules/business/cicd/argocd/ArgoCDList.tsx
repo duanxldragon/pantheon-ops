@@ -65,6 +65,7 @@ import {
   type ArgoCDSyncHistoryRow,
 } from './api';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 
 type ArgoCDTab = 'servers' | 'repositories' | 'applications';
 
@@ -150,7 +151,7 @@ function ServerForm({
           <Switch />
         </Form.Item>
       ) : null}
-      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+      <Space className="ops-full-width">
         <Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="primary" htmlType="submit" loading={submitting}>
           {t('common.save')}
@@ -225,7 +226,7 @@ function RepositoryForm({
       <Form.Item label={t(key('field.password'))} field="password" extra={editing ? t(key('field.passwordKeep')) : undefined}>
         <PasswordInput autoComplete="new-password" />
       </Form.Item>
-      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+      <Space className="ops-full-width">
         <Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="primary" htmlType="submit" loading={submitting}>
           {t('common.save')}
@@ -314,7 +315,7 @@ function ApplicationForm({
           <Typography.Text type="secondary">{t(key('hint.localOnly'))}</Typography.Text>
         </Form.Item>
       ) : null}
-      <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
+      <Space className="ops-full-width">
         <Button onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="primary" htmlType="submit" loading={submitting}>
           {t('common.save')}
@@ -850,14 +851,14 @@ export default function ArgoCDList() {
 
     if (tab === 'servers') {
       if (servers.length === 0) return <PageEmpty description={t(key('empty'))} />;
-      return <AppTable rowKey="id" columns={serverColumns} data={servers} pagination={false} scroll={{ x: 'max-content' }} />;
+      return <AppTable className="system-list__table" rowKey="id" columns={serverColumns} data={servers} pagination={false} scroll={{ x: 'max-content' }} />;
     }
     if (tab === 'repositories') {
       if (repositories.length === 0) return <PageEmpty description={t(key('empty'))} />;
-      return <AppTable rowKey="id" columns={repositoryColumns} data={repositories} pagination={false} scroll={{ x: 'max-content' }} />;
+      return <AppTable className="system-list__table" rowKey="id" columns={repositoryColumns} data={repositories} pagination={false} scroll={{ x: 'max-content' }} />;
     }
     if (filteredApplications.length === 0) return <PageEmpty description={t(key('empty'))} />;
-    return <AppTable rowKey="id" columns={applicationColumns} data={filteredApplications} pagination={false} scroll={{ x: 'max-content' }} />;
+    return <AppTable className="system-list__table" rowKey="id" columns={applicationColumns} data={filteredApplications} pagination={false} scroll={{ x: 'max-content' }} />;
   }, [
     applications.length,
     applicationColumns,
@@ -881,65 +882,67 @@ export default function ArgoCDList() {
           title={t(key('hero.title'))}
           metrics={heroMetrics}
         />
-        <SearchToolbar
-          keyword={keyword}
-          keywordPlaceholder={t(key('filter.keywordPlaceholder'))}
-          onKeywordChange={setKeyword}
-          hasActiveFilters={Boolean(keyword || serverFilter || syncStatusFilter || healthStatusFilter)}
-          onClearAll={() => {
-            setKeyword('');
-            setServerFilter(undefined);
-            setSyncStatusFilter('');
-            setHealthStatusFilter('');
-          }}
-          inlineFilters={
-            <>
-              <Select
-                allowClear
-                placeholder={t(key('field.server'))}
-                value={serverFilter}
-                onChange={(val) => setServerFilter(val)}
-                style={{ width: 170 }}
-              >
-                {servers.map((srv) => (
-                  <Select.Option key={srv.id} value={srv.id}>{srv.name}</Select.Option>
-                ))}
-              </Select>
-              <Select
-                allowClear
-                placeholder={t(key('field.status'))}
-                value={syncStatusFilter || undefined}
-                onChange={(val) => setSyncStatusFilter(String(val ?? ''))}
-                style={{ width: 150 }}
-              >
-                {['Synced', 'OutOfSync', 'Progressing', 'Error'].map((item) => (
-                  <Select.Option key={item} value={item}>{item}</Select.Option>
-                ))}
-              </Select>
-              <Select
-                allowClear
-                placeholder={t(key('field.health'))}
-                value={healthStatusFilter || undefined}
-                onChange={(val) => setHealthStatusFilter(String(val ?? ''))}
-                style={{ width: 150 }}
-              >
-                {['Healthy', 'Degraded', 'Progressing', 'Missing', 'Suspended'].map((item) => (
-                  <Select.Option key={item} value={item}>{item}</Select.Option>
-                ))}
-              </Select>
-              <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
-                {t(key('action.refreshList'))}
-              </Button>
-            </>
-          }
-        />
+        {tab === 'applications' ? (
+          <SearchToolbar
+            keyword={keyword}
+            keywordPlaceholder={t(key('filter.keywordPlaceholder'))}
+            onKeywordChange={setKeyword}
+            hasActiveFilters={Boolean(keyword || serverFilter || syncStatusFilter || healthStatusFilter)}
+            onClearAll={() => {
+              setKeyword('');
+              setServerFilter(undefined);
+              setSyncStatusFilter('');
+              setHealthStatusFilter('');
+            }}
+            inlineFilters={
+              <>
+                <Select
+                  allowClear
+                  placeholder={t(key('field.server'))}
+                  value={serverFilter}
+                  onChange={(val) => setServerFilter(val)}
+                  className="ops-select-sm"
+                >
+                  {servers.map((srv) => (
+                    <Select.Option key={srv.id} value={srv.id}>{srv.name}</Select.Option>
+                  ))}
+                </Select>
+                <Select
+                  allowClear
+                  placeholder={t(key('field.status'))}
+                  value={syncStatusFilter || undefined}
+                  onChange={(val) => setSyncStatusFilter(String(val ?? ''))}
+                  className="ops-select-sm"
+                >
+                  {['Synced', 'OutOfSync', 'Progressing', 'Error'].map((item) => (
+                    <Select.Option key={item} value={item}>{item}</Select.Option>
+                  ))}
+                </Select>
+                <Select
+                  allowClear
+                  placeholder={t(key('field.health'))}
+                  value={healthStatusFilter || undefined}
+                  onChange={(val) => setHealthStatusFilter(String(val ?? ''))}
+                  className="ops-select-sm"
+                >
+                  {['Healthy', 'Degraded', 'Progressing', 'Missing', 'Suspended'].map((item) => (
+                    <Select.Option key={item} value={item}>{item}</Select.Option>
+                  ))}
+                </Select>
+                <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
+                  {t(key('action.refreshList'))}
+                </Button>
+              </>
+            }
+          />
+        ) : null}
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={tab} onChange={(value) => setTab(value as ArgoCDTab)}>
             <Tabs.TabPane key="applications" title={`${t(key('tab.applications'))} (${applications.length})`} />
             <Tabs.TabPane key="servers" title={`${t(key('tab.servers'))} (${servers.length})`} />
             <Tabs.TabPane key="repositories" title={`${t(key('tab.repositories'))} (${repositories.length})`} />
           </Tabs>
-          {tabToolbar ? <div style={{ paddingBottom: 12 }}>{tabToolbar}</div> : null}
+          {tabToolbar ? <div className="ops-mb-md">{tabToolbar}</div> : null}
           {tabContent}
         </Card>
       </Space>
@@ -1015,7 +1018,7 @@ export default function ArgoCDList() {
           setRollbackRevision('');
         }}
       >
-        <Space direction="vertical" size={8} style={{ width: '100%' }}>
+        <Space direction="vertical" size={8} className="ops-full-width">
           <Typography.Text type="secondary">{t(key('rollbackHint'))}</Typography.Text>
           <Input
             value={rollbackRevision}

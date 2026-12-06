@@ -966,7 +966,7 @@ export default function AlertCenter() {
         onCancel={() => setSelectedEvent(null)}
       >
         {selectedEvent ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Space direction="vertical" size={16} className="ops-full-width">
             <Descriptions
               column={2}
               border
@@ -1001,7 +1001,7 @@ export default function AlertCenter() {
             {selectedQuery ? (
               <div>
                 <Typography.Text type="secondary">{t('business.observability.alertCenter.field.query')}</Typography.Text>
-                <div style={{ marginTop: 6 }}>
+                <div className="ops-mt-md">
                   <Typography.Text code copyable>
                     {selectedQuery}
                   </Typography.Text>
@@ -1011,7 +1011,7 @@ export default function AlertCenter() {
 
             <div>
               <Typography.Text type="secondary">{t('business.observability.alertCenter.field.labels')}</Typography.Text>
-              <div style={{ marginTop: 6 }}>
+              <div className="ops-mt-md">
                 {Object.keys(selectedLabels).length > 0 ? (
                   <Space wrap size={6}>
                     {Object.entries(selectedLabels).map(([k, v]) => (
@@ -1034,10 +1034,10 @@ export default function AlertCenter() {
               />
             ) : null}
 
-            <Divider style={{ margin: '4px 0' }} />
+            <Divider />
 
             <div>
-              <Typography.Title heading={6} style={{ marginTop: 0 }}>
+              <Typography.Title heading={6}>
                 {t('business.observability.alertCenter.eventDetail.troubleshootTitle')}
               </Typography.Title>
               <Space wrap>
@@ -1065,17 +1065,17 @@ export default function AlertCenter() {
 
             {canUpdateRule ? (
               <>
-                <Divider style={{ margin: '4px 0' }} />
+                <Divider />
                 <div>
-                  <Typography.Title heading={6} style={{ marginTop: 0 }}>
+                  <Typography.Title heading={6}>
                     {t('business.observability.alertCenter.eventDetail.dispositionTitle')}
                   </Typography.Title>
                   <Alert
                     type="info"
-                    style={{ marginBottom: 12 }}
+                    className="ops-mb-md"
                     content={t('business.observability.alertCenter.eventDetail.dispositionPersistedHint')}
                   />
-                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                  <Space direction="vertical" size={8} className="ops-full-width">
                     <Input
                       value={dispositionNote}
                       onChange={setDispositionNote}
@@ -1086,7 +1086,7 @@ export default function AlertCenter() {
                         size="small"
                         value={silenceMinutes}
                         onChange={(val) => setSilenceMinutes(Number(val) || 60)}
-                        style={{ width: 130 }}
+                        className="ops-select-sm"
                       >
                         <Select.Option value={30}>30m</Select.Option>
                         <Select.Option value={60}>1h</Select.Option>
@@ -1108,10 +1108,10 @@ export default function AlertCenter() {
               </>
             ) : null}
 
-            <Divider style={{ margin: '4px 0' }} />
+            <Divider />
 
             <div>
-              <Typography.Title heading={6} style={{ marginTop: 0 }}>
+              <Typography.Title heading={6}>
                 {t('business.observability.alertCenter.eventDetail.timelineTitle')}
               </Typography.Title>
               {eventDetailLoading ? <PageLoading /> : null}
@@ -1238,6 +1238,21 @@ function AlertTabs({
   onRulePageChange,
   onEventPageChange,
 }: Readonly<AlertTabsProps>) {
+  const [ruleKeyword, setRuleKeyword] = useState('');
+  const [channelKeyword, setChannelKeyword] = useState('');
+
+  const filteredRules = useMemo(() => {
+    const q = ruleKeyword.trim().toLowerCase();
+    if (!q) return rules;
+    return rules.filter((r) => [r.name, r.query, r.severity].filter(Boolean).join(' ').toLowerCase().includes(q));
+  }, [ruleKeyword, rules]);
+
+  const filteredChannels = useMemo(() => {
+    const q = channelKeyword.trim().toLowerCase();
+    if (!q) return channels;
+    return channels.filter((c) => [c.name, c.type].filter(Boolean).join(' ').toLowerCase().includes(q));
+  }, [channelKeyword, channels]);
+
   return (
     <Tabs activeTab={activeTab} onChange={onTabChange}>
       <TabPane key="events" title={t('business.observability.alertCenter.eventsTab')}>
@@ -1251,7 +1266,7 @@ function AlertTabs({
             <>
               <Select
                 allowClear
-                style={{ width: 150 }}
+                className="ops-select-sm"
                 value={eventStatusFilter}
                 placeholder={t('business.observability.alertCenter.eventStatusPlaceholder')}
                 onChange={(value) => onEventStatusFilterChange(value || undefined)}
@@ -1264,7 +1279,7 @@ function AlertTabs({
               </Select>
               <Select
                 allowClear
-                style={{ width: 140 }}
+                className="ops-select-sm"
                 value={eventSeverityFilter}
                 placeholder={t('business.observability.alertCenter.eventSeverityPlaceholder')}
                 onChange={(value) => onEventSeverityFilterChange(value || undefined)}
@@ -1281,6 +1296,7 @@ function AlertTabs({
             <PageEmpty description={t('observability.alertRecord.empty')} />
           ) : (
             <AppTable
+              className="system-list__table"
               rowKey="id"
               loading={loading}
               columns={eventColumns}
@@ -1298,7 +1314,11 @@ function AlertTabs({
       </TabPane>
       <TabPane key="rules" title={t('business.observability.alertCenter.rulesTab')}>
         <SearchToolbar
-          onClearAll={() => undefined}
+          keyword={ruleKeyword}
+          keywordPlaceholder={t('common.keyword')}
+          onKeywordChange={setRuleKeyword}
+          hasActiveFilters={Boolean(ruleKeyword)}
+          onClearAll={() => setRuleKeyword('')}
           extra={
             canCreateRule ? (
               <Button type="primary" icon={<IconPlus />} disabled={datasources.length === 0} onClick={onAddRule}>
@@ -1308,14 +1328,15 @@ function AlertTabs({
           }
         />
         <Card className="page-panel system-list__table-card">
-          {!loading && rules.length === 0 ? (
+          {!loading && filteredRules.length === 0 ? (
             <PageEmpty description={t('business.observability.alertRule.empty')} />
           ) : (
             <AppTable
+              className="system-list__table"
               rowKey="id"
               loading={loading}
               columns={ruleColumns}
-              data={rules}
+              data={filteredRules}
               scroll={{ x: 'max-content' }}
               pagination={buildStandardPagination(t, {
                 current: rulePage,
@@ -1329,7 +1350,11 @@ function AlertTabs({
       </TabPane>
       <TabPane key="channels" title={t('business.observability.alertCenter.channelsTab')}>
         <SearchToolbar
-          onClearAll={() => undefined}
+          keyword={channelKeyword}
+          keywordPlaceholder={t('common.keyword')}
+          onKeywordChange={setChannelKeyword}
+          hasActiveFilters={Boolean(channelKeyword)}
+          onClearAll={() => setChannelKeyword('')}
           extra={
             canManageChannels ? (
               <Button type="primary" icon={<IconPlus />} onClick={onAddChannel}>
@@ -1339,10 +1364,10 @@ function AlertTabs({
           }
         />
         <Card className="page-panel system-list__table-card">
-          {!loading && channels.length === 0 ? (
+          {!loading && filteredChannels.length === 0 ? (
             <PageEmpty description={t('business.observability.alertCenter.channelEmpty')} />
           ) : (
-            <AppTable rowKey="id" loading={loading} columns={channelColumns} data={channels} pagination={false} />
+            <AppTable className="system-list__table" rowKey="id" loading={loading} columns={channelColumns} data={filteredChannels} pagination={false} />
           )}
         </Card>
       </TabPane>

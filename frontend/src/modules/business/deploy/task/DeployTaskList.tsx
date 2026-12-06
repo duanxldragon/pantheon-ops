@@ -598,6 +598,47 @@ export default function DeployTaskList() {
     return () => { cancelled = true; globalThis.clearTimeout(timer); };
   }, [canCreate, routeCreateHostId, routeCreateKey, routeCreateScopeId, routeCreateServiceId, routeCreateServiceInstanceId, routeCreateServiceName]);
 
+  // Support quick-deploy deep links from DeployPackageList (?packageId=) and DeployTemplateList (?templateId=).
+  const routePrefillTemplateId = Number(searchParams.get('templateId') || 0);
+  const routePrefillPackageId = Number(searchParams.get('packageId') || 0);
+  const prefillSourceKey =
+    routePrefillTemplateId > 0
+      ? `tpl:${routePrefillTemplateId}`
+      : routePrefillPackageId > 0
+        ? `pkg:${routePrefillPackageId}`
+        : '';
+  const prefillSourceHandled = useRef('');
+  useEffect(() => {
+    if (!prefillSourceKey || !canCreate || prefillSourceHandled.current === prefillSourceKey) return;
+    let cancelled = false;
+    const timer = globalThis.setTimeout(() => {
+      prefillSourceHandled.current = prefillSourceKey;
+      void (async () => {
+        const current = createIntentCallbacks.current;
+        await current.openCreate();
+        if (cancelled) return;
+        if (routePrefillTemplateId > 0) {
+          setSourceKind('template');
+          const matchedTemplate = templates.find((item) => item.id === routePrefillTemplateId) ?? null;
+          setSelectedTemplate(matchedTemplate);
+          setSelectedPackage(null);
+          current.form.setFieldsValue({ sourceKind: 'template', templateId: routePrefillTemplateId, packageId: undefined });
+        } else if (routePrefillPackageId > 0) {
+          setSourceKind('package');
+          const matchedPackage = packages.find((item) => item.id === routePrefillPackageId) ?? null;
+          setSelectedPackage(matchedPackage);
+          setSelectedTemplate(null);
+          current.form.setFieldsValue({ sourceKind: 'package', packageId: routePrefillPackageId, templateId: undefined });
+        }
+        const next = new URLSearchParams(searchParams);
+        next.delete('templateId');
+        next.delete('packageId');
+        setSearchParams(next, { replace: true });
+      })();
+    }, 0);
+    return () => { cancelled = true; globalThis.clearTimeout(timer); };
+  }, [canCreate, packages, prefillSourceKey, routePrefillPackageId, routePrefillTemplateId, searchParams, setSearchParams, templates]);
+
   const handleSubmit = async () => {
     const values = await form.validate();
     if (values.targetType === 'host' && (!targetResolution || targetResolution.selection.businessScopeId !== values.businessScopeId || targetResolution.unavailableCount > 0 || targetResolution.ineligibleCount > 0 || targetResolution.hosts.length === 0)) {

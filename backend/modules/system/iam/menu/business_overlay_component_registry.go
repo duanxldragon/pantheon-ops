@@ -16,6 +16,8 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/deploy/credential/DeployCredentialList": {},
 	"business/k8s/cluster/ClusterList":                {},
 	"business/k8s/cluster/ClusterDetail":              {},
+	"business/k8s/rbac/K8sAccessPage":                 {},
+	"business/k8s/sync/K8sSyncPage":                   {},
 	"business/k8s/workload/WorkloadList":              {},
 	"business/k8s/service/ServiceList":                {},
 	"business/k8s/release/ReleaseList":                {},
@@ -27,7 +29,8 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/observability/AlertCenter":              {},
 	"business/observability/LogExplorer":              {},
 	"business/observability/TraceExplorer":            {},
-	"business/filedist/FiledistList":                  {},
+	"business/filedist/FileLibraryPage":               {},
+	"business/filedist/DistributionTaskList":          {},
 	"business/filedist/FiledistDetail":                {},
 	"business/cicd/argocd/ArgoCDList":                 {},
 }

@@ -1,0 +1,47 @@
+Pantheon Ops 2026-12-06 Five-Area Remediation & 115.190.251.143 Live Acceptance Log (Sanitized)
+Branch: feat/ops-2026-12-06-five-area-remediation
+Locked Foundation: pantheon-base-v0.20.0 (f33b38d67e5aedb1784c292441579bbd1b62543d)
+Date: 2026-12-06
+
+=== 1. Static, UI Contract & Overlay Gates ===
+- node scripts/check-business-ui-contract.mjs --strict: PASS (0 blocking findings across 125 files; 0 baseline entries, 0 tracked inline-style files)
+- npm run test:business-ui-contract: PASS (3/3)
+- npm run test:business-overlay: PASS (59/59)
+- npm run check:business-overlay: PASS (54 declared paths, rebuilt tree)
+- npm run check:shared-drift: PASS (900 shared files: 890 identical, 10 allowlisted, 0 unexpected drift)
+- npm run check:boundaries --strict: PASS (0 findings)
+- npm run check:gorm-sql-literal: PASS (0 violations)
+- npm run check:structure --strict: PASS (0 findings across 6483 tracked files)
+- npm run check:encoding --strict: PASS (0 findings across 5452 scanned files)
+- npm run check:duplication: PASS (0.87% <= 3.00%)
+
+=== 2. Frontend Build, Unit Tests & 5-Locale i18n Audit ===
+- npm run lint: PASS (0 errors)
+- npm run type-check: PASS (0 errors)
+- npm run build: PASS (all 14 prebuild contract gates + tsc -b + vite build 2170 modules)
+- npx vitest run: PASS (71/71 test files, 495/495 tests)
+- npm run audit:i18n-locales: PASS (zh-CN/en-US/ja-JP/ko-KR/fr-FR all 2615/2615 business keys translated and wired; business sameAsEn reduced to proper nouns/cognates only)
+
+=== 3. Backend Verification (Windows MinGW64 CGO -race, Real MySQL 8.0 + Redis) ===
+- go vet ./modules/business/...: PASS (0 issues)
+- go test -race -count=1 ./modules/business/k8s/... ./modules/business/filedist ./modules/business/cicd/... ./modules/business/cmdb/... ./modules/business/service ./modules/business/bizscope ./modules/business/deploy/orchestrator: PASS
+
+=== 4. Real-Host 115.190.251.143:6443 k3s v1.37.2+k3s1 10-Item RBAC/Drift/OIDC Acceptance ===
+[PASS] Item-01 k8s_viewer read pods/deployments in authorized ns: status=Active, subject=pantheon:t0:u2, pods=yes, deploys=yes
+[PASS] Item-02 k8s_viewer denied create/delete pod & get secrets: createPods=no, deletePods=no, getSecrets=no
+[PASS] Item-03 k8s_operator restart(delete pod)/scale/logs in authorized ns: status=Active, deletePod=yes, scale=yes, podLogs=yes
+[PASS] Item-04 k8s_operator denied job/cronjob create & cross-ns access: createJobs=no, createCronJobs=no, defaultNsPods=no
+[PASS] Item-05 k8s_namespace_admin blocked on kube-system & pantheon-system
+[PASS] Item-06 k8s_cluster_admin non-wildcard blocked, autoApprove pending, self-approve blocked (four-eyes), admin2 approved -> Active, getSecrets=no, podsExec=no, getNodes=yes
+[PASS] Item-07 Spoofed Impersonate-User: system:masters header rejected (apiCode=403 Fail-Closed)
+[PASS] Item-08 Revoked grant removes K8s RoleBinding & denies access immediately: status=Revoked, canGetPods=no, bindingExists=false
+[PASS] Item-09 External RoleBinding delete detected as drift & self-healed to Active: deletedOk=true, bindingHealed=true, grantStatus=Active
+[PASS] Item-10 OIDC canonical sub/empty-prefix guard, strictly read-only probe & authoritative 115 kubeconfig export
+[PASS] Unified Sync Center real 115 discovery & lineage: triggerCode=200, lineageNodes=47, lineageEdges=50
+(All temporary test namespaces, grants, and isolated local MySQL databases cleaned up.)
+
+=== 5. Playwright Real-Browser Visual & Functional Acceptance ===
+- Light 1440x900: 25/25 routes PASS (0 pageErrors, 0 consoleErrors, 0 rawI18n, 0px overflow)
+- Dark 1440x900 (bg=rgb(15, 20, 28)): 11/11 representative routes across all 8 modules PASS (0 pageErrors, 0px overflow)
+- Mobile 390x844: 11/11 representative routes across all 8 modules PASS (0 pageErrors, 0px overflow)
+- Interactive UX 6/6 PASS: ServiceCatalog /services innerTabs=0; ClusterList buried tabs removed; ClusterDetail MetricCardGrid + 115 data (4 C / 3.8 GB); FileDist 4-step horizontal Wizard; DeployTemplate SVG DAG workbench; K8sSyncPage ECharts 47-node lineage canvas.

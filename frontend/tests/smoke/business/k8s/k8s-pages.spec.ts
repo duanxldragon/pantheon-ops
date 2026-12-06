@@ -26,7 +26,7 @@ test.describe('K8s business module smoke', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/business/k8s/cluster', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/\/business\/k8s\/cluster$/);
-    await expect(page.locator('.governance-summary-bar')).toContainText('K8s 集群');
+    await expect(page.locator('.governance-summary-bar')).toContainText('集群管理');
     await expect(page.locator('.system-list__table-card')).toBeVisible();
     await expectNoVisibleK8sI18nKeys(page);
     await page.screenshot({ path: testInfo.outputPath('k8s-cluster-desktop.png') });
@@ -119,7 +119,7 @@ test.describe('K8s business module smoke', () => {
     const row = page.locator('.arco-table-tr').filter({ hasText: 'metrics-server' }).first();
     await expect(row).toBeVisible();
     await row.getByText('事件', { exact: true }).click();
-    await expect(page.getByText('事件 - metrics-server')).toBeVisible();
+    await expect(page.getByText('Deployment: kube-system/metrics-server')).toBeVisible();
     await expect(page.getByText('Unhealthy')).toBeVisible();
     await expect(page.getByText('Pod/metrics-server-abc')).toBeVisible();
     await expectNoVisibleK8sI18nKeys(page);
@@ -188,32 +188,35 @@ test.describe('K8s business module smoke', () => {
 // never existed in the seed — without a single test noticing. These fixtures
 // exercise the UI/HTTP contract only; the real collect path against a live
 // cluster is covered by the runtime acceptance lane (accept-ing-2303).
-async function installIngressFixture(page: Page) {
+async function installIngressFixture(page: Page, options?: { emptyClusters?: () => boolean }) {
   await page.route('**/api/v1/business/k8s/clusters**', async (route) => {
+    const isEmpty = options?.emptyClusters?.() ?? false;
     await route.fulfill({
       json: {
         code: 200,
         message: 'success',
         data: {
-          items: [
-            {
-              id: 41,
-              code: 'accepted-ingress',
-              name: 'accepted-ingress',
-              environment: 'dev',
-              businessScopeId: 3,
-              businessScopeName: 'accepted-ingress',
-              deptId: 0,
-              apiServer: 'https://115.190.251.143:6443',
-              version: 'v1.36.3+k3s1',
-              status: 'healthy',
-              totalNodes: 1,
-              readyNodes: 1,
-              totalPods: 18,
-              runningPods: 16,
-            },
-          ],
-          total: 1,
+          items: isEmpty
+            ? []
+            : [
+                {
+                  id: 41,
+                  code: 'accepted-ingress',
+                  name: 'accepted-ingress',
+                  environment: 'dev',
+                  businessScopeId: 3,
+                  businessScopeName: 'accepted-ingress',
+                  deptId: 0,
+                  apiServer: 'https://115.190.251.143:6443',
+                  version: 'v1.36.3+k3s1',
+                  status: 'healthy',
+                  totalNodes: 1,
+                  readyNodes: 1,
+                  totalPods: 18,
+                  runningPods: 16,
+                },
+              ],
+          total: isEmpty ? 0 : 1,
           page: 1,
           pageSize: 100,
         },
@@ -298,10 +301,11 @@ test.describe('K8s ingress snapshot collection page', () => {
         (color) => localStorage.setItem('pantheon_color_mode', color),
         mode,
       );
-      await installIngressFixture(page);
+      let emptyClusters = true;
+      await installIngressFixture(page, { emptyClusters: () => emptyClusters });
 
-      // State 1: no cluster selected — the collect entry must still be present
-      // and inert, which is exactly what the missing permission key broke.
+      // State 1: no cluster available/selected — the collect entry must still be
+      // present and inert, which is exactly what the missing permission key broke.
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/business/k8s/ingress', { waitUntil: 'domcontentloaded' });
       await expect(page).toHaveURL(/\/business\/k8s\/ingress$/);
@@ -313,9 +317,10 @@ test.describe('K8s ingress snapshot collection page', () => {
       await expectNoVisibleK8sI18nKeys(page);
       await page.screenshot({ path: testInfo.outputPath(`ingress-${mode}-desktop-empty.png`) });
 
-      // State 2: cluster selected — snapshot rows, host tags, and an enabled entry.
-      await page.locator('.arco-select-view').first().click();
-      await page.locator('.arco-select-option', { hasText: 'accepted-ingress' }).first().click();
+      // State 2: clusters available — K8sContextBar auto-selects the first cluster
+      // and loads snapshot rows, host tags, and an enabled collect entry.
+      emptyClusters = false;
+      await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(collect).toBeEnabled();
       const table = page.locator('.system-list__table-card');
       await expect(table).toContainText('accepted-web');

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Card,
   Form,
   Input,
   Message,
@@ -216,15 +217,15 @@ export default function DeployCredentialList() {
       width: canUpdate && canDelete ? TABLE_ACTION_COLUMN_WIDTH.compact : TABLE_ACTION_COLUMN_WIDTH.single,
       fixed: 'right',
       render: (_: unknown, row: DeployCredentialRow) => (
-        <Space>
+        <Space className="system-list__actions">
           {canUpdate ? (
-            <Button size="mini" icon={<IconEdit />} onClick={() => openEdit(row)}>
+            <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
               {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm title={t('common.deleteConfirm')} onOk={() => void handleDelete(row.id)}>
-              <Button size="mini" status="danger" icon={<IconDelete />}>
+              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
                 {t('common.delete')}
               </Button>
             </Popconfirm>
@@ -281,30 +282,32 @@ export default function DeployCredentialList() {
             ) : undefined
           }
         />
-        {filtered.length === 0 ? (
-          <PageEmpty description={t('business.deploy.credential.empty')} />
-        ) : (
-          <AppTable
-            className="system-list__table"
-            rowKey="id"
-            columns={columns}
-            data={paged}
-            loading={loading}
-            scroll={{ x: 'max-content' }}
-            pagination={buildStandardPagination(t, {
-              current: page,
-              pageSize,
-              total: filtered.length,
-              onChange: (nextPage, nextPageSize) => {
-                setPage(nextPage || 1);
-                if (nextPageSize && nextPageSize !== pageSize) {
-                  setPageSize(nextPageSize);
-                  setPage(1);
-                }
-              },
-            })}
-          />
-        )}
+        <Card className="page-panel system-list__table-card">
+          {filtered.length === 0 ? (
+            <PageEmpty description={t('business.deploy.credential.empty')} />
+          ) : (
+            <AppTable
+              className="system-list__table"
+              rowKey="id"
+              columns={columns}
+              data={paged}
+              loading={loading}
+              scroll={{ x: 'max-content' }}
+              pagination={buildStandardPagination(t, {
+                current: page,
+                pageSize,
+                total: filtered.length,
+                onChange: (nextPage, nextPageSize) => {
+                  setPage(nextPage || 1);
+                  if (nextPageSize && nextPageSize !== pageSize) {
+                    setPageSize(nextPageSize);
+                    setPage(1);
+                  }
+                },
+              })}
+            />
+          )}
+        </Card>
       </Space>
       <AppModal
         visible={visible}

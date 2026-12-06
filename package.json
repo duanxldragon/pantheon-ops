@@ -66,7 +66,9 @@
     "check:coverage": "node scripts/harness/check-coverage.mjs",
     "check:business-boundaries": "node scripts/check-business-module-boundaries.mjs",
     "test:business-boundaries": "node --test tests/scripts/check-business-module-boundaries.test.mjs",
-    "check:business-foundation": "npm run check:business-boundaries && npm run check:business-overlay && npm run test:business-boundaries && npm run test:business-overlay",
+    "check:business-ui-contract": "node scripts/check-business-ui-contract.mjs",
+    "test:business-ui-contract": "node --test tests/scripts/check-business-ui-contract.test.mjs",
+    "check:business-foundation": "npm run check:business-boundaries && npm run check:business-overlay && npm run check:business-ui-contract && npm run test:business-boundaries && npm run test:business-overlay && npm run test:business-ui-contract",
     "check:gorm-sql-literal": "node scripts/check-gorm-sql-literal.mjs",
     "test:gorm-sql-literal": "node --test tests/scripts/check-gorm-sql-literal.test.mjs"
   },

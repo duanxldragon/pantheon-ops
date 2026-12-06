@@ -116,8 +116,10 @@ type UpsertOIDCConfigRequest struct {
 	ClusterID          uint64   `json:"clusterId" binding:"required"`
 	IssuerURL          string   `json:"issuerUrl" binding:"required"`
 	ClientID           string   `json:"clientId" binding:"required"`
+	UsernameClaim      string   `json:"usernameClaim"`
 	UsernamePrefix     string   `json:"usernamePrefix"`
 	GroupsClaim        string   `json:"groupsClaim"`
+	GroupsPrefix       string   `json:"groupsPrefix"`
 	TokenTTLSeconds    int      `json:"tokenTtlSeconds"`
 	RevocationEndpoint string   `json:"revocationEndpoint"`
 	AllowedAudiences   []string `json:"allowedAudiences"`

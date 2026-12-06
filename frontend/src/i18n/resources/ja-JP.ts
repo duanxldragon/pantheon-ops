@@ -1,8 +1,10 @@
+import businessFallback from './business/ja-JP';
 import enUSFallback from './en-US';
 import jaJPRuntimeFixes from './runtime-fixes.ja-JP';
 
 const jaJPFallback = {
   ...enUSFallback,
+  ...businessFallback,
   'dashboard.operational.stale': 'データが古くなっています',
   'dashboard.operational.partial': '一部の結果',
   'dashboard.operational.refreshing': 'データを更新中…',

@@ -27,6 +27,7 @@ import {
 import BusinessPageHeader from '../shared/BusinessPageHeader';
 import BusinessDetailError from '../shared/BusinessDetailError';
 import { isMissingDetail } from '../shared/detailRequestError';
+import MetricCardGrid from '../shared/MetricCardGrid';
 import { FormSection, usePermission } from '@duanxldragon/pantheon-base-ui';
 import { formatDateTime } from '../../../core/format/dateTime';
 import {
@@ -42,7 +43,7 @@ import {
 } from './api';
 import { getCatalogScopeSummary, type CatalogScopeSummary } from '../service/api';
 import '../../../assets/list-page.css';
-import '../cmdb/cmdb.css';
+import '../shared/ops-shared.css';
 
 // Page size for the server-paginated environment summary card.
 const ENVIRONMENT_PAGE_SIZE = 10;
@@ -553,33 +554,15 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
         }
       />
       <Space direction="vertical" size={16} className="system-page-template">
-        <Card className="page-panel system-page-hero cmdb-page__hero">
-          <div className="system-page-hero__top">
-            <div className="system-page-hero__copy">
-              <span className="system-page-hero__eyebrow">
-                {t('business.bizscope.hero.eyebrow')}
-              </span>
-              <Typography.Title
-                heading={5}
-                className="system-page-hero__title cmdb-page__hero-title"
-              >
-                {detail.name}
-              </Typography.Title>
-              <Typography.Text type="secondary" className="system-page-hero__desc">
-                {t('business.bizscope.detailLead')}
-              </Typography.Text>
-            </div>
-          </div>
-          <div className="cmdb-page__hero-grid">
-            {hostHeroStats.map((item) => (
-              <div key={item.key} className="cmdb-page__hero-metric">
-                <span className="cmdb-page__hero-label">{item.label}</span>
-                <span className="cmdb-page__hero-value">{item.value}</span>
-                <span className="cmdb-page__hero-hint">{item.hint}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <MetricCardGrid
+          columns={4}
+          items={hostHeroStats.map((item) => ({
+            key: item.key,
+            label: item.label,
+            value: item.value,
+            hint: item.hint,
+          }))}
+        />
         {canViewCatalog ? (
           <Card className="page-panel">
             <FormSection title={t('business.bizscope.catalogSummaryTitle')}>

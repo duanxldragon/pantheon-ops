@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import K8sContextBar from '../../../../src/modules/business/k8s/components/K8sContextBar';
 import K8sRbacConsole from '../../../../src/modules/business/k8s/rbac/K8sRbacConsole';
@@ -25,6 +25,7 @@ const k8sApiMocks = vi.hoisted(() => ({
   getK8sSyncDrifts: vi.fn(),
   getK8sSyncLineage: vi.fn(),
   getK8sOidcConfig: vi.fn(),
+  saveK8sOidcConfig: vi.fn(),
   probeK8sOidc: vi.fn(),
   generateK8sOidcKubeconfig: vi.fn(),
 }));
@@ -45,7 +46,6 @@ vi.mock('../../../../src/modules/business/k8s/api', () => ({
   updateK8sSyncResourceOwnership: vi.fn(),
   acknowledgeK8sSyncDrift: vi.fn(),
   resolveK8sSyncDrift: vi.fn(),
-  saveK8sOidcConfig: vi.fn(),
 }));
 
 const sampleClusters: K8sClusterRow[] = [
@@ -172,12 +172,23 @@ describe('K8s ContextBar, RBAC Console, Sync Center & OIDC Workbench', () => {
     expect(screen.getByText('2/2')).toBeTruthy();
   });
 
-  it('loads OIDC config for selected cluster in K8sOidcWorkbench', async () => {
+  it('loads OIDC config for selected cluster and probes read-only with canonical contract', async () => {
+    k8sApiMocks.probeK8sOidc.mockResolvedValue({
+      reachable: true,
+      apiServerCompatible: true,
+      issuer: 'https://idp.local/realms/ops',
+      recommendedFlags: ['--oidc-username-claim=sub', '--oidc-username-prefix=pantheon:'],
+    });
     render(<K8sOidcWorkbench clusters={sampleClusters} canManage />);
     await waitFor(() => {
       expect(k8sApiMocks.getK8sOidcConfig).toHaveBeenCalledWith(1);
     });
-    expect(screen.getByText('business.k8s.oidc.probe')).toBeTruthy();
-    expect(screen.getByText('business.k8s.oidc.generateKubeconfig')).toBeTruthy();
+    fireEvent.click(screen.getByText('business.k8s.oidc.probe'));
+    await waitFor(() => {
+      expect(k8sApiMocks.probeK8sOidc).toHaveBeenCalledWith({ clusterId: 1 });
+    });
+    expect(k8sApiMocks.saveK8sOidcConfig).not.toHaveBeenCalled();
+    expect(screen.getByText('business.k8s.oidc.compatible')).toBeTruthy();
+    expect(screen.getByText('https://idp.local/realms/ops')).toBeTruthy();
   });
 });

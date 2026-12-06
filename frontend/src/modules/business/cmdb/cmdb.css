@@ -97,11 +97,11 @@
 }
 
 .cmdb-page__group-row--active .arco-table-td {
-  background: color-mix(in srgb, var(--brand-primary) 6%, #fff);
+  background: color-mix(in srgb, var(--brand-primary) 8%, var(--panel-bg-solid));
 }
 
 .cmdb-page__group-row--active:hover .arco-table-td {
-  background: color-mix(in srgb, var(--brand-primary) 10%, #fff);
+  background: color-mix(in srgb, var(--brand-primary) 14%, var(--panel-bg-solid));
 }
 
 @media (max-width: 1280px) {
