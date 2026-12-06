@@ -56,7 +56,9 @@ type fileDistMenuSeed struct {
 var fileDistMenuSeeds = []fileDistMenuSeed{
 	{Key: "filedist", TitleKey: fileDistMenuTitleKey, Path: fileDistDirPath, Type: "M", Icon: "storage", RouteName: fileDistDirRouteName, Module: fileDistModuleKey, Sort: 5},
 	{Key: "filedist-files", TitleKey: fileDistFilesTitleKey, Path: fileDistMenuPath, Component: fileDistComponentKey, PagePerm: fileDistPagePermission, ParentPath: fileDistDirPath, Type: "C", Icon: "storage", RouteName: fileDistRouteName, Module: fileDistModuleKey, Sort: 1},
-	{Key: "filedist-tasks", TitleKey: fileDistTasksTitleKey, Path: fileDistTasksMenuPath, Component: fileDistTasksComponent, PagePerm: fileDistPagePermission, ParentPath: fileDistDirPath, Type: "C", Icon: "send", RouteName: fileDistTasksRouteName, Module: fileDistModuleKey, Sort: 2},
+	// Only filedist-files owns the shared pagePerm in system_menu so RoleList's
+	// pagePermissionTree (keyed by pagePerm) never emits duplicate React keys.
+	{Key: "filedist-tasks", TitleKey: fileDistTasksTitleKey, Path: fileDistTasksMenuPath, Component: fileDistTasksComponent, ParentPath: fileDistDirPath, Type: "C", Icon: "send", RouteName: fileDistTasksRouteName, Module: fileDistModuleKey, Sort: 2},
 	// Action permissions the pages declare; without them a non-admin
 	// role cannot be granted create/update/delete after the fail-closed switch.
 	{Key: "filedist-list", TitleKey: fileDistPermListKey, Perms: fileDistPagePermission, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 1},

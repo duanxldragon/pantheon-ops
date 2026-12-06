@@ -208,8 +208,16 @@ export default function TemplateDagCanvas({
                         }}
                         data-dag-node-index={node.index}
                         className={nodeClasses}
+                        role={!readOnly && onFocusStep ? 'button' : undefined}
+                        tabIndex={!readOnly && onFocusStep ? 0 : undefined}
                         onClick={() => {
                           if (!readOnly && onFocusStep) onFocusStep(node.index);
+                        }}
+                        onKeyDown={(e) => {
+                          if (!readOnly && onFocusStep && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            onFocusStep(node.index);
+                          }
                         }}
                       >
                         <div className="deploy-dag__node-head">

@@ -19,7 +19,8 @@ export const FiledistModule = defineModule({
       routeName: 'filedist-task-list',
       titleKey: 'operations.filedist.tasks.menu',
       icon: 'file',
-      pagePermission: 'business:filedist:list',
+      // Only filedist-files owns business:filedist:list in system_menu so
+      // RoleList pagePermissionTree never emits duplicate React keys.
       componentKey: 'business/filedist/DistributionTaskList',
     },
     {
