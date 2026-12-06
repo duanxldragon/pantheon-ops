@@ -407,7 +407,7 @@ export default function ArgoCDAppDetailDrawer({
         <Tabs activeTab={activeTab} onChange={(val) => setActiveTab(val as typeof activeTab)}>
           <Tabs.TabPane key="overview" title={t(key('detail.tabOverview'))}>
             <Space direction="vertical" size={16} className="ops-full-width">
-              <div className="ops-gitops-pipeline" role="region" aria-label={t(key('flow.pipelineTitle'))}>
+              <section className="ops-gitops-pipeline" aria-label={t(key('flow.pipelineTitle'))}>
                 <div className="ops-gitops-pipeline__stage">
                   <Typography.Text type="secondary" className="ops-text-caption">
                     {t(key('flow.stageSource'))}
@@ -457,7 +457,7 @@ export default function ArgoCDAppDetailDrawer({
                     </Tag>
                   </Space>
                 </div>
-              </div>
+              </section>
               <Descriptions
                 column={2}
                 data={[

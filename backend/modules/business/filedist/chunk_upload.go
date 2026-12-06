@@ -81,7 +81,7 @@ func isHexUploadID(id string) bool {
 		return false
 	}
 	for _, r := range id {
-		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f')) {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
 			return false
 		}
 	}
@@ -116,12 +116,15 @@ func (s *StorageService) InitChunkUpload(req ChunkUploadInitRequest, ownerUserID
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Join(os.TempDir(), "pantheon-filedist-chunks")
-	if err := os.MkdirAll(root, 0750); err != nil {
-		return nil, err
+	stagingBase := ""
+	if storage.Type == storageTypeLocal && strings.TrimSpace(storage.BasePath) != "" {
+		stagingBase = filepath.Join(filepath.Clean(storage.BasePath), ".chunk-staging")
+		if err := os.MkdirAll(stagingBase, 0700); err != nil {
+			return nil, err
+		}
 	}
-	dir := filepath.Join(root, uploadID)
-	if err := os.MkdirAll(dir, 0750); err != nil {
+	dir, err := os.MkdirTemp(stagingBase, "pantheon-chunk-*")
+	if err != nil {
 		return nil, err
 	}
 

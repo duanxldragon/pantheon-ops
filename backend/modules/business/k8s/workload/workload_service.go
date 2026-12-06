@@ -78,6 +78,15 @@ type DashboardWorkloadSummary struct {
 	Items           []DashboardWorkloadItem `json:"items"`
 }
 
+func selectDashboardCluster(clusters []cluster.ClusterResponse) cluster.ClusterResponse {
+	for _, item := range clusters {
+		if strings.EqualFold(item.Status, "healthy") {
+			return item
+		}
+	}
+	return clusters[0]
+}
+
 // DashboardSummary samples up to limit Deployments from the first visible cluster
 // while honoring tenant and namespace bindings. Unreachable or empty clusters degrade
 // cleanly to an empty snapshot so the home widget never breaks.
@@ -97,13 +106,7 @@ func (s *WorkloadService) DashboardSummary(limit int, dataScope *common.DataScop
 	if err != nil || clusters == nil || len(clusters.Items) == 0 {
 		return summary
 	}
-	selected := clusters.Items[0]
-	for _, item := range clusters.Items {
-		if strings.EqualFold(item.Status, "healthy") {
-			selected = item
-			break
-		}
-	}
+	selected := selectDashboardCluster(clusters.Items)
 	summary.ClusterID = selected.ID
 	summary.BusinessScopeID = selected.BusinessScopeID
 

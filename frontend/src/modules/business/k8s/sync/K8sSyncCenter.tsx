@@ -256,22 +256,27 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
             },
           },
           categories: kinds.map((k) => ({ name: k })),
-          data: lineage.nodes.map((n) => ({
-            id: n.id,
-            name: `${n.kind}: ${n.name}`,
-            category: kinds.indexOf(n.kind || 'Resource'),
-            symbolSize: n.kind === 'Node' ? 38 : n.kind === 'App' ? 32 : 26,
-            itemStyle: {
-              color: LIFECYCLE_NODE_COLORS[n.lifecycleState || ''] || '#4f46e5',
-            },
-            label: {
-              show: true,
-              position: 'bottom',
-              fontSize: 11,
-              formatter: n.name.length > 22 ? `${n.name.slice(0, 20)}…` : n.name,
-            },
-            rawNode: n,
-          })),
+          data: lineage.nodes.map((n) => {
+            let symbolSize = 26;
+            if (n.kind === 'Node') symbolSize = 38;
+            else if (n.kind === 'App') symbolSize = 32;
+            return {
+              id: n.id,
+              name: `${n.kind}: ${n.name}`,
+              category: kinds.indexOf(n.kind || 'Resource'),
+              symbolSize,
+              itemStyle: {
+                color: LIFECYCLE_NODE_COLORS[n.lifecycleState || ''] || '#4f46e5',
+              },
+              label: {
+                show: true,
+                position: 'bottom',
+                fontSize: 11,
+                formatter: n.name.length > 22 ? `${n.name.slice(0, 20)}…` : n.name,
+              },
+              rawNode: n,
+            };
+          }),
           links: lineage.edges.map((e) => ({
             source: e.from,
             target: e.to,

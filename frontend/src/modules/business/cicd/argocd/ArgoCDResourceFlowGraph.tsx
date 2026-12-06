@@ -62,6 +62,109 @@ export interface ArgoCDResourceFlowGraphProps {
   readonly onOpenWorkload?: (node: ArgoCDResourceTreeNode) => void;
 }
 
+function resolveParentIds(
+  node: ArgoCDResourceTreeNode,
+  rootId: string,
+  byUid: Map<string, ArgoCDResourceTreeNode>,
+  byTriple: Map<string, ArgoCDResourceTreeNode>,
+): string[] {
+  const id = resourceKey(node);
+  const parents: string[] = [];
+  for (const ref of node.parentRefs || []) {
+    const parent =
+      (ref.uid ? byUid.get(ref.uid) : undefined) ||
+      byTriple.get(`${ref.kind || ''}/${node.namespace || ''}/${ref.name || ''}`);
+    if (!parent) continue;
+    const pId = resourceKey(parent);
+    if (pId !== id && !parents.includes(pId)) {
+      parents.push(pId);
+    }
+  }
+  return parents.length > 0 ? parents : [rootId];
+}
+
+function buildArgoCDFlowLayout(
+  app: ArgoCDApplicationRow,
+  nodes: readonly ArgoCDResourceTreeNode[],
+  syncStatus?: string,
+  healthStatus?: string,
+): { layers: FlowNode[][]; edges: FlowEdge[] } {
+  const rootId = `app:${app.id}`;
+  const byUid = new Map<string, ArgoCDResourceTreeNode>();
+  const byTriple = new Map<string, ArgoCDResourceTreeNode>();
+  for (const node of nodes) {
+    if (node.uid) byUid.set(node.uid, node);
+    byTriple.set(`${node.kind}/${node.namespace || ''}/${node.name}`, node);
+  }
+
+  const parentMap = new Map<string, string[]>();
+  for (const node of nodes) {
+    parentMap.set(resourceKey(node), resolveParentIds(node, rootId, byUid, byTriple));
+  }
+
+  const depthMemo = new Map<string, number>([[rootId, 0]]);
+  const visiting = new Set<string>();
+  const getDepth = (id: string): number => {
+    if (depthMemo.has(id)) return depthMemo.get(id)!;
+    if (visiting.has(id)) return 1;
+    visiting.add(id);
+    const parents = parentMap.get(id) ?? [rootId];
+    let maxParent = 0;
+    for (const pid of parents) {
+      maxParent = Math.max(maxParent, getDepth(pid));
+    }
+    visiting.delete(id);
+    const d = Math.min(maxParent + 1, 6);
+    depthMemo.set(id, d);
+    return d;
+  };
+
+  const flowNodes: FlowNode[] = [
+    {
+      id: rootId,
+      kind: 'Application',
+      name: app.name,
+      namespace: app.destinationNamespace || 'default',
+      health: healthStatus || app.healthStatus || '-',
+      syncStatus: syncStatus || app.syncStatus || app.status || '-',
+      isRoot: true,
+      depth: 0,
+      parentIds: [],
+    },
+  ];
+
+  for (const node of nodes) {
+    const id = resourceKey(node);
+    flowNodes.push({
+      id,
+      kind: node.kind,
+      name: node.name,
+      namespace: node.namespace,
+      health: node.health?.status || node.status || '-',
+      syncStatus: node.syncStatus,
+      depth: getDepth(id),
+      parentIds: parentMap.get(id) ?? [rootId],
+      raw: node,
+    });
+  }
+
+  const maxDepth = flowNodes.reduce((acc, n) => Math.max(acc, n.depth), 0);
+  const layers: FlowNode[][] = Array.from({ length: maxDepth + 1 }, () => []);
+  const edges: FlowEdge[] = [];
+  for (const fn of flowNodes) {
+    layers[fn.depth].push(fn);
+    for (const pid of fn.parentIds) {
+      edges.push({
+        key: `${pid}->${fn.id}`,
+        fromId: pid,
+        toId: fn.id,
+        tone: resolveTone(fn.health, fn.syncStatus),
+      });
+    }
+  }
+  return { layers, edges };
+}
+
 export default function ArgoCDResourceFlowGraph({
   app,
   nodes,
@@ -71,105 +174,15 @@ export default function ArgoCDResourceFlowGraph({
   onOpenWorkload,
 }: ArgoCDResourceFlowGraphProps) {
   const { t } = useTranslation();
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const nodeRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
   const [curves, setCurves] = useState<CurveSpec[]>([]);
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
-  const { layers, edges } = useMemo(() => {
-    const rootId = `app:${app.id}`;
-    const byUid = new Map<string, ArgoCDResourceTreeNode>();
-    const byTriple = new Map<string, ArgoCDResourceTreeNode>();
-    for (const node of nodes) {
-      if (node.uid) byUid.set(node.uid, node);
-      byTriple.set(`${node.kind}/${node.namespace || ''}/${node.name}`, node);
-    }
-
-    const parentMap = new Map<string, string[]>();
-    for (const node of nodes) {
-      const id = resourceKey(node);
-      const parents: string[] = [];
-      for (const ref of node.parentRefs || []) {
-        const parent =
-          (ref.uid ? byUid.get(ref.uid) : undefined) ||
-          byTriple.get(`${ref.kind || ''}/${node.namespace || ''}/${ref.name || ''}`);
-        if (parent) {
-          const pId = resourceKey(parent);
-          if (pId !== id && !parents.includes(pId)) {
-            parents.push(pId);
-          }
-        }
-      }
-      parentMap.set(id, parents.length > 0 ? parents : [rootId]);
-    }
-
-    // Compute topological depth (root = 0, direct resources = 1, ReplicaSet = 2, Pod = 3, etc.)
-    const depthMemo = new Map<string, number>([[rootId, 0]]);
-    const visiting = new Set<string>();
-    const getDepth = (id: string): number => {
-      if (depthMemo.has(id)) return depthMemo.get(id)!;
-      if (visiting.has(id)) return 1;
-      visiting.add(id);
-      const parents = parentMap.get(id) ?? [rootId];
-      let maxParent = 0;
-      for (const pid of parents) {
-        maxParent = Math.max(maxParent, getDepth(pid));
-      }
-      visiting.delete(id);
-      const d = Math.min(maxParent + 1, 6);
-      depthMemo.set(id, d);
-      return d;
-    };
-
-    const flowNodes: FlowNode[] = [
-      {
-        id: rootId,
-        kind: 'Application',
-        name: app.name,
-        namespace: app.destinationNamespace || 'default',
-        health: healthStatus || app.healthStatus || '-',
-        syncStatus: syncStatus || app.syncStatus || app.status || '-',
-        isRoot: true,
-        depth: 0,
-        parentIds: [],
-      },
-    ];
-
-    for (const node of nodes) {
-      const id = resourceKey(node);
-      flowNodes.push({
-        id,
-        kind: node.kind,
-        name: node.name,
-        namespace: node.namespace,
-        health: node.health?.status || node.status || '-',
-        syncStatus: node.syncStatus,
-        depth: getDepth(id),
-        parentIds: parentMap.get(id) ?? [rootId],
-        raw: node,
-      });
-    }
-
-    const maxDepth = flowNodes.reduce((acc, n) => Math.max(acc, n.depth), 0);
-    const grouped: FlowNode[][] = Array.from({ length: maxDepth + 1 }, () => []);
-    for (const fn of flowNodes) {
-      grouped[fn.depth].push(fn);
-    }
-
-    const flowEdges: FlowEdge[] = [];
-    for (const fn of flowNodes) {
-      for (const pid of fn.parentIds) {
-        flowEdges.push({
-          key: `${pid}->${fn.id}`,
-          fromId: pid,
-          toId: fn.id,
-          tone: resolveTone(fn.health, fn.syncStatus),
-        });
-      }
-    }
-
-    return { layers: grouped, edges: flowEdges };
-  }, [app, healthStatus, nodes, syncStatus]);
+  const { layers, edges } = useMemo(
+    () => buildArgoCDFlowLayout(app, nodes, syncStatus, healthStatus),
+    [app, healthStatus, nodes, syncStatus],
+  );
 
   const recomputeCurves = useCallback(() => {
     const container = containerRef.current;
@@ -217,7 +230,7 @@ export default function ArgoCDResourceFlowGraph({
   };
 
   return (
-    <div ref={containerRef} className="ops-flow-canvas" role="region" aria-label={t('business.cicd.argocd.detail.tabResourceTree')}>
+    <section ref={containerRef} className="ops-flow-canvas" aria-label={t('business.cicd.argocd.detail.tabResourceTree')}>
       {curves.length > 0 && canvasSize.width > 0 ? (
         <svg className="ops-flow-canvas__svg" width={canvasSize.width} height={canvasSize.height} aria-hidden="true">
           <defs>
@@ -250,7 +263,7 @@ export default function ArgoCDResourceFlowGraph({
       <div className="ops-flow-layers">
         {layers.map((layer, depth) =>
           layer.length === 0 ? null : (
-            <div key={`argocd-layer-${depth}`} className="ops-flow-layer">
+            <div key={layer[0].id} className="ops-flow-layer">
               <Typography.Text type="secondary" className="ops-flow-layer__title">
                 {stageLabel(depth)}
               </Typography.Text>
@@ -323,6 +336,6 @@ export default function ArgoCDResourceFlowGraph({
           ),
         )}
       </div>
-    </div>
+    </section>
   );
 }
