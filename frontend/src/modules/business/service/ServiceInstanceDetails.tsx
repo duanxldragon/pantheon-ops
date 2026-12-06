@@ -164,7 +164,6 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
             { label: t('business.service.instance.currentVersion'), value: instance.currentVersion || '-' },
             { label: t('business.service.instance.observed'), value: translateObservedState(t, instance.observedState) },
             { label: t('business.service.instance.health'), value: translateHealthState(t, instance.healthState) },
-            ...(instance.healthMessage ? [{ label: t('business.service.instance.healthMessage'), value: instance.healthMessage }] : []),
           ]} />
           {hasPerm('business:deploy:task:view') && <InstanceDeployments id={instance.id} canOpenTask={hasPerm('business:deploy:task:detail')} />}
         </Space>

@@ -1,8 +1,10 @@
+import businessFallback from './business/fr-FR';
 import enUSFallback from './en-US';
 import frFRRuntimeFixes from './runtime-fixes.fr-FR';
 
 const frFRFallback = {
   ...enUSFallback,
+  ...businessFallback,
   'dashboard.operational.stale': 'Données périmées',
   'dashboard.operational.partial': 'Résultats partiels',
   'dashboard.operational.refreshing': 'Actualisation des données…',

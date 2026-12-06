@@ -8,10 +8,18 @@ import (
 
 const (
 	fileDistModuleKey      = "business.filedist"
+	fileDistDirPath        = "/business/filedist"
+	fileDistDirRouteName   = "filedist"
 	fileDistMenuTitleKey   = "operations.filedist.menu"
+	fileDistFilesTitleKey  = "operations.filedist.files.menu"
+	fileDistTasksTitleKey  = "operations.filedist.tasks.menu"
+	fileDistTaskDetailKey  = "operations.filedist.task.detail"
 	fileDistMenuPath       = "/business/filedist/files"
+	fileDistTasksMenuPath  = "/business/filedist/tasks"
 	fileDistRouteName      = "filedist-file-list"
-	fileDistComponentKey   = "business/filedist/FiledistList"
+	fileDistTasksRouteName = "filedist-task-list"
+	fileDistComponentKey   = "business/filedist/FileLibraryPage"
+	fileDistTasksComponent = "business/filedist/DistributionTaskList"
 	fileDistPagePermission = "business:filedist:list"
 
 	fileDistPermListKey   = "business.filedist.permission.list"
@@ -46,12 +54,14 @@ type fileDistMenuSeed struct {
 }
 
 var fileDistMenuSeeds = []fileDistMenuSeed{
-	{Key: "filedist-files", TitleKey: fileDistMenuTitleKey, Path: fileDistMenuPath, Component: fileDistComponentKey, PagePerm: fileDistPagePermission, Type: "C", Icon: "storage", RouteName: fileDistRouteName, Module: fileDistModuleKey, Sort: 5},
-	// Action permissions the page already declares; without them a non-admin
+	{Key: "filedist", TitleKey: fileDistMenuTitleKey, Path: fileDistDirPath, Type: "M", Icon: "storage", RouteName: fileDistDirRouteName, Module: fileDistModuleKey, Sort: 5},
+	{Key: "filedist-files", TitleKey: fileDistFilesTitleKey, Path: fileDistMenuPath, Component: fileDistComponentKey, PagePerm: fileDistPagePermission, ParentPath: fileDistDirPath, Type: "C", Icon: "storage", RouteName: fileDistRouteName, Module: fileDistModuleKey, Sort: 1},
+	{Key: "filedist-tasks", TitleKey: fileDistTasksTitleKey, Path: fileDistTasksMenuPath, Component: fileDistTasksComponent, PagePerm: fileDistPagePermission, ParentPath: fileDistDirPath, Type: "C", Icon: "send", RouteName: fileDistTasksRouteName, Module: fileDistModuleKey, Sort: 2},
+	// Action permissions the pages declare; without them a non-admin
 	// role cannot be granted create/update/delete after the fail-closed switch.
 	{Key: "filedist-list", TitleKey: fileDistPermListKey, Perms: fileDistPagePermission, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 1},
 	{Key: "filedist-create", TitleKey: fileDistPermCreateKey, Perms: fileDistPermCreate, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 2},
-	{Key: "filedist-update", TitleKey: fileDistPermUpdateKey, Perms: fileDistPermUpdate, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 3},
+	{Key: "filedist-update", TitleKey: fileDistPermUpdateKey, Perms: fileDistPermUpdate, ParentPath: fileDistTasksMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 3},
 	{Key: "filedist-delete", TitleKey: fileDistPermDeleteKey, Perms: fileDistPermDelete, ParentPath: fileDistMenuPath, Type: "F", Module: fileDistModuleKey, Sort: 4},
 }
 
@@ -213,7 +223,7 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 			if permission == "" {
 				permission = seed.Perms
 			}
-			if err := ensureFileDistAdminBinding(tx, menuID, permission); err != nil {
+			if err := ensureFileDistAdminBinding(tx, menuID, seed.Type, permission); err != nil {
 				return err
 			}
 		}
@@ -228,6 +238,12 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 		for _, item := range append([]fileDistI18nSeed{
 			{Locale: "zh-CN", Group: "menu", Key: fileDistMenuTitleKey, Value: "文件分发"},
 			{Locale: "en-US", Group: "menu", Key: fileDistMenuTitleKey, Value: "File Distribution"},
+			{Locale: "zh-CN", Group: "menu", Key: fileDistFilesTitleKey, Value: "文件库"},
+			{Locale: "en-US", Group: "menu", Key: fileDistFilesTitleKey, Value: "File Library"},
+			{Locale: "zh-CN", Group: "menu", Key: fileDistTasksTitleKey, Value: "分发任务"},
+			{Locale: "en-US", Group: "menu", Key: fileDistTasksTitleKey, Value: "Distribution Tasks"},
+			{Locale: "zh-CN", Group: "page", Key: fileDistTaskDetailKey, Value: "分发任务详情"},
+			{Locale: "en-US", Group: "page", Key: fileDistTaskDetailKey, Value: "Distribution Task Detail"},
 			{Locale: "zh-CN", Group: "permission", Key: fileDistPermListKey, Value: "查看文件分发"},
 			{Locale: "en-US", Group: "permission", Key: fileDistPermListKey, Value: "View file distribution"},
 			{Locale: "zh-CN", Group: "permission", Key: fileDistPermCreateKey, Value: "创建存储/上传/任务"},
@@ -263,18 +279,18 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 	})
 }
 
-func ensureFileDistAdminBinding(db *gorm.DB, menuID uint64, pagePermission string) error {
+func ensureFileDistAdminBinding(db *gorm.DB, menuID uint64, menuType string, pagePermission string) error {
 	if menuID == 0 || !db.Migrator().HasTable("system_role") {
 		return nil
 	}
 	var roleID uint64
-	if err := db.Table("system_role").Select("id").Where("role_key = ?", "admin").Limit(1).Pluck("id", &roleID).Error; err != nil {
+	if err := db.Table("system_role").Select("id").Where("role_key = ?", "admin").Order("id ASC").Limit(1).Pluck("id", &roleID).Error; err != nil {
 		return err
 	}
 	if roleID == 0 {
 		return nil
 	}
-	if db.Migrator().HasTable("system_role_menu") {
+	if menuType != "F" && db.Migrator().HasTable("system_role_menu") {
 		var count int64
 		if err := db.Table("system_role_menu").Where("role_id = ? AND menu_id = ?", roleID, menuID).Count(&count).Error; err != nil {
 			return err

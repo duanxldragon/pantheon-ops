@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
   buildTaskDetailItems,
+  buildTraceRows,
   isTaskNotFoundError,
   isTaskStatusReached,
   resolveDeployMessage,
   resolveTaskActionPermissions,
   type DeployTaskStatus,
 } from './DeployTaskDetailSections';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -24,6 +25,7 @@ import {
   Select,
   Space,
   Tag,
+  Timeline,
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
@@ -616,6 +618,7 @@ function StartSshModal({
 export default function DeployTaskDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [detailSearchParams, setDetailSearchParams] = useSearchParams();
   const { t } = useTranslation();
   const { hasPerm, isAdmin } = usePermission();
   const [form] = Form.useForm<MarkResultFormValues>();
@@ -965,12 +968,39 @@ export default function DeployTaskDetail() {
           handleRollbackTask={() => { void handleRollbackTask(); }}
           handleDeleteTask={handleDeleteTask}
         />
-        <DeployExecutionWorkbench
-          key={task.id}
-          task={task}
-          stale={detailStale || (streamActive && !streamConnected)}
-          renderHost={() => null}
-        />
+        <Card className="page-panel">
+          <DeployExecutionWorkbench
+            key={task.id}
+            task={task}
+            stale={detailStale || (streamActive && !streamConnected)}
+            renderHost={(host) => {
+              const traceRows = buildTraceRows(host);
+              const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
+              if (!errText && traceRows.length === 0) return null;
+              return (
+                <Space direction="vertical" size={12} className="ops-full-width">
+                  {errText ? <Alert type="error" content={errText} closable={false} /> : null}
+                  {traceRows.length > 0 ? (
+                    <Timeline>
+                      {traceRows.map((tr) => (
+                        <Timeline.Item
+                          key={tr.traceKey}
+                          dotColor="arcoblue"
+                          label={tr.at ? formatDateTime(tr.at) : '-'}
+                        >
+                          <Space size={6} wrap>
+                            {tr.phase ? <Tag size="small">{tr.phase}</Tag> : null}
+                            <Typography.Text>{resolveDeployMessage(t, tr.message)}</Typography.Text>
+                          </Space>
+                        </Timeline.Item>
+                      ))}
+                    </Timeline>
+                  ) : null}
+                </Space>
+              );
+            }}
+          />
+        </Card>
         <Card className="page-panel system-list__table-card">
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <div className="deploy-page__section-top">
@@ -1007,6 +1037,15 @@ export default function DeployTaskDetail() {
                 className="system-list__table"
                 columns={columns}
                 data={task.hosts}
+                onRow={(record) => ({
+                  onClick: () => {
+                    const next = new URLSearchParams(detailSearchParams);
+                    next.set('host', String(record.id));
+                    next.delete('step');
+                    next.delete('firstError');
+                    setDetailSearchParams(next, { replace: true });
+                  },
+                })}
                 pagination={buildStandardPagination(t, { pageSize: 50 })}
               />
             </AsyncContentState>

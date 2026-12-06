@@ -38,6 +38,7 @@ export const DeployModule = defineModule({
       path: 'business/deploy/task/:id',
       routeName: 'deploy-task-detail',
       titleKey: 'operations.deploy.task.detail',
+      activeMenu: '/business/deploy/task',
       componentKey: 'business/deploy/task/DeployTaskDetail',
       pagePermission: 'business:deploy:task:detail',
     },

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-06-ops-five-area-remediation",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows MinGW64 CGO + Local MySQL 8.0 + Redis 7 + Real Host 115.190.251.143 (k3s v1.37.2+k3s1)",
+    "head": "feat/ops-2026-12-06-five-area-remediation"
+  },
+  "commands": [
+    {
+      "command": "node scripts/check-business-ui-contract.mjs --strict && npm run test:business-ui-contract && npm run check:business-overlay && npm run test:business-overlay && npm run check:shared-drift && npm run check:encoding && npm run check:structure && npm run check:duplication",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "UI contract 0/125 (0 legacy baseline), business-ui-contract tests 3/3, business-overlay tests 59/59, shared-drift 900 shared files (0 unexpected drift), encoding 0/5452, structure 0/6483, duplication 0.87%."
+    },
+    {
+      "command": "npm run lint && npm run type-check && npm run build && npx vitest run && npm run audit:i18n-locales",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 ESLint/TS errors, all 14 prebuild gates passed, Vite build 2170 modules, Vitest 71/71 files (495/495 tests), ja-JP/ko-KR/fr-FR all 2615/2615 business keys translated and wired."
+    },
+    {
+      "command": "go vet ./modules/business/... && go test -race -count=1 ./modules/business/k8s/... ./modules/business/filedist ./modules/business/cicd/... ./modules/business/cmdb/... ./modules/business/service ./modules/business/bizscope ./modules/business/deploy/orchestrator",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All modified and core business packages passed with CGO -race against real MySQL 8.0 and Redis."
+    },
+    {
+      "command": "Real-host 115.190.251.143:6443 k3s 10-item RBAC/Drift/OIDC + Sync Lineage verification",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "10/10 kubectl auth can-i, four-eyes approval, spoofed header 403, revocation cleanup, external delete drift self-healing, OIDC read-only probe & kubeconfig export + 47-node/50-edge live Sync lineage passed."
+    },
+    {
+      "command": "Playwright Chromium real-browser visual & UX acceptance across 25 Ops routes (1440x900 light/dark + 390x844 mobile)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Light 25/25, Dark 11/11 (bg=rgb(15,20,28)), Mobile 11/11, Interactive UX 6/6 passed with 0 page errors, 0 console errors, 0 raw i18n keys, 0px overflow."
+    }
+  ],
+  "knownGaps": [
+    "~188 non-business platform/system sameAsEn keys in ja-JP/ko-KR/fr-FR belong to pantheon-base and are left for Base-first upstream remediation."
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-06-ops-five-area-remediation/runtime-verification.txt"
+  ],
+  "runtimeMetrics": [
+    "115.190.251.143:6443 k3s v1.37.2+k3s1: 10/10 RBAC/Drift/OIDC passed; Sync lineage 47 nodes / 50 edges; Playwright 25/25 light, 11/11 dark, 11/11 mobile, 6/6 UX passed."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/cluster/1",
+      "checkedStates": [
+        "default",
+        "dark"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Playwright Chromium live verification passed across 25 routes at 1440x900 (light 25/25, dark 11/11, 0 console/page errors, 0 raw i18n keys, 0px overflow); transient PNG captures inspected and omitted from Git."
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/filedist/tasks",
+      "checkedStates": [
+        "mobile"
+      ],
+      "consoleErrors": [],
+      "visualGap": "Playwright Chromium mobile verification passed across 11 representative routes from all 8 modules at 390x844 (0 console/page errors, 0px overflow)."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-06-ops-five-area-remediation/manifest.json",
+    "taskDoc": ".harness/tasks/2026-12-06-ops-five-area-remediation/2026-12-06-ops-five-area-remediation.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-06-ops-five-area-remediation/",
+    "summaryFile": ".harness/evidence/2026-12-06-ops-five-area-remediation/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/audits/INITIAL-FIVE-AREA-AUDIT.md"
+    ]
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-06-ops-five-area-remediation/runtime-verification.txt",
+    ".harness/evidence/2026-12-06-ops-five-area-remediation/summary.md",
+    ".harness/evidence/2026-12-06-ops-five-area-remediation/review.md",
+    "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md"
+  ]
+}

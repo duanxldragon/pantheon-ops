@@ -12,6 +12,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/ingress"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/install"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
+	k8spkg "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/rbac"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/release"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/secret"
@@ -19,11 +20,16 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/storage"
 	k8ssync "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/sync"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/workload"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/logging"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 const (
@@ -89,6 +95,25 @@ const (
 	k8sBackupPermCreateKey  = "business.k8s.backup.permission.create"
 	k8sBackupPermUpdateKey  = "business.k8s.backup.permission.update"
 	k8sBackupPermDeleteKey  = "business.k8s.backup.permission.delete"
+	operationsK8sRbacMenu   = "operations.k8s.rbac.menu"
+	operationsK8sSyncMenu   = "operations.k8s.sync.menu"
+	operationsK8sOidcMenu   = "operations.k8s.oidc.menu"
+	k8sRbacPermViewKey      = "business.k8s.rbac.permission.view"
+	k8sRbacPermCreateKey    = "business.k8s.rbac.permission.create"
+	k8sRbacPermUpdateKey    = "business.k8s.rbac.permission.update"
+	k8sRbacPermApproveKey   = "business.k8s.rbac.permission.approve"
+	k8sRbacPermRevokeKey    = "business.k8s.rbac.permission.revoke"
+	k8sRbacPermDeleteKey    = "business.k8s.rbac.permission.delete"
+	k8sRbacPermReconcileKey = "business.k8s.rbac.permission.reconcile"
+	k8sRbacPermDriftKey     = "business.k8s.rbac.permission.drift"
+	k8sOidcPermViewKey      = "business.k8s.oidc.permission.view"
+	k8sOidcPermUpdateKey    = "business.k8s.oidc.permission.update"
+	k8sOidcPermExportKey    = "business.k8s.oidc.permission.export"
+	k8sSyncPermViewKey      = "business.k8s.sync.permission.view"
+	k8sSyncPermCreateKey    = "business.k8s.sync.permission.create"
+	k8sSyncPermUpdateKey    = "business.k8s.sync.permission.update"
+	k8sSyncPermDeleteKey    = "business.k8s.sync.permission.delete"
+	k8sSyncPermSyncKey      = "business.k8s.sync.permission.sync"
 	menuPathWhereClause     = "path = ?"
 )
 
@@ -125,6 +150,7 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	if err != nil {
 		panic(err)
 	}
+	installGroup.Use(k8sIdentityAndSecurityMiddleware())
 	installSvc := install.InitInstallModule(installGroup, db, hostService)
 	installSvc.SetClusterService(clusterSvc)
 
@@ -135,6 +161,7 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	if err != nil {
 		panic(err)
 	}
+	backupGroup.Use(k8sIdentityAndSecurityMiddleware())
 	backup.InitBackupModule(backupGroup, db, clusterSvc, namespaceSvc)
 
 	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
@@ -142,9 +169,26 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	if ownerReader, oErr := contracts.RegisteredBusinessOwnerLifecycleReader(); oErr == nil && ownerReader != nil {
 		rbacSvc.Controller().SetOwnerLifecycleReader(ownerReader)
 	}
+	rbacSvc.Controller().SetUserActiveChecker(newDBOwnerActiveChecker(db))
+	rbacSvc.Controller().SetAlertHandler(func(_ context.Context, ev rbac.RBACDriftEvent) {
+		logging.Warn("k8s rbac security drift/revoke alert",
+			zap.Uint64("tenantId", ev.TenantID),
+			zap.Uint64("clusterId", ev.ClusterID),
+			zap.Uint64("grantId", ev.GrantID),
+			zap.String("driftType", ev.DriftType),
+			zap.String("severity", ev.Severity),
+			zap.String("binding", ev.BindingName),
+			zap.String("details", ev.Details))
+	})
 	userHook := rbacSvc.UserStatusChangeHook()
 	contracts.RegisterUserStatusChangeHook("k8s-rbac-revoke", func(ctx context.Context, evt contracts.UserStatusChangeEvent) {
-		_ = userHook(ctx, evt.TenantID, evt.UserID, evt.Action)
+		if err := userHook(ctx, evt.TenantID, evt.UserID, evt.Action); err != nil {
+			logging.Warn("k8s rbac user status revocation hook failed",
+				zap.Uint64("tenantId", evt.TenantID),
+				zap.Uint64("userId", evt.UserID),
+				zap.String("action", evt.Action),
+				zap.Error(err))
+		}
 	})
 	contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
 
@@ -165,7 +209,12 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	contracts.RegisterBackendModules(r, db, contracts.FuncModule{
 		ModuleName: k8sModuleKey,
 		MigrateFunc: func(_ *gorm.DB) error {
-			return migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine)
+			if err := migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine); err != nil {
+				return err
+			}
+			rbacSvc.Start(context.Background())
+			syncEngine.Start(context.Background())
+			return nil
 		},
 		BootstrapFunc: func(_ *gorm.DB) error {
 			if err := migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine); err != nil {
@@ -182,6 +231,7 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 			if err != nil {
 				panic(err)
 			}
+			k8s.Use(k8sIdentityAndSecurityMiddleware())
 
 			clusterHandler.RegisterRoutes(k8s)
 			namespaceHandler.RegisterRoutes(k8s)
@@ -208,4 +258,83 @@ func migrateAll(db *gorm.DB, services ...interface{ Migrate() error }) error {
 		}
 	}
 	return nil
+}
+
+// k8sIdentityAndSecurityMiddleware enforces fail-closed impersonation header
+// spoofing protection across ALL K8s routes, derives the canonical server-side
+// K8s ImpersonationIdentity from the authenticated Ops session, and attaches a
+// DualIdentityAuditRecorder so every user-initiated K8s API call logs both the
+// real Ops actor and the effective K8s impersonated subject/groups.
+func k8sIdentityAndSecurityMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if err := k8spkg.RejectSpoofedImpersonationHeaders(c.Request.Header); err != nil {
+			common.FailWithError(c, common.CodeForbidden, err, err.Error())
+			c.Abort()
+			return
+		}
+		userID := common.GetUserID(c)
+		if userID > 0 {
+			tenantID := uint64(0)
+			if tc := tenant.FromGin(c); tc != nil {
+				tenantID = tc.TenantID
+			}
+			identity := k8spkg.ImpersonationIdentity{
+				TenantID: tenantID,
+				UserID:   userID,
+				Username: c.GetString("username"),
+			}
+			ctx := k8spkg.WithImpersonationIdentity(c.Request.Context(), identity)
+			ctx = k8spkg.WithDualIdentityAuditRecorder(ctx, func(audit k8spkg.DualIdentityAudit) {
+				c.Set("k8s_dual_identity_audit", audit.ToAuditJSON())
+				logging.Info("k8s dual-identity api access",
+					zap.Uint64("clusterId", audit.ClusterID),
+					zap.Uint64("tenantId", audit.TenantID),
+					zap.Uint64("userId", audit.UserID),
+					zap.String("opsUsername", audit.Username),
+					zap.String("proxyIdentity", audit.ProxyIdentity),
+					zap.String("impersonatedSubject", audit.ImpersonatedSubject),
+					zap.Strings("impersonatedGroups", audit.ImpersonatedGroups))
+			})
+			c.Request = c.Request.WithContext(ctx)
+		}
+		c.Next()
+	}
+}
+
+type dbOwnerActiveChecker struct {
+	db *gorm.DB
+}
+
+func newDBOwnerActiveChecker(db *gorm.DB) *dbOwnerActiveChecker {
+	return &dbOwnerActiveChecker{db: db}
+}
+
+// IsOwnerActive checks live enabled status in system_user and system_tenant
+// (status=1 for active user, status='active' for active tenant) so single-user
+// disable, delete, and tenant suspension always revoke K8s access cleanly.
+func (c *dbOwnerActiveChecker) IsOwnerActive(ctx context.Context, tenantID, userID uint64) (bool, bool, error) {
+	if c == nil || c.db == nil || userID == 0 {
+		return true, true, nil
+	}
+	db := c.db.Session(&gorm.Session{Logger: logger.Discard}).WithContext(ctx)
+	if !db.Migrator().HasTable("system_user") {
+		return true, true, nil
+	}
+	var userActiveCount int64
+	if err := db.Table("system_user").
+		Where("id = ? AND deleted_at IS NULL AND status = 1", userID).
+		Count(&userActiveCount).Error; err != nil {
+		return false, false, err
+	}
+	tenantActive := true
+	if tenantID > 0 && db.Migrator().HasTable(&tenant.Tenant{}) {
+		var tenantActiveCount int64
+		if err := db.Model(&tenant.Tenant{}).
+			Where("id = ? AND status = ?", tenantID, tenant.TenantStatusActive).
+			Count(&tenantActiveCount).Error; err != nil {
+			return false, false, err
+		}
+		tenantActive = tenantActiveCount > 0
+	}
+	return tenantActive, userActiveCount > 0, nil
 }

@@ -68,7 +68,7 @@ func TestK8sPermissionRoutesMatchActualActions(t *testing.T) {
 	}
 	expectedMethod := map[string][]string{
 		"list":      {http.MethodGet},
-		"view":      {http.MethodGet},
+		"view":      {http.MethodGet, http.MethodPost},
 		"logs":      {http.MethodGet},
 		"nodes":     {http.MethodGet},
 		"create":    {http.MethodPost},
@@ -77,6 +77,10 @@ func TestK8sPermissionRoutesMatchActualActions(t *testing.T) {
 		"restart":   {http.MethodPost},
 		"rollback":  {http.MethodPost},
 		"reconcile": {http.MethodPost},
+		"approve":   {http.MethodPost},
+		"revoke":    {http.MethodPost},
+		"export":    {http.MethodPost},
+		"drift":     {http.MethodGet, http.MethodPost},
 		"update":    {http.MethodPut, http.MethodPost},
 		"delete":    {http.MethodDelete},
 	}
@@ -106,6 +110,29 @@ func TestK8sPermissionRoutesMatchActualActions(t *testing.T) {
 			if !matched {
 				t.Fatalf("%s binds %s %s; allowed methods %v", key, route.Method, route.Path, allowed)
 			}
+		}
+	}
+}
+
+func TestK8sSeedAndPermissionRoutesParity(t *testing.T) {
+	if err := registerK8sPermissionRoutes(); err != nil {
+		t.Fatalf("registerK8sPermissionRoutes: %v", err)
+	}
+	seededPerms := make(map[string]bool)
+	for _, s := range seeds {
+		if s.Perms != "" {
+			seededPerms[s.Perms] = true
+		}
+		if s.PagePerm != "" {
+			seededPerms[s.PagePerm] = true
+		}
+	}
+	for key := range permissionroutes.Snapshot() {
+		if !strings.HasPrefix(key, "business:k8s:") {
+			continue
+		}
+		if !seededPerms[key] {
+			t.Errorf("permission_routes key %q is not seeded in k8s_seed.go", key)
 		}
 	}
 }

@@ -103,10 +103,10 @@ func seedDeployMenus(db *gorm.DB) error {
 		{Key: "operations-deploy-task-mark-result", ParentKey: deployTaskListRoute, TitleKey: deployTaskPermMarkResultKey, Perms: "business:deploy:task:mark-result", Type: "F", Module: deployModuleKey, Sort: 10},
 		{Key: "operations-deploy-task-export", ParentKey: deployTaskListRoute, TitleKey: deployTaskPermExportKey, Perms: "business:deploy:task:export", Type: "F", Module: deployModuleKey, Sort: 11},
 		{Key: "business-deploy-credential", ParentKey: "deploy", TitleKey: deployCredentialMenuTitleKey, Path: "/business/deploy/credential", Component: "business/deploy/credential/DeployCredentialList", PagePerm: "business:deploy:credential:list", Type: "C", Icon: "lock", Module: deployModuleKey, RouteName: deployCredentialListRoute, Sort: 3},
-		{Key: "operations-deploy-credential-list", ParentKey: deployTaskListRoute, TitleKey: deployCredentialPermListKey, Perms: "business:deploy:credential:list", Type: "F", Module: deployModuleKey, Sort: 12},
-		{Key: "operations-deploy-credential-create", ParentKey: deployTaskListRoute, TitleKey: deployCredentialPermCreateKey, Perms: "business:deploy:credential:create", Type: "F", Module: deployModuleKey, Sort: 13},
-		{Key: "operations-deploy-credential-update", ParentKey: deployTaskListRoute, TitleKey: deployCredentialPermUpdateKey, Perms: "business:deploy:credential:update", Type: "F", Module: deployModuleKey, Sort: 14},
-		{Key: "operations-deploy-credential-delete", ParentKey: deployTaskListRoute, TitleKey: deployCredentialPermDeleteKey, Perms: "business:deploy:credential:delete", Type: "F", Module: deployModuleKey, Sort: 15},
+		{Key: "operations-deploy-credential-list", ParentKey: deployCredentialListRoute, TitleKey: deployCredentialPermListKey, Perms: "business:deploy:credential:list", Type: "F", Module: deployModuleKey, Sort: 1},
+		{Key: "operations-deploy-credential-create", ParentKey: deployCredentialListRoute, TitleKey: deployCredentialPermCreateKey, Perms: "business:deploy:credential:create", Type: "F", Module: deployModuleKey, Sort: 2},
+		{Key: "operations-deploy-credential-update", ParentKey: deployCredentialListRoute, TitleKey: deployCredentialPermUpdateKey, Perms: "business:deploy:credential:update", Type: "F", Module: deployModuleKey, Sort: 3},
+		{Key: "operations-deploy-credential-delete", ParentKey: deployCredentialListRoute, TitleKey: deployCredentialPermDeleteKey, Perms: "business:deploy:credential:delete", Type: "F", Module: deployModuleKey, Sort: 4},
 	})
 }
 

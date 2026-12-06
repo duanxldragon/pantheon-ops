@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, Descriptions, Space, Tag } from '@arco-design/web-react';
+import { Card, Descriptions, Space, Tag, Timeline, Typography } from '@arco-design/web-react';
 import { extractWaterfallSpans } from './traceWaterfallUtils';
 import '../shared/ops-shared.css';
 
@@ -27,6 +27,11 @@ export default function TraceWaterfall({ detail }: TraceWaterfallProps) {
     return { minStart, totalMs: Math.max(0.01, maxEnd - minStart) };
   }, [spans]);
 
+  const rulerTicks = useMemo(
+    () => [0, 0.25, 0.5, 0.75, 1].map((ratio) => `${(bounds.totalMs * ratio).toFixed(1)} ms`),
+    [bounds.totalMs],
+  );
+
   const serviceColorMap = useMemo(() => {
     const map = new Map<string, string>();
     let idx = 0;
@@ -49,7 +54,7 @@ export default function TraceWaterfall({ detail }: TraceWaterfallProps) {
   }
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} className="ops-full-width">
       <Space wrap size={8}>
         <Tag color="arcoblue">{t('business.observability.traces.waterfall.spanCount', { count: spans.length })}</Tag>
         <Tag>{t('business.observability.traces.waterfall.totalDuration', { ms: bounds.totalMs.toFixed(2) })}</Tag>
@@ -59,6 +64,16 @@ export default function TraceWaterfall({ detail }: TraceWaterfallProps) {
       </Space>
 
       <div className="ops-trace-waterfall" role="list" aria-label={t('business.observability.traces.waterfall.title')}>
+        <div className="ops-trace-waterfall__ruler" aria-hidden="true">
+          <span className="ops-text-caption">{t('business.observability.traces.field.service')}</span>
+          <span className="ops-trace-waterfall__ticks">
+            {rulerTicks.map((tick, idx) => (
+              <span key={`${tick}-${idx}`}>{tick}</span>
+            ))}
+          </span>
+          <span className="ops-trace-waterfall__duration">{t('business.observability.traces.field.duration')}</span>
+        </div>
+
         {spans.map((span) => {
           const offsetPct = Math.max(0, Math.min(98, ((span.startTimeMs - bounds.minStart) / bounds.totalMs) * 100));
           const widthPct = Math.max(1.5, Math.min(100 - offsetPct, (span.durationMs / bounds.totalMs) * 100));
@@ -117,11 +132,32 @@ export default function TraceWaterfall({ detail }: TraceWaterfallProps) {
             ]}
           />
           {Object.keys(selectedSpan.attributes).length > 0 ? (
-            <Space wrap size={6} style={{ marginTop: 8 }}>
+            <Space wrap size={6} className="ops-mt-md">
               {Object.entries(selectedSpan.attributes).slice(0, 24).map(([k, v]) => (
                 <Tag key={k} size="small" color="gray">{`${k}=${v}`}</Tag>
               ))}
             </Space>
+          ) : null}
+          {selectedSpan.events.length > 0 ? (
+            <div className="ops-mt-md">
+              <Typography.Text className="ops-text-strong">
+                {t('business.observability.alertCenter.eventDetail.timelineTitle')}
+              </Typography.Text>
+              <Timeline className="ops-mt-md">
+                {selectedSpan.events.map((ev, idx) => (
+                  <Timeline.Item
+                    key={`${ev.name}-${idx}`}
+                    label={
+                      ev.timeMs && ev.timeMs >= bounds.minStart
+                        ? `+${(ev.timeMs - bounds.minStart).toFixed(2)} ms`
+                        : '-'
+                    }
+                  >
+                    <Typography.Text>{ev.name}</Typography.Text>
+                  </Timeline.Item>
+                ))}
+              </Timeline>
+            </div>
           ) : null}
         </Card>
       ) : null}

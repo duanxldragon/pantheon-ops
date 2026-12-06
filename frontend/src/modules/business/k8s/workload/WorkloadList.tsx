@@ -14,7 +14,6 @@ import {
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconRefresh, IconEye, IconInfoCircle, IconCode } from '@arco-design/web-react/icon';
 import {
-  AppDrawer,
   AppModal,
   AppTable,
   SearchToolbar,
@@ -26,20 +25,17 @@ import {
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
+import StatusBadge from '../../shared/StatusBadge';
 import {
-  getK8sWorkloadEvents,
   getK8sWorkloadList,
-  getK8sWorkloadPods,
   restartK8sWorkload,
   scaleK8sWorkload,
-  type K8sEventRow,
-  type K8sPodRow,
   type K8sWorkloadRow,
 } from '../api';
 import K8sContextBar from '../components/K8sContextBar';
-import PodLogViewer from './PodLogViewer';
-import WorkloadDetailDrawer from './WorkloadDetailDrawer';
+import WorkloadDetailDrawer, { type WorkloadDetailTab } from './WorkloadDetailDrawer';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 
 const kindColor: Record<string, string> = {
   Deployment: 'arcoblue',
@@ -47,7 +43,6 @@ const kindColor: Record<string, string> = {
   DaemonSet: 'cyan',
 };
 
-// Page size for each provider cursor request; the backend normalizes the bound.
 const WORKLOAD_PAGE_SIZE = 100;
 
 interface WorkloadTablePanelProps {
@@ -57,14 +52,22 @@ interface WorkloadTablePanelProps {
   readonly data: K8sWorkloadRow[];
   readonly columns: ColumnProps<K8sWorkloadRow>[];
   readonly onRetry: () => void | Promise<void>;
-  // A non-empty provider continuation token: more pages exist beyond the ones
-  // already rendered, even when visibility filters leave this page empty.
   readonly hasMore: boolean;
   readonly loadingMore: boolean;
   readonly onLoadMore: () => void | Promise<void>;
 }
 
-function WorkloadTablePanel({ clusterId, loading, error, data, columns, onRetry, hasMore, loadingMore, onLoadMore }: WorkloadTablePanelProps) {
+function WorkloadTablePanel({
+  clusterId,
+  loading,
+  error,
+  data,
+  columns,
+  onRetry,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+}: WorkloadTablePanelProps) {
   const { t } = useTranslation();
   const loadMoreButton = (
     <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
@@ -77,82 +80,30 @@ function WorkloadTablePanel({ clusterId, loading, error, data, columns, onRetry,
         <PageEmpty description={t('business.k8s.workload.selectClusterHint')} />
       ) : null}
       {clusterId && loading ? <PageLoading /> : null}
-      {clusterId && error && !loading ? (
-        <PageError onRetry={onRetry} />
-      ) : null}
+      {clusterId && error && !loading ? <PageError onRetry={onRetry} /> : null}
       {clusterId && !loading && !error && data.length === 0 && !hasMore ? (
         <PageEmpty description={t('business.k8s.workload.empty')} />
       ) : null}
-      {/* A filtered-out page can still carry a valid cursor for a restricted user. */}
       {clusterId && !loading && !error && data.length === 0 && hasMore ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <Space direction="vertical" size={12} className="ops-full-width">
           <PageEmpty description={t('business.k8s.workload.emptyPageHint')} />
-          <Space style={{ justifyContent: 'center', width: '100%' }}>{loadMoreButton}</Space>
+          <div className="ops-mt-md">{loadMoreButton}</div>
         </Space>
       ) : null}
       {clusterId && !loading && !(error && data.length === 0) && data.length > 0 ? (
         <>
           <AppTable
+            className="system-list__table"
             rowKey={(record) => `${record.kind}/${record.namespace}/${record.name}`}
             columns={columns}
             data={data}
             pagination={false}
             scroll={{ x: 'max-content' }}
           />
-          {hasMore ? (
-            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>{loadMoreButton}</Space>
-          ) : null}
+          {hasMore ? <div className="ops-mt-md">{loadMoreButton}</div> : null}
         </>
       ) : null}
     </Card>
-  );
-}
-
-function WorkloadPodsPanel({
-  podsLoading,
-  pods,
-  podColumns,
-  hasMore,
-  loadingMore,
-  onLoadMore,
-}: {
-  podsLoading: boolean;
-  pods: K8sPodRow[];
-  podColumns: ColumnProps<K8sPodRow>[];
-  hasMore: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void | Promise<void>;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      {podsLoading ? <PageLoading /> : null}
-      {!podsLoading && pods.length === 0 && !hasMore ? (
-        <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
-      ) : null}
-      {!podsLoading && pods.length === 0 && hasMore ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
-          <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
-          <Space style={{ justifyContent: 'center', width: '100%' }}>
-            <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
-              {t('business.k8s.workload.loadMore')}
-            </Button>
-          </Space>
-        </Space>
-      ) : null}
-      {!podsLoading && pods.length > 0 ? (
-        <>
-          <AppTable rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
-          {hasMore ? (
-            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>
-              <Button size="small" loading={loadingMore} onClick={() => void onLoadMore()}>
-                {t('business.k8s.workload.loadMore')}
-              </Button>
-            </Space>
-          ) : null}
-        </>
-      ) : null}
-    </>
   );
 }
 
@@ -160,9 +111,6 @@ export default function WorkloadList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const { context: opsContext } = useOpsContext();
-  // Stable deep link from a service instance: ?clusterId=&namespace=&kind=&name=.
-  // The selection is tagged with the link signature so a new link (or any user
-  // change) is honoured without a setState-in-effect reset.
   const [searchParams] = useSearchParams();
   const linkedClusterId = Number(searchParams.get('clusterId')) || undefined;
   const linkedNamespace = searchParams.get('namespace') ?? '';
@@ -181,20 +129,26 @@ export default function WorkloadList() {
   const namespace = selection.signature === linkSignature ? selection.namespace : (linkedNamespace || opsContext.namespace || '');
   const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
   const keyword = selection.signature === linkSignature ? selection.keyword : linkedKeyword;
-  const updateSelection = useCallback((patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string; keyword: string }>) => {
-    setSelection((current) => {
-      const base = current.signature === linkSignature
-        ? current
-        : {
-            signature: linkSignature,
-            clusterId: linkedClusterId ?? opsContext.clusterId,
-            namespace: linkedNamespace || opsContext.namespace || '',
-            kind: linkedKind,
-            keyword: linkedKeyword,
-          };
-      return { ...base, ...patch, signature: linkSignature };
-    });
-  }, [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword, opsContext.clusterId, opsContext.namespace]);
+
+  const updateSelection = useCallback(
+    (patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string; keyword: string }>) => {
+      setSelection((current) => {
+        const base =
+          current.signature === linkSignature
+            ? current
+            : {
+                signature: linkSignature,
+                clusterId: linkedClusterId ?? opsContext.clusterId,
+                namespace: linkedNamespace || opsContext.namespace || '',
+                kind: linkedKind,
+                keyword: linkedKeyword,
+              };
+        return { ...base, ...patch, signature: linkSignature };
+      });
+    },
+    [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword, opsContext.clusterId, opsContext.namespace],
+  );
+
   const [data, setData] = useState<K8sWorkloadRow[]>([]);
   const [continueToken, setContinueToken] = useState('');
   const [loading, setLoading] = useState(false);
@@ -204,22 +158,11 @@ export default function WorkloadList() {
   const [scaleTarget, setScaleTarget] = useState<K8sWorkloadRow | null>(null);
   const [scaleReplicas, setScaleReplicas] = useState<number>(1);
   const [scaling, setScaling] = useState(false);
-
-  const [podsTarget, setPodsTarget] = useState<K8sWorkloadRow | null>(null);
-  const [pods, setPods] = useState<K8sPodRow[]>([]);
-  const [podsLoading, setPodsLoading] = useState(false);
-  const [podsToken, setPodsToken] = useState('');
-  const [podsLoadingMore, setPodsLoadingMore] = useState(false);
-
-  const [eventsTarget, setEventsTarget] = useState<K8sWorkloadRow | null>(null);
-  const [events, setEvents] = useState<K8sEventRow[]>([]);
-  const [eventsLoading, setEventsLoading] = useState(false);
-
-  const [logTarget, setLogTarget] = useState<{ clusterId: number; namespace: string; podName: string } | null>(null);
-  const [detailTarget, setDetailTarget] = useState<{ workload: K8sWorkloadRow; tab: 'overview' | 'logs' | 'yaml' } | null>(null);
+  const [detailTarget, setDetailTarget] = useState<{ workload: K8sWorkloadRow; tab: WorkloadDetailTab } | null>(null);
 
   const canScale = hasPerm('business:k8s:workload:scale');
   const canRestart = hasPerm('business:k8s:workload:restart');
+  const canEditYaml = hasPerm('business:k8s:workload:update') || canScale || canRestart;
 
   const loadData = useCallback(async () => {
     if (!clusterId) {
@@ -237,7 +180,6 @@ export default function WorkloadList() {
         limit: WORKLOAD_PAGE_SIZE,
       });
       setData(result.items);
-      // A scope/filter/kind switch always restarts the cursor from page one.
       setContinueToken(result.continueToken || '');
     } catch (requestError) {
       setError(requestError);
@@ -250,9 +192,7 @@ export default function WorkloadList() {
   }, [clusterId, kind, namespace, t]);
 
   const loadMore = useCallback(async () => {
-    if (!clusterId || !continueToken || loadingMore) {
-      return;
-    }
+    if (!clusterId || !continueToken || loadingMore) return;
     setLoadingMore(true);
     try {
       const result = await getK8sWorkloadList({
@@ -263,9 +203,9 @@ export default function WorkloadList() {
         continue: continueToken,
       });
       const known = new Set(data.map((item) => `${item.kind}/${item.namespace}/${item.name}`));
-      setData((current) => current.concat(result.items.filter((item) => !known.has(`${item.kind}/${item.namespace}/${item.name}`))));
-      // An expired provider token fails the request; the error keeps the old
-      // cursor so the retry can run again, and a fresh reload restarts it.
+      setData((current) =>
+        current.concat(result.items.filter((item) => !known.has(`${item.kind}/${item.namespace}/${item.name}`))),
+      );
       setContinueToken(result.continueToken || '');
     } catch {
       Message.error(t('business.k8s.workload.loadMoreFailed'));
@@ -282,17 +222,18 @@ export default function WorkloadList() {
 
   const filteredData = useMemo(() => {
     const trimmed = keyword.trim().toLowerCase();
-    if (!trimmed) {
-      return data;
-    }
+    if (!trimmed) return data;
     return data.filter((item) => item.name.toLowerCase().includes(trimmed));
   }, [data, keyword]);
 
   const hasMore = Boolean(continueToken);
   const heroMetrics = useMemo(
     () => [
-      // With an open cursor the loaded count is page-sized, never the full total.
-      { key: 'total', label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'), value: filteredData.length },
+      {
+        key: 'total',
+        label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'),
+        value: filteredData.length,
+      },
       {
         key: 'ready',
         label: t('business.k8s.workload.hero.ready'),
@@ -311,7 +252,13 @@ export default function WorkloadList() {
     if (!scaleTarget) return;
     setScaling(true);
     try {
-      await scaleK8sWorkload(clusterId!, scaleTarget.namespace, scaleTarget.kind.toLowerCase(), scaleTarget.name, scaleReplicas);
+      await scaleK8sWorkload(
+        clusterId!,
+        scaleTarget.namespace,
+        scaleTarget.kind.toLowerCase(),
+        scaleTarget.name,
+        scaleReplicas,
+      );
       Message.success(t('business.k8s.workload.scaleSuccess'));
       setScaleTarget(null);
       await loadData();
@@ -333,60 +280,6 @@ export default function WorkloadList() {
     [clusterId, t],
   );
 
-  const openPods = useCallback(async (row: K8sWorkloadRow) => {
-    if (!clusterId) return;
-    setPodsTarget(row);
-    setPodsLoading(true);
-    try {
-      const result = await getK8sWorkloadPods(clusterId, row.namespace, row.kind.toLowerCase(), row.name, WORKLOAD_PAGE_SIZE);
-      setPods(result.items);
-      setPodsToken(result.continueToken || '');
-    } catch {
-      setPods([]);
-      setPodsToken('');
-    } finally {
-      setPodsLoading(false);
-    }
-  }, [clusterId]);
-
-  const openEvents = useCallback(async (row: K8sWorkloadRow) => {
-    if (!clusterId) return;
-    setEventsTarget(row);
-    setEventsLoading(true);
-    setEvents([]);
-    try {
-      const result = await getK8sWorkloadEvents(clusterId, row.namespace, row.kind.toLowerCase(), row.name);
-      setEvents(result.items);
-    } catch {
-      setEvents([]);
-      Message.error(t('business.k8s.workload.eventsLoadFailed'));
-    } finally {
-      setEventsLoading(false);
-    }
-  }, [clusterId, t]);
-
-  const loadMorePods = useCallback(async () => {
-    if (!clusterId || !podsTarget || !podsToken || podsLoadingMore) return;
-    setPodsLoadingMore(true);
-    try {
-      const result = await getK8sWorkloadPods(
-        clusterId,
-        podsTarget.namespace,
-        podsTarget.kind.toLowerCase(),
-        podsTarget.name,
-        WORKLOAD_PAGE_SIZE,
-        podsToken,
-      );
-      const known = new Set(pods.map((item) => item.name));
-      setPods((current) => current.concat(result.items.filter((item) => !known.has(item.name))));
-      setPodsToken(result.continueToken || '');
-    } catch {
-      Message.error(t('business.k8s.workload.loadMoreFailed'));
-    } finally {
-      setPodsLoadingMore(false);
-    }
-  }, [clusterId, podsLoadingMore, podsTarget, podsToken, pods, t]);
-
   const columns = useMemo<ColumnProps<K8sWorkloadRow>[]>(
     () => [
       {
@@ -400,11 +293,7 @@ export default function WorkloadList() {
         dataIndex: 'name',
         width: 220,
         render: (_: unknown, row) => (
-          <Button
-            type="text"
-            size="small"
-            onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}
-          >
+          <Button type="text" size="small" onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}>
             {row.name}
           </Button>
         ),
@@ -432,9 +321,10 @@ export default function WorkloadList() {
         dataIndex: 'status',
         width: 120,
         render: (_: unknown, row) => (
-          <Tag color={row.status === 'ready' ? 'green' : 'orange'}>
-            {t(`business.k8s.workload.status.${row.status}`)}
-          </Tag>
+          <StatusBadge
+            status={row.status}
+            label={t(`business.k8s.workload.status.${row.status}`)}
+          />
         ),
       },
       { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: 100 },
@@ -452,10 +342,20 @@ export default function WorkloadList() {
             >
               {t('business.k8s.workload.detail.yaml')}
             </Button>
-            <Button type="text" size="small" icon={<IconEye />} onClick={() => void openPods(row)}>
+            <Button
+              type="text"
+              size="small"
+              icon={<IconEye />}
+              onClick={() => setDetailTarget({ workload: row, tab: 'pods' })}
+            >
               {t('business.k8s.workload.pods')}
             </Button>
-            <Button type="text" size="small" icon={<IconInfoCircle />} onClick={() => void openEvents(row)}>
+            <Button
+              type="text"
+              size="small"
+              icon={<IconInfoCircle />}
+              onClick={() => setDetailTarget({ workload: row, tab: 'events' })}
+            >
               {t('business.k8s.workload.events')}
             </Button>
             {canScale && row.kind !== 'DaemonSet' ? (
@@ -470,7 +370,7 @@ export default function WorkloadList() {
                 {t('business.k8s.workload.scale')}
               </Button>
             ) : null}
-            {canRestart && row.kind !== 'DaemonSet' ? (
+            {canRestart ? (
               <Popconfirm title={t('business.k8s.workload.restartConfirm')} onOk={() => void handleRestart(row)}>
                 <Button type="text" size="small" icon={<IconRefresh />}>
                   {t('business.k8s.workload.restart')}
@@ -481,63 +381,7 @@ export default function WorkloadList() {
         ),
       },
     ],
-    [canRestart, canScale, handleRestart, openEvents, openPods, t],
-  );
-
-  const podColumns = useMemo<ColumnProps<K8sPodRow>[]>(
-    () => [
-      { title: t('business.k8s.workload.pod.name'), dataIndex: 'name', width: 220 },
-      {
-        title: t('business.k8s.workload.pod.status'),
-        dataIndex: 'status',
-        width: 110,
-        render: (_: unknown, row) => (
-          <Tag color={row.status === 'Running' ? 'green' : 'orange'}>{row.status}</Tag>
-        ),
-      },
-      { title: t('business.k8s.workload.pod.node'), dataIndex: 'nodeName', width: 170 },
-      { title: t('business.k8s.workload.pod.restarts'), dataIndex: 'restarts', width: 90 },
-      { title: t('business.k8s.workload.pod.createdAt'), dataIndex: 'createdAt', width: 180 },
-      {
-        title: t('common.action'),
-        width: 100,
-        fixed: 'right',
-        render: (_: unknown, row) => (
-          <Button
-            type="text"
-            size="small"
-            icon={<IconEye />}
-            onClick={() => {
-              if (clusterId && podsTarget) {
-                setLogTarget({ clusterId, namespace: podsTarget.namespace, podName: row.name });
-              }
-            }}
-          >
-            {t('business.k8s.workload.log.view')}
-          </Button>
-        ),
-      },
-    ],
-    [clusterId, podsTarget, t],
-  );
-
-  const eventColumns = useMemo<ColumnProps<K8sEventRow>[]>(
-    () => [
-      {
-        title: t('business.k8s.workload.event.type'),
-        dataIndex: 'type',
-        width: 90,
-        render: (_: unknown, row) => (
-          <Tag color={row.type === 'Warning' ? 'red' : 'green'}>{row.type || '-'}</Tag>
-        ),
-      },
-      { title: t('business.k8s.workload.event.reason'), dataIndex: 'reason', width: 140 },
-      { title: t('business.k8s.workload.event.object'), dataIndex: 'object', width: 180 },
-      { title: t('business.k8s.workload.event.message'), dataIndex: 'message', width: 280 },
-      { title: t('business.k8s.workload.event.count'), dataIndex: 'count', width: 60 },
-      { title: t('business.k8s.workload.event.lastSeen'), dataIndex: 'lastSeen', width: 160 },
-    ],
-    [t],
+    [canRestart, canScale, handleRestart, t],
   );
 
   return (
@@ -569,7 +413,7 @@ export default function WorkloadList() {
               placeholder={t('business.k8s.workload.field.kind')}
               value={kind || undefined}
               onChange={(value) => updateSelection({ kind: value || '' })}
-              style={{ width: 180 }}
+              className="ops-select-md"
             >
               {['deployment', 'statefulset', 'daemonset'].map((item) => (
                 <Select.Option key={item} value={item}>
@@ -595,18 +439,19 @@ export default function WorkloadList() {
           onLoadMore={loadMore}
         />
       </Space>
+
       <AppModal
         visible={Boolean(scaleTarget)}
         footer={null}
         title={t('business.k8s.workload.scaleTitle', { name: scaleTarget?.name ?? '' })}
         onCancel={() => setScaleTarget(null)}
       >
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Space direction="vertical" size={16} className="ops-full-width">
           <InputNumber
             min={0}
             value={scaleReplicas}
             onChange={(value) => setScaleReplicas(Number(value) || 0)}
-            style={{ width: '100%' }}
+            className="ops-full-width"
           />
           <Space>
             <Button onClick={() => setScaleTarget(null)}>{t('common.cancel')}</Button>
@@ -616,63 +461,12 @@ export default function WorkloadList() {
           </Space>
         </Space>
       </AppModal>
-      <AppDrawer
-        visible={Boolean(podsTarget)}
-        title={t('business.k8s.workload.podsTitle', { name: podsTarget?.name ?? '' })}
-        onCancel={() => setPodsTarget(null)}
-        size="lg"
-        footer={null}
-      >
-        <WorkloadPodsPanel
-          podsLoading={podsLoading}
-          pods={pods}
-          podColumns={podColumns}
-          hasMore={Boolean(podsToken)}
-          loadingMore={podsLoadingMore}
-          onLoadMore={loadMorePods}
-        />
-      </AppDrawer>
-      <AppDrawer
-        visible={Boolean(eventsTarget)}
-        title={t('business.k8s.workload.eventsTitle', { name: eventsTarget?.name ?? '' })}
-        onCancel={() => setEventsTarget(null)}
-        size="xl"
-        footer={null}
-      >
-        {eventsLoading ? <PageLoading /> : null}
-        {!eventsLoading && events.length === 0 ? (
-          <PageEmpty description={t('business.k8s.workload.eventsEmpty')} />
-        ) : null}
-        {!eventsLoading && events.length > 0 ? (
-          <AppTable
-            rowKey={(record) => `${record.object}/${record.lastSeen}/${record.reason}/${record.message}`}
-            columns={eventColumns}
-            data={events}
-            pagination={false}
-            scroll={{ x: 'max-content' }}
-          />
-        ) : null}
-      </AppDrawer>
-      <AppDrawer
-        visible={Boolean(logTarget)}
-        title={t('business.k8s.workload.log.title', { name: logTarget?.podName ?? '' })}
-        onCancel={() => setLogTarget(null)}
-        size="xl"
-        footer={null}
-      >
-        {logTarget ? (
-          <PodLogViewer
-            clusterId={logTarget.clusterId}
-            namespace={logTarget.namespace}
-            podName={logTarget.podName}
-          />
-        ) : null}
-      </AppDrawer>
+
       <WorkloadDetailDrawer
         clusterId={clusterId}
         workload={detailTarget?.workload ?? null}
         initialTab={detailTarget?.tab ?? 'overview'}
-        canEditYaml={canScale || canRestart}
+        canEditYaml={canEditYaml}
         onClose={() => setDetailTarget(null)}
         onUpdated={() => void loadData()}
       />

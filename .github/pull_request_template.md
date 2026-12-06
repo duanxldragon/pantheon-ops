@@ -49,6 +49,7 @@
 ## 验证记录
 
 - [ ] `npm run check:business-overlay && npm run test:business-overlay`
+- [ ] `npm run check:business-ui-contract && npm run test:business-ui-contract`
 - [ ] `npm run check:gorm-sql-literal`
 - [ ] `go test ./...`
 - [ ] `cd frontend && npm run lint && npm run type-check && npm run build`
@@ -74,5 +75,6 @@
 - [ ] 通用平台/系统域问题已在 Base-first 边界处理
 - [ ] 前端新增展示文案已使用 i18n
 - [ ] 菜单、权限、接口、审计和 seed/smoke 在范围内同步
+- [ ] UI 改动遵循 `docs/standards/FRONTEND-UI-DESIGN-STANDARD.md` 与 `docs/standards/FRONTEND-COMPONENT-USAGE.md`（统一容器、SearchToolbar、AppTable/分页、AppModal/AppDrawer、语义 Token），并附修改前后真实浏览器截图或明确 runtime gap
 - [ ] UI 改动已有渲染证据或明确 runtime gap
 - [ ] 已确认不会泄露敏感配置、账号密码或 Token

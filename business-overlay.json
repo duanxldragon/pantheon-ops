@@ -134,13 +134,17 @@
     "RELEASE_NOTES_v1.2.0.md",
     "docs/audits",
     "docs/reviews",
+    "docs/standards",
     "docs/USER_MANUAL.md",
     "docs/V1.2_DEVELOPMENT_SUMMARY.md",
     "scripts/check-business-module-boundaries.mjs",
+    "scripts/check-business-ui-contract.mjs",
     "scripts/check-gorm-sql-literal.mjs",
     "tests/scripts/check-gorm-sql-literal.test.mjs",
     "tests/scripts/check-business-module-boundaries.test.mjs",
+    "tests/scripts/check-business-ui-contract.test.mjs",
     "tests/scripts/check-inheritance-contract.test.mjs",
+    "config/business-ui-contract-baseline.json",
     "docs/V1_RELEASE_CHECKLIST.md",
     "docs/migrations/legacy-ops-business-v010x",
     "tests/scripts/branch-hygiene-workflow.test.mjs",
@@ -254,6 +258,14 @@
       "importPath": "../../modules/business/k8s/cluster/ClusterDetail"
     },
     {
+      "key": "business/k8s/rbac/K8sAccessPage",
+      "importPath": "../../modules/business/k8s/rbac/K8sAccessPage"
+    },
+    {
+      "key": "business/k8s/sync/K8sSyncPage",
+      "importPath": "../../modules/business/k8s/sync/K8sSyncPage"
+    },
+    {
       "key": "business/k8s/workload/WorkloadList",
       "importPath": "../../modules/business/k8s/workload/WorkloadList"
     },
@@ -298,8 +310,12 @@
       "importPath": "../../modules/business/observability/TraceExplorer"
     },
     {
-      "key": "business/filedist/FiledistList",
-      "importPath": "../../modules/business/filedist/FiledistList"
+      "key": "business/filedist/FileLibraryPage",
+      "importPath": "../../modules/business/filedist/FileLibraryPage"
+    },
+    {
+      "key": "business/filedist/DistributionTaskList",
+      "importPath": "../../modules/business/filedist/DistributionTaskList"
     },
     {
       "key": "business/filedist/FiledistDetail",

@@ -10,7 +10,12 @@ interface LogSnapshot {
   truncated: boolean;
 }
 
-export function useDeployTaskLogs(taskId: number, active: boolean, filter: DeployTaskLogFilter = {}) {
+export function useDeployTaskLogs(
+  taskId: number,
+  active: boolean,
+  filter: DeployTaskLogFilter = {},
+  stateVersion?: string | number,
+) {
   const { hostId, stepId, attemptNo, firstError } = filter;
   const sourceKey = `${taskId}:${hostId ?? ''}:${attemptNo ?? ''}:${stepId ?? ''}:${firstError ? 1 : 0}`;
   const [snapshot, setSnapshot] = useState<LogSnapshot>({ sourceKey, rows: [], state: 'loading', truncated: false });
@@ -48,7 +53,7 @@ export function useDeployTaskLogs(taskId: number, active: boolean, filter: Deplo
     };
     void load();
     return () => { disposed = true; controller.abort(); if (timer) clearTimeout(timer); };
-  }, [taskId, hostId, stepId, attemptNo, firstError, sourceKey, active, reloadKey]);
+  }, [taskId, hostId, stepId, attemptNo, firstError, sourceKey, active, reloadKey, stateVersion]);
   return { rows: snapshot.sourceKey === sourceKey ? snapshot.rows : [],
     state: snapshot.sourceKey === sourceKey ? snapshot.state : 'loading' as OperationalDataState,
     truncated: snapshot.sourceKey === sourceKey && snapshot.truncated,

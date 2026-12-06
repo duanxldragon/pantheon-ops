@@ -1,6 +1,10 @@
 export type TemplateDagStep = {
   stepCode?: string;
   stepName?: string;
+  stepType?: string;
+  action?: string;
+  failurePolicy?: string;
+  conditionType?: string;
   dependencies?: string[];
 };
 
@@ -11,19 +15,33 @@ export type TemplateDagIssue =
   | { kind: 'unknown'; index: number; code: string; dependency: string }
   | { kind: 'cycle'; index: number; code: string };
 
-type TemplateDagNode = {
+export type TemplateDagNode = {
   index: number;
   code: string;
   label: string;
+  stepType?: string;
+  action?: string;
+  failurePolicy?: string;
+  conditionType?: string;
   dependencies: string[];
   depth: number;
   issues: TemplateDagIssue[];
 };
 
-type TemplateDagCheck = {
+export type TemplateDagEdge = {
+  from: string;
+  to: string;
+  fromIndex: number;
+  toIndex: number;
+  isCycle: boolean;
+};
+
+export type TemplateDagCheck = {
   nodes: TemplateDagNode[];
   layers: TemplateDagNode[][];
+  edges: TemplateDagEdge[];
   issues: TemplateDagIssue[];
+  isolatedNodeIndexes: number[];
   firstErrorIndex: number;
   order: string[];
 };
@@ -60,6 +78,10 @@ export function analyzeTemplateDag(steps: TemplateDagStep[] | undefined): Templa
       index,
       code,
       label: (step?.stepName || '').trim() || code || `#${index + 1}`,
+      stepType: step?.stepType,
+      action: step?.action,
+      failurePolicy: step?.failurePolicy,
+      conditionType: step?.conditionType,
       dependencies,
       depth: 0,
       issues,
@@ -71,34 +93,39 @@ export function analyzeTemplateDag(steps: TemplateDagStep[] | undefined): Templa
     if (node.code && !duplicateIndexes.has(node.index) && !byCode.has(node.code)) byCode.set(node.code, node);
   });
 
-  // A back edge marks the node where the cycle closes; the editor highlights
-  // that node and shows the localized cycle message next to it.
+  // Detect ALL nodes belonging to ANY cycle via DFS active-stack inspection.
   const state = new Map<string, number>();
-  const findCycle = (code: string): string => {
-    if (state.get(code) === 1) return code;
-    if (state.get(code) === 2) return '';
+  const stack: string[] = [];
+  const cycleCodes = new Set<string>();
+  const dfsCycle = (code: string) => {
     state.set(code, 1);
+    stack.push(code);
     const node = byCode.get(code);
     for (const dependency of node?.dependencies || []) {
-      // A self edge is reported as its own error; do not double-count it as a cycle.
       if (!byCode.has(dependency) || dependency === code) continue;
-      const hit = findCycle(dependency);
-      if (hit) return hit;
+      const depState = state.get(dependency) || 0;
+      if (depState === 1) {
+        const startIdx = stack.indexOf(dependency);
+        if (startIdx >= 0) {
+          for (let i = startIdx; i < stack.length; i += 1) {
+            cycleCodes.add(stack[i]);
+          }
+        }
+      } else if (depState === 0) {
+        dfsCycle(dependency);
+      }
     }
+    stack.pop();
     state.set(code, 2);
-    return '';
   };
-  let cycleCode = '';
   for (const code of byCode.keys()) {
-    const hit = findCycle(code);
-    if (hit) {
-      cycleCode = hit;
-      break;
+    if ((state.get(code) || 0) === 0) {
+      dfsCycle(code);
     }
   }
-  if (cycleCode) {
-    const node = byCode.get(cycleCode);
-    if (node) node.issues.push({ kind: 'cycle', index: node.index, code: cycleCode });
+  for (const code of cycleCodes) {
+    const node = byCode.get(code);
+    if (node) node.issues.push({ kind: 'cycle', index: node.index, code });
   }
 
   const depthMemo = new Map<string, number>();
@@ -125,6 +152,30 @@ export function analyzeTemplateDag(steps: TemplateDagStep[] | undefined): Templa
   const layers: TemplateDagNode[][] = Array.from({ length: maxDepth + 1 }, () => []);
   nodes.forEach((node) => layers[node.depth].push(node));
 
+  const edges: TemplateDagEdge[] = [];
+  const hasIncomingOrOutgoing = new Set<number>();
+  nodes.forEach((node) => {
+    if (!node.code || duplicateIndexes.has(node.index)) return;
+    node.dependencies.forEach((dep) => {
+      const upstream = byCode.get(dep);
+      if (!upstream || dep === node.code) return;
+      hasIncomingOrOutgoing.add(upstream.index);
+      hasIncomingOrOutgoing.add(node.index);
+      edges.push({
+        from: upstream.code,
+        to: node.code,
+        fromIndex: upstream.index,
+        toIndex: node.index,
+        isCycle: cycleCodes.has(upstream.code) && cycleCodes.has(node.code),
+      });
+    });
+  });
+
+  const isolatedNodeIndexes =
+    nodes.length > 1
+      ? nodes.filter((node) => node.code && !hasIncomingOrOutgoing.has(node.index)).map((node) => node.index)
+      : [];
+
   // Same dependency-first visit order as the orchestrator's topoOrder.
   const order: string[] = [];
   const visited = new Map<string, number>();
@@ -145,5 +196,5 @@ export function analyzeTemplateDag(steps: TemplateDagStep[] | undefined): Templa
 
   const issues = nodes.flatMap((node) => node.issues);
   const firstErrorIndex = issues.length ? issues.reduce((min, issue) => Math.min(min, issue.index), issues[0].index) : -1;
-  return { nodes, layers, issues, firstErrorIndex, order };
+  return { nodes, layers, edges, issues, isolatedNodeIndexes, firstErrorIndex, order };
 }

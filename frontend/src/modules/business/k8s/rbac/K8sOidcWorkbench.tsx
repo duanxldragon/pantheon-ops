@@ -11,26 +11,37 @@ import {
   Select,
   Space,
   Switch,
-  Tag,
 } from '@arco-design/web-react';
 import { IconCheckCircle, IconDownload, IconSave, IconThunderbolt } from '@arco-design/web-react/icon';
-import { PageEmpty } from '../../../../components';
+import { PageEmpty, PageLoading } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
+import { usePermission } from '../../../../hooks/usePermission';
+import StatusBadge from '../../shared/StatusBadge';
 import {
   generateK8sOidcKubeconfig,
+  getK8sClusterList,
+  getK8sNamespaces,
   getK8sOidcConfig,
   probeK8sOidc,
   saveK8sOidcConfig,
   type K8sClusterRow,
+  type K8sNamespaceRow,
   type K8sOidcConfig,
   type K8sOidcKubeconfigResp,
   type K8sOidcProbeResp,
 } from '../api';
 
 export interface K8sOidcWorkbenchProps {
-  readonly clusters: K8sClusterRow[];
+  readonly clusters?: K8sClusterRow[];
   readonly canManage?: boolean;
 }
+
+const CANONICAL_OIDC_CONTRACT = {
+  usernameClaim: 'sub',
+  usernamePrefix: 'pantheon:',
+  groupsClaim: 'groups',
+  groupsPrefix: '',
+} as const;
 
 function downloadText(content: string, fileName: string) {
   if (globalThis.document === undefined || typeof Blob === 'undefined') return;
@@ -45,10 +56,20 @@ function downloadText(content: string, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOidcWorkbenchProps) {
+export default function K8sOidcWorkbench({ clusters: propClusters, canManage: propCanManage }: K8sOidcWorkbenchProps) {
   const { t } = useTranslation();
+  const { hasPerm } = usePermission();
+  const canUpdateOidc = propCanManage ?? hasPerm('business:k8s:oidc:update');
+  const canProbeOidc = propCanManage || hasPerm('business:k8s:oidc:view') || hasPerm('business:k8s:oidc:update');
+  const canExportKubeconfig = propCanManage || hasPerm('business:k8s:oidc:export') || hasPerm('business:k8s:oidc:view');
+
+  const [fetchedClusters, setFetchedClusters] = useState<K8sClusterRow[]>([]);
+  const [loadingClusters, setLoadingClusters] = useState(false);
+  const clusters = propClusters ?? fetchedClusters;
+
   const [selectedClusterId, setSelectedClusterId] = useState<number | undefined>(() => clusters[0]?.id);
   const clusterId = selectedClusterId ?? clusters[0]?.id;
+  const [namespaces, setNamespaces] = useState<K8sNamespaceRow[]>([]);
   const [namespace, setNamespace] = useState('default');
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
@@ -56,6 +77,28 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
   const [probeResult, setProbeResult] = useState<K8sOidcProbeResp | null>(null);
   const [kubeconfigResp, setKubeconfigResp] = useState<K8sOidcKubeconfigResp | null>(null);
   const [form] = Form.useForm<K8sOidcConfig>();
+
+  useEffect(() => {
+    if (propClusters) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setLoadingClusters(true);
+      void getK8sClusterList({ page: 1, pageSize: 100 })
+        .then((res) => {
+          if (active) setFetchedClusters(res.items ?? []);
+        })
+        .catch(() => {
+          if (active) setFetchedClusters([]);
+        })
+        .finally(() => {
+          if (active) setLoadingClusters(false);
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [propClusters]);
 
   const selectedCluster = clusters.find((c) => c.id === clusterId);
 
@@ -67,6 +110,13 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
       setProbeResult(null);
       setKubeconfigResp(null);
     });
+    void getK8sNamespaces(clusterId, true)
+      .then((res) => {
+        if (active) setNamespaces(res.items ?? []);
+      })
+      .catch(() => {
+        if (active) setNamespaces([]);
+      });
     void getK8sOidcConfig(clusterId)
       .then((cfg) => {
         if (!active) return;
@@ -74,10 +124,10 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
           clusterId,
           issuerUrl: cfg.issuerUrl || '',
           clientId: cfg.clientId || '',
-          usernameClaim: cfg.usernameClaim || 'email',
-          usernamePrefix: cfg.usernamePrefix || 'oidc:',
-          groupsClaim: cfg.groupsClaim || 'groups',
-          groupsPrefix: cfg.groupsPrefix || 'oidc:',
+          usernameClaim: cfg.usernameClaim || CANONICAL_OIDC_CONTRACT.usernameClaim,
+          usernamePrefix: cfg.usernamePrefix || CANONICAL_OIDC_CONTRACT.usernamePrefix,
+          groupsClaim: cfg.groupsClaim || CANONICAL_OIDC_CONTRACT.groupsClaim,
+          groupsPrefix: cfg.groupsPrefix ?? CANONICAL_OIDC_CONTRACT.groupsPrefix,
           enabled: cfg.enabled ?? false,
         });
       })
@@ -87,10 +137,7 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
           clusterId,
           issuerUrl: '',
           clientId: 'pantheon-kubectl',
-          usernameClaim: 'email',
-          usernamePrefix: 'oidc:',
-          groupsClaim: 'groups',
-          groupsPrefix: 'oidc:',
+          ...CANONICAL_OIDC_CONTRACT,
           enabled: false,
         });
       });
@@ -105,16 +152,16 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
       clusterId: clusterId!,
       issuerUrl: values.issuerUrl,
       clientId: values.clientId,
-      usernameClaim: values.usernameClaim || 'email',
-      usernamePrefix: values.usernamePrefix || 'oidc:',
-      groupsClaim: values.groupsClaim || 'groups',
-      groupsPrefix: values.groupsPrefix || 'oidc:',
+      usernameClaim: CANONICAL_OIDC_CONTRACT.usernameClaim,
+      usernamePrefix: CANONICAL_OIDC_CONTRACT.usernamePrefix,
+      groupsClaim: values.groupsClaim || CANONICAL_OIDC_CONTRACT.groupsClaim,
+      groupsPrefix: CANONICAL_OIDC_CONTRACT.groupsPrefix,
       enabled: Boolean(values.enabled),
     };
   }, [clusterId, form]);
 
   const handleSave = useCallback(async () => {
-    if (!clusterId) return;
+    if (!clusterId || !canUpdateOidc) return;
     setSaving(true);
     try {
       const config = await readConfigValues();
@@ -125,14 +172,13 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
     } finally {
       setSaving(false);
     }
-  }, [clusterId, readConfigValues, t]);
+  }, [canUpdateOidc, clusterId, readConfigValues, t]);
 
+  // Strictly read-only probe: never silently mutates persisted OIDC configuration.
   const handleProbe = useCallback(async () => {
-    if (!clusterId) return;
+    if (!clusterId || !canProbeOidc) return;
     setProbing(true);
     try {
-      const config = await readConfigValues();
-      await saveK8sOidcConfig(config);
       const result = await probeK8sOidc({ clusterId });
       setProbeResult(result);
     } catch {
@@ -140,16 +186,14 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
     } finally {
       setProbing(false);
     }
-  }, [clusterId, readConfigValues, t]);
+  }, [canProbeOidc, clusterId, t]);
 
   const handleGenerate = useCallback(async () => {
-    if (!clusterId) return;
+    if (!clusterId || !canExportKubeconfig) return;
     setGenerating(true);
     try {
       const result = await generateK8sOidcKubeconfig({
         clusterId,
-        clusterName: selectedCluster?.name,
-        apiServerUrl: selectedCluster?.apiServer,
         namespace: namespace.trim() || 'default',
       });
       setKubeconfigResp(result);
@@ -159,65 +203,93 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
     } finally {
       setGenerating(false);
     }
-  }, [clusterId, namespace, selectedCluster, t]);
+  }, [canExportKubeconfig, clusterId, namespace, t]);
+
+  if (loadingClusters) {
+    return <PageLoading />;
+  }
 
   if (clusters.length === 0) {
     return <PageEmpty description={t('business.k8s.cluster.empty')} />;
   }
 
-  return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Space wrap size={12}>
-        <Select
-          value={clusterId}
-          placeholder={t('business.k8s.rbac.field.cluster')}
-          onChange={(val) => setSelectedClusterId(val)}
-          style={{ width: 220 }}
-        >
-          {clusters.map((cluster) => (
-            <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
-          ))}
-        </Select>
-        <Input
-          value={namespace}
-          onChange={setNamespace}
-          placeholder={t('business.k8s.oidc.defaultNamespace')}
-          style={{ width: 180 }}
-        />
-        <Button icon={<IconThunderbolt />} loading={probing} disabled={!clusterId} onClick={() => void handleProbe()}>
-          {t('business.k8s.oidc.probe')}
-        </Button>
-        <Button type="primary" loading={generating} disabled={!clusterId} onClick={() => void handleGenerate()}>
-          {t('business.k8s.oidc.generateKubeconfig')}
-        </Button>
-      </Space>
+  const isCompatible = Boolean(probeResult?.apiServerCompatible ?? probeResult?.compatible);
+  const resolvedIssuer = probeResult?.issuer || probeResult?.issuerUrl || '-';
 
-      <Card size="small" title={t('business.k8s.oidc.configTitle')}>
+  return (
+    <Space direction="vertical" size={16} className="system-page-template">
+      <div className="ops-context-bar">
+        <div className="ops-context-bar__selectors">
+          <div className="ops-context-bar__field">
+            <span className="ops-context-bar__label">{t('business.k8s.rbac.field.cluster')}</span>
+            <Select
+              value={clusterId}
+              placeholder={t('business.k8s.rbac.field.cluster')}
+              onChange={(val) => setSelectedClusterId(val)}
+              style={{ width: 220 }}
+            >
+              {clusters.map((cluster) => (
+                <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
+              ))}
+            </Select>
+          </div>
+          <div className="ops-context-bar__field">
+            <span className="ops-context-bar__label">{t('business.k8s.oidc.defaultNamespace')}</span>
+            <Select
+              allowCreate
+              showSearch
+              value={namespace}
+              onChange={(val) => setNamespace(String(val || 'default'))}
+              placeholder={t('business.k8s.oidc.defaultNamespace')}
+              style={{ width: 180 }}
+            >
+              {namespaces.length === 0 ? <Select.Option value="default">default</Select.Option> : null}
+              {namespaces.map((ns) => (
+                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div className="ops-context-bar__extra">
+          {canProbeOidc ? (
+            <Button icon={<IconThunderbolt />} loading={probing} disabled={!clusterId} onClick={() => void handleProbe()}>
+              {t('business.k8s.oidc.probe')}
+            </Button>
+          ) : null}
+          {canExportKubeconfig ? (
+            <Button type="primary" loading={generating} disabled={!clusterId} onClick={() => void handleGenerate()}>
+              {t('business.k8s.oidc.generateKubeconfig')}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <Card className="page-panel" size="small" title={t('business.k8s.oidc.configTitle')}>
         <Form form={form} layout="vertical">
           <Form.Item field="issuerUrl" label={t('business.k8s.oidc.issuerUrl')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder="https://idp.example.com/realms/pantheon" />
+            <Input disabled={!canUpdateOidc} placeholder="https://idp.example.com/realms/pantheon" />
           </Form.Item>
           <Form.Item field="clientId" label={t('business.k8s.oidc.clientId')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder="pantheon-kubectl" />
+            <Input disabled={!canUpdateOidc} placeholder="pantheon-kubectl" />
           </Form.Item>
           <Space wrap size={12}>
             <Form.Item field="usernameClaim" label={t('business.k8s.oidc.usernameClaim')}>
-              <Input style={{ width: 180 }} />
+              <Input disabled />
             </Form.Item>
             <Form.Item field="usernamePrefix" label={t('business.k8s.oidc.usernamePrefix')}>
-              <Input style={{ width: 140 }} />
+              <Input disabled />
             </Form.Item>
             <Form.Item field="groupsClaim" label={t('business.k8s.oidc.groupsClaim')}>
-              <Input style={{ width: 180 }} />
+              <Input disabled={!canUpdateOidc} />
             </Form.Item>
             <Form.Item field="groupsPrefix" label={t('business.k8s.oidc.groupsPrefix')}>
-              <Input style={{ width: 140 }} />
+              <Input disabled />
             </Form.Item>
           </Space>
           <Form.Item field="enabled" label={t('common.enabled')} triggerPropName="checked">
-            <Switch />
+            <Switch disabled={!canUpdateOidc} />
           </Form.Item>
-          {canManage ? (
+          {canUpdateOidc ? (
             <Button type="primary" icon={<IconSave />} loading={saving} onClick={() => void handleSave()}>
               {t('common.save')}
             </Button>
@@ -227,23 +299,30 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
 
       {probeResult ? (
         <Card
+          className="page-panel"
           size="small"
           title={
             <Space>
               <IconCheckCircle />
               <span>{t('business.k8s.oidc.probeResultTitle')}</span>
-              <Tag color={probeResult.compatible ? 'green' : 'red'}>
-                {probeResult.compatible ? t('business.k8s.oidc.compatible') : t('business.k8s.oidc.incompatible')}
-              </Tag>
+              <StatusBadge
+                tone={isCompatible ? 'success' : 'danger'}
+                label={isCompatible ? t('business.k8s.oidc.compatible') : t('business.k8s.oidc.incompatible')}
+              />
             </Space>
           }
         >
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
-            {probeResult.message ? <Alert type={probeResult.compatible ? 'success' : 'warning'} content={probeResult.message} /> : null}
+          <Space direction="vertical" size={12} className="system-page-template">
+            {probeResult.message ? (
+              <Alert type={isCompatible ? 'success' : 'warning'} content={probeResult.message} />
+            ) : null}
+            {probeResult.warnings && probeResult.warnings.length > 0 ? (
+              <Alert type="warning" content={probeResult.warnings.join('; ')} />
+            ) : null}
             <Descriptions
               column={1}
               data={[
-                { label: t('business.k8s.oidc.issuerUrl'), value: probeResult.issuerUrl || '-' },
+                { label: t('business.k8s.oidc.issuerUrl'), value: resolvedIssuer },
                 { label: t('business.k8s.oidc.authorizationEndpoint'), value: probeResult.authorizationEndpoint || '-' },
                 { label: t('business.k8s.oidc.tokenEndpoint'), value: probeResult.tokenEndpoint || '-' },
                 { label: t('business.k8s.oidc.jwksUri'), value: probeResult.jwksUri || '-' },
@@ -265,6 +344,7 @@ export default function K8sOidcWorkbench({ clusters, canManage = false }: K8sOid
 
       {kubeconfigResp ? (
         <Card
+          className="page-panel"
           size="small"
           title={t('business.k8s.oidc.kubeconfigTitle')}
           extra={

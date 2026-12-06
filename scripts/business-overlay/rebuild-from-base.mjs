@@ -387,13 +387,19 @@ function generateBusinessFallbacks(targetRoot) {
 
 function wireBusinessFallbacks(targetRoot) {
   const outputs = [];
-  for (const locale of ['zh-CN', 'en-US']) {
+  for (const locale of ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR']) {
     const target = path.join(targetRoot, 'frontend', 'src', 'i18n', 'resources', `${locale}.ts`);
+    if (locale !== 'zh-CN' && locale !== 'en-US' && !fs.existsSync(target)) continue;
     let content = fs.readFileSync(target, 'utf8');
     const objectAnchor = /const\s+[A-Za-z0-9_$]+Fallback\s*=\s*\{/u;
     if (!objectAnchor.test(content)) throw new Error(`Base ${locale} fallback contract changed`);
     content = `import businessFallback from './business/${locale}';\n${content}`;
-    content = content.replace(objectAnchor, (match) => `${match}\n  ...businessFallback,`);
+    const enSpreadAnchor = /\.\.\.enUSFallback,/u;
+    if (locale !== 'zh-CN' && locale !== 'en-US' && enSpreadAnchor.test(content)) {
+      content = content.replace(enSpreadAnchor, (match) => `${match}\n  ...businessFallback,`);
+    } else {
+      content = content.replace(objectAnchor, (match) => `${match}\n  ...businessFallback,`);
+    }
     fs.writeFileSync(target, content, 'utf8');
     outputs.push(`frontend/src/i18n/resources/${locale}.ts`);
   }

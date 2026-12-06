@@ -199,5 +199,72 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:backup:create", Routes: backupCreate},
 		{Permission: "business:k8s:backup:update", Routes: backupUpdate},
 		{Permission: "business:k8s:backup:delete", Routes: backupDelete},
+		// K8s RBAC fine-grained governance permissions
+		{Permission: "business:k8s:rbac:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/templates"},
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/tenant-grants"},
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/grants"},
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/grants/:id"},
+		}},
+		{Permission: "business:k8s:rbac:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/grants"},
+		}},
+		{Permission: "business:k8s:rbac:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/rbac/grants/:id"},
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/grants/:id/retry"},
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/tenant-grants"},
+		}},
+		{Permission: "business:k8s:rbac:approve", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/grants/:id/approve"},
+		}},
+		{Permission: "business:k8s:rbac:revoke", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/grants/:id/revoke"},
+		}},
+		{Permission: "business:k8s:rbac:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: "/api/v1/business/k8s/rbac/tenant-grants/:id"},
+		}},
+		{Permission: "business:k8s:rbac:reconcile", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/grants/reconcile"},
+		}},
+		{Permission: "business:k8s:rbac:drift", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/drifts"},
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/drifts/:id/acknowledge"},
+		}},
+		// K8s OIDC federation permissions
+		{Permission: "business:k8s:oidc:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: "/api/v1/business/k8s/rbac/oidc/config/:clusterId"},
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/oidc/probe"},
+		}},
+		{Permission: "business:k8s:oidc:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/rbac/oidc/config"},
+		}},
+		{Permission: "business:k8s:oidc:export", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/rbac/oidc/kubeconfig"},
+		}},
+		// Unified Sync Center permissions
+		{Permission: "business:k8s:sync:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/health"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/sources"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/sources/:id"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/tasks"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/resources"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/drifts"},
+			{Method: "GET", Path: "/api/v1/business/k8s/sync/lineage"},
+		}},
+		{Permission: "business:k8s:sync:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/sync/sources"},
+		}},
+		{Permission: "business:k8s:sync:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: "/api/v1/business/k8s/sync/sources/:id"},
+			{Method: "PUT", Path: "/api/v1/business/k8s/sync/resources/:id/ownership"},
+			{Method: "POST", Path: "/api/v1/business/k8s/sync/drifts/:id/acknowledge"},
+			{Method: "POST", Path: "/api/v1/business/k8s/sync/drifts/:id/resolve"},
+		}},
+		{Permission: "business:k8s:sync:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: "/api/v1/business/k8s/sync/sources/:id"},
+		}},
+		{Permission: "business:k8s:sync:sync", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: "/api/v1/business/k8s/sync/sources/:id/trigger"},
+		}},
 	})
 }

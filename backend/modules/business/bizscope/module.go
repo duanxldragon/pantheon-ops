@@ -138,7 +138,7 @@ var seeds = []menuSeed{
 		Icon:      "settings",
 		RouteName: "bizscope-environments",
 		Module:    bizScopeModuleKey,
-		Sort:      7,
+		Sort:      8,
 	},
 	{
 		Key:       "bizscope-env-view",

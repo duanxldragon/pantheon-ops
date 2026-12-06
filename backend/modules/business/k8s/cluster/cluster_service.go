@@ -539,11 +539,26 @@ func (s *ClusterService) GetClientsetWithContext(ctx context.Context, id uint64,
 	return s.clientsetForClusterWithContext(ctx, cluster)
 }
 
-func (s *ClusterService) clientsetForCluster(cluster *Cluster) (*kubernetes.Clientset, error) {
-	return s.clientsetForClusterWithContext(context.Background(), cluster)
+// GetClientsetForIdentity returns a pooled Kubernetes clientset configured to
+// impersonate the server-derived identity, along with its DualIdentityAudit.
+func (s *ClusterService) GetClientsetForIdentity(ctx context.Context, id uint64, identity k8spkg.ImpersonationIdentity, dataScope *common.DataScopeReq) (*kubernetes.Clientset, k8spkg.DualIdentityAudit, error) {
+	cluster, err := s.findClusterWithContext(ctx, id, dataScope)
+	if err != nil {
+		return nil, k8spkg.DualIdentityAudit{}, err
+	}
+	kubeconfig, err := s.decryptClusterKubeconfig(ctx, cluster)
+	if err != nil {
+		return nil, k8spkg.DualIdentityAudit{}, err
+	}
+	clientset, audit, err := s.clientPool.GetOrCreateForIdentity(cluster.ID, kubeconfig, identity)
+	if err != nil {
+		return nil, k8spkg.DualIdentityAudit{}, err
+	}
+	k8spkg.RecordDualIdentityAudit(ctx, audit)
+	return clientset, audit, nil
 }
 
-func (s *ClusterService) clientsetForClusterWithContext(ctx context.Context, cluster *Cluster) (*kubernetes.Clientset, error) {
+func (s *ClusterService) decryptClusterKubeconfig(ctx context.Context, cluster *Cluster) (string, error) {
 	var encrypted string
 	if cluster.KubeconfigCredentialRefID > 0 {
 		var ref ClusterCredentialRef
@@ -555,16 +570,28 @@ func (s *ClusterService) clientsetForClusterWithContext(ctx context.Context, clu
 		encrypted = cluster.KubeconfigEncrypted
 	}
 	if strings.TrimSpace(encrypted) == "" {
-		return nil, errors.New("k8s.cluster.credential_not_found")
+		return "", errors.New("k8s.cluster.credential_not_found")
 	}
+	return k8spkg.DecryptKubeconfig(encrypted)
+}
 
-	// Decrypt kubeconfig
-	kubeconfig, err := k8spkg.DecryptKubeconfig(encrypted)
+func (s *ClusterService) clientsetForCluster(cluster *Cluster) (*kubernetes.Clientset, error) {
+	return s.clientsetForClusterWithContext(context.Background(), cluster)
+}
+
+func (s *ClusterService) clientsetForClusterWithContext(ctx context.Context, cluster *Cluster) (*kubernetes.Clientset, error) {
+	kubeconfig, err := s.decryptClusterKubeconfig(ctx, cluster)
 	if err != nil {
 		return nil, err
 	}
-
-	// Use client pool for thread-safe access
+	if identity, ok := k8spkg.ImpersonationIdentityFromContext(ctx); ok {
+		clientset, audit, err := s.clientPool.GetOrCreateForIdentity(cluster.ID, kubeconfig, identity)
+		if err != nil {
+			return nil, err
+		}
+		k8spkg.RecordDualIdentityAudit(ctx, audit)
+		return clientset, nil
+	}
 	return s.clientPool.GetOrCreate(cluster.ID, kubeconfig)
 }
 
@@ -579,36 +606,26 @@ func (s *ClusterService) GetDynamicClientWithContext(ctx context.Context, id uin
 	if err != nil {
 		return nil, err
 	}
-	return s.dynamicClientForCluster(cluster)
+	return s.dynamicClientForClusterWithContext(ctx, cluster)
 }
 
-func (s *ClusterService) dynamicClientForCluster(cluster *Cluster) (dynamic.Interface, error) {
-	var encrypted string
-	if cluster.KubeconfigCredentialRefID > 0 {
-		var ref ClusterCredentialRef
-		if err := s.scoped(s.db).First(&ref, cluster.KubeconfigCredentialRefID).Error; err == nil && ref.Status == credentialStatusActive {
-			encrypted = ref.Encrypted
-		}
-	}
-	if encrypted == "" {
-		encrypted = cluster.KubeconfigEncrypted
-	}
-	if strings.TrimSpace(encrypted) == "" {
-		return nil, errors.New("k8s.cluster.credential_not_found")
-	}
-
-	// Decrypt kubeconfig
-	kubeconfig, err := k8spkg.DecryptKubeconfig(encrypted)
+func (s *ClusterService) dynamicClientForClusterWithContext(ctx context.Context, cluster *Cluster) (dynamic.Interface, error) {
+	kubeconfig, err := s.decryptClusterKubeconfig(ctx, cluster)
 	if err != nil {
 		return nil, err
 	}
-
-	// Create dynamic client from kubeconfig
+	if identity, ok := k8spkg.ImpersonationIdentityFromContext(ctx); ok {
+		restConfig, audit, err := k8spkg.RESTConfigForIdentity(cluster.ID, kubeconfig, identity)
+		if err != nil {
+			return nil, err
+		}
+		k8spkg.RecordDualIdentityAudit(ctx, audit)
+		return dynamic.NewForConfig(restConfig)
+	}
 	restConfig, err := k8spkg.RESTConfigFromKubeconfig(kubeconfig)
 	if err != nil {
 		return nil, err
 	}
-
 	return dynamic.NewForConfig(restConfig)
 }
 

@@ -89,6 +89,17 @@ func RoleTemplateRank(template string) int {
 	return spec.Rank
 }
 
+// IsReservedSystemNamespace reports whether ns is a control-plane or platform
+// system namespace that must not be delegated via k8s_namespace_admin grants.
+func IsReservedSystemNamespace(ns string) bool {
+	switch strings.ToLower(strings.TrimSpace(ns)) {
+	case "kube-system", "kube-public", "kube-node-lease", "pantheon-system":
+		return true
+	default:
+		return false
+	}
+}
+
 // ValidateScopeForTemplate validates scope_type and namespace compatibility
 // with the chosen role template.
 func ValidateScopeForTemplate(template, scopeType, namespace string) error {
@@ -106,6 +117,9 @@ func ValidateScopeForTemplate(template, scopeType, namespace string) error {
 	}
 	if scope == ScopeCluster && ns != "" {
 		return fmt.Errorf("%w: namespace must be empty for cluster-scoped grant", ErrGrantScopeInvalid)
+	}
+	if strings.TrimSpace(template) == TemplateNamespaceAdmin && IsReservedSystemNamespace(ns) {
+		return fmt.Errorf("%w: reserved system namespace %q cannot be granted via k8s_namespace_admin", ErrGrantScopeInvalid, ns)
 	}
 	return nil
 }
@@ -209,6 +223,9 @@ func AuditClusterRoleCompliance(template string, cr *rbacv1.ClusterRole) error {
 			if hasWrite && containsResource(rule.Resources, "configmaps") {
 				return fmt.Errorf("%w: k8s_operator must only have read-only configmaps", ErrRoleTemplateCompliance)
 			}
+			if hasWrite && (containsResource(rule.Resources, "jobs") || containsResource(rule.Resources, "cronjobs")) {
+				return fmt.Errorf("%w: k8s_operator must not create arbitrary jobs/cronjobs (prevents secret/SA escalation)", ErrRoleTemplateCompliance)
+			}
 		case TemplateNamespaceAdmin:
 			if slices.Contains(rule.APIGroups, "rbac.authorization.k8s.io") && hasWrite {
 				return fmt.Errorf("%w: k8s_namespace_admin must not mutate cluster RBAC", ErrRoleTemplateCompliance)
@@ -227,6 +244,12 @@ func AuditClusterRoleCompliance(template string, cr *rbacv1.ClusterRole) error {
 			}
 			if slices.Contains(rule.APIGroups, "audit.k8s.io") && hasWrite {
 				return fmt.Errorf("%w: k8s_cluster_admin must not tamper with audit rules", ErrRoleTemplateCompliance)
+			}
+			if containsResource(rule.Resources, "secrets") {
+				return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide secrets access (prevents kube-system token theft)", ErrRoleTemplateCompliance)
+			}
+			if slices.Contains(rule.Resources, "pods/exec") {
+				return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide pods/exec", ErrRoleTemplateCompliance)
 			}
 		}
 	}
@@ -294,8 +317,8 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Name:            TemplateOperator,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateOperator,
 		DisplayName:     "K8s Operator",
-		Description:     "Workload scale/restart, Pod logs, and read-only ConfigMaps; strictly forbids Secret access and RBAC modifications.",
-		AllowedScopes:   []string{ScopeNamespace, ScopeCluster},
+		Description:     "Namespace-scoped workload scale/restart, Pod logs, and read-only ConfigMaps; strictly forbids Secret access, arbitrary Job creation, and RBAC modifications.",
+		AllowedScopes:   []string{ScopeNamespace},
 		Rank:            2,
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -311,7 +334,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 			{
 				APIGroups: []string{"apps"},
 				Resources: []string{"deployments", "replicasets", "statefulsets", "daemonsets"},
-				Verbs:     []string{"get", "list", "watch", "patch", "update"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{"apps"},
@@ -321,7 +344,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 			{
 				APIGroups: []string{"batch"},
 				Resources: []string{"jobs", "cronjobs"},
-				Verbs:     []string{"get", "list", "watch", "create"},
+				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
 				APIGroups: []string{"networking.k8s.io"},
@@ -369,13 +392,13 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Name:            TemplateClusterAdmin,
 		ClusterRoleName: ManagedClusterRolePrefix + TemplateClusterAdmin,
 		DisplayName:     "K8s Controlled Cluster Ops Admin",
-		Description:     "Controlled cluster operations template (NOT native cluster-admin): manages workloads, namespaces, storage, and node scheduling while explicitly excluding privilege escalation (impersonate/escalate/bind), direct RBAC mutation, and audit/webhook tampering.",
+		Description:     "Controlled cluster operations template (NOT native cluster-admin): manages workloads, namespaces, storage, and node scheduling while explicitly excluding cluster-wide Secrets/pods-exec, privilege escalation (impersonate/escalate/bind), direct RBAC mutation, and audit/webhook tampering.",
 		AllowedScopes:   []string{ScopeCluster},
 		Rank:            4,
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{""},
-				Resources: []string{"namespaces", "pods", "pods/status", "pods/log", "pods/exec", "services", "endpoints", "configmaps", "secrets", "persistentvolumes", "persistentvolumeclaims", "serviceaccounts", "events", "resourcequotas", "limitranges"},
+				Resources: []string{"namespaces", "pods", "pods/status", "pods/log", "services", "endpoints", "configmaps", "persistentvolumes", "persistentvolumeclaims", "events", "resourcequotas", "limitranges"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{

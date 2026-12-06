@@ -193,7 +193,10 @@ func (s *K8sRBACService) ValidateTenantClusterAccess(ctx context.Context, tenant
 		return fmt.Errorf("%w: requested %q exceeds tenant max %q", ErrTenantClusterCeilingExceed, roleTemplate, tcg.MaxRoleTemplate)
 	}
 	allowedNS := decodeAllowedNamespaces(tcg.AllowedNamespaces)
-	if len(allowedNS) > 0 && !slices.Contains(allowedNS, "*") {
+	if len(allowedNS) == 0 {
+		return fmt.Errorf("%w: tenant cluster grant has empty allowedNamespaces allowlist (fail-closed)", ErrTenantClusterNamespaceDeny)
+	}
+	if !slices.Contains(allowedNS, "*") {
 		if strings.EqualFold(scopeType, ScopeCluster) {
 			return fmt.Errorf("%w: cluster-scoped grant requires wildcard namespace authorization", ErrTenantClusterNamespaceDeny)
 		}
@@ -230,7 +233,8 @@ func (s *K8sRBACService) CreateGrant(ctx context.Context, req CreateRBACGrantReq
 	approvalStatus := ApprovalStatusPending
 	approvedBy := ""
 	var approvedAt *time.Time
-	if req.AutoApprove {
+	// High-privilege k8s_cluster_admin grants must NEVER be auto-approved.
+	if req.AutoApprove && roleTemplate != TemplateClusterAdmin {
 		approvalStatus = ApprovalStatusApproved
 		approvedBy = strings.TrimSpace(actor)
 		approvedAt = &now
@@ -343,7 +347,7 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 	if err != nil {
 		return nil, err
 	}
-	if grant.Status == GrantStatusRevoking || grant.Status == GrantStatusRevoked {
+	if grant.Status == GrantStatusRevoking || grant.Status == GrantStatusRevoked || grant.RevokedBy != "" || grant.RevokeReason != "" {
 		return nil, ErrRBACGrantInvalidTransition
 	}
 
@@ -352,8 +356,10 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 		nextTemplate = strings.TrimSpace(req.RoleTemplate)
 	}
 	nextNamespace := grant.Namespace
-	if req.Namespace != "" {
-		nextNamespace = strings.TrimSpace(req.Namespace)
+	if trimmedNS := strings.TrimSpace(req.Namespace); trimmedNS != "" && trimmedNS != grant.Namespace {
+		// Namespace is immutable on an existing grant so old RoleBindings are
+		// never orphaned; callers must revoke and create a new grant instead.
+		return nil, ErrRBACGrantInvalidTransition
 	}
 	if err := ValidateScopeForTemplate(nextTemplate, grant.ScopeType, nextNamespace); err != nil {
 		return nil, err
@@ -362,8 +368,11 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 		return nil, err
 	}
 
+	escalated := RoleTemplateRank(nextTemplate) > RoleTemplateRank(grant.RoleTemplate)
 	nextStatus := grant.Status
-	if grant.Status == GrantStatusActive || grant.Status == GrantStatusDrifted || grant.Status == GrantStatusFailed {
+	if escalated {
+		nextStatus = GrantStatusPending
+	} else if grant.Status == GrantStatusActive || grant.Status == GrantStatusDrifted || grant.Status == GrantStatusFailed {
 		nextStatus = GrantStatusUpdating
 	}
 
@@ -374,6 +383,12 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 		"status":        nextStatus,
 		"last_error":    "",
 		"updated_at":    now,
+	}
+	if escalated {
+		updates["approval_status"] = ApprovalStatusPending
+		updates["approved_by"] = ""
+		updates["approved_at"] = nil
+		updates["granted_by"] = strings.TrimSpace(actor)
 	}
 	if req.ExpiresAt != nil {
 		updates["expires_at"] = req.ExpiresAt
@@ -394,8 +409,15 @@ func (s *K8sRBACService) ApproveGrant(ctx context.Context, id uint64, approver s
 	if err != nil {
 		return nil, err
 	}
-	if grant.Status == GrantStatusRevoking || grant.Status == GrantStatusRevoked {
+	if grant.Status == GrantStatusRevoking || grant.Status == GrantStatusRevoked || grant.RevokedBy != "" {
 		return nil, ErrRBACGrantInvalidTransition
+	}
+	// Four-eyes separation of duties for high-privilege admin templates.
+	if (grant.RoleTemplate == TemplateClusterAdmin || grant.RoleTemplate == TemplateNamespaceAdmin) &&
+		strings.TrimSpace(grant.GrantedBy) != "" &&
+		strings.TrimSpace(approver) != "" &&
+		strings.EqualFold(strings.TrimSpace(grant.GrantedBy), strings.TrimSpace(approver)) {
+		return nil, errors.New("k8s.rbac.self_approval_forbidden")
 	}
 	now := time.Now().UTC()
 	nextStatus := grant.Status
@@ -646,8 +668,10 @@ func (s *K8sRBACService) UpsertOIDCConfig(ctx context.Context, req UpsertOIDCCon
 		ClusterID:          req.ClusterID,
 		IssuerURL:          strings.TrimSpace(req.IssuerURL),
 		ClientID:           strings.TrimSpace(req.ClientID),
+		UsernameClaim:      strings.TrimSpace(req.UsernameClaim),
 		UsernamePrefix:     prefix,
 		GroupsClaim:        strings.TrimSpace(req.GroupsClaim),
+		GroupsPrefix:       strings.TrimSpace(req.GroupsPrefix),
 		TokenTTLSeconds:    req.TokenTTLSeconds,
 		RevocationEndpoint: strings.TrimSpace(req.RevocationEndpoint),
 		AllowedAudiences:   req.AllowedAudiences,
@@ -729,8 +753,10 @@ func (s *K8sRBACService) GetOIDCConfig(ctx context.Context, clusterID uint64) (*
 		ClusterID:          model.ClusterID,
 		IssuerURL:          model.IssuerURL,
 		ClientID:           model.ClientID,
+		UsernameClaim:      k8spkg.DefaultOIDCUsernameClaim,
 		UsernamePrefix:     model.UsernamePrefix,
 		GroupsClaim:        model.GroupsClaim,
+		GroupsPrefix:       k8spkg.DefaultOIDCGroupsPrefix,
 		TokenTTLSeconds:    model.TokenTTLSeconds,
 		RevocationEndpoint: model.RevocationEndpoint,
 		AllowedAudiences:   audiences,

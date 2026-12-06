@@ -11,7 +11,6 @@ import {
   Input,
   InputNumber,
   Message,
-  Modal,
   Pagination,
   Popconfirm,
   Select,
@@ -68,6 +67,7 @@ import {
 } from './api';
 import FiledistStoragePanel from './FiledistStoragePanel';
 import '../../../assets/list-page.css';
+import '../shared/ops-shared.css';
 import './filedist.css';
 
 const formatSize = (size: number) => {
@@ -691,7 +691,7 @@ export default function FiledistList() {
               key="files"
               title={t('business.filedist.filesTab', { count: filesTotal })}
             >
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space direction="vertical" className="ops-full-width">
                 {canCreate ? (
                   <Button
                     type="primary"
@@ -727,6 +727,7 @@ export default function FiledistList() {
                 ) : null}
                 {files.length > 0 ? (
                   <AppTable
+                    className="system-list__table"
                     rowKey="id"
                     data={files}
                     columns={fileColumns}
@@ -753,7 +754,7 @@ export default function FiledistList() {
               key="tasks"
               title={t('business.filedist.tasksTab', { count: tasksTotal })}
             >
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space direction="vertical" className="ops-full-width">
                 {canCreate ? (
                   <Button type="primary" icon={<IconPlus />} onClick={() => void openCreate()}>
                     {t('business.filedist.createTask')}
@@ -785,6 +786,7 @@ export default function FiledistList() {
                 ) : null}
                 {tasks.length > 0 ? (
                   <AppTable
+                    className="system-list__table"
                     rowKey="id"
                     data={tasks}
                     columns={taskColumns}
@@ -821,7 +823,8 @@ export default function FiledistList() {
           </Tabs>
         </Card>
       </Space>
-      <Modal
+      <AppModal
+        size="md"
         title={t('business.filedist.upload')}
         visible={uploadVisible}
         onCancel={() => {
@@ -833,14 +836,14 @@ export default function FiledistList() {
         okButtonProps={{ disabled: !selectedFile }}
         confirmLoading={uploading}
       >
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <Space direction="vertical" size={12} className="ops-full-width">
           {storages.length > 0 ? (
             <Select
               allowClear
               value={uploadStorageId}
               placeholder={t('business.filedist.storageConfig.selectHint')}
               onChange={(val) => setUploadStorageId(val)}
-              style={{ width: '100%' }}
+              className="ops-full-width"
             >
               {storages.map((st) => (
                 <Select.Option key={st.id} value={st.id}>
@@ -863,8 +866,8 @@ export default function FiledistList() {
         {selectedFile ? (
           <div className="filedist-upload-preview">
             <Space direction="vertical" size={2}>
-              <Typography.Text style={{ fontWeight: 500 }}>{selectedFile.name}</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text className="ops-text-strong">{selectedFile.name}</Typography.Text>
+              <Typography.Text type="secondary" className="ops-text-caption">
                 {formatSize(selectedFile.size)}
               </Typography.Text>
             </Space>
@@ -873,7 +876,7 @@ export default function FiledistList() {
             </Button>
           </div>
         ) : null}
-      </Modal>
+      </AppModal>
       <AppModal
         size="xl"
         title={t('business.filedist.createTask')}
@@ -1082,11 +1085,11 @@ export default function FiledistList() {
                     label={t('business.filedist.create.maxRetries')}
                     initialValue={3}
                   >
-                    <InputNumber min={0} max={20} style={{ width: '100%' }} />
+                    <InputNumber min={0} max={20} className="ops-full-width" />
                   </Form.Item>
                   <Form.Item field="scheduledAt" label={t('business.filedist.create.scheduledAt')}>
                     <DatePicker
-                      style={{ width: '100%' }}
+                      className="ops-full-width"
                       showTime
                       format="YYYY-MM-DD HH:mm:ss"
                       onChange={setScheduledAtRaw}
@@ -1098,7 +1101,7 @@ export default function FiledistList() {
                     count: targetResolution.hosts.length,
                   })}
                 </Divider>
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space direction="vertical" size={8} className="ops-full-width">
                   <Typography.Text type="secondary">
                     {t('business.filedist.create.fingerprintSummary', {
                       total: targetResolution.hosts.length,
@@ -1108,7 +1111,7 @@ export default function FiledistList() {
                       stale: fingerprintReview.staleCount,
                     })}
                   </Typography.Text>
-                  <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                  <Space direction="vertical" size={6} className="ops-full-width">
                     <Input.TextArea
                       autoSize={{ minRows: 2, maxRows: 5 }}
                       value={knownHostsPaste}

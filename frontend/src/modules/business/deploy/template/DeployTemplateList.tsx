@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -60,8 +61,10 @@ import {
   isDeployComponentStepType,
 } from '../catalog';
 import { analyzeTemplateDag, type TemplateDagIssue } from './dag';
+import TemplateDagCanvas from './TemplateDagCanvas';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 import '../deploy.css';
 
 import {
@@ -117,6 +120,7 @@ function resolveStepTemplateEntry(
 
 export default function DeployTemplateList() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { hasPerm } = usePermission();
   const governanceRail = useGovernanceRail();
   const [form] = Form.useForm<TemplateFormValues>();
@@ -145,6 +149,7 @@ export default function DeployTemplateList() {
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailRecord, setDetailRecord] = useState<DeployTemplateRow | null>(null);
 
+  const canDeployTask = hasPerm('business:deploy:task:create');
   const canCreate = hasPerm('business:deploy:template:create');
   const canExport = hasPerm('business:deploy:template:export');
   const canImport = hasPerm('business:deploy:template:import');
@@ -506,6 +511,11 @@ export default function DeployTemplateList() {
           <Button type="text" size="small" icon={<IconEye />} onClick={() => openDetail(row)}>
             {t('common.detail')}
           </Button>
+          {canDeployTask && row.status === 'enabled' ? (
+            <Button type="text" size="small" onClick={() => navigate(`/business/deploy/task?templateId=${row.id}`)}>
+              {t('business.deploy.task.create')}
+            </Button>
+          ) : null}
           {canUpdate ? (
             <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
               {t('common.edit')}
@@ -781,20 +791,20 @@ export default function DeployTemplateList() {
           >
             <Form.List field="variableEntries">
               {(varFields, { add: addVar, remove: removeVar }) => (
-                <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Space direction="vertical" size={8} className="ops-full-width">
                   {varFields.map((varField, varIndex) => (
                     <Grid.Row key={varField.key} gutter={8} align="center">
                       <Grid.Col span={9}>
                         <Form.Item
                           field={`variableEntries[${varIndex}].key`}
                           rules={[{ required: true, message: t('business.deploy.template.variableKeyRequired') }]}
-                          style={{ marginBottom: 0 }}
+                          className="deploy-template__compact-item"
                         >
                           <Input placeholder={t('business.deploy.template.variableKeyPlaceholder')} />
                         </Form.Item>
                       </Grid.Col>
                       <Grid.Col span={13}>
-                        <Form.Item field={`variableEntries[${varIndex}].value`} style={{ marginBottom: 0 }}>
+                        <Form.Item field={`variableEntries[${varIndex}].value`} className="deploy-template__compact-item">
                           <Input placeholder={t('business.deploy.template.variableValuePlaceholder')} />
                         </Form.Item>
                       </Grid.Col>
@@ -820,112 +830,17 @@ export default function DeployTemplateList() {
             <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
           </Form.Item>
           <Form.Item label={t('business.deploy.template.steps')}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
-              <div style={{ border: '1px solid var(--panel-border)', borderRadius: 8, padding: 12 }}>
-                <Space style={{ width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.template.dag.title')}</Typography.Text>
-                  {dagCheck.issues.length > 0 ? (
-                    <Tag color="red">{t('business.deploy.template.dag.issueCount', { count: dagCheck.issues.length })}</Tag>
-                  ) : dagCheck.nodes.length > 0 ? (
-                    <Tag color="green">{t('business.deploy.template.dag.valid')}</Tag>
-                  ) : null}
-                </Space>
-                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
-                  {t('business.deploy.template.dag.hint')}
-                </Typography.Text>
-                {dagCheck.issues.length > 0 ? (
-                  <Space direction="vertical" size={2} style={{ marginTop: 8 }}>
-                    {dagCheck.issues.map((issue, issueIndex) => (
-                      <Space key={`${issue.kind}-${issue.index}-${issueIndex}`} size={4}>
-                        <Typography.Text type="error" style={{ fontSize: 12 }}>{formatDagIssue(issue)}</Typography.Text>
-                        <Button size="mini" type="text" onClick={() => focusStep(issue.index)}>
-                          {t('business.deploy.template.dag.locate')}
-                        </Button>
-                      </Space>
-                    ))}
-                  </Space>
-                ) : null}
-                {dagCheck.nodes.length > 0 ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginTop: 10 }}>
-                    {dagCheck.layers.map((layer, depth) => layer.length === 0 ? null : (
-                      <div key={`dag-layer-${depth}`} style={{ border: '1px solid var(--panel-border)', borderRadius: 6, padding: 8 }}>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          {t('business.deploy.template.dag.layer', { depth: depth + 1 })}
-                        </Typography.Text>
-                        {layer.map((node) => (
-                          <div
-                            key={`dag-node-${node.index}`}
-                            data-dag-node-index={node.index}
-                            style={{
-                              marginTop: 8,
-                              border: `1px solid ${node.issues.length > 0 ? 'var(--danger-6)' : 'var(--panel-border)'}`,
-                              borderRadius: 6,
-                              padding: 8,
-                              background: activeStepIndex === node.index
-                                ? 'color-mix(in srgb, var(--brand-primary) 8%, var(--surface-lift))'
-                                : 'var(--surface-lift)',
-                            }}
-                          >
-                            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                              <Typography.Text style={{ fontWeight: 600, fontSize: 12 }}>
-                                {node.index + 1}. {node.label}
-                              </Typography.Text>
-                              <Button
-                                size="mini"
-                                type="text"
-                                aria-label={t('business.deploy.template.dag.locateNode', { index: node.index + 1 })}
-                                onClick={() => focusStep(node.index)}
-                              >
-                                {t('business.deploy.template.dag.locate')}
-                              </Button>
-                            </Space>
-                            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                              {node.code || '-'}
-                            </Typography.Text>
-                            <Space wrap size={4} style={{ marginTop: 4 }}>
-                              {node.dependencies.length > 0 ? node.dependencies.map((dependency) => (
-                                <span
-                                  key={`dag-dep-${node.index}-${dependency}`}
-                                  style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 4, border: '1px solid var(--panel-border)', padding: '0 2px 0 6px', fontSize: 12 }}
-                                >
-                                  {dependency}
-                                  <Button
-                                    size="mini"
-                                    type="text"
-                                    aria-label={t('business.deploy.template.dag.removeDependency', { dependency })}
-                                    onClick={() => removeStepDependency(node.index, dependency)}
-                                  ><IconClose /></Button>
-                                </span>
-                              )) : (
-                                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                                  {t('business.deploy.template.dag.noDependencies')}
-                                </Typography.Text>
-                              )}
-                            </Space>
-                            {node.issues.map((issue, issueIndex) => (
-                              <Typography.Text
-                                key={`dag-node-issue-${node.index}-${issue.kind}-${issueIndex}`}
-                                type="error"
-                                style={{ fontSize: 12, display: 'block', marginTop: 4 }}
-                              >
-                                {formatDagIssue(issue)}
-                              </Typography.Text>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {dagCheck.order.length > 1 ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
-                    {t('business.deploy.template.dag.order', { order: dagCheck.order.join(' → ') })}
-                  </Typography.Text>
-                ) : null}
-              </div>
+            <Space direction="vertical" size={12} className="ops-full-width">
+              <TemplateDagCanvas
+                dagCheck={dagCheck}
+                activeStepIndex={activeStepIndex}
+                formatIssue={formatDagIssue}
+                onFocusStep={focusStep}
+                onRemoveDependency={removeStepDependency}
+              />
               <Form.List field="steps">
               {(fields, { add, remove, move }) => (
-                <Space direction="vertical" size={12} style={{ width: '100%' }}>
+                <Space direction="vertical" size={12} className="ops-full-width">
                   {fields.map((field, index) => {
                     const watchedStep = watchedSteps?.[index];
                     const rawStepType =
@@ -964,14 +879,10 @@ export default function DeployTemplateList() {
                           stepRefs.current[index] = node;
                         }}
                         tabIndex={-1}
-                        style={{
-                          border: `1px solid ${activeStepIndex === index ? 'rgb(var(--primary-6))' : 'var(--panel-border)'}`,
-                          borderRadius: 8,
-                          padding: 12,
-                        }}
+                        className={`deploy-template__step-card${activeStepIndex === index ? ' is-active' : ''}`}
                       >
-                        <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                          <Space align="center" style={{ width: '100%', justifyContent: 'space-between' }}>
+                        <Space direction="vertical" size={8} className="ops-full-width">
+                          <div className="deploy-template__step-head">
                             <Space size={8} wrap>
                               <Button
                                 type="text"
@@ -981,7 +892,7 @@ export default function DeployTemplateList() {
                               >
                                 {isCollapsed ? <IconRight /> : <IconDown />}
                               </Button>
-                              <Typography.Text style={{ fontWeight: 600 }}>
+                              <Typography.Text className="ops-text-strong">
                                 {t('business.deploy.template.stepTitle', { index: index + 1 })}
                                 {currentStepName ? ` · ${currentStepName}` : ''}
                               </Typography.Text>
@@ -1025,8 +936,8 @@ export default function DeployTemplateList() {
                                 </Button>
                               </Popconfirm>
                             </Space>
-                          </Space>
-                          <div style={{ display: isCollapsed ? 'none' : 'block' }}>
+                          </div>
+                          <div className={`deploy-template__step-body${isCollapsed ? ' is-collapsed' : ''}`}>
                             <Grid.Row gutter={12}>
                               <Grid.Col xs={24} md={12}>
                                 <Form.Item field={`steps[${index}].stepName`} label={t('business.deploy.template.stepName')}>
@@ -1188,7 +1099,7 @@ export default function DeployTemplateList() {
                                         >
                                           <Form.Item
                                             field={`steps[${index}].platformScripts.${platformKey}`}
-                                            style={{ marginBottom: 0, marginTop: 8 }}
+                                            className="deploy-template__script-item"
                                           >
                                             <Input.TextArea
                                               className="deploy-page__log"
@@ -1251,6 +1162,20 @@ function TemplateDetailModal({
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
+  const detailDag = useMemo(
+    () =>
+      analyzeTemplateDag(
+        (record?.steps || []).map((step) => ({
+          stepCode: step.stepCode,
+          stepName: step.stepName,
+          stepType: step.stepType,
+          action: step.action || record?.defaultAction,
+          failurePolicy: String(readConfigField(step.stepConfig, 'failurePolicy') || '') || undefined,
+          dependencies: stringArrayValue(step.stepConfig?.dependencies),
+        })),
+      ),
+    [record],
+  );
   return (
     <AppModal
       title={record?.name || t('business.deploy.template.detailTitle')}
@@ -1262,7 +1187,7 @@ function TemplateDetailModal({
       {!record ? (
         <PageEmpty description={t('common.loadFailedDesc')} />
       ) : (
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Space direction="vertical" size={16} className="ops-full-width">
           <Descriptions
             column={2}
             data={[
@@ -1279,17 +1204,20 @@ function TemplateDetailModal({
               { label: t('business.deploy.template.steps'), value: t('business.deploy.template.stepCountValue', { count: record.stepCount || 0 }) },
             ]}
           />
+          {(record.steps || []).length > 0 ? (
+            <TemplateDagCanvas dagCheck={detailDag} readOnly />
+          ) : null}
           <Card className="page-panel">
-            <Space direction="vertical" size={8} style={{ width: '100%' }}>
-              <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.template.description')}</Typography.Text>
-              <Typography.Paragraph style={{ marginBottom: 0 }}>
+            <Space direction="vertical" size={8} className="ops-full-width">
+              <Typography.Text className="ops-text-strong">{t('business.deploy.template.description')}</Typography.Text>
+              <Typography.Paragraph className="deploy-template__compact-item">
                 {record.description || '-'}
               </Typography.Paragraph>
             </Space>
           </Card>
           <Card className="page-panel">
-            <Space direction="vertical" size={8} style={{ width: '100%' }}>
-              <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.template.defaultParams')}</Typography.Text>
+            <Space direction="vertical" size={8} className="ops-full-width">
+              <Typography.Text className="ops-text-strong">{t('business.deploy.template.defaultParams')}</Typography.Text>
               {Object.keys(record.parameterSchema || {}).length ? (
                 <Descriptions
                   column={1}
@@ -1304,12 +1232,12 @@ function TemplateDetailModal({
             </Space>
           </Card>
           <Card className="page-panel">
-            <Space direction="vertical" size={8} style={{ width: '100%' }}>
-              <Typography.Text style={{ fontWeight: 600 }}>{t('business.deploy.template.steps')}</Typography.Text>
+            <Space direction="vertical" size={8} className="ops-full-width">
+              <Typography.Text className="ops-text-strong">{t('business.deploy.template.steps')}</Typography.Text>
               {(record.steps || []).length ? (
                 (record.steps || []).map((step) => (
-                  <Card key={`${record.id}-${step.id || step.stepCode}`} className="page-panel" style={{ padding: 12 }}>
-                    <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                  <Card key={`${record.id}-${step.id || step.stepCode}`} className="page-panel" size="small">
+                    <Space direction="vertical" size={6} className="ops-full-width">
                       <Space wrap>
                         <Tag color={templateStepTypeColorMap[step.stepType || 'package'] || 'gray'}>
                           {t(`business.deploy.template.stepType.${step.stepType || 'package'}`)}
@@ -1317,12 +1245,12 @@ function TemplateDetailModal({
                         <Tag color="arcoblue">{t(`business.deploy.task.action.${step.action || record.defaultAction}`)}</Tag>
                         <Tag>{step.stepCode || '-'}</Tag>
                       </Space>
-                      <Typography.Text style={{ fontWeight: 500 }}>{step.stepName || '-'}</Typography.Text>
+                      <Typography.Text className="ops-text-strong">{step.stepName || '-'}</Typography.Text>
                       <Typography.Text type="secondary">
                         {step.packageName ? `${step.packageName} ${step.packageVersion}` : '-'}
                       </Typography.Text>
                       {step.stepType === 'script' && step.stepConfig ? (
-                        <Typography.Paragraph className="deploy-page__log" style={{ marginBottom: 0 }}>
+                        <Typography.Paragraph className="deploy-page__log deploy-template__compact-item">
                           {step.stepConfig.script ? stringifyValue(step.stepConfig.script, '-') : '-'}
                         </Typography.Paragraph>
                       ) : null}

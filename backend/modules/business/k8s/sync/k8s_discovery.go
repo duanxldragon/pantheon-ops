@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
+	k8spkg "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	corev1 "k8s.io/api/core/v1"
@@ -48,7 +49,8 @@ func (r clusterServiceResolver) ClientForCluster(ctx context.Context, tenantID, 
 	if tenantID == 0 {
 		tctx = &tenant.Context{TenantID: 0, Mode: tenant.ModeCompat}
 	}
-	return r.clusterSvc.WithTenantContext(tctx).GetClientsetWithContext(ctx, clusterID, nil)
+	ctrlCtx := k8spkg.WithoutImpersonationIdentity(ctx)
+	return r.clusterSvc.WithTenantContext(tctx).GetClientsetWithContext(ctrlCtx, clusterID, nil)
 }
 
 // K8sDiscoveryAdapter discovers ONLY low-frequency Kubernetes skeleton

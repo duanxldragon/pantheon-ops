@@ -73,21 +73,31 @@ func TestSeedFileDistPermissionMenus(t *testing.T) {
 		t.Fatalf("second seed: %v", err)
 	}
 
-	var page fileDistSeedTestMenu
-	if err := db.Where("path = ?", fileDistMenuPath).First(&page).Error; err != nil {
-		t.Fatalf("page menu: %v", err)
+	var dir, filesPage, tasksPage fileDistSeedTestMenu
+	if err := db.Where("path = ?", fileDistDirPath).First(&dir).Error; err != nil {
+		t.Fatalf("dir menu: %v", err)
+	}
+	if err := db.Where("path = ?", fileDistMenuPath).First(&filesPage).Error; err != nil {
+		t.Fatalf("files page menu: %v", err)
+	}
+	if err := db.Where("path = ?", fileDistTasksMenuPath).First(&tasksPage).Error; err != nil {
+		t.Fatalf("tasks page menu: %v", err)
+	}
+	if filesPage.ParentID != dir.ID || tasksPage.ParentID != dir.ID {
+		t.Fatalf("expected files (%d) and tasks (%d) under dir %d", filesPage.ParentID, tasksPage.ParentID, dir.ID)
 	}
 	var actionMenus []fileDistSeedTestMenu
 	if err := db.Where("type = ? AND module = ?", "F", fileDistModuleKey).Order("sort").Find(&actionMenus).Error; err != nil {
 		t.Fatalf("action menus: %v", err)
 	}
 	wantPerms := []string{fileDistPagePermission, fileDistPermCreate, fileDistPermUpdate, fileDistPermDelete}
+	wantParents := []uint64{filesPage.ID, filesPage.ID, tasksPage.ID, filesPage.ID}
 	if len(actionMenus) != len(wantPerms) {
 		t.Fatalf("expected %d action menus, got %d", len(wantPerms), len(actionMenus))
 	}
 	for i, menu := range actionMenus {
-		if menu.ParentID != page.ID || menu.Perms != wantPerms[i] {
-			t.Fatalf("action menu %d = parent %d perms %q, want parent %d perms %q", i, menu.ParentID, menu.Perms, page.ID, wantPerms[i])
+		if menu.ParentID != wantParents[i] || menu.Perms != wantPerms[i] {
+			t.Fatalf("action menu %d = parent %d perms %q, want parent %d perms %q", i, menu.ParentID, menu.Perms, wantParents[i], wantPerms[i])
 		}
 	}
 
@@ -102,7 +112,7 @@ func TestSeedFileDistPermissionMenus(t *testing.T) {
 	if err := db.Table("system_role_menu").Where("role_id = ?", 1).Count(&bound).Error; err != nil {
 		t.Fatal(err)
 	}
-	if bound != int64(len(wantPerms)+1) {
-		t.Fatalf("expected admin menu bindings = page + %d actions, got %d", len(wantPerms), bound)
+	if bound != 3 {
+		t.Fatalf("expected admin menu bindings = 1 dir + 2 pages (no F rows), got %d", bound)
 	}
 }

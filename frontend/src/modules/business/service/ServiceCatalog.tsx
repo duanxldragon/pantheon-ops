@@ -226,13 +226,13 @@ function CatalogTabPanel<T>({
         keyword={query.keyword ?? ''}
         keywordPlaceholder={keywordPlaceholder}
         onKeywordChange={keywordPlaceholder ? (keyword) => onQueryChange({ ...query, page: 1, keyword }) : undefined}
+        inlineFilters={filters}
         hasActiveFilters={Boolean(query.keyword) || Boolean(filtersActive)}
         onClearAll={() => onQueryChange({ ...query, page: 1, keyword: '', applicationId: undefined, serviceId: undefined, environment: undefined, targetType: undefined, status: undefined })}
         extra={canCreate ? <Button type="primary" icon={<IconPlus />} disabled={addDisabled} onClick={onAdd}>{addLabel}</Button> : undefined}
       />
-      {filters ? <Space wrap>{filters}</Space> : null}
       <Card className="page-panel system-list__table-card">
-        {!loading && rows.length === 0 && total === 0 ? <PageEmpty description={emptyText} /> : <AppTable rowKey={rowKey} columns={columns} data={rows} loading={loading} pagination={buildStandardPagination(t, { current: query.page, pageSize: query.pageSize, total, pageSizeChangeResetCurrent: true, onChange: (page, pageSize) => onQueryChange({ ...query, page, pageSize }) })} scroll={{ x: 'max-content' }} />}
+        {!loading && rows.length === 0 && total === 0 ? <PageEmpty description={emptyText} /> : <AppTable className="system-list__table" rowKey={rowKey} columns={columns} data={rows} loading={loading} pagination={buildStandardPagination(t, { current: query.page, pageSize: query.pageSize, total, pageSizeChangeResetCurrent: true, onChange: (page, pageSize) => onQueryChange({ ...query, page, pageSize }) })} scroll={{ x: 'max-content' }} />}
       </Card>
     </>
   );
@@ -425,7 +425,8 @@ export default function ServiceCatalog() {
   const [searchParams, setSearchParams] = useSearchParams();
   const instanceDetailId = Number(searchParams.get('instanceId'));
   const suffix = location.pathname.split('/').pop();
-  const activeTab = suffix === 'applications' || suffix === 'services' || suffix === 'instances' ? suffix : 'applications';
+  const isDedicatedChildRoute = suffix === 'applications' || suffix === 'services' || suffix === 'instances';
+  const activeTab = isDedicatedChildRoute ? suffix : 'applications';
   const urlScopeId = (() => {
     const value = Number(searchParams.get('businessScopeId') || 0);
     return Number.isSafeInteger(value) && value > 0 ? value : undefined;
@@ -1102,10 +1103,75 @@ export default function ServiceCatalog() {
     );
   }
 
+  const heroTitleKey = isDedicatedChildRoute
+    ? activeTab === 'applications'
+      ? 'operations.service.application.menu'
+      : activeTab === 'services'
+        ? 'operations.service.service.menu'
+        : 'operations.service.instance.menu'
+    : 'operations.service.menu';
+
+  const applicationsPanel = (
+    <CatalogTabPanel
+      rows={applications}
+      columns={applicationColumns}
+      rowKey="id"
+      loading={loading}
+      canCreate={canCreate}
+      addDisabled={false}
+      addLabel={t('business.service.catalog.addApplication')}
+      emptyText={t('business.service.catalog.applicationEmpty')}
+      onAdd={() => openApplication()}
+      query={applicationQuery}
+      total={totals.applications}
+      onQueryChange={setApplicationQuery}
+      keywordPlaceholder={t('business.service.catalog.applicationKeyword')}
+    />
+  );
+
+  const servicesPanel = (
+    <CatalogTabPanel
+      rows={services}
+      columns={serviceColumns}
+      rowKey="id"
+      loading={loading}
+      canCreate={canCreate}
+      addDisabled={false}
+      addLabel={t('business.service.catalog.addService')}
+      emptyText={t('business.service.catalog.serviceEmpty')}
+      onAdd={() => openService()}
+      query={serviceQuery}
+      total={totals.services}
+      onQueryChange={setServiceQuery}
+      keywordPlaceholder={t('business.service.catalog.serviceKeyword')}
+      filters={serviceFilters}
+      filtersActive={Boolean(serviceQuery.applicationId)}
+    />
+  );
+
+  const instancesPanel = (
+    <CatalogTabPanel
+      rows={instances}
+      columns={instanceColumns}
+      rowKey="id"
+      loading={loading}
+      canCreate={canCreate}
+      addDisabled={false}
+      addLabel={t('business.service.catalog.addInstance')}
+      emptyText={t('business.service.catalog.instanceEmpty')}
+      onAdd={() => openInstance()}
+      query={instanceQuery}
+      total={totals.instances}
+      onQueryChange={setInstanceQuery}
+      filters={instanceFilters}
+      filtersActive={Boolean(instanceQuery.serviceId || instanceQuery.environment || instanceQuery.targetType || instanceQuery.status)}
+    />
+  );
+
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
-        <GovernanceSummaryBar eyebrow={t('business.service.catalog.hero.eyebrow')} title={t('operations.service.menu')} description={t('business.service.catalog.hero.title')} metrics={[
+        <GovernanceSummaryBar eyebrow={t('business.service.catalog.hero.eyebrow')} title={t(heroTitleKey)} description={t('business.service.catalog.hero.title')} metrics={[
           { key: 'applications', label: t('business.service.catalog.hero.applications'), value: totals.applications },
           { key: 'services', label: t('business.service.catalog.hero.services'), value: totals.services },
           { key: 'instances', label: t('business.service.catalog.hero.instances'), value: totals.instances },
@@ -1123,7 +1189,7 @@ export default function ServiceCatalog() {
             allowClear
             value={selectedScopeId}
             placeholder={t('business.service.catalog.filter.scope')}
-            style={{ width: 220 }}
+            className="ops-select-md"
             loading={filterScopes.loading}
             onChange={(value?: number) => changeScope(value)}
           >
@@ -1131,7 +1197,10 @@ export default function ServiceCatalog() {
           </Select>
           <CatalogLookupNotice error={filterScopes.error} />
         </Space> : null}
-        {!error ? <Tabs
+        {!error && isDedicatedChildRoute ? (
+          activeTab === 'applications' ? applicationsPanel : activeTab === 'services' ? servicesPanel : instancesPanel
+        ) : null}
+        {!error && !isDedicatedChildRoute ? <Tabs
           activeTab={activeTab}
           onChange={(key) => {
             const nextParams = new URLSearchParams();
@@ -1143,58 +1212,13 @@ export default function ServiceCatalog() {
           }}
         >
           <TabPane key="applications" title={t('business.service.catalog.applicationsTab')}>
-            <CatalogTabPanel
-              rows={applications}
-              columns={applicationColumns}
-              rowKey="id"
-              loading={loading}
-              canCreate={canCreate}
-              addDisabled={false}
-              addLabel={t('business.service.catalog.addApplication')}
-              emptyText={t('business.service.catalog.applicationEmpty')}
-              onAdd={() => openApplication()}
-              query={applicationQuery}
-              total={totals.applications}
-              onQueryChange={setApplicationQuery}
-              keywordPlaceholder={t('business.service.catalog.applicationKeyword')}
-            />
+            {applicationsPanel}
           </TabPane>
           <TabPane key="services" title={t('business.service.catalog.servicesTab')}>
-            <CatalogTabPanel
-              rows={services}
-              columns={serviceColumns}
-              rowKey="id"
-              loading={loading}
-              canCreate={canCreate}
-              addDisabled={false}
-              addLabel={t('business.service.catalog.addService')}
-              emptyText={t('business.service.catalog.serviceEmpty')}
-              onAdd={() => openService()}
-              query={serviceQuery}
-              total={totals.services}
-              onQueryChange={setServiceQuery}
-              keywordPlaceholder={t('business.service.catalog.serviceKeyword')}
-              filters={serviceFilters}
-              filtersActive={Boolean(serviceQuery.applicationId)}
-            />
+            {servicesPanel}
           </TabPane>
           <TabPane key="instances" title={t('business.service.catalog.instancesTab')}>
-            <CatalogTabPanel
-              rows={instances}
-              columns={instanceColumns}
-              rowKey="id"
-              loading={loading}
-              canCreate={canCreate}
-              addDisabled={false}
-              addLabel={t('business.service.catalog.addInstance')}
-              emptyText={t('business.service.catalog.instanceEmpty')}
-              onAdd={() => openInstance()}
-              query={instanceQuery}
-              total={totals.instances}
-              onQueryChange={setInstanceQuery}
-              filters={instanceFilters}
-              filtersActive={Boolean(instanceQuery.serviceId || instanceQuery.environment || instanceQuery.targetType || instanceQuery.status)}
-            />
+            {instancesPanel}
           </TabPane>
         </Tabs> : null}
       </Space>

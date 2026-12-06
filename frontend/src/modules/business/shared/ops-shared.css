@@ -206,6 +206,23 @@
   overflow: hidden;
 }
 
+.ops-trace-waterfall__ruler {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(240px, 2fr) 84px;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--panel-border);
+  color: var(--text-tertiary);
+}
+
+.ops-trace-waterfall__ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .ops-trace-waterfall__bar {
   position: absolute;
   top: 2px;
@@ -246,6 +263,28 @@
   text-transform: uppercase;
 }
 
+.ops-log-row {
+  padding-left: var(--space-sm);
+  border-left: 3px solid var(--panel-border);
+}
+
+.ops-log-row--error {
+  border-left-color: var(--color-error);
+}
+
+.ops-log-row--warn {
+  border-left-color: var(--color-warning);
+}
+
+.ops-log-row--info {
+  border-left-color: var(--color-info);
+}
+
+.ops-log-row--debug,
+.ops-log-row--unknown {
+  border-left-color: var(--panel-border);
+}
+
 .ops-log-row-detail {
   padding: var(--space-sm);
   border-radius: 6px;
@@ -255,5 +294,112 @@
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-word;
-  margin: 0;
+  margin: var(--space-xs) 0 0;
+}
+
+/* Shared business KPI metric grid (replaces duplicated cmdb/deploy/filedist hero grids) */
+.ops-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.ops-kpi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ops-kpi-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ops-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel-bg-solid);
+}
+
+.ops-kpi-card__label {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ops-kpi-card__value {
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-kpi-card__hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Unified semantic status badge with non-color indicator */
+.ops-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.ops-status-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+@media (max-width: 1280px) {
+  .ops-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ops-kpi-grid,
+  .ops-kpi-grid--3,
+  .ops-kpi-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ops-full-width {
+  width: 100%;
+}
+
+.ops-text-strong {
+  font-weight: 500;
+}
+
+.ops-text-caption {
+  font-size: 12px;
+}
+
+.ops-mb-md {
+  margin-bottom: var(--space-md);
+}
+
+.ops-mt-md {
+  margin-top: var(--space-md);
+}
+
+.ops-select-sm {
+  width: 150px;
+}
+
+.ops-select-md {
+  width: 220px;
+}
+
+.ops-select-lg {
+  min-width: 260px;
 }

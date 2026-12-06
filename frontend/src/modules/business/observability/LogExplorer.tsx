@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Input, Message, Select, Space, Tag } from '@arco-design/web-react';
+import { Alert, Button, Card, Message, Select, Space, Tag } from '@arco-design/web-react';
 import { IconSearch } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { EChartsOption } from 'echarts';
@@ -334,7 +334,7 @@ export default function LogExplorer() {
           const isExpanded = expandedRowIds.has(row.id);
           const formattedJson = isExpanded ? formatJsonPreview(row.message) : null;
           return (
-            <div className={`ops-log-row--${level}`} style={{ paddingLeft: 8 }}>
+            <div className={`ops-log-row ops-log-row--${level}`}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ wordBreak: 'break-word' }}>{row.message}</span>
                 <Button type="text" size="mini" onClick={() => toggleRowExpand(row.id)}>
@@ -342,7 +342,7 @@ export default function LogExplorer() {
                 </Button>
               </div>
               {isExpanded ? (
-                <pre className="ops-log-json-detail">
+                <pre className="ops-log-row-detail">
                   {formattedJson ?? JSON.stringify({ timestamp: row.timestamp, labels: row.labels, message: row.message }, null, 2)}
                 </pre>
               ) : null}
@@ -393,20 +393,16 @@ export default function LogExplorer() {
         {historyUnavailable && <Alert type="warning" content={t('business.observability.workspace.historyUnavailable')} />}
         <div className="observability-log-range">
           {!recipe && (
-            <>
-              <TimeRangeFilter
-                value={{ startedAt: start.replace('T', ' '), endedAt: end.replace('T', ' ') }}
-                presets={LOG_TIME_PRESETS}
-                onChange={({ startedAt, endedAt }) => {
-                  stopFollowing();
-                  setStart(new Date(startedAt).toISOString().slice(0, 16));
-                  setEnd(new Date(endedAt).toISOString().slice(0, 16));
-                  setRestoredRawTime(null);
-                }}
-              />
-              <label>{t('business.observability.logs.startUTC')}<Input type="datetime-local" step="0.001" value={start} onChange={(value) => { stopFollowing(); setStart(value); setRestoredRawTime(null); }} /></label>
-              <label>{t('business.observability.logs.endUTC')}<Input type="datetime-local" step="0.001" value={end} onChange={(value) => { stopFollowing(); setEnd(value); setRestoredRawTime(null); }} /></label>
-            </>
+            <TimeRangeFilter
+              value={{ startedAt: start.replace('T', ' '), endedAt: end.replace('T', ' ') }}
+              presets={LOG_TIME_PRESETS}
+              onChange={({ startedAt, endedAt }) => {
+                stopFollowing();
+                setStart(new Date(startedAt).toISOString().slice(0, 16));
+                setEnd(new Date(endedAt).toISOString().slice(0, 16));
+                setRestoredRawTime(null);
+              }}
+            />
           )}
           <label>{t('business.observability.logs.limit')}<Select aria-label={t('business.observability.logs.limit')} value={limit} onChange={(value) => { stopFollowing(); setLimit(value); if (recipe) { clearWorkspace(); setRecipe({ ...recipe, limit: value }); } }}
             options={[...new Set([100, 500, 1000, limit])].sort((a, b) => a - b).map((value) => ({ value, label: String(value) }))} /></label>

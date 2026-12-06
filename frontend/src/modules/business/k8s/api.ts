@@ -1308,9 +1308,13 @@ export function cancelK8sInstall(id: number) {
 // --- K8s RBAC Authorization & OIDC (Stage 1/2/4) ---
 
 export interface K8sRbacRoleTemplate {
-  code: string;
   name: string;
-  scope: string;
+  code?: string;
+  clusterRoleName?: string;
+  displayName?: string;
+  scope?: string;
+  allowedScopes?: string[];
+  rank?: number;
   description?: string;
   nonClusterAdmin?: boolean;
   rulesSummary?: string[];
@@ -1324,7 +1328,10 @@ export interface K8sTenantClusterGrantRow {
   clusterId: number;
   clusterName?: string;
   allowedNamespaces?: string[];
+  maxRoleTemplate?: string;
   allowedRoleTemplates?: string[];
+  enabled?: boolean;
+  grantedBy?: string;
   status?: string;
   remark?: string;
   createdAt?: string;
@@ -1342,18 +1349,31 @@ export type K8sRbacGrantStatus =
 
 export interface K8sRbacGrantRow {
   id: number;
+  tenantId?: number;
   clusterId: number;
   clusterName?: string;
   userId?: number;
   username?: string;
+  k8sSubjectName?: string;
+  k8sBindingName?: string;
   subjectName?: string;
   roleTemplate: string;
   scopeType?: string;
+  namespace?: string;
   namespaces?: string[];
   status: K8sRbacGrantStatus | string;
+  approvalStatus?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   expiresAt?: string;
+  grantedBy?: string;
+  revokedBy?: string;
+  revokeReason?: string;
+  remark?: string;
   reason?: string;
   lastError?: string;
+  retryCount?: number;
+  lastSyncedAt?: string;
   lastReconciledAt?: string;
   createdBy?: string;
   createdAt?: string;
@@ -1365,6 +1385,12 @@ export interface K8sRbacDriftRow {
   grantId?: number;
   clusterId: number;
   clusterName?: string;
+  driftType?: string;
+  bindingKind?: string;
+  bindingName?: string;
+  subjectName?: string;
+  roleRefName?: string;
+  details?: string;
   resourceKind?: string;
   resourceName?: string;
   namespace?: string;
@@ -1382,12 +1408,16 @@ export interface K8sOidcConfig {
   usernamePrefix?: string;
   groupsClaim?: string;
   groupsPrefix?: string;
+  tokenTtlSeconds?: number;
   caData?: string;
   enabled?: boolean;
 }
 
 export interface K8sOidcProbeResp {
-  compatible: boolean;
+  reachable?: boolean;
+  apiServerCompatible?: boolean;
+  compatible?: boolean;
+  issuer?: string;
   issuerUrl?: string;
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
@@ -1395,6 +1425,7 @@ export interface K8sOidcProbeResp {
   message?: string;
   recommendedFlags?: string[];
   warnings?: string[];
+  probedAt?: string;
 }
 
 export interface K8sOidcKubeconfigResp {
@@ -1403,6 +1434,8 @@ export interface K8sOidcKubeconfigResp {
     clusterName?: string;
     apiServerUrl?: string;
     namespace?: string;
+    oidcSubject?: string;
+    oidcGroups?: string[];
     username?: string;
     nonPrivileged?: boolean;
   };
@@ -1425,10 +1458,10 @@ export function getK8sTenantClusterGrants(params?: { clusterId?: number; busines
 
 export function createK8sTenantClusterGrant(data: {
   clusterId: number;
-  businessScopeId?: number;
-  tenantId?: number;
+  targetTenantId?: number;
   allowedNamespaces?: string[];
-  allowedRoleTemplates?: string[];
+  maxRoleTemplate: string;
+  enabled?: boolean;
   remark?: string;
 }) {
   return apiRequest<K8sTenantClusterGrantRow>({
@@ -1455,13 +1488,14 @@ export function getK8sRbacGrants(params?: { clusterId?: number; status?: string;
 
 export function createK8sRbacGrant(data: {
   clusterId: number;
-  userId?: number;
+  userId: number;
   username?: string;
-  subjectName?: string;
+  scopeType: 'namespace' | 'cluster' | string;
+  namespace?: string;
   roleTemplate: string;
-  namespaces?: string[];
   expiresAt?: string;
-  reason?: string;
+  autoApprove?: boolean;
+  remark?: string;
 }) {
   return apiRequest<K8sRbacGrantRow>({
     url: '/business/k8s/rbac/grants',
@@ -1569,12 +1603,16 @@ export interface K8sSyncSourceRow {
   id: number;
   name: string;
   sourceType: string;
+  targetRefId?: number;
   clusterId?: number;
   clusterName?: string;
   endpoint?: string;
+  syncIntervalSec?: number;
   intervalSeconds?: number;
   enabled: boolean;
+  status?: string;
   healthStatus?: string;
+  lastSyncAt?: string;
   lastSyncedAt?: string;
   lastError?: string;
 }
@@ -1604,12 +1642,15 @@ export interface K8sSyncResourceRow {
   sourceId?: number;
   clusterId?: number;
   clusterName?: string;
-  resourceKind: string;
-  resourceName: string;
+  kind?: string;
+  name?: string;
+  resourceKind?: string;
+  resourceName?: string;
   namespace?: string;
   lifecycleState: K8sSyncLifecycleState | string;
   businessScopeId?: number;
   businessScopeName?: string;
+  owner?: string;
   ownerTeam?: string;
   appName?: string;
   lastSeenAt?: string;
@@ -1622,6 +1663,9 @@ export interface K8sSyncDriftRow {
   resourceKind?: string;
   resourceName?: string;
   namespace?: string;
+  fieldPath?: string;
+  expectedValue?: string;
+  observedValue?: string;
   severity?: string;
   status: string;
   diffSummary?: string;
@@ -1667,9 +1711,8 @@ export function getK8sSyncSources(params?: { clusterId?: number; sourceType?: st
 export function createK8sSyncSource(data: {
   name: string;
   sourceType: string;
-  clusterId?: number;
-  endpoint?: string;
-  intervalSeconds?: number;
+  targetRefId?: number;
+  syncIntervalSec?: number;
   enabled?: boolean;
 }) {
   return apiRequest<K8sSyncSourceRow>({
@@ -1718,7 +1761,7 @@ export function getK8sSyncResources(params?: {
 
 export function updateK8sSyncResourceOwnership(
   id: number,
-  data: { businessScopeId?: number; ownerTeam?: string; appName?: string },
+  data: { businessScopeId?: number; owner?: string; appName?: string },
 ) {
   return apiRequest<K8sSyncResourceRow>({
     url: `/business/k8s/sync/resources/${id}/ownership`,

@@ -7,13 +7,17 @@ import {
   Message,
   Select,
   Space,
+  Switch,
   Tabs,
   Tag,
+  Timeline,
+  Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconRefresh, IconSave } from '@arco-design/web-react/icon';
 import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
+import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
 import {
   getK8sWorkloadEvents,
   getK8sWorkloadPods,
@@ -24,12 +28,15 @@ import {
   type K8sWorkloadRow,
 } from '../api';
 import PodLogViewer from './PodLogViewer';
+import '../../shared/ops-shared.css';
+
+export type WorkloadDetailTab = 'overview' | 'pods' | 'events' | 'logs' | 'yaml';
 
 export interface WorkloadDetailDrawerProps {
   readonly clusterId: number | undefined;
   readonly workload: K8sWorkloadRow | null;
   readonly canEditYaml?: boolean;
-  readonly initialTab?: 'overview' | 'logs' | 'yaml';
+  readonly initialTab?: WorkloadDetailTab;
   readonly onClose: () => void;
   readonly onUpdated?: () => void;
 }
@@ -43,18 +50,20 @@ export default function WorkloadDetailDrawer({
   onUpdated,
 }: WorkloadDetailDrawerProps) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'overview' | 'logs' | 'yaml'>(initialTab);
+  const [activeTab, setActiveTab] = useState<WorkloadDetailTab>(initialTab);
   const [pods, setPods] = useState<K8sPodRow[]>([]);
   const [podsLoading, setPodsLoading] = useState(false);
   const [events, setEvents] = useState<K8sEventRow[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [selectedPod, setSelectedPod] = useState('');
 
+  const [yamlOriginal, setYamlOriginal] = useState('');
   const [yamlText, setYamlText] = useState('');
   const [yamlRv, setYamlRv] = useState('');
   const [yamlLoading, setYamlLoading] = useState(false);
   const [yamlSaving, setYamlSaving] = useState(false);
   const [yamlError, setYamlError] = useState<string | null>(null);
+  const [yamlDiffPreview, setYamlDiffPreview] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -99,8 +108,11 @@ export default function WorkloadDetailDrawer({
     setYamlError(null);
     try {
       const resp = await getK8sWorkloadYAML(clusterId, workload.namespace, workload.kind.toLowerCase(), workload.name);
-      setYamlText(resp.yaml ?? '');
+      const nextYaml = resp.yaml ?? '';
+      setYamlOriginal(nextYaml);
+      setYamlText(nextYaml);
       setYamlRv(resp.resourceVersion ?? '');
+      setYamlDiffPreview(false);
     } catch {
       setYamlError(t('business.k8s.workload.yamlLoadFailed'));
     } finally {
@@ -127,14 +139,18 @@ export default function WorkloadDetailDrawer({
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
+      setYamlOriginal('');
       setYamlText('');
       setYamlRv('');
       setYamlError(null);
+      setYamlDiffPreview(false);
     });
     return () => {
       active = false;
     };
   }, [workload]);
+
+  const yamlModified = yamlText !== yamlOriginal;
 
   const handleSaveYaml = useCallback(async () => {
     if (!clusterId || !workload) return;
@@ -148,8 +164,11 @@ export default function WorkloadDetailDrawer({
         workload.name,
         { yaml: yamlText, resourceVersion: yamlRv || undefined },
       );
-      setYamlText(updated.yaml ?? yamlText);
+      const nextYaml = updated.yaml ?? yamlText;
+      setYamlOriginal(nextYaml);
+      setYamlText(nextYaml);
       setYamlRv(updated.resourceVersion ?? yamlRv);
+      setYamlDiffPreview(false);
       Message.success(t('business.k8s.workload.yamlSaveSuccess'));
       onUpdated?.();
     } catch {
@@ -193,23 +212,6 @@ export default function WorkloadDetailDrawer({
     [t],
   );
 
-  const eventColumns = useMemo<ColumnProps<K8sEventRow>[]>(
-    () => [
-      {
-        title: t('business.k8s.workload.event.type'),
-        dataIndex: 'type',
-        width: 90,
-        render: (_: unknown, row) => (
-          <Tag color={row.type === 'Warning' ? 'red' : 'green'}>{row.type || '-'}</Tag>
-        ),
-      },
-      { title: t('business.k8s.workload.event.reason'), dataIndex: 'reason', width: 140 },
-      { title: t('business.k8s.workload.event.message'), dataIndex: 'message' },
-      { title: t('business.k8s.workload.event.count'), dataIndex: 'count', width: 70 },
-    ],
-    [t],
-  );
-
   return (
     <AppDrawer
       visible={Boolean(workload)}
@@ -219,9 +221,9 @@ export default function WorkloadDetailDrawer({
       footer={null}
     >
       {workload ? (
-        <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as 'overview' | 'logs' | 'yaml')}>
+        <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as WorkloadDetailTab)}>
           <Tabs.TabPane key="overview" title={t('business.k8s.workload.detail.tabOverview')}>
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Space direction="vertical" size={16} className="ops-full-width">
               <Descriptions
                 column={2}
                 data={[
@@ -249,9 +251,26 @@ export default function WorkloadDetailDrawer({
                   { label: t('business.k8s.workload.field.age'), value: workload.age || '-' },
                 ]}
               />
+              <Space>
+                <Button size="small" onClick={() => setActiveTab('pods')}>
+                  {`${t('business.k8s.workload.pods')} (${pods.length})`}
+                </Button>
+                <Button size="small" onClick={() => setActiveTab('events')}>
+                  {`${t('business.k8s.workload.events')} (${events.length})`}
+                </Button>
+                <Button size="small" onClick={() => setActiveTab('logs')}>
+                  {t('business.k8s.workload.detail.tabLogs')}
+                </Button>
+                <Button size="small" onClick={() => setActiveTab('yaml')}>
+                  {t('business.k8s.workload.detail.tabYaml')}
+                </Button>
+              </Space>
+            </Space>
+          </Tabs.TabPane>
 
-              <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-                <strong>{t('business.k8s.workload.pods')}</strong>
+          <Tabs.TabPane key="pods" title={`${t('business.k8s.workload.pods')} (${pods.length})`}>
+            <Space direction="vertical" size={12} className="ops-full-width">
+              <Space>
                 <Button size="mini" icon={<IconRefresh />} onClick={() => void loadOverview()}>
                   {t('common.refresh')}
                 </Button>
@@ -261,35 +280,56 @@ export default function WorkloadDetailDrawer({
                 <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
               ) : null}
               {!podsLoading && pods.length > 0 ? (
-                <AppTable rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
+                <AppTable className="system-list__table" rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
               ) : null}
+            </Space>
+          </Tabs.TabPane>
 
-              <strong>{t('business.k8s.workload.events')}</strong>
+          <Tabs.TabPane key="events" title={`${t('business.k8s.workload.events')} (${events.length})`}>
+            <Space direction="vertical" size={12} className="ops-full-width">
+              <Space>
+                <Button size="mini" icon={<IconRefresh />} onClick={() => void loadOverview()}>
+                  {t('common.refresh')}
+                </Button>
+              </Space>
               {eventsLoading ? <PageLoading /> : null}
               {!eventsLoading && events.length === 0 ? (
                 <PageEmpty description={t('business.k8s.workload.eventsEmpty')} />
               ) : null}
               {!eventsLoading && events.length > 0 ? (
-                <AppTable
-                  rowKey={(row) => `${row.object}/${row.lastSeen}/${row.reason}/${row.message}`}
-                  columns={eventColumns}
-                  data={events}
-                  pagination={false}
-                  scroll={{ x: 'max-content' }}
-                />
+                <Timeline>
+                  {events.map((ev, idx) => (
+                    <Timeline.Item
+                      key={`${ev.object}-${ev.reason}-${idx}`}
+                      dotColor={ev.type === 'Warning' ? 'red' : 'green'}
+                      label={ev.lastSeen || '-'}
+                    >
+                      <Space direction="vertical" size={2}>
+                        <Space size={6} wrap>
+                          <Tag color={ev.type === 'Warning' ? 'red' : 'green'} size="small">
+                            {ev.type || 'Normal'}
+                          </Tag>
+                          <Typography.Text className="ops-text-strong">{ev.reason}</Typography.Text>
+                          {ev.count > 1 ? <Tag size="small">{`x${ev.count}`}</Tag> : null}
+                        </Space>
+                        <Typography.Text type="secondary">{ev.message}</Typography.Text>
+                      </Space>
+                    </Timeline.Item>
+                  ))}
+                </Timeline>
               ) : null}
             </Space>
           </Tabs.TabPane>
 
           <Tabs.TabPane key="logs" title={t('business.k8s.workload.detail.tabLogs')}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space direction="vertical" size={12} className="ops-full-width">
               <Space>
                 <span>{t('business.k8s.workload.pod.name')}</span>
                 <Select
                   value={selectedPod || undefined}
                   placeholder={t('business.k8s.workload.detail.selectPod')}
                   onChange={(value) => setSelectedPod(String(value ?? ''))}
-                  style={{ width: 280 }}
+                  className="ops-select-lg"
                 >
                   {pods.map((pod) => (
                     <Select.Option key={pod.name} value={pod.name}>
@@ -311,32 +351,42 @@ export default function WorkloadDetailDrawer({
           </Tabs.TabPane>
 
           <Tabs.TabPane key="yaml" title={t('business.k8s.workload.detail.tabYaml')}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
-              <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-                <Space>
-                  {yamlRv ? <Tag color="arcoblue">{`RV: ${yamlRv}`}</Tag> : null}
-                </Space>
-                <Space>
-                  <Button size="small" icon={<IconRefresh />} loading={yamlLoading} onClick={() => void loadYaml()}>
-                    {t('common.refresh')}
+            <Space direction="vertical" size={12} className="ops-full-width">
+              <Space wrap>
+                {yamlRv ? <Tag color="arcoblue">{`RV: ${yamlRv}`}</Tag> : null}
+                {yamlModified ? <Tag color="orange">{t('common.edit')}</Tag> : null}
+                <Button size="small" icon={<IconRefresh />} loading={yamlLoading} onClick={() => void loadYaml()}>
+                  {t('common.refresh')}
+                </Button>
+                {canEditYaml && yamlModified ? (
+                  <Space size={6}>
+                    <Switch size="small" checked={yamlDiffPreview} onChange={setYamlDiffPreview} />
+                    <Typography.Text className="ops-text-caption">Diff</Typography.Text>
+                  </Space>
+                ) : null}
+                {canEditYaml ? (
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<IconSave />}
+                    loading={yamlSaving}
+                    disabled={yamlLoading || !yamlText.trim() || !yamlModified}
+                    onClick={() => void handleSaveYaml()}
+                  >
+                    {t('common.save')}
                   </Button>
-                  {canEditYaml ? (
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<IconSave />}
-                      loading={yamlSaving}
-                      disabled={yamlLoading || !yamlText.trim()}
-                      onClick={() => void handleSaveYaml()}
-                    >
-                      {t('common.save')}
-                    </Button>
-                  ) : null}
-                </Space>
+                ) : null}
               </Space>
               {yamlError ? <Alert type="error" content={yamlError} /> : null}
               {yamlLoading ? (
                 <PageLoading />
+              ) : yamlDiffPreview ? (
+                <CodeDiffViewer
+                  original={yamlOriginal}
+                  modified={yamlText}
+                  language="yaml"
+                  height={460}
+                />
               ) : (
                 <CodeEditor
                   language="yaml"

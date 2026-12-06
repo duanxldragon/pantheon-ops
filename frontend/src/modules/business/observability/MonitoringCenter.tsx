@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Typography } from '@arco-design/web-react';
 import { IconCopy, IconDelete, IconPlus, IconRefresh, IconThunderbolt } from '@arco-design/web-react/icon';
@@ -386,6 +387,8 @@ export default function MonitoringCenter() {
     setTargetVisible(false); setDatasourceVisible(false); setSubmitting(false); targetForm.resetFields(); datasourceForm.resetFields();
   }, [cancelLists, targetForm, datasourceForm]));
 
+  const [targetKeyword, setTargetKeyword] = useState('');
+  const [datasourceKeyword, setDatasourceKeyword] = useState('');
   const canCreate = hasPerm('business:observability:metric_source:create');
   const canDelete = hasPerm('business:observability:metric_source:delete');
   const canTest = hasPerm('business:observability:metric_source:update');
@@ -521,7 +524,16 @@ export default function MonitoringCenter() {
   const targetColumns = useMemo<ColumnProps<MonitoringTargetRow>[]>(
     () => [
       { title: t('observability.metric_source.name'), dataIndex: 'targetName', width: 180 },
-      { title: t('business.observability.monitoring.field.cmdbHost'), dataIndex: 'hostName', width: 180, render: (_: unknown, row) => row.hostName ? `${row.hostName} (${row.hostIp ?? '-'})` : '-' },
+      {
+        title: t('business.observability.monitoring.field.cmdbHost'),
+        dataIndex: 'hostName',
+        width: 180,
+        render: (_: unknown, row) => {
+          if (!row.hostName) return '-';
+          const label = `${row.hostName} (${row.hostIp ?? '-'})`;
+          return row.hostId ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link> : label;
+        },
+      },
       { title: t('observability.metric_source.type'), dataIndex: 'targetType', width: 120 },
       { title: t('observability.metric_source.endpoint'), dataIndex: 'endpoint', width: 240, ellipsis: true },
       { title: t('business.observability.metricSource.metricsPath'), dataIndex: 'metricsPath', width: 130 },
@@ -594,6 +606,30 @@ export default function MonitoringCenter() {
     [canDelete, canTest, load, t],
   );
 
+  const filteredTargets = useMemo(() => {
+    const q = targetKeyword.trim().toLowerCase();
+    if (!q) return targets;
+    return targets.filter((row) =>
+      [row.targetName, row.hostName, row.hostIp, row.endpoint, row.targetType]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [targetKeyword, targets]);
+
+  const filteredDatasources = useMemo(() => {
+    const q = datasourceKeyword.trim().toLowerCase();
+    if (!q) return datasources;
+    return datasources.filter((row) =>
+      [row.name, row.type, row.url, row.status]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [datasourceKeyword, datasources]);
+
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
@@ -633,15 +669,29 @@ export default function MonitoringCenter() {
                   </Space>
                 }
               />
-              <SearchToolbar onClearAll={() => undefined} extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined} />
+              <SearchToolbar
+                keyword={targetKeyword}
+                keywordPlaceholder={t('common.keyword')}
+                onKeywordChange={setTargetKeyword}
+                hasActiveFilters={Boolean(targetKeyword)}
+                onClearAll={() => setTargetKeyword('')}
+                extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined}
+              />
               <Card className="page-panel system-list__table-card">
-                {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : targets.length === 0 ? <PageEmpty description={t('business.observability.metricSource.empty')} /> : <AppTable rowKey="id" columns={targetColumns} data={targets} pagination={false} scroll={{ x: 'max-content' }} />}
+                {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : filteredTargets.length === 0 ? <PageEmpty description={t('business.observability.metricSource.empty')} /> : <AppTable className="system-list__table" rowKey="id" columns={targetColumns} data={filteredTargets} pagination={false} scroll={{ x: 'max-content' }} />}
               </Card>
             </TabPane>
             <TabPane key="datasources" title={t('business.observability.monitoring.datasourcesTab')}>
-              <SearchToolbar onClearAll={() => undefined} extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => setDatasourceVisible(true)}>{t('business.observability.monitoring.addDatasource')}</Button> : undefined} />
+              <SearchToolbar
+                keyword={datasourceKeyword}
+                keywordPlaceholder={t('common.keyword')}
+                onKeywordChange={setDatasourceKeyword}
+                hasActiveFilters={Boolean(datasourceKeyword)}
+                onClearAll={() => setDatasourceKeyword('')}
+                extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => setDatasourceVisible(true)}>{t('business.observability.monitoring.addDatasource')}</Button> : undefined}
+              />
               <Card className="page-panel system-list__table-card">
-                {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : datasources.length === 0 ? <PageEmpty description={t('business.observability.monitoring.datasourceEmpty')} /> : <AppTable rowKey="id" columns={datasourceColumns} data={datasources} pagination={false} scroll={{ x: 'max-content' }} />}
+                {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : filteredDatasources.length === 0 ? <PageEmpty description={t('business.observability.monitoring.datasourceEmpty')} /> : <AppTable className="system-list__table" rowKey="id" columns={datasourceColumns} data={filteredDatasources} pagination={false} scroll={{ x: 'max-content' }} />}
               </Card>
             </TabPane>
           </Tabs>

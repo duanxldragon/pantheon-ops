@@ -14,7 +14,10 @@ import {
   Switch,
   Tabs,
   Tag,
+  Tree,
+  Typography,
 } from '@arco-design/web-react';
+import type { TreeDataType } from '@arco-design/web-react/es/Tree/interface';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconLaunch, IconRefresh, IconSync, IconUndo } from '@arco-design/web-react/icon';
 import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
@@ -33,6 +36,7 @@ import {
   type ArgoCDSyncHistoryRow,
   type ArgoCDSyncStatusResp,
 } from './api';
+import '../../shared/ops-shared.css';
 
 const key = (suffix: string) => `business.cicd.argocd.${suffix}`;
 
@@ -52,6 +56,16 @@ function prettyManifest(raw?: string): string {
   } catch {
     return raw;
   }
+}
+
+function isDiffModified(item: ArgoCDDiffItem): boolean {
+  const live = prettyManifest(item.normalizedLiveState || item.liveState).trim();
+  const desired = prettyManifest(item.predictedLiveState || item.targetState).trim();
+  return live !== desired;
+}
+
+function nodeKey(node: ArgoCDResourceTreeNode): string {
+  return node.uid || `${node.kind}/${node.namespace || ''}/${node.name}`;
 }
 
 export interface ArgoCDAppDetailDrawerProps {
@@ -84,7 +98,8 @@ export default function ArgoCDAppDetailDrawer({
   const [treeLoading, setTreeLoading] = useState(false);
 
   const [diffItems, setDiffItems] = useState<ArgoCDDiffItem[]>([]);
-  const [selectedDiffIdx, setSelectedDiffIdx] = useState(0);
+  const [onlyModifiedDiff, setOnlyModifiedDiff] = useState(false);
+  const [selectedDiffKey, setSelectedDiffKey] = useState('');
   const [diffLoading, setDiffLoading] = useState(false);
 
   const [historyItems, setHistoryItems] = useState<ArgoCDSyncHistoryRow[]>([]);
@@ -109,7 +124,8 @@ export default function ArgoCDAppDetailDrawer({
       setSyncStatus(null);
       setTreeNodes([]);
       setDiffItems([]);
-      setSelectedDiffIdx(0);
+      setOnlyModifiedDiff(false);
+      setSelectedDiffKey('');
       setHistoryItems([]);
     });
     return () => {
@@ -137,8 +153,12 @@ export default function ArgoCDAppDetailDrawer({
     setDiffLoading(true);
     try {
       const res = await getArgoCDApplicationDiff(app.id);
-      setDiffItems(res.items ?? []);
-      setSelectedDiffIdx(0);
+      const items = res.items ?? [];
+      setDiffItems(items);
+      const firstModified = items.find(isDiffModified) ?? items[0];
+      setSelectedDiffKey(
+        firstModified ? `${firstModified.kind}/${firstModified.namespace || ''}/${firstModified.name}` : '',
+      );
     } catch {
       setDiffItems([]);
     } finally {
@@ -159,39 +179,48 @@ export default function ArgoCDAppDetailDrawer({
     }
   }, [app]);
 
-  const pollStatusOnce = useCallback(async (appId: number) => {
-    try {
-      const status = await getArgoCDSyncStatus(appId);
-      setSyncStatus(status);
-      const phase = (status.operationPhase ?? '').toLowerCase();
-      if (phase && phase !== 'running' && phase !== 'progressing') {
+  const pollStatusOnce = useCallback(
+    async (appId: number) => {
+      try {
+        const status = await getArgoCDSyncStatus(appId);
+        setSyncStatus(status);
+        const phase = (status.operationPhase ?? '').toLowerCase();
+        if (phase && phase !== 'running' && phase !== 'progressing') {
+          stopPolling();
+          onChanged?.();
+        }
+      } catch {
         stopPolling();
-        onChanged?.();
       }
-    } catch {
-      stopPolling();
-    }
-  }, [onChanged, stopPolling]);
+    },
+    [onChanged, stopPolling],
+  );
 
   useEffect(() => {
     if (!app) return;
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      if (activeTab === 'tree' && treeNodes.length === 0 && !treeLoading) {
-        void loadTree();
-      }
-      if (activeTab === 'diff' && diffItems.length === 0 && !diffLoading) {
-        void loadDiff();
-      }
-      if (activeTab === 'history' && historyItems.length === 0 && !historyLoading) {
-        void loadHistory();
-      }
+      if (activeTab === 'tree' && treeNodes.length === 0 && !treeLoading) void loadTree();
+      if (activeTab === 'diff' && diffItems.length === 0 && !diffLoading) void loadDiff();
+      if (activeTab === 'history' && historyItems.length === 0 && !historyLoading) void loadHistory();
     });
     return () => {
       active = false;
     };
-  }, [activeTab, app, diffItems.length, diffLoading, historyItems.length, historyLoading, loadDiff, loadHistory, loadTree, treeLoading, treeNodes.length]);
+  }, [
+    activeTab,
+    app,
+    diffItems.length,
+    diffLoading,
+    historyItems.length,
+    historyLoading,
+    loadDiff,
+    loadHistory,
+    loadTree,
+    treeLoading,
+    treeNodes.length,
+  ]);
 
   const handleSync = useCallback(async () => {
     if (!app) return;
@@ -218,78 +247,102 @@ export default function ArgoCDAppDetailDrawer({
     }
   }, [app, dryRun, onChanged, pollStatusOnce, prune, revision, stopPolling, t]);
 
-  const handleInlineRollback = useCallback(async (rev: string) => {
-    if (!app) return;
-    try {
-      await rollbackArgoCDApplication(app.id, rev);
-      Message.success(t(key('syncAccepted')));
-      await loadHistory();
-      onChanged?.();
-    } catch {
-      Message.error(t(key('operationFailed')));
-    }
-  }, [app, loadHistory, onChanged, t]);
+  const handleInlineRollback = useCallback(
+    async (rev: string) => {
+      if (!app) return;
+      try {
+        await rollbackArgoCDApplication(app.id, rev);
+        Message.success(t(key('syncAccepted')));
+        await loadHistory();
+        onChanged?.();
+      } catch {
+        Message.error(t(key('operationFailed')));
+      }
+    },
+    [app, loadHistory, onChanged, t],
+  );
 
-  const treeColumns = useMemo<ColumnProps<ArgoCDResourceTreeNode>[]>(
-    () => [
-      {
-        title: t(key('detail.kind')),
-        dataIndex: 'kind',
-        width: 150,
-        render: (val: string, row) => (
-          <Space size={4}>
-            {row.parentRefs && row.parentRefs.length > 0 ? <span>↳</span> : null}
-            <Tag color="arcoblue">{val}</Tag>
+  // Build true hierarchical tree from parentRefs (V-06).
+  const hierarchicalTreeData = useMemo<TreeDataType[]>(() => {
+    if (treeNodes.length === 0) return [];
+    const byUid = new Map<string, ArgoCDResourceTreeNode>();
+    const byTriple = new Map<string, ArgoCDResourceTreeNode>();
+    for (const node of treeNodes) {
+      if (node.uid) byUid.set(node.uid, node);
+      byTriple.set(`${node.kind}/${node.namespace || ''}/${node.name}`, node);
+    }
+
+    const childrenByParent = new Map<string, ArgoCDResourceTreeNode[]>();
+    const roots: ArgoCDResourceTreeNode[] = [];
+
+    for (const node of treeNodes) {
+      let parent: ArgoCDResourceTreeNode | undefined;
+      for (const ref of node.parentRefs || []) {
+        parent =
+          (ref.uid ? byUid.get(ref.uid) : undefined) ||
+          byTriple.get(`${ref.kind || ''}/${node.namespace || ''}/${ref.name || ''}`);
+        if (parent) break;
+      }
+      if (parent && nodeKey(parent) !== nodeKey(node)) {
+        const pKey = nodeKey(parent);
+        const list = childrenByParent.get(pKey) ?? [];
+        list.push(node);
+        childrenByParent.set(pKey, list);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    const visited = new Set<string>();
+    const toTreeNode = (node: ArgoCDResourceTreeNode): TreeDataType => {
+      const k = nodeKey(node);
+      visited.add(k);
+      const kids = (childrenByParent.get(k) ?? [])
+        .filter((child) => !visited.has(nodeKey(child)))
+        .map(toTreeNode);
+      const health = node.health?.status || node.status || '-';
+      const workloadKind = node.kind.toLowerCase();
+      const isWorkload = ['deployment', 'statefulset', 'daemonset'].includes(workloadKind);
+      return {
+        key: k,
+        title: (
+          <Space size={6} wrap>
+            <Tag color="arcoblue" size="small">{node.kind}</Tag>
+            <Typography.Text className="ops-text-strong">{node.name}</Typography.Text>
+            {node.namespace ? <Tag size="small">{node.namespace}</Tag> : null}
+            <Tag color={statusTagColor(health)} size="small">{health}</Tag>
+            {node.syncStatus ? <Tag color={statusTagColor(node.syncStatus)} size="small">{node.syncStatus}</Tag> : null}
+            {isWorkload ? (
+              <Button
+                type="text"
+                size="mini"
+                icon={<IconLaunch />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const params = new URLSearchParams();
+                  if (node.namespace) params.set('namespace', node.namespace);
+                  params.set('kind', workloadKind);
+                  params.set('keyword', node.name);
+                  navigate(`/business/k8s/workload?${params.toString()}`);
+                }}
+              >
+                {t(key('detail.openK8sWorkload'))}
+              </Button>
+            ) : null}
           </Space>
         ),
-      },
-      { title: t(key('field.name')), dataIndex: 'name', width: 220 },
-      { title: t(key('field.destinationNamespace')), dataIndex: 'namespace', width: 150, render: (val?: string) => val || '-' },
-      {
-        title: t(key('field.health')),
-        dataIndex: 'health',
-        width: 130,
-        render: (_: unknown, row) => {
-          const st = row.health?.status || row.status || '-';
-          return <Tag color={statusTagColor(st)}>{st}</Tag>;
-        },
-      },
-      {
-        title: t(key('field.status')),
-        dataIndex: 'syncStatus',
-        width: 120,
-        render: (val?: string) => (val ? <Tag color={statusTagColor(val)}>{val}</Tag> : '-'),
-      },
-      {
-        title: t('common.action'),
-        width: 160,
-        fixed: 'right',
-        render: (_: unknown, row) => {
-          const workloadKind = row.kind.toLowerCase();
-          if (!['deployment', 'statefulset', 'daemonset'].includes(workloadKind)) {
-            return null;
-          }
-          return (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconLaunch />}
-              onClick={() => {
-                const params = new URLSearchParams();
-                if (row.namespace) params.set('namespace', row.namespace);
-                params.set('kind', workloadKind);
-                params.set('keyword', row.name);
-                navigate(`/business/k8s/workload?${params.toString()}`);
-              }}
-            >
-              {t(key('detail.openK8sWorkload'))}
-            </Button>
-          );
-        },
-      },
-    ],
-    [navigate, t],
-  );
+        children: kids.length > 0 ? kids : undefined,
+      };
+    };
+
+    const result = roots.map(toTreeNode);
+    for (const node of treeNodes) {
+      if (!visited.has(nodeKey(node))) {
+        result.push(toTreeNode(node));
+      }
+    }
+    return result;
+  }, [navigate, t, treeNodes]);
 
   const historyColumns = useMemo<ColumnProps<ArgoCDSyncHistoryRow>[]>(
     () => [
@@ -327,7 +380,17 @@ export default function ArgoCDAppDetailDrawer({
     [canManage, handleInlineRollback, t],
   );
 
-  const currentDiff = diffItems[selectedDiffIdx] ?? null;
+  const visibleDiffItems = useMemo(
+    () => (onlyModifiedDiff ? diffItems.filter(isDiffModified) : diffItems),
+    [diffItems, onlyModifiedDiff],
+  );
+  const currentDiff = useMemo(
+    () =>
+      visibleDiffItems.find((item) => `${item.kind}/${item.namespace || ''}/${item.name}` === selectedDiffKey) ??
+      visibleDiffItems[0] ??
+      null,
+    [selectedDiffKey, visibleDiffItems],
+  );
 
   return (
     <AppDrawer
@@ -340,7 +403,7 @@ export default function ArgoCDAppDetailDrawer({
       {app ? (
         <Tabs activeTab={activeTab} onChange={(val) => setActiveTab(val as typeof activeTab)}>
           <Tabs.TabPane key="overview" title={t(key('detail.tabOverview'))}>
-            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <Space direction="vertical" size={16} className="ops-full-width">
               <Descriptions
                 column={2}
                 data={[
@@ -376,26 +439,24 @@ export default function ArgoCDAppDetailDrawer({
 
               {canManage ? (
                 <Card size="small" title={t(key('detail.syncOptionsTitle'))}>
-                  <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                    <Space wrap size={16}>
-                      <Input
-                        value={revision}
-                        onChange={setRevision}
-                        placeholder={t(key('field.revision'))}
-                        style={{ width: 220 }}
-                      />
-                      <Space size={6}>
-                        <span>{t(key('detail.prune'))}</span>
-                        <Switch checked={prune} onChange={setPrune} />
-                      </Space>
-                      <Space size={6}>
-                        <span>{t(key('detail.dryRun'))}</span>
-                        <Switch checked={dryRun} onChange={setDryRun} />
-                      </Space>
-                      <Button type="primary" icon={<IconSync />} loading={syncing} onClick={() => void handleSync()}>
-                        {t(key('action.sync'))}
-                      </Button>
+                  <Space wrap size={16}>
+                    <Input
+                      value={revision}
+                      onChange={setRevision}
+                      placeholder={t(key('field.revision'))}
+                      className="ops-select-md"
+                    />
+                    <Space size={6}>
+                      <span>{t(key('detail.prune'))}</span>
+                      <Switch checked={prune} onChange={setPrune} />
                     </Space>
+                    <Space size={6}>
+                      <span>{t(key('detail.dryRun'))}</span>
+                      <Switch checked={dryRun} onChange={setDryRun} />
+                    </Space>
+                    <Button type="primary" icon={<IconSync />} loading={syncing} onClick={() => void handleSync()}>
+                      {t(key('action.sync'))}
+                    </Button>
                   </Space>
                 </Card>
               ) : null}
@@ -403,46 +464,70 @@ export default function ArgoCDAppDetailDrawer({
           </Tabs.TabPane>
 
           <Tabs.TabPane key="tree" title={`${t(key('detail.tabResourceTree'))} (${treeNodes.length})`}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space direction="vertical" size={12} className="ops-full-width">
               <Button size="small" icon={<IconRefresh />} loading={treeLoading} onClick={() => void loadTree()}>
                 {t('common.refresh')}
               </Button>
               {treeLoading ? <PageLoading /> : null}
               {!treeLoading && treeNodes.length === 0 ? <PageEmpty description={t(key('detail.treeEmpty'))} /> : null}
-              {!treeLoading && treeNodes.length > 0 ? (
-                <AppTable
-                  rowKey={(row) => row.uid || `${row.kind}/${row.namespace || ''}/${row.name}`}
-                  columns={treeColumns}
-                  data={treeNodes}
-                  pagination={false}
-                  scroll={{ x: 'max-content' }}
+              {!treeLoading && hierarchicalTreeData.length > 0 ? (
+                <Tree
+                  autoExpandParent
+                  showLine
+                  treeData={hierarchicalTreeData}
+                  onSelect={(keys) => {
+                    const chosen = String(keys[0] ?? '');
+                    const matched = diffItems.find(
+                      (item) => `${item.kind}/${item.namespace || ''}/${item.name}` === chosen,
+                    );
+                    if (matched) {
+                      setSelectedDiffKey(chosen);
+                      setActiveTab('diff');
+                    }
+                  }}
                 />
               ) : null}
             </Space>
           </Tabs.TabPane>
 
           <Tabs.TabPane key="diff" title={`${t(key('detail.tabManifestDiff'))} (${diffItems.length})`}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space direction="vertical" size={12} className="ops-full-width">
               <Space wrap>
                 <Button size="small" icon={<IconRefresh />} loading={diffLoading} onClick={() => void loadDiff()}>
                   {t('common.refresh')}
                 </Button>
-                {diffItems.length > 0 ? (
+                <Space size={6}>
+                  <Switch size="small" checked={onlyModifiedDiff} onChange={setOnlyModifiedDiff} />
+                  <Typography.Text className="ops-text-caption">
+                    {`${diffItems.filter(isDiffModified).length}/${diffItems.length}`}
+                  </Typography.Text>
+                </Space>
+                {visibleDiffItems.length > 0 ? (
                   <Select
-                    value={selectedDiffIdx}
-                    onChange={(val) => setSelectedDiffIdx(Number(val) || 0)}
-                    style={{ width: 320 }}
+                    value={
+                      currentDiff
+                        ? `${currentDiff.kind}/${currentDiff.namespace || ''}/${currentDiff.name}`
+                        : undefined
+                    }
+                    onChange={(val) => setSelectedDiffKey(String(val ?? ''))}
+                    className="ops-select-lg"
                   >
-                    {diffItems.map((item, idx) => (
-                      <Select.Option key={`${item.kind}/${item.namespace || ''}/${item.name}`} value={idx}>
-                        {`${item.kind}: ${item.namespace ? `${item.namespace}/` : ''}${item.name}`}
-                      </Select.Option>
-                    ))}
+                    {visibleDiffItems.map((item) => {
+                      const itemKey = `${item.kind}/${item.namespace || ''}/${item.name}`;
+                      const modPrefix = isDiffModified(item) ? '[*] ' : '';
+                      return (
+                        <Select.Option key={itemKey} value={itemKey}>
+                          {`${modPrefix}${item.kind}: ${item.namespace ? `${item.namespace}/` : ''}${item.name}`}
+                        </Select.Option>
+                      );
+                    })}
                   </Select>
                 ) : null}
               </Space>
               {diffLoading ? <PageLoading /> : null}
-              {!diffLoading && diffItems.length === 0 ? <PageEmpty description={t(key('detail.diffEmpty'))} /> : null}
+              {!diffLoading && visibleDiffItems.length === 0 ? (
+                <PageEmpty description={t(key('detail.diffEmpty'))} />
+              ) : null}
               {!diffLoading && currentDiff ? (
                 <CodeDiffViewer
                   title={`${currentDiff.kind} ${currentDiff.namespace ? `${currentDiff.namespace}/` : ''}${currentDiff.name}`}
@@ -460,14 +545,14 @@ export default function ArgoCDAppDetailDrawer({
           </Tabs.TabPane>
 
           <Tabs.TabPane key="history" title={`${t(key('detail.tabHistory'))} (${historyItems.length})`}>
-            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space direction="vertical" size={12} className="ops-full-width">
               <Button size="small" icon={<IconRefresh />} loading={historyLoading} onClick={() => void loadHistory()}>
                 {t('common.refresh')}
               </Button>
               {historyLoading ? <PageLoading /> : null}
               {!historyLoading && historyItems.length === 0 ? <PageEmpty description={t(key('historyEmpty'))} /> : null}
               {!historyLoading && historyItems.length > 0 ? (
-                <AppTable rowKey="id" columns={historyColumns} data={historyItems} pagination={false} scroll={{ x: 'max-content' }} />
+                <AppTable className="system-list__table" rowKey="id" columns={historyColumns} data={historyItems} pagination={false} scroll={{ x: 'max-content' }} />
               ) : null}
             </Space>
           </Tabs.TabPane>

@@ -115,8 +115,9 @@ ConfigMap、Secret、Namespace、Node、Pod 日志等集群上下文能力优先
 
 ## Components
 
-- **优先复用**：Base 的 `PageContainer`、`PageHeader`、`FilterPanel`、`AppTable`、`ListHeaderActions`、`FormSection`、`SubmitBar`、`AppModal`、`PageState`。
-- **业务组件**：资源引用选择器、业务域选择器、目标快照预览、状态转换操作组、任务事件流、脱敏日志查看器、Kubernetes 资源版本冲突提示。
+- **优先复用（Base 底座）**：`PageContainer`、`GovernanceSummaryBar`、`SearchToolbar`、`TableBatchActionBar`、`ListHeaderActions`、`AppTable`、`buildStandardPagination`、`SystemRowActions`、`AppModal`、`AppDrawer`、`FormSection`、`SubmitBar`、`PasswordInput`、`PageLoading`、`PageEmpty`、`PageError`、`CodeEditor`、`CodeDiffViewer`、`ChangeDiff`、`ExecutionStepRail`、`TaskLogViewer`。**禁止**使用已退役或受限组件：`PageHeader`（功能模块内禁）、`FilterPanel`（已退役）、裸 Arco `<Modal>`/`<Drawer>`。
+- **业务域共享原语（`frontend/src/modules/business/shared/`）**：`BusinessPageHeader`、`BusinessDetailError`、`StatusBadge`、`MetricCardGrid`、`OpsChartBox`、`OperationalLogPanel`、`SecretTextArea`、`K8sContextBar`（K8s 上下文栏）。详见 [前端 UI 设计规范](./docs/standards/FRONTEND-UI-DESIGN-STANDARD.md) 与 [前端公共组件使用手册](./docs/standards/FRONTEND-COMPONENT-USAGE.md)。
+- **机械门禁**：新增或修改业务页必须通过 `npm run check:business-ui-contract` 及前端 `prebuild` 全部契约检查。
 - **Variants and states**：默认、hover、focus、disabled、loading、success、warning、error、forbidden、conflict、stale、partial failure。
 - **Ownership**：通用组件和 token 回 Base；只表达 Ops 业务语义的组合组件留在 `frontend/src/modules/business/*`。
 

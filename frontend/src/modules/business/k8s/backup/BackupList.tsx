@@ -7,7 +7,6 @@ import {
   Input,
   InputNumber,
   Message,
-  Modal,
   Popconfirm,
   Select,
   Space,
@@ -26,12 +25,14 @@ import {
   IconPlayArrow,
 } from '@arco-design/web-react/icon';
 import {
+  AppModal,
   AppTable,
   GovernanceSummaryBar,
   PageContainer,
   PageEmpty,
   PageError,
   PageLoading,
+  SearchToolbar,
 } from '../../../../components';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -115,6 +116,7 @@ export default function BackupList() {
   const { context: opsContext } = useOpsContext();
   const [clusterId, setClusterId] = useState<number | undefined>(() => opsContext.clusterId);
   const [tab, setTab] = useState<BackupTab>('backups');
+  const [keyword, setKeyword] = useState('');
   const [backupData, setBackupData] = useState<K8sBackupRow[]>([]);
   const [scheduleData, setScheduleData] = useState<K8sScheduleRow[]>([]);
   const [restoreData, setRestoreData] = useState<K8sRestoreRow[]>([]);
@@ -670,53 +672,75 @@ export default function BackupList() {
     return t('business.k8s.backup.empty');
   }, [t, tab]);
 
+  const qLower = keyword.trim().toLowerCase();
+  const filteredBackups = useMemo(
+    () => (qLower ? backupData.filter((r) => r.name.toLowerCase().includes(qLower)) : backupData),
+    [backupData, qLower],
+  );
+  const filteredSchedules = useMemo(
+    () => (qLower ? scheduleData.filter((r) => r.name.toLowerCase().includes(qLower)) : scheduleData),
+    [scheduleData, qLower],
+  );
+  const filteredRestores = useMemo(
+    () => (qLower ? restoreData.filter((r) => r.name.toLowerCase().includes(qLower)) : restoreData),
+    [restoreData, qLower],
+  );
+  const filteredLocations = useMemo(
+    () => (qLower ? locationData.filter((r) => r.name.toLowerCase().includes(qLower)) : locationData),
+    [locationData, qLower],
+  );
+
   const tabContent = useMemo(() => {
     if (!clusterId) return <PageEmpty description={t('business.k8s.backup.selectClusterHint')} />;
     if (loading) return <PageLoading />;
     if (error) return <PageError onRetry={loadData} />;
 
     if (tab === 'backups') {
-      if (backupData.length === 0) return <PageEmpty description={emptyText} />;
+      if (filteredBackups.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
+          className="system-list__table"
           rowKey="id"
           columns={backupColumns}
-          data={backupData}
+          data={filteredBackups}
           pagination={false}
           scroll={{ x: 'max-content' }}
         />
       );
     }
     if (tab === 'schedules') {
-      if (scheduleData.length === 0) return <PageEmpty description={emptyText} />;
+      if (filteredSchedules.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
+          className="system-list__table"
           rowKey="id"
           columns={scheduleColumns}
-          data={scheduleData}
+          data={filteredSchedules}
           pagination={false}
           scroll={{ x: 'max-content' }}
         />
       );
     }
     if (tab === 'restores') {
-      if (restoreData.length === 0) return <PageEmpty description={emptyText} />;
+      if (filteredRestores.length === 0) return <PageEmpty description={emptyText} />;
       return (
         <AppTable
+          className="system-list__table"
           rowKey="id"
           columns={restoreColumns}
-          data={restoreData}
+          data={filteredRestores}
           pagination={false}
           scroll={{ x: 'max-content' }}
         />
       );
     }
-    if (locationData.length === 0) return <PageEmpty description={emptyText} />;
+    if (filteredLocations.length === 0) return <PageEmpty description={emptyText} />;
     return (
       <AppTable
+        className="system-list__table"
         rowKey="id"
         columns={locationColumns}
-        data={locationData}
+        data={filteredLocations}
         pagination={false}
         scroll={{ x: 'max-content' }}
       />
@@ -726,10 +750,10 @@ export default function BackupList() {
     loading,
     error,
     tab,
-    backupData,
-    scheduleData,
-    restoreData,
-    locationData,
+    filteredBackups,
+    filteredSchedules,
+    filteredRestores,
+    filteredLocations,
     backupColumns,
     scheduleColumns,
     restoreColumns,
@@ -844,6 +868,13 @@ export default function BackupList() {
             </>
           }
         />
+        <SearchToolbar
+          keyword={keyword}
+          keywordPlaceholder={t('common.keyword')}
+          onKeywordChange={setKeyword}
+          hasActiveFilters={Boolean(keyword)}
+          onClearAll={() => setKeyword('')}
+        />
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={tab} onChange={(key) => setTab(key as BackupTab)}>
             <Tabs.TabPane
@@ -867,13 +898,13 @@ export default function BackupList() {
         </Card>
       </Space>
 
-      <Modal
+      <AppModal
+        size="md"
         title={t('business.k8s.backup.manual.title')}
         visible={manualBackupModal}
         confirmLoading={submitting}
         onOk={() => manualBackupForm.submit()}
         onCancel={() => setManualBackupModal(false)}
-        unmountOnExit
       >
         <Form form={manualBackupForm} layout="vertical" onSubmit={submitManualBackup}>
           <Form.Item
@@ -911,9 +942,10 @@ export default function BackupList() {
             <Switch />
           </Form.Item>
         </Form>
-      </Modal>
+      </AppModal>
 
-      <Modal
+      <AppModal
+        size="md"
         title={
           scheduleModal.editing
             ? t('business.k8s.backup.schedule.editTitle')
@@ -923,7 +955,6 @@ export default function BackupList() {
         confirmLoading={submitting}
         onOk={() => scheduleForm.submit()}
         onCancel={() => setScheduleModal({ open: false })}
-        unmountOnExit
       >
         <Form form={scheduleForm} layout="vertical" onSubmit={submitSchedule}>
           <Form.Item
@@ -967,15 +998,15 @@ export default function BackupList() {
             <Switch />
           </Form.Item>
         </Form>
-      </Modal>
+      </AppModal>
 
-      <Modal
+      <AppModal
+        size="md"
         title={t('business.k8s.backup.restore.createTitle')}
         visible={restoreModal}
         confirmLoading={submitting}
         onOk={() => restoreForm.submit()}
         onCancel={() => setRestoreModal(false)}
-        unmountOnExit
       >
         <Form form={restoreForm} layout="vertical" onSubmit={submitRestore}>
           <Form.Item
@@ -1006,15 +1037,15 @@ export default function BackupList() {
             <Switch />
           </Form.Item>
         </Form>
-      </Modal>
+      </AppModal>
 
-      <Modal
+      <AppModal
+        size="md"
         title={t('business.k8s.backup.location.createTitle')}
         visible={locationModal}
         confirmLoading={submitting}
         onOk={() => locationForm.submit()}
         onCancel={() => setLocationModal(false)}
-        unmountOnExit
       >
         <Form form={locationForm} layout="vertical" onSubmit={submitLocation}>
           <Form.Item
@@ -1055,7 +1086,7 @@ export default function BackupList() {
             <Switch />
           </Form.Item>
         </Form>
-      </Modal>
+      </AppModal>
     </PageContainer>
   );
 }

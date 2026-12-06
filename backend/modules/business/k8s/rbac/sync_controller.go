@@ -54,7 +54,8 @@ func (p clusterServiceClientProvider) ClientForCluster(ctx context.Context, tena
 	if p.clusterSvc == nil {
 		return nil, errors.New("k8s.cluster.service_not_configured")
 	}
-	return p.clusterSvc.WithTenantContext(tenantContextForID(tenantID)).GetClientsetWithContext(ctx, clusterID, nil)
+	ctrlCtx := k8spkg.WithoutImpersonationIdentity(ctx)
+	return p.clusterSvc.WithTenantContext(tenantContextForID(tenantID)).GetClientsetWithContext(ctrlCtx, clusterID, nil)
 }
 
 // ControllerOptions tunes the declarative RBAC sync controller intervals.
@@ -225,34 +226,52 @@ func (c *RBACSyncController) Stop(ctx context.Context) error {
 	}
 }
 
-// ReconcileOnce executes a single declarative reconciliation pass:
-//  1. Automatically expires active grants past expires_at into Revoking.
-//  2. Highest priority: reconciles all Revoking grants (delete managed bindings).
-//  3. Reconciles approved Pending / Updating grants (ensure ClusterRole + binding).
+// ReconcileOnce executes a single declarative reconciliation pass across all tenants.
 func (c *RBACSyncController) ReconcileOnce(ctx context.Context) error {
+	return c.reconcileScope(ctx, nil, 0)
+}
+
+// ReconcileOnceForTenant executes a single declarative reconciliation pass
+// scoped strictly to one tenant (and optional clusterId).
+func (c *RBACSyncController) ReconcileOnceForTenant(ctx context.Context, tenantID, clusterID uint64) error {
+	return c.reconcileScope(ctx, &tenantID, clusterID)
+}
+
+func (c *RBACSyncController) reconcileScope(ctx context.Context, tenantID *uint64, clusterID uint64) error {
 	if c == nil || c.db == nil {
 		return nil
 	}
 	now := time.Now().UTC()
 
-	// Step 1: Expire Active grants whose expires_at has passed.
-	if err := c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("status = ? AND expires_at IS NOT NULL AND expires_at <= ?", GrantStatusActive, now).
-		Updates(map[string]any{
-			"status":        GrantStatusRevoking,
-			"revoked_by":    "system:expiry",
-			"revoke_reason": "grant_expired",
-			"updated_at":    now,
-		}).Error; err != nil {
+	// Step 1: Expire Active/Drifted/Updating grants whose expires_at has passed.
+	expireQ := c.db.WithContext(ctx).Model(&RBACGrant{}).
+		Where("status IN ? AND expires_at IS NOT NULL AND expires_at <= ?",
+			[]string{GrantStatusActive, GrantStatusDrifted, GrantStatusUpdating}, now)
+	if tenantID != nil {
+		expireQ = expireQ.Where("tenant_id = ?", *tenantID)
+	}
+	if clusterID > 0 {
+		expireQ = expireQ.Where("cluster_id = ?", clusterID)
+	}
+	if err := expireQ.Updates(map[string]any{
+		"status":        GrantStatusRevoking,
+		"revoked_by":    "system:expiry",
+		"revoke_reason": "grant_expired",
+		"updated_at":    now,
+	}).Error; err != nil {
 		return err
 	}
 
 	// Step 2 (HIGHEST PRIORITY): Revoke grants immediately.
 	var revoking []RBACGrant
-	if err := c.db.WithContext(ctx).
-		Where("status = ?", GrantStatusRevoking).
-		Order("updated_at ASC, id ASC").
-		Find(&revoking).Error; err != nil {
+	revQ := c.db.WithContext(ctx).Where("status = ?", GrantStatusRevoking)
+	if tenantID != nil {
+		revQ = revQ.Where("tenant_id = ?", *tenantID)
+	}
+	if clusterID > 0 {
+		revQ = revQ.Where("cluster_id = ?", clusterID)
+	}
+	if err := revQ.Order("updated_at ASC, id ASC").Find(&revoking).Error; err != nil {
 		return err
 	}
 	for i := range revoking {
@@ -262,12 +281,24 @@ func (c *RBACSyncController) ReconcileOnce(ctx context.Context) error {
 		c.reconcileRevoking(ctx, &revoking[i])
 	}
 
-	// Step 3: Converge approved Pending / Updating grants.
+	// Step 2.5: Detect external drift/deletion for Active grants in scope so
+	// manual and periodic reconciliation immediately catches out-of-band
+	// RoleBinding/ClusterRole tampering and self-heals in Step 3.
+	if err := c.detectDriftForScope(ctx, tenantID, clusterID); err != nil {
+		logging.Warn("k8s rbac scoped drift detection failed during reconcile", zap.Error(err))
+	}
+
+	// Step 3: Converge approved Pending / Updating / Drifted grants.
 	var desired []RBACGrant
-	if err := c.db.WithContext(ctx).
-		Where("status IN ? AND approval_status = ?", []string{GrantStatusPending, GrantStatusUpdating}, ApprovalStatusApproved).
-		Order("id ASC").
-		Find(&desired).Error; err != nil {
+	desQ := c.db.WithContext(ctx).
+		Where("status IN ? AND approval_status = ?", []string{GrantStatusPending, GrantStatusUpdating, GrantStatusDrifted}, ApprovalStatusApproved)
+	if tenantID != nil {
+		desQ = desQ.Where("tenant_id = ?", *tenantID)
+	}
+	if clusterID > 0 {
+		desQ = desQ.Where("cluster_id = ?", clusterID)
+	}
+	if err := desQ.Order("id ASC").Find(&desired).Error; err != nil {
 		return err
 	}
 	for i := range desired {
@@ -410,6 +441,14 @@ func (c *RBACSyncController) reconcileDesired(ctx context.Context, grant *RBACGr
 			"retry_count":    0,
 			"updated_at":     now,
 		}).Error
+	// Auto-resolve any open drift alerts belonging to this grant once converged.
+	_ = c.db.WithContext(ctx).Model(&RBACDriftEvent{}).
+		Where("tenant_id = ? AND cluster_id = ? AND grant_id = ? AND status = ?",
+			grant.TenantID, grant.ClusterID, grant.ID, DriftStatusOpen).
+		Updates(map[string]any{
+			"status":     DriftStatusResolved,
+			"updated_at": now,
+		}).Error
 }
 
 func (c *RBACSyncController) ensurePredefinedClusterRole(ctx context.Context, clientset kubernetes.Interface, template string) error {
@@ -539,6 +578,41 @@ func (c *RBACSyncController) upsertManagedBinding(ctx context.Context, clientset
 	return updateErr
 }
 
+func (c *RBACSyncController) detectDriftForScope(ctx context.Context, tenantID *uint64, clusterID uint64) error {
+	if c == nil || c.db == nil {
+		return nil
+	}
+	type pair struct {
+		TenantID  uint64
+		ClusterID uint64
+	}
+	q := c.db.WithContext(ctx).Model(&RBACGrant{}).
+		Select("DISTINCT tenant_id, cluster_id").
+		Where("status = ?", GrantStatusActive)
+	if tenantID != nil {
+		q = q.Where("tenant_id = ?", *tenantID)
+	}
+	if clusterID > 0 {
+		q = q.Where("cluster_id = ?", clusterID)
+	}
+	var pairs []pair
+	if err := q.Find(&pairs).Error; err != nil {
+		return err
+	}
+	for _, p := range pairs {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, err := c.DetectDriftOnce(ctx, p.TenantID, p.ClusterID); err != nil {
+			logging.Warn("k8s rbac drift detection failed for cluster",
+				zap.Uint64("tenantId", p.TenantID),
+				zap.Uint64("clusterId", p.ClusterID),
+				zap.Error(err))
+		}
+	}
+	return nil
+}
+
 // DetectAllClustersDriftOnce runs external high-risk RBAC drift detection for
 // every (tenant_id, cluster_id) present in biz_k8s_tenant_cluster_grant or
 // biz_k8s_rbac_grant.
@@ -611,6 +685,23 @@ func (c *RBACSyncController) DetectDriftOnce(ctx context.Context, tenantID, clus
 					ev := c.markGrantDrifted(ctx, grant, "ClusterRoleBinding", "", crb.Name, crb.RoleRef.Name, driftReason, now)
 					detected = append(detected, ev)
 				}
+			} else if gid > 0 {
+				ev := RBACDriftEvent{
+					TenantID:    tenantID,
+					ClusterID:   clusterID,
+					GrantID:     gid,
+					DriftType:   DriftManagedTampered,
+					Severity:    DriftSeverityHigh,
+					BindingKind: "ClusterRoleBinding",
+					BindingName: crb.Name,
+					SubjectName: formatSubjectsSummary(crb.Subjects),
+					RoleRefName: crb.RoleRef.Name,
+					Details:     fmt.Sprintf("orphaned managed ClusterRoleBinding %q remains in cluster without an Active grant %d", crb.Name, gid),
+					Status:      DriftStatusOpen,
+					DetectedAt:  now,
+				}
+				c.emitDrift(ctx, ev)
+				detected = append(detected, ev)
 			}
 			continue
 		}
@@ -642,11 +733,35 @@ func (c *RBACSyncController) DetectDriftOnce(ctx context.Context, tenantID, clus
 		if isManagedObject(rb.Labels) {
 			gid, _ := strconv.ParseUint(rb.Labels[LabelGrantID], 10, 64)
 			if grant, ok := grantByID[gid]; ok {
-				seenGrants[gid] = true
-				if driftReason := compareManagedBinding(grant, rb.RoleRef, rb.Subjects); driftReason != "" {
-					ev := c.markGrantDrifted(ctx, grant, "RoleBinding", rb.Namespace, rb.Name, rb.RoleRef.Name, driftReason, now)
+				if rb.Namespace != grant.Namespace {
+					ev := c.markGrantDrifted(ctx, grant, "RoleBinding", rb.Namespace, rb.Name, rb.RoleRef.Name,
+						fmt.Sprintf("namespace drifted: expected %q, observed %q", grant.Namespace, rb.Namespace), now)
 					detected = append(detected, ev)
+				} else {
+					seenGrants[gid] = true
+					if driftReason := compareManagedBinding(grant, rb.RoleRef, rb.Subjects); driftReason != "" {
+						ev := c.markGrantDrifted(ctx, grant, "RoleBinding", rb.Namespace, rb.Name, rb.RoleRef.Name, driftReason, now)
+						detected = append(detected, ev)
+					}
 				}
+			} else if gid > 0 {
+				ev := RBACDriftEvent{
+					TenantID:    tenantID,
+					ClusterID:   clusterID,
+					GrantID:     gid,
+					DriftType:   DriftManagedTampered,
+					Severity:    DriftSeverityHigh,
+					BindingKind: "RoleBinding",
+					Namespace:   rb.Namespace,
+					BindingName: rb.Name,
+					SubjectName: formatSubjectsSummary(rb.Subjects),
+					RoleRefName: rb.RoleRef.Name,
+					Details:     fmt.Sprintf("orphaned managed RoleBinding %s/%s remains in cluster without an Active grant %d", rb.Namespace, rb.Name, gid),
+					Status:      DriftStatusOpen,
+					DetectedAt:  now,
+				}
+				c.emitDrift(ctx, ev)
+				detected = append(detected, ev)
 			}
 			continue
 		}
@@ -667,6 +782,36 @@ func (c *RBACSyncController) DetectDriftOnce(ctx context.Context, tenantID, clus
 			}
 			c.emitDrift(ctx, ev)
 			detected = append(detected, ev)
+		}
+	}
+
+	// 2b. Inspect managed ClusterRoles for out-of-band rule tampering.
+	if crs, crErr := clientset.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{}); crErr == nil {
+		for i := range crs.Items {
+			cr := &crs.Items[i]
+			if !isManagedObject(cr.Labels) {
+				continue
+			}
+			tpl := strings.TrimSpace(cr.Labels[LabelRoleTemplate])
+			if tpl == "" {
+				continue
+			}
+			if compErr := AuditClusterRoleCompliance(tpl, cr); compErr != nil {
+				ev := RBACDriftEvent{
+					TenantID:    tenantID,
+					ClusterID:   clusterID,
+					DriftType:   DriftManagedTampered,
+					Severity:    DriftSeverityCritical,
+					BindingKind: "ClusterRole",
+					BindingName: cr.Name,
+					RoleRefName: cr.Name,
+					Details:     fmt.Sprintf("managed ClusterRole %q tampered: %v", cr.Name, compErr),
+					Status:      DriftStatusOpen,
+					DetectedAt:  now,
+				}
+				c.emitDrift(ctx, ev)
+				detected = append(detected, ev)
+			}
 		}
 	}
 
@@ -840,8 +985,12 @@ func (c *RBACSyncController) recordSyncFailure(ctx context.Context, grant *RBACG
 func (c *RBACSyncController) recordRevokeFailure(ctx context.Context, grant *RBACGrant, err error) {
 	now := time.Now().UTC()
 	nextRetries := grant.RetryCount + 1
+	// Security invariant: transient cluster/network errors MUST remain in
+	// GrantStatusRevoking so recovery automatically finishes revocation instead
+	// of leaving permanent K8s permission residue. Only unmanaged-object
+	// protection blocks automatic deletion.
 	nextStatus := GrantStatusRevoking
-	if nextRetries >= c.maxRetries || errors.Is(err, ErrRefusedUnmanagedMutation) {
+	if errors.Is(err, ErrRefusedUnmanagedMutation) {
 		nextStatus = GrantStatusFailed
 	}
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
@@ -871,7 +1020,26 @@ func (c *RBACSyncController) recordRevokeFailure(ctx context.Context, grant *RBA
 
 func (c *RBACSyncController) emitDrift(ctx context.Context, event RBACDriftEvent) {
 	if c.db != nil {
-		_ = c.db.WithContext(ctx).Create(&event).Error
+		// Deduplicate open drift events for the exact same cluster object so
+		// periodic drift scans refresh timestamps instead of flooding rows.
+		var existing RBACDriftEvent
+		err := c.db.WithContext(ctx).
+			Where("tenant_id = ? AND cluster_id = ? AND drift_type = ? AND binding_kind = ? AND namespace = ? AND binding_name = ? AND status = ?",
+				event.TenantID, event.ClusterID, event.DriftType, event.BindingKind, event.Namespace, event.BindingName, DriftStatusOpen).
+			First(&existing).Error
+		if err == nil {
+			_ = c.db.WithContext(ctx).Model(&RBACDriftEvent{}).
+				Where("id = ?", existing.ID).
+				Updates(map[string]any{
+					"details":       event.Details,
+					"subject_name":  event.SubjectName,
+					"role_ref_name": event.RoleRefName,
+					"detected_at":   event.DetectedAt,
+					"updated_at":    time.Now().UTC(),
+				}).Error
+		} else {
+			_ = c.db.WithContext(ctx).Create(&event).Error
+		}
 	}
 	c.mu.Lock()
 	handler := c.alertHandler
@@ -889,10 +1057,8 @@ func isManagedForGrant(labels map[string]string, grantID string) bool {
 	if !isManagedObject(labels) {
 		return false
 	}
-	if tagged := strings.TrimSpace(labels[LabelGrantID]); tagged != "" && tagged != grantID {
-		return false
-	}
-	return true
+	tagged := strings.TrimSpace(labels[LabelGrantID])
+	return tagged != "" && tagged == strings.TrimSpace(grantID)
 }
 
 func isDefaultSystemMastersBinding(crb *rbacv1.ClusterRoleBinding) bool {

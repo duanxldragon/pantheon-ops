@@ -1,8 +1,10 @@
+import businessFallback from './business/ko-KR';
 import enUSFallback from './en-US';
 import koKRRuntimeFixes from './runtime-fixes.ko-KR';
 
 const koKRFallback = {
   ...enUSFallback,
+  ...businessFallback,
   'dashboard.operational.stale': '오래된 데이터',
   'dashboard.operational.partial': '일부 결과',
   'dashboard.operational.refreshing': '데이터 새로 고침 중…',

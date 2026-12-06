@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "defaultInlineStyleLimit": 6,
+  "note": "Ratchet baseline captured at Phase 2. New violations fail CI; Phase 5 burns this baseline down to zero.",
+  "ratchetedFindings": [],
+  "inlineStyleBudgets": {}
+}
