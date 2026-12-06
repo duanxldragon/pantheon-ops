@@ -1197,10 +1197,7 @@ export default function ServiceCatalog() {
           </Select>
           <CatalogLookupNotice error={filterScopes.error} />
         </Space> : null}
-        {!error && isDedicatedChildRoute ? (
-          activeTab === 'applications' ? applicationsPanel : activeTab === 'services' ? servicesPanel : instancesPanel
-        ) : null}
-        {!error && !isDedicatedChildRoute ? <Tabs
+        {!error ? <Tabs
           activeTab={activeTab}
           onChange={(key) => {
             const nextParams = new URLSearchParams();
