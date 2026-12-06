@@ -325,7 +325,7 @@ test.describe('Observability and file distribution Web smoke', () => {
       await expect(page.locator('body')).toContainText(token);
 
       await page.goto(`/business/business-scope/${scope.id}`, { waitUntil: 'networkidle' });
-      await expect(page.locator('.cmdb-page__hero-title')).toHaveText(token);
+      await expect(page.getByRole('heading', { name: token })).toBeVisible();
       await expect(page.locator('body')).toContainText(ip);
 
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
