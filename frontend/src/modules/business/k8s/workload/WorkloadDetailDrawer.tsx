@@ -80,22 +80,21 @@ export default function WorkloadDetailDrawer({
     setPodsLoading(true);
     setEventsLoading(true);
     try {
-      const [podResp, eventResp] = await Promise.all([
+      const [podResult, eventResult] = await Promise.allSettled([
         getK8sWorkloadPods(clusterId, workload.namespace, workload.kind.toLowerCase(), workload.name, 100),
         getK8sWorkloadEvents(clusterId, workload.namespace, workload.kind.toLowerCase(), workload.name),
       ]);
-      setPods(podResp.items ?? []);
-      setEvents(eventResp.items ?? []);
-      if (podResp.items?.length) {
+      const podItems = podResult.status === 'fulfilled' ? (podResult.value.items ?? []) : [];
+      const eventItems = eventResult.status === 'fulfilled' ? (eventResult.value.items ?? []) : [];
+      setPods(podItems);
+      setEvents(eventItems);
+      if (podItems.length > 0) {
         setSelectedPod((prev) =>
-          podResp.items.some((item) => item.name === prev) ? prev : podResp.items[0].name,
+          podItems.some((item) => item.name === prev) ? prev : podItems[0].name,
         );
       } else {
         setSelectedPod('');
       }
-    } catch {
-      setPods([]);
-      setEvents([]);
     } finally {
       setPodsLoading(false);
       setEventsLoading(false);
@@ -310,6 +309,7 @@ export default function WorkloadDetailDrawer({
                             {ev.type || 'Normal'}
                           </Tag>
                           <Typography.Text className="ops-text-strong">{ev.reason}</Typography.Text>
+                          {ev.object ? <Tag size="small" color="gray">{ev.object}</Tag> : null}
                           {ev.count > 1 ? <Tag size="small">{`x${ev.count}`}</Tag> : null}
                         </Space>
                         <Typography.Text type="secondary">{ev.message}</Typography.Text>
