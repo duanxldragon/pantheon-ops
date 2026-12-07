@@ -692,15 +692,13 @@ test.describe('Deploy business module smoke', () => {
       const modal = page.locator('.arco-modal').last();
       await expect(modal).toBeVisible();
       await expect(modal).toContainText('编辑任务');
-      await expect(modal.locator('input').first()).toHaveValue(`${token}-task`);
-      await modal.getByRole('button', { name: '下一步' }).click();
+      await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-task`);
       await modal.getByLabel('备注', { exact: true }).fill('detail edit smoke updated');
       // handleSubmit requires a fresh target resolution for host targets before
       // saving; the editor re-validates the selection instead of trusting the
       // persisted one. Resolve so the save PUT actually fires.
       await modal.getByRole('button', { name: '解析并核对目标' }).click();
       await expect(modal.getByRole('status')).toBeVisible();
-      await modal.getByRole('button', { name: '下一步' }).click();
       await modal.getByRole('button', { name: '保存修改' }).click();
       await expect(modal).toBeHidden();
       await expect(page).toHaveURL(/\/business\/deploy\/task$/);
@@ -914,18 +912,16 @@ test.describe('Deploy business module smoke', () => {
       await page.getByRole('button', { name: '新增', exact: true }).click();
       const modal = page.locator('.arco-modal:visible').last();
       await expect(modal).toContainText('新增任务');
-      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('来源与配置');
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
 
-      // Step 1 gates the form: an empty required field keeps the wizard here.
-      await modal.getByRole('button', { name: '下一步' }).click();
+      // Step 1 gates the form: an empty required field keeps the workbench here.
+      await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
       await expect(modal.getByLabel('任务名称')).toBeVisible();
-      await expect(modal.locator('.arco-form-item:has(label:text-is("目标来源"))')).toBeHidden();
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
 
       await modal.getByLabel('任务名称').fill(`${token}-task`);
       await pickSelectOption(modal, '任务来源', '软件组件');
       await pickSelectOption(modal, '软件组件', `${token} 1.0.0`);
-      await modal.getByRole('button', { name: '下一步' }).click();
-      await expect(modal.locator('.arco-form-item:has(label:text-is("目标来源"))')).toBeVisible();
 
       await pickSelectOption(modal, '业务域', `${token}-scope`);
       await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
@@ -941,20 +937,21 @@ test.describe('Deploy business module smoke', () => {
       await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
       await modal.getByRole('button', { name: '解析并核对目标' }).click();
       await expect(modal.getByRole('status')).toContainText('1');
-      await modal.getByRole('button', { name: '下一步' }).click();
-      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('预览与确认');
-      await expect(modal).toContainText('创建任务后可在任务列表发起安全预览');
+
+      // Saving enters real server pre-execution confirmation without forcing return to the task list.
+      await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
       await expect(modal).toContainText(`${token}-host`);
       await expect(modal).toContainText(`${token}-scope`);
+      await expect(modal.getByRole('button', { name: '确认部署' })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-1440.png'), fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
       await expect.poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-390.png'), fullPage: true });
       await page.setViewportSize({ width: 1440, height: 900 });
 
-      // Back navigation keeps the form values; step 1 is re-rendered, not reset.
-      await modal.getByRole('button', { name: '上一步' }).click();
-      await modal.getByRole('button', { name: '上一步' }).click();
+      // Back navigation keeps the form values and persisted task ID.
+      await modal.getByRole('button', { name: '返回修改配置' }).click();
       await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-task`);
       await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-step-source.png'), fullPage: true });
       await modal.getByRole('button', { name: '取消' }).click();
@@ -970,10 +967,9 @@ test.describe('Deploy business module smoke', () => {
       const linked = page.locator('.arco-modal:visible').last();
       await expect(linked).toContainText(`已关联服务实例 #${instance.id}`);
       await expect(linked.getByLabel('任务名称')).toHaveValue(`${token}-service 部署`);
+      await expect(linked.getByText(`${token}-scope`).first()).toBeVisible();
       await pickSelectOption(linked, '任务来源', '软件组件');
       await pickSelectOption(linked, '软件组件', `${token} 1.0.0`);
-      await linked.getByRole('button', { name: '下一步' }).click();
-      await expect(linked.getByText(`${token}-scope`).first()).toBeVisible();
       await linked.getByRole('button', { name: '解析并核对目标' }).click();
       await expect(linked.getByRole('status')).toContainText('1');
       await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-deep-link.png'), fullPage: true });
@@ -985,6 +981,87 @@ test.describe('Deploy business module smoke', () => {
       await request.delete(`${apiBaseUrl}/business/service/applications/${application.id}`, { headers }).catch(() => undefined);
       await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
       await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
+    }
+  });
+
+  test('CMDB host deploy entry validates context, previews without list return, and returns to host', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-deploy-${Date.now()}`;
+    const ip1 = `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
+    const ip2 = `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
+
+    const scope = await expectSuccess<BizScopeRow>(await request.post(`${apiBaseUrl}/business/bizscope`, {
+      headers,
+      data: { code: token, name: `${token}-scope`, environment: 'prod', status: 'active' },
+    }));
+    const host = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+      headers,
+      data: { hostname: `${token}-host`, ip: ip1, os: 'linux', status: 'online', businessScopeId: scope.id },
+    }));
+    const unassignedHost = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+      headers,
+      data: { hostname: `${token}-unassigned`, ip: ip2, os: 'linux', status: 'online' },
+    }));
+    const pkg = await expectSuccess<PackageRow>(await request.post(`${apiBaseUrl}/business/deploy/packages`, {
+      headers,
+      data: { name: token, version: '2.0.0', installCommand: 'echo install', status: 'enabled' },
+    }));
+
+    const pickSelectOption = async (container: Locator, label: string, option: string) => {
+      await container.locator(`.arco-form-item:has(label:text-is("${label}"))`).locator('.arco-select-view').first().click();
+      await page.locator('.arco-select-option').filter({ hasText: option }).click();
+    };
+
+    try {
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      const deployButton = page.getByRole('button', { name: '发起部署' });
+      await expect(deployButton).toBeVisible();
+      await deployButton.click();
+
+      const modal = page.locator('.arco-modal:visible').last();
+      await expect(modal).toContainText('已核验主机上下文');
+      await expect(modal).toContainText(`${token}-host`);
+      await expect(modal).toContainText(`${token}-scope`);
+      await expect(modal).toContainText('已核验 1 台有效目标');
+      await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-host 部署`);
+
+      await pickSelectOption(modal, '任务来源', '软件组件');
+      await pickSelectOption(modal, '软件组件', `${token} 2.0.0`);
+      await pickSelectOption(modal, '执行方式', '模拟执行');
+      await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
+
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
+      await expect(modal).toContainText('草稿已持久化');
+      await expect(modal.getByRole('button', { name: '确认部署' })).toBeEnabled();
+      await page.screenshot({ path: testInfo.outputPath('cmdb-deploy-confirm.png'), fullPage: true });
+
+      // Reload recovers the same persisted draft ID directly in Step 2 confirmation.
+      await page.reload({ waitUntil: 'networkidle' });
+      const recovered = page.locator('.arco-modal:visible').last();
+      await expect(recovered.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
+      await expect(recovered.getByRole('button', { name: '确认部署' })).toBeEnabled();
+
+      await recovered.getByRole('button', { name: '确认部署' }).click();
+      await expect(page).toHaveURL(/\/business\/deploy\/task\/\d+/);
+      await expect(page.getByRole('button', { name: `回到原主机 ${token}-host` })).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('cmdb-deploy-result.png'), fullPage: true });
+
+      await page.getByRole('button', { name: `回到原主机 ${token}-host` }).click();
+      await expect(page).toHaveURL(new RegExp(`/business/cmdb/host/${host.id}$`));
+
+      // Unassigned host guides manual target selection and blocks direct start.
+      await page.goto(`/business/deploy/task?createFor=cmdb-host&hostId=${unassignedHost.id}`, { waitUntil: 'networkidle' });
+      const blocked = page.locator('.arco-modal:visible').last();
+      await expect(blocked).toContainText('主机尚未归属业务域');
+      await expect(blocked.getByRole('button', { name: '保存并进入执行前确认' })).toBeDisabled();
+      await blocked.getByRole('button', { name: '取消' }).click();
+    } finally {
+      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
+      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${unassignedHost.id}`, { headers }).catch(() => undefined);
       await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
     }
   });

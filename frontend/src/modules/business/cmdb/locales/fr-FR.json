@@ -234,5 +234,6 @@
   "business.cmdb.host.notFound": "Hôte introuvable ou inaccessible",
   "business.cmdb.collect.credentialPreset": "Utiliser un identifiant de déploiement enregistré (facultatif)",
   "business.cmdb.collect.credentialPresetHint": "Préremplit le nom d'utilisateur SSH et le mode d'authentification à partir d'un identifiant de déploiement ; saisissez le secret manuellement par sécurité.",
-  "business.cmdb.collect.credentialPresetPlaceholder": "Sélectionner un préréglage d'identifiant enregistré"
+  "business.cmdb.collect.credentialPresetPlaceholder": "Sélectionner un préréglage d'identifiant enregistré",
+  "business.cmdb.host.deployAction": "Déployer sur l’hôte"
 }

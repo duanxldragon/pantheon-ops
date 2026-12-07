@@ -113,4 +113,42 @@ describe('rendered deployment detail controls and read freshness', () => {
     expect(screen.getByText('forbidden')).toBeTruthy();
     expect(screen.queryByText('visible-task-logs')).toBeNull();
   });
+  it('distinguishes accepted, success with host return, conditional service link, and partial failure log jump', async () => {
+    await setup('pending');
+    expect(screen.getByText('business.deploy.result.outcome.acceptedTitle')).toBeTruthy();
+    cleanup();
+
+    await setup('success', {
+      hosts: [{ id: 101, hostId: 55, hostname: 'web-prod-01', hostIp: '10.0.0.5', status: 'success' } as never],
+      serviceId: 0,
+      serviceInstanceId: 0,
+    });
+    expect(screen.getByText('business.deploy.result.outcome.successTitle')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link').some((link) => link.getAttribute('href') === '/business/cmdb/host/55'),
+    ).toBe(true);
+    expect(screen.queryByText('business.deploy.result.openServiceInstance')).toBeNull();
+    cleanup();
+
+    await setup('failed', {
+      hosts: [
+        { id: 101, hostId: 55, hostname: 'web-prod-01', hostIp: '10.0.0.5', status: 'success' } as never,
+        { id: 102, hostId: 56, hostname: 'web-prod-02', hostIp: '10.0.0.6', status: 'failed', errorMessage: 'business.deploy.task.sshConnectFailed' } as never,
+      ],
+      steps: [
+        { id: 901, taskHostId: 102, stepKey: 'postcheck', stepOrder: 2, status: 'failed', attemptNo: 2, stateVersion: 1 },
+      ],
+    });
+    expect(screen.getByText('business.deploy.result.outcome.partialFailureTitle')).toBeTruthy();
+    expect(screen.getByText('business.deploy.result.failureSummaryTitle')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'business.deploy.result.locateFailureLog' })).toBeTruthy();
+    cleanup();
+
+    await setup('failed', {
+      hosts: [
+        { id: 103, hostId: 57, hostname: 'web-prod-03', hostIp: '10.0.0.7', status: 'failed', remoteAttemptId: 88 } as never,
+      ],
+    });
+    expect(screen.getByText('business.deploy.result.outcome.unknownTitle')).toBeTruthy();
+  });
 });

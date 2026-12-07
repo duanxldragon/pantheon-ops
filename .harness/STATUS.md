@@ -4,9 +4,13 @@
 
 ## 当前工作
 
+### 2026-12-07 安装部署工作台改造（in-progress，代码/单测/原型/独立评审/54条真后端烟测/继承重建均已通过）
+
+首轮从已归属业务域的 CMDB 主机发起部署，串起「目标与版本 → 执行前确认 → 执行与结果」三步工作台与失败定位回看（零重复输入主机与业务域、保存后零强制返回任务列表、每次启动绑定服务端预览与 `X-Idempotency-Key`）。已完成 T1–T5 代码与 5 语言 locale/fallback、72/72 Vitest（505 用例）、14 项前端 prebuild 契约门禁、14 场景真实构建 Playwright 矩阵（`1440×900` & `390×844` 明暗主题、9 状态、6 项无障碍、0px 溢出、0 原始 i18n key）、独立 L2 评审（4 P1 + 4 P2 复审 `approved`）、`check:shared-drift`（900 文件 0 漂移）、`test:business-overlay`（59/59）、`rebuild:from-base` 兼容性重建与 **54/54 真后端隔离 Playwright 烟测**（`cmdb` 10/10、`deploy:api` 5/5、`deploy` 18/18、`service` 21/21；期间捕获并修复折叠目标表单丢字段与关闭编辑弹窗 `editId` 覆盖两项真实缺陷）；Windows MinGW64 CGO `-race` 验证 0 DATA RACE（30/31 业务包通过，零后端 Go 修改，仅 `modules/business/deploy` 本地 1800s 超时）。显式剩余 gap：真实隔离 SSH 主机实测、托管 CI 完整 `business/deploy` `-race` 及维护者终验。见[任务包](../docs/harness/tasks/2026-12-07-ops-deploy-operator-workbench.task.md)与[验收总结](./evidence/2026-12-07-ops-deploy-operator-workbench/summary.md)。
+
 ### 2026-12-05 全局审查整改、方案 B 消费与 K8s RBAC/统一同步中心全量交付完成（19 项任务已闭环）
 
-本轮已按用户授权全部完成并闭环 2026-12-04 规划的 **19 项任务**（`2026-12-04-ops-grok-ux-remediation` 1 父 + 12 子，`2026-12-04-ops-k8s-rbac-and-sync-architecture` 1 父 + 5 子），当前无剩余 `planned` / `in-progress` 项（详见 [TASK_INDEX](./TASK_INDEX.md)）：
+本轮已按用户授权全部完成并闭环 2026-12-04 规划的 **19 项任务**（`2026-12-04-ops-grok-ux-remediation` 1 父 + 12 子，`2026-12-04-ops-k8s-rbac-and-sync-architecture` 1 父 + 5 子）。
 
 - **Base 正式发行消费**：锁定并消费不可变正式发行 `pantheon-base-v0.20.0`（`f33b38d67e5aedb1784c292441579bbd1b62543d`），`check:shared-drift` 验证 900 个共享文件 0 意外漂移、34 个业务迁移全部就位。
 - **P0 安全与阻断止血 + UX-01..17 去表单化 + 真实执行器**：全部 12 项子任务完成并经 31/31 业务 Go 包 Windows MinGW64 CGO `-race`（真实 MySQL 8.0 + 隔离 Redis）、`golangci-lint`（0 issues）、前端 `type-check`/`lint`/`build`（14 项 prebuild 契约门禁全过）与 `test:unit`（70 文件 / 492 用例全绿）验证。
