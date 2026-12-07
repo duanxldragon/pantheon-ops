@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-07-ops-golden-path-closure",
+  "title": "主机接入→部署→服务→监控黄金路径闭环（包 2）",
+  "goal": "打通免手填指纹自动钉扎与主机默认凭据、部署轻量勾选服务实例与监控纳管，以及主机到监控/日志/告警深链闭环。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/cmdb",
+    "business/bizscope",
+    "business/deploy",
+    "business/service",
+    "business/observability",
+    "business/capability",
+    "business/opsinit"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-07-ops-deploy-operator-workbench"
+  ],
+  "baseline": {
+    "mainCommit": "1c91822c",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-07-ops-golden-path-closure.task.md",
+  "sourceRefs": [
+    "backend/modules/business/cmdb/host/host_service.go",
+    "backend/modules/business/deploy/deploy_service.go",
+    "backend/modules/business/opsinit/dashboard_provider.go",
+    "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskWorkbenchModal.tsx",
+    "frontend/src/modules/business/observability/MonitoringCenter.tsx"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OBSERVABILITY_MODULE_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "主机默认凭据迁移 000053 与 CMDB/Deploy 受控首次自动钉扎 SSH 指纹",
+      "部署工作台显式轻量勾选关联服务实例与同步纳管监控目标",
+      "主机详情监控状态、监控/日志/告警深链对齐及 HostBinding/ArgoCD 统计缺陷修复"
+    ],
+    "out": [
+      "全局菜单重排与 K8s/ArgoCD 页面改造",
+      "Base 共享源码与系统域权限模型变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.up.sql",
+      "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.down.sql",
+      ".harness/evidence/2026-12-07-ops-golden-path-closure/summary.md",
+      ".harness/evidence/2026-12-07-ops-golden-path-closure/commands.json",
+      ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md"
+    ],
+    "modify": [
+      "business-overlay.json",
+      "backend/modules/business/capability/capability.go",
+      "backend/modules/business/cmdb/host/host_service.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "backend/modules/business/opsinit/dashboard_provider.go",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskWorkbenchModal.tsx",
+      "frontend/src/modules/business/observability/MonitoringCenter.tsx"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "Base 共享源码、系统域权限模型和已发布迁移"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 CMDB 采集与 Deploy SSH 免手填指纹自动钉扎，后续强校验且指纹变化阻断。",
+    "A2 主机默认凭据持久化并在 CMDB 采集与 Deploy 工作台自动继承。",
+    "A3 部署工作台支持显式轻量勾选服务实例与监控纳管，结果页解耦展示状态。",
+    "A4 监控/日志/告警深链参数对齐及 HostBinding 404、ArgoCD 统计缺陷修复。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行后端受影响包 Windows MinGW64 CGO -race 及单测。",
+      "运行前端 type-check/lint/build/i18n/vitest 及真后端隔离烟测。",
+      "运行 business-overlay/shared-drift/ui-contract/gorm-sql-literal/evidence 门禁。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-golden-path-closure/",
+    "reviewPath": ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/cmdb/host/:id",
+        "/business/deploy/task",
+        "/business/deploy/task/:id",
+        "/business/observability/monitoring"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "同一候选运行真后端隔离 Playwright 烟测与状态验收，并记录显式残余视觉验收缺口交由维护者最终验收。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "前后端回归、迁移验证与真后端隔离烟测记录。",
+    "独立审查结论与显式残余 gap。"
+  ],
+  "humanGates": [
+    "维护者最终验收主机免指纹采集、轻量勾选服务/监控与深链闭环。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-07-ops-golden-path-closure/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-07-ops-golden-path-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-golden-path-closure/",
+    "summaryFile": ".harness/evidence/2026-12-07-ops-golden-path-closure/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md"
+}

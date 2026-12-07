@@ -44,6 +44,7 @@ import {
 } from './api';
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
 import { copyQueryRecipe, initialQueryRecipe, queryTimeBounds, useQueryWorkspaceIdentity } from './queryWorkspaceState';
+import { parseMetricsDeepLink } from './observabilityDeepLink';
 import PasswordInput from '../../../components/patterns/forms/PasswordInput';
 import './log-explorer.css';
 import '../../../assets/list-page.css';
@@ -138,20 +139,9 @@ function buildMetricsChartOption(seriesList: MetricsRangeSeries[]): EChartsOptio
 
 function readMetricsDeepLink() {
   if (typeof window === 'undefined') {
-    return { tab: 'queries' as const, query: '', time: { mode: 'relative' as const, duration: '15m' as QueryDuration } };
+    return parseMetricsDeepLink('');
   }
-  const params = new URLSearchParams(window.location.search);
-  const rawTab = params.get('tab');
-  const tab = rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets' ? rawTab : 'queries';
-  const query = (params.get('query') ?? '').trim().slice(0, 512);
-  const start = params.get('start') ?? '';
-  const end = params.get('end') ?? '';
-  const startMs = Date.parse(start);
-  const endMs = Date.parse(end);
-  const time: QueryTime = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
-    ? { mode: 'absolute', start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() }
-    : { mode: 'relative', duration: '15m' };
-  return { tab, query, time };
+  return parseMetricsDeepLink(window.location.search);
 }
 
 function buildPromqlFromRecipe(recipe: QueryRecipe | null, rawQuery: string): string {

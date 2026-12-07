@@ -26,7 +26,7 @@ test.describe('K8s business module smoke', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/business/k8s/cluster', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/\/business\/k8s\/cluster$/);
-    await expect(page.locator('.governance-summary-bar')).toContainText('集群管理');
+    await expect(page.locator('.governance-summary-bar')).toContainText('K8s 集群');
     await expect(page.locator('.system-list__table-card')).toBeVisible();
     await expectNoVisibleK8sI18nKeys(page);
     await page.screenshot({ path: testInfo.outputPath('k8s-cluster-desktop.png') });

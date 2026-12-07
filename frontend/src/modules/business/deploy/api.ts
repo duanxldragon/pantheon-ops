@@ -296,6 +296,7 @@ export interface StartDeployTaskPayload {
   credentialRefId?: number;
   timeoutSeconds?: number;
   hostFingerprint?: string;
+  autoPinHostKey?: boolean;
 }
 
 export interface MarkHostResultPayload {
@@ -476,7 +477,7 @@ export function deleteDeployTask(id: number) {
   });
 }
 
-export function startDeployTask(id: number, data?: StartDeployTaskPayload, requestKey = crypto.randomUUID()) {
+export function startDeployTask(id: number, data?: StartDeployTaskPayload, requestKey: string = crypto.randomUUID()) {
   return apiRequest<DeployTaskRow>({
     url: `/business/deploy/tasks/${id}/start`,
     method: 'post',

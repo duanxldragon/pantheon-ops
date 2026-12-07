@@ -3,6 +3,7 @@ package observability
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 
@@ -133,5 +134,62 @@ func TestCreateTargetRejectsScopeMismatchAndForeignHost(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("rejected requests must not persist targets, got %d", count)
+	}
+}
+
+func TestListTargetsFiltersByHostID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&MonitoringTarget{}, &bizscope.BizScope{}, &host.Host{}); err != nil {
+		t.Fatal(err)
+	}
+	scope := bizscope.BizScope{Name: "payments", Code: "payments-filter", Status: "active", DeptID: 7}
+	if err := db.Create(&scope).Error; err != nil {
+		t.Fatal(err)
+	}
+	hostA := host.Host{
+		TenantID: 0, Hostname: "pay-a", IP: "10.20.30.41", OS: "linux",
+		Status: "active", BusinessScopeID: scope.ID, DeptID: 7,
+	}
+	hostB := host.Host{
+		TenantID: 0, Hostname: "pay-b", IP: "10.20.30.42", OS: "linux",
+		Status: "active", BusinessScopeID: scope.ID, DeptID: 7,
+	}
+	if err := db.Create(&hostA).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&hostB).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	module := &ObservabilityModule{db: db}
+	for _, hostID := range []uint64{hostA.ID, hostB.ID} {
+		ctx, recorder := newTargetRequest(t, CreateTargetRequest{HostID: hostID})
+		module.CreateTarget(ctx)
+		if code := responseCode(t, recorder); code != 200 {
+			t.Fatalf("create target host=%d code=%d body=%s", hostID, code, recorder.Body.String())
+		}
+	}
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest("GET", fmt.Sprintf("/targets?hostId=%d", hostB.ID), nil)
+	tenant.SetGin(ctx, obsTenant(0))
+	ctx.Set(common.DataScopeContextKey, obsAdminScope())
+	module.ListTargets(ctx)
+	if code := responseCode(t, recorder); code != 200 {
+		t.Fatalf("list targets code=%d body=%s", code, recorder.Body.String())
+	}
+	var resp struct {
+		Data struct {
+			Items []MonitoringTarget `json:"items"`
+			Total int64              `json:"total"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode list response: %v", err)
+	}
+	if resp.Data.Total != 1 || len(resp.Data.Items) != 1 || resp.Data.Items[0].HostID != hostB.ID {
+		t.Fatalf("expected only hostB target (%d), got total=%d items=%+v", hostB.ID, resp.Data.Total, resp.Data.Items)
 	}
 }

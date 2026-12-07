@@ -14,6 +14,7 @@ type Host struct {
 	IP                     string         `gorm:"size:45;not null;index:uk_ip_deleted,unique,priority:2" json:"ip"`
 	SSHPort                int            `gorm:"default:22" json:"sshPort"`
 	SSHHostFingerprint     string         `gorm:"column:ssh_host_fingerprint;size:128" json:"sshHostFingerprint"`
+	DefaultCredentialRefID uint64         `gorm:"column:default_credential_ref_id;not null;default:0" json:"defaultCredentialRefId"`
 	OS                     string         `gorm:"size:32;not null;index" json:"os"`
 	OSVersion              string         `gorm:"size:128" json:"osVersion"`
 	CPUCores               int            `json:"cpuCores"`

@@ -372,6 +372,8 @@
     "backend/modules/business/k8s/migrations/000051_k8s_rbac_grants.up.sql",
     "backend/modules/business/k8s/migrations/000051_k8s_rbac_grants.down.sql",
     "backend/modules/business/k8s/migrations/000052_unified_sync_center.up.sql",
-    "backend/modules/business/k8s/migrations/000052_unified_sync_center.down.sql"
+    "backend/modules/business/k8s/migrations/000052_unified_sync_center.down.sql",
+    "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.up.sql",
+    "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.down.sql"
   ]
 }

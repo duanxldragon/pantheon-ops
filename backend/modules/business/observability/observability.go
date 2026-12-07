@@ -67,6 +67,7 @@ func (MonitoringTarget) TableName() string { return "biz_observability_target" }
 // TargetListQuery contains monitoring target list filters.
 type TargetListQuery struct {
 	BusinessScopeID uint64 `form:"businessScopeId"`
+	HostID          uint64 `form:"hostId"`
 	TargetType      string `form:"targetType"`
 	Page            int    `form:"page"`
 	PageSize        int    `form:"pageSize"`
@@ -244,6 +245,9 @@ func (m *ObservabilityModule) ListTargets(c *gin.Context) {
 	db := base.Model(&MonitoringTarget{}).Scopes(database.WithDataScope(common.GetDataScope(c)))
 	if query.BusinessScopeID > 0 {
 		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
+	}
+	if query.HostID > 0 {
+		db = db.Where("host_id = ?", query.HostID)
 	}
 	if strings.TrimSpace(query.TargetType) != "" {
 		db = db.Where("target_type = ?", strings.TrimSpace(query.TargetType))

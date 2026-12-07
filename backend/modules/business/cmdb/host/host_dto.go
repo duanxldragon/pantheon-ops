@@ -34,44 +34,49 @@ type HostListQuery struct {
 }
 
 type CreateHostRequest struct {
-	Hostname        string       `json:"hostname" binding:"required"`
-	IP              string       `json:"ip" binding:"required"`
-	SSHPort         int          `json:"sshPort"`
-	OS              string       `json:"os" binding:"required"`
-	OSVersion       string       `json:"osVersion"`
-	CPUCores        int          `json:"cpuCores"`
-	MemoryGB        float64      `json:"memoryGb"`
-	DiskGB          float64      `json:"diskGb"`
-	Labels          []LabelEntry `json:"labels"`
-	BusinessScopeID uint64       `json:"businessScopeId"`
-	DeptID          uint64       `json:"deptId"`
-	Owner           string       `json:"owner"`
-	Remark          string       `json:"remark"`
+	Hostname               string       `json:"hostname" binding:"required"`
+	IP                     string       `json:"ip" binding:"required"`
+	SSHPort                int          `json:"sshPort"`
+	DefaultCredentialRefID uint64       `json:"defaultCredentialRefId"`
+	OS                     string       `json:"os" binding:"required"`
+	OSVersion              string       `json:"osVersion"`
+	CPUCores               int          `json:"cpuCores"`
+	MemoryGB               float64      `json:"memoryGb"`
+	DiskGB                 float64      `json:"diskGb"`
+	Labels                 []LabelEntry `json:"labels"`
+	BusinessScopeID        uint64       `json:"businessScopeId"`
+	DeptID                 uint64       `json:"deptId"`
+	Owner                  string       `json:"owner"`
+	Remark                 string       `json:"remark"`
 }
 
 type UpdateHostRequest struct {
-	Hostname        *string       `json:"hostname"`
-	IP              *string       `json:"ip"`
-	SSHPort         *int          `json:"sshPort"`
-	OS              *string       `json:"os"`
-	OSVersion       *string       `json:"osVersion"`
-	CPUCores        *int          `json:"cpuCores"`
-	MemoryGB        *float64      `json:"memoryGb"`
-	DiskGB          *float64      `json:"diskGb"`
-	Labels          *[]LabelEntry `json:"labels"`
-	BusinessScopeID *uint64       `json:"businessScopeId"`
-	DeptID          *uint64       `json:"deptId"`
-	Owner           *string       `json:"owner"`
-	Remark          *string       `json:"remark"`
+	Hostname               *string       `json:"hostname"`
+	IP                     *string       `json:"ip"`
+	SSHPort                *int          `json:"sshPort"`
+	DefaultCredentialRefID *uint64       `json:"defaultCredentialRefId"`
+	OS                     *string       `json:"os"`
+	OSVersion              *string       `json:"osVersion"`
+	CPUCores               *int          `json:"cpuCores"`
+	MemoryGB               *float64      `json:"memoryGb"`
+	DiskGB                 *float64      `json:"diskGb"`
+	Labels                 *[]LabelEntry `json:"labels"`
+	BusinessScopeID        *uint64       `json:"businessScopeId"`
+	DeptID                 *uint64       `json:"deptId"`
+	Owner                  *string       `json:"owner"`
+	Remark                 *string       `json:"remark"`
 }
 
 type CollectRequest struct {
-	CredentialID    uint64 `json:"credentialId"`
-	SSHUser         string `json:"sshUser"`
-	SSHPassword     string `json:"sshPassword"`
-	SSHPrivateKey   string `json:"sshPrivateKey"`
-	HostFingerprint string `json:"hostFingerprint"`
-	AuthMode        string `json:"authMode"`
+	CredentialID          uint64 `json:"credentialId"`
+	SSHUser               string `json:"sshUser"`
+	SSHPassword           string `json:"sshPassword"`
+	SSHPrivateKey         string `json:"sshPrivateKey"`
+	HostFingerprint       string `json:"hostFingerprint"`
+	AutoPinHostKey        bool   `json:"autoPinHostKey"`
+	TrustNewHostKey       bool   `json:"trustNewHostKey"`
+	SaveDefaultCredential bool   `json:"saveDefaultCredential"`
+	AuthMode              string `json:"authMode"`
 }
 
 type UpdateStatusRequest struct {
@@ -94,6 +99,7 @@ type HostResponse struct {
 	IP                     string              `json:"ip"`
 	SSHPort                int                 `json:"sshPort"`
 	SSHHostFingerprint     string              `json:"sshHostFingerprint"`
+	DefaultCredentialRefID uint64              `json:"defaultCredentialRefId"`
 	OS                     string              `json:"os"`
 	OSVersion              string              `json:"osVersion"`
 	CPUCores               int                 `json:"cpuCores"`
