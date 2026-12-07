@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-07-ops-deploy-operator-workbench",
+  "title": "从 CMDB 主机发起部署并跟踪结果",
+  "goal": "由最小部署角色从 CMDB 主机发起安装，沿业务域上下文完成服务端预览、确认执行、失败定位和结果回看。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/cmdb",
+    "business/bizscope",
+    "business/deploy",
+    "business/service"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [],
+  "baseline": {
+    "mainCommit": "3aaecad778a8d390972fecb489b691f50dfd7126",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-07-ops-deploy-operator-workbench.task.md",
+  "sourceRefs": [
+    "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskPreview.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+    "backend/modules/business/deploy/task_preview.go",
+    "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/OPERATIONAL_WORKBENCH_COMPONENTS_DESIGN.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md"
+  ],
+  "scope": {
+    "in": [
+      "CMDB 主机详情入口与已验证业务上下文",
+      "目标与版本、服务端执行前确认、执行与结果三步工作台",
+      "既有列表、草稿、服务实例深链和安全语义回归"
+    ],
+    "out": [
+      "共享侧栏、全局菜单重排和服务目录页面归并",
+      "监控深链、K8s 与 Argo CD",
+      "Base 升级或共享源码、数据库迁移和新增执行器"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/summary.md",
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/commands.json",
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/",
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/browser/",
+      ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/"
+    ],
+    "modify": [
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskPreview.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+      "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts",
+      "实际受影响的业务 locale、CMDB 与服务旅程测试"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "Base 共享源码、系统域权限模型、已发布迁移和生产环境"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 主机及业务域零重复输入，保存后零强制返回列表。",
+    "A2 实际预览与服务端快照一致；无权限、过期或冲突时启动次数为零。",
+    "A3 双击、超时、刷新和预览失败沿用同一草稿和确认意图；一次确认最多启动一次。",
+    "A4 隔离 SSH 成功后回同一主机核对结果；部分失败定位到正确主机、尝试、步骤及日志。",
+    "A5 旧入口、无归属和受限场景通过回归，关键页面满足视觉和可访问性计划。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "按任务文档实施 T1 至 T5，并按 A1 至 A5 记录证据。",
+      "完成 Ops 任务包、UI 质量、业务 UI、业务 overlay、共享漂移及方法消费检查。",
+      "运行前端类型、lint、构建、本地化审计及 CMDB、Deploy、Deploy API、Service 浏览器回归。",
+      "同一候选验证最小角色、隔离 SSH、部分失败与审计；PR 收口前按仓库规则运行 Windows MinGW64 CGO 完整 Go race 和兼容性重建。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/",
+    "reviewPath": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/cmdb/host/:id",
+        "/business/deploy/task",
+        "/business/deploy/task/:id"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "expired",
+        "conflict",
+        "unknown",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "可点击原型走查；同一候选运行 Playwright 并使用 impeccable 核验关键页面和状态。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "候选 SHA、实际命令及退出码、基线与候选操作对比。",
+    "原型及走查、浏览器与可访问性证据、最小角色的隔离 SSH 和审计回执。",
+    "独立实现评审，重点覆盖权限与数据范围、启动幂等及状态恢复。"
+  ],
+  "humanGates": [
+    "维护者最终验收普通操作者主路径与失败恢复。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-07-ops-deploy-operator-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-07-ops-deploy-operator-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/",
+    "summaryFile": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md"
+}

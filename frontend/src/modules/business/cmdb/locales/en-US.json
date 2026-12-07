@@ -234,5 +234,6 @@
   "business.cmdb.host.notFound": "Host not found or inaccessible",
   "business.cmdb.collect.credentialPreset": "Use Saved Deploy Credential (Optional)",
   "business.cmdb.collect.credentialPresetHint": "Prefills SSH username and auth mode from a deploy credential; enter secret manually for security.",
-  "business.cmdb.collect.credentialPresetPlaceholder": "Select saved credential preset"
+  "business.cmdb.collect.credentialPresetPlaceholder": "Select saved credential preset",
+  "business.cmdb.host.deployAction": "Deploy to Host"
 }

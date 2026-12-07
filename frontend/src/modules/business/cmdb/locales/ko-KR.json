@@ -234,5 +234,6 @@
   "business.cmdb.host.notFound": "호스트가 존재하지 않거나 조회 권한이 없습니다",
   "business.cmdb.collect.credentialPreset": "저장된 배포 자격 증명 사용(선택)",
   "business.cmdb.collect.credentialPresetHint": "배포 자격 증명을 선택하면 SSH 사용자 이름과 인증 방식이 자동 입력됩니다. 보안 정책상 비밀번호 또는 개인 키는 직접 입력해야 합니다.",
-  "business.cmdb.collect.credentialPresetPlaceholder": "저장된 자격 증명 프리셋 선택"
+  "business.cmdb.collect.credentialPresetPlaceholder": "저장된 자격 증명 프리셋 선택",
+  "business.cmdb.host.deployAction": "배포 시작"
 }

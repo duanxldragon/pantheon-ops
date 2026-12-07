@@ -234,5 +234,6 @@
   "business.cmdb.host.notFound": "ホストが存在しないか、閲覧権限がありません",
   "business.cmdb.collect.credentialPreset": "保存済みデプロイ認証情報を使用（任意）",
   "business.cmdb.collect.credentialPresetHint": "デプロイ認証情報を選択すると SSH ユーザー名と認証方式が自動入力されます。セキュリティポリシーにより、パスワードまたは秘密鍵は手動で入力してください。",
-  "business.cmdb.collect.credentialPresetPlaceholder": "保存済みの認証情報プリセットを選択"
+  "business.cmdb.collect.credentialPresetPlaceholder": "保存済みの認証情報プリセットを選択",
+  "business.cmdb.host.deployAction": "デプロイを開始"
 }

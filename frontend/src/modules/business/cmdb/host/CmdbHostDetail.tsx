@@ -13,7 +13,7 @@ import {
   Message,
   Typography,
 } from '@arco-design/web-react';
-import { IconLeft, IconCode } from '@arco-design/web-react/icon';
+import { IconLeft, IconCode, IconTool } from '@arco-design/web-react/icon';
 import { AppModal, AppTable, PageEmpty, PageError, PageLoading } from '../../../../components';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import PageContainer from '../../../../components/patterns/layout/PageContainer';
@@ -93,6 +93,8 @@ export default function CmdbHostDetail() {
   const canViewList = hasPerm('business:cmdb:host:view');
   const canViewInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewTasks = hasPerm('business:deploy:task:view');
+  const canViewTaskDetail = hasPerm('business:deploy:task:detail');
+  const canCreateDeploy = hasPerm('business:deploy:task:create') && canViewTasks;
   const canListCredentials = hasPerm('business:deploy:credential:list');
 
   const hostStats = useMemo(
@@ -301,13 +303,37 @@ export default function CmdbHostDetail() {
   }
 
   const reliability = hostReliability(host);
+  const canDirectDeploy = Boolean(
+    host.businessScopeId &&
+    host.businessScopeId > 0 &&
+    (host.status === 'online' || host.status === 'assigned'),
+  );
+  const handleDeployFromHost = () => {
+    const params = new URLSearchParams({
+      createFor: 'cmdb-host',
+      hostId: String(host.id),
+    });
+    if (host.businessScopeId && host.businessScopeId > 0) {
+      params.set('businessScopeId', String(host.businessScopeId));
+    }
+    navigate(`/business/deploy/task?${params.toString()}`);
+  };
 
   return (
     <PageContainer>
       <BusinessPageHeader
         title={host.hostname}
         extra={
-          <Space>
+          <Space wrap>
+            {canCreateDeploy && (
+              <Button
+                type={canDirectDeploy ? 'primary' : 'secondary'}
+                icon={<IconTool />}
+                onClick={handleDeployFromHost}
+              >
+                {t('business.cmdb.host.deployAction')}
+              </Button>
+            )}
             {canCollect && host.os === 'linux' && (
               <Button icon={<IconCode />} onClick={() => setCollectVisible(true)}>
                 {t('business.cmdb.host.collect')}
@@ -502,8 +528,14 @@ export default function CmdbHostDetail() {
                         ) : null}
                       </Space>
                       <div className="ops-text-caption">
-                        {c.deployTaskName || '-'} ·{' '}
-                        {c.deployedAt ? formatDateTime(c.deployedAt) : '-'}
+                        {canViewTaskDetail && c.deployTaskId ? (
+                          <Link to={`/business/deploy/task/${c.deployTaskId}`}>
+                            {c.deployTaskName || `#${c.deployTaskId}`}
+                          </Link>
+                        ) : (
+                          c.deployTaskName || '-'
+                        )}{' '}
+                        · {c.deployedAt ? formatDateTime(c.deployedAt) : '-'}
                       </div>
                     </Space>
                   </Card>

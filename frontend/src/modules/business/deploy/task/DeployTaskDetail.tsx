@@ -1,5 +1,5 @@
 import DeployTaskPreview from './DeployTaskPreview';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -454,11 +454,13 @@ function TaskOverviewCard({
 interface TaskDetailHeaderProps {
   readonly task: DeployTaskRow;
   readonly streamConnected: boolean;
+  readonly returnHost?: DeployTaskHostRow;
+  readonly canViewCmdbHost: boolean;
   readonly t: TFunction;
   readonly navigate: (path: string) => void;
 }
 
-function TaskDetailHeader({ task, streamConnected, t, navigate }: TaskDetailHeaderProps) {
+function TaskDetailHeader({ task, streamConnected, returnHost, canViewCmdbHost, t, navigate }: TaskDetailHeaderProps) {
   return (
     <BusinessPageHeader
       title={task.name}
@@ -474,12 +476,198 @@ function TaskDetailHeader({ task, streamConnected, t, navigate }: TaskDetailHead
               )}
             </Tag>
           ) : null}
+          {canViewCmdbHost && returnHost && returnHost.hostId > 0 ? (
+            <Link to={`/business/cmdb/host/${returnHost.hostId}`}>
+              <Button type={task.status === 'success' ? 'primary' : 'secondary'}>
+                {t('business.deploy.result.backToHostNamed', { name: returnHost.hostname })}
+              </Button>
+            </Link>
+          ) : null}
           <Button icon={<IconLeft />} onClick={() => navigate('/business/deploy/task')}>
             {t('common.back')}
           </Button>
         </Space>
       }
     />
+  );
+}
+
+interface TaskExecutionOutcomeCardProps {
+  readonly task: DeployTaskRow;
+  readonly t: TFunction;
+  readonly detailStale: boolean;
+  readonly justAccepted: boolean;
+  readonly returnHost?: DeployTaskHostRow;
+  readonly canViewCmdbHost: boolean;
+  readonly hasValidServiceLink: boolean;
+  readonly onRefresh: () => void;
+  readonly onLocateFailedHost: (host: DeployTaskHostRow) => void;
+}
+
+function TaskExecutionOutcomeCard({
+  task,
+  t,
+  detailStale,
+  justAccepted,
+  returnHost,
+  canViewCmdbHost,
+  hasValidServiceLink,
+  onRefresh,
+  onLocateFailedHost,
+}: TaskExecutionOutcomeCardProps) {
+  const hosts = task.hosts ?? [];
+  const failedHosts = hosts.filter((host) => host.status === 'failed');
+  const succeededHosts = hosts.filter((host) => host.status === 'success');
+  const unknownRemote =
+    hosts.some((host) => Boolean(host.remoteAttemptId)) ||
+    hasRemoteUnknown('deploy', hosts.map((host) => host.status));
+
+  let outcomeKind: 'unknown' | 'accepted' | 'running' | 'paused' | 'success' | 'partial-failure' | 'failed' | 'canceled' | 'draft';
+  if (unknownRemote) {
+    outcomeKind = 'unknown';
+  } else if (task.status === 'pending' || (justAccepted && task.status === 'draft')) {
+    outcomeKind = 'accepted';
+  } else if (['running', 'pause_requested', 'cancel_requested'].includes(task.status)) {
+    outcomeKind = 'running';
+  } else if (task.status === 'paused') {
+    outcomeKind = 'paused';
+  } else if (task.status === 'success') {
+    outcomeKind = 'success';
+  } else if (task.status === 'failed' && succeededHosts.length > 0 && failedHosts.length > 0) {
+    outcomeKind = 'partial-failure';
+  } else if (task.status === 'failed') {
+    outcomeKind = 'failed';
+  } else if (task.status === 'canceled') {
+    outcomeKind = 'canceled';
+  } else {
+    outcomeKind = 'draft';
+  }
+
+  if (outcomeKind === 'draft' && !detailStale) {
+    return null;
+  }
+
+  const alertTypeMap: Record<typeof outcomeKind, 'info' | 'success' | 'warning' | 'error'> = {
+    unknown: 'warning',
+    accepted: 'info',
+    running: 'info',
+    paused: 'warning',
+    success: 'success',
+    'partial-failure': 'error',
+    failed: 'error',
+    canceled: 'warning',
+    draft: 'info',
+  };
+
+  const titleKeyMap: Record<typeof outcomeKind, string> = {
+    unknown: 'business.deploy.result.outcome.unknownTitle',
+    accepted: 'business.deploy.result.outcome.acceptedTitle',
+    running: 'business.deploy.result.outcome.runningTitle',
+    paused: 'business.deploy.result.outcome.pausedTitle',
+    success: 'business.deploy.result.outcome.successTitle',
+    'partial-failure': 'business.deploy.result.outcome.partialFailureTitle',
+    failed: 'business.deploy.result.outcome.failedTitle',
+    canceled: 'business.deploy.result.outcome.canceledTitle',
+    draft: 'business.deploy.result.outcome.draftTitle',
+  };
+
+  const descKeyMap: Record<typeof outcomeKind, string> = {
+    unknown: 'business.deploy.result.outcome.unknownDesc',
+    accepted: 'business.deploy.result.outcome.acceptedDesc',
+    running: 'business.deploy.result.outcome.runningDesc',
+    paused: 'business.deploy.result.outcome.pausedDesc',
+    success: 'business.deploy.result.outcome.successDesc',
+    'partial-failure': 'business.deploy.result.outcome.partialFailureDesc',
+    failed: 'business.deploy.result.outcome.failedDesc',
+    canceled: 'business.deploy.result.outcome.canceledDesc',
+    draft: 'business.deploy.result.outcome.draftDesc',
+  };
+
+  const failedStepByHost = new Map<number, { stepKey: string; attemptNo: number }>();
+  for (const host of failedHosts) {
+    const failedStep = (task.steps ?? [])
+      .filter((step) => step.taskHostId === host.id && step.status === 'failed')
+      .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
+    if (failedStep) {
+      failedStepByHost.set(host.id, { stepKey: failedStep.stepKey, attemptNo: failedStep.attemptNo });
+    }
+  }
+
+  return (
+    <Card className="page-panel deploy-result-banner" aria-label={t('business.deploy.workbench.stepResult')}>
+      <Space direction="vertical" size={12} className="ops-full-width">
+        <Alert
+          type={alertTypeMap[outcomeKind]}
+          closable={false}
+          title={t(titleKeyMap[outcomeKind])}
+          content={t(descKeyMap[outcomeKind], {
+            success: succeededHosts.length,
+            failed: failedHosts.length,
+            total: hosts.length || task.hostCount || 0,
+          })}
+          action={
+            <Space wrap>
+              {detailStale ? (
+                <Button size="small" onClick={onRefresh}>
+                  {t('common.refresh')}
+                </Button>
+              ) : null}
+              {canViewCmdbHost && returnHost && returnHost.hostId > 0 ? (
+                <Link to={`/business/cmdb/host/${returnHost.hostId}`}>
+                  <Button size="small" type={outcomeKind === 'success' ? 'primary' : 'secondary'}>
+                    {t('business.deploy.result.backToHost')}
+                  </Button>
+                </Link>
+              ) : null}
+              {hasValidServiceLink ? (
+                <Link to={`/business/service-catalog/instances?serviceId=${task.serviceId}&instanceId=${task.serviceInstanceId}`}>
+                  <Button size="small">
+                    {t('business.deploy.result.openServiceInstance')}
+                  </Button>
+                </Link>
+              ) : null}
+            </Space>
+          }
+        />
+        {failedHosts.length > 0 ? (
+          <div className="deploy-result-failures" aria-label={t('business.deploy.result.failureSummaryTitle')}>
+            <Typography.Text className="deploy-result-failures__title">
+              {t('business.deploy.result.failureSummaryTitle')}
+            </Typography.Text>
+            <div className="deploy-result-failures__list">
+              {failedHosts.slice(0, 5).map((host) => {
+                const failedStep = failedStepByHost.get(host.id);
+                const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
+                return (
+                  <div key={host.id} className="deploy-result-failures__item">
+                    <div className="deploy-result-failures__meta">
+                      <Space size={6} wrap>
+                        <Typography.Text className="deploy-result-failures__host">
+                          {`${host.hostname} (${host.hostIp})`}
+                        </Typography.Text>
+                        {failedStep ? (
+                          <Tag color="red" size="small">
+                            {`${failedStep.stepKey}${failedStep.attemptNo > 0 ? ` · #${failedStep.attemptNo}` : ''}`}
+                          </Tag>
+                        ) : null}
+                      </Space>
+                      {errText && errText !== '-' ? (
+                        <Typography.Text type="secondary" className="deploy-result-failures__error">
+                          {errText}
+                        </Typography.Text>
+                      ) : null}
+                    </div>
+                    <Button size="small" status="danger" onClick={() => onLocateFailedHost(host)}>
+                      {t('business.deploy.result.locateFailureLog')}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </Space>
+    </Card>
   );
 }
 
@@ -648,7 +836,10 @@ export default function DeployTaskDetail() {
   const canRollback = hasPerm('business:deploy:task:rollback');
   const canUpdate = hasPerm('business:deploy:task:update');
   const canDelete = hasPerm('business:deploy:task:delete');
-  const canOpenServiceCatalog = hasPerm('business:service:list');
+  const canListCredentials = hasPerm('business:deploy:credential:list');
+  const canOpenServiceCatalog = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canViewCmdbHost = hasPerm('business:cmdb:host:detail');
+  const workbenchSectionRef = useRef<HTMLDivElement | null>(null);
 
   const closeResultModal = useCallback(() => {
     setVisible(false);
@@ -772,6 +963,46 @@ export default function DeployTaskDetail() {
     next.delete('firstError');
     setDetailSearchParams(next, { replace: true });
   }, [activeHostForDag, detailSearchParams, setDetailSearchParams, stepIdByCode]);
+
+  const handleLocateFailedHost = useCallback((host: DeployTaskHostRow) => {
+    const failedStep = (task?.steps ?? [])
+      .filter((step) => step.taskHostId === host.id && step.status === 'failed')
+      .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
+    const next = new URLSearchParams(detailSearchParams);
+    next.set('host', String(host.id));
+    next.set('attempt', failedStep && failedStep.attemptNo > 0 ? String(failedStep.attemptNo) : 'all');
+    if (failedStep) {
+      next.set('step', String(failedStep.id));
+    } else {
+      next.delete('step');
+    }
+    next.set('stream', 'stderr');
+    next.set('firstError', '1');
+    setDetailSearchParams(next, { replace: true });
+    const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    workbenchSectionRef.current?.scrollIntoView?.({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  }, [detailSearchParams, setDetailSearchParams, task?.steps]);
+
+  const originHostParam = Number(detailSearchParams.get('originHostId') || 0);
+  const returnHost = useMemo(() => {
+    const hosts = task?.hosts ?? [];
+    if (originHostParam > 0) {
+      const matched = hosts.find((host) => host.hostId === originHostParam);
+      if (matched) return matched;
+    }
+    if (hosts.length === 1 && hosts[0].hostId > 0) {
+      return hosts[0];
+    }
+    return undefined;
+  }, [originHostParam, task?.hosts]);
+
+  const hasValidServiceLink = Boolean(
+    canOpenServiceCatalog && task && task.serviceId > 0 && task.serviceInstanceId > 0,
+  );
+  const justAccepted = detailSearchParams.get('accepted') === '1';
 
   // A result is only valid for the task it was loaded for; stale ids disappear
   // when the route changes without an extra state write inside the effect.
@@ -921,10 +1152,14 @@ export default function DeployTaskDetail() {
     }
     startForm.resetFields();
     setStartVisible(true);
-    void getDeployCredentialList()
-      .then(setCredentials)
-      .catch(() => setCredentials([]));
-  }, [handleStart, startForm, task]);
+    if (canListCredentials) {
+      void getDeployCredentialList()
+        .then(setCredentials)
+        .catch(() => setCredentials([]));
+    } else {
+      setCredentials([]);
+    }
+  }, [canListCredentials, handleStart, startForm, task]);
 
   const submitStart = useCallback(async () => {
     const values = await startForm.validate();
@@ -1013,11 +1248,24 @@ export default function DeployTaskDetail() {
       <TaskDetailHeader
         task={task}
         streamConnected={streamConnected && !detailStale}
+        returnHost={returnHost}
+        canViewCmdbHost={canViewCmdbHost}
         t={t}
         navigate={navigate}
       />
       <Space direction="vertical" size={16} className="system-page-template">
         {commandConflictTaskId === task.id && <Alert type="warning" role="status" content={t('business.deploy.task.commandConflict')} />}
+        <TaskExecutionOutcomeCard
+          task={task}
+          t={t}
+          detailStale={detailStale}
+          justAccepted={justAccepted}
+          returnHost={returnHost}
+          canViewCmdbHost={canViewCmdbHost}
+          hasValidServiceLink={hasValidServiceLink}
+          onRefresh={() => void loadData()}
+          onLocateFailedHost={handleLocateFailedHost}
+        />
         <TaskOverviewCard
           task={task}
           t={t}
@@ -1053,6 +1301,7 @@ export default function DeployTaskDetail() {
             />
           </Card>
         ) : null}
+        <div ref={workbenchSectionRef}>
         <Card className="page-panel">
           <DeployExecutionWorkbench
             key={task.id}
@@ -1086,6 +1335,7 @@ export default function DeployTaskDetail() {
             }}
           />
         </Card>
+        </div>
         <Card className="page-panel system-list__table-card">
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <div className="deploy-page__section-top">
@@ -1151,7 +1401,7 @@ export default function DeployTaskDetail() {
         onClose={closeResultModal}
         onSubmit={handleSubmit}
       />
-      {previewRequest && <DeployTaskPreview key={`${previewRequest.taskId}:${JSON.stringify(previewRequest.payload)}`} taskId={previewRequest.taskId} payload={previewRequest.payload} onClose={() => setPreviewRequest(null)} onStarted={async () => { setPreviewRequest(null); Message.success(t('business.deploy.task.startSuccess')); await loadData(); }} />}
+      {previewRequest && <DeployTaskPreview key={`${previewRequest.taskId}:${JSON.stringify(previewRequest.payload)}`} taskId={previewRequest.taskId} taskStateVersion={task.stateVersion} payload={previewRequest.payload} canStart={canStart} onClose={() => setPreviewRequest(null)} onStarted={async () => { setPreviewRequest(null); Message.success(t('business.deploy.task.startSuccess')); await loadData(); }} />}
       <StartSshModal
         visible={startVisible}
         t={t}

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pantheon Ops — 部署操作工作台可点击原型 (T1)</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --panel-bg: #ffffff;
+      --panel-muted: #f7f9fc;
+      --panel-border: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-tertiary: #64748b;
+      --brand-primary: #165dff;
+      --brand-soft: #e8f0ff;
+      --success: #00b42a;
+      --success-soft: #e8ffea;
+      --warning: #ff7d00;
+      --warning-soft: #fff7e8;
+      --danger: #f53f3f;
+      --danger-soft: #ffece8;
+      --radius: 8px;
+      --focus-ring: 0 0 0 3px rgba(22, 93, 255, 0.35);
+    }
+    [data-theme="dark"] {
+      --bg-page: #0f141c;
+      --panel-bg: #171e29;
+      --panel-muted: #1e2736;
+      --panel-border: #2c384b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-tertiary: #94a3b8;
+      --brand-primary: #4080ff;
+      --brand-soft: rgba(64, 128, 255, 0.16);
+      --success: #23c343;
+      --success-soft: rgba(35, 195, 67, 0.16);
+      --warning: #ff9a2e;
+      --warning-soft: rgba(255, 154, 46, 0.16);
+      --danger: #f76560;
+      --danger-soft: rgba(247, 101, 96, 0.16);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+    a, button, input, select { font: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .proto-bar__group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .proto-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--brand-soft); color: var(--brand-primary);
+    }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+    .header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .eyebrow { font-size: 12px; color: var(--text-tertiary); font-weight: 500; }
+    h1, h2, h3 { margin: 0; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 16px; }
+    h3 { font-size: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 14px; border-radius: 6px; border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--text-primary); cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--brand-primary); color: var(--brand-primary); }
+    .btn--primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+    .btn--primary:hover:not(:disabled) { opacity: 0.92; color: #fff; }
+    .btn--danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn--active { border-color: var(--brand-primary); background: var(--brand-soft); color: var(--brand-primary); }
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      list-style: none;
+      margin: 0; padding: 0;
+    }
+    .stepper__item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 6px; border: 1px solid var(--panel-border);
+      background: var(--panel-muted); color: var(--text-secondary); font-size: 13px;
+    }
+    .stepper__item.is-active {
+      border-color: var(--brand-primary); background: var(--brand-soft); color: var(--text-primary); font-weight: 600;
+    }
+    .stepper__item.is-done { border-color: var(--success); color: var(--text-primary); }
+    .stepper__num {
+      width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid currentColor; font-size: 12px; flex: 0 0 auto;
+    }
+    .context-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      padding: 12px;
+      border-radius: 6px;
+      background: var(--panel-muted);
+      border: 1px solid var(--panel-border);
+    }
+    .kv__label { display: block; font-size: 12px; color: var(--text-tertiary); }
+    .kv__val { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    }
+    .tag--ok { background: var(--success-soft); color: var(--success); }
+    .tag--warn { background: var(--warning-soft); color: var(--warning); }
+    .tag--err { background: var(--danger-soft); color: var(--danger); }
+    .tag--info { background: var(--brand-soft); color: var(--brand-primary); }
+    .alert {
+      padding: 10px 12px; border-radius: 6px; font-size: 13px; border: 1px solid transparent;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .alert--info { background: var(--brand-soft); border-color: var(--brand-primary); }
+    .alert--warn { background: var(--warning-soft); border-color: var(--warning); }
+    .alert--err { background: var(--danger-soft); border-color: var(--danger); }
+    .alert--ok { background: var(--success-soft); border-color: var(--success); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: grid; gap: 5px; }
+    .field--full { grid-column: 1 / -1; }
+    .field label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+    .field input, .field select {
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--text-primary); font-size: 13px;
+    }
+    .diff-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .diff-table th, .diff-table td {
+      padding: 8px 10px; border-bottom: 1px solid var(--panel-border); text-align: left;
+    }
+    .diff-table th { color: var(--text-tertiary); font-weight: 500; background: var(--panel-muted); }
+    .log-box {
+      background: #0b1017; color: #e2e8f0; border-radius: 6px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; overflow-x: auto; white-space: pre-wrap; margin: 0;
+    }
+    .log-err { color: #fca5a5; font-weight: 600; }
+    .rail { display: grid; gap: 8px; }
+    .rail__step {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 6px; background: var(--panel-muted);
+    }
+    .rail__step.is-selected { border-color: var(--brand-primary); background: var(--brand-soft); }
+    .footer-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--panel-border); }
+    .metrics-bar { font-size: 12px; color: var(--text-tertiary); display: flex; flex-wrap: wrap; gap: 14px; }
+    @media (max-width: 720px) {
+      .stepper { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar" aria-label="原型场景与主题控制">
+    <div class="proto-bar__group">
+      <span class="proto-badge">T1 可点击原型 · 2026-12-07-ops-deploy-operator-workbench</span>
+      <button class="btn btn--active" data-scenario="normal" onclick="setScenario('normal')">正常路径</button>
+      <button class="btn" data-scenario="preview-stale" onclick="setScenario('preview-stale')">预览失效/冲突</button>
+      <button class="btn" data-scenario="start-unknown" onclick="setScenario('start-unknown')">启动结果未知</button>
+      <button class="btn" data-scenario="exec-failed" onclick="setScenario('exec-failed')">执行失败/部分失败</button>
+    </div>
+    <div class="proto-bar__group">
+      <button class="btn" id="theme-toggle" onclick="toggleTheme()">切换暗色主题</button>
+      <button class="btn" onclick="resetJourney()">重置演示</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="metrics-bar" role="status" aria-live="polite" id="metrics-bar"></div>
+    <section id="view-root"></section>
+  </main>
+
+  <script>
+    const state = {
+      view: 'cmdb-host', // cmdb-host | step1 | step2 | step3
+      scenario: 'normal',
+      theme: 'light',
+      clicks: 0,
+      pageJumps: 0,
+      duplicateInputs: 0,
+      forcedListReturns: 0,
+      contentSelected: true,
+      sourceKind: 'template',
+      template: 'nginx-systemd 1.26.2',
+      taskName: 'web-prod-01 部署',
+      port: '8080',
+      installRoot: '/opt/nginx',
+      envMode: 'unique', // unique | ambiguous
+      selectedEnv: 'prod',
+      taskId: null,
+      credentialId: 'cred-prod-root',
+      fingerprint: 'SHA256:9f86d081884c7d659a2feaa0c55ad015',
+      previewState: 'ready', // ready | stale | error | start-unknown
+      requestKey: 'idem-4082-001',
+      execPhase: 'accepted', // accepted | running | success | partial-failure
+      selectedHost: 'web-prod-01',
+      selectedStep: 'install-nginx',
+      selectedStream: 'stdout',
+    };
+
+    function bumpClick() { state.clicks += 1; }
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = state.theme;
+      document.getElementById('theme-toggle').textContent = state.theme === 'light' ? '切换暗色主题' : '切换亮色主题';
+    }
+    function setScenario(sc) {
+      state.scenario = sc;
+      document.querySelectorAll('[data-scenario]').forEach((el) => {
+        el.classList.toggle('btn--active', el.dataset.scenario === sc);
+      });
+      if (sc === 'normal') {
+        state.previewState = 'ready';
+        state.execPhase = 'success';
+      } else if (sc === 'preview-stale') {
+        state.view = 'step2';
+        state.taskId = 4082;
+        state.previewState = 'stale';
+      } else if (sc === 'start-unknown') {
+        state.view = 'step2';
+        state.taskId = 4082;
+        state.previewState = 'start-unknown';
+      } else if (sc === 'exec-failed') {
+        state.view = 'step3';
+        state.taskId = 4082;
+        state.execPhase = 'partial-failure';
+        state.selectedHost = 'web-prod-02';
+        state.selectedStep = 'postcheck-nginx';
+        state.selectedStream = 'stderr';
+      }
+      render();
+    }
+    function resetJourney() {
+      state.view = 'cmdb-host';
+      state.clicks = 0;
+      state.pageJumps = 0;
+      state.duplicateInputs = 0;
+      state.forcedListReturns = 0;
+      state.taskId = null;
+      state.previewState = 'ready';
+      state.execPhase = 'accepted';
+      state.selectedHost = 'web-prod-01';
+      state.selectedStep = 'install-nginx';
+      state.selectedStream = 'stdout';
+      setScenario('normal');
+    }
+
+    function openFromHost() {
+      bumpClick();
+      state.pageJumps += 1;
+      state.view = 'step1';
+      render();
+    }
+    function saveAndPreview() {
+      bumpClick();
+      state.taskId = state.taskId || 4082;
+      state.previewState = state.scenario === 'preview-stale' ? 'stale' : 'ready';
+      state.view = 'step2';
+      render();
+    }
+    function refreshPreview() {
+      bumpClick();
+      state.previewState = 'ready';
+      render();
+    }
+    function confirmStart() {
+      bumpClick();
+      if (state.previewState !== 'ready') return;
+      if (state.scenario === 'start-unknown') {
+        state.previewState = 'start-unknown';
+        render();
+        return;
+      }
+      state.pageJumps += 1;
+      state.view = 'step3';
+      state.execPhase = state.scenario === 'exec-failed' ? 'partial-failure' : 'accepted';
+      render();
+    }
+    function queryTaskAfterUnknown() {
+      bumpClick();
+      state.pageJumps += 1;
+      state.view = 'step3';
+      state.execPhase = 'running';
+      render();
+    }
+    function advanceExecPhase(phase) {
+      bumpClick();
+      state.execPhase = phase;
+      if (phase === 'partial-failure') {
+        state.selectedHost = 'web-prod-02';
+        state.selectedStep = 'postcheck-nginx';
+        state.selectedStream = 'stderr';
+      }
+      render();
+    }
+    function jumpToFailure(host, step) {
+      bumpClick();
+      state.selectedHost = host;
+      state.selectedStep = step;
+      state.selectedStream = 'stderr';
+      render();
+    }
+    function backToHost() {
+      bumpClick();
+      state.pageJumps += 1;
+      state.view = 'cmdb-host';
+      render();
+    }
+
+    function renderStepper(activeIdx) {
+      const steps = ['1. 目标与版本', '2. 执行前确认', '3. 执行与结果'];
+      return `<ol class="stepper" aria-label="部署工作台步骤">${steps.map((label, i) => {
+        const cls = i === activeIdx ? 'is-active' : i < activeIdx ? 'is-done' : '';
+        return `<li class="stepper__item ${cls}" ${i === activeIdx ? 'aria-current="step"' : ''}><span class="stepper__num">${i < activeIdx ? '✓' : i + 1}</span><span>${label}</span></li>`;
+      }).join('')}</ol>`;
+    }
+
+    function render() {
+      document.getElementById('metrics-bar').innerHTML =
+        `<span>当前场景：<strong>${state.scenario}</strong></span>` +
+        `<span>页面跳转：<strong>${state.pageJumps}</strong></span>` +
+        `<span>重复输入主机/业务域：<strong>${state.duplicateInputs}</strong></span>` +
+        `<span>强制返回任务列表：<strong>${state.forcedListReturns}</strong></span>` +
+        `<span>操作点击：<strong>${state.clicks}</strong></span>`;
+
+      const root = document.getElementById('view-root');
+      if (state.view === 'cmdb-host') {
+        root.innerHTML = `
+          <div class="card">
+            <div class="header-row">
+              <div>
+                <div class="eyebrow">CMDB / 主机详情 · /business/cmdb/host/101</div>
+                <h1>web-prod-01</h1>
+              </div>
+              <div class="proto-bar__group">
+                <button class="btn btn--primary" onclick="openFromHost()">发起安装部署</button>
+                <button class="btn" disabled>采集配置</button>
+              </div>
+            </div>
+            <div class="context-strip">
+              <div><span class="kv__label">IP 地址</span><span class="kv__val">10.24.8.15:22</span></div>
+              <div><span class="kv__label">归属业务域</span><span class="kv__val">订单核心域 (#12)</span></div>
+              <div><span class="kv__label">状态</span><span class="tag tag--ok">● 可运维</span></div>
+              <div><span class="kv__label">关联服务实例</span><span class="kv__val">order-api · prod</span></div>
+            </div>
+            ${state.taskId ? `<div class="alert alert--ok"><span>✓ 最近部署任务 <strong>#${state.taskId} ${state.taskName}</strong> 已更新，组件 <code>nginx 1.26.2</code> 已回写。</span><button class="btn" onclick="state.view='step3';render()">查看任务结果</button></div>` : ''}
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'step1') {
+        root.innerHTML = `
+          <div class="card">
+            <div class="header-row">
+              <div>
+                <div class="eyebrow">安装部署工作台 · 已从 CMDB 主机带入验证上下文</div>
+                <h1>目标与版本</h1>
+              </div>
+              <button class="btn" onclick="backToHost()">返回原主机</button>
+            </div>
+            ${renderStepper(0)}
+            <div class="context-strip" aria-label="已验证目标上下文">
+              <div><span class="kv__label">目标主机（零重复输入）</span><span class="kv__val">web-prod-01 (10.24.8.15)</span></div>
+              <div><span class="kv__label">业务域（只读接口已核验）</span><span class="kv__val">订单核心域</span></div>
+              <div><span class="kv__label">环境</span><span class="kv__val">${state.envMode === 'unique' ? 'prod（来自唯一业务域关联）' : '待选择（存在多个活跃环境）'}</span></div>
+              <div><span class="kv__label">目标解析状态</span><span class="tag tag--ok">✓ 已就绪 · 1 台有效目标</span></div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="f-name">任务名称（可编辑建议值）</label>
+                <input id="f-name" value="${state.taskName}" oninput="state.taskName=this.value" />
+              </div>
+              <div class="field">
+                <label for="f-tpl">安装内容与版本</label>
+                <select id="f-tpl" onchange="state.template=this.value;state.contentSelected=Boolean(this.value);render()">
+                  <option value="nginx-systemd 1.26.2" ${state.template === 'nginx-systemd 1.26.2' ? 'selected' : ''}>模板：nginx-systemd 1.26.2（SSH 固定模板）</option>
+                  <option value="redis-systemd 7.4.2" ${state.template === 'redis-systemd 7.4.2' ? 'selected' : ''}>模板：redis-systemd 7.4.2（SSH 固定模板）</option>
+                </select>
+              </div>
+              ${state.contentSelected ? `
+                <div class="field">
+                  <label for="f-root">安装路径 (installRoot)</label>
+                  <input id="f-root" value="${state.installRoot}" oninput="state.installRoot=this.value" />
+                </div>
+                <div class="field">
+                  <label for="f-port">服务端口 (port)</label>
+                  <input id="f-port" value="${state.port}" oninput="state.port=this.value" />
+                </div>
+              ` : ''}
+            </div>
+            <div class="footer-actions">
+              <button class="btn" onclick="backToHost()">取消</button>
+              <div class="proto-bar__group">
+                <button class="btn" onclick="state.taskId=4082;alert('草稿 #4082 已保存，保留当前页')">仅保存草稿</button>
+                <button class="btn btn--primary" onclick="saveAndPreview()">保存并进入执行前确认 →</button>
+              </div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.view === 'step2') {
+        const isReady = state.previewState === 'ready';
+        const isStale = state.previewState === 'stale';
+        const isUnknown = state.previewState === 'start-unknown';
+        root.innerHTML = `
+          <div class="card">
+            <div class="header-row">
+              <div>
+                <div class="eyebrow">安装部署工作台 · 已持久化草稿 #${state.taskId}（刷新可恢复同一任务）</div>
+                <h1>执行前确认</h1>
+              </div>
+              <span class="tag ${isReady ? 'tag--ok' : 'tag--warn'}">${isReady ? '● 预览票据有效' : isStale ? '⚠ 预览已过期/冲突' : '⚠ 启动结果未知'}</span>
+            </div>
+            ${renderStepper(1)}
+            <div class="form-grid">
+              <div class="field">
+                <label for="f-cred">SSH 部署凭据（按业务域过滤）</label>
+                <select id="f-cred" onchange="state.credentialId=this.value;state.previewState='stale';render()">
+                  <option value="cred-prod-root" selected>订单域生产凭据 (root · 私钥)</option>
+                  <option value="cred-prod-ops">订单域运维凭据 (ops · 密码)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-fp">SSH 主机指纹</label>
+                <input id="f-fp" value="${state.fingerprint}" onchange="state.fingerprint=this.value;state.previewState='stale';render()" />
+              </div>
+            </div>
+            ${isStale ? `<div class="alert alert--warn"><span>⚠ 服务端预览票据已过期或凭据/指纹已变更，确认启动已阻止（实际启动次数：0）。草稿 #${state.taskId} 已保留。</span><button class="btn btn--primary" onclick="refreshPreview()">刷新服务端预览</button></div>` : ''}
+            ${isUnknown ? `<div class="alert alert--err"><span>⚠ 启动请求超时/响应丢失，状态未知。已保留原幂等键 <code>${state.requestKey}</code>，禁止自动重复创建或更换请求键。</span><div class="proto-bar__group"><button class="btn btn--primary" onclick="queryTaskAfterUnknown()">查询任务 #${state.taskId} 真实状态</button><button class="btn" onclick="confirmStart()">用原请求键安全重放</button></div></div>` : ''}
+            <div class="alert alert--warn"><span>风险提示：目标健康状态尚未验证；此任务需按人工回退预案处理。</span></div>
+            <table class="diff-table" aria-label="目标版本变化">
+              <thead><tr><th>目标 / 组件</th><th>变化类型</th><th>当前版本</th><th>目标版本</th></tr></thead>
+              <tbody>
+                <tr><td>web-prod-01 / nginx</td><td><span class="tag tag--info">修改</span></td><td>1.24.0</td><td>1.26.2</td></tr>
+              </tbody>
+            </table>
+            <div class="context-strip">
+              <div><span class="kv__label">已冻结执行计划</span><span class="kv__val">${state.template} · 2 步骤 · 2 参数</span></div>
+              <div><span class="kv__label">公开参数（敏感参数已隐藏）</span><span class="kv__val">installRoot=${state.installRoot}, port=${state.port}</span></div>
+            </div>
+            <div class="footer-actions">
+              <button class="btn" onclick="state.view='step1';render()">← 返回修改配置</button>
+              <div class="proto-bar__group">
+                <button class="btn" onclick="refreshPreview()">刷新预览</button>
+                <button class="btn btn--primary" ${isReady ? '' : 'disabled'} onclick="confirmStart()">确认部署</button>
+              </div>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const phaseBadge = {
+        accepted: '<span class="tag tag--info">● 提交已受理（等待远端执行）</span>',
+        running: '<span class="tag tag--info">● 执行中（实时流已连接）</span>',
+        success: '<span class="tag tag--ok">✓ 真实终态：部署成功</span>',
+        'partial-failure': '<span class="tag tag--err">✕ 真实终态：部分失败（1/2 失败）</span>',
+      }[state.execPhase];
+
+      root.innerHTML = `
+        <div class="card">
+          <div class="header-row">
+            <div>
+              <div class="eyebrow">执行与结果 · /business/deploy/task/${state.taskId || 4082}</div>
+              <h1>${state.taskName}</h1>
+            </div>
+            <div class="proto-bar__group">${phaseBadge}</div>
+          </div>
+          ${renderStepper(2)}
+          <div class="proto-bar__group" aria-label="演示终态切换">
+            <span class="eyebrow">演练状态切换：</span>
+            <button class="btn" onclick="advanceExecPhase('accepted')">提交已受理</button>
+            <button class="btn" onclick="advanceExecPhase('running')">运行中</button>
+            <button class="btn" onclick="advanceExecPhase('success')">真实成功</button>
+            <button class="btn" onclick="advanceExecPhase('partial-failure')">部分失败</button>
+          </div>
+          ${state.execPhase === 'accepted' ? `<div class="alert alert--info"><span>ℹ 服务端已受理启动请求，正在等待执行队列认领；此时尚未代表远端安装完成。</span></div>` : ''}
+          ${state.execPhase === 'success' ? `<div class="alert alert--ok"><span>✓ 全部目标主机已完成安装。下一步可回到原主机核对组件版本或查看关联服务实例。</span><div class="proto-bar__group"><button class="btn btn--primary" onclick="backToHost()">回到原主机 web-prod-01</button><button class="btn" onclick="alert('跳转到 /business/service-catalog/instances?serviceId=8&instanceId=29')">查看关联服务实例 (order-api)</button></div></div>` : ''}
+          ${state.execPhase === 'partial-failure' ? `<div class="alert alert--err"><span>✕ 主机 <strong>web-prod-02</strong> 在步骤 <code>postcheck-nginx</code>（尝试 #1）失败：端口 8080 校验超时。</span><div class="proto-bar__group"><button class="btn btn--danger" onclick="jumpToFailure('web-prod-02','postcheck-nginx')">定位失败主机与步骤日志</button><button class="btn" onclick="advanceExecPhase('running')">重试失败任务</button></div></div>` : ''}
+          <div class="rail" aria-label="步骤执行轨">
+            <div class="rail__step ${state.selectedStep === 'install-nginx' ? 'is-selected' : ''}">
+              <span>步骤 1：install-nginx（尝试 #1 · 12s）</span>
+              <span class="tag tag--ok">✓ 成功</span>
+            </div>
+            <div class="rail__step ${state.selectedStep === 'postcheck-nginx' ? 'is-selected' : ''}">
+              <span>步骤 2：postcheck-nginx（尝试 #1 · 4s）</span>
+              <span class="tag ${state.execPhase === 'partial-failure' ? 'tag--err' : 'tag--ok'}">${state.execPhase === 'partial-failure' ? '✕ 失败' : '✓ 成功'}</span>
+            </div>
+          </div>
+          <pre class="log-box" aria-label="任务日志输出">[host=${state.selectedHost} attempt=#1 step=${state.selectedStep} stream=${state.selectedStream}]
+2026-12-07T02:15:01Z INFO  start step=${state.selectedStep}
+${state.execPhase === 'partial-failure' ? '<span class="log-err">2026-12-07T02:15:05Z ERROR curl -fsS http://127.0.0.1:8080/healthz failed: Connection refused</span>' : '2026-12-07T02:15:05Z INFO  nginx 1.26.2 active (running) — postcheck passed'}</pre>
+          <div class="footer-actions">
+            <button class="btn" onclick="backToHost()">← 回到原主机 web-prod-01</button>
+            <button class="btn" onclick="alert('仅在需要查历史时前往任务列表')">查看全部任务历史</button>
+          </div>
+        </div>`;
+    }
+    render();
+  </script>
+</body>
+</html>
