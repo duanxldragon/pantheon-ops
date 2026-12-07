@@ -27,19 +27,21 @@ const (
 )
 
 type DeployHostTarget struct {
-	StateVersion        uint64
-	UpdatedAt           time.Time
-	InstalledComponents datatypes.JSON
-	ID                  uint64
-	Hostname            string
-	IP                  string
-	SSHPort             int
-	OS                  string
-	Status              string
-	BusinessScopeID     uint64
-	BusinessScopeName   string
-	LabelValues         datatypes.JSON
-	DeptID              uint64
+	StateVersion           uint64
+	UpdatedAt              time.Time
+	InstalledComponents    datatypes.JSON
+	ID                     uint64
+	Hostname               string
+	IP                     string
+	SSHPort                int
+	SSHHostFingerprint     string
+	DefaultCredentialRefID uint64
+	OS                     string
+	Status                 string
+	BusinessScopeID        uint64
+	BusinessScopeName      string
+	LabelValues            datatypes.JSON
+	DeptID                 uint64
 }
 
 type InstalledComponentUpsert struct {
@@ -96,6 +98,7 @@ func (c *deployCMDBCapability) SetBizScopeReader(reader bizcap.BizScopeReader) {
 
 var _ bizcap.CMDBHostReader = (*deployCMDBCapability)(nil)
 var _ bizcap.CMDBOwnershipCommand = (*deployCMDBCapability)(nil)
+var _ bizcap.CMDBHostFingerprintRecorder = (*deployCMDBCapability)(nil)
 
 func cmdbTenantScope(db *gorm.DB) *gorm.DB {
 	return tenant.WithTenantScope(tenantcontext.From(db.Statement.Context))(db)
@@ -340,14 +343,15 @@ func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwne
 	}
 	return c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		updates := map[string]any{
-			"business_scope_id":   uint64(0),
-			"business_scope_code": "",
-			"business_scope_name": "",
-			"status":              gorm.Expr("CASE WHEN status = ? THEN ? ELSE status END", "assigned", "pending"),
-			"lifecycle_state":     gorm.Expr("CASE WHEN lifecycle_state = ? THEN ? ELSE lifecycle_state END", "assigned", "pending"),
-			"state_version":       gorm.Expr("state_version + 1"),
-			"updated_by":          strings.TrimSpace(req.Actor),
-			"updated_at":          time.Now(),
+			"business_scope_id":         uint64(0),
+			"business_scope_code":       "",
+			"business_scope_name":       "",
+			"default_credential_ref_id": uint64(0),
+			"status":                    gorm.Expr("CASE WHEN status = ? THEN ? ELSE status END", "assigned", "pending"),
+			"lifecycle_state":           gorm.Expr("CASE WHEN lifecycle_state = ? THEN ? ELSE lifecycle_state END", "assigned", "pending"),
+			"state_version":             gorm.Expr("state_version + 1"),
+			"updated_by":                strings.TrimSpace(req.Actor),
+			"updated_at":                time.Now(),
 		}
 		result := tx.Model(&cmdbhost.Host{}).
 			Scopes(cmdbTenantScope, database.WithDataScope(req.DataScope)).
@@ -412,20 +416,42 @@ func mapCapabilityHostRefs(rows []cmdbhost.Host) []bizcap.HostRef {
 	items := make([]bizcap.HostRef, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, bizcap.HostRef{
-			ID:                row.ID,
-			Hostname:          row.Hostname,
-			IP:                row.IP,
-			SSHPort:           row.SSHPort,
-			OS:                row.OS,
-			Status:            row.Status,
-			BusinessScopeID:   row.BusinessScopeID,
-			BusinessScopeCode: row.BusinessScopeCode,
-			BusinessScopeName: row.BusinessScopeName,
-			LabelValues:       row.LabelValues,
-			DeptID:            row.DeptID,
+			ID:                     row.ID,
+			Hostname:               row.Hostname,
+			IP:                     row.IP,
+			SSHPort:                row.SSHPort,
+			SSHHostFingerprint:     row.SSHHostFingerprint,
+			DefaultCredentialRefID: row.DefaultCredentialRefID,
+			OS:                     row.OS,
+			Status:                 row.Status,
+			BusinessScopeID:        row.BusinessScopeID,
+			BusinessScopeCode:      row.BusinessScopeCode,
+			BusinessScopeName:      row.BusinessScopeName,
+			LabelValues:            row.LabelValues,
+			DeptID:                 row.DeptID,
 		})
 	}
 	return items
+}
+
+// RecordSSHHostFingerprint persists a newly observed SSH host key fingerprint
+// only when the host does not already have one pinned.
+func (c *deployCMDBCapability) RecordSSHHostFingerprint(ctx context.Context, hostID uint64, fingerprint string) error {
+	if c == nil || c.db == nil || hostID == 0 {
+		return nil
+	}
+	pinned := strings.TrimSpace(fingerprint)
+	if pinned == "" {
+		return nil
+	}
+	now := time.Now()
+	return c.db.WithContext(ctx).Model(&cmdbhost.Host{}).
+		Scopes(cmdbTenantScope).
+		Where("id = ? AND (ssh_host_fingerprint = '' OR ssh_host_fingerprint IS NULL)", hostID).
+		Updates(map[string]interface{}{
+			"ssh_host_fingerprint": pinned,
+			"updated_at":           now,
+		}).Error
 }
 
 func removeComponentsByName(components []cmdbhost.ComponentEntry, names []string) []cmdbhost.ComponentEntry {
@@ -503,16 +529,18 @@ func (c *deployCMDBCapability) resolveHostTargets(businessScopeID uint64, target
 	for _, row := range rows {
 		items = append(items, DeployHostTarget{
 			StateVersion: row.StateVersion, UpdatedAt: row.UpdatedAt, InstalledComponents: row.InstalledComponents,
-			ID:                row.ID,
-			Hostname:          row.Hostname,
-			IP:                row.IP,
-			SSHPort:           row.SSHPort,
-			OS:                row.OS,
-			Status:            row.Status,
-			BusinessScopeID:   row.BusinessScopeID,
-			BusinessScopeName: row.BusinessScopeName,
-			LabelValues:       row.LabelValues,
-			DeptID:            row.DeptID,
+			ID:                     row.ID,
+			Hostname:               row.Hostname,
+			IP:                     row.IP,
+			SSHPort:                row.SSHPort,
+			SSHHostFingerprint:     row.SSHHostFingerprint,
+			DefaultCredentialRefID: row.DefaultCredentialRefID,
+			OS:                     row.OS,
+			Status:                 row.Status,
+			BusinessScopeID:        row.BusinessScopeID,
+			BusinessScopeName:      row.BusinessScopeName,
+			LabelValues:            row.LabelValues,
+			DeptID:                 row.DeptID,
 		})
 	}
 	return items, nil
@@ -550,16 +578,18 @@ func (c *deployCMDBCapability) resolveGroupTargets(targetIDs []uint64, dataScope
 				seen[host.ID] = struct{}{}
 				result = append(result, DeployHostTarget{
 					StateVersion: host.StateVersion, UpdatedAt: host.UpdatedAt, InstalledComponents: host.InstalledComponents,
-					ID:                host.ID,
-					Hostname:          host.Hostname,
-					IP:                host.IP,
-					SSHPort:           host.SSHPort,
-					OS:                host.OS,
-					Status:            host.Status,
-					BusinessScopeID:   host.BusinessScopeID,
-					BusinessScopeName: host.BusinessScopeName,
-					LabelValues:       host.LabelValues,
-					DeptID:            host.DeptID,
+					ID:                     host.ID,
+					Hostname:               host.Hostname,
+					IP:                     host.IP,
+					SSHPort:                host.SSHPort,
+					SSHHostFingerprint:     host.SSHHostFingerprint,
+					DefaultCredentialRefID: host.DefaultCredentialRefID,
+					OS:                     host.OS,
+					Status:                 host.Status,
+					BusinessScopeID:        host.BusinessScopeID,
+					BusinessScopeName:      host.BusinessScopeName,
+					LabelValues:            host.LabelValues,
+					DeptID:                 host.DeptID,
 				})
 				break
 			}

@@ -9,7 +9,10 @@ import {
   Button,
   Form,
   Input,
+  InputNumber,
   Select,
+  Checkbox,
+  Alert,
   Message,
   Typography,
 } from '@arco-design/web-react';
@@ -28,6 +31,14 @@ import { getServiceInstanceList } from '../../service/api';
 import type { ServiceInstanceRow } from '../../service/api';
 import { getDeployCredentialList, getDeployTaskList } from '../../deploy/api';
 import type { DeployCredentialRow, DeployTaskRow } from '../../deploy/api';
+import { credentialsForTask } from '../../deploy/task/taskCredentials';
+import {
+  createMonitoringTarget,
+  getMonitoringTargetList,
+  probeMonitoringTarget,
+  type MonitoringTargetRow,
+} from '../../observability/api';
+import { isRequestError } from '../../../../api/request';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { hostReliability, type HostReliabilityTone } from './reliability';
@@ -69,7 +80,7 @@ export default function CmdbHostDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { hasPerm } = usePermission();
+  const { hasPerm, isAdmin } = usePermission();
   const [searchParams] = useSearchParams();
 
   const hostId = Number(id);
@@ -79,8 +90,19 @@ export default function CmdbHostDetail() {
   const [error, setError] = useState<unknown>(null);
   const [collectVisible, setCollectVisible] = useState(searchParams.get('collect') === '1');
   const [collecting, setCollecting] = useState(false);
+  const [collectCredentialId, setCollectCredentialId] = useState<number | undefined>();
+  const [saveDefaultCredential, setSaveDefaultCredential] = useState(true);
+  const [showManualFingerprint, setShowManualFingerprint] = useState(false);
+  const [fingerprintMismatch, setFingerprintMismatch] = useState(false);
+  const [trustNewHostKey, setTrustNewHostKey] = useState(false);
   const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
   const [collectForm] = Form.useForm();
+
+  const [monitoringTargets, setMonitoringTargets] = useState<MonitoringTargetRow[]>([]);
+  const [monitoringModalVisible, setMonitoringModalVisible] = useState(false);
+  const [monitoringSubmitting, setMonitoringSubmitting] = useState(false);
+  const [probingTargetId, setProbingTargetId] = useState<number | null>(null);
+  const [monitoringForm] = Form.useForm();
 
   const [instances, setInstances] = useState<ServiceInstanceRow[]>([]);
   const [instancesLoading, setInstancesLoading] = useState(false);
@@ -96,6 +118,9 @@ export default function CmdbHostDetail() {
   const canViewTaskDetail = hasPerm('business:deploy:task:detail');
   const canCreateDeploy = hasPerm('business:deploy:task:create') && canViewTasks;
   const canListCredentials = hasPerm('business:deploy:credential:list');
+  const canViewMonitoring = hasPerm('business:observability:metric_source:view');
+  const canCreateMonitoring = hasPerm('business:observability:metric_source:create');
+  const canProbeMonitoring = hasPerm('business:observability:metric_source:update');
 
   const hostStats = useMemo(
     () =>
@@ -174,23 +199,75 @@ export default function CmdbHostDetail() {
     return () => controller.abort();
   }, [loadDetail]);
 
-  useEffect(() => {
-    if (!collectVisible || !validId) return;
-    const remembered = readRememberedFingerprint(hostId);
-    if (remembered && !collectForm.getFieldValue('hostFingerprint')) {
+  const openCollectModal = useCallback(() => {
+    setFingerprintMismatch(false);
+    setTrustNewHostKey(false);
+    setShowManualFingerprint(false);
+    collectForm.resetFields();
+    const defaultCredId =
+      canListCredentials && host?.defaultCredentialRefId && host.defaultCredentialRefId > 0
+        ? host.defaultCredentialRefId
+        : undefined;
+    setCollectCredentialId(defaultCredId);
+    const remembered = host?.sshHostFingerprint || readRememberedFingerprint(hostId);
+    if (remembered) {
       collectForm.setFieldValue('hostFingerprint', remembered);
     }
-    if (!canListCredentials) return;
+    setCollectVisible(true);
+  }, [canListCredentials, collectForm, host, hostId]);
+
+  useEffect(() => {
+    if (!validId) return;
+    queueMicrotask(() => {
+      setFingerprintMismatch(false);
+      setTrustNewHostKey(false);
+      setShowManualFingerprint(false);
+      setCollectCredentialId(undefined);
+      collectForm.resetFields();
+    });
+  }, [collectForm, hostId, validId]);
+
+  useEffect(() => {
+    if (!collectVisible || !validId || !canListCredentials || !host) return;
     let active = true;
     void getDeployCredentialList()
       .then((items) => {
-        if (active) setCredentials(items || []);
+        if (!active) return;
+        const activeItems = (items || []).filter((item) => item.status === 'active');
+        const scopedItems = credentialsForTask(activeItems, host.businessScopeId, isAdmin);
+        setCredentials(scopedItems);
+        const defaultCredId =
+          host.defaultCredentialRefId &&
+          host.defaultCredentialRefId > 0 &&
+          scopedItems.some((item) => item.id === host.defaultCredentialRefId)
+            ? host.defaultCredentialRefId
+            : undefined;
+        if (defaultCredId) {
+          setCollectCredentialId(defaultCredId);
+        } else if (scopedItems.length === 1) {
+          setCollectCredentialId(scopedItems[0].id);
+        } else {
+          setCollectCredentialId((prev) => (prev && scopedItems.some((item) => item.id === prev) ? prev : undefined));
+        }
       })
       .catch(() => {
-        if (active) setCredentials([]);
+        if (active) {
+          setCredentials([]);
+          setCollectCredentialId(undefined);
+        }
       });
     return () => { active = false; };
-  }, [canListCredentials, collectForm, collectVisible, hostId, validId]);
+  }, [canListCredentials, collectVisible, host, isAdmin, validId]);
+
+  const loadMonitoringTargets = useCallback(async () => {
+    if (!validId || !canViewMonitoring) return;
+    try {
+      const resp = await getMonitoringTargetList(undefined, true, hostId);
+      setMonitoringTargets((resp.items || []).filter((item) => item.hostId === hostId));
+    } catch {
+      setMonitoringTargets([]);
+    }
+  }, [canViewMonitoring, hostId, validId]);
 
   const loadRelations = useCallback(async () => {
     if (!validId) return;
@@ -225,8 +302,9 @@ export default function CmdbHostDetail() {
   useEffect(() => {
     queueMicrotask(() => {
       void loadRelations();
+      void loadMonitoringTargets();
     });
-  }, [loadRelations]);
+  }, [loadMonitoringTargets, loadRelations]);
 
   const instanceColumns = useMemo<ColumnProps<ServiceInstanceRow>[]>(
     () => [
@@ -262,20 +340,98 @@ export default function CmdbHostDetail() {
 
   const handleCollect = async () => {
     if (!validId) return;
-    const values = await collectForm.validate();
+    const useManagedCredential = credentials.length > 0 && Boolean(collectCredentialId);
+    const values = useManagedCredential ? collectForm.getFieldsValue() : await collectForm.validate();
     setCollecting(true);
+    setFingerprintMismatch(false);
     try {
-      const result = await collectHostConfig(hostId, values);
-      if (values.hostFingerprint) {
-        writeRememberedFingerprint(hostId, values.hostFingerprint);
+      const manualFingerprint = showManualFingerprint ? String(values.hostFingerprint || '').trim() : '';
+      const payload = useManagedCredential
+        ? {
+            credentialId: collectCredentialId,
+            hostFingerprint: manualFingerprint || undefined,
+            autoPinHostKey: true,
+            trustNewHostKey,
+            saveDefaultCredential,
+          }
+        : {
+            sshUser: values.sshUser,
+            authMode: values.authMode || 'password',
+            sshPassword: values.sshPassword,
+            sshPrivateKey: values.sshPrivateKey,
+            hostFingerprint: manualFingerprint || undefined,
+            autoPinHostKey: true,
+            trustNewHostKey,
+          };
+      const result = await collectHostConfig(hostId, payload);
+      if (result.sshHostFingerprint) {
+        writeRememberedFingerprint(hostId, result.sshHostFingerprint);
       }
       setHost(result);
       setCollectVisible(false);
+      setTrustNewHostKey(false);
       Message.success(t('business.cmdb.host.collectSuccess'));
+    } catch (err) {
+      if (isRequestError(err) && String(err.message || '').includes('ssh_host_key_mismatch')) {
+        setFingerprintMismatch(true);
+      }
+    } finally {
+      setCollecting(false);
+    }
+  };
+
+  const handleCreateHostMonitoring = async () => {
+    if (!host) return;
+    const values = await monitoringForm.validate();
+    const port = Number(values.port || 9100);
+    const metricsPath = String(values.metricsPath || '/metrics').trim() || '/metrics';
+    setMonitoringSubmitting(true);
+    try {
+      const created = await createMonitoringTarget({
+        businessScopeId: host.businessScopeId || undefined,
+        hostId: host.id,
+        targetType: 'host',
+        targetName: `${host.hostname}-exporter`,
+        endpoint: `http://${host.ip}:${port}`,
+        metricsPath,
+      });
+      if (canProbeMonitoring) {
+        try {
+          const probe = await probeMonitoringTarget(created.id);
+          if (probe.healthStatus === 'up' || probe.healthStatus === 'healthy') {
+            Message.success(t('business.cmdb.host.monitoringRegisteredUp'));
+          } else {
+            Message.warning(t('business.cmdb.host.monitoringRegisteredProbePending'));
+          }
+        } catch {
+          Message.warning(t('business.cmdb.host.monitoringRegisteredProbePending'));
+        }
+      } else {
+        Message.success(t('business.cmdb.host.monitoringRegisteredProbePending'));
+      }
+      setMonitoringModalVisible(false);
+      await loadMonitoringTargets();
     } catch {
       // handled by request interceptor
     } finally {
-      setCollecting(false);
+      setMonitoringSubmitting(false);
+    }
+  };
+
+  const handleProbeTarget = async (targetId: number) => {
+    setProbingTargetId(targetId);
+    try {
+      const probe = await probeMonitoringTarget(targetId);
+      if (probe.healthStatus === 'up' || probe.healthStatus === 'healthy') {
+        Message.success(t('business.cmdb.host.monitoringProbeUp'));
+      } else {
+        Message.warning(t('business.cmdb.host.monitoringProbeUnreachable'));
+      }
+      await loadMonitoringTargets();
+    } catch {
+      // handled by request interceptor
+    } finally {
+      setProbingTargetId(null);
     }
   };
 
@@ -335,7 +491,7 @@ export default function CmdbHostDetail() {
               </Button>
             )}
             {canCollect && host.os === 'linux' && (
-              <Button icon={<IconCode />} onClick={() => setCollectVisible(true)}>
+              <Button icon={<IconCode />} onClick={openCollectModal}>
                 {t('business.cmdb.host.collect')}
               </Button>
             )}
@@ -410,6 +566,14 @@ export default function CmdbHostDetail() {
                 {
                   label: t('business.cmdb.host.lastObserved'),
                   value: host.connectivityObservedAt ? formatDateTime(host.connectivityObservedAt) : '-',
+                },
+                {
+                  label: t('business.cmdb.collect.hostKeyStatus'),
+                  value: host.sshHostFingerprint ? (
+                    <Tag color="green">{t('business.cmdb.collect.hostKeyPinned')}</Tag>
+                  ) : (
+                    <Tag color="arcoblue">{t('business.cmdb.collect.hostKeyAutoPin')}</Tag>
+                  ),
                 },
                 { label: t('business.cmdb.host.owner'), value: host.owner || '-' },
                 { label: t('business.cmdb.host.remark'), value: host.remark || '-' },
@@ -567,16 +731,55 @@ export default function CmdbHostDetail() {
           </FormSection>
         </Card>
         <Card className="page-panel" size="small">
-          <Space wrap size={8}>
-            <Link to={`/business/observability/monitoring?host=${encodeURIComponent(host.hostname)}&ip=${encodeURIComponent(host.ip)}`}>
-              <Button size="small">{t('business.observability.alertCenter.eventDetail.openMonitoring')}</Button>
-            </Link>
-            <Link to={`/business/observability/logs?keyword=${encodeURIComponent(host.hostname)}`}>
-              <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
-            </Link>
-            <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(host.hostname)}`}>
-              <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
-            </Link>
+          <Space direction="vertical" size={12} className="ops-full-width">
+            {canViewMonitoring ? (
+              <Space wrap size={8} align="center">
+                <Typography.Text>{t('business.cmdb.host.monitoringStatus')}:</Typography.Text>
+                {monitoringTargets.length > 0 ? (
+                  monitoringTargets.map((target) => (
+                    <Space key={target.id} size={6} wrap>
+                      <Tag color={target.healthStatus === 'up' || target.healthStatus === 'healthy' ? 'green' : 'orange'}>
+                        {`${target.endpoint}${target.metricsPath || '/metrics'} · ${target.healthStatus || target.status}`}
+                      </Tag>
+                      {canProbeMonitoring ? (
+                        <Button
+                          size="mini"
+                          loading={probingTargetId === target.id}
+                          onClick={() => void handleProbeTarget(target.id)}
+                        >
+                          {t('business.cmdb.host.monitoringProbeNow')}
+                        </Button>
+                      ) : null}
+                    </Space>
+                  ))
+                ) : (
+                  <Tag color="gray">{t('business.cmdb.host.monitoringNotManaged')}</Tag>
+                )}
+                {canCreateMonitoring && monitoringTargets.length === 0 ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => {
+                      monitoringForm.setFieldsValue({ port: 9100, metricsPath: '/metrics' });
+                      setMonitoringModalVisible(true);
+                    }}
+                  >
+                    {t('business.cmdb.host.monitoringEnrollOneClick')}
+                  </Button>
+                ) : null}
+              </Space>
+            ) : null}
+            <Space wrap size={8}>
+              <Link to={`/business/observability/monitoring?host=${encodeURIComponent(host.hostname)}&ip=${encodeURIComponent(host.ip)}`}>
+                <Button size="small">{t('business.observability.alertCenter.eventDetail.openMonitoring')}</Button>
+              </Link>
+              <Link to={`/business/observability/logs?keyword=${encodeURIComponent(host.hostname)}`}>
+                <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+              </Link>
+              <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(host.hostname)}`}>
+                <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
+              </Link>
+            </Space>
           </Space>
         </Card>
       </Space>
@@ -587,93 +790,151 @@ export default function CmdbHostDetail() {
         footer={null}
       >
         <Form form={collectForm} layout="vertical" onSubmit={handleCollect}>
+          <Space direction="vertical" size={12} className="ops-full-width">
+            <Alert
+              type={host.sshHostFingerprint ? 'success' : 'info'}
+              content={
+                host.sshHostFingerprint
+                  ? t('business.cmdb.collect.hostKeyPinnedDesc')
+                  : t('business.cmdb.collect.hostKeyAutoPinDesc')
+              }
+            />
+            {fingerprintMismatch ? (
+              <Alert
+                type="warning"
+                content={
+                  <Space direction="vertical" size={6}>
+                    <span>{t('business.cmdb.collect.hostKeyMismatchHint')}</span>
+                    <Checkbox checked={trustNewHostKey} onChange={(checked) => setTrustNewHostKey(Boolean(checked))}>
+                      {t('business.cmdb.collect.trustNewHostKey')}
+                    </Checkbox>
+                  </Space>
+                }
+              />
+            ) : null}
+          </Space>
           {credentials.length > 0 ? (
             <Form.Item
               label={t('business.cmdb.collect.credentialPreset')}
-              extra={t('business.cmdb.collect.credentialPresetHint')}
+              extra={t('business.cmdb.collect.credentialPresetDirectHint')}
             >
               <Select
                 allowClear
+                value={collectCredentialId}
                 placeholder={t('business.cmdb.collect.credentialPresetPlaceholder')}
                 onChange={(credentialId) => {
-                  const chosen = credentials.find((item) => item.id === credentialId);
-                  if (!chosen) return;
-                  collectForm.setFieldsValue({
-                    sshUser: chosen.username,
-                    authMode: chosen.authMode,
-                  });
+                  setCollectCredentialId(credentialId as number | undefined);
                 }}
               >
-                {credentials
-                  .filter((item) => item.status === 'active')
-                  .map((item) => (
-                    <Select.Option key={item.id} value={item.id}>
-                      {`${item.name} (${item.username})`}
-                    </Select.Option>
-                  ))}
+                {credentials.map((item) => (
+                  <Select.Option key={item.id} value={item.id}>
+                    {`${item.name} (${item.username})`}
+                  </Select.Option>
+                ))}
               </Select>
             </Form.Item>
           ) : null}
-          <Form.Item
-            label={t('business.cmdb.host.collectSshUser')}
-            field="sshUser"
-            rules={[{ required: true }]}
-          >
-            <Input placeholder={t('business.cmdb.host.collectSshUserPlaceholder')} />
+          {credentials.length > 0 && collectCredentialId ? (
+            <Form.Item>
+              <Checkbox checked={saveDefaultCredential} onChange={(checked) => setSaveDefaultCredential(Boolean(checked))}>
+                {t('business.cmdb.collect.saveDefaultCredential')}
+              </Checkbox>
+            </Form.Item>
+          ) : (
+            <>
+              <Form.Item
+                label={t('business.cmdb.host.collectSshUser')}
+                field="sshUser"
+                rules={[{ required: true }]}
+              >
+                <Input placeholder={t('business.cmdb.host.collectSshUserPlaceholder')} />
+              </Form.Item>
+              <Form.Item
+                label={t('business.cmdb.host.collectAuthMode')}
+                field="authMode"
+                rules={[{ required: true }]}
+                initialValue="password"
+              >
+                <Select>
+                  <Select.Option value="password">
+                    {t('business.cmdb.collect.authMode.password')}
+                  </Select.Option>
+                  <Select.Option value="private_key">
+                    {t('business.cmdb.collect.authMode.privateKey')}
+                  </Select.Option>
+                </Select>
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(prev, next) => prev.authMode !== next.authMode}>
+                {(values) =>
+                  values.authMode === 'private_key' ? (
+                    <Form.Item
+                      label={t('business.cmdb.host.collectPrivateKey')}
+                      field="sshPrivateKey"
+                      rules={[{ required: true }]}
+                    >
+                      <SecretTextArea
+                        rows={4}
+                        placeholder={t('business.cmdb.host.collectPrivateKeyPlaceholder')}
+                      />
+                    </Form.Item>
+                  ) : (
+                    <Form.Item
+                      label={t('business.cmdb.host.collectPassword')}
+                      field="sshPassword"
+                      rules={[{ required: true }]}
+                    >
+                      <PasswordInput />
+                    </Form.Item>
+                  )
+                }
+              </Form.Item>
+            </>
+          )}
+          <Form.Item>
+            <Button type="text" size="small" onClick={() => setShowManualFingerprint((prev) => !prev)}>
+              {showManualFingerprint
+                ? t('business.cmdb.collect.hideManualFingerprint')
+                : t('business.cmdb.collect.showManualFingerprint')}
+            </Button>
           </Form.Item>
-          <Form.Item
-            label={t('business.cmdb.host.collectAuthMode')}
-            field="authMode"
-            rules={[{ required: true }]}
-            initialValue="password"
-          >
-            <Select>
-              <Select.Option value="password">
-                {t('business.cmdb.collect.authMode.password')}
-              </Select.Option>
-              <Select.Option value="private_key">
-                {t('business.cmdb.collect.authMode.privateKey')}
-              </Select.Option>
-            </Select>
-          </Form.Item>
-          <Form.Item
-            label={t('business.cmdb.collect.hostFingerprint')}
-            field="hostFingerprint"
-            rules={[{ required: true }]}
-          >
-            <Input placeholder={t('business.cmdb.collect.hostFingerprintPlaceholder')} />
-          </Form.Item>
-          <Form.Item noStyle shouldUpdate={(prev, next) => prev.authMode !== next.authMode}>
-            {(values) =>
-              values.authMode === 'private_key' ? (
-                <Form.Item
-                  label={t('business.cmdb.host.collectPrivateKey')}
-                  field="sshPrivateKey"
-                  rules={[{ required: true }]}
-                >
-                  <SecretTextArea
-                    rows={4}
-                    placeholder={t('business.cmdb.host.collectPrivateKeyPlaceholder')}
-                  />
-                </Form.Item>
-              ) : (
-                <Form.Item
-                  label={t('business.cmdb.host.collectPassword')}
-                  field="sshPassword"
-                  rules={[{ required: true }]}
-                >
-                  <PasswordInput />
-                </Form.Item>
-              )
-            }
-          </Form.Item>
-          <div style={{ color: 'var(--text-tertiary)', marginBottom: 16 }}>
+          {showManualFingerprint ? (
+            <Form.Item
+              label={t('business.cmdb.collect.hostFingerprint')}
+              field="hostFingerprint"
+            >
+              <Input placeholder={t('business.cmdb.collect.hostFingerprintPlaceholder')} />
+            </Form.Item>
+          ) : null}
+          <Typography.Paragraph type="secondary">
             {t('business.cmdb.collect.hint')}
-          </div>
+          </Typography.Paragraph>
           <SubmitBar
             onCancel={() => setCollectVisible(false)}
             loading={collecting}
             submitText={t('business.cmdb.collect.start')}
+          />
+        </Form>
+      </AppModal>
+      <AppModal
+        visible={monitoringModalVisible}
+        onCancel={() => setMonitoringModalVisible(false)}
+        title={t('business.cmdb.host.monitoringEnrollOneClick')}
+        footer={null}
+      >
+        <Form form={monitoringForm} layout="vertical" onSubmit={handleCreateHostMonitoring}>
+          <Typography.Paragraph type="secondary">
+            {`${host.hostname} (${host.ip})`}
+          </Typography.Paragraph>
+          <Form.Item label={t('business.cmdb.host.monitoringPort')} field="port" initialValue={9100} rules={[{ required: true }]}>
+            <InputNumber min={1} max={65535} className="ops-full-width" />
+          </Form.Item>
+          <Form.Item label={t('business.cmdb.host.monitoringMetricsPath')} field="metricsPath" initialValue="/metrics" rules={[{ required: true }]}>
+            <Input placeholder="/metrics" />
+          </Form.Item>
+          <SubmitBar
+            onCancel={() => setMonitoringModalVisible(false)}
+            loading={monitoringSubmitting}
+            submitText={t('business.cmdb.host.monitoringEnrollConfirm')}
           />
         </Form>
       </AppModal>

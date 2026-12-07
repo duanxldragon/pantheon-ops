@@ -141,7 +141,7 @@ export default function HostBinding() {
           action={
             <Space size={8} wrap>
               {scopeId && canViewScopeDetail ? (
-                <Button type="primary" onClick={() => navigate(`/business/bizscope/${scopeId}`)}>
+                <Button type="primary" onClick={() => navigate(`/business/business-scope/${scopeId}`)}>
                   {t('business.bizscope.bindHosts')}
                 </Button>
               ) : null}

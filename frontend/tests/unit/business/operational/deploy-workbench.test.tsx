@@ -4,9 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestError } from '../../../../src/api/request';
 import { DeployTaskPreviewPanel } from '../../../../src/modules/business/deploy/task/DeployTaskPreview';
 import {
+  clearPendingMonitoringIntent,
   clearPendingStartIntent,
   deriveVerifiedEnvironment,
   findMatchingDraftAfterUnknownSave,
+  isPayloadEqualForStart,
+  readPendingMonitoringIntent,
+  writePendingMonitoringIntent,
   writePendingStartIntent,
 } from '../../../../src/modules/business/deploy/task/deployWorkbenchState';
 import {
@@ -32,6 +36,7 @@ afterEach(() => {
   cleanup();
   clearPendingStartIntent(7);
   clearPendingStartIntent(9);
+  clearPendingMonitoringIntent(77);
   vi.resetAllMocks();
 });
 
@@ -299,5 +304,65 @@ describe('deploy preview recovery, idempotency, and permission gating', () => {
 
     await screen.findByText('business.deploy.preview.startUnknownTitle');
     expect(screen.queryByRole('button', { name: 'business.deploy.preview.replayOriginalRequest' })).toBeNull();
+  });
+
+  it('passes autoPinHostKey without requiring a manual hostFingerprint during preview and start', async () => {
+    vi.mocked(previewDeployTask).mockResolvedValueOnce(validPreview());
+    vi.mocked(startDeployTask).mockResolvedValueOnce({ id: 7, status: 'pending' } as DeployTaskRow);
+    const onStarted = vi.fn();
+
+    render(
+      <DeployTaskPreviewPanel
+        taskId={7}
+        payload={{ credentialRefId: 12, autoPinHostKey: true }}
+        onClose={vi.fn()}
+        onStarted={onStarted}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('preview-state').textContent).toBe('ready'));
+    expect(previewDeployTask).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ credentialRefId: 12, autoPinHostKey: true }),
+      expect.any(AbortSignal),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'business.deploy.preview.confirm' }));
+    await waitFor(() => expect(onStarted).toHaveBeenCalledOnce());
+    expect(startDeployTask).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ credentialRefId: 12, autoPinHostKey: true }),
+      expect.any(String),
+    );
+  });
+
+  it('persists, reads, and clears pending monitoring intent and compares autoPinHostKey in start payloads', () => {
+    writePendingMonitoringIntent({
+      taskId: 77,
+      hostId: 5,
+      hostIp: '10.0.0.8',
+      hostname: 'node-08',
+      businessScopeId: 2,
+      port: 9100,
+      metricsPath: '/metrics',
+    });
+    expect(readPendingMonitoringIntent(77)).toEqual({
+      taskId: 77,
+      hostId: 5,
+      hostIp: '10.0.0.8',
+      hostname: 'node-08',
+      businessScopeId: 2,
+      port: 9100,
+      metricsPath: '/metrics',
+    });
+    clearPendingMonitoringIntent(77);
+    expect(readPendingMonitoringIntent(77)).toBeNull();
+
+    expect(
+      isPayloadEqualForStart({ credentialRefId: 1, autoPinHostKey: true }, { credentialRefId: 1, autoPinHostKey: true }),
+    ).toBe(true);
+    expect(
+      isPayloadEqualForStart({ credentialRefId: 1, autoPinHostKey: true }, { credentialRefId: 1, autoPinHostKey: false }),
+    ).toBe(false);
   });
 });

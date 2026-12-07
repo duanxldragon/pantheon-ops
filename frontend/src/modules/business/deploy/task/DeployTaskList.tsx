@@ -1,6 +1,7 @@
 import DeployTargetSelector from './DeployTargetSelector';
 import DeployTaskPreview from './DeployTaskPreview';
 import DeployTaskWorkbenchModal, {
+  type PostDeployLinkageState,
   type SaveUnknownState,
   type TaskFormValues,
 } from './DeployTaskWorkbenchModal';
@@ -49,7 +50,13 @@ import {
   getEnvironmentOptions,
   type BizScopeOptionItem,
 } from '../../bizscope/api';
-import { getServiceInstanceList } from '../../service/api';
+import {
+  createService,
+  createServiceInstance,
+  getApplicationList,
+  getServiceInstanceList,
+  type ApplicationRow,
+} from '../../service/api';
 import {
   cancelDeployTask,
   isDeployTaskCommandConflict,
@@ -86,6 +93,7 @@ import {
   isHostDeployableStatus,
   isUnknownTransportError,
   stringifyParamValue,
+  writePendingMonitoringIntent,
   type HostDeployContext,
 } from './deployWorkbenchState';
 import { credentialsForTask } from './taskCredentials';
@@ -98,6 +106,27 @@ const IDLE_HOST_CONTEXT: HostDeployContext = {
   environment: { status: 'missing', options: [] },
   linkedInstances: [],
 };
+
+const DEFAULT_POST_DEPLOY_LINKAGE: PostDeployLinkageState = {
+  linkServiceEnabled: false,
+  serviceMode: 'existing',
+  existingInstanceId: undefined,
+  applicationId: undefined,
+  newServiceName: '',
+  enrollMonitoringEnabled: false,
+  monitoringPort: 9100,
+  monitoringMetricsPath: '/metrics',
+};
+
+function buildSafeServiceCode(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return `${slug || 'svc'}-${Date.now().toString(36)}`;
+}
 
 export default function DeployTaskList() {
   const { t } = useTranslation();
@@ -154,6 +183,8 @@ export default function DeployTaskList() {
   const [selectedRowMap, setSelectedRowMap] = useState<Record<number, DeployTaskRow>>({});
   const [routeEditHandledId, setRouteEditHandledId] = useState<number | null>(null);
   const [serviceLink, setServiceLink] = useState<{ serviceId: number; serviceInstanceId: number } | null>(null);
+  const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [postDeployLinkage, setPostDeployLinkage] = useState<PostDeployLinkageState>(DEFAULT_POST_DEPLOY_LINKAGE);
   const [prefillHostIds, setPrefillHostIds] = useState<number[]>([]);
   const routeCreateFor = searchParams.get('createFor') ?? '';
   const routeCreateServiceId = Number(searchParams.get('serviceId') || 0);
@@ -181,6 +212,9 @@ export default function DeployTaskList() {
   }, [routeKeyword, routeStatus, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo]);
 
   const canCreate = hasPerm('business:deploy:task:create');
+  const canLinkService = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canCreateService = hasPerm('business:service:create');
+  const canCreateMonitoring = hasPerm('business:observability:metric_source:create');
   const canExport = hasPerm('business:deploy:task:export');
   const canDetail = hasPerm('business:deploy:task:detail');
   const canUpdate = hasPerm('business:deploy:task:update');
@@ -513,6 +547,8 @@ export default function DeployTaskList() {
     setSelectedTemplate(null);
     setHosts([]);
     setServiceLink(null);
+    setApplications([]);
+    setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
     setPrefillHostIds([]);
     form.resetFields();
     setSearchParams((prev) => {
@@ -529,6 +565,8 @@ export default function DeployTaskList() {
     setTargetResolution(null);
     setFormStep(0);
     setServiceLink(null);
+    setApplications([]);
+    setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
     setPrefillHostIds([]);
     setEditingTask(null);
     setPersistedTask(null);
@@ -869,6 +907,16 @@ export default function DeployTaskList() {
             environment: envState,
             linkedInstances: hostInstances,
           });
+          setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
+          if (canCreateService && host.businessScopeId > 0) {
+            void getApplicationList({ businessScopeId: host.businessScopeId, status: 'active', page: 1, pageSize: 50 })
+              .then((res) => {
+                if (!cancelled) setApplications(res.items || []);
+              })
+              .catch(() => {
+                if (!cancelled) setApplications([]);
+              });
+          }
           current.clearCreateIntent();
         } catch (err) {
           if (cancelled) return;
@@ -890,6 +938,7 @@ export default function DeployTaskList() {
     };
   }, [
     canCreate,
+    canCreateService,
     routeCreateFor,
     routeCreateHostId,
     routeCreateKey,
@@ -1146,9 +1195,52 @@ export default function DeployTaskList() {
         clearPendingStartIntent(activeDraft.id);
         Message.success(t('common.updateSuccess'));
       } else {
+        let resolvedServiceLink = serviceLink;
+        if (!resolvedServiceLink && postDeployLinkage.linkServiceEnabled && hostContext.status === 'ready' && hostContext.host) {
+          if (postDeployLinkage.serviceMode === 'existing') {
+            if (!postDeployLinkage.existingInstanceId) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectInstance'));
+              return;
+            }
+            const matchedInst = hostContext.linkedInstances.find((inst) => inst.id === postDeployLinkage.existingInstanceId);
+            if (!matchedInst) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectInstance'));
+              return;
+            }
+            resolvedServiceLink = { serviceId: matchedInst.serviceId, serviceInstanceId: matchedInst.id };
+          } else if (postDeployLinkage.serviceMode === 'create' && canCreateService) {
+            if (!postDeployLinkage.applicationId) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectApp'));
+              return;
+            }
+            if (!postDeployLinkage.newServiceName.trim()) {
+              Message.warning(t('business.deploy.workbench.linkServiceNamePlaceholder'));
+              return;
+            }
+            const envCode = selectedEnvironment || hostContext.environment.value || '';
+            const createdSvc = await createService({
+              applicationId: postDeployLinkage.applicationId,
+              code: buildSafeServiceCode(postDeployLinkage.newServiceName),
+              name: postDeployLinkage.newServiceName.trim(),
+              runtimeType: 'vm',
+              status: 'active',
+            });
+            const createdInst = await createServiceInstance({
+              serviceId: createdSvc.id,
+              environment: envCode,
+              targetType: 'vm',
+              hostId: hostContext.host.id,
+              status: 'active',
+            });
+            resolvedServiceLink = { serviceId: createdSvc.id, serviceInstanceId: createdInst.id };
+            setServiceLink(resolvedServiceLink);
+          }
+        }
         const createPayload: DeployTaskPayload = {
           ...payload,
-          ...(serviceLink ? { serviceId: serviceLink.serviceId, serviceInstanceId: serviceLink.serviceInstanceId } : {}),
+          ...(resolvedServiceLink
+            ? { serviceId: resolvedServiceLink.serviceId, serviceInstanceId: resolvedServiceLink.serviceInstanceId }
+            : {}),
         };
         const submittedAtMs = Date.now();
         try {
@@ -1165,6 +1257,23 @@ export default function DeployTaskList() {
           }
           saved = recovered;
           Message.success(t('business.deploy.workbench.draftRecovered'));
+        }
+        if (
+          canCreateMonitoring &&
+          postDeployLinkage.enrollMonitoringEnabled &&
+          hostContext.status === 'ready' &&
+          hostContext.host &&
+          hostContext.host.ip
+        ) {
+          writePendingMonitoringIntent({
+            taskId: saved.id,
+            hostId: hostContext.host.id,
+            hostIp: hostContext.host.ip,
+            hostname: hostContext.host.hostname,
+            businessScopeId: hostContext.businessScopeId || hostContext.host.businessScopeId || 0,
+            port: postDeployLinkage.monitoringPort || 9100,
+            metricsPath: postDeployLinkage.monitoringMetricsPath.trim() || '/metrics',
+          });
         }
       }
 
@@ -1198,6 +1307,23 @@ export default function DeployTaskList() {
     setSaveUnknownState((prev) => (prev ? { ...prev, checking: true } : prev));
     const recovered = await recoverUnknownDraft(submitted.payload, submitted.submittedAtMs);
     if (!recovered) return;
+    if (
+      canCreateMonitoring &&
+      postDeployLinkage.enrollMonitoringEnabled &&
+      hostContext.status === 'ready' &&
+      hostContext.host &&
+      hostContext.host.ip
+    ) {
+      writePendingMonitoringIntent({
+        taskId: recovered.id,
+        hostId: hostContext.host.id,
+        hostIp: hostContext.host.ip,
+        hostname: hostContext.host.hostname,
+        businessScopeId: hostContext.businessScopeId || hostContext.host.businessScopeId || 0,
+        port: postDeployLinkage.monitoringPort || 9100,
+        metricsPath: postDeployLinkage.monitoringMetricsPath.trim() || '/metrics',
+      });
+    }
     Message.success(t('business.deploy.workbench.draftRecovered'));
     if (recovered.executorType === 'ssh') {
       await loadCredentialsForWorkbench();
@@ -1263,9 +1389,13 @@ export default function DeployTaskList() {
       return;
     }
     const values = await startForm.validate();
+    const trimmedFingerprint = String(values.hostFingerprint || '').trim();
+    const normalizedPayload: StartDeployTaskPayload = trimmedFingerprint
+      ? { ...values, hostFingerprint: trimmedFingerprint }
+      : { credentialRefId: values.credentialRefId, timeoutSeconds: values.timeoutSeconds, autoPinHostKey: true };
     setStartSubmitting(true);
     try {
-      await handleStart(startingTask, values);
+      await handleStart(startingTask, normalizedPayload);
       setStartVisible(false);
       setStartingTask(null);
       startForm.resetFields();
@@ -1605,6 +1735,12 @@ export default function DeployTaskList() {
         selectedBusinessScopeId={selectedBusinessScopeId}
         targetOptions={targetOptions}
         executorTypeDisabled={false}
+        canLinkService={canLinkService}
+        canCreateService={canCreateService}
+        canCreateMonitoring={canCreateMonitoring}
+        applications={applications}
+        postDeployLinkage={postDeployLinkage}
+        onChangePostDeployLinkage={setPostDeployLinkage}
         targetSelector={visible && targetType === 'host' && selectedBusinessScopeId ? <DeployTargetSelector key={`${selectedBusinessScopeId}:${editingTask?.id || 'new'}:${prefillHostIds.join('-')}`} scopeId={selectedBusinessScopeId} initial={editingTask?.targetSelection} initialHostIds={editingTask?.businessScopeId === selectedBusinessScopeId ? editingTask.targetIds : (prefillHostIds.length > 0 ? prefillHostIds : undefined)} groups={flattenGroups(groups).map((group) => ({ id: group.id, label: group.name }))} onChange={(result) => {
           setTargetResolution(result);
           const nextIds = result?.hosts.map((host) => host.id) || [];
@@ -1704,7 +1840,11 @@ function DeployTaskStartModal({ t, visible, form, task, credentials, submitting,
             ))}
           </Select>
         </Form.Item>
-        <Form.Item field="hostFingerprint" label={t('business.deploy.task.hostFingerprint')} rules={[{ required: true }]}>
+        <Form.Item
+          field="hostFingerprint"
+          label={t('business.deploy.task.hostFingerprint')}
+          extra={t('business.deploy.workbench.hostKeyAutoPinNotice')}
+        >
           <Input placeholder={t('business.deploy.task.hostFingerprintPlaceholder')} />
         </Form.Item>
         <SubmitBar

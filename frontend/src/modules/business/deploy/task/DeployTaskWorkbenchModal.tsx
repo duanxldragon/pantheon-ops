@@ -4,9 +4,12 @@ import type { TFunction } from 'i18next';
 import {
   Alert,
   Button,
+  Checkbox,
   Form,
   Input,
+  InputNumber,
   Message,
+  Radio,
   Select,
   Space,
   Tag,
@@ -17,6 +20,7 @@ import { AppModal, PageLoading } from '../../../../components';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import type { BizScopeOptionItem } from '../../bizscope/api';
 import type { HostRow } from '../../cmdb/host/api';
+import type { ApplicationRow } from '../../service/api';
 import type {
   DeployAction,
   DeployCredentialRow,
@@ -59,6 +63,17 @@ export interface SaveUnknownState {
   taskName: string;
   checking: boolean;
   ambiguous: boolean;
+}
+
+export interface PostDeployLinkageState {
+  linkServiceEnabled: boolean;
+  serviceMode: 'existing' | 'create';
+  existingInstanceId?: number;
+  applicationId?: number;
+  newServiceName: string;
+  enrollMonitoringEnabled: boolean;
+  monitoringPort: number;
+  monitoringMetricsPath: string;
 }
 
 export interface DeployTaskWorkbenchModalProps {
@@ -113,6 +128,12 @@ export interface DeployTaskWorkbenchModalProps {
   targetOptions: Array<{ id: number; label: string }>;
   executorTypeDisabled: boolean;
   targetSelector?: ReactNode;
+  canLinkService?: boolean;
+  canCreateService?: boolean;
+  canCreateMonitoring?: boolean;
+  applications?: ApplicationRow[];
+  postDeployLinkage?: PostDeployLinkageState;
+  onChangePostDeployLinkage?: (next: PostDeployLinkageState) => void;
 }
 
 export default function DeployTaskWorkbenchModal(props: Readonly<DeployTaskWorkbenchModalProps>) {
@@ -174,10 +195,17 @@ function DeployTaskWorkbenchModalInner({
   targetOptions,
   executorTypeDisabled,
   targetSelector,
+  canLinkService = false,
+  canCreateService = false,
+  canCreateMonitoring = false,
+  applications = [],
+  postDeployLinkage,
+  onChangePostDeployLinkage,
 }: Readonly<DeployTaskWorkbenchModalProps>) {
   const [expandTargetEditor, setExpandTargetEditor] = useState(false);
   const [sshCredentialRefId, setSshCredentialRefId] = useState<number | undefined>();
   const [sshHostFingerprint, setSshHostFingerprint] = useState<string | null>(null);
+  const [showManualFingerprint, setShowManualFingerprint] = useState(false);
   const [sshInputDirty, setSshInputDirty] = useState(false);
   const [appliedSshPayload, setAppliedSshPayload] = useState<StartDeployTaskPayload | null>(null);
 
@@ -198,20 +226,29 @@ function DeployTaskWorkbenchModalInner({
     ? persistedPendingIntent
     : null;
 
+  const hostDefaultCredentialId =
+    hostContext.host?.defaultCredentialRefId &&
+    credentials.some((item) => item.id === hostContext.host?.defaultCredentialRefId)
+      ? hostContext.host.defaultCredentialRefId
+      : undefined;
+
   const effectiveSshCredentialRefId =
     sshCredentialRefId ??
     matchingPendingIntent?.payload.credentialRefId ??
+    hostDefaultCredentialId ??
     (credentials.length === 1 ? credentials[0].id : undefined);
+  const pinnedHostFingerprint = (hostContext.host?.sshHostFingerprint || '').trim();
   const effectiveSshHostFingerprint =
     sshHostFingerprint ??
-    matchingPendingIntent?.payload.hostFingerprint ??
-    readRememberedHostFingerprint(primaryHostId);
+    (matchingPendingIntent
+      ? (matchingPendingIntent.payload.hostFingerprint ?? '')
+      : (pinnedHostFingerprint || readRememberedHostFingerprint(primaryHostId)));
 
   const effectiveAppliedSshPayload: StartDeployTaskPayload | null =
     appliedSshPayload ??
     (!sshInputDirty &&
     matchingPendingIntent?.payload.credentialRefId &&
-    matchingPendingIntent?.payload.hostFingerprint
+    (matchingPendingIntent.payload.hostFingerprint || matchingPendingIntent.payload.autoPinHostKey)
       ? matchingPendingIntent.payload
       : null);
 
@@ -219,6 +256,7 @@ function DeployTaskWorkbenchModalInner({
     setAppliedSshPayload(null);
     setSshCredentialRefId(undefined);
     setSshHostFingerprint(null);
+    setShowManualFingerprint(false);
     setSshInputDirty(false);
     onBackToConfigure();
   };
@@ -229,18 +267,22 @@ function DeployTaskWorkbenchModalInner({
     if (step !== 1 || !persistedTask || persistedTask.executorType !== 'ssh') {
       return;
     }
-    const trimmed = effectiveSshHostFingerprint.trim();
-    if (!effectiveSshCredentialRefId || !trimmed) {
+    if (!sshInputDirty && matchingPendingIntent) {
       return;
     }
+    if (!effectiveSshCredentialRefId) {
+      return;
+    }
+    const trimmed = effectiveSshHostFingerprint.trim();
     const timer = globalThis.setTimeout(() => {
-      setAppliedSshPayload({
-        credentialRefId: effectiveSshCredentialRefId,
-        hostFingerprint: trimmed,
-      });
+      setAppliedSshPayload(
+        trimmed
+          ? { credentialRefId: effectiveSshCredentialRefId, hostFingerprint: trimmed }
+          : { credentialRefId: effectiveSshCredentialRefId, autoPinHostKey: true },
+      );
     }, 350);
     return () => globalThis.clearTimeout(timer);
-  }, [effectiveSshCredentialRefId, effectiveSshHostFingerprint, persistedTask, step]);
+  }, [effectiveSshCredentialRefId, effectiveSshHostFingerprint, matchingPendingIntent, persistedTask, sshInputDirty, step]);
 
   const stepTitles = [
     t('business.deploy.workbench.stepTargetVersion'),
@@ -259,19 +301,16 @@ function DeployTaskWorkbenchModalInner({
   const parameterEntries = contentSelected ? Object.entries(runtimeParameterSchema) : [];
 
   const handleLoadSshPreviewNow = () => {
-    const trimmed = effectiveSshHostFingerprint.trim();
     if (!effectiveSshCredentialRefId) {
       Message.warning(t('business.deploy.task.credentialRefIdRequired'));
       return;
     }
-    if (!trimmed) {
-      Message.warning(t('business.deploy.task.sshHostKeyRequired'));
-      return;
-    }
-    setAppliedSshPayload({
-      credentialRefId: effectiveSshCredentialRefId,
-      hostFingerprint: trimmed,
-    });
+    const trimmed = effectiveSshHostFingerprint.trim();
+    setAppliedSshPayload(
+      trimmed
+        ? { credentialRefId: effectiveSshCredentialRefId, hostFingerprint: trimmed }
+        : { credentialRefId: effectiveSshCredentialRefId, autoPinHostKey: true },
+    );
   };
 
   const renderHostContextFeedback = () => {
@@ -753,6 +792,160 @@ function DeployTaskWorkbenchModalInner({
                 <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
               </Form.Item>
             </section>
+
+            {postDeployLinkage && onChangePostDeployLinkage && showVerifiedHostCard && !editingTask && !persistedTask && (
+              (canLinkService && !serviceLink) || canCreateMonitoring
+            ) ? (
+              <section className="deploy-workbench__section" aria-label={t('business.deploy.workbench.postDeployLinkageTitle')}>
+                <Typography.Text className="deploy-workbench__section-title">
+                  {t('business.deploy.workbench.postDeployLinkageTitle')}
+                </Typography.Text>
+                <Space direction="vertical" size={10} className="ops-full-width">
+                  {canLinkService && !serviceLink ? (
+                    <Space direction="vertical" size={8} className="ops-full-width">
+                      <Checkbox
+                        checked={postDeployLinkage.linkServiceEnabled}
+                        onChange={(checked) => {
+                          const defaultName = selectedRuntimePackage?.name || selectedTemplate?.name || '';
+                          onChangePostDeployLinkage({
+                            ...postDeployLinkage,
+                            linkServiceEnabled: Boolean(checked),
+                            newServiceName: postDeployLinkage.newServiceName || defaultName,
+                            serviceMode:
+                              hostContext.linkedInstances.length > 0
+                                ? postDeployLinkage.serviceMode
+                                : canCreateService
+                                  ? 'create'
+                                  : 'existing',
+                            existingInstanceId:
+                              postDeployLinkage.existingInstanceId ?? hostContext.linkedInstances[0]?.id,
+                            applicationId: postDeployLinkage.applicationId ?? applications[0]?.id,
+                          });
+                        }}
+                      >
+                        {t('business.deploy.workbench.linkServiceCheckbox')}
+                      </Checkbox>
+                      {postDeployLinkage.linkServiceEnabled ? (
+                        <div className="deploy-workbench__hint-box">
+                          <Space direction="vertical" size={8} className="ops-full-width">
+                            <Radio.Group
+                              value={postDeployLinkage.serviceMode}
+                              onChange={(value) =>
+                                onChangePostDeployLinkage({
+                                  ...postDeployLinkage,
+                                  serviceMode: value as 'existing' | 'create',
+                                })
+                              }
+                            >
+                              <Radio value="existing" disabled={hostContext.linkedInstances.length === 0}>
+                                {t('business.deploy.workbench.linkServiceModeExisting')}
+                              </Radio>
+                              {canCreateService ? (
+                                <Radio value="create" disabled={applications.length === 0}>
+                                  {t('business.deploy.workbench.linkServiceModeCreate')}
+                                </Radio>
+                              ) : null}
+                            </Radio.Group>
+                            {postDeployLinkage.serviceMode === 'existing' ? (
+                              <Select
+                                allowClear
+                                value={postDeployLinkage.existingInstanceId}
+                                placeholder={t('business.deploy.workbench.linkServiceSelectInstance')}
+                                onChange={(value) =>
+                                  onChangePostDeployLinkage({
+                                    ...postDeployLinkage,
+                                    existingInstanceId: value as number | undefined,
+                                  })
+                                }
+                              >
+                                {hostContext.linkedInstances.map((inst) => (
+                                  <Select.Option key={inst.id} value={inst.id}>
+                                    {`${inst.serviceName || inst.serviceCode} (${inst.environment})`}
+                                  </Select.Option>
+                                ))}
+                              </Select>
+                            ) : (
+                              <div className="deploy-workbench__row-2">
+                                <Select
+                                  value={postDeployLinkage.applicationId}
+                                  placeholder={t('business.deploy.workbench.linkServiceSelectApp')}
+                                  onChange={(value) =>
+                                    onChangePostDeployLinkage({
+                                      ...postDeployLinkage,
+                                      applicationId: value as number | undefined,
+                                    })
+                                  }
+                                >
+                                  {applications.map((app) => (
+                                    <Select.Option key={app.id} value={app.id}>
+                                      {app.name}
+                                    </Select.Option>
+                                  ))}
+                                </Select>
+                                <Input
+                                  value={postDeployLinkage.newServiceName}
+                                  placeholder={t('business.deploy.workbench.linkServiceNamePlaceholder')}
+                                  onChange={(value) =>
+                                    onChangePostDeployLinkage({
+                                      ...postDeployLinkage,
+                                      newServiceName: value,
+                                    })
+                                  }
+                                />
+                              </div>
+                            )}
+                          </Space>
+                        </div>
+                      ) : null}
+                    </Space>
+                  ) : null}
+
+                  {canCreateMonitoring && hostContext.host?.ip ? (
+                    <Space direction="vertical" size={8} className="ops-full-width">
+                      <Checkbox
+                        checked={postDeployLinkage.enrollMonitoringEnabled}
+                        onChange={(checked) =>
+                          onChangePostDeployLinkage({
+                            ...postDeployLinkage,
+                            enrollMonitoringEnabled: Boolean(checked),
+                          })
+                        }
+                      >
+                        {t('business.deploy.workbench.enrollMonitoringCheckbox')}
+                      </Checkbox>
+                      {postDeployLinkage.enrollMonitoringEnabled ? (
+                        <div className="deploy-workbench__hint-box">
+                          <div className="deploy-workbench__row-2">
+                            <InputNumber
+                              min={1}
+                              max={65535}
+                              prefix={t('business.deploy.workbench.monitoringPortPrefix')}
+                              value={postDeployLinkage.monitoringPort}
+                              onChange={(value) =>
+                                onChangePostDeployLinkage({
+                                  ...postDeployLinkage,
+                                  monitoringPort: Number(value || 9100),
+                                })
+                              }
+                            />
+                            <Input
+                              value={postDeployLinkage.monitoringMetricsPath}
+                              placeholder="/metrics"
+                              onChange={(value) =>
+                                onChangePostDeployLinkage({
+                                  ...postDeployLinkage,
+                                  monitoringMetricsPath: value,
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                    </Space>
+                  ) : null}
+                </Space>
+              </section>
+            ) : null}
           </Space>
 
           {targetType === 'host' && !targetReady && !isHostContextBlocked ? (
@@ -815,29 +1008,44 @@ function DeployTaskWorkbenchModalInner({
                   }
                 />
               ) : null}
-              <div className="deploy-workbench__row-2">
-                <div className="deploy-workbench__field">
-                  <label htmlFor="workbench-ssh-credential" className="deploy-workbench__field-label">
-                    {t('business.deploy.task.credentialRefId')}
-                  </label>
-                  <Select
-                    id="workbench-ssh-credential"
-                    value={effectiveSshCredentialRefId}
-                    placeholder={t('business.deploy.task.credentialRefIdPlaceholder')}
-                    aria-label={t('business.deploy.task.credentialRefId')}
-                    onChange={(value) => {
-                      setSshCredentialRefId(value as number | undefined);
-                      setSshInputDirty(true);
-                      setAppliedSshPayload(null);
-                    }}
-                  >
-                    {credentials.map((item) => (
-                      <Select.Option key={item.id} value={item.id}>
-                        {`${item.name}（${item.username} · ${item.authMode === 'private_key' ? t('business.deploy.task.authMode.privateKey') : t('business.deploy.task.authMode.password')}）`}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </div>
+              <div className="deploy-workbench__field">
+                <label htmlFor="workbench-ssh-credential" className="deploy-workbench__field-label">
+                  {t('business.deploy.task.credentialRefId')}
+                </label>
+                <Select
+                  id="workbench-ssh-credential"
+                  value={effectiveSshCredentialRefId}
+                  placeholder={t('business.deploy.task.credentialRefIdPlaceholder')}
+                  aria-label={t('business.deploy.task.credentialRefId')}
+                  onChange={(value) => {
+                    setSshCredentialRefId(value as number | undefined);
+                    setSshInputDirty(true);
+                    setAppliedSshPayload(null);
+                  }}
+                >
+                  {credentials.map((item) => (
+                    <Select.Option key={item.id} value={item.id}>
+                      {`${item.name}（${item.username} · ${item.authMode === 'private_key' ? t('business.deploy.task.authMode.privateKey') : t('business.deploy.task.authMode.password')}）`}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </div>
+              <Alert
+                type={effectiveSshHostFingerprint.trim() ? 'success' : 'info'}
+                content={
+                  effectiveSshHostFingerprint.trim()
+                    ? t('business.deploy.workbench.hostKeyPinnedNotice', { fingerprint: effectiveSshHostFingerprint.trim() })
+                    : t('business.deploy.workbench.hostKeyAutoPinNotice')
+                }
+                action={
+                  <Button size="mini" type="text" onClick={() => setShowManualFingerprint((prev) => !prev)}>
+                    {showManualFingerprint
+                      ? t('business.deploy.workbench.hideManualFingerprint')
+                      : t('business.deploy.workbench.showManualFingerprint')}
+                  </Button>
+                }
+              />
+              {showManualFingerprint ? (
                 <div className="deploy-workbench__field">
                   <label htmlFor="workbench-ssh-fingerprint" className="deploy-workbench__field-label">
                     {t('business.deploy.task.hostFingerprint')}
@@ -853,16 +1061,16 @@ function DeployTaskWorkbenchModalInner({
                     }}
                   />
                 </div>
-              </div>
+              ) : null}
               {!effectiveAppliedSshPayload ? (
                 <Alert
                   type="info"
-                  content={t('business.deploy.workbench.sshPreviewPrompt')}
+                  content={t('business.deploy.workbench.sshPreviewPromptNoFingerprint')}
                   action={
                     <Button
                       size="small"
                       type="primary"
-                      disabled={!effectiveSshCredentialRefId || !effectiveSshHostFingerprint.trim()}
+                      disabled={!effectiveSshCredentialRefId}
                       onClick={handleLoadSshPreviewNow}
                     >
                       {t('business.deploy.workbench.loadPreviewNow')}

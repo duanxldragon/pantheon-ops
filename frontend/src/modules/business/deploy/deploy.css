@@ -656,6 +656,35 @@
   overflow-wrap: anywhere;
 }
 
+.deploy-result-monitoring {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-muted);
+}
+
+.deploy-result-monitoring__meta {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.deploy-result-monitoring__title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.deploy-result-monitoring__hint {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 768px) {
   .deploy-workbench__row-2 {
     grid-template-columns: 1fr;

@@ -37,6 +37,7 @@ import {
   buildStandardPagination,
 } from '../../../components';
 import { formatDateTime } from '../../../core/format/dateTime';
+import { parseAlertKeywordDeepLink } from './observabilityDeepLink';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import {
   ackAlertEvent,
@@ -486,7 +487,7 @@ export default function AlertCenter() {
   const [searchParams, setSearchParams] = useSearchParams();
   const generation = useRef(0);
   const statusFilter = searchParams.get('status') === 'error' ? 'error' : undefined;
-  const keywordFilter = searchParams.get('keyword')?.slice(0, 128);
+  const keywordFilter = parseAlertKeywordDeepLink(searchParams.toString()) || undefined;
   const initialTab = useMemo(() => {
     const requested = searchParams.get('tab');
     if (requested === 'rules' || requested === 'events' || requested === 'channels') {
@@ -495,7 +496,7 @@ export default function AlertCenter() {
     return statusFilter === 'error' ? 'rules' : 'events';
   }, [searchParams, statusFilter]);
   const [activeTab, setActiveTab] = useState<string>(initialTab);
-  const [eventKeyword, setEventKeyword] = useState('');
+  const [eventKeyword, setEventKeyword] = useState(() => keywordFilter ?? '');
   const [eventStatusFilter, setEventStatusFilter] = useState<string | undefined>(undefined);
   const [eventSeverityFilter, setEventSeverityFilter] = useState<string | undefined>(undefined);
   const [rules, setRules] = useState<AlertRuleRow[]>([]);

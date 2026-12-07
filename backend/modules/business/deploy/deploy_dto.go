@@ -255,6 +255,7 @@ type StartTaskRequest struct {
 	CredentialRefID uint64 `json:"credentialRefId"`
 	TimeoutSeconds  int    `json:"timeoutSeconds"`
 	HostFingerprint string `json:"hostFingerprint"`
+	AutoPinHostKey  bool   `json:"autoPinHostKey"`
 
 	IdempotencyKey string `json:"-"`
 	SSHUser        string `json:"-"`
