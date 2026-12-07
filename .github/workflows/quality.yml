@@ -168,6 +168,9 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Check docs frontmatter
+        # Advisory (2026-12-07 gate-lightening): metadata ceremony stays visible
+        # without blocking delivery; real engineering/security/overlay gates stay blocking.
+        continue-on-error: true
         run: npm run check:docs-frontmatter
 
       - name: Check encoding integrity
@@ -182,13 +185,18 @@ jobs:
         run: npm run check:structure
 
       - name: Check task packet template
+        continue-on-error: true
         run: npm run check:task-packet-template
 
       - name: Check PR governance template
         run: npm run check:pr-governance
 
       - name: Validate PR governance body
+        # Advisory (2026-12-07 gate-lightening): PR-body harness ceremony stays visible
+        # without blocking solo-maintainer delivery; real build/test/security/UI/overlay
+        # gates remain blocking.
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        continue-on-error: true
         run: node scripts/check-pr-governance.mjs --event "$GITHUB_EVENT_PATH"
 
       - name: Check business overlay contract
