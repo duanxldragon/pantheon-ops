@@ -2,8 +2,11 @@ import type { QueryDuration, QueryTime } from './api';
 
 function escapePromQLRegexLiteral(value: string): string {
   const singleLine = value.replaceAll(/[\r\n]+/g, ' ').trim();
-  const regexEscaped = singleLine.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return regexEscaped.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return singleLine.replaceAll(/[.*+?^${}()|[\]\\"]/g, (ch) => {
+    if (ch === '\\') return '\\\\\\\\';
+    if (ch === '"') return '\\"';
+    return `\\\\${ch}`;
+  });
 }
 
 function escapeLogQLQuoted(value: string): string {

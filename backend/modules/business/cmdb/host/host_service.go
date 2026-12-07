@@ -605,6 +605,35 @@ func (s *HostService) collectCommandTimeout() time.Duration {
 	return defaultSSHCollectCommandTimeout
 }
 
+func dialSSHWithTimeout(addr string, config *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
+	if timeout <= 0 {
+		timeout = defaultSSHCollectTTL
+	}
+	connectCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(connectCtx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	cancelJoined := make(chan struct{})
+	stopCancel := context.AfterFunc(connectCtx, func() {
+		defer close(cancelJoined)
+		_ = conn.Close()
+	})
+	sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, config)
+	if !stopCancel() {
+		<-cancelJoined
+		if connectCtx.Err() != nil {
+			err = connectCtx.Err()
+		}
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return ssh.NewClient(sshConn, chans, reqs), nil
+}
+
 func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.DataScopeReq) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
@@ -640,7 +669,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		Timeout:         s.collectTimeout(),
 	}
 
-	client, err := ssh.Dial("tcp", addr, config)
+	client, err := dialSSHWithTimeout(addr, config, s.collectTimeout())
 	if err != nil {
 		if strings.Contains(err.Error(), "cmdbhost.ssh_host_key_mismatch") {
 			return nil, errors.New("cmdbhost.ssh_host_key_mismatch")

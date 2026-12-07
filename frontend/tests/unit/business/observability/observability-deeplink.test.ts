@@ -43,6 +43,9 @@ describe('observability deep-link parameter parsing', () => {
     expect(parseMetricsDeepLink('?host=web-01%0Aweb-02').query).toBe(
       'up{instance=~"web-01 web-02.*"}',
     );
+    expect(parseMetricsDeepLink('?host=a\\b"c').query).toBe(
+      'up{instance=~"a\\\\\\\\b\\"c.*"}',
+    );
   });
 
   it('parses alert keyword from keyword or host query params', () => {

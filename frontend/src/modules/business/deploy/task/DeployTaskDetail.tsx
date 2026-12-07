@@ -1156,7 +1156,7 @@ export default function DeployTaskDetail() {
         let target: MonitoringTargetRow | undefined;
         if (canViewMonitoring) {
           try {
-            const listResp = await getMonitoringTargetList(undefined, true);
+            const listResp = await getMonitoringTargetList(undefined, true, args.hostId);
             target = (listResp.items || []).find(
               (item) => item.hostId === args.hostId && item.endpoint === endpoint,
             );
@@ -1316,7 +1316,7 @@ export default function DeployTaskDetail() {
     if (!canViewMonitoring || !returnHost || returnHost.hostId <= 0) return;
     handledMonitoringTaskRef.current = task.id;
     let active = true;
-    void getMonitoringTargetList(undefined, true)
+    void getMonitoringTargetList(undefined, true, returnHost.hostId)
       .then((resp) => {
         if (!active) return;
         const existing = (resp.items || []).find((item) => item.hostId === returnHost.hostId);

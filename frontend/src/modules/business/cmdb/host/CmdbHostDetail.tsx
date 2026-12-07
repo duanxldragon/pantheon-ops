@@ -262,7 +262,7 @@ export default function CmdbHostDetail() {
   const loadMonitoringTargets = useCallback(async () => {
     if (!validId || !canViewMonitoring) return;
     try {
-      const resp = await getMonitoringTargetList(undefined, true);
+      const resp = await getMonitoringTargetList(undefined, true, hostId);
       setMonitoringTargets((resp.items || []).filter((item) => item.hostId === hostId));
     } catch {
       setMonitoringTargets([]);

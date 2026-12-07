@@ -12,7 +12,7 @@
     "foundation": "pantheon-base-v0.20.0",
     "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
     "environment": "Windows host + native MySQL 8.0 (isolated DB pantheon_ops_accept_p2_20261207 & testmysql) + Redis (127.0.0.1:6379) + MinGW64 GCC + Go 1.26.11 + Node v24.14.0 + Vite 8.4.0 + Vitest 5.1.2 + Playwright Chromium",
-    "head": "1c91822c"
+    "head": "0ba616fd"
   },
   "commands": [
     {
@@ -58,18 +58,30 @@
       "notes": "59/59 live backend smoke tests PASS (cmdb 10/10, deploy:api 5/5, deploy 18/18, service 21/21, observability 5/5) against freshly migrated DB including 000053. Temporary binary, logs, and isolated DB removed after run."
     },
     {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go test -race -count=1 -v -run \"TestCollectHostKeyCallbackAutoPinAndStrictEnforcement|TestValidateDefaultCredentialEnforcesResolverAndTenantScope|TestDialSSHWithTimeoutBoundsHangingHandshake\" ./modules/business/cmdb/host && go test -race -count=1 -v -run \"TestMonitoringTargetHTTPSDAndProbe\" ./modules/business/observability",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 DATA RACE: verified dialSSHWithTimeout bounds hanging SSH handshakes (0.25s) and observability monitoring target HTTP-SD/probe with hostId filter."
+    },
+    {
+      "command": "GitHub CI Backend Tests (Linux MySQL -race full modules/business/...) & SonarCloud Code Analysis (PR #253)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Hosted CI Backend Tests passed full Linux MySQL -race including full modules/business/deploy; SonarCloud Quality Gate status=OK."
+    },
+    {
       "command": "Isolated real Linux SSH host + live node_exporter probe end-to-end acceptance",
       "cwd": ".",
       "status": "not-run",
       "exitCode": null,
-      "notes": "No authorized isolated SSH target host provisioned in this session; documented explicitly in live/runtime-gap.md."
+      "notes": "Local Windows TUN proxy virtual interface (198.18.0.1) intercepts TCP :22/:9100 to the authorized target host (3ms fake ACK followed by SSH handshake stall and :9100 timeout). Probe uncovered and fixed missing SSH handshake deadline in cmdb/host/host_service.go; live E2E acceptance stays blocked until target IP is bypassed to DIRECT on the local proxy."
     }
   ],
-  "runtimeGap": "Isolated real Linux SSH host + live exporter probe acceptance, full Linux MySQL modules/business/deploy -race in hosted CI, >100 monitoring target pagination follow-up, and maintainer visual/functional walkthrough remain open before transitioning manifest status to completed.",
+  "runtimeGap": "Isolated real Linux SSH host + live exporter probe acceptance (blocked by local Windows TUN proxy 198.18.0.1 intercepting target :22/:9100) and maintainer visual/functional walkthrough remain open before transitioning manifest status to completed.",
   "knownGaps": [
-    "No authorized isolated Linux SSH target host with live exporter was provisioned in this session (documented in live/runtime-gap.md).",
-    "Full modules/business/deploy Go -race relies on hosted CI Backend Tests (targeted deploy auto-pin, openHostSSHRunner, preview, and migration tests passed locally with 0 DATA RACE).",
-    "getMonitoringTargetList fetches page=1&pageSize=100 without a backend hostId filter (non-blocking info gap for tenants with >100 monitoring targets).",
+    "Real Linux SSH host + live exporter probe acceptance is blocked in this local environment by Windows TUN proxy (198.18.0.1) stalling :22/:9100 traffic; requires adding target IP to proxy DIRECT bypass rules to execute the prepared live script.",
     "Maintainer final visual and functional walkthrough remains open."
   ],
   "runtimeLogs": [

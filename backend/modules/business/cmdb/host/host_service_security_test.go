@@ -3,8 +3,10 @@ package host
 import (
 	"context"
 	"errors"
+	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -127,5 +129,41 @@ func TestValidateDefaultCredentialEnforcesResolverAndTenantScope(t *testing.T) {
 	resolver.err = nil
 	if err := svc.validateDefaultCredential(55, 7, nil); err != nil {
 		t.Fatalf("expected authorized credential to pass, got %v", err)
+	}
+}
+
+func TestDialSSHWithTimeoutBoundsHangingHandshake(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		conn, acceptErr := ln.Accept()
+		if acceptErr == nil {
+			accepted <- conn
+		}
+	}()
+	defer func() {
+		select {
+		case c := <-accepted:
+			_ = c.Close()
+		default:
+		}
+	}()
+
+	start := time.Now()
+	_, err = dialSSHWithTimeout(ln.Addr().String(), &ssh.ClientConfig{
+		User:            "root",
+		HostKeyCallback: hostKeyCallback("SHA256:dummy"),
+	}, 250*time.Millisecond)
+	elapsed := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("expected prompt handshake timeout, took %v", elapsed)
 	}
 }

@@ -1,8 +1,8 @@
 # Verification Summary: 2026-12-07-ops-golden-path-closure
 
 - **Task**: 主机接入→部署→服务→监控黄金路径闭环（包 2，`business/*` 业务域）
-- **Baseline / Candidate**: 基于 PR #250 (`1c91822c`) + 锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)；最终候选后端二进制 SHA256 `D1F5DA51ACC3AE4BCE2DFFF6C08E17289BD8B1189F1DAC18CD60CCE48D2365C3`
-- **Status**: `in-progress` — 代码实现、迁移 000053、独立 L2 安全与代码评审（`approved`）、真实 MySQL CGO `-race`、全量前端单测/构建/5 语言审计、`check:shared-drift` / `test:business-overlay` 及 **59/59 真后端隔离 Playwright 烟测**均已通过；保留真实隔离 SSH 主机 + Exporter 实测、托管 CI 完整 `business/deploy` `-race` 与维护者终验作为显式 gap（manifest 维持 `in-progress`）
+- **Baseline / Candidate**: 基于 PR #250 (`0ba616fd`, 含最新 `origin/main` + `k8s-pages.spec.ts` 标题修复) + 锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)；候选后端在托管 CI 完整 Linux MySQL `-race` 与本地真后端隔离烟测均已验证
+- **Status**: `in-progress` — 代码实现、迁移 000053、独立 L2 安全与代码评审（`approved`）、托管 CI 完整 Linux MySQL `-race`（含 `business/deploy`）、SonarCloud 质量门禁（`OK`）、CodeQL `js/double-escaping` 修复、CMDB SSH 采集握手超时收敛（`dialSSHWithTimeout`）、监控目标 `hostId` 过滤（关闭 `>100` 分页缺口）、全量前端单测/构建/5 语言审计、`check:shared-drift` / `test:business-overlay` 及 **59/59 真后端隔离 Playwright 烟测**均已通过；保留真实隔离 SSH 主机 + Exporter 实测（当前受本机 TUN 代理 `198.18.0.1` 劫持阻塞，需维护者加直连规则后复跑）与维护者终验作为显式 gap（manifest 维持 `in-progress`）
 
 ## Goal & Scope
 
@@ -26,9 +26,13 @@
 ## 2. 验收记录与门禁状态（A1–A4）
 
 - **后端构建与 Windows MinGW64 CGO `-race`（真实 MySQL 8.0）**：
-  - `go build ./cmd/server`（候选二进制 SHA256 `D1F5DA51ACC3AE4BCE2DFFF6C08E17289BD8B1189F1DAC18CD60CCE48D2365C3`）通过；
-  - `opsinit`（含新增 `TestOpsDashboardProviderCountsDegradedArgoFromRealTable`）、`cmdb`、`cmdb/group`、`cmdb/host`（含 `TestCollectHostKeyCallbackAutoPinAndStrictEnforcement` 与 `TestValidateDefaultCredentialEnforcesResolverAndTenantScope`）、`cmdb/label`、`service` 全包 CGO `-race` 通过（0 DATA RACE）；
+  - `go build ./cmd/server` 与托管 GitHub CI `Backend Tests`（完整 Linux MySQL `-race`，含完整 `modules/business/deploy`）通过，`SonarCloud Code Analysis` 质量门禁 `OK`；
+  - 本地 `opsinit`（含新增 `TestOpsDashboardProviderCountsDegradedArgoFromRealTable`）、`cmdb`、`cmdb/group`、`cmdb/host`（含 `TestCollectHostKeyCallbackAutoPinAndStrictEnforcement`、`TestValidateDefaultCredentialEnforcesResolverAndTenantScope` 与新增 `TestDialSSHWithTimeoutBoundsHangingHandshake`）、`cmdb/label`、`service`、`observability`（含 `TestMonitoringTargetHTTPSDAndProbe` 与新增 `hostId` 后端查询过滤）CGO `-race` 通过（0 DATA RACE）；
   - `deploy` 定向 CGO `-race`（`TestNormalizeDeploySSHHostFingerprint` 7 子用例、`TestOpenHostSSHRunnerFailClosedAndTenantScoped` 3 子用例、`TestPreview*` 全套、`TestDeployCredentialScopeMigrationIsIdempotent`）全部通过（0 DATA RACE）。
+- **PR #253 后续门禁与生产加固修复**：
+  - 修复 CodeQL Alert #88（`js/double-escaping`）：将 `observabilityDeepLink.ts` 中 `escapePromQLRegexLiteral` 重写为单遍字符替换并补测反斜杠/双引号组合；
+  - 关闭监控目标 `>100` 分页缺口：后端 `TargetListQuery` / `ListTargets` 支持 `hostId` 查询过滤，`observability/api.ts`、`CmdbHostDetail.tsx`、`DeployTaskDetail.tsx` 按 `hostId` 精确拉取；
+  - 修复真机 SSH 探测暴露的真实缺陷：`cmdb/host/host_service.go` 原 `ssh.Dial` 未限制握手阶段 I/O 超时，改为 `dialSSHWithTimeout`（`net.Dialer.DialContext` + `context.AfterFunc` + `ssh.NewClientConn`）并补 `TestDialSSHWithTimeoutBoundsHangingHandshake` 回归。
 - **前端类型/规范/构建/本地化/单测**：
   - `tsc -b` 0 error、`eslint .` 0 error / 0 warning、14 项 `prebuild` 契约门禁全过、`vite build`（2174 模块）通过；
   - `audit:i18n-locales` 5 语言 5724/5724 keys（0 缺失 / 0 多余 / 0 空值，新增 48 键全部同步至模块 JSON 与运行时 TS 资源）；
@@ -42,4 +46,4 @@
 
 ## Remaining Explicit Gaps
 
-见 [runtime-gap.md](./live/runtime-gap.md)。因真实隔离 SSH 目标主机实测、托管 CI 完整 Linux MySQL `modules/business/deploy` `-race` 与维护者最终视觉/功能验收仍开放，任务 manifest 状态保持 `in-progress`。
+见 [runtime-gap.md](./live/runtime-gap.md)。托管 CI 完整 Linux MySQL `-race` 与监控目标 `hostId` 分页缺口均已关闭；因真实隔离 SSH 目标主机实测受本机 TUN 代理（`198.18.0.1`）劫持尚未跑通，且维护者最终视觉/功能验收仍开放，任务 manifest 状态保持 `in-progress`。

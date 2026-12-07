@@ -127,11 +127,11 @@ export const createDatasource = (data: DatasourcePayload) => {
   });
 };
 
-export const getMonitoringTargetList = (signal?: AbortSignal, skipErrorMessage?: boolean) => {
+export const getMonitoringTargetList = (signal?: AbortSignal, skipErrorMessage?: boolean, hostId?: number) => {
   return apiRequest<{ items: MonitoringTargetRow[]; total: number; page: number; pageSize: number }>({
     url: '/business/observability/targets',
     method: 'GET',
-    params: { page: 1, pageSize: 100 },
+    params: { page: 1, pageSize: 100, ...(hostId && hostId > 0 ? { hostId } : {}) },
     skipErrorMessage,
     signal,
   });
