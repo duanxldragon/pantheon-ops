@@ -87,7 +87,8 @@ test.describe('Observability and file distribution Web smoke', () => {
       await page.screenshot({ path: testInfo.outputPath('observability-monitoring-desktop.png') });
 
       await page.goto('/business/observability/alerts', { waitUntil: 'domcontentloaded' });
-      const ruleCard = page.locator('.system-list__table-card');
+      await page.getByRole('tab', { name: /告警规则|Alert Rules/i }).click();
+      const ruleCard = page.locator('.arco-tabs-content-item-active .system-list__table-card');
       await expect(ruleCard).toContainText(`${token}-rule`);
       const ruleSwitch = ruleCard.getByRole('switch').first();
       await expect(ruleSwitch).toBeVisible();

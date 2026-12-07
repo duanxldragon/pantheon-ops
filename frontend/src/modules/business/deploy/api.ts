@@ -296,6 +296,7 @@ export interface StartDeployTaskPayload {
   credentialRefId?: number;
   timeoutSeconds?: number;
   hostFingerprint?: string;
+  autoPinHostKey?: boolean;
 }
 
 export interface MarkHostResultPayload {

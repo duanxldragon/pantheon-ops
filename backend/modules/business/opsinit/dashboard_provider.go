@@ -147,10 +147,10 @@ func (p *opsDashboardProvider) countFailedFiledist(ctx context.Context, tenantID
 }
 
 func (p *opsDashboardProvider) countDegradedArgo(ctx context.Context, tenantID uint64, tctx *tenant.Context) int64 {
-	if !p.db.WithContext(ctx).Migrator().HasTable("biz_cicd_argocd_application") {
+	if !p.db.WithContext(ctx).Migrator().HasTable("biz_argocd_application") {
 		return 0
 	}
-	return p.finishCount(p.db.WithContext(ctx).Table("biz_cicd_argocd_application").Where("(sync_status != ? OR health_status != ?) AND deleted_at IS NULL", "Synced", "Healthy"), tenantID, tctx)
+	return p.finishCount(p.db.WithContext(ctx).Table("biz_argocd_application").Where("(sync_status != ? OR health_status != ?) AND deleted_at IS NULL", "Synced", "Healthy"), tenantID, tctx)
 }
 
 func opsSeverity(count int64) string {

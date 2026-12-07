@@ -258,30 +258,34 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes
 		businessScopeName = scopeRecord.Name
 		status = "assigned"
 	}
+	if err := s.validateDefaultCredential(req.DefaultCredentialRefID, businessScopeID, dataScope); err != nil {
+		return nil, err
+	}
 	host := Host{
-		TenantID:          s.TenantOwnerID(),
-		Hostname:          req.Hostname,
-		IP:                req.IP,
-		SSHPort:           req.SSHPort,
-		OS:                req.OS,
-		OSVersion:         req.OSVersion,
-		CPUCores:          req.CPUCores,
-		MemoryGB:          req.MemoryGB,
-		DiskGB:            req.DiskGB,
-		LabelValues:       datatypes.JSON(labelsJSON),
-		BusinessScopeID:   businessScopeID,
-		BusinessScopeCode: businessScopeCode,
-		BusinessScopeName: businessScopeName,
-		DeptID:            deptID,
-		Owner:             req.Owner,
-		Remark:            req.Remark,
-		Status:            status,
-		LifecycleState:    status,
-		ConnectivityState: HostConnectivityUnknown,
-		SourceType:        HostSourceManual,
-		StateVersion:      1,
-		CreatedBy:         createdBy,
-		UpdatedBy:         createdBy,
+		TenantID:               s.TenantOwnerID(),
+		Hostname:               req.Hostname,
+		IP:                     req.IP,
+		SSHPort:                req.SSHPort,
+		DefaultCredentialRefID: req.DefaultCredentialRefID,
+		OS:                     req.OS,
+		OSVersion:              req.OSVersion,
+		CPUCores:               req.CPUCores,
+		MemoryGB:               req.MemoryGB,
+		DiskGB:                 req.DiskGB,
+		LabelValues:            datatypes.JSON(labelsJSON),
+		BusinessScopeID:        businessScopeID,
+		BusinessScopeCode:      businessScopeCode,
+		BusinessScopeName:      businessScopeName,
+		DeptID:                 deptID,
+		Owner:                  req.Owner,
+		Remark:                 req.Remark,
+		Status:                 status,
+		LifecycleState:         status,
+		ConnectivityState:      HostConnectivityUnknown,
+		SourceType:             HostSourceManual,
+		StateVersion:           1,
+		CreatedBy:              createdBy,
+		UpdatedBy:              createdBy,
 	}
 	if host.SSHPort == 0 {
 		// No explicit port: persist the platform-configured default (fallback 22)
@@ -317,7 +321,7 @@ func (s *HostService) Update(id uint64, req UpdateHostRequest, updatedBy string,
 	if err != nil {
 		return nil, err
 	}
-	updates, err := s.buildHostUpdates(id, req, host.Status, dataScope)
+	updates, err := s.buildHostUpdates(id, req, host, dataScope)
 	if err != nil {
 		return nil, err
 	}
@@ -344,18 +348,43 @@ func (s *HostService) findHostForUpdate(id uint64, dataScope *common.DataScopeRe
 	return &host, nil
 }
 
-func (s *HostService) buildHostUpdates(id uint64, req UpdateHostRequest, currentStatus string, dataScope *common.DataScopeReq) (map[string]interface{}, error) {
+func (s *HostService) buildHostUpdates(id uint64, req UpdateHostRequest, current *Host, dataScope *common.DataScopeReq) (map[string]interface{}, error) {
 	updates := map[string]interface{}{}
 	if err := s.applyHostIPUpdate(updates, req, id); err != nil {
 		return nil, err
 	}
-	if err := s.applyHostScopeUpdate(updates, req, currentStatus, dataScope); err != nil {
+	if err := s.applyHostScopeUpdate(updates, req, current.Status, dataScope); err != nil {
 		return nil, err
+	}
+	effectiveScopeID := current.BusinessScopeID
+	if req.BusinessScopeID != nil {
+		effectiveScopeID = *req.BusinessScopeID
+	}
+	if req.DefaultCredentialRefID != nil {
+		if err := s.validateDefaultCredential(*req.DefaultCredentialRefID, effectiveScopeID, dataScope); err != nil {
+			return nil, err
+		}
 	}
 	if err := applyHostScalarUpdates(updates, req, dataScope); err != nil {
 		return nil, err
 	}
 	return updates, nil
+}
+
+func (s *HostService) validateDefaultCredential(credID, businessScopeID uint64, dataScope *common.DataScopeReq) error {
+	if credID == 0 {
+		return nil
+	}
+	if s.credentialResolver == nil {
+		return errors.New("cmdbhost.credential_resolver_not_configured")
+	}
+	_, err := s.credentialResolver.ResolveHostCredential(
+		tenantcontext.With(context.Background(), s.TenantCtx),
+		credID,
+		businessScopeID,
+		dataScope,
+	)
+	return err
 }
 
 func (s *HostService) applyHostIPUpdate(updates map[string]interface{}, req UpdateHostRequest, id uint64) error {
@@ -377,6 +406,7 @@ func (s *HostService) applyHostScopeUpdate(updates map[string]interface{}, req U
 		updates["business_scope_id"] = uint64(0)
 		updates["business_scope_code"] = ""
 		updates["business_scope_name"] = ""
+		updates["default_credential_ref_id"] = uint64(0)
 		if currentStatus == "assigned" {
 			updates["status"] = "pending"
 		}
@@ -401,6 +431,9 @@ func applyHostScalarUpdates(updates map[string]interface{}, req UpdateHostReques
 	}
 	if req.SSHPort != nil {
 		updates["ssh_port"] = *req.SSHPort
+	}
+	if req.DefaultCredentialRefID != nil {
+		updates["default_credential_ref_id"] = *req.DefaultCredentialRefID
 	}
 	if req.OS != nil {
 		updates["os"] = *req.OS
@@ -472,14 +505,25 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 	return nil
 }
 
-func (s *HostService) resolveCollectAuth(req CollectRequest, host *Host, dataScope *common.DataScopeReq) (string, []ssh.AuthMethod, error) {
+func effectiveCollectCredentialID(req CollectRequest, host *Host) uint64 {
 	if req.CredentialID > 0 {
+		return req.CredentialID
+	}
+	if strings.TrimSpace(req.SSHUser) == "" && host != nil && host.DefaultCredentialRefID > 0 {
+		return host.DefaultCredentialRefID
+	}
+	return 0
+}
+
+func (s *HostService) resolveCollectAuth(req CollectRequest, host *Host, dataScope *common.DataScopeReq) (string, []ssh.AuthMethod, error) {
+	effectiveCredID := effectiveCollectCredentialID(req, host)
+	if effectiveCredID > 0 {
 		if s.credentialResolver == nil {
 			return "", nil, errors.New("cmdbhost.credential_resolver_not_configured")
 		}
 		cred, err := s.credentialResolver.ResolveHostCredential(
 			tenantcontext.With(context.Background(), s.TenantCtx),
-			req.CredentialID,
+			effectiveCredID,
 			host.BusinessScopeID,
 			dataScope,
 		)
@@ -517,9 +561,41 @@ func resolveCollectFingerprint(req CollectRequest, host *Host) (string, error) {
 		fingerprint = strings.TrimSpace(host.SSHHostFingerprint)
 	}
 	if fingerprint == "" {
+		if req.AutoPinHostKey || req.TrustNewHostKey {
+			return "", nil
+		}
 		return "", errors.New("cmdbhost.ssh_host_key_required")
 	}
 	return fingerprint, nil
+}
+
+func collectHostKeyCallback(expectedFingerprint string, autoPin, trustNew bool, captured *string) (ssh.HostKeyCallback, error) {
+	expected := strings.TrimSpace(expectedFingerprint)
+	if expected != "" && !trustNew {
+		return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+			observed := strings.TrimSpace(ssh.FingerprintSHA256(key))
+			if observed != expected {
+				return errors.New("cmdbhost.ssh_host_key_mismatch")
+			}
+			if captured != nil {
+				*captured = observed
+			}
+			return nil
+		}, nil
+	}
+	if !autoPin && !trustNew {
+		return nil, errors.New("cmdbhost.ssh_host_key_required")
+	}
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		observed := strings.TrimSpace(ssh.FingerprintSHA256(key))
+		if observed == "" {
+			return errors.New("cmdbhost.ssh_host_key_required")
+		}
+		if captured != nil {
+			*captured = observed
+		}
+		return nil
+	}, nil
 }
 
 func (s *HostService) collectCommandTimeout() time.Duration {
@@ -545,6 +621,12 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	if err != nil {
 		return nil, err
 	}
+	var capturedFingerprint string
+	keyCallback, err := collectHostKeyCallback(fingerprint, req.AutoPinHostKey, req.TrustNewHostKey, &capturedFingerprint)
+	if err != nil {
+		return nil, err
+	}
+	effectiveCredID := effectiveCollectCredentialID(req, &host)
 	sshUser, authMethods, err := s.resolveCollectAuth(req, &host, dataScope)
 	if err != nil {
 		return nil, err
@@ -554,12 +636,15 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	config := &ssh.ClientConfig{
 		User:            sshUser,
 		Auth:            authMethods,
-		HostKeyCallback: hostKeyCallback(fingerprint),
+		HostKeyCallback: keyCallback,
 		Timeout:         s.collectTimeout(),
 	}
 
 	client, err := ssh.Dial("tcp", addr, config)
 	if err != nil {
+		if strings.Contains(err.Error(), "cmdbhost.ssh_host_key_mismatch") {
+			return nil, errors.New("cmdbhost.ssh_host_key_mismatch")
+		}
 		return nil, errors.New("cmdbhost.ssh_connect_failed")
 	}
 	defer client.Close()
@@ -571,6 +656,10 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		return nil, errors.New("cmdbhost.collect_failed")
 	}
 
+	pinnedFingerprint := strings.TrimSpace(capturedFingerprint)
+	if pinnedFingerprint == "" {
+		pinnedFingerprint = fingerprint
+	}
 	normalizeHostState(&host)
 	now := time.Now()
 	nextStatus := hostStatusFromState(host.LifecycleState, HostConnectivityReachable)
@@ -583,9 +672,12 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		"connectivity_state":       HostConnectivityReachable,
 		"connectivity_observed_at": &now,
 		"status":                   nextStatus,
-		"ssh_host_fingerprint":     fingerprint,
+		"ssh_host_fingerprint":     pinnedFingerprint,
 		"state_version":            gorm.Expr("state_version + 1"),
 		"updated_at":               now,
+	}
+	if effectiveCredID > 0 && (req.SaveDefaultCredential || host.DefaultCredentialRefID == 0) {
+		updates["default_credential_ref_id"] = effectiveCredID
 	}
 	if err := s.db.Model(&host).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
@@ -842,6 +934,7 @@ func hostToResponse(h *Host, groupIndex hostGroupIndex) HostResponse {
 		IP:                     h.IP,
 		SSHPort:                h.SSHPort,
 		SSHHostFingerprint:     h.SSHHostFingerprint,
+		DefaultCredentialRefID: h.DefaultCredentialRefID,
 		OS:                     h.OS,
 		OSVersion:              h.OSVersion,
 		CPUCores:               h.CPUCores,

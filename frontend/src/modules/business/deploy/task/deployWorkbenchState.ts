@@ -87,8 +87,19 @@ export interface PendingStartIntent {
   savedAt: string;
 }
 
+export interface PendingMonitoringIntent {
+  taskId: number;
+  hostId: number;
+  hostIp: string;
+  hostname: string;
+  businessScopeId: number;
+  port: number;
+  metricsPath: string;
+}
+
 const HOST_FINGERPRINT_STORAGE_PREFIX = 'pantheon.cmdb.host.fingerprint.';
 const PENDING_START_STORAGE_PREFIX = 'pantheon.deploy.pendingStart.';
+const PENDING_MONITORING_STORAGE_PREFIX = 'pantheon.deploy.pendingMonitoring.';
 
 export function readRememberedHostFingerprint(hostId?: number): string {
   if (!hostId || hostId <= 0) return '';
@@ -153,6 +164,55 @@ export function writePendingStartIntent(intent: PendingStartIntent): void {
 export function clearPendingStartIntent(taskId: number): void {
   try {
     globalThis.sessionStorage?.removeItem(`${PENDING_START_STORAGE_PREFIX}${taskId}`);
+  } catch {
+    // Ignore storage failures in restricted contexts.
+  }
+}
+
+export function readPendingMonitoringIntent(taskId: number): PendingMonitoringIntent | null {
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) return null;
+  try {
+    const raw = globalThis.sessionStorage?.getItem(`${PENDING_MONITORING_STORAGE_PREFIX}${taskId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingMonitoringIntent>;
+    if (
+      parsed.taskId !== taskId ||
+      typeof parsed.hostId !== 'number' ||
+      parsed.hostId <= 0 ||
+      typeof parsed.hostIp !== 'string' ||
+      !parsed.hostIp.trim()
+    ) {
+      return null;
+    }
+    return {
+      taskId: parsed.taskId,
+      hostId: parsed.hostId,
+      hostIp: parsed.hostIp.trim(),
+      hostname: typeof parsed.hostname === 'string' ? parsed.hostname : '',
+      businessScopeId: typeof parsed.businessScopeId === 'number' ? parsed.businessScopeId : 0,
+      port: typeof parsed.port === 'number' && parsed.port > 0 ? parsed.port : 9100,
+      metricsPath: typeof parsed.metricsPath === 'string' && parsed.metricsPath.trim() ? parsed.metricsPath.trim() : '/metrics',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writePendingMonitoringIntent(intent: PendingMonitoringIntent): void {
+  if (!Number.isSafeInteger(intent.taskId) || intent.taskId <= 0) return;
+  try {
+    globalThis.sessionStorage?.setItem(
+      `${PENDING_MONITORING_STORAGE_PREFIX}${intent.taskId}`,
+      JSON.stringify(intent),
+    );
+  } catch {
+    // Ignore storage failures in restricted contexts.
+  }
+}
+
+export function clearPendingMonitoringIntent(taskId: number): void {
+  try {
+    globalThis.sessionStorage?.removeItem(`${PENDING_MONITORING_STORAGE_PREFIX}${taskId}`);
   } catch {
     // Ignore storage failures in restricted contexts.
   }
@@ -337,6 +397,7 @@ export function isPayloadEqualForStart(
   return (
     (left.credentialRefId || 0) === (right.credentialRefId || 0) &&
     (left.timeoutSeconds || 0) === (right.timeoutSeconds || 0) &&
-    (left.hostFingerprint || '').trim() === (right.hostFingerprint || '').trim()
+    (left.hostFingerprint || '').trim() === (right.hostFingerprint || '').trim() &&
+    Boolean(left.autoPinHostKey) === Boolean(right.autoPinHostKey)
   );
 }

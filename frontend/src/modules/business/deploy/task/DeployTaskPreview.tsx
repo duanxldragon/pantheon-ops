@@ -38,13 +38,13 @@ export interface DeployTaskPreviewProps {
 
 export default function DeployTaskPreview(props: Readonly<DeployTaskPreviewProps>) {
   const { taskId, taskStateVersion, payload } = props;
-  const intentKey = JSON.stringify([taskId, taskStateVersion || '', payload.credentialRefId, payload.timeoutSeconds, payload.hostFingerprint]);
+  const intentKey = JSON.stringify([taskId, taskStateVersion || '', payload.credentialRefId, payload.timeoutSeconds, payload.hostFingerprint, Boolean(payload.autoPinHostKey)]);
   return <DeployTaskReview key={intentKey} {...props} />;
 }
 
 export function DeployTaskPreviewPanel(props: Readonly<DeployTaskPreviewProps>) {
   const { taskId, taskStateVersion, payload } = props;
-  const intentKey = JSON.stringify([taskId, taskStateVersion || '', payload.credentialRefId, payload.timeoutSeconds, payload.hostFingerprint]);
+  const intentKey = JSON.stringify([taskId, taskStateVersion || '', payload.credentialRefId, payload.timeoutSeconds, payload.hostFingerprint, Boolean(payload.autoPinHostKey)]);
   return <DeployTaskReview key={intentKey} {...props} embedded />;
 }
 
@@ -80,7 +80,7 @@ function DeployTaskReview({
     onStartedRef.current = onStarted;
   }, [onStarted]);
 
-  const { credentialRefId, timeoutSeconds, hostFingerprint } = payload;
+  const { credentialRefId, timeoutSeconds, hostFingerprint, autoPinHostKey } = payload;
 
   const inspectTaskStatus = useCallback(async (clearWhenAccepted: boolean): Promise<'accepted' | 'draft' | 'failed'> => {
     if (typeof getDeployTaskDetail !== 'function') {
@@ -115,6 +115,7 @@ function DeployTaskReview({
       ...(credentialRefId !== undefined ? { credentialRefId } : {}),
       ...(timeoutSeconds !== undefined ? { timeoutSeconds } : {}),
       ...(hostFingerprint !== undefined ? { hostFingerprint } : {}),
+      ...(autoPinHostKey !== undefined ? { autoPinHostKey } : {}),
     };
 
     const loadPreview = () => {
@@ -124,6 +125,7 @@ function DeployTaskReview({
           credentialRefId,
           timeoutSeconds,
           hostFingerprint,
+          autoPinHostKey,
         },
         controller.signal,
       ).then((result) => {
@@ -173,7 +175,7 @@ function DeployTaskReview({
       controller.abort();
       if (expiry) clearTimeout(expiry);
     };
-  }, [taskId, taskStateVersion, credentialRefId, timeoutSeconds, hostFingerprint, generation, inspectTaskStatus]);
+  }, [taskId, taskStateVersion, credentialRefId, timeoutSeconds, hostFingerprint, autoPinHostKey, generation, inspectTaskStatus]);
 
   const refresh = () => {
     clearPendingStartIntent(taskId);

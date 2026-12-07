@@ -13,6 +13,11 @@ vi.mock('../../../../src/modules/business/deploy/api', () => ({
   getDeployTaskEventStreamUrl: (id: number) => `/stream/${id}`,
   getDeployRollbackTask: vi.fn(async () => null),
 }));
+vi.mock('../../../../src/modules/business/observability/api', () => ({
+  getMonitoringTargetList: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 100 })),
+  createMonitoringTarget: vi.fn(),
+  probeMonitoringTarget: vi.fn(),
+}));
 vi.mock('../../../../src/modules/business/deploy/task/DeployExecutionWorkbench', () => ({ default: ({ task }: { task: DeployTaskRow }) => <div>{task.name}-logs</div> }));
 vi.mock('../../../../src/components', () => ({
   AppModal: () => null,

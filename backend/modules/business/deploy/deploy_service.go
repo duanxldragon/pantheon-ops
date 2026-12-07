@@ -1380,16 +1380,20 @@ func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req Sta
 		return nil, errors.New(errDeployExecutorTypeUnsupported)
 	}
 	if task.ExecutorType == ExecutorTypeSSH {
+		if err := rejectExternalDeployHostKeySentinels(req); err != nil {
+			return nil, err
+		}
 		resolvedReq, version, err := reads.prepareStartCredential(req, *task, dataScope == nil || dataScope.IsAdmin)
 		if err != nil {
 			return nil, err
 		}
 		req, credentialVersion = resolvedReq, version
 	}
-	hosts, err := reads.prepareStartTargets(task, req, dataScope)
+	hosts, normalizedReq, err := reads.prepareStartTargetsWithRequest(task, req, dataScope)
 	if err != nil {
 		return nil, err
 	}
+	req = normalizedReq
 
 	now := time.Now()
 	claim := startTaskClaim{
@@ -1445,35 +1449,114 @@ func (s *DeployService) prepareStartCredential(req StartTaskRequest, task Deploy
 	return resolvedReq, version, nil
 }
 
+// deployAutoPinHostKeySentinel marks an authorized SSH execution that allows
+// controlled first-connect pinning when a host has no fingerprint yet, while
+// strictly enforcing any already-pinned host fingerprint.
+// deployPinnedPerHostSentinel marks an authorized multi-host SSH execution
+// where every host already has a pinned fingerprint and TOFU is NOT permitted.
+const (
+	deployAutoPinHostKeySentinel = "AUTO_PIN"
+	deployPinnedPerHostSentinel  = "PINNED_PER_HOST"
+)
+
+func rejectExternalDeployHostKeySentinels(req StartTaskRequest) error {
+	fingerprint := strings.TrimSpace(req.HostFingerprint)
+	if fingerprint == deployPinnedPerHostSentinel {
+		return errors.New(errDeployTaskSSHHostKeyRequired)
+	}
+	if fingerprint == deployAutoPinHostKeySentinel && !req.AutoPinHostKey {
+		return errors.New(errDeployTaskSSHHostKeyRequired)
+	}
+	return nil
+}
+
+func normalizeDeploySSHHostFingerprint(req StartTaskRequest, hosts []cmdbHostSnapshot) (StartTaskRequest, error) {
+	fingerprint := strings.TrimSpace(req.HostFingerprint)
+	if fingerprint == deployAutoPinHostKeySentinel && !req.AutoPinHostKey {
+		return req, errors.New(errDeployTaskSSHHostKeyRequired)
+	}
+	allPinned := len(hosts) > 0
+	var sharedPinned string
+	samePinned := true
+	for index, host := range hosts {
+		fp := strings.TrimSpace(host.SSHHostFingerprint)
+		if fp == "" {
+			allPinned = false
+			samePinned = false
+			continue
+		}
+		if index == 0 {
+			sharedPinned = fp
+		} else if fp != sharedPinned {
+			samePinned = false
+		}
+	}
+	if fingerprint == deployPinnedPerHostSentinel {
+		if !allPinned {
+			return req, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		req.HostFingerprint = deployPinnedPerHostSentinel
+		req.AutoPinHostKey = false
+		return req, nil
+	}
+	if fingerprint != "" {
+		req.HostFingerprint = fingerprint
+		return req, nil
+	}
+	if allPinned && samePinned && sharedPinned != "" {
+		req.HostFingerprint = sharedPinned
+		return req, nil
+	}
+	if allPinned {
+		req.HostFingerprint = deployPinnedPerHostSentinel
+		return req, nil
+	}
+	if req.AutoPinHostKey {
+		req.HostFingerprint = deployAutoPinHostKeySentinel
+		return req, nil
+	}
+	return req, errors.New(errDeployTaskSSHHostKeyRequired)
+}
+
 // prepareStartTargets validates the frozen execution snapshot and resolves the
 // hosts the start request targets.
 func (s *DeployService) prepareStartTargets(task *DeployTask, req StartTaskRequest, dataScope *common.DataScopeReq) ([]cmdbHostSnapshot, error) {
+	hosts, _, err := s.prepareStartTargetsWithRequest(task, req, dataScope)
+	return hosts, err
+}
+
+func (s *DeployService) prepareStartTargetsWithRequest(task *DeployTask, req StartTaskRequest, dataScope *common.DataScopeReq) ([]cmdbHostSnapshot, StartTaskRequest, error) {
 	if err := s.validateActiveExecutionScope(s.requestContext(), task, dataScope); err != nil {
-		return nil, err
+		return nil, req, err
 	}
 	// Validate the frozen execution snapshot before mutating anything.
 	if _, err := s.resolveTaskExecutionPlan(*task); err != nil {
-		return nil, mapDeployTaskExecutionPlanError(err)
+		return nil, req, mapDeployTaskExecutionPlanError(err)
 	}
 	hosts, err := s.resolveTaskTargets(task, dataScope)
 	if err != nil {
-		return nil, err
+		return nil, req, err
 	}
 	if len(hosts) == 0 {
-		return nil, errors.New("business.deploy.task.emptyResolvedTargets")
+		return nil, req, errors.New("business.deploy.task.emptyResolvedTargets")
 	}
 	if err := s.validateServiceLink(task, dataScope, hosts); err != nil {
-		return nil, err
+		return nil, req, err
 	}
 	if task.ExecutorType == ExecutorTypeSSH {
+		normalizedReq, err := normalizeDeploySSHHostFingerprint(req, hosts)
+		if err != nil {
+			return nil, req, err
+		}
+		req = normalizedReq
 		if err := validateDeploySSHStartRequest(req); err != nil {
-			return nil, err
+			return nil, req, err
 		}
 		if err := s.validateTaskExecutionPlan(*task, hosts); err != nil {
-			return nil, mapDeployTaskExecutionPlanError(err)
+			return nil, req, mapDeployTaskExecutionPlanError(err)
 		}
 	}
-	return hosts, nil
+	return hosts, req, nil
 }
 
 // startTaskClaim carries the resolved start request of the claiming
@@ -1934,7 +2017,8 @@ func (s *DeployService) startRequestForTask(task DeployTask) (StartTaskRequest, 
 	}
 	// A queue worker/restart path carries no caller scope: it replays the
 	// snapshot the original start already authorized.
-	req, version, err := s.resolveStartCredential(StartTaskRequest{CredentialRefID: task.CredentialRefID, HostFingerprint: task.SSHHostFingerprint, TimeoutSeconds: task.ExecutionTimeoutSeconds}, task, true)
+	autoPin := strings.TrimSpace(task.SSHHostFingerprint) == deployAutoPinHostKeySentinel
+	req, version, err := s.resolveStartCredential(StartTaskRequest{CredentialRefID: task.CredentialRefID, HostFingerprint: task.SSHHostFingerprint, AutoPinHostKey: autoPin, TimeoutSeconds: task.ExecutionTimeoutSeconds}, task, true)
 	if err != nil {
 		return StartTaskRequest{}, err
 	}
@@ -3091,16 +3175,18 @@ func (s *DeployService) resolveTaskTargets(task *DeployTask, dataScope *common.D
 	for _, row := range rows {
 		result = append(result, cmdbHostSnapshot{
 			StateVersion: row.StateVersion, UpdatedAt: row.UpdatedAt, InstalledComponents: row.InstalledComponents,
-			ID:                row.ID,
-			Hostname:          row.Hostname,
-			IP:                row.IP,
-			SSHPort:           row.SSHPort,
-			OS:                row.OS,
-			Status:            row.Status,
-			BusinessScopeID:   row.BusinessScopeID,
-			BusinessScopeName: row.BusinessScopeName,
-			LabelValues:       row.LabelValues,
-			DeptID:            row.DeptID,
+			ID:                     row.ID,
+			Hostname:               row.Hostname,
+			IP:                     row.IP,
+			SSHPort:                row.SSHPort,
+			SSHHostFingerprint:     row.SSHHostFingerprint,
+			DefaultCredentialRefID: row.DefaultCredentialRefID,
+			OS:                     row.OS,
+			Status:                 row.Status,
+			BusinessScopeID:        row.BusinessScopeID,
+			BusinessScopeName:      row.BusinessScopeName,
+			LabelValues:            row.LabelValues,
+			DeptID:                 row.DeptID,
 		})
 	}
 	return result, nil
@@ -3686,13 +3772,52 @@ func deployHostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
 	}
 }
 
+func deployAutoPinHostKeyCallback(captured *string) ssh.HostKeyCallback {
+	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		observed := strings.TrimSpace(ssh.FingerprintSHA256(key))
+		if observed == "" {
+			return errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		if captured != nil {
+			*captured = observed
+		}
+		return nil
+	}
+}
+
+type deployPinnedSSHClient struct {
+	*deploySSHClient
+	pinnedFingerprint string
+}
+
 func newDeploySSHRunner(ctx context.Context, host cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	fingerprint := strings.TrimSpace(req.HostFingerprint)
-	if fingerprint == "" {
-		return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+	var hostKeyCallback ssh.HostKeyCallback
+	var capturedFingerprint string
+	switch fingerprint {
+	case deployPinnedPerHostSentinel:
+		pinned := strings.TrimSpace(host.SSHHostFingerprint)
+		if pinned == "" {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		hostKeyCallback = deployHostKeyCallback(pinned)
+	case deployAutoPinHostKeySentinel:
+		pinned := strings.TrimSpace(host.SSHHostFingerprint)
+		if pinned != "" {
+			hostKeyCallback = deployHostKeyCallback(pinned)
+		} else if req.AutoPinHostKey {
+			hostKeyCallback = deployAutoPinHostKeyCallback(&capturedFingerprint)
+		} else {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+	default:
+		if fingerprint == "" {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		hostKeyCallback = deployHostKeyCallback(fingerprint)
 	}
 	user := strings.TrimSpace(req.SSHUser)
 	if user == "" {
@@ -3704,7 +3829,7 @@ func newDeploySSHRunner(ctx context.Context, host cmdbHostSnapshot, req StartTas
 	}
 	config := &ssh.ClientConfig{
 		User:            user,
-		HostKeyCallback: deployHostKeyCallback(fingerprint),
+		HostKeyCallback: hostKeyCallback,
 		Timeout:         10 * time.Second,
 	}
 	switch authMode {
@@ -3740,7 +3865,11 @@ func newDeploySSHRunner(ctx context.Context, host cmdbHostSnapshot, req StartTas
 			err = connectCtx.Err()
 		}
 		if err == nil {
-			return &deploySSHClient{client: ssh.NewClient(sshConnection, channels, requests)}, nil
+			baseClient := &deploySSHClient{client: ssh.NewClient(sshConnection, channels, requests)}
+			if capturedFingerprint != "" {
+				return &deployPinnedSSHClient{deploySSHClient: baseClient, pinnedFingerprint: capturedFingerprint}, nil
+			}
+			return baseClient, nil
 		}
 		_ = connection.Close()
 	}
@@ -4019,7 +4148,7 @@ func (s *DeployService) executeOrchestratedSSHHost(ctx context.Context, task Dep
 	if err := s.assertCommandOwnership(); err != nil {
 		return err
 	}
-	runner, runnerErr := s.sshRunnerFactory(ctx, target, req)
+	runner, runnerErr := s.openHostSSHRunner(ctx, target, req)
 	if runnerErr != nil {
 		return s.markSSHConnectFailure(task, taskHost, runnerErr, target.IP, actor)
 	}
@@ -4180,7 +4309,7 @@ func (s *DeployService) executeSSHHost(ctx context.Context, task DeployTask, tar
 	if err := s.assertCommandOwnership(); err != nil {
 		return err
 	}
-	runner, runnerErr := s.sshRunnerFactory(ctx, target, req)
+	runner, runnerErr := s.openHostSSHRunner(ctx, target, req)
 	if runnerErr != nil {
 		return s.markSSHConnectFailure(task, taskHost, runnerErr, target.IP, actor)
 	}
@@ -5348,8 +5477,39 @@ func validateTemplateParams(executionMode string, templateCode string, templateC
 	return validateTemplateParamsForCode(executionMode, templateCode, templateConfigRaw, templateParams)
 }
 
+func (s *DeployService) openHostSSHRunner(ctx context.Context, target cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
+	fp := strings.TrimSpace(req.HostFingerprint)
+	ownerCtx := s.ownerContext(ctx)
+	if fp == deployAutoPinHostKeySentinel || fp == deployPinnedPerHostSentinel {
+		if strings.TrimSpace(target.SSHHostFingerprint) == "" {
+			if s.cmdbCapability == nil || target.ID == 0 {
+				return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+			}
+			page, err := s.cmdbCapability.GetByIDs(ownerCtx, bizcap.HostIDsQuery{HostIDs: []uint64{target.ID}})
+			if err != nil || len(page.Items) == 0 {
+				return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+			}
+			target.SSHHostFingerprint = strings.TrimSpace(page.Items[0].SSHHostFingerprint)
+		}
+		if fp == deployPinnedPerHostSentinel && strings.TrimSpace(target.SSHHostFingerprint) == "" {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+	}
+	runner, err := s.sshRunnerFactory(ctx, target, req)
+	if err != nil {
+		return nil, err
+	}
+	if pinned, ok := runner.(*deployPinnedSSHClient); ok && pinned.pinnedFingerprint != "" && target.ID > 0 {
+		if recorder, ok := s.cmdbCapability.(bizcap.CMDBHostFingerprintRecorder); ok {
+			_ = recorder.RecordSSHHostFingerprint(ownerCtx, target.ID, pinned.pinnedFingerprint)
+		}
+	}
+	return runner, nil
+}
+
 func validateDeploySSHStartRequest(req StartTaskRequest) error {
-	if strings.TrimSpace(req.HostFingerprint) == "" {
+	fp := strings.TrimSpace(req.HostFingerprint)
+	if fp == "" || (fp == deployAutoPinHostKeySentinel && !req.AutoPinHostKey) {
 		return errors.New(errDeployTaskSSHHostKeyRequired)
 	}
 	if strings.TrimSpace(req.SSHUser) == "" {
