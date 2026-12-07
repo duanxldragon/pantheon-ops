@@ -10,6 +10,8 @@ English quick guide: [CLAUDE.md](./CLAUDE.md)
 
 `.harness/method-consumption.json` 和本仓入口属于已声明的 repository overlay。开工和收口运行 `node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness`；规则变动先审查，再显式更新 receipt。直接方法消费不修改 Base 锁文件，也不允许覆盖共享产品源码。
 
+遵循消费方法中的轻量化执行纪律：单会话聚焦 1 个可验收垂直切片（显式复用 Base/Ops 既有公共 Helper，完成后开新会话）；审查限定明确业务用户路径与 P0/P1 阻断项，不做开放式“全面评估”；CI 仅阻断真实工程/安全/overlay/边界/CGO `-race` 与 UI 契约门禁，纯过程仪式检查默认 Advisory。
+
 ## 必守规则
 
 - 按任务选择相关合同/设计/验收；兼容性优先看当前快照中的 `docs/contracts/*`，UI 决策补读继承设计与 Base DESIGN 对应章节。方法或继承问题再查 sibling 源仓库。
@@ -24,7 +26,7 @@ English quick guide: [CLAUDE.md](./CLAUDE.md)
 - 在 Windows 上执行提交、push、PR 或合并收口前，完整 Go race 必须使用 `D:\msys64\mingw64\bin` 并显式启用 cgo：`$env:PATH='D:\msys64\mingw64\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race ./...`。不得用未启用 cgo 的测试或普通 `go test ./...` 代替该门禁。
 - 触碰 UI 时先遵守 base 设计约束并使用 `impeccable`，提供渲染证据或说明未产出证据的原因。
 - 业务错误 key 以 `docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md` 为 canonical 清单。
-- 创建或更新 PR 前必须以 `.github/PULL_REQUEST_TEMPLATE.md` 为唯一模板来源，并先本地运行 `node scripts/check-pr-governance.mjs --event <event.json>`（或通过对应 PR Governance 门禁）校验。所有章节、英文 marker、Task/Evidence 链路字段必须保留；`Quality Profile`、`Ratchet Decision`、`GitHub Signal` 只能使用模板列出的枚举值，`Verification evidence` 必须指向同一 task-id 的 `.harness/evidence/<task-id>/summary.md`。
+- 创建或更新 PR 时以 `.github/PULL_REQUEST_TEMPLATE.md` 为参考模板，写清改动摘要、边界与真实运行态验证记录；`Validate PR governance body` 在 CI 中为 Advisory（观察不阻断），而真实工程、安全、overlay、边界、CGO `-race` 与 UI 契约门禁保持强阻断。
 
 ## 当前状态与验证
 
