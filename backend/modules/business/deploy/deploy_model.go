@@ -285,19 +285,21 @@ type DeployCredentialRef struct {
 func (DeployCredentialRef) TableName() string { return "biz_deploy_credential_ref" }
 
 type cmdbHostSnapshot struct {
-	StateVersion        uint64
-	UpdatedAt           time.Time
-	InstalledComponents datatypes.JSON
-	ID                  uint64         `gorm:"column:id"`
-	Hostname            string         `gorm:"column:hostname"`
-	IP                  string         `gorm:"column:ip"`
-	SSHPort             int            `gorm:"column:ssh_port"`
-	OS                  string         `gorm:"column:os"`
-	Status              string         `gorm:"column:status"`
-	BusinessScopeID     uint64         `gorm:"column:business_scope_id"`
-	BusinessScopeName   string         `gorm:"column:business_scope_name"`
-	LabelValues         datatypes.JSON `gorm:"column:label_values"`
-	DeptID              uint64         `gorm:"column:dept_id"`
+	StateVersion           uint64
+	UpdatedAt              time.Time
+	InstalledComponents    datatypes.JSON
+	ID                     uint64         `gorm:"column:id"`
+	Hostname               string         `gorm:"column:hostname"`
+	IP                     string         `gorm:"column:ip"`
+	SSHPort                int            `gorm:"column:ssh_port"`
+	SSHHostFingerprint     string         `gorm:"column:ssh_host_fingerprint"`
+	DefaultCredentialRefID uint64         `gorm:"column:default_credential_ref_id"`
+	OS                     string         `gorm:"column:os"`
+	Status                 string         `gorm:"column:status"`
+	BusinessScopeID        uint64         `gorm:"column:business_scope_id"`
+	BusinessScopeName      string         `gorm:"column:business_scope_name"`
+	LabelValues            datatypes.JSON `gorm:"column:label_values"`
+	DeptID                 uint64         `gorm:"column:dept_id"`
 }
 
 // deployPackageSnapshot is the immutable execution-definition view of a package

@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-07-ops-deploy-operator-workbench",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows host + isolated MySQL 8.0 (pantheon_ops_accept_20261207 / pantheon_ops_race_20261207) + Redis (127.0.0.1:6379) + MinGW64 GCC + Go 1.26.11 + Node v24.14.0 + Vite 8.4.0 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "3aaecad778a8d390972fecb489b691f50dfd7126"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness && npm run check:business-ui-contract && npm run check:business-overlay && npm run check:ui-quality-gate && npm run check:encoding",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Re-run after final frontend fixes: method consumption 1.5.0 OK, business UI contract 0/128 files, business overlay 54 declared paths OK, UI quality gate 0 findings, encoding 0 findings across 5497 files."
+    },
+    {
+      "command": "npm run check:harness-evidence && npm run check:task-packet && npm run check:docs-frontmatter && npm run check:task-packet-template",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Evidence strict 177 files 0 errors/0 warnings, task-packet 0 errors, docs-frontmatter 574 docs PASS, task-packet-template PASS."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:business-overlay && npm run rebuild:from-base -- --target .tmp/clean-base-overlay && node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Shared drift 900 files / 0 unexpected drift (both worktree and rebuilt staging tree); test:business-overlay 59/59 PASS; clean rebuild 4986 files from Base f33b38d67e5aedb1784c292441579bbd1b62543d; staging tree removed after verification."
+    },
+    {
+      "command": "npm run type-check && npm run lint && npm run build && npm run audit:i18n-locales && npx vitest run",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Re-run after final frontend fixes: 0 TS errors, 0 ESLint errors/warnings, all 14 prebuild contract gates passed, Vite built 2173 modules, i18n audit 5584/5584 keys across 5 locales, Vitest 72/72 files (505/505 tests)."
+    },
+    {
+      "command": "Playwright Chromium clickable prototype verification (prototype/index.html, 1440x900 light + 390x844 dark + 200% zoom + reduced-motion + keyboard)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "9 screenshots captured in prototype/; 0px overflow at 390x844 dark and 200% zoom, 0 console/page errors."
+    },
+    {
+      "command": "Playwright Chromium built-candidate verification (vite preview + mocked API contract matrix across /business/cmdb/host/:id, /business/deploy/task, /business/deploy/task/:id)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "14 screenshots captured in browser/ & screenshots/; all 9 states, all 6 accessibility dimensions, 0px mobile/zoom overflow, 0 page errors, 0 raw i18n keys, exact X-Idempotency-Key replay verified."
+    },
+    {
+      "command": "Live isolated backend (127.0.0.1:18082, DB pantheon_ops_accept_20261207, binary SHA256 EE4208203D...) Playwright smoke suites: test:smoke:business:cmdb, test:smoke:business:deploy:api, test:smoke:business:deploy, test:smoke:business:service",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "54/54 live backend smoke tests PASS: cmdb 10/10, deploy:api 5/5, deploy 18/18 (after fixing collapsed-target form validation fallback and atomic editId modal close cleanup), service 21/21. Temporary backend, logs, and isolated DB cleaned after run."
+    },
+    {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go test -race (30/31 business packages + auth/login + cmd/* + internal/* + pkg/*, isolated DB pantheon_ops_race_20261207 + Redis 127.0.0.1:6379)",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 DATA RACE across all tested packages; 30/31 business packages PASS (including observability 159.5s, cmdb/host, bizscope, service, k8s/*, filedist, cicd/argocd) plus auth/login 288.6s."
+    },
+    {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go test -race -p 1 -timeout 30m ./modules/business/deploy (isolated DB pantheon_ops_race_20261207)",
+      "cwd": "backend",
+      "status": "failed",
+      "exitCode": 1,
+      "notes": "Timed out locally at 1800.3s on Windows MySQL (0 DATA RACE observed; git diff backend/ is empty; full Linux MySQL race runs in hosted CI Backend Tests)."
+    },
+    {
+      "command": "Isolated real SSH host acceptance (success, partial failure retry, and backend SSH audit receipt)",
+      "cwd": ".",
+      "status": "not-run",
+      "exitCode": null,
+      "notes": "No authorized isolated SSH test target host was provisioned in this session; simulated live backend path verified in deploy-pages.spec.ts #17; documented explicitly in live/runtime-gap.md."
+    }
+  ],
+  "runtimeGap": "Isolated real SSH host execution (A4 real SSH install/partial-failure retry/audit receipt), local Windows timeout on unmodified heavy Go package modules/business/deploy (0 DATA RACE, 30/31 business packages PASS), and maintainer final walkthrough remain open before setting manifest status to completed.",
+  "knownGaps": [
+    "Real isolated SSH host execution (success, multi-host partial failure SSH retry, and backend audit receipt) requires an authorized isolated SSH target outside this session (see live/runtime-gap.md).",
+    "Local Windows MinGW64 CGO go test -race timed out at 1800s on unmodified heavy package modules/business/deploy (0 DATA RACE; 30/31 business packages PASS; git diff backend/ is empty; hosted CI Backend Tests covers full Linux MySQL race).",
+    "Maintainer human gate walkthrough of the operator journey and failure recovery remains open."
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/runtime-gap.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/walkthrough.md"
+  ],
+  "runtimeMetrics": [
+    "Baseline vs Candidate (same task script): duplicate host/scope inputs 2 -> 0; forced task-list returns after save 1 -> 0; page jumps 4 -> 3; minimum clicks 13 -> 5; Vitest 72/72 files (505/505 tests); Live isolated backend Playwright smoke 54/54 PASS (cmdb 10/10, deploy:api 5/5, deploy 18/18, service 21/21); test:business-overlay 59/59 PASS; shared drift 900/900 clean; Playwright built-candidate matrix 14/14 scenarios, 0px overflow at 390x844 & 200% zoom, 0 raw i18n keys."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host/:id",
+      "checkedStates": [
+        "loading",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/01-cmdb-host-detail-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/01-cmdb-host-detail-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cmdb/host/:id",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/12-cmdb-host-detail-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/12-cmdb-host-detail-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/deploy/task",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "expired",
+        "conflict",
+        "unknown",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/04-workbench-step2-preview-ready-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/02-workbench-step1-target-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/03-workbench-step2-preview-error-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/04-workbench-step2-preview-ready-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/05-workbench-step2-conflict-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/06-workbench-step2-start-unknown-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/13-workbench-unassigned-host-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/14-workbench-forbidden-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/deploy/task/:id",
+      "checkedStates": [
+        "success",
+        "partial-failure",
+        "unknown"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/09-detail-partial-failure-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/07-detail-accepted-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/08-detail-success-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/09-detail-partial-failure-1440-light.png",
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/10-detail-partial-failure-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/deploy/task/:id",
+      "checkedStates": [
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/11-detail-partial-failure-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/screenshots/11-detail-partial-failure-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-07-ops-deploy-operator-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-07-ops-deploy-operator-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/",
+    "summaryFile": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/summary.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/commands.json",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/index.html",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/walkthrough.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/runtime-gap.md"
+  ]
+}

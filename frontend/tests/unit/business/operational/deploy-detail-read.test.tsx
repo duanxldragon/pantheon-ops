@@ -13,6 +13,11 @@ vi.mock('../../../../src/modules/business/deploy/api', () => ({
   getDeployTaskEventStreamUrl: (id: number) => `/stream/${id}`,
   getDeployRollbackTask: vi.fn(async () => null),
 }));
+vi.mock('../../../../src/modules/business/observability/api', () => ({
+  getMonitoringTargetList: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 100 })),
+  createMonitoringTarget: vi.fn(),
+  probeMonitoringTarget: vi.fn(),
+}));
 vi.mock('../../../../src/modules/business/deploy/task/DeployExecutionWorkbench', () => ({ default: ({ task }: { task: DeployTaskRow }) => <div>{task.name}-logs</div> }));
 vi.mock('../../../../src/components', () => ({
   AppModal: () => null,
@@ -112,5 +117,43 @@ describe('rendered deployment detail controls and read freshness', () => {
     act(() => { Source.instances[0].listeners.task(); }); await flush();
     expect(screen.getByText('forbidden')).toBeTruthy();
     expect(screen.queryByText('visible-task-logs')).toBeNull();
+  });
+  it('distinguishes accepted, success with host return, conditional service link, and partial failure log jump', async () => {
+    await setup('pending');
+    expect(screen.getByText('business.deploy.result.outcome.acceptedTitle')).toBeTruthy();
+    cleanup();
+
+    await setup('success', {
+      hosts: [{ id: 101, hostId: 55, hostname: 'web-prod-01', hostIp: '10.0.0.5', status: 'success' } as never],
+      serviceId: 0,
+      serviceInstanceId: 0,
+    });
+    expect(screen.getByText('business.deploy.result.outcome.successTitle')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link').some((link) => link.getAttribute('href') === '/business/cmdb/host/55'),
+    ).toBe(true);
+    expect(screen.queryByText('business.deploy.result.openServiceInstance')).toBeNull();
+    cleanup();
+
+    await setup('failed', {
+      hosts: [
+        { id: 101, hostId: 55, hostname: 'web-prod-01', hostIp: '10.0.0.5', status: 'success' } as never,
+        { id: 102, hostId: 56, hostname: 'web-prod-02', hostIp: '10.0.0.6', status: 'failed', errorMessage: 'business.deploy.task.sshConnectFailed' } as never,
+      ],
+      steps: [
+        { id: 901, taskHostId: 102, stepKey: 'postcheck', stepOrder: 2, status: 'failed', attemptNo: 2, stateVersion: 1 },
+      ],
+    });
+    expect(screen.getByText('business.deploy.result.outcome.partialFailureTitle')).toBeTruthy();
+    expect(screen.getByText('business.deploy.result.failureSummaryTitle')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'business.deploy.result.locateFailureLog' })).toBeTruthy();
+    cleanup();
+
+    await setup('failed', {
+      hosts: [
+        { id: 103, hostId: 57, hostname: 'web-prod-03', hostIp: '10.0.0.7', status: 'failed', remoteAttemptId: 88 } as never,
+      ],
+    });
+    expect(screen.getByText('business.deploy.result.outcome.unknownTitle')).toBeTruthy();
   });
 });

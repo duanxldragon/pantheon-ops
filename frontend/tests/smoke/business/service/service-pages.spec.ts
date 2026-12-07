@@ -843,7 +843,6 @@ test.describe('Service instance deploy entry (T20)', () => {
     await dialog.getByLabel('任务名称').fill('smoke-wizard-task');
     await dialog.locator('.arco-form-item:has(label:text-is("任务模板"))').locator('.arco-select-view').click();
     await page.locator('.arco-select-option:visible').filter({ hasText: 'smoke-template' }).click();
-    await dialog.getByRole('button', { name: '下一步' }).click();
     const executorItem = dialog.locator('.arco-form-item').filter({ hasText: '执行方式' });
     await executorItem.locator('.arco-select').click();
     const options = page.locator('.arco-select-option:visible');

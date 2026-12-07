@@ -28,6 +28,8 @@ export interface HostRow {
   hostname: string;
   ip: string;
   sshPort: number;
+  sshHostFingerprint?: string;
+  defaultCredentialRefId?: number;
   os: string;
   osVersion: string;
   cpuCores: number;
@@ -76,6 +78,7 @@ export interface CreateHostPayload {
   hostname: string;
   ip: string;
   sshPort?: number;
+  defaultCredentialRefId?: number;
   os: string;
   osVersion?: string;
   cpuCores?: number;
@@ -92,6 +95,7 @@ export interface UpdateHostPayload {
   hostname?: string;
   ip?: string;
   sshPort?: number;
+  defaultCredentialRefId?: number;
   os?: string;
   osVersion?: string;
   cpuCores?: number;
@@ -105,11 +109,15 @@ export interface UpdateHostPayload {
 }
 
 export interface CollectPayload {
-  sshUser: string;
+  credentialId?: number;
+  sshUser?: string;
   sshPassword?: string;
   sshPrivateKey?: string;
-  hostFingerprint: string;
-  authMode: 'password' | 'private_key';
+  hostFingerprint?: string;
+  autoPinHostKey?: boolean;
+  trustNewHostKey?: boolean;
+  saveDefaultCredential?: boolean;
+  authMode?: 'password' | 'private_key';
 }
 
 export interface UpdateStatusPayload {

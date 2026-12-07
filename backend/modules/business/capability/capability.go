@@ -35,17 +35,19 @@ type ActiveBizScopeLister interface {
 
 // HostRef is the minimal CMDB host projection shared across business modules.
 type HostRef struct {
-	ID                uint64
-	Hostname          string
-	IP                string
-	SSHPort           int
-	OS                string
-	Status            string
-	BusinessScopeID   uint64
-	BusinessScopeCode string
-	BusinessScopeName string
-	LabelValues       datatypes.JSON
-	DeptID            uint64
+	ID                     uint64
+	Hostname               string
+	IP                     string
+	SSHPort                int
+	SSHHostFingerprint     string
+	DefaultCredentialRefID uint64
+	OS                     string
+	Status                 string
+	BusinessScopeID        uint64
+	BusinessScopeCode      string
+	BusinessScopeName      string
+	LabelValues            datatypes.JSON
+	DeptID                 uint64
 }
 
 // HostPage contains a paginated host projection.
@@ -102,6 +104,12 @@ type CMDBOwnershipCommand interface {
 	Bind(ctx context.Context, req BindOwnershipRequest) error
 	Unbind(ctx context.Context, req UnbindOwnershipRequest) error
 	WithBusinessScopeOwnershipLock(ctx context.Context, businessScopeID uint64, action func() error) error
+}
+
+// CMDBHostFingerprintRecorder persists an auto-pinned SSH host key fingerprint
+// on a host that does not yet have one recorded.
+type CMDBHostFingerprintRecorder interface {
+	RecordSSHHostFingerprint(ctx context.Context, hostID uint64, fingerprint string) error
 }
 
 // K8sTargetQuery identifies a Kubernetes workload target.

@@ -24,6 +24,7 @@ import { readLokiRows, summarizeLogRows, type LogRow } from './logResults';
 import { getDatasourceList, queryLogs, type DatasourceRow, type QueryRecipe, type QueryTime, type RunQueryRequest } from './api';
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
 import { copyQueryRecipe, queryTimeBounds, utcInputTime, useQueryWorkspaceIdentity } from './queryWorkspaceState';
+import { parseLogsDeepLink } from './observabilityDeepLink';
 import '../../../assets/list-page.css';
 
 interface FollowIntent { datasourceId: number; query: string; limit: number; recipe: QueryRecipe | null }
@@ -88,25 +89,10 @@ function formatTimestamp(value: string) {
 }
 
 function readLogsDeepLink() {
-  const defaultStart = new Date(Date.now() - 15 * 60_000).toISOString().slice(0, 16);
-  const defaultEnd = new Date().toISOString().slice(0, 16);
   if (typeof window === 'undefined') {
-    return { query: '{app=~".+"}', start: defaultStart, end: defaultEnd };
+    return parseLogsDeepLink('');
   }
-  const params = new URLSearchParams(window.location.search);
-  const rawQuery = (params.get('query') ?? '').trim().slice(0, 512);
-  const service = (params.get('service') ?? '').trim().replaceAll('"', '\\"').slice(0, 128);
-  const query = rawQuery || (service ? `{service="${service}"}` : '{app=~".+"}');
-  const startParam = params.get('start') ?? '';
-  const endParam = params.get('end') ?? '';
-  const startMs = Date.parse(startParam);
-  const endMs = Date.parse(endParam);
-  const validRange = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs;
-  return {
-    query,
-    start: validRange ? new Date(startMs).toISOString().slice(0, 16) : defaultStart,
-    end: validRange ? new Date(endMs).toISOString().slice(0, 16) : defaultEnd,
-  };
+  return parseLogsDeepLink(window.location.search);
 }
 
 export default function LogExplorer() {

@@ -1,5 +1,10 @@
 import DeployTargetSelector from './DeployTargetSelector';
 import DeployTaskPreview from './DeployTaskPreview';
+import DeployTaskWorkbenchModal, {
+  type PostDeployLinkageState,
+  type SaveUnknownState,
+  type TaskFormValues,
+} from './DeployTaskWorkbenchModal';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,14 +13,12 @@ import {
   Alert,
   Button,
   Card,
-  Descriptions,
   Form,
   Input,
   Message,
   Popconfirm,
   Select,
   Space,
-  Typography,
 } from '@arco-design/web-react';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
 import { IconClose, IconDownload, IconPlus, IconTool } from '@arco-design/web-react/icon';
@@ -37,10 +40,23 @@ import {
   buildStandardPagination,
   useGovernanceRail,
 } from '../../../../components';
+import { isForbiddenRequestError, isRequestError } from '../../../../api/request';
 import { usePermission } from '../../../../hooks/usePermission';
 import { getGroupList, type GroupRow } from '../../cmdb/group/api';
-import { getHostList, type HostRow } from '../../cmdb/host/api';
-import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api';
+import { getHostDetail, getHostList, type HostRow } from '../../cmdb/host/api';
+import {
+  getBizScopeDetail,
+  getBizScopeOptions,
+  getEnvironmentOptions,
+  type BizScopeOptionItem,
+} from '../../bizscope/api';
+import {
+  createService,
+  createServiceInstance,
+  getApplicationList,
+  getServiceInstanceList,
+  type ApplicationRow,
+} from '../../service/api';
 import {
   cancelDeployTask,
   isDeployTaskCommandConflict,
@@ -51,6 +67,7 @@ import {
   getDeployPackageList,
   getDeployTaskList,
   getDeployTemplateList,
+  resolveDeployTargets,
   updateDeployTask,
   exportDeployTasks,
   type DeployAction,
@@ -64,31 +81,52 @@ import {
 } from '../api';
 import {
   buildDeployTemplateDefaultParameters,
-  deployFixedTemplateCatalog,
   getDeployFixedTemplateCatalogEntry,
-  isDeploySecretSentinel,
 } from '../catalog';
-import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import { buildTaskColumns } from './deployTaskListColumns';
 import { buildTaskSecretFieldMap, buildTaskSecretSubmission } from './deployTaskSecretParams';
+import {
+  buildInitialTaskTemplateParams,
+  clearPendingStartIntent,
+  deriveVerifiedEnvironment,
+  findMatchingDraftAfterUnknownSave,
+  isHostDeployableStatus,
+  isUnknownTransportError,
+  stringifyParamValue,
+  writePendingMonitoringIntent,
+  type HostDeployContext,
+} from './deployWorkbenchState';
 import { credentialsForTask } from './taskCredentials';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import '../../../../assets/list-page.css';
 import '../deploy.css';
 
-type TaskFormValues = {
-  name: string;
-  sourceKind: 'template' | 'package';
-  templateId?: number;
-  packageId?: number;
-  action: DeployAction;
-  targetType: 'host' | 'group';
-  businessScopeId?: number;
-  targetIds: number[];
-  executorType: 'manual' | 'simulated' | 'agent' | 'ssh';
-  templateParams?: Record<string, string>;
-  remark?: string;
+const IDLE_HOST_CONTEXT: HostDeployContext = {
+  status: 'idle',
+  environment: { status: 'missing', options: [] },
+  linkedInstances: [],
 };
+
+const DEFAULT_POST_DEPLOY_LINKAGE: PostDeployLinkageState = {
+  linkServiceEnabled: false,
+  serviceMode: 'existing',
+  existingInstanceId: undefined,
+  applicationId: undefined,
+  newServiceName: '',
+  enrollMonitoringEnabled: false,
+  monitoringPort: 9100,
+  monitoringMetricsPath: '/metrics',
+};
+
+function buildSafeServiceCode(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return `${slug || 'svc'}-${Date.now().toString(36)}`;
+}
 
 export default function DeployTaskList() {
   const { t } = useTranslation();
@@ -122,6 +160,12 @@ export default function DeployTaskList() {
   const [formStep, setFormStep] = useState(0);
   const [targetResolution, setTargetResolution] = useState<DeployTargetResolution | null>(null);
   const [editingTask, setEditingTask] = useState<DeployTaskRow | null>(null);
+  const [persistedTask, setPersistedTask] = useState<DeployTaskRow | null>(null);
+  const [hostContext, setHostContext] = useState<HostDeployContext>(IDLE_HOST_CONTEXT);
+  const [selectedEnvironment, setSelectedEnvironment] = useState<string | undefined>();
+  const [originHostId, setOriginHostId] = useState<number | undefined>();
+  const [saveUnknownState, setSaveUnknownState] = useState<SaveUnknownState | null>(null);
+  const [lastUnknownPayload, setLastUnknownPayload] = useState<{ payload: DeployTaskPayload; submittedAtMs: number } | null>(null);
   const [commandFeedback, setCommandFeedback] = useState<'conflict' | 'partial' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [startVisible, setStartVisible] = useState(false);
@@ -139,6 +183,8 @@ export default function DeployTaskList() {
   const [selectedRowMap, setSelectedRowMap] = useState<Record<number, DeployTaskRow>>({});
   const [routeEditHandledId, setRouteEditHandledId] = useState<number | null>(null);
   const [serviceLink, setServiceLink] = useState<{ serviceId: number; serviceInstanceId: number } | null>(null);
+  const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [postDeployLinkage, setPostDeployLinkage] = useState<PostDeployLinkageState>(DEFAULT_POST_DEPLOY_LINKAGE);
   const [prefillHostIds, setPrefillHostIds] = useState<number[]>([]);
   const routeCreateFor = searchParams.get('createFor') ?? '';
   const routeCreateServiceId = Number(searchParams.get('serviceId') || 0);
@@ -146,7 +192,11 @@ export default function DeployTaskList() {
   const routeCreateScopeId = Number(searchParams.get('businessScopeId') || 0);
   const routeCreateHostId = Number(searchParams.get('hostId') || 0);
   const routeCreateServiceName = searchParams.get('serviceName') || '';
+  const routeWorkbenchTaskId = Number(searchParams.get('workbenchTaskId') || 0);
+  const routeWorkbenchStep = searchParams.get('workbenchStep') ?? '';
+  const routeOriginHostId = Number(searchParams.get('originHostId') || 0);
   const createIntentHandled = useRef('');
+  const workbenchResumeHandled = useRef('');
 
   useEffect(() => {
     let current = true;
@@ -162,12 +212,20 @@ export default function DeployTaskList() {
   }, [routeKeyword, routeStatus, queryBusinessScopeId, queryCreatedFrom, queryCreatedTo]);
 
   const canCreate = hasPerm('business:deploy:task:create');
+  const canLinkService = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canCreateService = hasPerm('business:service:create');
+  const canCreateMonitoring = hasPerm('business:observability:metric_source:create');
   const canExport = hasPerm('business:deploy:task:export');
   const canDetail = hasPerm('business:deploy:task:detail');
   const canUpdate = hasPerm('business:deploy:task:update');
   const canDelete = hasPerm('business:deploy:task:delete');
   const canStart = hasPerm('business:deploy:task:start');
   const canCancel = hasPerm('business:deploy:task:cancel');
+  const canListCredentials = hasPerm('business:deploy:credential:list');
+  const canViewCmdbHosts = hasPerm('business:cmdb:host:view');
+  const canViewBizScope = hasPerm('business:bizscope:list') || hasPerm('business:bizscope:view');
+  const canViewBizScopeEnv = hasPerm('business:bizscope:environment:view');
+  const canViewServiceInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
 
   const packageMap = useMemo(
     () => new Map(packages.map((item) => [item.id, item])),
@@ -242,42 +300,50 @@ export default function DeployTaskList() {
 
   const loadScopeOptions = useCallback(async () => {
     try {
-      setScopeOptions(await getBizScopeOptions());
+      const items = await getBizScopeOptions();
+      setScopeOptions(items);
       setScopeOptionsError(false);
+      return items;
     } catch {
       // Keep the form usable: the retry action re-reads only the scope list.
       setScopeOptionsError(true);
+      return [] as BizScopeOptionItem[];
     }
   }, []);
 
   const loadOptions = useCallback(async () => {
-    const [packageResp, templateResp, groupResp] = await Promise.all([
-      getDeployPackageList({ page: 1, pageSize: 100, status: 'enabled' }),
-      getDeployTemplateList({ page: 1, pageSize: 100, status: 'enabled' }),
-      getGroupList(),
+    const [packageResp, templateResp, groupResp, scopes] = await Promise.all([
+      getDeployPackageList({ page: 1, pageSize: 100, status: 'enabled' }).catch(() => ({ items: [] as DeployPackageRow[], total: 0, page: 1, pageSize: 100 })),
+      getDeployTemplateList({ page: 1, pageSize: 100, status: 'enabled' }).catch(() => ({ items: [] as DeployTemplateRow[], total: 0, page: 1, pageSize: 100 })),
+      getGroupList().catch(() => [] as GroupRow[]),
+      loadScopeOptions(),
     ]);
     setPackages(packageResp.items);
     setTemplates(templateResp.items);
     setGroups(flattenGroups(groupResp));
-    void loadScopeOptions();
     return {
       packages: packageResp.items,
       templates: templateResp.items,
+      scopes,
     };
   }, [loadScopeOptions]);
 
   const loadScopedHosts = useCallback(async (businessScopeId?: number) => {
-    if (!businessScopeId) {
+    if (!businessScopeId || !canViewCmdbHosts) {
       setHosts([]);
       return;
     }
-    const hostResp = await getHostList({
-      page: 1,
-      pageSize: 100,
-      businessScopeId,
-    });
-    setHosts(hostResp.items.filter((item) => item.status === 'assigned' || item.status === 'online'));
-  }, []);
+    try {
+      const hostResp = await getHostList({
+        page: 1,
+        pageSize: 100,
+        businessScopeId,
+      });
+      setHosts(hostResp.items.filter((item) => item.status === 'assigned' || item.status === 'online'));
+    } catch {
+      setHosts([]);
+    }
+  }, [canViewCmdbHosts]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -407,47 +473,108 @@ export default function DeployTaskList() {
   );
 
   const clearTaskEditIntent = useCallback(() => {
-    if (!searchParams.has('editId')) {
-      return;
-    }
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete('editId');
-    setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setSearchParams]);
+    setSearchParams((prev) => {
+      if (!prev.has('editId')) return prev;
+      const nextParams = new URLSearchParams(prev);
+      nextParams.delete('editId');
+      return nextParams;
+    }, { replace: true });
+  }, [setSearchParams]);
 
   const clearCreateIntent = useCallback(() => {
     const keys = ['createFor', 'serviceId', 'serviceInstanceId', 'hostId', 'serviceName'];
-    if (!keys.some((key) => searchParams.has(key))) {
+    setSearchParams((prev) => {
+      if (!keys.some((key) => prev.has(key))) return prev;
+      const nextParams = new URLSearchParams(prev);
+      for (const key of keys) {
+        nextParams.delete(key);
+      }
+      return nextParams;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const syncWorkbenchParams = useCallback((taskId?: number, stepName?: string, hostIdParam?: number) => {
+    setSearchParams((prev) => {
+      const nextParams = new URLSearchParams(prev);
+      if (taskId && taskId > 0) {
+        nextParams.set('workbenchTaskId', String(taskId));
+        nextParams.delete('editId');
+      } else {
+        nextParams.delete('workbenchTaskId');
+      }
+      if (stepName) {
+        nextParams.set('workbenchStep', stepName);
+      } else {
+        nextParams.delete('workbenchStep');
+      }
+      if (hostIdParam && hostIdParam > 0) {
+        nextParams.set('originHostId', String(hostIdParam));
+      } else {
+        nextParams.delete('originHostId');
+      }
+      if (nextParams.toString() === prev.toString()) {
+        return prev;
+      }
+      return nextParams;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const loadCredentialsForWorkbench = useCallback(async () => {
+    if (!canListCredentials) {
+      setCredentials([]);
       return;
     }
-    const nextParams = new URLSearchParams(searchParams);
-    for (const key of keys) {
-      nextParams.delete(key);
+    try {
+      setCredentials(await getDeployCredentialList());
+    } catch {
+      setCredentials([]);
     }
-    setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [canListCredentials]);
 
   const closeTaskModal = useCallback(() => {
     setTargetResolution(null);
     setFormStep(0);
     setVisible(false);
     setEditingTask(null);
+    setPersistedTask(null);
+    setHostContext(IDLE_HOST_CONTEXT);
+    setSelectedEnvironment(undefined);
+    setOriginHostId(undefined);
+    setSaveUnknownState(null);
+    setLastUnknownPayload(null);
     setSelectedBusinessScopeId(undefined);
     setSelectedPackage(null);
     setSelectedTemplate(null);
     setHosts([]);
     setServiceLink(null);
+    setApplications([]);
+    setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
     setPrefillHostIds([]);
     form.resetFields();
-    clearTaskEditIntent();
-  }, [clearTaskEditIntent, form]);
+    setSearchParams((prev) => {
+      const nextParams = new URLSearchParams(prev);
+      nextParams.delete('editId');
+      nextParams.delete('workbenchTaskId');
+      nextParams.delete('workbenchStep');
+      nextParams.delete('originHostId');
+      return nextParams.toString() === prev.toString() ? prev : nextParams;
+    }, { replace: true });
+  }, [form, setSearchParams]);
 
-  const openCreate = async () => {
+  const openCreate = async (initialHostContext: HostDeployContext = IDLE_HOST_CONTEXT) => {
     setTargetResolution(null);
     setFormStep(0);
     setServiceLink(null);
+    setApplications([]);
+    setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
     setPrefillHostIds([]);
     setEditingTask(null);
+    setPersistedTask(null);
+    setHostContext(initialHostContext);
+    setSelectedEnvironment(undefined);
+    setOriginHostId(initialHostContext.hostId);
+    setSaveUnknownState(null);
+    setLastUnknownPayload(null);
     setTargetType('host');
     setTaskAction('install');
     setSourceKind('template');
@@ -477,10 +604,15 @@ export default function DeployTaskList() {
     setVisible(true);
   };
 
-  const openEdit = useCallback(async (row: DeployTaskRow, isCurrent: () => boolean = () => true) => {
+  const openEdit = useCallback(async (row: DeployTaskRow, isCurrent: () => boolean = () => true, initialStep = 0) => {
     setTargetResolution(null);
-    setFormStep(0);
+    setFormStep(initialStep);
     setEditingTask(row);
+    setPersistedTask(row);
+    setHostContext(IDLE_HOST_CONTEXT);
+    setSelectedEnvironment(undefined);
+    setSaveUnknownState(null);
+    setLastUnknownPayload(null);
     setTargetType(row.targetType || 'host');
     setTaskAction((row.action as TaskFormValues['action']) || 'install');
     const nextSourceKind = row.templateId ? 'template' : 'package';
@@ -499,6 +631,27 @@ export default function DeployTaskList() {
     setSelectedBusinessScopeId(row.targetType === 'host' ? row.businessScopeId || undefined : undefined);
     if (row.targetType === 'host') {
       await loadScopedHosts(row.businessScopeId || undefined);
+      if (row.businessScopeId && row.targetIds?.length) {
+        try {
+          const resolved = await resolveDeployTargets(
+            row.targetSelection && row.targetSelection.businessScopeId === row.businessScopeId
+              ? row.targetSelection
+              : {
+                  businessScopeId: row.businessScopeId,
+                  hostIds: row.targetIds,
+                  groupIds: [],
+                  includeScope: false,
+                  manual: [],
+                  excludedIds: [],
+                },
+          );
+          if (isCurrent()) {
+            setTargetResolution(resolved);
+          }
+        } catch {
+          // Operator can re-resolve in Step 1 if needed.
+        }
+      }
     } else {
       setHosts([]);
     }
@@ -524,8 +677,12 @@ export default function DeployTaskList() {
       templateParams: initialParams,
       remark: row.remark || '',
     });
+    if (initialStep === 1 && row.executorType === 'ssh') {
+      await loadCredentialsForWorkbench();
+    }
+    if (!isCurrent()) return;
     setVisible(true);
-  }, [form, loadOptions, loadScopedHosts]);
+  }, [form, loadCredentialsForWorkbench, loadOptions, loadScopedHosts]);
 
   // Hydrating translations or router callback identities must not cancel a
   // pending editor load for the same task. Only task/permission changes own it.
@@ -557,46 +714,300 @@ export default function DeployTaskList() {
     return () => { cancelled = true; globalThis.clearTimeout(timer); };
   }, [canUpdate, routeEditHandledId, routeEditId]);
 
-  // A service instance can hand off a create intent through the route. Consume it
-  // once: open the existing create modal, bind the service/instance linkage and
-  // scope the target selector to the instance host, then strip the intent params.
-  const routeCreateKey = routeCreateFor === 'service-instance' && routeCreateServiceInstanceId > 0
-    ? `${routeCreateServiceInstanceId}:${routeCreateScopeId}:${routeCreateHostId}`
-    : '';
-  const createIntentCallbacks = useRef({ openCreate, clearCreateIntent, loadScopedHosts, form, t });
+  // A service instance or CMDB host can hand off a create intent through the route.
+  // Always validate host ownership, scope, and eligibility through real read APIs
+  // before trusting route parameters.
+  const routeCreateKey =
+    routeCreateFor === 'service-instance' && routeCreateServiceInstanceId > 0
+      ? `svc:${routeCreateServiceInstanceId}:${routeCreateScopeId}:${routeCreateHostId}`
+      : routeCreateFor === 'cmdb-host' && routeCreateHostId > 0
+        ? `host:${routeCreateHostId}:${routeCreateScopeId}`
+        : '';
+  const createIntentCallbacks = useRef({
+    openCreate,
+    clearCreateIntent,
+    loadScopedHosts,
+    form,
+    t,
+    canViewBizScope,
+    canViewBizScopeEnv,
+    canViewServiceInstances,
+  });
   useEffect(() => {
-    createIntentCallbacks.current = { openCreate, clearCreateIntent, loadScopedHosts, form, t };
+    createIntentCallbacks.current = {
+      openCreate,
+      clearCreateIntent,
+      loadScopedHosts,
+      form,
+      t,
+      canViewBizScope,
+      canViewBizScopeEnv,
+      canViewServiceInstances,
+    };
   });
   useEffect(() => {
     if (!routeCreateKey || !canCreate || createIntentHandled.current === routeCreateKey) return;
     let cancelled = false;
+    const controller = new AbortController();
     const timer = globalThis.setTimeout(() => {
-      // Mark the intent as consumed only when it actually starts running; React
-      // StrictMode re-invokes this effect and would otherwise cancel the timer
-      // after the marker was already set, leaving the modal closed.
       createIntentHandled.current = routeCreateKey;
       void (async () => {
         const current = createIntentCallbacks.current;
-        await current.openCreate();
-        if (cancelled) return;
-        setServiceLink({ serviceId: routeCreateServiceId, serviceInstanceId: routeCreateServiceInstanceId });
-        if (routeCreateHostId > 0) {
-          setPrefillHostIds([routeCreateHostId]);
-        }
-        if (routeCreateScopeId > 0) {
-          setSelectedBusinessScopeId(routeCreateScopeId);
-          await current.loadScopedHosts(routeCreateScopeId);
+        if (routeCreateFor === 'service-instance') {
+          await current.openCreate();
           if (cancelled) return;
-          current.form.setFieldsValue({
-            businessScopeId: routeCreateScopeId,
-            ...(routeCreateServiceName ? { name: current.t('business.deploy.task.createForInstanceName', { name: routeCreateServiceName }) } : {}),
-          });
+          setServiceLink({ serviceId: routeCreateServiceId, serviceInstanceId: routeCreateServiceInstanceId });
+          if (routeCreateHostId > 0) {
+            setPrefillHostIds([routeCreateHostId]);
+            setOriginHostId(routeCreateHostId);
+          }
+          if (routeCreateScopeId > 0) {
+            setSelectedBusinessScopeId(routeCreateScopeId);
+            await current.loadScopedHosts(routeCreateScopeId);
+            if (cancelled) return;
+            current.form.setFieldsValue({
+              businessScopeId: routeCreateScopeId,
+              ...(routeCreateServiceName ? { name: current.t('business.deploy.task.createForInstanceName', { name: routeCreateServiceName }) } : {}),
+            });
+          }
+          current.clearCreateIntent();
+          return;
         }
-        current.clearCreateIntent();
+
+        // CMDB Host entry: keep hostContext in loading state during option load so manual selector never flashes.
+        const loadingHostContext: HostDeployContext = {
+          status: 'loading',
+          hostId: routeCreateHostId,
+          environment: { status: 'missing', options: [] },
+          linkedInstances: [],
+        };
+        setHostContext(loadingHostContext);
+        setVisible(true);
+        await current.openCreate(loadingHostContext);
+        if (cancelled) return;
+        setOriginHostId(routeCreateHostId);
+
+        try {
+          const host = await getHostDetail(routeCreateHostId, controller.signal, true);
+          if (cancelled) return;
+
+          if (!host.businessScopeId || host.businessScopeId <= 0) {
+            setHostContext({
+              status: 'unassigned',
+              hostId: host.id,
+              host,
+              environment: { status: 'missing', options: [] },
+              linkedInstances: [],
+            });
+            current.clearCreateIntent();
+            return;
+          }
+
+          if (routeCreateScopeId > 0 && routeCreateScopeId !== host.businessScopeId) {
+            setHostContext({
+              status: 'out-of-scope',
+              hostId: host.id,
+              host,
+              businessScopeId: host.businessScopeId,
+              businessScopeName: host.businessScopeName,
+              environment: { status: 'missing', options: [] },
+              linkedInstances: [],
+            });
+            current.clearCreateIntent();
+            return;
+          }
+
+          if (!isHostDeployableStatus(host.status)) {
+            setHostContext({
+              status: 'ineligible',
+              hostId: host.id,
+              host,
+              businessScopeId: host.businessScopeId,
+              businessScopeName: host.businessScopeName,
+              environment: { status: 'missing', options: [] },
+              linkedInstances: [],
+            });
+            current.clearCreateIntent();
+            return;
+          }
+
+          const [resolved, envOptions, scopeDetail, hostInstances] = await Promise.all([
+            resolveDeployTargets(
+              {
+                businessScopeId: host.businessScopeId,
+                hostIds: [host.id],
+                groupIds: [],
+                includeScope: false,
+                manual: [],
+                excludedIds: [],
+              },
+              controller.signal,
+            ),
+            current.canViewBizScopeEnv
+              ? getEnvironmentOptions(host.businessScopeId, true).catch(() => [])
+              : Promise.resolve([]),
+            current.canViewBizScope
+              ? getBizScopeDetail(host.businessScopeId, controller.signal).catch(() => null)
+              : Promise.resolve(null),
+            current.canViewServiceInstances
+              ? getServiceInstanceList({ hostId: host.id, page: 1, pageSize: 20 }, controller.signal)
+                .then((resp) => resp.items)
+                .catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          if (cancelled) return;
+
+          if (
+            resolved.unavailableCount > 0 ||
+            resolved.ineligibleCount > 0 ||
+            resolved.hosts.length === 0 ||
+            !resolved.hosts.some((item) => item.id === host.id)
+          ) {
+            setHostContext({
+              status: resolved.unavailableCount > 0 ? 'out-of-scope' : 'ineligible',
+              hostId: host.id,
+              host,
+              businessScopeId: host.businessScopeId,
+              businessScopeName: scopeDetail?.name || host.businessScopeName,
+              resolution: resolved,
+              environment: { status: 'missing', options: [] },
+              linkedInstances: hostInstances,
+            });
+            current.clearCreateIntent();
+            return;
+          }
+
+          const envState = deriveVerifiedEnvironment({
+            envOptions,
+            scopeEnvironment: scopeDetail?.environment,
+            host,
+            hostInstances,
+          });
+          setSelectedBusinessScopeId(host.businessScopeId);
+          setPrefillHostIds([host.id]);
+          setTargetResolution(resolved);
+          setSelectedEnvironment(envState.status === 'unique' ? envState.value : undefined);
+          await current.loadScopedHosts(host.businessScopeId);
+          if (cancelled) return;
+
+          current.form.setFieldsValue({
+            name: current.t('business.deploy.task.createForHostName', { name: host.hostname }),
+            targetType: 'host',
+            businessScopeId: host.businessScopeId,
+            targetIds: [host.id],
+          });
+
+          setHostContext({
+            status: 'ready',
+            hostId: host.id,
+            host,
+            businessScopeId: host.businessScopeId,
+            businessScopeName: scopeDetail?.name || host.businessScopeName,
+            resolution: resolved,
+            environment: envState,
+            linkedInstances: hostInstances,
+          });
+          setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
+          if (canCreateService && host.businessScopeId > 0) {
+            void getApplicationList({ businessScopeId: host.businessScopeId, status: 'active', page: 1, pageSize: 50 })
+              .then((res) => {
+                if (!cancelled) setApplications(res.items || []);
+              })
+              .catch(() => {
+                if (!cancelled) setApplications([]);
+              });
+          }
+          current.clearCreateIntent();
+        } catch (err) {
+          if (cancelled) return;
+          const isMissing = isRequestError(err) && (err.status === 404 || err.code === 404);
+          setHostContext({
+            status: isForbiddenRequestError(err) ? 'forbidden' : isMissing ? 'not-found' : 'error',
+            hostId: routeCreateHostId,
+            environment: { status: 'missing', options: [] },
+            linkedInstances: [],
+          });
+          current.clearCreateIntent();
+        }
       })();
     }, 0);
-    return () => { cancelled = true; globalThis.clearTimeout(timer); };
-  }, [canCreate, routeCreateHostId, routeCreateKey, routeCreateScopeId, routeCreateServiceId, routeCreateServiceInstanceId, routeCreateServiceName]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      globalThis.clearTimeout(timer);
+    };
+  }, [
+    canCreate,
+    canCreateService,
+    routeCreateFor,
+    routeCreateHostId,
+    routeCreateKey,
+    routeCreateScopeId,
+    routeCreateServiceId,
+    routeCreateServiceInstanceId,
+    routeCreateServiceName,
+  ]);
+
+  // Resume an in-progress workbench confirmation by persisted task ID after page refresh.
+  const workbenchResumeKey =
+    Number.isSafeInteger(routeWorkbenchTaskId) && routeWorkbenchTaskId > 0
+      ? `${routeWorkbenchTaskId}:${routeWorkbenchStep}`
+      : '';
+  useEffect(() => {
+    if (!workbenchResumeKey) {
+      workbenchResumeHandled.current = '';
+      return;
+    }
+    if (workbenchResumeHandled.current === workbenchResumeKey) return;
+    if (!canDetail) {
+      syncWorkbenchParams();
+      return;
+    }
+    const wantsConfirm = routeWorkbenchStep === 'confirm';
+    const allowedInWorkbench = wantsConfirm ? (canStart || canUpdate) : canUpdate;
+    if (!allowedInWorkbench) {
+      workbenchResumeHandled.current = workbenchResumeKey;
+      const detailParams = new URLSearchParams();
+      if (routeOriginHostId > 0) detailParams.set('originHostId', String(routeOriginHostId));
+      const suffix = detailParams.toString() ? `?${detailParams.toString()}` : '';
+      navigate(`/business/deploy/task/${routeWorkbenchTaskId}${suffix}`, { replace: true });
+      return;
+    }
+    let cancelled = false;
+    const timer = globalThis.setTimeout(() => {
+      workbenchResumeHandled.current = workbenchResumeKey;
+      void getDeployTaskDetail(routeWorkbenchTaskId)
+        .then(async (row) => {
+          if (cancelled) return;
+          if (routeOriginHostId > 0) {
+            setOriginHostId(routeOriginHostId);
+          }
+          if (row.status !== 'draft') {
+            const detailParams = new URLSearchParams();
+            if (row.status === 'pending') detailParams.set('accepted', '1');
+            if (routeOriginHostId > 0) detailParams.set('originHostId', String(routeOriginHostId));
+            const suffix = detailParams.toString() ? `?${detailParams.toString()}` : '';
+            navigate(`/business/deploy/task/${row.id}${suffix}`, { replace: true });
+            return;
+          }
+          await routeEditCallbacks.current.openEdit(
+            row,
+            () => !cancelled,
+            wantsConfirm ? 1 : 0,
+          );
+        })
+        .catch(() => {
+          if (!cancelled) {
+            Message.error(routeEditCallbacks.current.t('common.loadFailed'));
+            syncWorkbenchParams();
+          }
+        });
+    }, 0);
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timer);
+    };
+  }, [canDetail, canStart, canUpdate, navigate, routeOriginHostId, routeWorkbenchStep, routeWorkbenchTaskId, syncWorkbenchParams, workbenchResumeKey]);
 
   // Support quick-deploy deep links from DeployPackageList (?packageId=) and DeployTemplateList (?templateId=).
   const routePrefillTemplateId = Number(searchParams.get('templateId') || 0);
@@ -639,20 +1050,50 @@ export default function DeployTaskList() {
     return () => { cancelled = true; globalThis.clearTimeout(timer); };
   }, [canCreate, packages, prefillSourceKey, routePrefillPackageId, routePrefillTemplateId, searchParams, setSearchParams, templates]);
 
-  const handleSubmit = async () => {
+  const buildTaskPayloadFromForm = async (): Promise<DeployTaskPayload | null> => {
     const values = await form.validate();
-    if (values.targetType === 'host' && (!targetResolution || targetResolution.selection.businessScopeId !== values.businessScopeId || targetResolution.unavailableCount > 0 || targetResolution.ineligibleCount > 0 || targetResolution.hosts.length === 0)) {
-      Message.warning(t('business.deploy.selection.required')); return;
+    // When entering from a verified CMDB host with the manual target editor collapsed,
+    // Arco Form.validate omits unmounted target fields; fall back to verified workbench state.
+    const resolvedTargetType: 'host' | 'group' = values.targetType ?? targetType;
+    const resolvedBusinessScopeId =
+      resolvedTargetType === 'host'
+        ? (values.businessScopeId ?? selectedBusinessScopeId ?? hostContext?.businessScopeId)
+        : undefined;
+    const resolvedTargetIds: number[] =
+      Array.isArray(values.targetIds) && values.targetIds.length > 0
+        ? values.targetIds
+        : resolvedTargetType === 'host'
+          ? (
+            targetResolution?.hosts.map((item) => item.id) ??
+            (hostContext?.status === 'ready' && typeof hostContext.hostId === 'number' && hostContext.hostId > 0
+              ? [hostContext.hostId]
+              : [])
+          )
+          : [];
+    if (
+      resolvedTargetType === 'host' &&
+      (
+        !targetResolution ||
+        !resolvedBusinessScopeId ||
+        targetResolution.selection.businessScopeId !== resolvedBusinessScopeId ||
+        targetResolution.unavailableCount > 0 ||
+        targetResolution.ineligibleCount > 0 ||
+        targetResolution.hosts.length === 0 ||
+        resolvedTargetIds.length === 0
+      )
+    ) {
+      Message.warning(t('business.deploy.selection.required'));
+      return null;
     }
     const payload: DeployTaskPayload = {
       name: values.name,
       action: values.action,
-      targetType: values.targetType,
-      targetIds: values.targetIds,
+      targetType: resolvedTargetType,
+      targetIds: resolvedTargetIds,
       executorType: values.executorType,
-      targetSelection: values.targetType === 'host' ? targetResolution?.selection : undefined,
-      scopeVersion: values.targetType === 'host' ? targetResolution?.scopeVersion : undefined,
-      businessScopeId: values.targetType === 'host' ? values.businessScopeId : undefined,
+      targetSelection: resolvedTargetType === 'host' ? targetResolution?.selection : undefined,
+      scopeVersion: resolvedTargetType === 'host' ? targetResolution?.scopeVersion : undefined,
+      businessScopeId: resolvedTargetType === 'host' ? resolvedBusinessScopeId : undefined,
       remark: values.remark,
     };
     if (values.sourceKind === 'template') {
@@ -660,19 +1101,20 @@ export default function DeployTaskList() {
     } else {
       payload.packageId = values.packageId as number;
     }
+    const activeDraft = persistedTask || editingTask;
     if (Object.keys(runtimeParameterSchema).length > 0) {
       payload.templateParams = {
         action: values.action || 'install',
         ...buildTaskTemplateParams(values.templateParams, runtimeParameterSchema),
       };
-    } else if (editingTask) {
+    } else if (activeDraft) {
       payload.templateParams = {};
     }
     if (payload.templateParams) {
       const secretSubmission = buildTaskSecretSubmission(
         values.templateParams,
         runtimeSecretFieldMap,
-        editingTask,
+        activeDraft,
       );
       Object.keys(runtimeSecretFieldMap).forEach((key) => {
         delete payload.templateParams![key];
@@ -684,28 +1126,240 @@ export default function DeployTaskList() {
         payload.secretParams = secretSubmission.secretParams;
       }
     }
+    return payload;
+  };
+
+  const recoverUnknownDraft = async (
+    submittedPayload: DeployTaskPayload,
+    submittedAtMs: number,
+  ): Promise<DeployTaskRow | null> => {
+    try {
+      const lookup = await getDeployTaskList({
+        keyword: submittedPayload.name,
+        status: 'draft',
+        businessScopeId: submittedPayload.businessScopeId,
+        page: 1,
+        pageSize: 10,
+      });
+      const matched = findMatchingDraftAfterUnknownSave(lookup.items, submittedPayload, submittedAtMs - 15_000);
+      if (matched) {
+        setPersistedTask(matched);
+        setEditingTask(matched);
+        setSaveUnknownState(null);
+        setLastUnknownPayload(null);
+        return matched;
+      }
+      const sameNameCount = lookup.items.filter(
+        (item) => item.status === 'draft' && item.name === submittedPayload.name,
+      ).length;
+      setSaveUnknownState({
+        taskName: submittedPayload.name,
+        checking: false,
+        ambiguous: sameNameCount > 1,
+      });
+      return null;
+    } catch {
+      setSaveUnknownState({
+        taskName: submittedPayload.name,
+        checking: false,
+        ambiguous: false,
+      });
+      return null;
+    }
+  };
+
+  const persistDraft = async (enterConfirmAfterSave: boolean) => {
+    let payload: DeployTaskPayload | null;
+    try {
+      payload = await buildTaskPayloadFromForm();
+    } catch {
+      return;
+    }
+    if (!payload) return;
+    const activeDraft = persistedTask || editingTask;
     setSubmitting(true);
     try {
-      if (editingTask) {
-        if (values.sourceKind === 'template') {
-          payload.packageId = undefined;
-        } else {
-          payload.templateId = 0;
+      let saved: DeployTaskRow;
+      if (activeDraft) {
+        if (!canUpdate) {
+          Message.warning(t('business.deploy.task.forbidden'));
+          return;
         }
-        await updateDeployTask(editingTask.id, payload);
+        const updatePayload: Partial<DeployTaskPayload> & { templateId?: number; packageId?: number } = { ...payload };
+        if (sourceKind === 'template') {
+          updatePayload.packageId = undefined;
+        } else {
+          updatePayload.templateId = 0;
+        }
+        saved = await updateDeployTask(activeDraft.id, updatePayload);
+        clearPendingStartIntent(activeDraft.id);
         Message.success(t('common.updateSuccess'));
       } else {
-        await createDeployTask({
+        let resolvedServiceLink = serviceLink;
+        if (!resolvedServiceLink && postDeployLinkage.linkServiceEnabled && hostContext.status === 'ready' && hostContext.host) {
+          if (postDeployLinkage.serviceMode === 'existing') {
+            if (!postDeployLinkage.existingInstanceId) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectInstance'));
+              return;
+            }
+            const matchedInst = hostContext.linkedInstances.find((inst) => inst.id === postDeployLinkage.existingInstanceId);
+            if (!matchedInst) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectInstance'));
+              return;
+            }
+            resolvedServiceLink = { serviceId: matchedInst.serviceId, serviceInstanceId: matchedInst.id };
+          } else if (postDeployLinkage.serviceMode === 'create' && canCreateService) {
+            if (!postDeployLinkage.applicationId) {
+              Message.warning(t('business.deploy.workbench.linkServiceSelectApp'));
+              return;
+            }
+            if (!postDeployLinkage.newServiceName.trim()) {
+              Message.warning(t('business.deploy.workbench.linkServiceNamePlaceholder'));
+              return;
+            }
+            const envCode = selectedEnvironment || hostContext.environment.value || '';
+            const createdSvc = await createService({
+              applicationId: postDeployLinkage.applicationId,
+              code: buildSafeServiceCode(postDeployLinkage.newServiceName),
+              name: postDeployLinkage.newServiceName.trim(),
+              runtimeType: 'vm',
+              status: 'active',
+            });
+            const createdInst = await createServiceInstance({
+              serviceId: createdSvc.id,
+              environment: envCode,
+              targetType: 'vm',
+              hostId: hostContext.host.id,
+              status: 'active',
+            });
+            resolvedServiceLink = { serviceId: createdSvc.id, serviceInstanceId: createdInst.id };
+            setServiceLink(resolvedServiceLink);
+          }
+        }
+        const createPayload: DeployTaskPayload = {
           ...payload,
-          ...(serviceLink ? { serviceId: serviceLink.serviceId, serviceInstanceId: serviceLink.serviceInstanceId } : {}),
-        });
-        Message.success(t('common.createSuccess'));
+          ...(resolvedServiceLink
+            ? { serviceId: resolvedServiceLink.serviceId, serviceInstanceId: resolvedServiceLink.serviceInstanceId }
+            : {}),
+        };
+        const submittedAtMs = Date.now();
+        try {
+          saved = await createDeployTask(createPayload);
+          Message.success(t('common.createSuccess'));
+        } catch (err) {
+          if (!isUnknownTransportError(err)) {
+            return;
+          }
+          setLastUnknownPayload({ payload: createPayload, submittedAtMs });
+          const recovered = await recoverUnknownDraft(createPayload, submittedAtMs);
+          if (!recovered) {
+            return;
+          }
+          saved = recovered;
+          Message.success(t('business.deploy.workbench.draftRecovered'));
+        }
+        if (
+          canCreateMonitoring &&
+          postDeployLinkage.enrollMonitoringEnabled &&
+          hostContext.status === 'ready' &&
+          hostContext.host &&
+          hostContext.host.ip
+        ) {
+          writePendingMonitoringIntent({
+            taskId: saved.id,
+            hostId: hostContext.host.id,
+            hostIp: hostContext.host.ip,
+            hostname: hostContext.host.hostname,
+            businessScopeId: hostContext.businessScopeId || hostContext.host.businessScopeId || 0,
+            port: postDeployLinkage.monitoringPort || 9100,
+            metricsPath: postDeployLinkage.monitoringMetricsPath.trim() || '/metrics',
+          });
+        }
       }
-      closeTaskModal();
-      await loadData();
+
+      setPersistedTask(saved);
+      setEditingTask(saved);
+      setSaveUnknownState(null);
+      setLastUnknownPayload(null);
+      void refreshDataSilently();
+
+      if (enterConfirmAfterSave) {
+        if (saved.executorType === 'ssh') {
+          await loadCredentialsForWorkbench();
+        }
+        setFormStep(1);
+        workbenchResumeHandled.current = `${saved.id}:confirm`;
+        syncWorkbenchParams(saved.id, 'confirm', originHostId);
+      } else {
+        closeTaskModal();
+        await loadData();
+      }
+    } catch {
+      // Request interceptor surfaces definitive API error messages.
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRecheckUnknownDraft = async () => {
+    const submitted = lastUnknownPayload;
+    if (!submitted) return;
+    setSaveUnknownState((prev) => (prev ? { ...prev, checking: true } : prev));
+    const recovered = await recoverUnknownDraft(submitted.payload, submitted.submittedAtMs);
+    if (!recovered) return;
+    if (
+      canCreateMonitoring &&
+      postDeployLinkage.enrollMonitoringEnabled &&
+      hostContext.status === 'ready' &&
+      hostContext.host &&
+      hostContext.host.ip
+    ) {
+      writePendingMonitoringIntent({
+        taskId: recovered.id,
+        hostId: hostContext.host.id,
+        hostIp: hostContext.host.ip,
+        hostname: hostContext.host.hostname,
+        businessScopeId: hostContext.businessScopeId || hostContext.host.businessScopeId || 0,
+        port: postDeployLinkage.monitoringPort || 9100,
+        metricsPath: postDeployLinkage.monitoringMetricsPath.trim() || '/metrics',
+      });
+    }
+    Message.success(t('business.deploy.workbench.draftRecovered'));
+    if (recovered.executorType === 'ssh') {
+      await loadCredentialsForWorkbench();
+    }
+    setFormStep(1);
+    workbenchResumeHandled.current = `${recovered.id}:confirm`;
+    syncWorkbenchParams(recovered.id, 'confirm', originHostId);
+  };
+
+  const handleOpenTaskHistory = () => {
+    const taskName = saveUnknownState?.taskName || '';
+    closeTaskModal();
+    if (taskName) {
+      setQueryKeyword(taskName);
+      setPage(1);
+    }
+    void loadData();
+  };
+
+  const handleExecutionStarted = async (startedTask: DeployTaskRow) => {
+    const targetHostId =
+      originHostId ||
+      (startedTask.targetType === 'host' && startedTask.targetIds?.length === 1
+        ? startedTask.targetIds[0]
+        : undefined);
+    Message.success(t('business.deploy.task.startSuccess'));
+    closeTaskModal();
+    if (canDetail) {
+      const nextParams = new URLSearchParams({ accepted: '1' });
+      if (targetHostId && targetHostId > 0) {
+        nextParams.set('originHostId', String(targetHostId));
+      }
+      navigate(`/business/deploy/task/${startedTask.id}?${nextParams.toString()}`);
+      return;
+    }
+    await loadData();
   };
 
   const handleStart = async (row: DeployTaskRow, payload: StartDeployTaskPayload = {}) => {
@@ -721,9 +1375,13 @@ export default function DeployTaskList() {
     setStartingTask(row);
     startForm.resetFields();
     setStartVisible(true);
-    void getDeployCredentialList()
-      .then(setCredentials)
-      .catch(() => setCredentials([]));
+    if (canListCredentials) {
+      void getDeployCredentialList()
+        .then(setCredentials)
+        .catch(() => setCredentials([]));
+    } else {
+      setCredentials([]);
+    }
   };
 
   const submitStart = async () => {
@@ -731,9 +1389,13 @@ export default function DeployTaskList() {
       return;
     }
     const values = await startForm.validate();
+    const trimmedFingerprint = String(values.hostFingerprint || '').trim();
+    const normalizedPayload: StartDeployTaskPayload = trimmedFingerprint
+      ? { ...values, hostFingerprint: trimmedFingerprint }
+      : { credentialRefId: values.credentialRefId, timeoutSeconds: values.timeoutSeconds, autoPinHostKey: true };
     setStartSubmitting(true);
     try {
-      await handleStart(startingTask, values);
+      await handleStart(startingTask, normalizedPayload);
       setStartVisible(false);
       setStartingTask(null);
       startForm.resetFields();
@@ -999,14 +1661,29 @@ export default function DeployTaskList() {
       >
         <GovernanceRailSummary items={governanceSummaryItems} />
       </GovernanceInsightDrawer>
-      <DeployTaskFormModal
+      <DeployTaskWorkbenchModal
         t={t}
         visible={visible}
         editingTask={editingTask}
+        persistedTask={persistedTask}
         form={form}
         onClose={closeTaskModal}
-        onSubmit={handleSubmit}
+        onSaveDraftOnly={() => persistDraft(false)}
+        onSaveAndConfirm={() => persistDraft(true)}
+        onExecutionStarted={handleExecutionStarted}
+        onBackToConfigure={() => {
+          setFormStep(0);
+          if (persistedTask) {
+            workbenchResumeHandled.current = `${persistedTask.id}:configure`;
+            syncWorkbenchParams(persistedTask.id, 'configure', originHostId);
+          }
+        }}
         submitting={submitting}
+        canStart={canStart}
+        canUpdate={canUpdate}
+        canListCredentials={canListCredentials}
+        canViewCredentials={canListCredentials}
+        credentials={credentialsForTask(credentials, persistedTask?.businessScopeId ?? selectedBusinessScopeId, isAdmin)}
         sourceKind={sourceKind}
         setSourceKind={setSourceKind}
         setSelectedTemplate={setSelectedTemplate}
@@ -1022,22 +1699,63 @@ export default function DeployTaskList() {
         selectedRuntimeIsNginxTemplate={selectedRuntimeIsNginxTemplate}
         taskAction={taskAction}
         step={formStep}
-        setStep={setFormStep}
         targetReady={targetReady}
         targetSummary={targetSummary}
         serviceLink={serviceLink}
+        hostContext={hostContext}
+        selectedEnvironment={selectedEnvironment}
+        onSelectEnvironment={setSelectedEnvironment}
+        onSwitchToManualTargets={() => {
+          setHostContext(IDLE_HOST_CONTEXT);
+          setOriginHostId(undefined);
+        }}
+        saveUnknownState={saveUnknownState}
+        onRecheckUnknownDraft={handleRecheckUnknownDraft}
+        onOpenTaskHistory={handleOpenTaskHistory}
         targetType={targetType}
-        setTargetType={(type) => { setTargetResolution(null); setTargetType(type); }}
-        setSelectedBusinessScopeId={(id) => { setTargetResolution(null); setSelectedBusinessScopeId(id); }}
+        setTargetType={(type) => {
+          setTargetResolution(null);
+          setTargetType(type);
+          if (type !== 'host') {
+            setHostContext(IDLE_HOST_CONTEXT);
+            setOriginHostId(undefined);
+          }
+        }}
+        setSelectedBusinessScopeId={(id) => {
+          setTargetResolution(null);
+          setSelectedBusinessScopeId(id);
+          if (hostContext.status === 'ready' && id !== hostContext.businessScopeId) {
+            setHostContext(IDLE_HOST_CONTEXT);
+            setOriginHostId(undefined);
+          }
+        }}
         setHosts={setHosts}
         loadScopedHosts={loadScopedHosts}
         scopeOptions={scopeOptions}
         selectedBusinessScopeId={selectedBusinessScopeId}
         targetOptions={targetOptions}
         executorTypeDisabled={false}
-        targetSelector={visible && targetType === 'host' && selectedBusinessScopeId ? <DeployTargetSelector key={`${selectedBusinessScopeId}:${editingTask?.id || 'new'}:${prefillHostIds.join('-')}`} scopeId={selectedBusinessScopeId} initial={editingTask?.targetSelection} initialHostIds={editingTask?.businessScopeId === selectedBusinessScopeId ? editingTask.targetIds : (prefillHostIds.length > 0 ? prefillHostIds : undefined)} groups={flattenGroups(groups).map((group) => ({ id: group.id, label: group.name }))} onChange={(result) => { setTargetResolution(result); form.setFieldValue('targetIds', result?.hosts.map((host) => host.id) || []); }} /> : undefined}
+        canLinkService={canLinkService}
+        canCreateService={canCreateService}
+        canCreateMonitoring={canCreateMonitoring}
+        applications={applications}
+        postDeployLinkage={postDeployLinkage}
+        onChangePostDeployLinkage={setPostDeployLinkage}
+        targetSelector={visible && targetType === 'host' && selectedBusinessScopeId ? <DeployTargetSelector key={`${selectedBusinessScopeId}:${editingTask?.id || 'new'}:${prefillHostIds.join('-')}`} scopeId={selectedBusinessScopeId} initial={editingTask?.targetSelection} initialHostIds={editingTask?.businessScopeId === selectedBusinessScopeId ? editingTask.targetIds : (prefillHostIds.length > 0 ? prefillHostIds : undefined)} groups={flattenGroups(groups).map((group) => ({ id: group.id, label: group.name }))} onChange={(result) => {
+          setTargetResolution(result);
+          const nextIds = result?.hosts.map((host) => host.id) || [];
+          form.setFieldValue('targetIds', nextIds);
+          if (
+            hostContext.status === 'ready' &&
+            hostContext.host &&
+            result &&
+            (nextIds.length !== 1 || nextIds[0] !== hostContext.host.id || result.selection.businessScopeId !== hostContext.businessScopeId)
+          ) {
+            setHostContext(IDLE_HOST_CONTEXT);
+          }
+        }} /> : undefined}
       />
-      {previewRequest && <DeployTaskPreview key={`${previewRequest.taskId}:${JSON.stringify(previewRequest.payload)}`} taskId={previewRequest.taskId} payload={previewRequest.payload} onClose={() => setPreviewRequest(null)} onStarted={async () => { setPreviewRequest(null); Message.success(t('business.deploy.task.startSuccess')); await loadData(); }} />}
+      {previewRequest && <DeployTaskPreview key={`${previewRequest.taskId}:${JSON.stringify(previewRequest.payload)}`} taskId={previewRequest.taskId} payload={previewRequest.payload} canStart={canStart} onClose={() => setPreviewRequest(null)} onStarted={async () => { setPreviewRequest(null); Message.success(t('business.deploy.task.startSuccess')); await loadData(); }} />}
       <DeployTaskStartModal
         t={t}
         visible={startVisible}
@@ -1084,396 +1802,6 @@ function AsyncContentState({ loading, error, empty, emptyText, failedText, onRet
   return <>{children}</>;
 }
 
-interface DeployTaskFormModalProps {
-  t: TFunction;
-  visible: boolean;
-  editingTask: DeployTaskRow | null;
-  form: FormInstance<TaskFormValues>;
-  onClose: () => void;
-  onSubmit: () => void;
-  submitting: boolean;
-  sourceKind: 'template' | 'package';
-  setSourceKind: (kind: 'template' | 'package') => void;
-  setSelectedTemplate: (template: DeployTemplateRow | null) => void;
-  setSelectedPackage: (pkg: DeployPackageRow | null) => void;
-  setTaskAction: (action: DeployAction) => void;
-  templates: DeployTemplateRow[];
-  resolveTemplatePackage: (template?: DeployTemplateRow | null) => DeployPackageRow | null;
-  packages: DeployPackageRow[];
-  selectedRuntimePackage: DeployPackageRow | null;
-  selectedTemplate: DeployTemplateRow | null;
-  runtimeParameterSchema: Record<string, unknown>;
-  runtimeSecretFieldMap: Record<string, string>;
-  selectedRuntimeIsNginxTemplate: boolean;
-  taskAction: DeployAction;
-  step: number;
-  setStep: (step: number) => void;
-  targetReady: boolean;
-  targetSummary: string;
-  serviceLink: { serviceId: number; serviceInstanceId: number } | null;
-  targetType: 'host' | 'group';
-  setTargetType: (type: 'host' | 'group') => void;
-  setSelectedBusinessScopeId: (id: number | undefined) => void;
-  setHosts: (hosts: HostRow[]) => void;
-  loadScopedHosts: (businessScopeId?: number) => Promise<void>;
-  scopeOptions: BizScopeOptionItem[];
-  selectedBusinessScopeId: number | undefined;
-  targetOptions: Array<{ id: number; label: string }>;
-  executorTypeDisabled: boolean;
-  targetSelector?: ReactNode;
-}
-
-function DeployTaskFormModal({
-  t,
-  visible,
-  editingTask,
-  form,
-  onClose,
-  onSubmit,
-  submitting,
-  sourceKind,
-  setSourceKind,
-  setSelectedTemplate,
-  setSelectedPackage,
-  setTaskAction,
-  templates,
-  resolveTemplatePackage,
-  packages,
-  selectedRuntimePackage,
-  selectedTemplate,
-  runtimeParameterSchema,
-  runtimeSecretFieldMap,
-  selectedRuntimeIsNginxTemplate,
-  taskAction,
-  step,
-  setStep,
-  targetReady,
-  targetSummary,
-  serviceLink,
-  targetType,
-  setTargetType,
-  setSelectedBusinessScopeId,
-  setHosts,
-  loadScopedHosts,
-  scopeOptions,
-  selectedBusinessScopeId,
-  targetOptions,
-  executorTypeDisabled,
-  targetSelector,
-}: Readonly<DeployTaskFormModalProps>) {
-  const stepTitles = [
-    t('business.deploy.task.wizard.stepSource'),
-    t('business.deploy.task.wizard.stepTargets'),
-    t('business.deploy.task.wizard.stepReview'),
-  ];
-  const validateStep = async (): Promise<boolean> => {
-    if (step === 0) {
-      const fields = [
-        'name',
-        'sourceKind',
-        sourceKind === 'template' ? 'templateId' : 'packageId',
-        'action',
-        ...Object.keys(runtimeParameterSchema).map((key) => `templateParams.${key}`),
-      ];
-      try { await form.validate(fields as (keyof TaskFormValues)[]); } catch { return false; }
-    }
-    if (step === 1) {
-      try { await form.validate(['targetType', 'businessScopeId', 'targetIds', 'executorType']); } catch { return false; }
-      if (targetType === 'host' && !targetReady) { Message.warning(t('business.deploy.selection.required')); return false; }
-    }
-    return true;
-  };
-  const goToStep = async (next: number) => {
-    if (next > step && !(await validateStep())) return;
-    setStep(next);
-  };
-  const values = form.getFieldsValue() as Partial<TaskFormValues>;
-  const summarySource = selectedRuntimePackage;
-  const parameterKeys = Object.keys(runtimeParameterSchema);
-  return (
-    <AppModal
-      title={editingTask ? t('business.deploy.task.editTitle') : t('business.deploy.task.createTitle')}
-      visible={visible}
-      footer={null}
-      onCancel={onClose}
-    >
-      <Form form={form} layout="vertical">
-        <ol className="deploy-wizard-steps" aria-label={t('business.deploy.task.wizard.progress')}>
-          {stepTitles.map((title, index) => (
-            <li key={title} className={index === step ? 'is-active' : index < step ? 'is-complete' : undefined} aria-current={index === step ? 'step' : undefined}>
-              <span className="deploy-wizard-steps__index" aria-hidden="true">{index + 1}</span>
-              <span>{title}</span>
-            </li>
-          ))}
-        </ol>
-        {serviceLink && <Alert type="success" content={t('business.deploy.task.wizard.instanceLinked', { id: serviceLink.serviceInstanceId })} />}
-        <div hidden={step !== 0}>
-        <Form.Item field="name" label={t('business.deploy.task.name')} rules={[{ required: true }]}>
-          <Input />
-        </Form.Item>
-        <Form.Item field="sourceKind" label={t('business.deploy.task.source')} initialValue="template">
-          <Select
-            onChange={(value) => {
-              const nextSource = value as 'template' | 'package';
-              setSourceKind(nextSource);
-              setSelectedTemplate(null);
-              setSelectedPackage(null);
-              form.setFieldValue('templateId', undefined);
-              form.setFieldValue('packageId', undefined);
-              form.setFieldValue('templateParams', {});
-              form.setFieldValue('executorType', 'manual');
-              form.setFieldValue('action', 'install');
-              setTaskAction('install');
-            }}
-          >
-            <Select.Option value="template">{t('business.deploy.task.sourceTemplate')}</Select.Option>
-            <Select.Option value="package">{t('business.deploy.task.sourcePackage')}</Select.Option>
-          </Select>
-        </Form.Item>
-        {sourceKind === 'template' ? (
-          <Form.Item field="templateId" label={t('operations.deploy.template.menu')} rules={[{ required: true }]}>
-            <Select
-              showSearch
-              allowClear
-              onChange={(value) => {
-                const nextTemplate = templates.find((item) => item.id === value) || null;
-                const nextPackage = resolveTemplatePackage(nextTemplate);
-                setSelectedTemplate(nextTemplate);
-                setSelectedPackage(null);
-                form.setFieldValue('action', nextTemplate?.defaultAction || 'install');
-                form.setFieldValue('executorType', getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode) ? 'ssh' : 'manual');
-                form.setFieldValue('templateParams', buildInitialTaskTemplateParams(nextTemplate?.parameterSchema || {}));
-                setTaskAction((nextTemplate?.defaultAction as TaskFormValues['action']) || 'install');
-              }}
-            >
-              {templates.map((item) => (
-                <Select.Option key={item.id} value={item.id}>
-                  {item.name} {item.version}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-        ) : (
-          <Form.Item field="packageId" label={t('business.deploy.task.package')} rules={[{ required: true }]}>
-            <Select
-              showSearch
-              allowClear
-              onChange={(value) => {
-                const nextPackage = packages.find((item) => item.id === value) || null;
-                setSelectedPackage(nextPackage);
-                setSelectedTemplate(null);
-                const nextTemplateEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
-                if (nextTemplateEntry) {
-                  form.setFieldValue('executorType', 'ssh');
-                  form.setFieldValue('templateParams', buildInitialTaskTemplateParams(buildDeployTemplateDefaultParameters(nextTemplateEntry.code)));
-                } else {
-                  form.setFieldValue('executorType', 'manual');
-                  form.setFieldValue('templateParams', {});
-                }
-              }}
-            >
-              {packages.map((item) => (
-                <Select.Option key={item.id} value={item.id}>{item.name} {item.version}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-        )}
-        {selectedRuntimePackage ? (
-          <div style={{ marginBottom: 16, padding: 12, borderRadius: 6, background: 'var(--panel-muted)' }}>
-            <Space direction="vertical" size={4}>
-              <Typography.Text style={{ fontWeight: 500 }}>
-                {`${selectedRuntimePackage.name} ${selectedRuntimePackage.version}`}
-              </Typography.Text>
-              <Typography.Text type="secondary">
-                {sourceKind === 'template'
-                  ? t('business.deploy.task.templateSourceHint', { count: selectedTemplate?.stepCount || 0 })
-                  : t('business.deploy.task.packageSourceHint')}
-              </Typography.Text>
-            </Space>
-          </div>
-        ) : null}
-        <Form.Item field="action" label={t('business.deploy.task.action')} initialValue="install">
-          <Select
-            onChange={(value) => {
-              const nextAction = value as TaskFormValues['action'];
-              setTaskAction(nextAction);
-            }}
-          >
-            <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
-            <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
-            <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
-            <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
-          </Select>
-        </Form.Item>
-        {Object.keys(runtimeParameterSchema).length > 0 ? (
-          <>
-            <div style={{ marginBottom: 16, padding: 12, borderRadius: 6, background: 'var(--panel-muted)', color: 'var(--text-tertiary)', fontSize: 12 }}>
-              {selectedRuntimeIsNginxTemplate
-                ? t('business.deploy.task.templateParams.nginxHint')
-                : t('business.deploy.task.templateParams.dynamicHint')}
-            </div>
-            {Object.entries(runtimeParameterSchema).map(([key, value]) => {
-              const secretKey = runtimeSecretFieldMap[key];
-              const persisted = editingTask?.templateParams?.[key];
-              const hasExistingSecret = Boolean(secretKey && (
-                editingTask?.secretPresence?.some((item) => item.key === secretKey && item.present) ||
-                isDeploySecretSentinel(persisted) ||
-                (typeof persisted === 'string' && persisted.trim() !== '')
-              ));
-              return (
-                <Form.Item
-                  key={key}
-                  field={`templateParams.${key}`}
-                  label={buildTemplateParamLabel(t, key)}
-                  rules={taskAction === 'uninstall' || hasExistingSecret ? [] : [{ required: true }]}
-                  extra={hasExistingSecret ? t('business.deploy.task.templateParams.secretKeepHint') : undefined}
-                >
-                  {secretKey
-                    ? <PasswordInput autoComplete="new-password" />
-                    : <Input placeholder={stringifyValue(value, '')} />}
-                </Form.Item>
-              );
-            })}
-          </>
-        ) : null}
-        </div>
-        <div hidden={step !== 1}>
-        <Form.Item field="targetType" label={t('business.deploy.task.targetType')} initialValue="host">
-          <Select
-            onChange={(value) => {
-              const nextType = value as 'host' | 'group';
-              setTargetType(nextType);
-              setSelectedBusinessScopeId(undefined);
-              setHosts([]);
-              form.setFieldValue('businessScopeId', undefined);
-              form.setFieldValue('targetIds', []);
-            }}
-          >
-            <Select.Option value="host">{t('business.deploy.task.targetType.host')}</Select.Option>
-            <Select.Option value="group">{t('business.deploy.task.targetType.group')}</Select.Option>
-          </Select>
-        </Form.Item>
-        {targetType === 'host' ? (
-          <Form.Item
-            field="businessScopeId"
-            label={t('business.deploy.task.businessScope')}
-            rules={[{ required: true }]}
-          >
-            <Select
-              allowClear
-              placeholder={t('business.deploy.task.businessScopePlaceholder')}
-              onChange={(value) => {
-                const nextScopeId = value || undefined;
-                setSelectedBusinessScopeId(nextScopeId);
-                form.setFieldValue('targetIds', []);
-                void loadScopedHosts(nextScopeId);
-              }}
-            >
-              {scopeOptions.map((item) => (
-                <Select.Option key={item.id} value={item.id}>
-                  {item.name}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-        ) : null}
-        {targetSelector || (
-        <Form.Item field="targetIds" label={t('business.deploy.task.targets')} rules={[{ required: true }]}>
-          <Select
-            mode="multiple"
-            disabled={targetType === 'host' && !selectedBusinessScopeId}
-            placeholder={
-              targetType === 'host' && !selectedBusinessScopeId
-                ? t('business.deploy.task.targetsPlaceholder')
-                : undefined
-            }
-          >
-            {targetOptions.map((item) => (
-              <Select.Option key={item.id} value={item.id}>
-                {item.label}
-              </Select.Option>
-            ))}
-          </Select>
-        </Form.Item>
-        )}
-        <Form.Item field="executorType" label={t('business.deploy.task.executorType')} initialValue="manual">
-          <Select disabled={executorTypeDisabled}>
-            <Select.Option value="manual">{t('business.deploy.task.executorType.manual')}</Select.Option>
-            <Select.Option value="simulated">{t('business.deploy.task.executorType.simulated')}</Select.Option>
-            <Select.Option value="ssh">{t('business.deploy.task.executorType.ssh')}</Select.Option>
-          </Select>
-        </Form.Item>
-        <Form.Item field="remark" label={t('business.deploy.task.remark')}>
-          <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
-        </Form.Item>
-        </div>
-        <div hidden={step !== 2}>
-          <Descriptions
-            column={1}
-            data={[
-              // Review step intentionally omits a wrapper title; the step indicator names it.
-              { label: t('business.deploy.task.name'), value: values.name || '—' },
-              { label: t('business.deploy.task.source'), value: t(`business.deploy.task.source${sourceKind === 'template' ? 'Template' : 'Package'}`) },
-              {
-                label: sourceKind === 'template' ? t('operations.deploy.template.menu') : t('business.deploy.task.package'),
-                value: summarySource ? `${summarySource.name} ${summarySource.version}` : '—',
-              },
-              { label: t('business.deploy.task.action'), value: t(`business.deploy.task.action.${values.action || 'install'}`) },
-              {
-                label: t('business.deploy.task.businessScope'),
-                value: targetType === 'host' ? scopeOptions.find((item) => item.id === selectedBusinessScopeId)?.name || '—' : '—',
-              },
-              {
-                label: t('business.deploy.task.targets'),
-                value: (
-                  <Space direction="vertical" size={2}>
-                    <span>{targetSummary || '—'}</span>
-                    {targetType === 'host' && !targetReady ? <Typography.Text type="warning">{t('business.deploy.selection.required')}</Typography.Text> : null}
-                  </Space>
-                ),
-              },
-              {
-                label: t('business.deploy.task.executorType'),
-                value: values.executorType ? t(`business.deploy.task.executorType.${values.executorType}`) : '—',
-              },
-              ...(parameterKeys.length > 0 ? [{
-                label: t('business.deploy.task.wizard.parameters'),
-                value: (
-                  <Space direction="vertical" size={2}>
-                    {parameterKeys.map((key) => {
-                      const secretKey = runtimeSecretFieldMap[key];
-                      const current = (values.templateParams as Record<string, string> | undefined)?.[key];
-                      const existing = editingTask?.secretPresence?.some((item) => item.key === secretKey && item.present);
-                      const display = secretKey
-                        ? (current?.trim() ? t('business.deploy.task.wizard.maskedSecret') : existing ? t('business.deploy.task.wizard.keptSecret') : '—')
-                        : (current ?? '—');
-                      return <span key={key}>{`${buildTemplateParamLabel(t, key)}：${display}`}</span>;
-                    })}
-                  </Space>
-                ),
-              }] : []),
-              ...(values.remark ? [{ label: t('business.deploy.task.remark'), value: values.remark }] : []),
-            ]}
-          />
-          <Alert type="info" content={t('business.deploy.task.wizard.previewHint')} />
-        </div>
-        <div className="deploy-wizard-actions">
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Space>
-            {step > 0 ? <Button onClick={() => setStep(step - 1)}>{t('business.deploy.task.wizard.back')}</Button> : null}
-            {step < 2 ? <Button type="primary" onClick={() => void goToStep(step + 1)}>{t('business.deploy.task.wizard.next')}</Button> : null}
-            {step === 2 ? (
-              <Button type="primary" loading={submitting} onClick={onSubmit}>
-                {editingTask ? t('business.deploy.task.wizard.submitUpdate') : t('business.deploy.task.wizard.submitCreate')}
-              </Button>
-            ) : null}
-          </Space>
-        </div>
-      </Form>
-    </AppModal>
-  );
-}
-
 interface DeployTaskStartModalProps {
   t: TFunction;
   visible: boolean;
@@ -1512,7 +1840,11 @@ function DeployTaskStartModal({ t, visible, form, task, credentials, submitting,
             ))}
           </Select>
         </Form.Item>
-        <Form.Item field="hostFingerprint" label={t('business.deploy.task.hostFingerprint')} rules={[{ required: true }]}>
+        <Form.Item
+          field="hostFingerprint"
+          label={t('business.deploy.task.hostFingerprint')}
+          extra={t('business.deploy.workbench.hostKeyAutoPinNotice')}
+        >
           <Input placeholder={t('business.deploy.task.hostFingerprintPlaceholder')} />
         </Form.Item>
         <SubmitBar
@@ -1523,36 +1855,6 @@ function DeployTaskStartModal({ t, visible, form, task, credentials, submitting,
       </Form>
     </AppModal>
   );
-}
-
-function stringifyValue(value: unknown, fallback: string): string {
-  if (value == null) {
-    return fallback;
-  }
-  if (typeof value === 'object' || typeof value === 'function') {
-    return JSON.stringify(value) ?? fallback;
-  }
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    typeof value === 'bigint' ||
-    typeof value === 'symbol'
-  ) {
-    return String(value);
-  }
-  return fallback;
-}
-
-function buildInitialTaskTemplateParams(schema: Record<string, unknown>) {
-  const result: Record<string, string> = {};
-  Object.entries(schema || {}).forEach(([key, value]) => {
-    if (value == null) {
-      return;
-    }
-    result[key] = stringifyValue(value, '');
-  });
-  return result;
 }
 
 function buildTaskTemplateParams(
@@ -1567,22 +1869,13 @@ function buildTaskTemplateParams(
       return;
     }
     if (value != null) {
-      const trimmed = stringifyValue(value, '').trim();
+      const trimmed = stringifyParamValue(value, '').trim();
       if (trimmed) {
         result[key] = trimmed;
       }
     }
   });
   return result;
-}
-
-const TEMPLATE_PARAM_LABEL_KEY_MAP: Record<string, string> = Object.fromEntries(
-  deployFixedTemplateCatalog.flatMap((entry) => entry.parameters.map((param) => [param.key, param.labelKey])),
-);
-
-function buildTemplateParamLabel(t: (key: string) => string, key: string) {
-  const labelKey = TEMPLATE_PARAM_LABEL_KEY_MAP[key];
-  return labelKey ? t(labelKey) : key;
 }
 
 function flattenGroups(groups: GroupRow[]): GroupRow[] {

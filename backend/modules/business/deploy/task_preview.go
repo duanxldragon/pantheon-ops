@@ -131,7 +131,8 @@ func taskPreviewRevision(db *gorm.DB, task *DeployTask, hosts []cmdbHostSnapshot
 		CredentialRefID uint64
 		TimeoutSeconds  int
 		HostFingerprint string
-	}{req.CredentialRefID, int(normalizeDeployExecutionTimeout(req.TimeoutSeconds).Seconds()), strings.TrimSpace(req.HostFingerprint)}
+		AutoPinHostKey  bool
+	}{req.CredentialRefID, int(normalizeDeployExecutionTimeout(req.TimeoutSeconds).Seconds()), strings.TrimSpace(req.HostFingerprint), req.AutoPinHostKey}
 	material := struct {
 		Task              *DeployTask
 		Hosts             []cmdbHostSnapshot
@@ -174,6 +175,9 @@ func (s *DeployService) previewTask(id uint64, req StartTaskRequest, actor strin
 	}
 	credentialVersion := uint64(0)
 	if task.ExecutorType == ExecutorTypeSSH {
+		if err := rejectExternalDeployHostKeySentinels(req); err != nil {
+			return nil, err
+		}
 		resolved, version, err := s.prepareStartCredential(req, *task, scope == nil || scope.IsAdmin)
 		if err != nil {
 			return nil, err
@@ -181,10 +185,11 @@ func (s *DeployService) previewTask(id uint64, req StartTaskRequest, actor strin
 		req = resolved
 		credentialVersion = version
 	}
-	hosts, err := s.prepareStartTargets(task, req, scope)
+	hosts, normalizedReq, err := s.prepareStartTargetsWithRequest(task, req, scope)
 	if err != nil {
 		return nil, err
 	}
+	req = normalizedReq
 	for _, host := range hosts {
 		if !hostStatusAllowedForAction(host.Status, task.Action) {
 			return nil, ErrTaskPreviewConflict

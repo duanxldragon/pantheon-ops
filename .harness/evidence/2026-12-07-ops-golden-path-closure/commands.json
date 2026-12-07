@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-07-ops-golden-path-closure",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows host + native MySQL 8.0 (isolated DB pantheon_ops_accept_p2_20261207 & testmysql) + Redis (127.0.0.1:6379) + MinGW64 GCC + Go 1.26.11 + Node v24.14.0 + Vite 8.4.0 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "0ba616fd"
+  },
+  "commands": [
+    {
+      "command": "npm run check:business-ui-contract && npm run test:business-ui-contract && npm run check:business-overlay && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && npm run check:business-boundaries && npm run check:harness-method && npm run check:task-packet && npm run check:docs-frontmatter && npm run check:task-packet-template",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All static, contract, UI quality (0 findings), GORM SQL literal, encoding (0/5508), boundary, method health (1.5.0), and doc/task-packet gates passed."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Shared drift PASS: 900 shared files compared, 0 unexpected drift, 36 derived business migrations verified byte-identically (including 000053_cmdb_host_default_credential); test:business-overlay 59/59 PASS."
+    },
+    {
+      "command": "npm run type-check && npm run lint && npm run build && npm run audit:i18n-locales && npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 TS errors, 0 ESLint errors/warnings, all 14 prebuild gates passed, Vite built 2174 modules, i18n audit 5724/5724 keys across 5 locales (0 missing/extra/empty), Vitest 73/73 files (510/510 tests, 0 unhandled errors)."
+    },
+    {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go build -o ../tmp/server-accept-p2.exe ./cmd/server && go test -race -count=1 ./modules/business/cmdb/... ./modules/business/opsinit ./modules/business/service/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 DATA RACE against real MySQL: cmdb 25.3s, cmdb/group 11.2s, cmdb/host 19.1s, cmdb/label 13.2s, opsinit 2.7s (including real-table biz_argocd_application count test), service 65.1s."
+    },
+    {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go test -race -count=1 -v -run \"TestNormalizeDeploySSHHostFingerprint|TestOpenHostSSHRunnerFailClosedAndTenantScoped|TestPreview|TestDeployCredentialScopeMigrationIsIdempotent\" ./modules/business/deploy",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 DATA RACE (54.1s): verified AUTO_PIN / PINNED_PER_HOST ingress rejection, second-pass validatePreview re-entry, openHostSSHRunner tenant context & fail-closed behavior, preview drift/signing/redaction, and migration idempotency."
+    },
+    {
+      "command": "Isolated live backend (127.0.0.1:18082, DB pantheon_ops_accept_p2_20261207, final candidate binary SHA256 D1F5DA51...) Playwright smoke: test:smoke:business:cmdb, test:smoke:business:deploy:api, test:smoke:business:deploy, test:smoke:business:service, test:smoke:business:observability",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "59/59 live backend smoke tests PASS (cmdb 10/10, deploy:api 5/5, deploy 18/18, service 21/21, observability 5/5) against freshly migrated DB including 000053. Temporary binary, logs, and isolated DB removed after run."
+    },
+    {
+      "command": "Windows MinGW64 CGO_ENABLED=1 go test -race -count=1 -v -run \"TestCollectHostKeyCallbackAutoPinAndStrictEnforcement|TestValidateDefaultCredentialEnforcesResolverAndTenantScope|TestDialSSHWithTimeoutBoundsHangingHandshake\" ./modules/business/cmdb/host && go test -race -count=1 -v -run \"TestMonitoringTargetHTTPSDAndProbe\" ./modules/business/observability",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 DATA RACE: verified dialSSHWithTimeout bounds hanging SSH handshakes (0.25s) and observability monitoring target HTTP-SD/probe with hostId filter."
+    },
+    {
+      "command": "GitHub CI Backend Tests (Linux MySQL -race full modules/business/...) & SonarCloud Code Analysis (PR #253)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Hosted CI Backend Tests passed full Linux MySQL -race including full modules/business/deploy; SonarCloud Quality Gate status=OK."
+    },
+    {
+      "command": "Isolated real Linux SSH host + live node_exporter probe end-to-end acceptance",
+      "cwd": ".",
+      "status": "not-run",
+      "exitCode": null,
+      "notes": "Local Windows TUN proxy virtual interface (198.18.0.1) intercepts TCP :22/:9100 to the authorized target host (3ms fake ACK followed by SSH handshake stall and :9100 timeout). Probe uncovered and fixed missing SSH handshake deadline in cmdb/host/host_service.go; live E2E acceptance stays blocked until target IP is bypassed to DIRECT on the local proxy."
+    }
+  ],
+  "runtimeGap": "Isolated real Linux SSH host + live exporter probe acceptance (blocked by local Windows TUN proxy 198.18.0.1 intercepting target :22/:9100) and maintainer visual/functional walkthrough remain open before transitioning manifest status to completed.",
+  "knownGaps": [
+    "Real Linux SSH host + live exporter probe acceptance is blocked in this local environment by Windows TUN proxy (198.18.0.1) stalling :22/:9100 traffic; requires adding target IP to proxy DIRECT bypass rules to execute the prepared live script.",
+    "Maintainer final visual and functional walkthrough remains open."
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-07-ops-golden-path-closure/live/runtime-gap.md"
+  ],
+  "runtimeMetrics": [
+    "Vitest 73/73 files (510/510 tests); i18n 5724/5724 across 5 locales; business-overlay tests 59/59; shared-drift 900 shared files & 36 derived business migrations (including 000053) verified; live isolated backend Playwright smoke 59/59 PASS (cmdb 10/10, deploy:api 5/5, deploy 18/18, service 21/21, observability 5/5); independent L2 security & code review approved with 0 blocking findings after 10 findings fixed."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-07-ops-golden-path-closure/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-07-ops-golden-path-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-07-ops-golden-path-closure/",
+    "summaryFile": ".harness/evidence/2026-12-07-ops-golden-path-closure/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-07-ops-golden-path-closure/summary.md",
+    ".harness/evidence/2026-12-07-ops-golden-path-closure/commands.json",
+    ".harness/evidence/2026-12-07-ops-golden-path-closure/review.md",
+    ".harness/evidence/2026-12-07-ops-golden-path-closure/live/runtime-gap.md"
+  ]
+}

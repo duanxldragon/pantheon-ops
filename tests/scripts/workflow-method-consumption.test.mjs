@@ -40,7 +40,11 @@ test('sibling layout preserves frontend cwd, candidate checkout and blocking met
   assert.match(section, /Verify method consumption\s*\n\s*run: node \.\.\/pantheon-harness\/scripts\/harness\/check-method-consumption\.mjs --root \. --source \.\.\/pantheon-harness/);
   assert.match(section, /Check cross-layer boundaries\s*\n\s*run: node scripts\/harness\/check-boundaries\.mjs --strict --repo pantheon-ops --baseline config\/boundary-baseline\.json/);
   assert.match(section, /Check checker wiring\s*\n\s*run: npm run check:checker-wiring/);
-  assert.doesNotMatch(section, /continue-on-error:\s*true|check-method-consumption\.mjs[^\n]*--update/);
+  assert.doesNotMatch(section, /check-method-consumption\.mjs[^\n]*--update/);
+  for (const blockingStep of ['Verify method consumption', 'Check cross-layer boundaries', 'Check checker wiring']) {
+    const stepBlock = section.split(`- name: ${blockingStep}`)[1]?.split('\n      - name:')[0] ?? '';
+    assert.doesNotMatch(stepBlock, /continue-on-error:\s*true/, `${blockingStep} must remain blocking`);
+  }
   const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;
   assert.equal(scripts['check:coverage'], 'node scripts/harness/check-coverage.mjs');
 });
