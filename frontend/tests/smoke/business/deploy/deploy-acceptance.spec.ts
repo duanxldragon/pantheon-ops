@@ -203,14 +203,14 @@ test.describe('Deploy service-link acceptance', () => {
       expect(finished.successCount).toBe(1);
 
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('.system-page-hero')).toContainText(token);
+      await expect(page.locator('.page-header')).toContainText(token);
       await expect(page.locator('.system-list__table-card')).toContainText('成功');
       await expect(page.getByText('status=success')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath('t20-acceptance-terminal-1440.png'), fullPage: true });
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.locator('.system-page-hero')).toContainText(token);
+      await expect(page.locator('.page-header')).toContainText(token);
       await expect
         .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
         .toBe(true);

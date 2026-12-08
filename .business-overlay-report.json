@@ -58776,7 +58776,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-acceptance.spec.ts",
-      "sha256": "3f85cd66c03c48543918fe8480f3d5d0032b83694353c7326341dec363db06b1"
+      "sha256": "9ebf62af87d1b43a3aecd27f4d610902d6b0554a27585d05807009e874a25077"
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-api.spec.ts",
@@ -58788,7 +58788,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts",
-      "sha256": "39efb67f10629e97d0905686c34ddb5775ebcd189b6558688bc030a47d39520b"
+      "sha256": "81dc888cd21b22e59f9744dd6aff3c20356f55c44c5185ea2a04276436ab6ca0"
     },
     {
       "path": "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
