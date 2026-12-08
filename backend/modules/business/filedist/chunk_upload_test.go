@@ -71,4 +71,42 @@ func TestChunkUploadLifecycleAndIsolation(t *testing.T) {
 	if rec.SHA256 != expectedSHA {
 		t.Fatalf("expected sha256 %s, got %s", expectedSHA, rec.SHA256)
 	}
+
+	if _, err := storageSvc.InitChunkUpload(ChunkUploadInitRequest{
+		StorageID:   0,
+		FileName:    "zero-storage.tar.gz",
+		TotalSize:   128,
+		TotalChunks: 1,
+	}, 2); err == nil {
+		t.Fatal("expected zero storageId to be rejected")
+	}
+
+	if _, err := otherTenantSvc.InitChunkUpload(ChunkUploadInitRequest{
+		StorageID:   st.ID,
+		FileName:    "cross-tenant.tar.gz",
+		TotalSize:   128,
+		TotalChunks: 1,
+	}, 2); err == nil {
+		t.Fatal("expected cross-tenant storageId to be rejected")
+	}
+}
+
+func TestSelectAuthorizedStorageID(t *testing.T) {
+	items := []StorageResponse{
+		{ID: 11, Name: "secondary", IsDefault: false},
+		{ID: 22, Name: "primary", IsDefault: true},
+	}
+
+	if id, ok := selectAuthorizedStorageID(nil, 0); ok || id != 0 {
+		t.Fatalf("expected empty list to fail, got (%d, %v)", id, ok)
+	}
+	if id, ok := selectAuthorizedStorageID(items, 0); !ok || id != 22 {
+		t.Fatalf("expected default storage 22, got (%d, %v)", id, ok)
+	}
+	if id, ok := selectAuthorizedStorageID(items, 11); !ok || id != 11 {
+		t.Fatalf("expected authorized storage 11, got (%d, %v)", id, ok)
+	}
+	if id, ok := selectAuthorizedStorageID(items, 999); ok || id != 0 {
+		t.Fatalf("expected unauthorized storage 999 to fail, got (%d, %v)", id, ok)
+	}
 }

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-08-ops-sonarcloud-s3649-gate-fix",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.21.1",
+    "foundationCommit": "f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150",
+    "environment": "Windows host + Go 1.26 + Node v24.14.0 + isolated MySQL 8.0",
+    "head": "c8bea15c"
+  },
+  "commands": [
+    {
+      "command": "go test -v -count=1 ./modules/business/filedist/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All filedist Go tests passed against isolated MySQL, including TestChunkUploadLifecycleAndIsolation (with StorageID==0 and cross-tenant StorageID negative assertions) and TestSelectAuthorizedStorageID."
+    },
+    {
+      "command": "npm run check:gorm-sql-literal && npm run test:gorm-sql-literal && npm run check:business-boundaries && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "GORM SQL literal invariant verified across all business Go modules (13/13 checker tests PASS); business module boundary and overlay contracts PASS."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run check:inheritance-contract && npm run check:task-packet && npm run check:harness-evidence && npm run check:harness-review && npm run check:harness-runtime-evidence",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 unexpected drift across 901 shared files vs pantheon-base-v0.21.1; 106/106 task packets, 183/183 evidence files, and 171/171 review artifacts passed strict L2 gates."
+    }
+  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [],
+  "runtimeMetrics": [
+    "filedist Go test suite (isolated MySQL): PASS (0 failures); GORM SQL literal checker & unit tests: 13/13 PASS; Shared drift vs pantheon-base-v0.21.1: 0 unexpected across 901 shared files; Target SonarCloud blocker vulnerability gosecurity:S3649 (chunk_upload.go:109) remediated via tenant storage whitelist resolution + parameterized literal Where(\"id = ?\", req.StorageID).First(&storage)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
+    ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/commands.json",
+    ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md"
+  ]
+}

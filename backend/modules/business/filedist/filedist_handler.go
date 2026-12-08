@@ -238,21 +238,38 @@ func (h *FileDistHandler) UploadFile(c *gin.Context) {
 	common.Success(c, resp)
 }
 
-func (h *FileDistHandler) resolveStorageID(c *gin.Context, requested uint64) (uint64, bool) {
-	if requested > 0 {
-		return requested, true
+func selectAuthorizedStorageID(items []StorageResponse, requested uint64) (uint64, bool) {
+	if len(items) == 0 {
+		return 0, false
 	}
+	if requested > 0 {
+		for _, item := range items {
+			if item.ID == requested {
+				return item.ID, true
+			}
+		}
+		return 0, false
+	}
+	for _, item := range items {
+		if item.IsDefault {
+			return item.ID, true
+		}
+	}
+	return items[0].ID, true
+}
+
+func (h *FileDistHandler) resolveStorageID(c *gin.Context, requested uint64) (uint64, bool) {
 	storages, err := h.storageServiceFor(c).ListStorages()
 	if err != nil || len(storages.Items) == 0 {
 		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
 		return 0, false
 	}
-	for _, storage := range storages.Items {
-		if storage.IsDefault {
-			return storage.ID, true
-		}
+	resolvedID, ok := selectAuthorizedStorageID(storages.Items, requested)
+	if !ok {
+		common.FailWithCode(c, http.StatusBadRequest, "upload_init_failed")
+		return 0, false
 	}
-	return storages.Items[0].ID, true
+	return resolvedID, true
 }
 
 // InitChunkUpload creates a chunked upload session for files larger than the global request body cap.

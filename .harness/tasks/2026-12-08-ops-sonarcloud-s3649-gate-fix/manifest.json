@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-sonarcloud-s3649-gate-fix",
+  "title": "修复 filedist 分片上传 gosecurity:S3649 Blocker 漏洞以恢复 SonarCloud Quality Gate OK",
+  "goal": "消除 backend/modules/business/filedist/chunk_upload.go:109 的 gosecurity:S3649 Blocker 漏洞，从 Handler 租户存储白名单绑定与 Service 参数化字面量主键查询双重截断污点链路并补齐单测，使 pantheon-ops 主干 SonarCloud Quality Gate 恢复 OK（漏洞=0、Bug=0、Hotspot=0）。",
+  "primaryLayer": "business/filedist",
+  "dependencyLayers": [
+    "business/filedist"
+  ],
+  "status": "in-progress",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "qualityProfile": "auth-security",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-08-ops-v0211-foundation-consumption"
+  ],
+  "baseline": {
+    "mainCommit": "c8bea15c",
+    "foundationVersion": "pantheon-base-v0.21.1",
+    "foundationCommit": "f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
+  "sourceRefs": [
+    "backend/modules/business/filedist/filedist_handler.go",
+    "backend/modules/business/filedist/chunk_upload.go",
+    "backend/modules/business/filedist/chunk_upload_test.go",
+    "scripts/check-gorm-sql-literal.mjs"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "scripts/check-gorm-sql-literal.mjs",
+    "sonar-project.properties"
+  ],
+  "scope": {
+    "in": [
+      "在 filedist_handler.go 的 resolveStorageID / selectAuthorizedStorageID 中通过租户存储列表白名单匹配返回数据库记录 ID，阻断 HTTP 请求字段污点传播",
+      "在 chunk_upload.go 的 InitChunkUpload 中增加 StorageID == 0 校验并改用 Where(\"id = ?\", req.StorageID).First(&storage) 参数化字面量查询",
+      "在 chunk_upload_test.go 补充授权存储 ID 解析、零值 StorageID 与跨租户 StorageID 拒绝单测"
+    ],
+    "out": [
+      "历史非阻塞门禁的 605 个 Code Smell（按维护者指示本轮暂不重构）",
+      "pantheon-base 共享路径与前端代码"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
+      ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
+      ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
+      ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/commands.json",
+      ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md",
+      ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/pr-body.md"
+    ],
+    "modify": [
+      "backend/modules/business/filedist/filedist_handler.go",
+      "backend/modules/business/filedist/chunk_upload.go",
+      "backend/modules/business/filedist/chunk_upload_test.go",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "frontend/src/modules/auth/login/*"
+    ]
+  },
+  "harnessProfile": {
+    "template": "api-service",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business-boundary",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 backend/modules/business/filedist 全部 Go 单测与 check:gorm-sql-literal 通过。",
+    "A2 check:shared-drift 901 共享文件 0 意外漂移。",
+    "A3 SonarCloud gosecurity:S3649 漏洞清零（VULNERABILITY=0、BUG=0、Security Hotspots=0），Quality Gate 恢复 OK。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行 go test -v -count=1 ./modules/business/filedist/... 验证分片上传生命周期、零值与跨租户拒绝及存储白名单选择。",
+      "运行 check:gorm-sql-literal、test:gorm-sql-literal、check:shared-drift 与全套 L2 Harness 严格门禁。",
+      "合入 main 后校验 SonarCloud Quality Gate 恢复 OK。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/",
+    "reviewPath": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md"
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "filedist 模块真实数据库 Go 单测与 check:gorm-sql-literal 通过回执。",
+    "check:shared-drift 901 共享文件 0 意外漂移回执。",
+    "独立只读评审子代理 L2 安全审查结论。"
+  ],
+  "humanGates": [
+    "维护者最终验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/review.md"
+}

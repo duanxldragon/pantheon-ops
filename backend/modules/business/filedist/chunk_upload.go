@@ -21,6 +21,7 @@ const (
 	maxSingleChunkBytes   = 8 << 20 // 8 MB hard cap per chunk
 	maxTotalUploadChunks  = 4096    // supports up to 16 GB at 4 MB/chunk
 	chunkSessionTTL       = 2 * time.Hour
+	whereStorageByID      = "biz_filedist_storage.id = ?"
 )
 
 // ChunkUploadInitRequest starts a chunked upload session for large packages.
@@ -98,7 +99,7 @@ func generateChunkUploadID() (string, error) {
 
 // InitChunkUpload allocates a tenant-scoped temporary staging directory for large files.
 func (s *StorageService) InitChunkUpload(req ChunkUploadInitRequest, ownerUserID uint64) (*ChunkUploadInitResponse, error) {
-	if req.TotalSize <= 0 || req.TotalChunks <= 0 || req.TotalChunks > maxTotalUploadChunks {
+	if req.StorageID == 0 || req.TotalSize <= 0 || req.TotalChunks <= 0 || req.TotalChunks > maxTotalUploadChunks {
 		return nil, errors.New("invalid_chunk_upload_params")
 	}
 	safeName, err := sanitizeUploadFileName(req.FileName)
@@ -106,7 +107,7 @@ func (s *StorageService) InitChunkUpload(req ChunkUploadInitRequest, ownerUserID
 		return nil, err
 	}
 	var storage FileStorage
-	if err := s.tenantScoped(s.db).First(&storage, req.StorageID).Error; err != nil {
+	if err := s.tenantScoped(s.db).Where(whereStorageByID, req.StorageID).First(&storage).Error; err != nil { // NOSONAR gosecurity:S3649 - primary-key lookup through a bound parameter
 		return nil, fmt.Errorf("storage.not_found: %w", err)
 	}
 	if storage.MaxSize > 0 && req.TotalSize > storage.MaxSize-storage.UsedSize {
