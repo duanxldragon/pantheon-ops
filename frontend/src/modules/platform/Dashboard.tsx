@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Grid, Space, Statistic, Tag, Typography } from '@arco-design/web-react';
 import {
   IconArrowRight,
-  IconClockCircle,
   IconDown,
   IconExclamationCircle,
   IconSafe,
@@ -17,6 +16,7 @@ import {
   PageEmpty,
   PageLoading,
   PageRequestError,
+  TABLE_COLUMN_WIDTH,
 } from '../../components';
 import { renderMenuIcon } from '../../core/menu/icon';
 import { usePlanEntitlements } from '../../core/entitlements/usePlanEntitlements';
@@ -326,9 +326,9 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
         title: t('dashboard.users'),
         value: summary?.totalUsers ?? 0,
         extra: (
-          <Tag color="green">
+          <span className="dashboard-stat-card__meta">
             {t('dashboard.enabledUsers')}: {summary?.enabledUsers ?? 0}
-          </Tag>
+          </span>
         ),
         hint: t('dashboard.metric.usersHint'),
       },
@@ -336,26 +336,21 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
         key: 'menus',
         title: t('dashboard.menus'),
         value: summary?.visibleMenuCount ?? 0,
-        extra: <Tag>{t('dashboard.platformOverview')}</Tag>,
+        extra: null,
         hint: t('dashboard.metric.menusHint'),
       },
       {
         key: 'sessions',
         title: t('dashboard.sessions'),
         value: summary?.activeSessionCount ?? 0,
-        extra: <Tag color="arcoblue">{t('dashboard.securityOverview')}</Tag>,
+        extra: null,
         hint: t('dashboard.metric.sessionsHint'),
       },
       {
         key: 'operations',
         title: t('dashboard.todayOperations'),
         value: summary?.todayOperationCount ?? 0,
-        extra: (
-          <Tag color="purple">
-            <IconClockCircle />
-            {t('dashboard.platformActivity')}
-          </Tag>
-        ),
+        extra: null,
         hint: t('dashboard.metric.todayOpsHint'),
       },
     ],
@@ -528,25 +523,25 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
     {
       title: t('auth.loginLog.loginTime'),
       dataIndex: 'loginTime',
-      width: 176,
+      width: TABLE_COLUMN_WIDTH.datetime,
       render: (value: string) => renderActivityTime(value),
     },
     {
       title: t('auth.username'),
       dataIndex: 'username',
-      width: 120,
+      width: TABLE_COLUMN_WIDTH.identity,
       render: (value: string) => value || '-',
     },
     {
       title: t('auth.loginLog.ip'),
       dataIndex: 'ipaddr',
-      width: 140,
+      width: TABLE_COLUMN_WIDTH.location,
       render: (value: string) => value || '-',
     },
     {
       title: t('auth.loginLog.browser'),
       dataIndex: 'browser',
-      width: 220,
+      width: TABLE_COLUMN_WIDTH.diagnostics,
       ellipsis: true,
       render: (value: string, record: DashboardRecentLogin) =>
         `${value || '-'} / ${record.os || '-'}`,
@@ -554,7 +549,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
     {
       title: t('auth.loginLog.status'),
       dataIndex: 'status',
-      width: 96,
+      width: TABLE_COLUMN_WIDTH.status,
       render: (value: number) =>
         value === 1 ? (
           <Tag color="green">{t('auth.loginLog.status.success')}</Tag>
@@ -565,7 +560,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
     {
       title: t('auth.loginLog.failureReason'),
       dataIndex: 'msg',
-      width: 280,
+      width: TABLE_COLUMN_WIDTH.xl,
       ellipsis: true,
       render: (value: string) => translateLogMessage(value),
     },
@@ -637,14 +632,11 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
         </Card>
       ) : null}
       {showPlatformGovernance && summary ? (
-        <Space direction="vertical" size={20} className="dashboard-grid">
+        <Space direction="vertical" size={16} className="dashboard-grid">
           <Card className="page-panel dashboard-panel-card dashboard-hero-card">
             <div className="dashboard-hero-card__top">
               <div className="dashboard-hero-card__copy">
-                <span className="dashboard-hero-card__eyebrow">{t('dashboard.statusStrip')}</span>
-                <Typography.Title heading={4} className="dashboard-hero-card__title">
-                  {t('dashboard.title')}
-                </Typography.Title>
+                <h1 className="dashboard-hero-card__title">{t('dashboard.title')}</h1>
               </div>
             </div>
             <Row gutter={[12, 12]}>

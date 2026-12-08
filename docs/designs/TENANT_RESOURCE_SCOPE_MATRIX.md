@@ -10,8 +10,6 @@ linked_contracts:
 updated_at: 2026-11-09
 ---
 
-<!-- 2026-11-28: query workspace tables renamed by migration 000046; old obs_* names are the pre-46 identifiers. -->
-
 # 租户资源 scope 矩阵模板与全局唯一键登记
 
 English version: [TENANT_RESOURCE_SCOPE_MATRIX.en.md](./TENANT_RESOURCE_SCOPE_MATRIX.en.md)
@@ -122,12 +120,12 @@ English version: [TENANT_RESOURCE_SCOPE_MATRIX.en.md](./TENANT_RESOURCE_SCOPE_MA
 
 本节是维护者已授权增量的目标矩阵，迁移37/真实运行/正式配对消费尚待验收，不代表当前 V1 已发行资源。旧业务行全部保留 tenant0，不根据部门或用户名推断租户/用户。系统域矩阵保持。
 
-| 表                                    | 作用域 / 索引                                                                                                           | 内容与保留策略                                                                                    |
-| :------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `biz_observability_datasource`        | tenant-owned；tenant_id 非空 default0，UNIQUE `(tenant_id,name)`，`(tenant_id,is_default,deleted_at)`、`(tenant_id,id)` | 原有加密配置和 ID 保留；每次读/写/查询重验来源，历史全局告警仅引用0                               |
-| `biz_observability_query_history`     | tenant+actor-owned；`(tenant_id,actor_id,created_at,id)`、`(tenant_id,datasource_id)`、`(expires_at,id)`                | 安全元数据及可选服务端配方；30日/最新500/每owner 2MiB，硬删除及来源撤销后的owner清理              |
-| `biz_observability_saved_view`        | tenant+actor-owned；`(tenant_id,actor_id,updated_at,id)`、`(tenant_id,datasource_id)`                                   | 不可变来源、安全配方/枚举时间/限制、revision、生成序号；每owner 50/256KiB，无自由名称、无自动过期 |
-| `biz_observability_query_budget`      | tenant+actor-owned；复合主键 `(tenant_id,actor_id)`                                                                     | 只存锁身份/安全时间；保留空guard，不在请求中回收；owner→datasource→record统一锁序                 |
-| `biz_observability_schema_capability` | derived；capability主键                                                                                                 | 仅精确形状验证完成后记录版本能力；down保留，启动同时验证真实表形状                                |
+| 表                          | 作用域 / 索引                                                                                                           | 内容与保留策略                                                                                    |
+| :-------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `obs_prometheus_datasource` | tenant-owned；tenant_id 非空 default0，UNIQUE `(tenant_id,name)`，`(tenant_id,is_default,deleted_at)`、`(tenant_id,id)` | 原有加密配置和 ID 保留；每次读/写/查询重验来源，历史全局告警仅引用0                               |
+| `obs_query_history`         | tenant+actor-owned；`(tenant_id,actor_id,created_at,id)`、`(tenant_id,datasource_id)`、`(expires_at,id)`                | 安全元数据及可选服务端配方；30日/最新500/每owner 2MiB，硬删除及来源撤销后的owner清理              |
+| `obs_saved_view`            | tenant+actor-owned；`(tenant_id,actor_id,updated_at,id)`、`(tenant_id,datasource_id)`                                   | 不可变来源、安全配方/枚举时间/限制、revision、生成序号；每owner 50/256KiB，无自由名称、无自动过期 |
+| `obs_query_owner_budget`    | tenant+actor-owned；复合主键 `(tenant_id,actor_id)`                                                                     | 只存锁身份/安全时间；保留空guard，不在请求中回收；owner→datasource→record统一锁序                 |
+| `obs_schema_capability`     | derived；capability主键                                                                                                 | 仅精确形状验证完成后记录版本能力；down保留，启动同时验证真实表形状                                |
 
 新私人元数据删除和保留不授权破坏旧业务库。Datasource purge 覆盖附属私人记录和预算，并与告警引用创建互斥；不泄露其他actor记录。用户/租户消除采用有界孤儿清理，不把访问拒绝写成物理清理证据。完整权限/迁移/生成器/正式消费判据见租户合同 §2.7 及 O4 计划。

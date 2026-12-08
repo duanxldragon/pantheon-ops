@@ -67,13 +67,17 @@ describe('LayoutOpenedTabs keyboard model', () => {
     expect(document.activeElement).toBe(tabElements[1]);
   });
 
-  it('moves focus with Up/Down in vertical mode and supports Home/End', () => {
+  it('moves focus with Left/Right in vertical sidebar mode too and supports Home/End', () => {
     const { container } = renderTabs('vertical');
     const tabElements = Array.from(
       container.querySelectorAll<HTMLDivElement>('[role="tab"]'),
     );
 
-    fireEvent.keyDown(tabElements[1], { key: 'ArrowDown' });
+    expect(tabElements[0].getAttribute('tabindex')).toBe('-1');
+    expect(tabElements[1].getAttribute('tabindex')).toBe('0');
+    expect(tabElements[2].getAttribute('tabindex')).toBe('-1');
+
+    fireEvent.keyDown(tabElements[1], { key: 'ArrowRight' });
     expect(document.activeElement).toBe(tabElements[2]);
 
     fireEvent.keyDown(tabElements[1], { key: 'Home' });
@@ -83,10 +87,15 @@ describe('LayoutOpenedTabs keyboard model', () => {
     expect(document.activeElement).toBe(tabElements[2]);
   });
 
-  it('exposes the tablist semantics for the opened tabs', () => {
-    renderTabs();
+  it('exposes the tablist semantics without nesting interactive buttons inside role=tab', () => {
+    const { container } = renderTabs();
     const list = screen.getByRole('tablist');
     expect(list.getAttribute('aria-label')).toBe('app.openedTabs');
-    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    const roleTabs = screen.getAllByRole('tab');
+    expect(roleTabs).toHaveLength(3);
+    for (const roleTab of roleTabs) {
+      expect(roleTab.querySelector('button')).toBeNull();
+    }
+    expect(container.querySelectorAll('.app-shell__tab-close')).toHaveLength(2);
   });
 });

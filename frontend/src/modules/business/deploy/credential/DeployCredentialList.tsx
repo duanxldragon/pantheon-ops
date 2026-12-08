@@ -255,7 +255,6 @@ export default function DeployCredentialList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.deploy.credential.hero.eyebrow')}
           title={t('operations.deploy.credential.menu')}
           description={t('business.deploy.credential.hero.title')}
           metrics={heroStats.map((item) => ({ key: item.key, label: item.label, value: item.value }))}

@@ -23,6 +23,7 @@ import {
   PageEmpty,
   PageLoading,
   PageRequestError,
+  TABLE_ACTION_COLUMN_WIDTH,
   TABLE_COLUMN_WIDTH,
   TimeRangeFilter,
   type GovernanceCleanupPayload,
@@ -263,7 +264,7 @@ const SecurityEventList: React.FC = () => {
     {
       title: t('common.action'),
       dataIndex: 'action',
-      width: 120,
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
       render: (_value, record) =>
         record.acknowledgedAt ? (
           <Typography.Text type="secondary">
@@ -343,7 +344,6 @@ const SecurityEventList: React.FC = () => {
         className="system-page-template auth-security-event-page"
       >
         <GovernanceSummaryBar
-          eyebrow={t('auth.securityEvent.hero.eyebrow')}
           title={t('auth.securityEvent.hero.title')}
           description={t('auth.securityEvent.hero.desc')}
           metrics={heroStats.slice(0, 3)}

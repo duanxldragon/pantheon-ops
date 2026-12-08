@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-service-catalog-monitoring-linkage",
+  "executedAt": "2026-12-08T03:08:16.065Z",
+  "candidate": {
+    "gitHead": "19bc268d",
+    "foundationRelease": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "backendBinarySha256": "8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E",
+    "isolatedDatabase": "pantheon_ops_live115_20261208"
+  },
+  "liveTarget": {
+    "hostname": "ops-115-live",
+    "redactedIp": "115.190.***.143",
+    "prometheusDatasourceId": 1,
+    "monitoringTargetEndpoint": "115.190.***.143:9090/metrics",
+    "probeHealthStatus": "up",
+    "collectedCpuCores": 4
+  },
+  "verifications": {
+    "serviceCatalogInPageTablistsCount": 0,
+    "drilldownAndClearUrlSync": "PASS",
+    "deployToServiceInstanceToMonitoringSameInstanceLinkage": "PASS",
+    "unboundInstanceBoundary": "PASS",
+    "unmonitoredInstanceBoundary": "PASS",
+    "noMonitoringPermissionZeroTargetRequests": true,
+    "consoleErrorsCount": 0,
+    "pageErrorsCount": 0
+  },
+  "screenshots": [
+    {
+      "file": "s1-01-catalog-applications-no-tabs-1440-light.png",
+      "route": "/business/service-catalog/applications",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-02-catalog-instances-drilldown-1440-light.png",
+      "route": "/business/service-catalog/instances?serviceId=1",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-03-catalog-instances-390-dark.png",
+      "route": "/business/service-catalog/instances?serviceId=1",
+      "viewport": "390x844",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-04-instance-detail-monitoring-up-1440-light.png",
+      "route": "/business/service-catalog/instances?serviceId=1&instanceId=1",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-05-instance-detail-monitoring-up-390-dark.png",
+      "route": "/business/service-catalog/instances?serviceId=1&instanceId=1",
+      "viewport": "390x844",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-06-monitoring-metrics-linked-instance-1440-light.png",
+      "route": "/business/observability/monitoring?tab=queries&hostId=1&serviceId=1&serviceInstanceId=1&serviceName=%E8%AE%A2%E5%8D%95%E6%8E%A2%E9%92%88%E6%A0%B8%E5%BF%83%E6%9C%8D%E5%8A%A1&ip=115.190.***.143&host=ops-115-live",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-07-monitoring-targets-linked-instance-1440-dark.png",
+      "route": "/business/observability/monitoring?tab=targets&hostId=1&serviceId=1&serviceInstanceId=1&serviceName=%E8%AE%A2%E5%8D%95%E6%8E%A2%E9%92%88%E6%A0%B8%E5%BF%83%E6%9C%8D%E5%8A%A1&keyword=115.190.***.143",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-08-instance-unbound-1440-light.png",
+      "route": "/business/service-catalog/instances?serviceId=1&instanceId=2",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-09-instance-unmonitored-1440-light.png",
+      "route": "/business/service-catalog/instances?serviceId=1&instanceId=2",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s1-10-instance-no-monitoring-perm-1440-light.png",
+      "route": "/business/service-catalog/instances?serviceId=1&instanceId=1",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    }
+  ]
+}

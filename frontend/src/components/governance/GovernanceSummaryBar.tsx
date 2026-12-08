@@ -1,5 +1,4 @@
 import React from 'react';
-import { Typography } from '@arco-design/web-react';
 
 export interface GovernanceSummaryMetric {
   key: string;
@@ -15,7 +14,6 @@ export interface GovernanceSummaryMetric {
 
 export interface GovernanceSummaryBarProps {
   icon?: React.ReactNode;
-  eyebrow?: React.ReactNode;
   title?: React.ReactNode;
   description?: React.ReactNode;
   metrics: GovernanceSummaryMetric[];
@@ -25,48 +23,57 @@ export interface GovernanceSummaryBarProps {
 
 const GovernanceSummaryBar: React.FC<GovernanceSummaryBarProps> = ({
   icon,
-  eyebrow,
   title,
   description,
   metrics,
   action,
   className,
 }) => {
-  // 治理栏只保留两行（功能域 + 标题）；description 仅在无标题时兜底，
-  // 详细说明统一放治理抽屉，避免三行文案挤占页面高度。
+  // Compact single-line workspace header: left renders semantic <h1> page title
+  // (breadcrumbs already own domain trail, so eyebrow chrome is omitted); right
+  // renders inline tabular-nums summary metrics + optional secondary drawer trigger.
   const mainTitle = title || description;
 
   return (
     <section
-      className={['page-panel', 'governance-summary-bar', className].filter(Boolean).join(' ')}
+      className={[
+        'governance-summary-bar',
+        metrics.length === 0 && !action ? 'governance-summary-bar--title-only' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <div className="governance-summary-bar__copy">
-        {eyebrow ? <span className="governance-summary-bar__eyebrow">{eyebrow}</span> : null}
         {mainTitle ? (
           <div className="governance-summary-bar__title-row">
             {icon ? <span className="governance-summary-bar__icon">{icon}</span> : null}
-            <Typography.Text className="governance-summary-bar__title">{mainTitle}</Typography.Text>
+            <h1 className="governance-summary-bar__title">{mainTitle}</h1>
           </div>
         ) : null}
       </div>
-      <div className="governance-summary-bar__metrics">
-        {metrics.map((item) => (
-          <div
-            key={item.key}
-            className={['governance-summary-bar__metric', item.className].filter(Boolean).join(' ')}
-            role={item.role}
-            tabIndex={item.tabIndex}
-            onClick={item.onClick}
-            onKeyDown={item.onKeyDown}
-          >
-            <span className="governance-summary-bar__metric-label">{item.label}</span>
-            <strong className="governance-summary-bar__metric-value">{item.value}</strong>
-            {item.description ? (
-              <span className="governance-summary-bar__metric-desc">{item.description}</span>
-            ) : null}
-          </div>
-        ))}
-      </div>
+      {metrics.length > 0 ? (
+        <div className="governance-summary-bar__metrics">
+          {metrics.map((item) => (
+            <div
+              key={item.key}
+              className={['governance-summary-bar__metric', item.className]
+                .filter(Boolean)
+                .join(' ')}
+              role={item.role}
+              tabIndex={item.tabIndex}
+              title={typeof item.description === 'string' ? item.description : undefined}
+              onClick={item.onClick}
+              onKeyDown={item.onKeyDown}
+            >
+              <span className="governance-summary-bar__metric-label">{item.label}</span>
+              <strong className="governance-summary-bar__metric-value">{item.value}</strong>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="governance-summary-bar__spacer" />
+      )}
       {action ? <div className="governance-summary-bar__action">{action}</div> : null}
     </section>
   );

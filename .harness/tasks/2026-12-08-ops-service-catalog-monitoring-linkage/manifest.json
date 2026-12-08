@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-service-catalog-monitoring-linkage",
+  "title": "服务目录去重与部署实例到监控二轮联动闭环",
+  "goal": "保留服务目录左侧栏三级子菜单并移除页内重复 Tabs 导航，打通部署结果→服务实例→监控状态/指标查询联动，完整处理无关联、无监控数据与无权限边界。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/service",
+    "business/deploy",
+    "business/observability",
+    "business/cmdb"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-07-ops-deploy-operator-workbench",
+    "2026-12-07-ops-golden-path-closure"
+  ],
+  "baseline": {
+    "mainCommit": "19bc268d",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
+  "sourceRefs": [
+    "frontend/src/modules/business/service/ServiceCatalog.tsx",
+    "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+    "frontend/src/modules/business/observability/observabilityDeepLink.ts",
+    "frontend/src/modules/business/observability/MonitoringCenter.tsx",
+    "frontend/tests/smoke/business/service/ServiceCatalog.nav.spec.ts",
+    "frontend/tests/smoke/business/service/service-pages.spec.ts"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OBSERVABILITY_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md"
+  ],
+  "scope": {
+    "in": [
+      "保留服务目录侧栏子菜单并移除 ServiceCatalog 页内重复 Tabs 导航及强化 URL 下钻同步",
+      "服务实例详情与行操作接入监控目标状态、一键纳管/探活及同实例监控目标/指标深链",
+      "覆盖无关联目标、无监控数据、无权限三类负向边界及 5 语言本地化与烟测回归"
+    ],
+    "out": [
+      "共享侧栏父项展开与高亮机制排查修复",
+      "K8s 独立工作区与 Argo CD 发布反馈优化",
+      "foundation-release.lock.json、Base 共享源码与系统域权限模型变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
+      ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
+      "frontend/tests/unit/business/service/service-instance-monitoring.test.tsx",
+      ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
+      ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/commands.json",
+      ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+      "frontend/src/modules/business/observability/observabilityDeepLink.ts",
+      "frontend/src/modules/business/observability/MonitoringCenter.tsx",
+      "frontend/src/modules/business/observability/locales/zh-CN.json",
+      "frontend/src/modules/business/observability/locales/en-US.json",
+      "frontend/src/modules/business/observability/locales/ja-JP.json",
+      "frontend/src/modules/business/observability/locales/ko-KR.json",
+      "frontend/src/modules/business/observability/locales/fr-FR.json",
+      "frontend/src/modules/business/v12locales/zh-CN.json",
+      "frontend/src/modules/business/v12locales/en-US.json",
+      "frontend/src/modules/business/v12locales/ja-JP.json",
+      "frontend/src/modules/business/v12locales/ko-KR.json",
+      "frontend/src/modules/business/v12locales/fr-FR.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/tests/unit/business/observability/observability-deeplink.test.ts",
+      "frontend/tests/smoke/business/service/ServiceCatalog.nav.spec.ts",
+      "frontend/tests/smoke/business/service/service-pages.spec.ts"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "Base 共享源码、系统域权限模型、已发布迁移与生产环境"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 服务目录保留左侧栏子菜单并移除页内重复 Tabs，下钻、返回与侧栏切换 URL/状态同步。",
+    "A2 部署结果跳服务实例后再跳监控中心落到同一实例的监控目标或预填实例 PromQL 查询。",
+    "A3 无关联运行目标、未纳管/无监控数据、无监控权限三类边界表达清晰且无越权请求。",
+    "A4 5 语言本地化、单测、烟测与桌面/窄屏明暗渲染证据全部通过。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行 check:task-packet、check:docs-frontmatter、check:business-ui-contract、check:business-overlay 与 check:shared-drift。",
+      "运行前端 type-check、lint、build、audit:i18n-locales 与 vitest 单元测试。",
+      "运行服务目录与可观测性 Playwright 烟测及 115 真机端到端浏览器验收。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/",
+    "reviewPath": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/service-catalog/applications",
+        "/business/service-catalog/services",
+        "/business/service-catalog/instances",
+        "/business/observability/monitoring"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "同一候选运行真后端隔离 Playwright 烟测与 115 真机浏览器截图核验。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "候选构建、本地化审计、单测与服务目录/可观测性浏览器回归结果。",
+    "部署结果→服务实例→监控中心真机联动与三类负向边界浏览器证据。",
+    "独立代码评审结论。"
+  ],
+  "humanGates": [
+    "维护者最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md"
+}

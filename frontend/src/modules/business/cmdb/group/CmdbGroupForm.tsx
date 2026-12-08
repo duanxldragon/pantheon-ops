@@ -6,6 +6,7 @@ import type { CreateGroupPayload, GroupRow, ConditionRule } from './api';
 import { getLabelSchemaOptions, type LabelSchemaRow } from '../label/api';
 import { isFreeValueLabel, labelValueOptions } from '../label/options';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
+import '../../shared/ops-shared.css';
 
 interface Props {
   readonly editing: GroupRow | null;
@@ -172,14 +173,14 @@ export default function CmdbGroupForm({
           {(fields, { add, remove }) => (
             <>
               {fields.map((field, index) => (
-                <Space key={field.key} align="start" style={{ marginBottom: 8 }}>
+                <Space key={field.key} align="start" className="ops-mb-xs">
                   <Form.Item field={`rules[${index}].key`} noStyle
                     rules={[{ required: true }]}>
                     <Select
                       allowCreate
                       showSearch
                       placeholder={t('business.cmdb.group.condition.key')}
-                      style={{ width: 130 }}
+                      className="ops-select-130"
                       onChange={() => handleRuleKeyChange(index)}
                     >
                       {labelSchemas.map((schema) => (
@@ -190,7 +191,7 @@ export default function CmdbGroupForm({
                     </Select>
                   </Form.Item>
                   <Form.Item field={`rules[${index}].op`} noStyle>
-                    <Select style={{ width: 110 }}>
+                    <Select className="ops-select-xs">
                       {opOptions.map((o) => (
                         <Select.Option key={o.value} value={o.value}>
                           {o.label}
@@ -207,7 +208,7 @@ export default function CmdbGroupForm({
                       )}
                       showSearch
                       placeholder={t('business.cmdb.group.condition.val')}
-                      style={{ width: 180 }}
+                      className="ops-select-180"
                     >
                       {labelValueOptions(
                         labelSchemas,

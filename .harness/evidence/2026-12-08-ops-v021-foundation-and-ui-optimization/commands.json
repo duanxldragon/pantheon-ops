@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-08-ops-v021-foundation-and-ui-optimization",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.21.0",
+    "foundationCommit": "d3f9fc97a93384804132ff2bb4b2f75c719e6248",
+    "environment": "Windows host + Node v24.14.0 + Go 1.26 + Vite 8.4.1 + Vitest 5.1.2",
+    "head": "740cfa5e"
+  },
+  "commands": [
+    {
+      "command": "npm run check:shared-drift && npm run check:business-overlay && npm run check:business-boundaries && npm run check:business-ui-contract && npm run test:business-overlay && npm run test:business-boundaries && npm run test:business-ui-contract",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "901 shared files compared against pantheon-base-v0.21.0 (891 identical, 10 allowlisted drift, 0 unexpected drift, 36 derived business migrations verified); 0 business UI contract blocking findings under DEFAULT_INLINE_STYLE_LIMIT=2; 61/61 overlay tests, 4/4 boundary tests, 3/3 business UI contract tests passed."
+    },
+    {
+      "command": "npm run lint && npm run type-check && npm run build && npm run audit:i18n-locales && npx vitest run --maxWorkers=2",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 ESLint errors, 0 TypeScript errors, all 15 prebuild contracts (including check:contrast 56/56 WCAG AA pairs and check:ui-contract 469 files 0 findings) + Vite production build passed, 5 locales x 5796 keys aligned, 75/75 Vitest suites (522/522 tests) passed."
+    },
+    {
+      "command": "go list -buildvcs=false -mod=readonly -deps -test ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "1276 Go packages and test dependencies verified cleanly after v0.21.0 overlay rebuild."
+    },
+    {
+      "command": "git diff --exit-code -- frontend/src/modules/auth/login/",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Verified 0 diff on login page files per user scope exclusion."
+    }
+  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [],
+  "runtimeMetrics": [
+    "Shared drift vs pantheon-base-v0.21.0: 0 unexpected across 901 shared files; Monolith size reductions: AlertCenter 1562->611L, DeployTaskDetail 1748->937L, ServiceCatalog 1311->959L, DeployTaskList 1878->1338L; Inline style per-file cap tightened: 6->2 (0 blocking findings across 139 files); Vitest unit tests: 75/75 suites (522/522 tests) PASS; Contrast gate: 56/56 WCAG AA pairs PASS."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/applications",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-07-monitoring-targets-linked-instance-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/workload",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-10-argocd-diff-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
+    ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json",
+    ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md"
+  ]
+}

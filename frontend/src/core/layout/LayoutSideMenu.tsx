@@ -32,6 +32,15 @@ const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
   onCollapse,
   onMenuItemClick,
 }) => {
+  const incomingSignature = menuOpenKeys.join('\0');
+  const [syncedSignature, setSyncedSignature] = React.useState(incomingSignature);
+  const [openKeys, setOpenKeys] = React.useState<string[]>(menuOpenKeys);
+
+  if (incomingSignature !== syncedSignature) {
+    setSyncedSignature(incomingSignature);
+    setOpenKeys((previous) => Array.from(new Set([...previous, ...menuOpenKeys])));
+  }
+
   if (isHorizontalLayout) {
     return (
       <div className="app-shell__top-nav">
@@ -55,8 +64,8 @@ const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
       className="app-shell__sider"
       theme="light"
       trigger={null}
-      width={248}
-      collapsedWidth={76}
+      width={224}
+      collapsedWidth={64}
       collapsed={collapsed}
       collapsible
       breakpoint="xl"
@@ -74,18 +83,21 @@ const LayoutSideMenu: React.FC<LayoutSideMenuProps> = ({
           </div>
         ) : null}
       </div>
-      <Spin loading={loading} className="app-shell__menu-loading">
-        <Menu
-          key={`${collapsed ? 'collapsed' : 'expanded'}-${menuOpenKeys.join(',')}`}
-          className="app-shell__menu"
-          theme="light"
-          selectedKeys={[selectedMenuPath]}
-          defaultOpenKeys={menuOpenKeys}
-          onClickMenuItem={onMenuItemClick}
-        >
-          {renderedMenuItems}
-        </Menu>
-      </Spin>
+      <div className="app-shell__menu-scroll">
+        <Spin loading={loading} className="app-shell__menu-loading">
+          <Menu
+            key={collapsed ? 'collapsed' : 'expanded'}
+            className="app-shell__menu"
+            theme="light"
+            selectedKeys={[selectedMenuPath]}
+            openKeys={collapsed ? [] : openKeys}
+            onClickSubMenu={(_, nextOpenKeys) => setOpenKeys(nextOpenKeys)}
+            onClickMenuItem={onMenuItemClick}
+          >
+            {renderedMenuItems}
+          </Menu>
+        </Spin>
+      </div>
     </Sider>
   );
 };

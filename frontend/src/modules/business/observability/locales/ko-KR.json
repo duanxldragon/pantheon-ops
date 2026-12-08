@@ -128,5 +128,13 @@
   "business.observability.alertCenter.eventDetail.openArgoCD": "ArgoCD 앱 보기",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "확인, 무음 및 해결 상태는 백엔드 알림 엔진에 영구 저장됩니다.",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "알림 조치 제출에 실패했습니다. 잠시 후 다시 시도하세요",
-  "business.observability.metrics.limit": "최대 시리즈 수"
+  "business.observability.metrics.limit": "최대 시리즈 수",
+  "business.observability.monitoring.targetType.host": "호스트",
+  "business.observability.monitoring.targetType.k8s_cluster": "Kubernetes 클러스터",
+  "business.observability.monitoring.targetType.other": "기타",
+  "business.observability.alertCenter.hero.onPageSuffix": " (현재 페이지)",
+  "business.observability.monitoring.linkedInstanceBanner": "서비스 인스턴스 #{{id}} ({{name}})에 연결된 모니터링 데이터를 표시 중",
+  "business.observability.monitoring.backToInstance": "서비스 인스턴스로 돌아가기",
+  "business.observability.monitoring.clearInstanceFilter": "전체 대상 표시",
+  "business.observability.monitoring.instanceTargetEmpty": "현재 서비스 인스턴스의 호스트에 등록된 모니터링 수집 대상이 아직 없습니다"
 }

@@ -104,19 +104,19 @@ test.describe('Service business module smoke', () => {
   });
 
   for (const scenario of [
-    { name: 'creating a service ignores an empty application search in another tab', searchTab: '应用', parentResource: 'applications', placeholder: '搜索应用编码或名称', emptyText: '暂无应用。', createTab: '服务', button: '新增服务', field: '应用', option: 'catalog-application-1' },
-    { name: 'creating an instance ignores an empty service search in another tab', searchTab: '服务', parentResource: 'services', placeholder: '搜索服务名称或编码', emptyText: '暂无服务。', createTab: '服务实例', button: '新增服务实例', field: '服务', option: 'catalog-application-1 / catalog-service-1' },
+    { name: 'creating a service ignores an empty application search in another view', searchRoute: 'applications', parentResource: 'applications', placeholder: '搜索应用编码或名称', emptyText: '暂无应用。', createRoute: 'services', button: '新增服务', field: '应用', option: 'catalog-application-1' },
+    { name: 'creating an instance ignores an empty service search in another view', searchRoute: 'services', parentResource: 'services', placeholder: '搜索服务名称或编码', emptyText: '暂无服务。', createRoute: 'instances', button: '新增服务实例', field: '服务', option: 'catalog-application-1 / catalog-service-1' },
   ]) {
     test(scenario.name, async ({ page }) => {
       const fixture = await installCatalogFixture(page, 2);
-      await page.goto('/business/service-catalog', { waitUntil: 'domcontentloaded' });
-      await page.getByRole('tab', { name: scenario.searchTab, exact: true }).click();
-      const searchedPanel = page.getByRole('tabpanel', { name: scenario.searchTab, exact: true });
+      await page.goto(`/business/service-catalog/${scenario.searchRoute}`, { waitUntil: 'domcontentloaded' });
+      const searchedPanel = page.locator('main');
+      await expect(searchedPanel.getByRole('tablist')).toHaveCount(0);
       await expect(searchedPanel.locator('tbody tr')).toHaveCount(2);
       await searchedPanel.getByPlaceholder(scenario.placeholder, { exact: true }).fill('no-match-c03');
       await expect(searchedPanel).toContainText(scenario.emptyText);
-      await page.getByRole('tab', { name: scenario.createTab, exact: true }).click();
-      const createButton = page.getByRole('tabpanel', { name: scenario.createTab, exact: true }).getByRole('button', { name: scenario.button, exact: true });
+      await page.goto(`/business/service-catalog/${scenario.createRoute}`, { waitUntil: 'domcontentloaded' });
+      const createButton = page.locator('main').getByRole('button', { name: scenario.button, exact: true });
       await expect(createButton).toBeEnabled();
       await createButton.click();
       const dialog = page.getByRole('dialog');
@@ -131,14 +131,14 @@ test.describe('Service business module smoke', () => {
   test('server totals and page six allow editing objects beyond the first hundred', async ({ page }, testInfo) => {
     const fixture = await installCatalogFixture(page);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/business/service-catalog', { waitUntil: 'domcontentloaded' });
-    for (const [tab, resource, name, field] of [
-      ['应用', 'applications', 'catalog-application-101', '应用'],
-      ['服务', 'services', 'catalog-service-101', '服务'],
-      ['服务实例', 'instances', 'catalog-service-101', '版本'],
+    for (const [resource, name, field] of [
+      ['applications', 'catalog-application-101', '应用'],
+      ['services', 'catalog-service-101', '服务'],
+      ['instances', 'catalog-service-101', '版本'],
     ]) {
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-      const panel = page.getByRole('tabpanel', { name: tab, exact: true });
+      await page.goto(`/business/service-catalog/${resource}`, { waitUntil: 'domcontentloaded' });
+      const panel = page.locator('main');
+      await expect(panel.getByRole('tablist')).toHaveCount(0);
       await expect(panel.locator('.app-table__pagination-total-text')).toContainText('125');
       await panel.locator('.arco-pagination-item').filter({ hasText: /^6$/ }).click();
       const row = panel.locator('tbody tr').filter({ hasText: name });
@@ -184,10 +184,10 @@ test.describe('Service business module smoke', () => {
       optionalRequests.push(route.request().url());
       await route.fulfill({ status: 403, json: { code: 403, message: 'Forbidden' } });
     });
-    await page.goto('/business/service-catalog', { waitUntil: 'domcontentloaded' });
-    for (const tab of ['应用', '服务', '服务实例']) {
-      await page.getByRole('tab', { name: tab, exact: true }).click();
-      const panel = page.getByRole('tabpanel', { name: tab, exact: true });
+    for (const resource of ['applications', 'services', 'instances']) {
+      await page.goto(`/business/service-catalog/${resource}`, { waitUntil: 'domcontentloaded' });
+      const panel = page.locator('main');
+      await expect(panel.getByRole('tablist')).toHaveCount(0);
       await expect(panel.locator('tbody tr')).toHaveCount(2);
       await expect(panel.getByRole('button', { name: /新增/ })).toHaveCount(0);
       await expect(panel.locator('tbody').getByRole('button')).toHaveCount(0);
@@ -205,7 +205,7 @@ test.describe('Service business module smoke', () => {
       await route.fulfill({ status: 403, json: { code: 403, message: 'Forbidden' } });
     });
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await expect(panel.locator('tbody tr')).toHaveCount(2);
     expect(targets).toEqual([]);
     await panel.getByRole('button', { name: '新增服务实例', exact: true }).click();
@@ -284,7 +284,7 @@ test.describe('Service business module smoke', () => {
       ], total: 2 } } });
     });
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '编辑', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(formField(page, dialog, '当前版本').locator('input')).toHaveAttribute('readonly', '');
@@ -312,7 +312,7 @@ test.describe('Service business module smoke', () => {
       await route.fulfill({ status: 200, json: { code: 409, data: null, message: 'business.service.state_stale' } });
     });
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '编辑', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await formField(page, dialog, '版本').locator('input').fill('3.0.0');
@@ -352,7 +352,8 @@ test.describe('Service business module smoke', () => {
       const capture = (state: string) => captureCatalogState(page, testInfo, `${viewport.width}x${viewport.height}-${state}`);
 
       await page.goto('/business/service-catalog/applications', { waitUntil: 'domcontentloaded' });
-      const applicationPanel = page.getByRole('tabpanel', { name: '应用', exact: true });
+      const applicationPanel = page.locator('main');
+      await expect(applicationPanel.getByRole('tablist')).toHaveCount(0);
       await expect(applicationPanel.locator('tbody tr')).toHaveCount(2);
       const createApplication = applicationPanel.getByRole('button', { name: '新增应用', exact: true });
       await expect(createApplication).toBeInViewport({ ratio: 1 });
@@ -360,8 +361,8 @@ test.describe('Service business module smoke', () => {
       await expect(createApplication).toBeFocused();
       await capture('catalog');
 
-      await page.getByRole('tab', { name: '服务实例', exact: true }).click();
-      const instancePanel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+      await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
+      const instancePanel = page.locator('main');
       await expect(instancePanel.getByRole('button', { name: '新增服务实例', exact: true })).toBeInViewport({ ratio: 1 });
       await instancePanel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '编辑', exact: true }).click();
       const dialog = page.getByRole('dialog');
@@ -396,7 +397,7 @@ test.describe('Service business module smoke', () => {
       // Clear only this isolated browser's cached user before role rehydration.
       await page.addInitScript(() => localStorage.removeItem('pantheon_auth_user'));
       await page.goto('/business/service-catalog/applications', { waitUntil: 'domcontentloaded' });
-      const readOnlyPanel = page.getByRole('tabpanel', { name: '应用', exact: true });
+      const readOnlyPanel = page.locator('main');
       await expect(readOnlyPanel.locator('tbody tr')).toHaveCount(2);
       await expect(readOnlyPanel.getByRole('button', { name: /新增|编辑|删除/ })).toHaveCount(0);
       for (const control of await readOnlyPanel.getByRole('switch').all()) await expect(control).toBeDisabled();
@@ -406,7 +407,7 @@ test.describe('Service business module smoke', () => {
       fixture.services.length = 0;
       fixture.instances.length = 0;
       await page.reload({ waitUntil: 'domcontentloaded' });
-      const emptyPanel = page.getByRole('tabpanel', { name: '应用', exact: true });
+      const emptyPanel = page.locator('main');
       await expect(emptyPanel).toContainText('暂无应用。');
       await expect(emptyPanel.getByRole('button', { name: /新增|编辑|删除/ })).toHaveCount(0);
       await capture('read-only-empty');
@@ -491,15 +492,21 @@ test.describe('Service business module smoke', () => {
 
       await page.goto('/business/service-catalog', { waitUntil: 'domcontentloaded' });
       await expect(page).toHaveURL(/\/business\/service-catalog$/);
+      await expect(page.locator('main').getByRole('tablist')).toHaveCount(0);
       await expect(page.locator('.governance-summary-bar')).toContainText('服务目录');
       await expect(page.locator('.system-list__table-card:visible')).toContainText(`${token}-application`);
 
-      await page.getByRole('tab', { name: '服务', exact: true }).click();
-      const servicePanel = page.getByRole('tabpanel', { name: '服务', exact: true });
+      await page.locator('.system-list__table-card:visible').getByRole('link', { name: '查看服务' }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/business/service-catalog/services\\?applicationId=${applicationId}`));
+      const servicePanel = page.locator('main');
       await expect(servicePanel).toContainText(`${token}-service`);
-      await page.getByRole('tab', { name: '服务实例', exact: true }).click();
-      const instancePanel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+      await expect(servicePanel.getByRole('link', { name: '返回应用列表' })).toBeVisible();
+
+      await servicePanel.locator('.system-list__table-card:visible').getByRole('link', { name: '查看实例' }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/business/service-catalog/instances\\?serviceId=${serviceId}`));
+      const instancePanel = page.locator('main');
       await expect(instancePanel).toContainText(`${token}-service`);
+      await expect(instancePanel.getByRole('link', { name: '返回服务列表' })).toBeVisible();
       await expect(instancePanel).toContainText(new RegExp(`${token}-host|主机 #${hostId}`));
       await expectNoVisibleServiceI18nKeys(page);
       await page.screenshot({ path: testInfo.outputPath('service-catalog-desktop.png') });
@@ -546,9 +553,9 @@ test.describe('Service business module smoke', () => {
 
   test('service page remains usable in a phone viewport', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/business/service-catalog', { waitUntil: 'domcontentloaded' });
+    await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
-    await expect(page.getByRole('tab', { name: '服务实例', exact: true })).toBeVisible();
+    await expect(page.locator('main').getByRole('tablist')).toHaveCount(0);
     await expect
       .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
@@ -566,7 +573,7 @@ test.describe('Service instance deploy entry (T20)', () => {
   test('instance filters query the server with environment, target and status', async ({ page }) => {
     const fixture = await installCatalogFixture(page, 3);
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await expect(panel.locator('tbody tr')).toHaveCount(3);
     const instanceReads = () => fixture.reads.filter((url) => url.pathname.endsWith('/instances'));
 
@@ -601,7 +608,7 @@ test.describe('Service instance deploy entry (T20)', () => {
     instances[4].observedState = 'retired';
 
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await expect(panel.locator('tbody tr')).toHaveCount(5);
     const deployActions = panel.getByRole('button', { name: '部署', exact: true });
     await expect(deployActions).toHaveCount(1);
@@ -655,15 +662,78 @@ test.describe('Service instance deploy entry (T20)', () => {
       await route.fulfill({ response, json: payload });
     });
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await expect(panel.locator('tbody tr')).toHaveCount(2);
     await expect(panel.getByRole('button', { name: '部署', exact: true })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: /新增|编辑|删除|协调/ })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /新增|编辑|删除|协调|查看监控/ })).toHaveCount(0);
     await panel.getByRole('link', { name: 'catalog-service-2', exact: true }).click();
     const drawer = page.locator('.app-drawer');
     await expect(drawer.getByText('1.1.0')).toBeVisible();
     await expect(drawer.getByText('最近部署')).toHaveCount(0);
+    await expect(drawer.getByText('当前账号缺少监控查看权限，暂无法读取采集目标或打开指标工作台。')).toBeVisible();
     expect(deploymentReads).toBe(0);
+  });
+
+  test('instance detail links to same-instance monitoring target and metrics, and handles unmonitored and unbound states', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const fixture = await installCatalogFixture(page, 3);
+    fixture.instances[2].hostId = 0;
+
+    await page.route(/\/api\/v1\/business\/cmdb\/hosts\/1(?:\?.*)?$/, async (route) => {
+      await route.fulfill({
+        json: {
+          code: 200,
+          data: { id: 1, businessScopeId: 41, hostname: 'catalog-host-1', ip: '10.88.0.11' },
+        },
+      });
+    });
+    await page.route(/\/api\/v1\/business\/observability\/targets(?:\?.*)?$/, async (route) => {
+      const url = new URL(route.request().url());
+      const hostId = Number(url.searchParams.get('hostId') || 0);
+      const allItems = [
+        {
+          id: 501,
+          businessScopeId: 41,
+          hostId: 1,
+          hostName: 'catalog-host-1',
+          hostIp: '10.88.0.11',
+          deptId: 1,
+          targetType: 'host',
+          targetName: 'catalog-host-1',
+          endpoint: 'http://10.88.0.11:9100',
+          metricsPath: '/metrics',
+          enabled: true,
+          status: 'up',
+          healthStatus: 'up',
+          lastProbeAt: '2026-12-08T01:00:00Z',
+          createdAt: '',
+          updatedAt: '',
+        },
+      ];
+      const items = hostId > 0 ? allItems.filter((item) => item.hostId === hostId) : allItems;
+      await route.fulfill({ json: { code: 200, data: { items, total: items.length, page: 1, pageSize: 100 } } });
+    });
+
+    await page.goto('/business/service-catalog/instances?serviceId=1&instanceId=1', { waitUntil: 'domcontentloaded' });
+    const drawer = page.locator('.app-drawer');
+    await expect(drawer.getByText('监控与运行态观测')).toBeVisible();
+    await expect(drawer.getByText('http://10.88.0.11:9100/metrics · up')).toBeVisible();
+    await drawer.getByRole('button', { name: '查看实例监控指标' }).click();
+    await expect(page).toHaveURL(/\/business\/observability\/monitoring\?.*serviceInstanceId=1/);
+    await expect(page.getByText(/当前查看服务实例 #1（catalog-service-1）关联的监控数据/)).toBeVisible();
+    await expect(page.getByPlaceholder('输入 PromQL 表达式')).toHaveValue('up{instance=~"10\\\\.88\\\\.0\\\\.11.*"}');
+    await page.getByRole('button', { name: '返回服务实例' }).click();
+    await expect(page).toHaveURL(/\/business\/service-catalog\/instances\?serviceId=1&instanceId=1/);
+
+    await page.goto('/business/service-catalog/instances?serviceId=2&instanceId=2', { waitUntil: 'domcontentloaded' });
+    await expect(drawer.getByText('承载主机尚未注册监控采集目标，暂无可抓取的实例指标数据。')).toBeVisible();
+    await drawer.getByRole('button', { name: '查看监控目标状态' }).click();
+    await expect(page).toHaveURL(/\/business\/observability\/monitoring\?.*tab=targets.*hostId=2/);
+    await expect(page.getByText('当前服务实例关联的主机尚未注册监控采集目标')).toBeVisible();
+
+    await page.goto('/business/service-catalog/instances?serviceId=3&instanceId=3', { waitUntil: 'domcontentloaded' });
+    await expect(drawer.getByText('当前实例尚未绑定有效运行目标，暂无法关联监控数据。')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '查看实例监控指标' })).toHaveCount(0);
   });
 
   test('deploying from an instance opens the prefilled create task modal once', async ({ page }, testInfo) => {
@@ -746,7 +816,7 @@ test.describe('Service instance deploy entry (T20)', () => {
     });
 
     await page.goto('/business/service-catalog/instances', { waitUntil: 'domcontentloaded' });
-    const panel = page.getByRole('tabpanel', { name: '服务实例', exact: true });
+    const panel = page.locator('main');
     await panel.locator('tbody tr').filter({ hasText: 'catalog-service-1' }).getByRole('button', { name: '部署', exact: true }).click();
     await expect(page).toHaveURL(/\/business\/deploy\/task\?/);
     const intentUrl = new URL(page.url());

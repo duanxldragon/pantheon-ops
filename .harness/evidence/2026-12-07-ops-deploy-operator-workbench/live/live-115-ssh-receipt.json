@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "executedAt": "2026-12-08T00:51:58.050Z",
+  "candidate": {
+    "gitHead": "19bc268d",
+    "foundationRelease": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "backendBinarySha256": "8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E",
+    "isolatedDatabase": "pantheon_ops_live115_20261207"
+  },
+  "targetHost": {
+    "hostname": "ops-115-live",
+    "remoteUnameHost": "iv-yedenmmwhsqc6iu4z5p6",
+    "redactedIp": "115.190.***.143",
+    "sshPort": 22,
+    "autoPinnedFingerprint": "SHA256:i62Swok2N3hS3DRV0QIAiGh4Eai9x6BGK56r1JY/5/A",
+    "collectedHardware": {
+      "osVersion": "Ubuntu 24.04 LTS",
+      "cpuCores": 4,
+      "memoryGb": 3.8,
+      "diskGb": 40
+    },
+    "k3sCleanupBeforeRun": {
+      "removedTestSchedules": [
+        "velero/accept-real-schedule"
+      ],
+      "removedTestBackupsCount": 1015,
+      "removedTestArgoApps": [
+        "argocd/accept-live-app"
+      ],
+      "removedUnusedNamespaces": [
+        "ops-app-live",
+        "ops-prod-demo",
+        "pantheon-restore",
+        "pantheon-restore-nosvc",
+        "pantheon-accept"
+      ],
+      "diskFreedApproxGb": 2.1
+    }
+  },
+  "roleMatrix": {
+    "minimumDeployOperator": {
+      "username": "live_deploy_op",
+      "roleKey": "live_min_deploy_op",
+      "dataScope": "dept",
+      "permissionCount": 34
+    },
+    "readonlyNegative": {
+      "username": "live_readonly_op",
+      "deployButtonVisibleOnHostDetail": false,
+      "createTaskCode": 403,
+      "retryTaskCode": 403
+    },
+    "crossScopeNegative": {
+      "username": "live_cross_scope_op",
+      "workbenchConfirmDisabled": true,
+      "readScopeAHostCode": 500,
+      "createScopeATaskCode": 400,
+      "actualStarts": 0
+    }
+  },
+  "verifications": {
+    "cmdbCollectAutoPinAndMismatch": {
+      "hostId": 1,
+      "defaultCredentialRefId": 1,
+      "pinnedFingerprint": "SHA256:i62Swok2N3hS3DRV0QIAiGh4Eai9x6BGK56r1JY/5/A",
+      "bogusFingerprintMismatchRejectedCode": 500,
+      "bogusFingerprintMismatchMessage": "cmdbhost.ssh_host_key_mismatch",
+      "explicitTrustRefreshRePinned": true
+    },
+    "goldenPathRealSshDeployAndLiveProbeUp": {
+      "taskId": 1,
+      "terminalStatus": "success",
+      "hasIdempotencyKeyHeader": true,
+      "boundIntentVersion": true,
+      "linkedServiceId": 1,
+      "linkedServiceInstanceId": 1,
+      "remoteMarkerVerified": true,
+      "httpSdEndpointRegistered": "115.190.***.143:9090/metrics",
+      "liveExporterProbeStatus": "up"
+    },
+    "decoupledMonitoringProbeFailure": {
+      "taskId": 2,
+      "deployTerminalStatus": "success",
+      "filteredExporterPort": 9100,
+      "monitoringUiBadge": "已纳管 · 探活待就绪",
+      "deployStatusPolluted": false
+    },
+    "multiHostPartialFailureAndLogJump": {
+      "taskId": 3,
+      "terminalStatus": "failed",
+      "successCount": 1,
+      "failedCount": 1,
+      "failedLogJumpQuery": "?host=4&attempt=all&stream=stderr&firstError=1"
+    },
+    "realSshRetryClosure": {
+      "exhaustedGuardTaskId": 4,
+      "exhaustedStatus": "failed",
+      "exhaustedRetryRejectedHttpStatus": 409,
+      "exhaustedRetryRejectedMessage": "business.deploy.attempt.exhausted",
+      "transientRecoveryTaskId": 5,
+      "transientFinalStatus": "success",
+      "stepsAfterAttempt2Recovery": [
+        {
+          "id": 6,
+          "stepKey": "package_default",
+          "attemptNo": 2,
+          "status": "success"
+        }
+      ]
+    }
+  },
+  "browserAudit": {
+    "consoleErrorsCount": 0,
+    "pageErrorsCount": 0,
+    "screenshots": [
+      {
+        "file": "live-01-cross-scope-blocked-1440-light.png",
+        "url": "/business/deploy/task?businessScopeId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-02-cmdb-collect-autopin-modal-1440-light.png",
+        "url": "/business/cmdb/host/1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-03-cmdb-collected-pinned-1440-light.png",
+        "url": "/business/cmdb/host/1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-04-workbench-step1-linkage-1440-light.png",
+        "url": "/business/deploy/task?businessScopeId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-05-workbench-step2-inherited-preview-1440-light.png",
+        "url": "/business/deploy/task?businessScopeId=1&workbenchTaskId=1&workbenchStep=confirm&originHostId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-06-detail-ssh-success-monitoring-up-1440-light.png",
+        "url": "/business/deploy/task/1?accepted=1&originHostId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-07-detail-ssh-success-390-dark.png",
+        "url": "/business/deploy/task/1?accepted=1&originHostId=1",
+        "viewport": "390x844",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-08-detail-decoupled-probe-failed-1440-light.png",
+        "url": "/business/deploy/task/2?accepted=1&originHostId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-09-cmdb-host-post-deploy-1440-light.png",
+        "url": "/business/cmdb/host/1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-10-cmdb-host-post-deploy-390-dark.png",
+        "url": "/business/cmdb/host/1",
+        "viewport": "390x844",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-11-monitoring-deeplink-1440-light.png",
+        "url": "/business/observability/monitoring?host=ops-115-live&ip=115.190.***.143",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-12-partial-failure-log-jump-1440-light.png",
+        "url": "/business/deploy/task/3?host=4&attempt=all&stream=stderr&firstError=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      },
+      {
+        "file": "live-13-real-ssh-retry-success-1440-light.png",
+        "url": "/business/deploy/task/5?originHostId=1",
+        "viewport": "1440x900",
+        "overflowPx": 0
+      }
+    ]
+  },
+  "auditReceiptsSample": [
+    {
+      "id": 65,
+      "requestId": "fc1cff2f-e342-4e96-8aec-ad5c225f8859",
+      "title": "启动部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/5/start",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:51+08:00",
+      "costTimeMs": 200
+    },
+    {
+      "id": 64,
+      "requestId": "e6293799-06d3-40d2-826e-11ddb70998de",
+      "title": "预览部署变更",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/5/preview",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:51+08:00",
+      "costTimeMs": 90
+    },
+    {
+      "id": 63,
+      "requestId": "f0bb44b8-2f36-4fe3-9602-eb3dc58296d7",
+      "title": "新增部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:51+08:00",
+      "costTimeMs": 89
+    },
+    {
+      "id": 62,
+      "requestId": "38600bc4-43ef-4763-a72f-3186106cb208",
+      "title": "重试部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/4/retry",
+      "operator": "live_deploy_op",
+      "status": 2,
+      "failureCategory": "business",
+      "operTime": "2026-12-08T08:51:51+08:00",
+      "costTimeMs": 53
+    },
+    {
+      "id": 61,
+      "requestId": "abdf0a21-bf41-4305-bdce-431d9963dd16",
+      "title": "/api/v1/business/deploy/tasks/:id/retry",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/4/retry",
+      "operator": "live_readonly_op",
+      "status": 2,
+      "failureCategory": "permission",
+      "operTime": "2026-12-08T08:51:48+08:00",
+      "costTimeMs": 41
+    },
+    {
+      "id": 60,
+      "requestId": "6a6553b2-b5c7-4181-aeda-87028b001bc5",
+      "title": "启动部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/4/start",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:43+08:00",
+      "costTimeMs": 179
+    },
+    {
+      "id": 59,
+      "requestId": "89c757bf-c0b3-4552-bf3c-0df760b8d957",
+      "title": "预览部署变更",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/4/preview",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:43+08:00",
+      "costTimeMs": 140
+    },
+    {
+      "id": 58,
+      "requestId": "33047c01-59ec-42df-bf3b-d2c7bf8b594e",
+      "title": "新增部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:43+08:00",
+      "costTimeMs": 166
+    },
+    {
+      "id": 57,
+      "requestId": "4439cf79-251c-42cf-87f2-3f6712f85d62",
+      "title": "启动部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/3/start",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:22+08:00",
+      "costTimeMs": 240
+    },
+    {
+      "id": 56,
+      "requestId": "c06ee80c-90d5-488d-8276-cd5bf5ecd4ba",
+      "title": "预览部署变更",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/3/preview",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:22+08:00",
+      "costTimeMs": 120
+    },
+    {
+      "id": 55,
+      "requestId": "84267dcb-3312-48d7-837e-cb53067d75ae",
+      "title": "新增部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:22+08:00",
+      "costTimeMs": 161
+    },
+    {
+      "id": 54,
+      "requestId": "fdd10b83-83f2-45ff-81f6-d74ceaaf960b",
+      "title": "/api/v1/business/cmdb/hosts",
+      "method": "POST",
+      "url": "/api/v1/business/cmdb/hosts",
+      "operator": "admin",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:22+08:00",
+      "costTimeMs": 89
+    },
+    {
+      "id": 53,
+      "requestId": "c453f875-c84b-40e0-8586-710418337ffa",
+      "title": "business metadata",
+      "method": "GET",
+      "url": "/api/v1/business/observability/datasources",
+      "operator": "",
+      "status": 1,
+      "failureCategory": "success",
+      "operTime": "2026-12-08T08:51:21+08:00",
+      "costTimeMs": 172
+    },
+    {
+      "id": 52,
+      "requestId": "0bc50614-6259-4dfc-8119-c986f5aec53d",
+      "title": "business metadata",
+      "method": "GET",
+      "url": "/api/v1/business/observability/datasources",
+      "operator": "",
+      "status": 1,
+      "failureCategory": "success",
+      "operTime": "2026-12-08T08:51:21+08:00",
+      "costTimeMs": 209
+    },
+    {
+      "id": 51,
+      "requestId": "003c8cb2-bbaa-4598-ac5d-f3df15c0422b",
+      "title": "business metadata",
+      "method": "GET",
+      "url": "/api/v1/business/observability/datasources",
+      "operator": "",
+      "status": 1,
+      "failureCategory": "success",
+      "operTime": "2026-12-08T08:51:19+08:00",
+      "costTimeMs": 50
+    },
+    {
+      "id": 50,
+      "requestId": "f62c859d-193f-4755-a4c0-8c85066e38b1",
+      "title": "business metadata",
+      "method": "GET",
+      "url": "/api/v1/business/observability/datasources",
+      "operator": "",
+      "status": 1,
+      "failureCategory": "success",
+      "operTime": "2026-12-08T08:51:17+08:00",
+      "costTimeMs": 62
+    },
+    {
+      "id": 49,
+      "requestId": "f7faf300-7586-46c9-af41-755008873300",
+      "title": "observability.target.probe",
+      "method": "POST",
+      "url": "/api/v1/business/observability/targets/2/probe",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:09+08:00",
+      "costTimeMs": 5279
+    },
+    {
+      "id": 48,
+      "requestId": "ffb0b1d3-9602-4881-9a2e-19322d4453c9",
+      "title": "observability.target.create",
+      "method": "POST",
+      "url": "/api/v1/business/observability/targets",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:09+08:00",
+      "costTimeMs": 60
+    },
+    {
+      "id": 47,
+      "requestId": "f3197443-b916-4946-b0ff-fb9f36610fd4",
+      "title": "启动部署任务",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/2/start",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:07+08:00",
+      "costTimeMs": 134
+    },
+    {
+      "id": 46,
+      "requestId": "df1e4b76-2356-4565-81a5-8807c3f248f6",
+      "title": "预览部署变更",
+      "method": "POST",
+      "url": "/api/v1/business/deploy/tasks/2/preview",
+      "operator": "live_deploy_op",
+      "status": 1,
+      "failureCategory": "",
+      "operTime": "2026-12-08T08:51:07+08:00",
+      "costTimeMs": 75
+    }
+  ],
+  "cleanupCompleted": true
+}

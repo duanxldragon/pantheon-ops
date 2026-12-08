@@ -419,7 +419,6 @@ export default function DeployPackageList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.deploy.package.hero.eyebrow')}
           title={t('operations.deploy.package.menu')}
           description={t('business.deploy.package.hero.title')}
           metrics={heroStats.map((item) => ({ key: item.key, label: item.label, value: item.value }))}

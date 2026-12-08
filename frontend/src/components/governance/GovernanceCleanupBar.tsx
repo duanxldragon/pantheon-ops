@@ -119,7 +119,13 @@ const GovernanceCleanupBar: React.FC<GovernanceCleanupBarProps> = ({
       <div className="table-batch-action-bar__main">
         {showCleanup ? (
           <div className="table-batch-action-bar__meta">
-            <Button type="outline" status="danger" icon={<IconDelete />} onClick={openDialog}>
+            <Button
+              type="outline"
+              status="danger"
+              icon={<IconDelete />}
+              title={hint}
+              onClick={openDialog}
+            >
               {actionLabel}
             </Button>
             {trailing}
@@ -131,11 +137,6 @@ const GovernanceCleanupBar: React.FC<GovernanceCleanupBarProps> = ({
           <div className="table-batch-action-bar__actions">{extraActions}</div>
         ) : null}
       </div>
-      {hint ? (
-        <Typography.Text type="secondary" className="table-batch-action-bar__hint">
-          {hint}
-        </Typography.Text>
-      ) : null}
       <AppModal
         title={actionLabel}
         visible={dialogVisible}
@@ -185,7 +186,7 @@ const GovernanceCleanupBar: React.FC<GovernanceCleanupBarProps> = ({
                 // above the wrapper AppModal lifts to z-index 2500.
                 triggerProps={{
                   getPopupContainer: () => document.body,
-                  style: { zIndex: 2600 },
+                  style: { zIndex: 'var(--z-popover, 2600)' as unknown as number },
                 }}
                 onChange={(_, dates) => {
                   setRangeValue((dates || []).filter(Boolean) as Dayjs[]);

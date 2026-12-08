@@ -128,5 +128,13 @@
   "business.observability.alertCenter.eventDetail.openArgoCD": "ArgoCD アプリを表示",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "確認、サイレンス、解決済みの操作はバックエンドのアラートエンジンへ永続化されます。",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "アラート対処の送信に失敗しました。しばらくしてから再試行してください。",
-  "business.observability.metrics.limit": "最大シリーズ数"
+  "business.observability.metrics.limit": "最大シリーズ数",
+  "business.observability.monitoring.targetType.host": "ホスト",
+  "business.observability.monitoring.targetType.k8s_cluster": "Kubernetes クラスタ",
+  "business.observability.monitoring.targetType.other": "その他",
+  "business.observability.alertCenter.hero.onPageSuffix": "（現在ページ）",
+  "business.observability.monitoring.linkedInstanceBanner": "サービスインスタンス #{{id}}（{{name}}）に関連する監視コンテキストを表示中",
+  "business.observability.monitoring.backToInstance": "サービスインスタンスへ戻る",
+  "business.observability.monitoring.clearInstanceFilter": "すべてのターゲットを表示",
+  "business.observability.monitoring.instanceTargetEmpty": "このサービスインスタンスのホストには監視収集ターゲットがまだ登録されていません"
 }

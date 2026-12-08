@@ -15,7 +15,12 @@ import {
 import { message } from '../../../components/feedback/message';
 import { IconDelete, IconEdit, IconPlus } from '@arco-design/web-react/icon';
 import { useTranslation } from 'react-i18next';
-import { AppModal, showAppModalConfirm } from '../../../components';
+import {
+  AppModal,
+  showAppModalConfirm,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
+} from '../../../components';
 import './FieldEditor.css';
 
 import {
@@ -210,29 +215,29 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ fields, onChange }) =>
     {
       title: t('generator.fieldEditor.name'),
       dataIndex: 'name',
-      width: 160,
+      width: TABLE_COLUMN_WIDTH.name,
     },
     {
       title: t('generator.fieldEditor.label'),
       dataIndex: 'label',
-      width: 160,
+      width: TABLE_COLUMN_WIDTH.name,
     },
     {
       title: t('generator.fieldEditor.type'),
       dataIndex: 'type',
-      width: 120,
+      width: TABLE_COLUMN_WIDTH.code,
       render: (type: FieldType) => <code>{TYPE_MAPPING[type].go}</code>,
     },
     {
       title: t('generator.fieldEditor.unique'),
       dataIndex: 'validation',
-      width: 90,
+      width: TABLE_COLUMN_WIDTH.status,
       render: (validation: ModuleField['validation']) => (validation?.unique ? '✓' : '-'),
     },
     {
       title: t('generator.fieldEditor.enumDict'),
       dataIndex: 'dictCode',
-      width: 140,
+      width: TABLE_COLUMN_WIDTH.ip,
       render: (dictCode: string, record: ModuleField) =>
         record.type === 'enum' ? (
           <Tag color="arcoblue">{dictCode || t('generator.fieldEditor.enumInline')}</Tag>
@@ -243,7 +248,7 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ fields, onChange }) =>
     {
       title: t('generator.fieldEditor.template'),
       dataIndex: 'templateKey',
-      width: 140,
+      width: TABLE_COLUMN_WIDTH.ip,
       render: (templateKey: FieldTemplateKey) => {
         const definition = FIELD_TEMPLATE_DEFINITIONS.find((item) => item.key === templateKey);
         return definition ? <Tag>{t(definition.labelKey)}</Tag> : '-';
@@ -251,13 +256,22 @@ export const FieldEditor: React.FC<FieldEditorProps> = ({ fields, onChange }) =>
     },
     {
       title: t('common.actions'),
-      width: 120,
+      width: TABLE_ACTION_COLUMN_WIDTH.single,
       render: (_: unknown, record: ModuleField) => (
         <Space>
-          <Button type="text" onClick={() => openEditModal(record)}>
+          <Button
+            type="text"
+            aria-label={`${t('common.edit')} ${record.name}`}
+            onClick={() => openEditModal(record)}
+          >
             <IconEdit />
           </Button>
-          <Button type="text" status="danger" onClick={() => handleDelete(record.name)}>
+          <Button
+            type="text"
+            status="danger"
+            aria-label={`${t('common.delete')} ${record.name}`}
+            onClick={() => handleDelete(record.name)}
+          >
             <IconDelete />
           </Button>
         </Space>

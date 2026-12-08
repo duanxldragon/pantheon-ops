@@ -1,15 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, Select, Space, Switch, Tag } from '@arco-design/web-react';
 import { IconRefresh } from '@arco-design/web-react/icon';
 import TaskLogViewer from '../../../../components/operational/TaskLogViewer';
-import type { OperationalDataState, TaskLogChunk, TaskLogViewerLabels } from '../../../../components/operational/types';
+import type {
+  OperationalDataState,
+  TaskLogChunk,
+  TaskLogViewerLabels,
+} from '../../../../components/operational/types';
+import '../../shared/ops-shared.css';
 
 const MAX_LOG_LINES = 2000;
+const CONTAINER_INPUT_DEBOUNCE_MS = 400;
+const LOG_FLUSH_INTERVAL_MS = 100;
+const EMPTY_CONTAINERS: string[] = [];
 
 function detectLogLevel(line: string): string | undefined {
   const upper = line.slice(0, 120).toUpperCase();
-  if (upper.includes('FATAL') || upper.includes('PANIC') || upper.includes('ERROR') || upper.includes('ERR ')) {
+  if (
+    upper.includes('FATAL') ||
+    upper.includes('PANIC') ||
+    upper.includes('ERROR') ||
+    upper.includes('ERR ')
+  ) {
     return 'error';
   }
   if (upper.includes('WARN')) {
@@ -58,21 +71,57 @@ export default function PodLogViewer({
   namespace,
   podName,
   container: initialContainer,
-  containers = [],
+  containers = EMPTY_CONTAINERS,
 }: PodLogViewerProps) {
   const { t } = useTranslation();
-  const [selectedContainer, setSelectedContainer] = useState(initialContainer ?? containers[0] ?? '');
+  const defaultContainer = initialContainer ?? containers[0] ?? '';
+  const [containerDraft, setContainerDraft] = useState(defaultContainer);
+  const [selectedContainer, setSelectedContainer] = useState(defaultContainer);
   const [previous, setPrevious] = useState(false);
   const [tailLines, setTailLines] = useState<number>(200);
   const [chunks, setChunks] = useState<TaskLogChunk[]>([]);
   const [status, setStatus] = useState<LogStatus>('connecting');
   const [reconnectKey, setReconnectKey] = useState(0);
   const seqRef = useRef(0);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const commitContainer = useCallback((nextValue: string) => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setContainerDraft(nextValue);
+    setSelectedContainer(nextValue);
+  }, []);
+
+  const handleContainerDraftChange = useCallback((nextValue: string) => {
+    setContainerDraft(nextValue);
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      setSelectedContainer(nextValue);
+    }, CONTAINER_INPUT_DEBOUNCE_MS);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (debounceTimerRef.current !== null) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) setSelectedContainer(initialContainer ?? containers[0] ?? '');
+      if (active) {
+        const nextDefault = initialContainer ?? containers[0] ?? '';
+        setContainerDraft(nextDefault);
+        setSelectedContainer(nextDefault);
+      }
     });
     return () => {
       active = false;
@@ -81,7 +130,25 @@ export default function PodLogViewer({
 
   useEffect(() => {
     let disposed = false;
+    let hadError = false;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingBuffer: TaskLogChunk[] = [];
     seqRef.current = 0;
+
+    const flushPending = () => {
+      flushTimer = null;
+      if (disposed || pendingBuffer.length === 0) {
+        pendingBuffer = [];
+        return;
+      }
+      const batch = pendingBuffer;
+      pendingBuffer = [];
+      setChunks((prev) => {
+        const merged = prev.length === 0 ? batch : [...prev, ...batch];
+        return merged.length > MAX_LOG_LINES ? merged.slice(merged.length - MAX_LOG_LINES) : merged;
+      });
+    };
+
     queueMicrotask(() => {
       if (disposed) return;
       setChunks([]);
@@ -96,7 +163,10 @@ export default function PodLogViewer({
     const ws = new WebSocket(url);
 
     ws.onopen = () => {
-      if (!disposed) setStatus('connected');
+      if (!disposed) {
+        hadError = false;
+        setStatus('connected');
+      }
     };
     ws.onmessage = (event) => {
       if (disposed) return;
@@ -104,35 +174,52 @@ export default function PodLogViewer({
       const lines = raw.split('\n').filter((line) => line.length > 0);
       if (lines.length === 0) return;
       const timestamp = new Date().toISOString().slice(11, 23);
-      setChunks((prev) => {
-        const appended: TaskLogChunk[] = lines.map((content) => {
-          seqRef.current += 1;
-          return {
-            sequence: seqRef.current,
-            timestamp,
-            source: selectedContainer.trim() || podName,
-            level: detectLogLevel(content),
-            content,
-          };
+      const sourceName = selectedContainer.trim() || podName;
+      for (const content of lines) {
+        seqRef.current += 1;
+        pendingBuffer.push({
+          sequence: seqRef.current,
+          timestamp,
+          source: sourceName,
+          level: detectLogLevel(content),
+          content,
         });
-        const merged = [...prev, ...appended];
-        return merged.length > MAX_LOG_LINES ? merged.slice(merged.length - MAX_LOG_LINES) : merged;
-      });
-    };
-    ws.onclose = () => {
-      if (!disposed) setStatus('closed');
+      }
+      if (flushTimer === null) {
+        flushTimer = setTimeout(flushPending, LOG_FLUSH_INTERVAL_MS);
+      }
     };
     ws.onerror = () => {
+      hadError = true;
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+      }
+      flushPending();
       if (!disposed) setStatus('error');
+    };
+    ws.onclose = () => {
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+      }
+      flushPending();
+      // Preserve error state when browser fires onclose immediately after onerror.
+      if (!disposed && !hadError) {
+        setStatus('closed');
+      }
     };
 
     return () => {
       disposed = true;
+      if (flushTimer !== null) {
+        clearTimeout(flushTimer);
+      }
+      pendingBuffer = [];
       ws.close();
     };
   }, [clusterId, namespace, podName, previous, reconnectKey, selectedContainer, tailLines]);
 
   const handleReconnect = () => {
+    commitContainer(containerDraft);
     setReconnectKey((key) => key + 1);
   };
 
@@ -176,16 +263,17 @@ export default function PodLogViewer({
   );
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} className="ops-full-width">
       <Space wrap size={12}>
         <Tag color={statusMeta[status].color}>{statusMeta[status].text}</Tag>
         {containers.length > 0 ? (
           <Select
             size="small"
+            aria-label={t('business.k8s.workload.log.container')}
             value={selectedContainer || undefined}
             placeholder={t('business.k8s.workload.log.container')}
-            onChange={(value) => setSelectedContainer(String(value ?? ''))}
-            style={{ width: 180 }}
+            onChange={(value) => commitContainer(String(value ?? ''))}
+            className="ops-select-md"
           >
             {containers.map((item) => (
               <Select.Option key={item} value={item}>
@@ -197,17 +285,21 @@ export default function PodLogViewer({
           <Input
             size="small"
             allowClear
-            value={selectedContainer}
+            aria-label={t('business.k8s.workload.log.container')}
+            value={containerDraft}
             placeholder={t('business.k8s.workload.log.containerPlaceholder')}
-            onChange={(value) => setSelectedContainer(value)}
-            style={{ width: 180 }}
+            onChange={handleContainerDraftChange}
+            onPressEnter={() => commitContainer(containerDraft)}
+            onBlur={() => commitContainer(containerDraft)}
+            className="ops-select-md"
           />
         )}
         <Select
           size="small"
+          aria-label={t('business.k8s.workload.log.showingRows')}
           value={tailLines}
           onChange={(value) => setTailLines(Number(value) || 200)}
-          style={{ width: 120 }}
+          className="ops-select-sm"
         >
           {[100, 200, 500, 1000].map((num) => (
             <Select.Option key={num} value={num}>

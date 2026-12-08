@@ -3,9 +3,8 @@ import GovernanceSummaryBar, { type GovernanceSummaryMetric } from './Governance
 import { GovernanceRailToggleButton } from './GovernanceRail';
 
 export interface GovernanceListSummaryProps {
-  eyebrow: React.ReactNode;
   title: React.ReactNode;
-  description: React.ReactNode;
+  description?: React.ReactNode;
   metrics: GovernanceSummaryMetric[];
   summaryTitle: React.ReactNode;
   rail: { expanded: boolean; toggle: () => void };
@@ -14,7 +13,6 @@ export interface GovernanceListSummaryProps {
 }
 
 const GovernanceListSummary: React.FC<GovernanceListSummaryProps> = ({
-  eyebrow,
   title,
   description,
   metrics,
@@ -25,7 +23,6 @@ const GovernanceListSummary: React.FC<GovernanceListSummaryProps> = ({
 }) => (
   <GovernanceSummaryBar
     className={className}
-    eyebrow={eyebrow}
     title={title}
     description={description}
     metrics={metrics}

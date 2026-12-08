@@ -886,17 +886,17 @@ const ShellUserTrigger = forwardRef<ShellUserTriggerHandle, ShellUserTriggerProp
         {...buttonProps}
         ref={buttonRef}
         type="text"
+        title={showRoleLabel ? `${userDisplayName} · ${roleLabel}` : userDisplayName}
         className={['app-shell__user-trigger', className].filter(Boolean).join(' ')}
         aria-expanded={expanded}
         aria-haspopup="menu"
-        aria-label={label}
+        aria-label={showRoleLabel ? `${label} (${roleLabel})` : label}
       >
-        <Avatar size={28}>
+        <Avatar size={24}>
           <UserAvatarContent avatar={avatar} userDisplayName={userDisplayName} />
         </Avatar>
         <div className="app-shell__user-meta">
           <span className="app-shell__user-name">{userDisplayName}</span>
-          {showRoleLabel ? <span className="app-shell__user-subtitle">{roleLabel}</span> : null}
         </div>
       </Button>
     );
@@ -1079,7 +1079,10 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
     fetchTenantSession,
     resetTenantSession,
   } = useTenantSessionStore();
-  const { token, userInfo, clearAuth, setUserInfo } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const userInfo = useAuthStore((state) => state.userInfo);
+  const clearAuth = useAuthStore((state) => state.clearAuth);
+  const setUserInfo = useAuthStore((state) => state.setUserInfo);
   const { isAdmin, hasPerm } = usePermission();
   const lastActivityAtRef = useRef(readShellLastActivityAt() || 0);
   const lastSyncedActivityAtRef = useRef(0);
@@ -1894,6 +1897,9 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
         .filter(Boolean)
         .join(' ')}
     >
+      <a href="#pantheon-main-content" className="app-shell__skip-link">
+        {t('common.skipToContent', { defaultValue: 'Skip to main content' })}
+      </a>
       {isVerticalLayout ? (
         <LayoutSideMenu
           appName={appName}
@@ -1940,7 +1946,7 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
               />
             </div>
           </div>
-          <Space size={12} className="app-shell__header-actions">
+          <div className="app-shell__header-actions">
             <button
               type="button"
               className="app-shell__search-trigger"
@@ -2023,7 +2029,7 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
                 userDisplayName={userDisplayName}
               />
             </Dropdown>
-          </Space>
+          </div>
         </Header>
         <TenantViewpointBanner t={t} />
         {isHorizontalLayout ? (
@@ -2043,7 +2049,7 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
           />
         ) : null}
         {openedTabsContent}
-        <Content className="app-shell__content">
+        <Content id="pantheon-main-content" tabIndex={-1} className="app-shell__content">
           <div className="app-shell__content-inner" key={contentRefreshKey}>
             <Outlet />
           </div>

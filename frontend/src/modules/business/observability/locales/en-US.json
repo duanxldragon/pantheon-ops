@@ -128,5 +128,13 @@
   "business.observability.alertCenter.eventDetail.openArgoCD": "Open ArgoCD App",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "Acknowledge, silence, and resolve actions are persisted to the backend alert engine.",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "Failed to submit alert disposition",
-  "business.observability.metrics.limit": "Max Series"
+  "business.observability.metrics.limit": "Max Series",
+  "business.observability.monitoring.targetType.host": "Host",
+  "business.observability.monitoring.targetType.k8s_cluster": "Kubernetes",
+  "business.observability.monitoring.targetType.other": "Other",
+  "business.observability.alertCenter.hero.onPageSuffix": " (page)",
+  "business.observability.monitoring.linkedInstanceBanner": "Viewing monitoring context for service instance #{{id}} ({{name}})",
+  "business.observability.monitoring.backToInstance": "Back to Service Instance",
+  "business.observability.monitoring.clearInstanceFilter": "Show All Targets",
+  "business.observability.monitoring.instanceTargetEmpty": "No monitoring scrape target is registered for this service instance's host yet"
 }

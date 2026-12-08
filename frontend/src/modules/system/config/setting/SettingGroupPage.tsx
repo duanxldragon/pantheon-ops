@@ -104,7 +104,6 @@ const SettingGroupPage: React.FC = () => {
             <div className="setting-page__governance-stack">
               <GovernanceSummaryBar
                 className="setting-page__governance-bar"
-                eyebrow={t('system.setting.hero.eyebrow')}
                 title={t('system.setting.hero.title')}
                 description={t('system.setting.hero.desc')}
                 metrics={heroStats.map((item) => ({
@@ -124,6 +123,7 @@ const SettingGroupPage: React.FC = () => {
                     <button
                       key={group.groupKey}
                       type="button"
+                      title={t(meta.descriptionKey, '')}
                       className={`setting-page__group-nav-item${active ? ' setting-page__group-nav-item--active' : ''}`}
                       onClick={() => {
                         navigate(getSettingGroupPath(group.groupKey as SettingGroupKey));
@@ -131,17 +131,14 @@ const SettingGroupPage: React.FC = () => {
                     >
                       <span className="setting-page__group-nav-title-row">
                         <span className="setting-page__group-nav-title">{t(meta.titleKey)}</span>
+                        <span className="setting-page__group-nav-meta">
+                          ({group.items.length})
+                        </span>
                         {issueCount > 0 ? (
-                          <Tag color={meta.tone === 'danger' ? 'red' : 'orange'}>
-                            {t('common.totalWithCount', { count: issueCount })}
+                          <Tag size="small" color={meta.tone === 'danger' ? 'red' : 'orange'}>
+                            {issueCount}
                           </Tag>
                         ) : null}
-                      </span>
-                      <span className="setting-page__group-nav-desc">
-                        {t(meta.descriptionKey, '')}
-                      </span>
-                      <span className="setting-page__group-nav-meta">
-                        {t('common.totalWithCount', { count: group.items.length })}
                       </span>
                     </button>
                   );

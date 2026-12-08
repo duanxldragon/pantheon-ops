@@ -284,7 +284,7 @@ test.describe.serial('Business navigation repair', () => {
     }
   });
 
-  test('ServiceCatalog sidebar 3 items, page tabs, back/forward, reload', async ({ page }) => {
+  test('ServiceCatalog sidebar 3 items without duplicate in-page tabs, back/forward, reload', async ({ page }) => {
     const badNav: string[] = [];
     page.on('response', (resp) => {
       if (resp.status() === 404 && resp.request().url().includes('/business/service')) badNav.push(resp.url());
@@ -307,16 +307,14 @@ test.describe.serial('Business navigation repair', () => {
       await expect(page).toHaveURL(new RegExp(`/business/service-catalog/${item.key}$`));
       const main = page.locator('main');
       await expect(main.getByRole('button', { name: item.button, exact: true })).toBeVisible({ timeout: 15000 });
-      await expect(main.getByRole('tab', { name: item.label, exact: true })).toHaveAttribute('aria-selected', 'true');
-      // Only the selected tab's view is visible: the other two tabs' actions
-      // must not render in the content area.
+      // Duplicate in-page tab bar is removed; left sidebar owns view switching.
+      await expect(main.getByRole('tablist')).toHaveCount(0);
       for (const other of catalogCases) {
         if (other.key !== item.key) {
-          await expect(main.getByRole('button', { name: other.button, exact: true })).toBeHidden();
+          await expect(main.getByRole('button', { name: other.button, exact: true })).toHaveCount(0);
         }
       }
-      // The sidebar entry stays selected and its group stays open after the
-      // navigation — the regression behind the reported "instant return".
+      // The sidebar entry stays selected and its group stays open after the navigation.
       await expect(sider(page).locator('.arco-menu-selected').getByText(item.label, { exact: true })).toBeVisible({ timeout: 8000 });
       await expect(await serviceCatalogChild(page, item.label)).toBeVisible({ timeout: 8000 });
     };
@@ -331,22 +329,8 @@ test.describe.serial('Business navigation repair', () => {
       });
     }
 
-    // In-page tabs drive the URL and write it back for all three.
-    for (const item of catalogCases) {
-      await test.step(`page tab ${item.label}`, async () => {
-        await page.locator('main').getByRole('tab', { name: item.label, exact: true }).click({ timeout: 8000 });
-        await assertOn(item);
-      });
-    }
-
-    // Browser back / forward stay consistent with the URL-driven active tab: the tab
-    // loop above ends on 服务实例, so back lands on 服务 and forward re-enters 服务实例.
-    await page.goBack();
-    await assertOn(catalogCases[1]);
-    await page.goForward();
-    await assertOn(catalogCases[2]);
-
-    // Deep-link + real reload keeps the URL-driven tab for all three.
+    // Deep-link + real reload keeps the URL-driven view for all three, and
+    // browser back / forward traverse the single-history route transitions.
     for (const item of catalogCases) {
       await test.step(`deep link + reload ${item.key}`, async () => {
         await page.goto(`/business/service-catalog/${item.key}`, { waitUntil: 'domcontentloaded' });
@@ -355,6 +339,11 @@ test.describe.serial('Business navigation repair', () => {
         await assertOn(item);
       });
     }
+
+    await page.goBack();
+    await assertOn(catalogCases[1]);
+    await page.goForward();
+    await assertOn(catalogCases[2]);
 
     expect(badNav).toEqual([]);
   });

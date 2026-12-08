@@ -36,6 +36,8 @@ import {
   PageError,
   PageLoading,
   SearchToolbar,
+  SystemRowActions,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../../components';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -70,6 +72,16 @@ import '../../shared/ops-shared.css';
 type ArgoCDTab = 'servers' | 'repositories' | 'applications';
 
 const key = (suffix: string) => `business.cicd.argocd.${suffix}`;
+
+function isArgoAppAttention(row: ArgoCDApplicationRow): boolean {
+  const syncVal = (row.syncStatus || row.status || '').toLowerCase();
+  const healthVal = (row.healthStatus || '').toLowerCase();
+  return (
+    Boolean(row.lastError) ||
+    (syncVal !== '' && syncVal !== 'synced') ||
+    (healthVal !== '' && healthVal !== 'healthy')
+  );
+}
 
 interface ServerFormValues {
   name: string;
@@ -334,6 +346,7 @@ export default function ArgoCDList() {
   const [serverFilter, setServerFilter] = useState<number | undefined>();
   const [syncStatusFilter, setSyncStatusFilter] = useState<string>('');
   const [healthStatusFilter, setHealthStatusFilter] = useState<string>('');
+  const [onlyAttention, setOnlyAttention] = useState(false);
   const [detailApp, setDetailApp] = useState<ArgoCDApplicationRow | null>(null);
   const [servers, setServers] = useState<ArgoCDServerRow[]>([]);
   const [applications, setApplications] = useState<ArgoCDApplicationRow[]>([]);
@@ -554,13 +567,34 @@ export default function ArgoCDList() {
     }
   }, [loadData, rollback, rollbackRevision, t]);
 
+  const outOfSyncCount = useMemo(
+    () =>
+      applications.filter((row) => (row.syncStatus || row.status || '') === 'OutOfSync').length,
+    [applications],
+  );
+  const unhealthyCount = useMemo(
+    () =>
+      applications.filter(
+        (row) =>
+          Boolean(row.lastError) ||
+          Boolean(row.healthStatus && row.healthStatus !== 'Healthy'),
+      ).length,
+    [applications],
+  );
+  const attentionCount = useMemo(
+    () => applications.filter(isArgoAppAttention).length,
+    [applications],
+  );
+
   const heroMetrics = useMemo(
     () => [
       { key: 'servers', label: t(key('metrics.servers')), value: servers.length },
       { key: 'apps', label: t(key('metrics.applications')), value: applications.length },
+      { key: 'outOfSync', label: t(key('metrics.outOfSync')), value: outOfSyncCount },
+      { key: 'unhealthy', label: t(key('metrics.unhealthy')), value: unhealthyCount },
       { key: 'repos', label: t(key('metrics.repositories')), value: repositories.length },
     ],
-    [applications.length, repositories.length, servers.length, t],
+    [applications.length, outOfSyncCount, repositories.length, servers.length, t, unhealthyCount],
   );
 
   const serverColumns = useMemo<ColumnProps<ArgoCDServerRow>[]>(
@@ -671,6 +705,7 @@ export default function ArgoCDList() {
   const filteredApplications = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     return applications.filter((row) => {
+      if (onlyAttention && !isArgoAppAttention(row)) return false;
       if (serverFilter && row.serverId !== serverFilter) return false;
       const syncVal = row.syncStatus || row.status || '';
       if (syncStatusFilter && syncVal !== syncStatusFilter) return false;
@@ -682,7 +717,7 @@ export default function ArgoCDList() {
         (row.sourceRepoUrl || '').toLowerCase().includes(kw)
       );
     });
-  }, [applications, healthStatusFilter, keyword, serverFilter, syncStatusFilter]);
+  }, [applications, healthStatusFilter, keyword, onlyAttention, serverFilter, syncStatusFilter]);
 
   const applicationColumns = useMemo<ColumnProps<ArgoCDApplicationRow>[]>(
     () => [
@@ -742,63 +777,69 @@ export default function ArgoCDList() {
       },
       {
         title: t('common.action'),
-        width: 360,
+        width: TABLE_ACTION_COLUMN_WIDTH.medium,
         fixed: 'right',
         render: (_: unknown, row) => (
-          <Space className="system-list__actions" wrap>
-            <Button type="text" size="small" icon={<IconEye />} onClick={() => setDetailApp(row)}>
-              {t('common.detail')}
-            </Button>
-            {canManage ? (
-              <>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconSync />}
-                  onClick={() => void runAction(() => syncArgoCDApplication(row.id), t(key('syncAccepted')))}
-                >
-                  {t(key('action.sync'))}
-                </Button>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconRefresh />}
-                  onClick={() => void runAction(() => refreshArgoCDApplication(row.id), t(key('refreshSuccess')))}
-                >
-                  {t(key('action.refresh'))}
-                </Button>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconUndo />}
-                  onClick={() => {
-                    setRollback(row);
-                    setRollbackRevision(row.sourceTargetRev || '');
-                  }}
-                >
-                  {t(key('action.rollback'))}
-                </Button>
-                <Button type="text" size="small" icon={<IconHistory />} onClick={() => void openHistory(row)}>
-                  {t(key('action.history'))}
-                </Button>
-                <Button type="text" size="small" icon={<IconEdit />} onClick={() => setApplicationForm({ row })}>
-                  {t('common.edit')}
-                </Button>
-              </>
-            ) : null}
-            {canDelete ? (
-              <Popconfirm
-                title={t(key('deleteConfirm'), { name: row.name })}
-                onOk={() =>
-                  void runAction(() => deleteArgoCDApplication(row.id), t('common.deleteSuccess'))
-                }
-              >
-                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
+          <SystemRowActions
+            maxInlineActions={2}
+            actions={[
+              {
+                key: 'detail',
+                text: t('common.detail'),
+                icon: <IconEye />,
+                onClick: () => setDetailApp(row),
+              },
+              {
+                key: 'sync',
+                text: t(key('action.sync')),
+                icon: <IconSync />,
+                hidden: !canManage,
+                onClick: () => void runAction(() => syncArgoCDApplication(row.id), t(key('syncAccepted'))),
+              },
+              {
+                key: 'refresh',
+                text: t(key('action.refresh')),
+                icon: <IconRefresh />,
+                hidden: !canManage,
+                onClick: () => void runAction(() => refreshArgoCDApplication(row.id), t(key('refreshSuccess'))),
+              },
+              {
+                key: 'rollback',
+                text: t(key('action.rollback')),
+                icon: <IconUndo />,
+                hidden: !canManage,
+                onClick: () => {
+                  setRollback(row);
+                  setRollbackRevision(row.sourceTargetRev || '');
+                },
+              },
+              {
+                key: 'history',
+                text: t(key('action.history')),
+                icon: <IconHistory />,
+                hidden: !canManage,
+                onClick: () => void openHistory(row),
+              },
+              {
+                key: 'edit',
+                text: t('common.edit'),
+                icon: <IconEdit />,
+                hidden: !canManage,
+                onClick: () => setApplicationForm({ row }),
+              },
+              {
+                key: 'delete',
+                text: t('common.delete'),
+                icon: <IconDelete />,
+                status: 'danger',
+                hidden: !canDelete,
+                confirm: {
+                  title: t(key('deleteConfirm'), { name: row.name }),
+                  onOk: () => runAction(() => deleteArgoCDApplication(row.id), t('common.deleteSuccess')),
+                },
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -878,7 +919,6 @@ export default function ArgoCDList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t(key('hero.eyebrow'))}
           title={t(key('hero.title'))}
           metrics={heroMetrics}
         />
@@ -887,12 +927,15 @@ export default function ArgoCDList() {
             keyword={keyword}
             keywordPlaceholder={t(key('filter.keywordPlaceholder'))}
             onKeywordChange={setKeyword}
-            hasActiveFilters={Boolean(keyword || serverFilter || syncStatusFilter || healthStatusFilter)}
+            hasActiveFilters={Boolean(
+              keyword || serverFilter || syncStatusFilter || healthStatusFilter || onlyAttention,
+            )}
             onClearAll={() => {
               setKeyword('');
               setServerFilter(undefined);
               setSyncStatusFilter('');
               setHealthStatusFilter('');
+              setOnlyAttention(false);
             }}
             inlineFilters={
               <>
@@ -929,6 +972,13 @@ export default function ArgoCDList() {
                     <Select.Option key={item} value={item}>{item}</Select.Option>
                   ))}
                 </Select>
+                <Button
+                  type={onlyAttention ? 'primary' : 'secondary'}
+                  status={attentionCount > 0 ? 'warning' : undefined}
+                  onClick={() => setOnlyAttention((prev) => !prev)}
+                >
+                  {`${t(key('filter.attentionOnly'))} (${attentionCount})`}
+                </Button>
                 <Button icon={<IconRefresh />} onClick={() => void loadData()} disabled={loading}>
                   {t(key('action.refreshList'))}
                 </Button>
@@ -991,7 +1041,7 @@ export default function ArgoCDList() {
         visible={history !== null}
         footer={null}
         title={t(key('historyTitle'))}
-        style={{ width: 760 }}
+        size="lg"
         onCancel={() => setHistory(null)}
       >
         {history ? (

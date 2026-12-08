@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Card, Typography } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import AppTable from '../data-display/AppTable';
+import { TABLE_COLUMN_WIDTH } from '../patterns/table/tableColumnWidth';
 import SubmitBar from '../patterns/actions/SubmitBar';
 import ChangeDiff from './ChangeDiff';
 import ConditionBuilder from './ConditionBuilder';
@@ -158,7 +159,7 @@ export default function OperationalWorkbenchVisualFixture() {
                 title: t('operational.fixture.name'),
                 dataIndex: 'name',
                 columnKey: 'name',
-                width: 180,
+                width: TABLE_COLUMN_WIDTH.name,
               },
               { title: t('operational.fixture.status'), dataIndex: 'state', columnKey: 'state' },
             ]}

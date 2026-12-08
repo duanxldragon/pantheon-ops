@@ -1158,7 +1158,6 @@ const DeptList: React.FC = () => {
     >
       {overview ? (
         <GovernanceSummaryBar
-          eyebrow={t('system.dept.hero.eyebrow')}
           title={t('system.dept.hero.title')}
           description={t('system.dept.hero.desc')}
           metrics={heroStats.slice(0, 4).map((item) => {

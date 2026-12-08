@@ -24,6 +24,7 @@ import {
   ListHeaderActions,
   PageContainer,
   showAppModalConfirm,
+  TABLE_COLUMN_WIDTH,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
 import { usePlanEntitlements } from '../../../../core/entitlements/usePlanEntitlements';
@@ -1352,7 +1353,6 @@ const ModuleWizard: React.FC = () => {
         className="system-page-template generator-wizard-page__content"
       >
         <GovernanceSummaryBar
-          eyebrow={t('generator.wizard.header.eyebrow')}
           title={t('generator.wizard.header.title')}
           description={t('generator.wizard.header.description')}
           metrics={[
@@ -2172,7 +2172,7 @@ const ModuleWizard: React.FC = () => {
                       {
                         title: t('generator.wizard.step3.translationPreview.key'),
                         dataIndex: 'key',
-                        width: 320,
+                        width: TABLE_COLUMN_WIDTH.content,
                         render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
                       },
                       {

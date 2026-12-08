@@ -1,8 +1,13 @@
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
-import { Button, Popconfirm, Space, Tag, Tooltip, Typography } from '@arco-design/web-react';
+import { Space, Tag, Tooltip, Typography } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconClose, IconDelete, IconEdit, IconEye, IconPlayArrow } from '@arco-design/web-react/icon';
+import {
+  SystemRowActions,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
+} from '../../../../components';
 import type { DeployTaskRow } from '../api';
 import { resolveDeployMessage } from './DeployTaskDetailSections';
 
@@ -32,8 +37,6 @@ export interface BuildTaskColumnsOptions {
   handleDelete: (id: number) => void;
 }
 
-// buildTaskColumns keeps the list page's column contract in one place; the
-// page owns data loading and actions, this module owns presentation.
 export function buildTaskColumns({
   t,
   canDetail,
@@ -51,7 +54,7 @@ export function buildTaskColumns({
     {
       title: t('business.deploy.task.name'),
       dataIndex: 'name',
-      width: 200,
+      width: TABLE_COLUMN_WIDTH.lg,
       render: (_: unknown, row) =>
         canDetail ? (
           <Link to={`/business/deploy/task/${row.id}`}>{row.name}</Link>
@@ -62,7 +65,7 @@ export function buildTaskColumns({
     {
       title: t('business.deploy.task.status'),
       dataIndex: 'status',
-      width: 120,
+      width: TABLE_COLUMN_WIDTH.sm,
       render: (_: unknown, row) => (
         <Tag color={statusColorMap[row.status] || 'gray'}>
           {t(`business.deploy.task.status.${row.status}`, {
@@ -73,7 +76,7 @@ export function buildTaskColumns({
     },
     {
       title: t('business.deploy.task.targetSummary'),
-      width: 240,
+      width: TABLE_COLUMN_WIDTH.path,
       render: (_: unknown, row) => {
         const failedHost = (row.hosts || []).find((host) => host.status === 'failed' && host.errorMessage);
         const latestError = failedHost?.errorMessage ? resolveDeployMessage(t, failedHost.errorMessage) : '';
@@ -96,7 +99,7 @@ export function buildTaskColumns({
             </Space>
             {latestError ? (
               <Tooltip content={latestError}>
-                <Typography.Text type="error" style={{ fontSize: 12, maxWidth: 220 }} ellipsis>
+                <Typography.Text type="error" className="ops-text-caption" ellipsis>
                   {latestError}
                 </Typography.Text>
               </Tooltip>
@@ -107,7 +110,7 @@ export function buildTaskColumns({
     },
     {
       title: t('business.deploy.task.source'),
-      width: 220,
+      width: TABLE_COLUMN_WIDTH.lg,
       render: (_: unknown, row) => (
         <Space direction="vertical" size={2}>
           {row.templateName ? (
@@ -124,19 +127,19 @@ export function buildTaskColumns({
     {
       title: t('business.deploy.task.action'),
       dataIndex: 'action',
-      width: 110,
+      width: TABLE_COLUMN_WIDTH.status,
       render: (_: unknown, row) => t(`business.deploy.task.action.${row.action || 'install'}`),
     },
     {
       title: t('business.deploy.task.businessScope'),
       dataIndex: 'businessScopeName',
-      width: 150,
+      width: TABLE_COLUMN_WIDTH.name,
       render: (_: unknown, row) => row.businessScopeName || '-',
     },
     {
       title: t('business.deploy.task.executorType'),
       dataIndex: 'executorType',
-      width: 120,
+      width: TABLE_COLUMN_WIDTH.sm,
       render: (_: unknown, row) =>
         row.executorType === 'agent' ? (
           <Space size={4}>
@@ -150,57 +153,74 @@ export function buildTaskColumns({
     {
       title: t('business.deploy.task.targetType'),
       dataIndex: 'targetType',
-      width: 110,
+      width: TABLE_COLUMN_WIDTH.status,
       render: (_: unknown, row) => t(`business.deploy.task.targetType.${row.targetType}`),
     },
     {
       title: t('common.action'),
       fixed: 'right',
-      width: 340,
-      render: (_: unknown, row) => (
-        <Space className="system-list__actions">
-          {canDetail && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEye />}
-              onClick={() => {
-                openDetail(row.id);
-              }}
-            >
-              {t('common.detail')}
-            </Button>
-          )}
-          {canUpdate && ['draft', 'pending'].includes(row.status) && (
-            <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
-              {t('common.edit')}
-            </Button>
-          )}
-          {canStart && row.executorType !== 'agent' && ['draft', 'pending'].includes(row.status) && (
-            row.executorType === 'ssh' ? (
-              <Button type="text" size="small" icon={<IconPlayArrow />} onClick={() => openStart(row)}>
-                {t('business.deploy.task.start')}
-              </Button>
-            ) : (
-              <Popconfirm title={t('business.deploy.task.startConfirm')} onOk={() => openStart(row)}>
-                <Button type="text" size="small" icon={<IconPlayArrow />}>{t('business.deploy.task.start')}</Button>
-              </Popconfirm>
-            )
-          )}
-          {canCancel && ['pending', 'running'].includes(row.status) && (
-            <Popconfirm title={t('business.deploy.task.cancelConfirm')} onOk={() => handleCancel(row)}>
-              <Button type="text" size="small" status="danger" icon={<IconClose />}>{t('business.deploy.task.cancel')}</Button>
-            </Popconfirm>
-          )}
-          {canDelete && !['running', 'pause_requested', 'cancel_requested'].includes(row.status) && (
-            <Popconfirm title={t('business.deploy.task.deleteConfirm')} onOk={() => handleDelete(row.id)}>
-              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-      ),
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      render: (_: unknown, row) => {
+        const canStartRow =
+          canStart && row.executorType !== 'agent' && ['draft', 'pending'].includes(row.status);
+        return (
+          <SystemRowActions
+            maxInlineActions={2}
+            actions={[
+              {
+                key: 'detail',
+                text: t('common.detail'),
+                icon: <IconEye />,
+                hidden: !canDetail,
+                onClick: () => openDetail(row.id),
+              },
+              {
+                key: 'start',
+                text: t('business.deploy.task.start'),
+                icon: <IconPlayArrow />,
+                hidden: !canStartRow,
+                onClick: row.executorType === 'ssh' ? () => openStart(row) : undefined,
+                confirm:
+                  row.executorType !== 'ssh'
+                    ? {
+                        title: t('business.deploy.task.startConfirm'),
+                        onOk: () => openStart(row),
+                      }
+                    : undefined,
+              },
+              {
+                key: 'edit',
+                text: t('common.edit'),
+                icon: <IconEdit />,
+                hidden: !(canUpdate && ['draft', 'pending'].includes(row.status)),
+                onClick: () => openEdit(row),
+              },
+              {
+                key: 'cancel',
+                text: t('business.deploy.task.cancel'),
+                icon: <IconClose />,
+                status: 'danger',
+                hidden: !(canCancel && ['pending', 'running'].includes(row.status)),
+                confirm: {
+                  title: t('business.deploy.task.cancelConfirm'),
+                  onOk: () => handleCancel(row),
+                },
+              },
+              {
+                key: 'delete',
+                text: t('common.delete'),
+                icon: <IconDelete />,
+                status: 'danger',
+                hidden: !(canDelete && !['running', 'pause_requested', 'cancel_requested'].includes(row.status)),
+                confirm: {
+                  title: t('business.deploy.task.deleteConfirm'),
+                  onOk: () => handleDelete(row.id),
+                },
+              },
+            ]}
+          />
+        );
+      },
     },
   ];
 }

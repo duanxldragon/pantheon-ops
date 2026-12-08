@@ -803,3 +803,302 @@ test.describe('C04 Kubernetes Service UI contract', () => {
     });
   }
 });
+
+test.describe('K8s & ArgoCD operator workspace flows', () => {
+  test.beforeEach(async ({ page }) => {
+    const login = await loginByApi(page.request, adminCredentials);
+    await installClientSession(page, login);
+    await primeChineseLocale(page);
+  });
+
+  test('developer locates namespace workload anomaly and admin verifies cluster RBAC & ArgoCD release feedback', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/api/v1/business/k8s/clusters?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          message: 'success',
+          data: {
+            items: [
+              {
+                id: 11,
+                code: 'k3s-prod',
+                name: 'Prod k3s Cluster',
+                environment: 'prod',
+                businessScopeId: 1,
+                businessScopeName: 'CorePay',
+                status: 'healthy',
+                totalNodes: 2,
+                readyNodes: 2,
+                totalPods: 24,
+                runningPods: 22,
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 100,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/clusters/11/namespaces*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [
+              { name: 'payments', status: 'Active', labels: {}, creationTimestamp: '' },
+              { name: 'default', status: 'Active', labels: {}, creationTimestamp: '' },
+            ],
+            total: 2,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/workloads?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [
+              {
+                kind: 'Deployment',
+                name: 'pay-gateway',
+                namespace: 'payments',
+                replicas: 2,
+                readyReplicas: 2,
+                images: ['pay-gateway:v1.2'],
+                status: 'ready',
+                age: '5d',
+              },
+              {
+                kind: 'Deployment',
+                name: 'settle-worker',
+                namespace: 'payments',
+                replicas: 3,
+                readyReplicas: 1,
+                images: ['settle-worker:v2.0'],
+                status: 'degraded',
+                age: '30m',
+              },
+            ],
+            total: 2,
+            continueToken: '',
+          },
+        },
+      }),
+    );
+    await page.route(
+      '**/api/v1/business/k8s/clusters/11/workloads/payments/deployment/settle-worker/pods*',
+      (route) =>
+        route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [
+                {
+                  name: 'settle-worker-ok-01',
+                  namespace: 'payments',
+                  status: 'Running',
+                  nodeName: 'k3s-1',
+                  restarts: 0,
+                },
+                {
+                  name: 'settle-worker-crash-02',
+                  namespace: 'payments',
+                  status: 'CrashLoopBackOff',
+                  nodeName: 'k3s-1',
+                  restarts: 6,
+                },
+              ],
+              total: 2,
+            },
+          },
+        }),
+    );
+    await page.route(
+      '**/api/v1/business/k8s/clusters/11/workloads/payments/deployment/settle-worker/events*',
+      (route) =>
+        route.fulfill({
+          json: {
+            code: 200,
+            data: {
+              items: [
+                {
+                  type: 'Warning',
+                  reason: 'BackOff',
+                  message: 'Back-off restarting failed container worker',
+                  count: 6,
+                  lastSeen: '1m',
+                  object: 'Pod/settle-worker-crash-02',
+                },
+              ],
+              total: 1,
+            },
+          },
+        }),
+    );
+    await page.route('**/api/v1/business/k8s/rbac/templates*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: [
+            { code: 'k8s_viewer', name: 'Viewer', scope: 'namespace', nonClusterAdmin: true },
+            { code: 'k8s_operator', name: 'Operator', scope: 'namespace', nonClusterAdmin: true },
+          ],
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/rbac/grants?*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [
+              {
+                id: 101,
+                clusterId: 11,
+                username: 'ops-admin',
+                subjectName: 'pantheon:ops-admin',
+                roleTemplate: 'k8s_operator',
+                namespace: 'payments',
+                status: 'Active',
+              },
+            ],
+            total: 1,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/rbac/tenant-grants*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [
+              {
+                id: 1,
+                clusterId: 11,
+                allowedNamespaces: ['payments'],
+                maxRoleTemplate: 'k8s_operator',
+                enabled: true,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/k8s/rbac/drifts*', (route) =>
+      route.fulfill({ json: { code: 200, data: { items: [] } } }),
+    );
+
+    // 1. Developer path: filter abnormal workloads in namespace and triage
+    await page.goto('/business/k8s/workload?clusterId=11&namespace=payments', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page.getByText('业务域: CorePay')).toBeVisible();
+    await expect(page.getByText('可访问命名空间 2')).toBeVisible();
+    await page.getByRole('button', { name: '仅看异常 (1)' }).click();
+    await expect(page.locator('.arco-table-tr').filter({ hasText: 'pay-gateway' })).toHaveCount(0);
+    const abnormalRow = page.locator('.arco-table-tr').filter({ hasText: 'settle-worker' }).first();
+    await expect(abnormalRow).toContainText('1/3 · 副本缺口');
+    await abnormalRow.getByText('异常排障', { exact: true }).click();
+    const triageRegion = page.getByRole('region', { name: '工作负载异常诊断摘要' });
+    await expect(triageRegion).toBeVisible();
+    await expect(triageRegion).toContainText('settle-worker-crash-02');
+    await expectNoVisibleK8sI18nKeys(page);
+    await page.screenshot({ path: testInfo.outputPath('k8s-workload-anomaly-triage.png') });
+    await page.locator('.arco-drawer-close-icon').click();
+
+    // 2. Cluster Admin path: jump from context bar to RBAC access verification pre-filtered to cluster 11
+    await page.getByRole('button', { name: '权限核对', exact: true }).click();
+    await expect(page).toHaveURL(/\/business\/k8s\/access\?clusterId=11/);
+    const rbacSummary = page.getByRole('region', { name: '当前集群权限与资源范围核对' });
+    await expect(rbacSummary).toBeVisible();
+    await expect(rbacSummary).toContainText('Prod k3s Cluster (prod)');
+    await expect(rbacSummary).toContainText('生效授权 1');
+    await expectNoVisibleK8sI18nKeys(page);
+    await page.screenshot({ path: testInfo.outputPath('k8s-rbac-cluster-scope-verify.png') });
+
+    // 3. ArgoCD release feedback path
+    await page.route('**/api/v1/business/cicd/argocd/servers*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [{ id: 1, name: 'ArgoProd', endpoint: 'https://argo.local', status: 'connected' }],
+            total: 1,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/cicd/argocd/repositories*', (route) =>
+      route.fulfill({ json: { code: 200, data: { items: [], total: 0 } } }),
+    );
+    await page.route(/\/api\/v1\/business\/cicd\/argocd\/applications(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            items: [
+              {
+                id: 51,
+                serverId: 1,
+                name: 'payments-gitops',
+                project: 'default',
+                sourceRepoUrl: 'https://git.local/payments.git',
+                sourcePath: 'deploy/prod',
+                sourceTargetRev: 'main',
+                destinationServer: 'https://kubernetes.default.svc',
+                destinationNamespace: 'payments',
+                status: 'OutOfSync',
+                syncStatus: 'OutOfSync',
+                healthStatus: 'Healthy',
+              },
+            ],
+            total: 1,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/cicd/argocd/applications/51/diff*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            applicationName: 'payments-gitops',
+            items: [
+              {
+                kind: 'Deployment',
+                namespace: 'payments',
+                name: 'settle-worker',
+                liveState: '{"spec":{"replicas":1}}',
+                targetState: '{"spec":{"replicas":3}}',
+                modified: true,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/business/cicd/argocd/applications/51/history*', (route) =>
+      route.fulfill({
+        json: {
+          code: 200,
+          data: [{ id: 1, revision: '9f8e7d6', status: 'Succeeded', startedAt: '2026-12-08T01:00:00Z' }],
+        },
+      }),
+    );
+
+    await page.goto('/business/cicd/argocd', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: '仅看未同步/异常 (1)' })).toBeVisible();
+    await page.getByRole('button', { name: 'payments-gitops' }).click();
+    const feedbackRegion = page.getByRole('region', { name: 'GitOps 发布与同步结果反馈' });
+    await expect(feedbackRegion).toBeVisible();
+    await expect(feedbackRegion).toContainText('配置差异 1 项');
+    expect(await page.locator('body').innerText()).not.toMatch(/\bbusiness\.cicd\.[A-Za-z0-9_.-]+\b/);
+    await page.screenshot({ path: testInfo.outputPath('argocd-release-feedback.png') });
+  });
+});

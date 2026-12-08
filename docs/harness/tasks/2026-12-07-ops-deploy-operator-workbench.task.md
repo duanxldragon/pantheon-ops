@@ -2,8 +2,8 @@
 title: "从 CMDB 主机发起部署并跟踪结果"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-07
+status: Archived
+updated_at: 2026-12-08
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md

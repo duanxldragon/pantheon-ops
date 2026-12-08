@@ -21,6 +21,7 @@ import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHi
 import { copyQueryRecipe, initialQueryRecipe, queryTimeBounds, utcInputTime, useQueryWorkspaceIdentity } from './queryWorkspaceState';
 import { isForbiddenRequestError } from '../../../api/request';
 import TraceWaterfall from './TraceWaterfall';
+import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
 import './log-explorer.css';
 import '../../../assets/list-page.css';
 
@@ -234,7 +235,6 @@ export default function TraceExplorer() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.observability.traces.hero.eyebrow')}
           title={t('operations.observability.traces.menu')}
           description={t('business.observability.traces.hero.title')}
           metrics={[
@@ -326,7 +326,7 @@ export default function TraceExplorer() {
           {completed && completed.key !== JSON.stringify([datasourceId, recipe, start, end]) && <Alert type="warning" content={t('business.observability.traces.inputsChanged')} />}
           {loading && <Tag>{t('business.observability.traces.running')}</Tag>}
           {stopped && <Tag>{t('business.observability.traces.stopped')}</Tag>}
-          {forbidden && <PageEmpty description={t('business.observability.traces.forbidden')} />}
+          {forbidden && <BusinessForbiddenNotice description={t('business.observability.traces.forbidden')} />}
           {loading && items.length === 0 ? <PageLoading /> : null}
           {error && !forbidden && items.length === 0 ? <PageError onRetry={() => void executeQuery()} /> : null}
           {!loading && !error && datasources.length === 0 ? <PageEmpty description={t('business.observability.traces.noDatasource')} /> : null}

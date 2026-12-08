@@ -67,7 +67,7 @@ test('owning domain label smoke: post dict and module manager surface the correc
     }
     await page.goto(pageMeta.path, { waitUntil: 'domcontentloaded' });
     await expectVisiblePageTitle(page, pageMeta.title);
-    await expect(page.locator('.governance-summary-bar__eyebrow')).toContainText(pageMeta.eyebrow);
+    await expect(page.locator('.governance-summary-bar__eyebrow')).toHaveCount(0);
     for (const metricLabel of pageMeta.metricLabels ?? []) {
       await expect(
         page.locator('.governance-summary-bar__metric-label').getByText(metricLabel, {
@@ -84,8 +84,8 @@ test('module generator smoke: governance summary shows low-code ownership and pr
   await page.goto('/system/generator', { waitUntil: 'domcontentloaded' });
 
   await expectVisiblePageTitle(page, /模块生成(?:器|向导)/);
-  await expect(page.locator('.governance-summary-bar__eyebrow')).toContainText('系统域 / 低代码');
-  await expect(page.locator('.governance-summary-bar__title')).toContainText(
+  await expect(page.locator('.governance-summary-bar__eyebrow')).toHaveCount(0);
+  await expect(page.locator('h1.governance-summary-bar__title')).toContainText(
     '在受控治理约束内生成业务模块脚手架',
   );
   await expect(page.locator('.governance-summary-bar__metric-label')).toContainText([

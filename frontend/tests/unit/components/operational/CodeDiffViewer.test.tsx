@@ -55,7 +55,7 @@ describe('CodeDiffViewer', () => {
     expect(container.textContent).toContain('replicas: 4');
 
     // Switch to split view
-    fireEvent.click(screen.getByRole('button', { name: 'common.codeDiff.split' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'common.codeDiff.split' }));
     expect(container.querySelector('.code-diff-viewer__split')).not.toBeNull();
   });
 });

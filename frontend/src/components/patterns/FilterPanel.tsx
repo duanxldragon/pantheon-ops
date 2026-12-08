@@ -11,6 +11,10 @@ interface FilterPanelProps {
   mobileCollapsed?: boolean;
 }
 
+/**
+ * Legacy filter wrapper retained in `src/components/index.ts` for foundation-release compatibility.
+ * List pages must use SearchToolbar (`docs/frontend/DESIGN_ENGINEERING_GUIDE.md` §8.1).
+ */
 const FilterPanel: React.FC<FilterPanelProps> = ({
   children,
   title,

@@ -32,6 +32,10 @@ import '../../shared/ops-shared.css';
 
 export type WorkloadDetailTab = 'overview' | 'pods' | 'events' | 'logs' | 'yaml';
 
+function isPodAbnormal(pod: K8sPodRow): boolean {
+  return (pod.status !== 'Running' && pod.status !== 'Succeeded') || (pod.restarts ?? 0) > 0;
+}
+
 export interface WorkloadDetailDrawerProps {
   readonly clusterId: number | undefined;
   readonly workload: K8sWorkloadRow | null;
@@ -89,8 +93,9 @@ export default function WorkloadDetailDrawer({
       setPods(podItems);
       setEvents(eventItems);
       if (podItems.length > 0) {
+        const preferredPod = podItems.find(isPodAbnormal) ?? podItems[0];
         setSelectedPod((prev) =>
-          podItems.some((item) => item.name === prev) ? prev : podItems[0].name,
+          podItems.some((item) => item.name === prev) ? prev : preferredPod.name,
         );
       } else {
         setSelectedPod('');
@@ -138,6 +143,9 @@ export default function WorkloadDetailDrawer({
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
+      setSelectedPod('');
+      setPods([]);
+      setEvents([]);
       setYamlOriginal('');
       setYamlText('');
       setYamlRv('');
@@ -148,6 +156,20 @@ export default function WorkloadDetailDrawer({
       active = false;
     };
   }, [workload]);
+
+  const abnormalPods = useMemo(() => pods.filter(isPodAbnormal), [pods]);
+  const warningEvents = useMemo(
+    () => events.filter((ev) => ev.type === 'Warning'),
+    [events],
+  );
+  const workloadHasAnomaly = useMemo(() => {
+    if (!workload) return false;
+    const workloadSelfAbnormal =
+      !(workload.status === 'scaled_down' && workload.replicas === 0) &&
+      (workload.status !== 'ready' ||
+        (workload.replicas > 0 && workload.readyReplicas < workload.replicas));
+    return workloadSelfAbnormal || abnormalPods.length > 0 || warningEvents.length > 0;
+  }, [abnormalPods.length, warningEvents.length, workload]);
 
   const yamlModified = yamlText !== yamlOriginal;
 
@@ -190,7 +212,19 @@ export default function WorkloadDetailDrawer({
         ),
       },
       { title: t('business.k8s.workload.pod.node'), dataIndex: 'nodeName', width: 160 },
-      { title: t('business.k8s.workload.pod.restarts'), dataIndex: 'restarts', width: 90 },
+      {
+        title: t('business.k8s.workload.pod.restarts'),
+        dataIndex: 'restarts',
+        width: 90,
+        render: (_: unknown, row) =>
+          row.restarts > 0 ? (
+            <Tag color="orange" size="small">
+              {row.restarts}
+            </Tag>
+          ) : (
+            row.restarts
+          ),
+      },
       {
         title: t('common.action'),
         width: 100,
@@ -220,9 +254,77 @@ export default function WorkloadDetailDrawer({
       footer={null}
     >
       {workload ? (
-        <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as WorkloadDetailTab)}>
+        <Tabs destroyOnHide activeTab={activeTab} onChange={(key) => setActiveTab(key as WorkloadDetailTab)}>
           <Tabs.TabPane key="overview" title={t('business.k8s.workload.detail.tabOverview')}>
             <Space direction="vertical" size={16} className="ops-full-width">
+              {workloadHasAnomaly ? (
+                <section
+                  role="region"
+                  aria-label={t('business.k8s.workload.triage.title')}
+                >
+                  <Alert
+                    type={
+                      workload.status === 'degraded' ||
+                      abnormalPods.some((p) => p.status !== 'Running' && p.status !== 'Succeeded')
+                        ? 'error'
+                        : 'warning'
+                    }
+                    title={t('business.k8s.workload.triage.title')}
+                    content={
+                      <Space direction="vertical" size={8} className="ops-full-width">
+                        <Space size={8} wrap>
+                          <Tag color={workload.readyReplicas < workload.replicas ? 'orange' : 'green'} size="small">
+                            {`${t('business.k8s.workload.field.replicas')}: ${workload.readyReplicas}/${workload.replicas}`}
+                          </Tag>
+                          <Tag color={abnormalPods.length > 0 ? 'red' : 'gray'} size="small">
+                            {t('business.k8s.workload.triage.abnormalPods', { count: abnormalPods.length })}
+                          </Tag>
+                          <Tag color={warningEvents.length > 0 ? 'orange' : 'gray'} size="small">
+                            {t('business.k8s.workload.triage.warningEvents', { count: warningEvents.length })}
+                          </Tag>
+                        </Space>
+                        {abnormalPods[0] ? (
+                          <Typography.Text className="ops-text-caption">
+                            {`${t('business.k8s.workload.triage.focusPod')}: ${abnormalPods[0].name} (${abnormalPods[0].status}, ${t('business.k8s.workload.pod.restarts')}: ${abnormalPods[0].restarts})`}
+                          </Typography.Text>
+                        ) : null}
+                        {warningEvents[0] ? (
+                          <Typography.Text className="ops-text-caption">
+                            {`[${warningEvents[0].reason}] ${warningEvents[0].message}`}
+                          </Typography.Text>
+                        ) : null}
+                        <Space size={8} wrap>
+                          {warningEvents.length > 0 ? (
+                            <Button
+                              size="mini"
+                              onClick={() => setActiveTab('events')}
+                            >
+                              {t('business.k8s.workload.triage.openWarningEvents', {
+                                count: warningEvents.length,
+                              })}
+                            </Button>
+                          ) : null}
+                          {(abnormalPods[0] ?? pods[0]) ? (
+                            <Button
+                              size="mini"
+                              type="primary"
+                              onClick={() => {
+                                const targetPod = abnormalPods[0] ?? pods[0];
+                                if (targetPod) {
+                                  setSelectedPod(targetPod.name);
+                                  setActiveTab('logs');
+                                }
+                              }}
+                            >
+                              {t('business.k8s.workload.triage.openAbnormalPodLogs')}
+                            </Button>
+                          ) : null}
+                        </Space>
+                      </Space>
+                    }
+                  />
+                </section>
+              ) : null}
               <Descriptions
                 column={2}
                 data={[

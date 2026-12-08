@@ -37,6 +37,7 @@ import {
   SubmitBar,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
   buildStandardPagination,
   useGovernanceRail,
 } from '../../../../components';
@@ -454,7 +455,7 @@ export default function DeployTemplateList() {
     {
       title: t('business.deploy.template.steps'),
       dataIndex: 'stepCount',
-      width: 320,
+      width: TABLE_COLUMN_WIDTH.treeLabel,
       render: (_: unknown, row) => (
         <Space direction="vertical" size={2}>
           <span>{t('business.deploy.template.stepCountValue', { count: row.stepCount || 0 })}</span>
@@ -545,7 +546,6 @@ export default function DeployTemplateList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.deploy.template.hero.eyebrow')}
           title={t('operations.deploy.template.menu')}
           description={t('business.deploy.template.hero.title')}
           metrics={heroStats.map((item) => ({ key: item.key, label: item.label, value: item.value }))}

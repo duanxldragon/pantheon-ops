@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-v021-foundation-and-ui-optimization",
+  "title": "升级消费 pantheon-base-v0.21.0 正式发行并完成业务前端大组件拆分、OpsChartBox 退役与 UI 契约收紧",
+  "goal": "升级锁定底座至 pantheon-base-v0.21.0，退役 OpsChartBox 克隆，拆分四大超长业务组件，消除流程图同心套框并将业务单文件内联样式预算从 6 收紧至 2。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/observability",
+    "business/deploy",
+    "business/service",
+    "business/k8s",
+    "business/cmdb",
+    "business/bizscope"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-08-ops-service-catalog-monitoring-linkage",
+    "2026-12-08-ops-k8s-argocd-operator-workspace"
+  ],
+  "baseline": {
+    "mainCommit": "740cfa5e",
+    "foundationVersion": "pantheon-base-v0.21.0",
+    "foundationCommit": "d3f9fc97a93384804132ff2bb4b2f75c719e6248",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
+  "sourceRefs": [
+    "foundation-release.lock.json",
+    "scripts/business-overlay/rebuild-from-base.mjs",
+    "scripts/check-business-ui-contract.mjs",
+    "frontend/src/modules/business/observability/AlertCenter.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+    "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+    "frontend/src/modules/business/service/ServiceCatalog.tsx",
+    "frontend/src/modules/business/k8s/sync/K8sSyncCenter.tsx"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md",
+    "docs/standards/FRONTEND-COMPONENT-USAGE.md"
+  ],
+  "scope": {
+    "in": [
+      "消费官方 pantheon-base-v0.21.0 (d3f9fc97a93384804132ff2bb4b2f75c719e6248) 正式发行并加固 rebuild-from-base.mjs 与 business-overlay.json 脚本保留策略",
+      "退役 OpsChartBox 重复克隆并切换 K8sSyncCenter 至共享 ChartBox",
+      "拆分 AlertCenter、DeployTaskDetail、DeployTaskList、ServiceCatalog 四大超长业务组件并将 DeployTaskDetail 轮询迁移至 useVisibilityPolling",
+      "拍平 deploy-dag 与 ops-flow 同心套框，将 check-business-ui-contract 单文件内联样式上限从 6 收紧至 2 并清理 15 个业务文件"
+    ],
+    "out": [
+      "登录页 frontend/src/modules/auth/login/*（保持 0 diff）",
+      "后端数据库迁移与系统域权限模型变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
+      ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
+      ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
+      ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json",
+      ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
+      "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
+      "frontend/src/modules/business/observability/alertCenterColumns.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetailPanels.tsx",
+      "frontend/src/modules/business/deploy/task/deployTaskDetailColumns.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskListParts.tsx",
+      "frontend/src/modules/business/deploy/task/deployTaskListHelpers.ts",
+      "frontend/src/modules/business/deploy/task/useDeployTaskRouteIntents.ts",
+      "frontend/src/modules/business/service/ServiceCatalogModals.tsx",
+      "frontend/src/modules/business/service/serviceCatalogHelpers.ts"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "business-overlay.json",
+      ".business-overlay-report.json",
+      "scripts/business-overlay/rebuild-from-base.mjs",
+      "scripts/check-business-ui-contract.mjs",
+      "tests/scripts/check-business-ui-contract.test.mjs",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "DESIGN.md",
+      "docs/standards/FRONTEND-COMPONENT-USAGE.md",
+      "frontend/src/modules/business/observability/AlertCenter.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskDetail.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+      "frontend/src/modules/business/deploy/deploy.css",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/k8s/sync/K8sSyncCenter.tsx",
+      "frontend/src/modules/business/shared/ops-shared.css",
+      "frontend/tests/unit/business/shared/shared-ui-primitives.test.tsx"
+    ],
+    "doNotTouch": [
+      "frontend/src/modules/auth/login/*"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 foundation-release.lock.json 锁定 pantheon-base-v0.21.0 (d3f9fc97)，check:shared-drift 901 共享文件 0 意外漂移。",
+    "A2 OpsChartBox 彻底删除且零残留引用，K8sSyncCenter 使用共享 ChartBox 渲染。",
+    "A3 AlertCenter、DeployTaskDetail、DeployTaskList、ServiceCatalog 完成模块化拆分，check:business-ui-contract 在上限 2 下 0 阻塞项。",
+    "A4 登录页 0 diff，75 文件 522 条 Vitest 单测、15 项 prebuild + Vite 构建与全部 CI 门禁全绿。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行 check:shared-drift、check:business-overlay、check:business-boundaries、check:business-ui-contract、check:docs-frontmatter 与 check:ui-quality-gate。",
+      "运行前端 lint、type-check、build（含 check:contrast 56/56）、audit:i18n-locales 与 75 文件 522 用例 Vitest 单测。",
+      "通过托管 CI 执行完整 Go -race、Playwright 业务与壳层烟测及 SonarCloud 质量门禁。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/",
+    "reviewPath": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/service-catalog/applications",
+        "/business/observability/monitoring",
+        "/business/k8s/workload",
+        "/business/cicd/argocd"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "结合 2026-12-08 同批真机浏览器截图矩阵与 PR Playwright 壳层/业务烟测验证 v0.21.0 紧凑壳层及拆分后页面渲染。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "check:shared-drift 901 共享文件 0 意外漂移与 overlay 61/61 单测证据。",
+    "前端 15 项 prebuild + Vite 生产构建与 75/75 文件 522/522 Vitest 单测证据。",
+    "独立只读评审子代理 L2 审查结论。"
+  ],
+  "humanGates": [
+    "维护者最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md"
+}

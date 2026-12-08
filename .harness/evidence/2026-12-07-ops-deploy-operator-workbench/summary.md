@@ -1,8 +1,8 @@
 # Verification Summary: 2026-12-07-ops-deploy-operator-workbench
 
 - **Task**: 从 CMDB 主机发起部署并跟踪结果（`business/*` 业务域，逻辑分层严格留在 Ops `business/cmdb` 与 `business/deploy`）
-- **Baseline / Candidate**: Ops `main` `3aaecad778a8d390972fecb489b691f50dfd7126` + 未提交工作树（零后端 Go 修改，候选后端二进制 SHA256 `EE4208203D93E2283BFF9051F305A4E189F1E8CA0566199E91A99B3066780B32`）；锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)
-- **Status**: 代码实现、原型走查、独立评审、全量前端单测/构建、GitHub 发行漂移与兼容性重建、**54/54 真后端隔离 Playwright 烟测**均已通过；Windows MinGW64 CGO `-race` 已验证 0 DATA RACE（30/31 业务包通过，仅未改动的 `business/deploy` 超重包本地 1800s 超时）；保留真实隔离 SSH 主机实测、托管 CI 完整 `business/deploy` `-race` 与维护者终验作为显式 gap（manifest 维持 `in-progress`）
+- **Baseline / Candidate**: Ops `main` `3aaecad778a8d390972fecb489b691f50dfd7126` → PR #250 (`2a02843a`)，并在最新候选 `HEAD` `19bc268d`（含 PR #250 + PR #253 `5ec9da49`，真机验收后端二进制 SHA256 `8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E`）完成真实 115 隔离 SSH 全链路实测；锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)
+- **Status**: `completed`（2026-12-08 维护者终验通过结单）— 代码实现、原型走查、独立评审、全量前端单测/构建、GitHub 发行漂移与兼容性重建、**54/54 真后端隔离 Playwright 烟测**、托管 CI 完整 Linux MySQL `-race`（含 `business/deploy`）、**115 真实隔离 SSH 主机全链路实测**及维护者终验均已完成；无剩余阻塞缺口
 
 ## 1. 改造前后同任务脚本对比
 
@@ -34,14 +34,11 @@
 | A1   | 已验证（真后端烟测 + 浏览器矩阵 + 原型）                                    | 重复输入 0、强制回列表 0；真后端 `deploy-pages.spec.ts` #17 PASS，`01`/`02`/`04` 截图与 `prototype/walkthrough.md`                                                                                     |
 | A2   | 已验证（真后端烟测 + 单测 + 浏览器矩阵）                                    | 服务端 `ChangeDiff` + `FrozenPlan` + 风险告警；无权限 (`14`)、过期、409 冲突 (`05`) 启动次数为 0                                                                                                       |
 | A3   | 已验证（真后端烟测 + 单测 + 浏览器矩阵）                                    | 刷新恢复同草稿 (`deploy-pages.spec.ts` #17 真后端 PASS)、预览重试 (`03`)、504 未知启动读回与 `X-Idempotency-Key` 安全重放 (`06`)                                                                       |
-| A4   | 部分验证（真后端模拟执行 + UI/单测/浏览器矩阵 PASS；**真实隔离 SSH 待补**） | 真后端成功回原主机 (`deploy-pages.spec.ts` #17 PASS)；部分失败定位 `host=502&attempt=2&step=902&stream=stderr` (`09`–`11`)；真实隔离 SSH 与审计回执记录在 [live/runtime-gap.md](./live/runtime-gap.md) |
-| A5   | 已验证（真后端 54/54 烟测 + 全量构建/单测 + 视觉无障碍）                    | `cmdb` 10/10、`deploy:api` 5/5、`deploy` 18/18、`service` 21/21 全绿；Vitest 72/72 文件 (505/505 用例)；14 张明暗/窄屏截图 0px 溢出、0 原始 i18n key、6 项无障碍通过                                   |
+| A4   | **已验证（115 真实隔离 SSH 实测 + 真后端烟测 + 审计回执）**                 | 最小部署角色 `live_deploy_op` 真机 SSH 任务 `#1` 成功并回原主机核对组件 `pantheon-live-probe 1.2.0` 与关联服务实例 `#1`；多机任务 `#3` 部分失败（115 成功 + 邻机失败）一键跳转 `?host=4&attempt=all&stream=stderr&firstError=1`；真机 SSH 任务 `#5` 第 2 次尝试自动恢复成功、任务 `#4` 3 次尝试耗尽返回 `409 business.deploy.attempt.exhausted`（只读角色返回 `403`）；详见 [live/live-115-ssh-receipt.json](./live/live-115-ssh-receipt.json) 与 [live/screenshots/](./live/screenshots/) |
+| A5   | 已验证（真后端 54/54 烟测 + 全量构建/单测 + 视觉无障碍）                    | `cmdb` 10/10、`deploy:api` 5/5、`deploy` 18/18、`service` 21/21 全绿；Vitest 72/72 文件 (505/505 用例)；14 张构建矩阵截图 + 13 张 115 真机截图 0px 溢出、0 原始 i18n key、6 项无障碍通过                                   |
 
 ## 4. 独立评审、继承门禁与剩余缺口
 
-- **独立评审**：见 [review.md](./review.md)（首轮 4 P1 + 4 P2 全部修复复审 `approved`；本轮真后端烟测额外捕获的 2 项前端缺陷已修复并经全量构建/单测/54 条真后端烟测复验）。
+- **独立评审**：见 [review.md](./review.md)（首轮 4 P1 + 4 P2 全部修复复审 `approved`；真后端烟测额外捕获的 2 项前端缺陷已修复并经全量构建/单测/54 条真后端烟测及 115 真机 SSH 全链路复验）。
 - **继承与治理门禁**：`check:shared-drift`（900 文件 0 漂移）、`test:business-overlay`（59/59）、`rebuild:from-base -- --target .tmp/clean-base-overlay` 及暂存树 overlay/drift 校验、`check-method-consumption`、`check:business-ui-contract`、`check:ui-quality-gate`、`check:encoding`、`check:harness-evidence`、`check:task-packet`、`check:docs-frontmatter`、`check:task-packet-template` 全部 PASS。
-- **显式缺口**（见 [live/runtime-gap.md](./live/runtime-gap.md)）：
-  1. 真实隔离 SSH 主机的实机成功/部分失败重试与审计回执（需授权隔离 SSH 目标）；
-  2. Windows 本地 `modules/business/deploy` CGO `-race` 单包 1800s 超时（已验证 0 DATA RACE，30/31 业务包通过，本任务 0 Go 文件变更，PR 合并门禁由托管 CI `Backend Tests` 跑完完整 Linux MySQL `-race`）；
-  3. 维护者最终视觉/功能主路径与失败恢复验收。
+- **显式缺口**（见 [live/runtime-gap.md](./live/runtime-gap.md)）：无（维护者 Human Gate 已于 2026-12-08 确认通过，manifest 已结单为 `completed`）。

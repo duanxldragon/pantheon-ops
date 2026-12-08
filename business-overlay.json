@@ -155,7 +155,17 @@
     "config/review-loop-legacy-artifacts.json",
     "tests/scripts/workflow-method-consumption.test.mjs",
     "scripts/verify-slice.mjs",
-    "tests/scripts/verify-slice.test.mjs"
+    "tests/scripts/verify-slice.test.mjs",
+    "scripts/harness/check-permission-contract.mjs",
+    "scripts/harness/check-review.mjs",
+    "scripts/harness/check-runtime-evidence.mjs",
+    "tests/scripts/harness-runtime-evidence.test.mjs",
+    "tests/scripts/pr-automation-workflow.test.mjs",
+    ".prettierignore",
+    "AGENTS.en.md",
+    "config/runtime-evidence-legacy-artifacts.json",
+    "config/task-packet-legacy-docs.json",
+    "tests/scripts/task-manifest-status.test.mjs"
   ],
   "backendModules": [
     {

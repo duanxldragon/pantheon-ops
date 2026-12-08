@@ -1,31 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Form, Input, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Tooltip, Typography } from '@arco-design/web-react';
-import { IconDelete, IconEdit, IconEye, IconPlayArrow, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
+import { Button, Form, Message, Popconfirm, Select, Space, Switch, Tag, Tooltip, Typography } from '@arco-design/web-react';
+import { IconArrowLeft, IconDelete, IconEdit, IconEye, IconPlayArrow, IconRefresh } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import type { FormInstance } from '@arco-design/web-react/es/Form';
 import {
-  AppModal,
-  AppTable,
   GovernanceSummaryBar,
   PageContainer,
-  PageEmpty,
-  PageError,
-  PageLoading,
-  SearchToolbar,
-  buildStandardPagination,
+  PageForbidden,
+  SystemRowActions,
+  TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../components';
-import { isForbiddenRequestError, isRequestError } from '../../../api/request';
+import { isRequestError } from '../../../api/request';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
 import {
   getBizScopeOptions,
   getEnvironmentOptions,
-  type BizScopeOptionItem,
   type EnvironmentOption,
 } from '../bizscope/api';
-import { getHostList, type HostRow } from '../cmdb/host/api';
-import { getK8sClusterList, getK8sNamespaces, getK8sWorkloadList, type K8sClusterRow, type K8sNamespaceRow, type K8sWorkloadRow } from '../k8s/api';
+import { getHostList } from '../cmdb/host/api';
+import { getK8sClusterList, getK8sNamespaces, getK8sWorkloadList } from '../k8s/api';
 import {
   createApplication,
   createService,
@@ -46,375 +40,62 @@ import {
   type ServiceRow,
 } from './api';
 import '../../../assets/list-page.css';
+import '../shared/ops-shared.css';
 import ServiceInstanceDetails from './ServiceInstanceDetails';
+import {
+  ApplicationFormModal,
+  CatalogLookupNotice,
+  CatalogStateNotices,
+  CatalogTabPanel,
+  InstanceFormModal,
+  ServiceFormModal,
+} from './ServiceCatalogModals';
+import {
+  canDeployInstance,
+  initialQuery,
+  instanceHealthStateColor,
+  instanceObservedStateColor,
+  instanceTargetTypeColor,
+  legacyEnvironmentOptions,
+  resolveAllowedTargetTypes,
+  translateHealthState,
+  translateObservedState,
+  translateRuntimeType,
+  type ApplicationFormValues,
+  type CatalogQuery,
+  type InstanceFormValues,
+  type ServiceFormValues,
+} from './serviceCatalogHelpers';
 import { useCatalogOptions } from './useCatalogOptions';
 
-const { TabPane } = Tabs;
-const FormItem = Form.Item;
-
-// Scopes without environment definitions keep the legacy dev/test/prod
-// vocabulary that instance creation shipped with.
-const legacyEnvironmentOptions: EnvironmentOption[] = ['dev', 'test', 'prod'].map((value) => ({ value, label: value, code: value, name: value }));
-
-const instanceTargetTypeColor = (value: string) => (value === 'k8s' ? 'purple' : 'cyan');
-
-const instanceObservedStateColor = (value: string) => {
-  if (value === 'running') {
-    return 'green';
+function buildInstanceMonitoringDeepLink(row: ServiceInstanceRow): string {
+  if (row.targetType === 'vm' && row.hostId > 0) {
+    const params = new URLSearchParams({
+      tab: 'queries',
+      hostId: String(row.hostId),
+      serviceId: String(row.serviceId),
+      serviceInstanceId: String(row.id),
+      ...(row.serviceName ? { serviceName: row.serviceName } : {}),
+    });
+    return `/business/observability/monitoring?${params.toString()}`;
   }
-  if (value === 'failed') {
-    return 'red';
+  if (
+    row.targetType === 'k8s' &&
+    row.k8sClusterId > 0 &&
+    row.namespace &&
+    row.workloadName
+  ) {
+    const params = new URLSearchParams({
+      tab: 'queries',
+      namespace: row.namespace,
+      workload: row.workloadName,
+      serviceId: String(row.serviceId),
+      serviceInstanceId: String(row.id),
+      ...(row.serviceName ? { serviceName: row.serviceName } : {}),
+    });
+    return `/business/observability/monitoring?${params.toString()}`;
   }
-  return 'orange';
-};
-
-const instanceHealthStateColor = (value: string) => {
-  if (value === 'healthy') {
-    return 'green';
-  }
-  if (value === 'unhealthy') {
-    return 'red';
-  }
-  return 'gray';
-};
-
-const resolveAllowedTargetTypes = (runtimeType?: string): Array<'vm' | 'k8s'> => {
-  if (runtimeType === 'vm') {
-    return ['vm'];
-  }
-  if (runtimeType === 'k8s') {
-    return ['k8s'];
-  }
-  return ['vm', 'k8s'];
-};
-
-function canDeployInstance(row: ServiceInstanceRow) {
-  return row.targetType === 'vm' && row.hostId > 0 && row.status === 'active' &&
-    row.desiredState !== 'retired' && row.observedState !== 'retired';
-}
-
-const KNOWN_RUNTIME_TYPES = new Set(['vm', 'k8s', 'hybrid']);
-const KNOWN_OBSERVED_STATES = new Set(['running', 'failed', 'pending', 'deploying', 'stopped', 'retired', 'unknown']);
-const KNOWN_HEALTH_STATES = new Set(['healthy', 'unhealthy', 'degraded', 'unknown']);
-
-function translateRuntimeType(t: (key: string) => string, value?: string) {
-  const normalized = (value || '').trim().toLowerCase();
-  return KNOWN_RUNTIME_TYPES.has(normalized) ? t(`business.service.catalog.runtime.${normalized}`) : (value || '-');
-}
-
-function translateObservedState(t: (key: string) => string, value?: string) {
-  const normalized = (value || '').trim().toLowerCase();
-  return KNOWN_OBSERVED_STATES.has(normalized) ? t(`business.service.instance.state.${normalized}`) : (value || '-');
-}
-
-function translateHealthState(t: (key: string) => string, value?: string) {
-  const normalized = (value || '').trim().toLowerCase();
-  return KNOWN_HEALTH_STATES.has(normalized) ? t(`business.service.instance.health.${normalized}`) : (value || '-');
-}
-
-interface CatalogQuery {
-  page: number;
-  pageSize: number;
-  keyword?: string;
-  applicationId?: number;
-  serviceId?: number;
-  environment?: string;
-  targetType?: string;
-  status?: string;
-  // Page-level context shared by all three tabs; set from the scope filter or
-  // a business-scope deep link.
-  businessScopeId?: number;
-}
-const initialQuery: CatalogQuery = { page: 1, pageSize: 20 };
-
-function CatalogLookupNotice({ error }: Readonly<{ error: unknown }>) {
-  const { t } = useTranslation();
-  return error ? <Alert type="error" content={t(isForbiddenRequestError(error) ? 'business.service.catalog.optionsForbidden' : 'business.service.catalog.optionsFailed')} /> : null;
-}
-
-interface ApplicationFormValues {
-  code: string;
-  name: string;
-  businessScopeId: number;
-  owner?: string;
-  remark?: string;
-}
-
-interface ServiceFormValues {
-  applicationId: number;
-  code: string;
-  name: string;
-  runtimeType: string;
-  description?: string;
-}
-
-interface InstanceFormValues {
-  serviceId: number;
-  environment: string;
-  targetType: 'vm' | 'k8s';
-  hostId?: number;
-  k8sClusterId?: number;
-  namespace?: string;
-  workloadKind?: string;
-  workloadName?: string;
-  desiredVersion?: string;
-}
-
-interface CatalogStateNoticesProps {
-  readonly loading: boolean;
-  readonly error: unknown;
-  readonly applicationCount: number;
-  readonly serviceCount: number;
-  readonly onRetry: () => void;
-}
-
-function CatalogStateNotices({
-  loading,
-  error,
-  applicationCount,
-  serviceCount,
-  onRetry,
-}: Readonly<CatalogStateNoticesProps>) {
-  const catalogEmpty = applicationCount === 0 && serviceCount === 0;
-  return (
-    <>
-      {loading && catalogEmpty ? <PageLoading /> : null}
-      {error ? <PageError onRetry={onRetry} /> : null}
-    </>
-  );
-}
-
-interface CatalogTabPanelProps<T> {
-  readonly loading: boolean;
-  readonly rows: T[];
-  readonly columns: ColumnProps<T>[];
-  readonly rowKey: string;
-  readonly emptyText: string;
-  readonly canCreate: boolean;
-  readonly addLabel: string;
-  readonly addDisabled: boolean;
-  readonly onAdd: () => void;
-  readonly query: CatalogQuery;
-  readonly total: number;
-  readonly onQueryChange: (query: CatalogQuery) => void;
-  readonly keywordPlaceholder?: string;
-  readonly filters?: ReactNode;
-  readonly filtersActive?: boolean;
-}
-
-function CatalogTabPanel<T>({
-  loading,
-  rows,
-  columns,
-  rowKey,
-  emptyText,
-  canCreate,
-  addLabel,
-  addDisabled,
-  onAdd,
-  query,
-  total,
-  onQueryChange,
-  keywordPlaceholder,
-  filters,
-  filtersActive,
-}: Readonly<CatalogTabPanelProps<T>>) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <SearchToolbar
-        keyword={query.keyword ?? ''}
-        keywordPlaceholder={keywordPlaceholder}
-        onKeywordChange={keywordPlaceholder ? (keyword) => onQueryChange({ ...query, page: 1, keyword }) : undefined}
-        inlineFilters={filters}
-        hasActiveFilters={Boolean(query.keyword) || Boolean(filtersActive)}
-        onClearAll={() => onQueryChange({ ...query, page: 1, keyword: '', applicationId: undefined, serviceId: undefined, environment: undefined, targetType: undefined, status: undefined })}
-        extra={canCreate ? <Button type="primary" icon={<IconPlus />} disabled={addDisabled} onClick={onAdd}>{addLabel}</Button> : undefined}
-      />
-      <Card className="page-panel system-list__table-card">
-        {!loading && rows.length === 0 && total === 0 ? <PageEmpty description={emptyText} /> : <AppTable className="system-list__table" rowKey={rowKey} columns={columns} data={rows} loading={loading} pagination={buildStandardPagination(t, { current: query.page, pageSize: query.pageSize, total, pageSizeChangeResetCurrent: true, onChange: (page, pageSize) => onQueryChange({ ...query, page, pageSize }) })} scroll={{ x: 'max-content' }} />}
-      </Card>
-    </>
-  );
-}
-
-interface ApplicationFormModalProps {
-  readonly visible: boolean;
-  readonly submitting: boolean;
-  readonly form: FormInstance<ApplicationFormValues>;
-  readonly bizScopes: BizScopeOptionItem[];
-  readonly editing?: ApplicationRow;
-  readonly optionsLoading: boolean;
-  readonly optionsError: unknown;
-  readonly onOk: () => void;
-  readonly onCancel: () => void;
-}
-
-function ApplicationFormModal({
-  visible,
-  submitting,
-  form,
-  bizScopes,
-  editing,
-  optionsLoading,
-  optionsError,
-  onOk,
-  onCancel,
-}: Readonly<ApplicationFormModalProps>) {
-  const { t } = useTranslation();
-  return (
-    <AppModal visible={visible} title={t(editing ? 'business.service.catalog.editApplication' : 'business.service.catalog.addApplication')} confirmLoading={submitting} okButtonProps={{ disabled: !editing && (optionsLoading || Boolean(optionsError)) }} onOk={onOk} onCancel={onCancel}>
-      <CatalogLookupNotice error={optionsError} />
-      <Form form={form} layout="vertical">
-        <FormItem field="code" label={t('business.service.catalog.field.code')} rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></FormItem>
-        <FormItem field="name" label={t('business.service.catalog.field.application')} rules={[{ required: true }]}><Input /></FormItem>
-        <FormItem field="businessScopeId" label={t('business.service.catalog.field.scope')} rules={[{ required: true }]}><Select disabled={Boolean(editing)} loading={optionsLoading}>{editing ? <Select.Option value={editing.businessScopeId}>{editing.businessScopeName}</Select.Option> : bizScopes.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
-        <FormItem field="owner" label={t('business.service.catalog.field.owner')}><Input /></FormItem>
-        <FormItem field="remark" label={t('common.remark')}><Input.TextArea /></FormItem>
-      </Form>
-    </AppModal>
-  );
-}
-
-interface ServiceFormModalProps {
-  readonly visible: boolean;
-  readonly submitting: boolean;
-  readonly form: FormInstance<ServiceFormValues>;
-  readonly applications: ApplicationRow[];
-  readonly editing?: ServiceRow;
-  readonly optionsLoading: boolean;
-  readonly optionsError: unknown;
-  readonly onApplicationSearch: (keyword: string) => void;
-  readonly onOk: () => void;
-  readonly onCancel: () => void;
-}
-
-function ServiceFormModal({
-  visible,
-  submitting,
-  form,
-  applications,
-  editing,
-  optionsLoading,
-  optionsError,
-  onApplicationSearch,
-  onOk,
-  onCancel,
-}: Readonly<ServiceFormModalProps>) {
-  const { t } = useTranslation();
-  return (
-    <AppModal visible={visible} title={t(editing ? 'business.service.catalog.editService' : 'business.service.catalog.addService')} confirmLoading={submitting} okButtonProps={{ disabled: !editing && (optionsLoading || Boolean(optionsError)) }} onOk={onOk} onCancel={onCancel}>
-      <CatalogLookupNotice error={optionsError} />
-      <Form form={form} layout="vertical">
-        <FormItem field="applicationId" label={t('business.service.catalog.field.application')} rules={[{ required: true }]}><Select disabled={Boolean(editing)} showSearch filterOption={false} onSearch={onApplicationSearch} loading={optionsLoading}>{editing ? <Select.Option value={editing.applicationId}>{editing.applicationName}</Select.Option> : applications.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
-        <FormItem field="code" label={t('business.service.catalog.field.code')} rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></FormItem>
-        <FormItem field="name" label={t('business.service.catalog.field.service')} rules={[{ required: true }]}><Input /></FormItem>
-        <FormItem field="runtimeType" label={t('business.service.catalog.field.runtime')} rules={[{ required: true }]}><Select>{['vm', 'k8s', 'hybrid'].map((runtime) => <Select.Option key={runtime} value={runtime}>{t(`business.service.catalog.runtime.${runtime}`)}</Select.Option>)}</Select></FormItem>
-        <FormItem field="description" label={t('common.description')}><Input.TextArea /></FormItem>
-      </Form>
-    </AppModal>
-  );
-}
-
-interface InstanceFormModalProps {
-  readonly visible: boolean;
-  readonly submitting: boolean;
-  readonly form: FormInstance<InstanceFormValues>;
-  readonly services: ServiceRow[];
-  readonly environmentOptions: EnvironmentOption[];
-  readonly environmentDefined: boolean;
-  readonly environmentLoading: boolean;
-  readonly clusters: K8sClusterRow[];
-  readonly hosts: HostRow[];
-  readonly namespaces: K8sNamespaceRow[];
-  readonly workloads: K8sWorkloadRow[];
-  readonly editing?: ServiceInstanceRow;
-  readonly changingTarget: boolean;
-  readonly onChangingTarget: (enabled: boolean) => void;
-  readonly optionsLoading: boolean;
-  readonly optionsError: unknown;
-  readonly clusterId?: number;
-  readonly namespace?: string;
-  readonly workloadKind?: string;
-  readonly onServiceSearch: (keyword: string) => void;
-  readonly onTargetSearch: (keyword: string) => void;
-  readonly onClusterChange: (id: number) => void;
-  readonly onNamespaceChange: (name: string) => void;
-  readonly onWorkloadKindChange: (kind: string) => void;
-  readonly allowedTargetTypes: Array<'vm' | 'k8s'>;
-  readonly targetType: 'vm' | 'k8s';
-  readonly onOk: () => void;
-  readonly onCancel: () => void;
-  readonly onServiceChange: (serviceId: number) => void;
-  readonly onTargetTypeChange: (value: 'vm' | 'k8s') => void;
-}
-
-function InstanceFormModal({
-  visible,
-  submitting,
-  form,
-  services,
-  environmentOptions,
-  environmentDefined,
-  environmentLoading,
-  clusters,
-  hosts,
-  namespaces,
-  workloads,
-  editing,
-  changingTarget,
-  onChangingTarget,
-  optionsLoading,
-  optionsError,
-  clusterId,
-  namespace,
-  workloadKind,
-  onServiceSearch,
-  onTargetSearch,
-  onClusterChange,
-  onNamespaceChange,
-  onWorkloadKindChange,
-  allowedTargetTypes,
-  targetType,
-  onOk,
-  onCancel,
-  onServiceChange,
-  onTargetTypeChange,
-}: Readonly<InstanceFormModalProps>) {
-  const { t } = useTranslation();
-  return (
-    <AppModal visible={visible} title={t(editing ? 'business.service.catalog.editInstance' : 'business.service.catalog.addInstance')} confirmLoading={submitting} okButtonProps={{ disabled: (!editing || changingTarget) && (optionsLoading || Boolean(optionsError)) }} onOk={onOk} onCancel={onCancel}>
-      <CatalogLookupNotice error={optionsError} />
-      <Form form={form} layout="vertical" initialValues={{ environment: 'prod', targetType: 'vm' }}>
-        {editing ? <>
-          <FormItem label={t('business.service.catalog.field.service')}><Input value={editing.serviceName} readOnly /></FormItem>
-          <FormItem label={t('business.service.catalog.field.binding')}><Input value={editing.targetType === 'vm' ? t('business.service.catalog.hostBinding', { id: editing.hostId }) : `${editing.namespace}/${editing.workloadKind}/${editing.workloadName}`} readOnly /></FormItem>
-          <FormItem label={t('business.service.catalog.currentVersion')}><Input value={editing.currentVersion} readOnly /></FormItem>
-          <FormItem label={t('business.service.catalog.changeTarget')}><Switch checked={changingTarget} onChange={onChangingTarget} /></FormItem>
-          {changingTarget ? <Alert type="info" content={t('business.service.catalog.targetChangeHint')} /> : null}
-        </> : null}
-        {!editing ? <>
-        <FormItem field="serviceId" label={t('business.service.catalog.field.service')} rules={[{ required: true }]}><Select showSearch filterOption={false} onSearch={onServiceSearch} onChange={onServiceChange} loading={optionsLoading}>{services.map((item) => <Select.Option key={item.id} value={item.id}>{item.applicationName} / {item.name}</Select.Option>)}</Select></FormItem>
-        <FormItem field="environment" label={t('business.service.instance.environment')} rules={[{ required: true }]}><Select loading={environmentLoading}>{(environmentDefined ? environmentOptions : legacyEnvironmentOptions).map((option) => <Select.Option key={option.value} value={option.value}>{option.label || option.value}</Select.Option>)}</Select></FormItem>
-        {environmentDefined && environmentOptions.length === 0 ? <Alert type="error" content={t('business.service.catalog.environmentUnavailable')} /> : null}
-        </> : null}
-        {!editing || changingTarget ? <>
-        <FormItem field="targetType" label={t('business.service.instance.target')} rules={[{ required: true }]}><Select onChange={onTargetTypeChange}>{allowedTargetTypes.map((value) => <Select.Option key={value} value={value}>{t(`business.service.catalog.runtime.${value}`)}</Select.Option>)}</Select></FormItem>
-        {targetType === 'vm' ? (
-          <FormItem field="hostId" label={t('business.service.catalog.host')} rules={[{ required: true }]}><Select showSearch filterOption={false} onSearch={onTargetSearch} loading={optionsLoading}>{hosts.map((item) => <Select.Option key={item.id} value={item.id}>{item.hostname} ({item.ip})</Select.Option>)}</Select></FormItem>
-        ) : (
-          <>
-            <FormItem field="k8sClusterId" label={t('business.service.catalog.field.cluster')} rules={[{ required: true }]}><Select showSearch filterOption={false} onSearch={onTargetSearch} onChange={onClusterChange} loading={optionsLoading}>{clusters.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
-            <FormItem field="namespace" label={t('business.service.catalog.field.namespace')} rules={[{ required: true }]}><Select disabled={!clusterId} loading={optionsLoading} showSearch onChange={onNamespaceChange}>{namespaces.map((item) => <Select.Option key={item.name} value={item.name}>{item.name}</Select.Option>)}</Select></FormItem>
-            <FormItem field="workloadKind" label={t('business.service.catalog.field.workloadKind')} rules={[{ required: true }]}><Select disabled={!namespace} onChange={onWorkloadKindChange}>{['Deployment', 'StatefulSet', 'DaemonSet'].map((kind) => <Select.Option key={kind} value={kind}>{kind}</Select.Option>)}</Select></FormItem>
-            <FormItem field="workloadName" label={t('business.service.catalog.field.workloadName')} rules={[{ required: true }]}><Select disabled={!workloadKind} loading={optionsLoading} showSearch>{workloads.map((item) => <Select.Option key={`${item.kind}/${item.name}`} value={item.name}>{item.name}</Select.Option>)}</Select></FormItem>
-          </>
-        )}
-        </> : null}
-        <FormItem field="desiredVersion" label={t('business.service.instance.version')}><Input /></FormItem>
-      </Form>
-    </AppModal>
-  );
+  return '';
 }
 
 export default function ServiceCatalog() {
@@ -491,9 +172,13 @@ export default function ServiceCatalog() {
   const canDelete = hasPerm('business:service:delete');
   const canDeploy = hasPerm('business:deploy:task:create');
   const canReadInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
-  const canViewHosts = hasPerm('business:cmdb:host:view') || hasPerm('business:cmdb:host:detail');
+  const canViewHosts = hasPerm('business:cmdb:host:detail');
   const canOpenWorkload = hasPerm('business:k8s:workload:list');
+  const canViewMonitoring = hasPerm('business:observability:metric_source:view');
   const detailInstance = instances.find((row) => row.id === instanceDetailId);
+  const detailServiceName =
+    detailInstance?.serviceName ||
+    services.find((item) => item.id === (detailInstance?.serviceId ?? urlServiceId))?.name;
 
   useEffect(() => {
     const timer = globalThis.setTimeout(() => setDebouncedAppKeyword(applicationQuery.keyword ?? ''), 250);
@@ -505,25 +190,33 @@ export default function ServiceCatalog() {
     return () => globalThis.clearTimeout(timer);
   }, [serviceQuery.keyword]);
 
-  // Sync deep-link / drill-down URL parameters into tab query states.
+  // Sync deep-link / drill-down URL parameters into view query states,
+  // including clearing drill-down filters when switching via sidebar links.
   useEffect(() => {
     queueMicrotask(() => {
-      if (urlApplicationId !== undefined) {
-        setServiceQuery((current) =>
-          current.applicationId === urlApplicationId
-            ? current
-            : { ...current, page: 1, applicationId: urlApplicationId },
-        );
-      }
-      if (urlServiceId !== undefined) {
-        setInstanceQuery((current) =>
-          current.serviceId === urlServiceId
-            ? current
-            : { ...current, page: 1, serviceId: urlServiceId },
-        );
-      }
+      setApplicationQuery((current) =>
+        current.businessScopeId === urlScopeId
+          ? current
+          : { ...current, page: 1, businessScopeId: urlScopeId },
+      );
+      setServiceQuery((current) =>
+        current.applicationId === urlApplicationId && current.businessScopeId === urlScopeId
+          ? current
+          : { ...current, page: 1, applicationId: urlApplicationId, businessScopeId: urlScopeId },
+      );
+      setInstanceQuery((current) =>
+        current.serviceId === urlServiceId && current.businessScopeId === urlScopeId
+          ? current
+          : {
+              ...current,
+              page: 1,
+              serviceId: urlServiceId,
+              businessScopeId: urlScopeId,
+              ...(current.businessScopeId !== urlScopeId ? { environment: undefined } : {}),
+            },
+      );
     });
-  }, [urlApplicationId, urlServiceId]);
+  }, [urlApplicationId, urlScopeId, urlServiceId]);
 
   const closeInstanceDetails = () => {
     const params = new URLSearchParams(searchParams);
@@ -605,11 +298,18 @@ export default function ServiceCatalog() {
     setApplicationQuery((query) => ({ ...query, page: 1, businessScopeId: value }));
     setServiceQuery((query) => ({ ...query, page: 1, businessScopeId: value }));
     setInstanceQuery((query) => ({ ...query, page: 1, businessScopeId: value, environment: undefined }));
+    const nextParams = new URLSearchParams(searchParams);
+    if (value && value > 0) {
+      nextParams.set('businessScopeId', String(value));
+    } else {
+      nextParams.delete('businessScopeId');
+    }
+    setSearchParams(nextParams, { replace: true });
     setApplications([]);
     setServices([]);
     setInstances([]);
     setTotals({ applications: 0, services: 0, instances: 0 });
-  }, []);
+  }, [searchParams, setSearchParams]);
 
   const operationFailed = useCallback((requestError: unknown) => {
     // C03 mutation wrappers keep the shared default error feedback enabled.
@@ -969,7 +669,7 @@ export default function ServiceCatalog() {
           <Tag color={instanceHealthStateColor(value)}>{translateHealthState(t, value)}</Tag>
           {row.healthMessage ? (
             <Tooltip content={row.healthMessage}>
-              <Typography.Text type="secondary" style={{ fontSize: 12, maxWidth: 200 }} ellipsis>
+              <Typography.Text type="secondary" className="ops-health-ellipsis" ellipsis>
                 {row.healthMessage}
               </Typography.Text>
             </Tooltip>
@@ -979,79 +679,154 @@ export default function ServiceCatalog() {
     },
     {
       title: t('common.action'),
-      width: 330,
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
       fixed: 'right',
-      render: (_: unknown, row) => (
-        <Space>
-          {canDeploy && canDeployInstance(row) && (
-            <Button
-              type="text"
-              icon={<IconPlayArrow />}
-              onClick={() => void navigate(`/business/deploy/task?createFor=service-instance&serviceId=${row.serviceId}&serviceInstanceId=${row.id}&businessScopeId=${row.businessScopeId}&hostId=${row.hostId}&serviceName=${encodeURIComponent(row.serviceName)}`)}
-            >
-              {t('business.service.catalog.deployAction')}
-            </Button>
-          )}
-          {canUpdate && (
-            <>
-              <Button type="text" icon={<IconEdit />} onClick={() => openInstance(row)}>{t('common.edit')}</Button>
-              <Button type="text" icon={<IconRefresh />} onClick={async () => { await reconcileServiceInstance(row.id); await load(); }}>
-                {t('business.service.instance.reconcile')}
-              </Button>
-            </>
-          )}
-          {canDelete && (
-            <Popconfirm title={t('business.service.catalog.instanceDeleteConfirm')} onOk={async () => { await deleteServiceInstance(row.id); await load(); }}>
-              <Button type="text" status="danger" icon={<IconDelete />} aria-label={t('common.delete')} />
-            </Popconfirm>
-          )}
-        </Space>
-      ),
+      render: (_: unknown, row) => {
+        const monitoringUrl = buildInstanceMonitoringDeepLink(row);
+        return (
+          <SystemRowActions
+            maxInlineActions={2}
+            actions={[
+              {
+                key: 'deploy',
+                text: t('business.service.catalog.deployAction'),
+                icon: <IconPlayArrow />,
+                hidden: !(canDeploy && canDeployInstance(row)),
+                onClick: () =>
+                  void navigate(
+                    `/business/deploy/task?createFor=service-instance&serviceId=${row.serviceId}&serviceInstanceId=${row.id}&businessScopeId=${row.businessScopeId}&hostId=${row.hostId}&serviceName=${encodeURIComponent(row.serviceName)}`,
+                  ),
+              },
+              {
+                key: 'edit',
+                text: t('common.edit'),
+                icon: <IconEdit />,
+                hidden: !canUpdate,
+                onClick: () => openInstance(row),
+              },
+              {
+                key: 'monitoring',
+                text: t('business.service.instance.openMonitoring'),
+                icon: <IconEye />,
+                hidden: !(canViewMonitoring && monitoringUrl),
+                onClick: () => void navigate(monitoringUrl),
+              },
+              {
+                key: 'reconcile',
+                text: t('business.service.instance.reconcile'),
+                icon: <IconRefresh />,
+                hidden: !canUpdate,
+                onClick: () => {
+                  void (async () => {
+                    await reconcileServiceInstance(row.id);
+                    await load();
+                  })();
+                },
+              },
+              {
+                key: 'delete',
+                text: t('common.delete'),
+                icon: <IconDelete />,
+                status: 'danger',
+                hidden: !canDelete,
+                confirm: {
+                  title: t('business.service.catalog.instanceDeleteConfirm'),
+                  onOk: async () => {
+                    await deleteServiceInstance(row.id);
+                    await load();
+                  },
+                },
+              },
+            ]}
+          />
+        );
+      },
     },
-  ], [canDelete, canDeploy, canOpenWorkload, canReadInstances, canUpdate, canViewHosts, load, navigate, openInstance, searchParams, t]);
+  ], [canDelete, canDeploy, canOpenWorkload, canReadInstances, canUpdate, canViewHosts, canViewMonitoring, load, navigate, openInstance, searchParams, t]);
 
   const allowedTargetTypes = resolveAllowedTargetTypes(targetService?.runtimeType);
 
-  const serviceFilters = serviceQuery.applicationId ? (
-    <Tag
-      closable
-      color="arcoblue"
-      onClose={() => {
-        setServiceQuery((current) => ({ ...current, page: 1, applicationId: undefined }));
+  const backToApplicationsUrl = selectedScopeId
+    ? `/business/service-catalog/applications?businessScopeId=${selectedScopeId}`
+    : '/business/service-catalog/applications';
+  const backToServicesUrl = selectedScopeId
+    ? `/business/service-catalog/services?businessScopeId=${selectedScopeId}`
+    : '/business/service-catalog/services';
+
+  const handleServiceQueryChange = useCallback(
+    (nextQuery: CatalogQuery) => {
+      setServiceQuery(nextQuery);
+      if (!nextQuery.applicationId && searchParams.has('applicationId')) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('applicationId');
         setSearchParams(nextParams, { replace: true });
-      }}
-    >
-      {t('business.service.catalog.filter.applicationTag', {
-        name: applications.find((item) => item.id === serviceQuery.applicationId)?.name ?? `#${serviceQuery.applicationId}`,
-      })}
-    </Tag>
+      }
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const handleInstanceQueryChange = useCallback(
+    (nextQuery: CatalogQuery) => {
+      setInstanceQuery(nextQuery);
+      if (!nextQuery.serviceId && searchParams.has('serviceId')) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('serviceId');
+        setSearchParams(nextParams, { replace: true });
+      }
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const serviceFilters = serviceQuery.applicationId ? (
+    <Space size={8} wrap>
+      <Tag
+        closable
+        color="arcoblue"
+        onClose={() => {
+          setServiceQuery((current) => ({ ...current, page: 1, applicationId: undefined }));
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('applicationId');
+          setSearchParams(nextParams, { replace: true });
+        }}
+      >
+        {t('business.service.catalog.filter.applicationTag', {
+          name: applications.find((item) => item.id === serviceQuery.applicationId)?.name ?? `#${serviceQuery.applicationId}`,
+        })}
+      </Tag>
+      <Link to={backToApplicationsUrl} className="arco-link">
+        <IconArrowLeft /> {t('business.service.catalog.backToApplications')}
+      </Link>
+    </Space>
   ) : null;
 
   const instanceFilters = (
     <>
       {instanceQuery.serviceId ? (
-        <Tag
-          closable
-          color="arcoblue"
-          onClose={() => {
-            setInstanceQuery((current) => ({ ...current, page: 1, serviceId: undefined }));
-            const nextParams = new URLSearchParams(searchParams);
-            nextParams.delete('serviceId');
-            setSearchParams(nextParams, { replace: true });
-          }}
-        >
-          {t('business.service.catalog.filter.serviceTag', {
-            name: services.find((item) => item.id === instanceQuery.serviceId)?.name ?? `#${instanceQuery.serviceId}`,
-          })}
-        </Tag>
+        <Space size={8} wrap>
+          <Tag
+            closable
+            color="arcoblue"
+            onClose={() => {
+              setInstanceQuery((current) => ({ ...current, page: 1, serviceId: undefined }));
+              const nextParams = new URLSearchParams(searchParams);
+              nextParams.delete('serviceId');
+              setSearchParams(nextParams, { replace: true });
+            }}
+          >
+            {t('business.service.catalog.filter.serviceTag', {
+              name: services.find((item) => item.id === instanceQuery.serviceId)?.name ?? `#${instanceQuery.serviceId}`,
+            })}
+          </Tag>
+          <Link to={backToServicesUrl} className="arco-link">
+            <IconArrowLeft /> {t('business.service.catalog.backToServices')}
+          </Link>
+        </Space>
       ) : null}
       <Select
         allowClear
         value={instanceQuery.environment}
         placeholder={t('business.service.catalog.filter.environment')}
-        style={{ width: 150 }}
+        className="ops-select-sm"
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, environment: value })}
       >
         {environmentFilterOptions.map((option) => <Select.Option key={option.value} value={option.value}>{option.label}</Select.Option>)}
@@ -1060,7 +835,7 @@ export default function ServiceCatalog() {
         allowClear
         value={instanceQuery.targetType}
         placeholder={t('business.service.catalog.filter.targetType')}
-        style={{ width: 150 }}
+        className="ops-select-sm"
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, targetType: value })}
       >
         {['vm', 'k8s'].map((value) => <Select.Option key={value} value={value}>{translateRuntimeType(t, value)}</Select.Option>)}
@@ -1069,7 +844,7 @@ export default function ServiceCatalog() {
         allowClear
         value={instanceQuery.status}
         placeholder={t('business.service.catalog.filter.status')}
-        style={{ width: 150 }}
+        className="ops-select-sm"
         onChange={(value?: string) => setInstanceQuery({ ...instanceQuery, page: 1, status: value })}
       >
         <Select.Option value="active">{t('business.service.catalog.status.active')}</Select.Option>
@@ -1098,7 +873,7 @@ export default function ServiceCatalog() {
   if (!canReadInstances) {
     return (
       <PageContainer>
-        <PageEmpty description={t('common.forbidden')} />
+        <PageForbidden />
       </PageContainer>
     );
   }
@@ -1142,7 +917,7 @@ export default function ServiceCatalog() {
       onAdd={() => openService()}
       query={serviceQuery}
       total={totals.services}
-      onQueryChange={setServiceQuery}
+      onQueryChange={handleServiceQueryChange}
       keywordPlaceholder={t('business.service.catalog.serviceKeyword')}
       filters={serviceFilters}
       filtersActive={Boolean(serviceQuery.applicationId)}
@@ -1162,16 +937,23 @@ export default function ServiceCatalog() {
       onAdd={() => openInstance()}
       query={instanceQuery}
       total={totals.instances}
-      onQueryChange={setInstanceQuery}
+      onQueryChange={handleInstanceQueryChange}
       filters={instanceFilters}
       filtersActive={Boolean(instanceQuery.serviceId || instanceQuery.environment || instanceQuery.targetType || instanceQuery.status)}
     />
   );
 
+  const activePanel =
+    activeTab === 'services'
+      ? servicesPanel
+      : activeTab === 'instances'
+        ? instancesPanel
+        : applicationsPanel;
+
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
-        <GovernanceSummaryBar eyebrow={t('business.service.catalog.hero.eyebrow')} title={t(heroTitleKey)} description={t('business.service.catalog.hero.title')} metrics={[
+        <GovernanceSummaryBar title={t(heroTitleKey)} description={t('business.service.catalog.hero.title')} metrics={[
           { key: 'applications', label: t('business.service.catalog.hero.applications'), value: totals.applications },
           { key: 'services', label: t('business.service.catalog.hero.services'), value: totals.services },
           { key: 'instances', label: t('business.service.catalog.hero.instances'), value: totals.instances },
@@ -1197,31 +979,11 @@ export default function ServiceCatalog() {
           </Select>
           <CatalogLookupNotice error={filterScopes.error} />
         </Space> : null}
-        {!error ? <Tabs
-          activeTab={activeTab}
-          onChange={(key) => {
-            const nextParams = new URLSearchParams();
-            if (selectedScopeId) {
-              nextParams.set('businessScopeId', String(selectedScopeId));
-            }
-            const qs = nextParams.toString();
-            void navigate(`/business/service-catalog/${key}${qs ? `?${qs}` : ''}`);
-          }}
-        >
-          <TabPane key="applications" title={t('business.service.catalog.applicationsTab')}>
-            {applicationsPanel}
-          </TabPane>
-          <TabPane key="services" title={t('business.service.catalog.servicesTab')}>
-            {servicesPanel}
-          </TabPane>
-          <TabPane key="instances" title={t('business.service.catalog.instancesTab')}>
-            {instancesPanel}
-          </TabPane>
-        </Tabs> : null}
+        {!error ? activePanel : null}
       </Space>
 
       {activeTab === 'instances' && canReadInstances && Number.isSafeInteger(instanceDetailId) && instanceDetailId > 0 && (
-        <ServiceInstanceDetails key={instanceDetailId} id={instanceDetailId} serviceName={detailInstance?.serviceName} onClose={closeInstanceDetails} />
+        <ServiceInstanceDetails key={instanceDetailId} id={instanceDetailId} serviceName={detailServiceName} onClose={closeInstanceDetails} />
       )}
 
       <ApplicationFormModal

@@ -7,6 +7,7 @@ import { getLabelSchemaOptions, type LabelSchemaRow } from '../label/api';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api';
 import { isFreeValueLabel, labelValueOptions } from '../label/options';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
+import '../../shared/ops-shared.css';
 
 interface Props {
   readonly editing: HostRow | null;
@@ -154,13 +155,13 @@ export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }
           {(fields, { add, remove }) => (
             <>
               {fields.map((field, index) => (
-                <Space key={field.key} align="start" style={{ marginBottom: 8 }}>
+                <Space key={field.key} align="start" className="ops-mb-xs">
                   <Form.Item field={`labels[${index}].key`} noStyle>
                     <Select
                       allowCreate
                       showSearch
                       placeholder={t('business.cmdb.label.key')}
-                      style={{ width: 160 }}
+                      className="ops-select-160"
                       onChange={() => handleLabelKeyChange(index)}
                     >
                       {labelSchemas.map((schema) => (
@@ -178,7 +179,7 @@ export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }
                       )}
                       showSearch
                       placeholder={t('business.cmdb.label.val')}
-                      style={{ width: 200 }}
+                      className="ops-select-200"
                     >
                       {labelValueOptions(
                         labelSchemas,

@@ -128,5 +128,13 @@
   "business.observability.alertCenter.eventDetail.openArgoCD": "查看 ArgoCD 应用",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "认领、静默与已处理状态将持久化提交至后端告警引擎。",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "提交告警处置操作失败，请稍后重试",
-  "business.observability.metrics.limit": "最多返回序列数"
+  "business.observability.metrics.limit": "最多返回序列数",
+  "business.observability.monitoring.targetType.host": "主机 (Host)",
+  "business.observability.monitoring.targetType.k8s_cluster": "Kubernetes 集群",
+  "business.observability.monitoring.targetType.other": "其他自定义目标",
+  "business.observability.alertCenter.hero.onPageSuffix": "（当前页）",
+  "business.observability.monitoring.linkedInstanceBanner": "当前查看服务实例 #{{id}}（{{name}}）关联的监控数据",
+  "business.observability.monitoring.backToInstance": "返回服务实例",
+  "business.observability.monitoring.clearInstanceFilter": "显示全部目标",
+  "business.observability.monitoring.instanceTargetEmpty": "当前服务实例关联的主机尚未注册监控采集目标"
 }

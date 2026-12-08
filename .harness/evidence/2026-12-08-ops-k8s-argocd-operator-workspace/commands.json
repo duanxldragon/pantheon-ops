@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-08-ops-k8s-argocd-operator-workspace",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows host + isolated MySQL 8.0 (pantheon_ops_live115_20261208) + Redis (127.0.0.1:6379) + live 115 k3s v1.37.2+k3s1 & Argo CD v3.1.7 + Node v24.14.0 + Vite 8.4.0 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "19bc268d"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness && npm run check:task-packet && npm run check:docs-frontmatter && npm run check:ui-quality-gate && npm run check:business-ui-contract && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Method consumption OK, task-packet 0 errors, docs-frontmatter PASS, UI quality gate strict 0 findings, business UI contract 0 blocking findings across 141 files (0 tracked inline-style files after cleaning ClusterList, K8sOidcWorkbench, and ArgoCDList), business overlay 54 declared paths OK."
+    },
+    {
+      "command": "npm run audit:i18n-locales && npm run type-check && npm run lint && npm run build && npx vitest run tests/unit/business/k8s/workload-anomaly-triage.test.tsx tests/unit/business/k8s/k8s-context-and-rbac-sync.test.tsx tests/unit/business/cicd/argocd-detail.test.tsx",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "5 locales x 5796 keys (0 missing/extra/empty), 0 TS errors, 0 ESLint errors/warnings, all 14 prebuild contracts + Vite build (2186 modules) passed, 9/9 targeted Vitest unit tests passed."
+    },
+    {
+      "command": "Playwright smoke suite: tests/smoke/business/k8s/k8s-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "20/20 Playwright K8s & ArgoCD operator workspace smoke tests passed (including developer namespace anomaly triage, cluster RBAC scope deep link, and ArgoCD release feedback)."
+    },
+    {
+      "command": "Isolated live 115 k3s (v1.37.2+k3s1) & Argo CD (v3.1.7 + Gitea accept-repo) end-to-end browser acceptance (pantheon_ops_live115_20261208, 1440x900 & 390x844 light/dark)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "12 live screenshots captured with 0px overflow, 0 raw i18n keys, 0 console/page errors: verified developer namespace workload anomaly filter (worker-failing 0/2 shortfall vs portal-web 1/1 ready), overview triage summary & auto-selected crashing Pod logs, cluster admin K8sContextBar scope badges & RBAC permission check deep link (?clusterId=1) with developer negative RBAC visibility check, and live Argo CD OutOfSync Manifest Diff -> Sync -> Synced & Healthy convergence feedback + K8s namespace workload jump. Temporary k3s namespace, Argo CD app, and isolated DB cleaned."
+    }
+  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/live/live-115-stage3-receipt.json"
+  ],
+  "runtimeMetrics": [
+    "Developer workload anomaly triage clicks to crashing pod logs: 4+ -> 2 (auto-selected anomalous pod); K8sContextBar redundant cluster list reload loop on inline callbacks eliminated; Vitest targeted unit tests: 9/9 PASS; Playwright k8s-pages.spec.ts: 20/20 PASS; Live 115 k3s & Argo CD screenshots: 12/12 PASS (0px overflow at 1440x900 & 390x844 light/dark)."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/workload",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-03-k8s-workload-triage-overview-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-04-k8s-workload-triage-logs-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/k8s/workload",
+      "checkedStates": [
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-02-k8s-workload-namespace-abnormal-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-02-k8s-workload-namespace-abnormal-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/cluster",
+      "checkedStates": [
+        "loading",
+        "forbidden",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-05-k8s-cluster-list-actions-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-05-k8s-cluster-list-actions-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/access",
+      "checkedStates": [
+        "loading",
+        "forbidden",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-06-k8s-rbac-scope-verify-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-06-k8s-rbac-scope-verify-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/k8s/access",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-07-k8s-rbac-scope-verify-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-07-k8s-rbac-scope-verify-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-09-argocd-feedback-outofsync-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-08-argocd-list-attention-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-09-argocd-feedback-outofsync-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-10-argocd-diff-1440-dark.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-11-argocd-feedback-synced-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
+    ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/commands.json",
+    ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md",
+    ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/live/live-115-stage3-receipt.json"
+  ]
+}

@@ -22,6 +22,7 @@ import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import PageContainer from '../../../../components/patterns/layout/PageContainer';
 import BusinessPageHeader from '../../shared/BusinessPageHeader';
 import BusinessDetailError from '../../shared/BusinessDetailError';
+import MetricCardGrid from '../../shared/MetricCardGrid';
 import { isMissingDetail } from '../../shared/detailRequestError';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
@@ -502,30 +503,7 @@ export default function CmdbHostDetail() {
         }
       />
       <Space direction="vertical" size={16} className="system-page-template">
-        <Card className="page-panel system-page-hero cmdb-page__hero">
-          <div className="system-page-hero__top">
-            <div className="system-page-hero__copy">
-              <span className="system-page-hero__eyebrow">
-                {t('business.cmdb.host.hero.eyebrow')}
-              </span>
-              <Typography.Title
-                heading={5}
-                className="system-page-hero__title cmdb-page__hero-title"
-              >
-                {host.hostname}
-              </Typography.Title>
-            </div>
-          </div>
-          <div className="cmdb-page__hero-grid">
-            {hostStats.map((item) => (
-              <div key={item.key} className="cmdb-page__hero-metric">
-                <span className="cmdb-page__hero-label">{item.label}</span>
-                <span className="cmdb-page__hero-value">{item.value}</span>
-                <span className="cmdb-page__hero-hint">{item.hint}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <MetricCardGrid items={hostStats} />
         <Card className="page-panel">
           <FormSection title={t('business.cmdb.host.baseInfo')}>
             <Descriptions
@@ -619,9 +597,9 @@ export default function CmdbHostDetail() {
               ) : recentTasks.length === 0 ? (
                 <PageEmpty description={t('business.cmdb.host.recentDeploysEmpty')} />
               ) : (
-                <Space direction="vertical" size={8} className="ops-full-width">
+                <div className="ops-divided-list">
                   {recentTasks.map((task) => (
-                    <Card key={task.id} className="page-panel" size="small">
+                    <div key={task.id} className="ops-divided-list__item">
                       <Space wrap>
                         <Link to={`/business/deploy/task/${task.id}`}>{task.name}</Link>
                         <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
@@ -629,9 +607,9 @@ export default function CmdbHostDetail() {
                           {task.finishedAt ? formatDateTime(task.finishedAt) : '-'}
                         </span>
                       </Space>
-                    </Card>
+                    </div>
                   ))}
-                </Space>
+                </div>
               )}
             </FormSection>
           </Card>
@@ -675,12 +653,11 @@ export default function CmdbHostDetail() {
         <Card className="page-panel">
           <FormSection title={t('business.cmdb.host.installedComponents')}>
             {host.installedComponents?.length ? (
-              <Space direction="vertical" size={8} className="ops-full-width">
+              <div className="ops-divided-list">
                 {host.installedComponents.map((c) => (
-                  <Card
+                  <div
                     key={`${c.name}-${c.version}`}
-                    className="page-panel"
-                    size="small"
+                    className="ops-divided-list__item"
                   >
                     <Space direction="vertical" size={4}>
                       <Space>
@@ -702,9 +679,9 @@ export default function CmdbHostDetail() {
                         · {c.deployedAt ? formatDateTime(c.deployedAt) : '-'}
                       </div>
                     </Space>
-                  </Card>
+                  </div>
                 ))}
-              </Space>
+              </div>
             ) : (
               <PageEmpty description={t('business.cmdb.host.componentsEmpty')} />
             )}
@@ -713,18 +690,18 @@ export default function CmdbHostDetail() {
         <Card className="page-panel">
           <FormSection title={t('business.cmdb.host.matchedGroups')}>
             {host.matchedGroups?.length ? (
-              <Space direction="vertical" size={8} className="ops-full-width">
+              <div className="ops-divided-list">
                 {host.matchedGroups.map((group) => (
-                  <Card key={group.id} className="page-panel" size="small">
+                  <div key={group.id} className="ops-divided-list__item">
                     <Space direction="vertical" size={2}>
                       <span>{group.name}</span>
                       <span className="ops-text-caption">
                         {group.fullPath}
                       </span>
                     </Space>
-                  </Card>
+                  </div>
                 ))}
-              </Space>
+              </div>
             ) : (
               <PageEmpty description={t('business.cmdb.host.matchedGroupsEmpty')} />
             )}

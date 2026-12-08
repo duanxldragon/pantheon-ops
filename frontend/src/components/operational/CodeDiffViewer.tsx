@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Space, Switch, Tag } from '@arco-design/web-react';
+import { Radio, Space, Switch, Tag } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import {
   computeLineDiff,
@@ -343,22 +343,15 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
               -{removedCount}
             </Tag>
           </Space>
-          <Space size={4}>
-            <Button
-              size="mini"
-              type={activeMode === 'unified' ? 'primary' : 'secondary'}
-              onClick={() => handleModeChange('unified')}
-            >
-              {unifiedLabel}
-            </Button>
-            <Button
-              size="mini"
-              type={activeMode === 'split' ? 'primary' : 'secondary'}
-              onClick={() => handleModeChange('split')}
-            >
-              {splitLabel}
-            </Button>
-          </Space>
+          <Radio.Group
+            type="button"
+            size="mini"
+            value={activeMode}
+            onChange={(nextMode) => handleModeChange(nextMode as CodeDiffMode)}
+          >
+            <Radio value="unified">{unifiedLabel}</Radio>
+            <Radio value="split">{splitLabel}</Radio>
+          </Radio.Group>
           <label className="code-diff-viewer__toggle">
             <Switch
               size="small"

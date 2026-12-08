@@ -351,7 +351,7 @@ function ClusterResourceTab<T>({
   return (
     <>
       {canManage ? (
-        <Space style={{ marginBottom: 12 }}>
+        <Space className="ops-mb-sm">
           <Button type="primary" size="small" icon={<IconPlus />} onClick={onCreate}>
             {createLabel}
           </Button>
@@ -365,16 +365,16 @@ function ClusterResourceTab<T>({
         <PageEmpty description={emptyText} />
       ) : null}
       {!loading && !error && data.length === 0 && hasMore ? (
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <Space direction="vertical" size={12} className="ops-full-width">
           <PageEmpty description={emptyText} />
-          <Space style={{ justifyContent: 'center', width: '100%' }}>{loadMoreButton}</Space>
+          <div className="ops-flex-center">{loadMoreButton}</div>
         </Space>
       ) : null}
       {!loading && !error && data.length > 0 ? (
         <>
           <AppTable className="system-list__table" rowKey={rowKey} columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
           {hasMore ? (
-            <Space style={{ justifyContent: 'center', width: '100%', marginTop: 12 }}>{loadMoreButton}</Space>
+            <div className="ops-flex-center ops-mt-sm">{loadMoreButton}</div>
           ) : null}
         </>
       ) : null}

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Select, Space, Tag } from '@arco-design/web-react';
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
+import { Button, Select, Space, Tag } from '@arco-design/web-react';
+import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
+import StatusBadge from '../../shared/StatusBadge';
 import {
   getK8sClusterList,
   getK8sNamespaces,
@@ -9,6 +12,39 @@ import {
   type K8sNamespaceRow,
 } from '../api';
 import '../../shared/ops-shared.css';
+
+function ClusterContextQuickActions({ clusterId }: { readonly clusterId: number }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { hasPerm } = usePermission();
+  const canViewCluster = hasPerm('business:k8s:cluster:view');
+  const canViewAccess = hasPerm('business:k8s:rbac:view');
+  const clusterDetailPath = `/business/k8s/cluster/${clusterId}`;
+
+  return (
+    <Space size={4} wrap>
+      {canViewCluster && location.pathname !== clusterDetailPath ? (
+        <Button
+          type="text"
+          size="mini"
+          onClick={() => navigate(clusterDetailPath)}
+        >
+          {t('business.k8s.contextBar.viewClusterScope')}
+        </Button>
+      ) : null}
+      {canViewAccess && location.pathname !== '/business/k8s/access' ? (
+        <Button
+          type="text"
+          size="mini"
+          onClick={() => navigate(`/business/k8s/access?clusterId=${clusterId}`)}
+        >
+          {t('business.k8s.contextBar.verifyPermissions')}
+        </Button>
+      ) : null}
+    </Space>
+  );
+}
 
 export interface K8sContextBarProps {
   readonly clusterId?: number;
@@ -38,6 +74,7 @@ export default function K8sContextBar({
   onNamespacesLoaded,
 }: K8sContextBarProps) {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const { context, setClusterId: setStoreClusterId, setNamespace: setStoreNamespace } = useOpsContext();
   const [clusters, setClusters] = useState<K8sClusterRow[]>([]);
   const [namespaces, setNamespaces] = useState<K8sNamespaceRow[]>([]);
@@ -47,24 +84,28 @@ export default function K8sContextBar({
   const effectiveClusterId = controlledClusterId ?? context.clusterId;
   const effectiveNamespace = controlledNamespace ?? context.namespace ?? '';
 
+  const onClusterChangeRef = useRef(onClusterChange);
+  const onClustersLoadedRef = useRef(onClustersLoaded);
+  const onNamespacesLoadedRef = useRef(onNamespacesLoaded);
+  useEffect(() => {
+    onClusterChangeRef.current = onClusterChange;
+    onClustersLoadedRef.current = onClustersLoaded;
+    onNamespacesLoadedRef.current = onNamespacesLoaded;
+  });
+
   const loadClusters = useCallback(async () => {
     setLoadingClusters(true);
     try {
       const result = await getK8sClusterList({ page: 1, pageSize: 100 });
       const items = result.items ?? [];
       setClusters(items);
-      onClustersLoaded?.(items);
-      if (autoSelectFirstCluster && !effectiveClusterId && items.length > 0) {
-        const first = items[0];
-        setStoreClusterId(first.id);
-        onClusterChange?.(first.id, first);
-      }
+      onClustersLoadedRef.current?.(items);
     } catch {
       // best-effort cluster selector load
     } finally {
       setLoadingClusters(false);
     }
-  }, [autoSelectFirstCluster, effectiveClusterId, onClusterChange, onClustersLoaded, setStoreClusterId]);
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -73,12 +114,20 @@ export default function K8sContextBar({
   }, [loadClusters]);
 
   useEffect(() => {
+    if (autoSelectFirstCluster && !effectiveClusterId && clusters.length > 0) {
+      const first = clusters[0];
+      setStoreClusterId(first.id);
+      onClusterChangeRef.current?.(first.id, first);
+    }
+  }, [autoSelectFirstCluster, clusters, effectiveClusterId, setStoreClusterId]);
+
+  useEffect(() => {
     let active = true;
     if (!showNamespace || !effectiveClusterId) {
       queueMicrotask(() => {
         if (!active) return;
         setNamespaces([]);
-        onNamespacesLoaded?.([]);
+        onNamespacesLoadedRef.current?.([]);
       });
       return () => {
         active = false;
@@ -92,12 +141,12 @@ export default function K8sContextBar({
           if (!active) return;
           const items = res.items ?? [];
           setNamespaces(items);
-          onNamespacesLoaded?.(items);
+          onNamespacesLoadedRef.current?.(items);
         })
         .catch(() => {
           if (!active) return;
           setNamespaces([]);
-          onNamespacesLoaded?.([]);
+          onNamespacesLoadedRef.current?.([]);
         })
         .finally(() => {
           if (active) setLoadingNamespaces(false);
@@ -106,7 +155,7 @@ export default function K8sContextBar({
     return () => {
       active = false;
     };
-  }, [effectiveClusterId, onNamespacesLoaded, showNamespace]);
+  }, [effectiveClusterId, showNamespace]);
 
   const handleClusterSelect = (value: number | undefined) => {
     const nextId = typeof value === 'number' && value > 0 ? value : undefined;
@@ -134,11 +183,12 @@ export default function K8sContextBar({
           <Select
             allowClear={allowClearCluster}
             showSearch
+            aria-label={t('business.k8s.contextBar.cluster')}
             loading={loadingClusters}
             placeholder={t('business.k8s.workload.field.cluster')}
             value={effectiveClusterId}
             onChange={handleClusterSelect}
-            style={{ width: 220 }}
+            className="ops-select-md"
           >
             {clusters.map((cluster) => (
               <Select.Option key={cluster.id} value={cluster.id}>
@@ -151,6 +201,24 @@ export default function K8sContextBar({
               {activeCluster.environment}
             </Tag>
           ) : null}
+          {activeCluster?.status ? (
+            <StatusBadge
+              status={activeCluster.status}
+              label={t(`business.k8s.cluster.status.${activeCluster.status}`, {
+                defaultValue: activeCluster.status,
+              })}
+            />
+          ) : null}
+          {activeCluster?.businessScopeName ? (
+            <Tag size="small">
+              {`${t('business.k8s.contextBar.scope')}: ${activeCluster.businessScopeName}`}
+            </Tag>
+          ) : null}
+          {showNamespace && effectiveClusterId && !loadingNamespaces ? (
+            <Tag size="small">
+              {t('business.k8s.contextBar.namespaceScope', { count: namespaces.length })}
+            </Tag>
+          ) : null}
         </div>
 
         {showNamespace ? (
@@ -160,12 +228,13 @@ export default function K8sContextBar({
               allowClear={allowClearNamespace}
               showSearch
               allowCreate
+              aria-label={t('business.k8s.contextBar.namespace')}
               disabled={!effectiveClusterId}
               loading={loadingNamespaces}
               placeholder={t('business.k8s.contextBar.allNamespaces')}
               value={effectiveNamespace || undefined}
               onChange={handleNamespaceSelect}
-              style={{ width: 200 }}
+              className="ops-select-md"
             >
               {namespaces.map((ns) => (
                 <Select.Option key={ns.name} value={ns.name}>
@@ -177,9 +246,12 @@ export default function K8sContextBar({
         ) : null}
       </div>
 
-      {extra ? (
+      {extra || (inRouter && activeCluster) ? (
         <div className="ops-context-bar__extra">
           <Space size={8} wrap>
+            {inRouter && activeCluster ? (
+              <ClusterContextQuickActions clusterId={activeCluster.id} />
+            ) : null}
             {extra}
           </Space>
         </div>

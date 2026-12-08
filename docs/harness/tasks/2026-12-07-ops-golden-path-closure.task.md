@@ -2,8 +2,8 @@
 title: "主机接入→部署→服务→监控黄金路径闭环（包 2）"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-07
+status: Archived
+updated_at: 2026-12-08
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md
@@ -121,6 +121,6 @@ Ops 业务域（`business/cmdb`、`business/deploy`、`business/service`、`busi
 
 - [x] Layer and boundary declared
 - [x] Contract anchors read
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
-- [ ] Review completed
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed

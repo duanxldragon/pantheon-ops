@@ -200,7 +200,6 @@ const TenantMemberList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template tenant-member-page">
         <GovernanceSummaryBar
-          eyebrow={t('system.tenant.member.hero.eyebrow')}
           title={t('system.tenant.member.hero.title')}
           metrics={[
             { key: 'members', label: t('system.tenant.member.metric.total'), value: state.total },

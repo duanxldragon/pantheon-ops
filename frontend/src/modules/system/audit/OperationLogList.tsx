@@ -1270,7 +1270,7 @@ const OperationLogList: React.FC = () => {
         dataIndex: 'operTime',
         // Full "YYYY-MM-DD HH:mm:ss" plus the sort affordance needs more than the
         // shared datetime width, otherwise the timestamp wraps to two lines.
-        width: 200,
+        width: TABLE_COLUMN_WIDTH.datetimeSortable,
         ...sortableColumn('operTime'),
         render: (value: string) => (
           <Typography.Text className="system-list__datetime-text">
@@ -1387,7 +1387,6 @@ const OperationLogList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('system.audit.hero.eyebrow')}
           title={t('system.audit.hero.title')}
           description={t('system.audit.hero.desc')}
           metrics={heroStats.slice(0, 3).map((item) => ({

@@ -15,6 +15,7 @@ import { IconDelete, IconEye, IconPlus, IconSync, IconUndo, IconUpload } from '@
 import { AppDrawer, AppModal, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import '../../shared/ops-shared.css';
 import {
   dryRunK8sHelmRelease,
   getK8sHelmReleaseHistory,
@@ -293,7 +294,7 @@ export default function HelmPanel({ clusterId, namespace, canManage = false }: H
   }
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} className="ops-full-width">
       <Space>
         <Button icon={<IconSync />} loading={syncing} onClick={() => void handleSync()}>
           {t('business.k8s.helm.syncCluster')}
@@ -324,7 +325,7 @@ export default function HelmPanel({ clusterId, namespace, canManage = false }: H
         footer={null}
         title={t('business.k8s.helm.installTitle')}
         onCancel={() => setInstallVisible(false)}
-        style={{ width: 680 }}
+        size="lg"
       >
         <Form form={installForm} layout="vertical">
           <Form.Item field="name" label={t('business.k8s.helm.field.name')} rules={[{ required: true, message: t('common.required') }]}>
@@ -365,7 +366,7 @@ export default function HelmPanel({ clusterId, namespace, canManage = false }: H
                   showCopy
                 />
               }
-              style={{ marginBottom: 12 }}
+              className="ops-mb-sm"
             />
           ) : null}
           <Space>
@@ -385,7 +386,7 @@ export default function HelmPanel({ clusterId, namespace, canManage = false }: H
         footer={null}
         title={t('business.k8s.helm.upgradeTitle', { name: upgradeTarget?.name ?? '' })}
         onCancel={() => setUpgradeTarget(null)}
-        style={{ width: 640 }}
+        size="lg"
       >
         <Form form={upgradeForm} layout="vertical">
           <Form.Item field="chartVersion" label={t('business.k8s.helm.field.version')}>

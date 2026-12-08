@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -24,7 +24,9 @@ import { IconLaunch, IconRefresh, IconSync, IconUndo } from '@arco-design/web-re
 import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { usePermission } from '../../../../hooks/usePermission';
 import ArgoCDResourceFlowGraph from './ArgoCDResourceFlowGraph';
+import { useVisibilityPolling } from '../../shared/useVisibilityPolling';
 import {
   getArgoCDApplicationDiff,
   getArgoCDResourceTree,
@@ -87,6 +89,8 @@ export default function ArgoCDAppDetailDrawer({
 }: ArgoCDAppDetailDrawerProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { hasPerm } = usePermission();
+  const canViewK8sWorkload = hasPerm('business:k8s:workload:list');
   const [activeTab, setActiveTab] = useState<'overview' | 'tree' | 'diff' | 'history'>('overview');
 
   const [revision, setRevision] = useState('');
@@ -94,7 +98,7 @@ export default function ArgoCDAppDetailDrawer({
   const [dryRun, setDryRun] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<ArgoCDSyncStatusResp | null>(null);
-  const pollRef = useRef<number | null>(null);
+  const [pollingAppId, setPollingAppId] = useState<number | null>(null);
 
   const [treeNodes, setTreeNodes] = useState<ArgoCDResourceTreeNode[]>([]);
   const [treeViewMode, setTreeViewMode] = useState<'flow' | 'tree'>('flow');
@@ -104,22 +108,21 @@ export default function ArgoCDAppDetailDrawer({
   const [onlyModifiedDiff, setOnlyModifiedDiff] = useState(false);
   const [selectedDiffKey, setSelectedDiffKey] = useState('');
   const [diffLoading, setDiffLoading] = useState(false);
+  const [diffLoadedAppId, setDiffLoadedAppId] = useState<number | null>(null);
 
   const [historyItems, setHistoryItems] = useState<ArgoCDSyncHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoadedAppId, setHistoryLoadedAppId] = useState<number | null>(null);
 
   const stopPolling = useCallback(() => {
-    if (pollRef.current !== null) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
+    setPollingAppId(null);
   }, []);
 
   useEffect(() => {
-    stopPolling();
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
+      setPollingAppId(null);
       setActiveTab('overview');
       setRevision(app?.sourceTargetRev ?? '');
       setPrune(false);
@@ -127,16 +130,16 @@ export default function ArgoCDAppDetailDrawer({
       setSyncStatus(null);
       setTreeNodes([]);
       setDiffItems([]);
+      setDiffLoadedAppId(null);
       setOnlyModifiedDiff(false);
       setSelectedDiffKey('');
       setHistoryItems([]);
+      setHistoryLoadedAppId(null);
     });
     return () => {
       active = false;
     };
-  }, [app, stopPolling]);
-
-  useEffect(() => () => stopPolling(), [stopPolling]);
+  }, [app]);
 
   const loadTree = useCallback(async () => {
     if (!app) return;
@@ -155,8 +158,8 @@ export default function ArgoCDAppDetailDrawer({
     if (!app) return;
     setDiffLoading(true);
     try {
-      const res = await getArgoCDApplicationDiff(app.id);
-      const items = res.items ?? [];
+      const res = await Promise.resolve(getArgoCDApplicationDiff(app.id));
+      const items = res?.items ?? [];
       setDiffItems(items);
       const firstModified = items.find(isDiffModified) ?? items[0];
       setSelectedDiffKey(
@@ -165,6 +168,7 @@ export default function ArgoCDAppDetailDrawer({
     } catch {
       setDiffItems([]);
     } finally {
+      setDiffLoadedAppId(app.id);
       setDiffLoading(false);
     }
   }, [app]);
@@ -173,11 +177,12 @@ export default function ArgoCDAppDetailDrawer({
     if (!app) return;
     setHistoryLoading(true);
     try {
-      const res = await getArgoCDSyncHistory(app.id);
+      const res = await Promise.resolve(getArgoCDSyncHistory(app.id));
       setHistoryItems(Array.isArray(res) ? res : []);
     } catch {
       setHistoryItems([]);
     } finally {
+      setHistoryLoadedAppId(app.id);
       setHistoryLoading(false);
     }
   }, [app]);
@@ -205,8 +210,12 @@ export default function ArgoCDAppDetailDrawer({
     queueMicrotask(() => {
       if (!active) return;
       if (activeTab === 'tree' && treeNodes.length === 0 && !treeLoading) void loadTree();
-      if (activeTab === 'diff' && diffItems.length === 0 && !diffLoading) void loadDiff();
-      if (activeTab === 'history' && historyItems.length === 0 && !historyLoading) void loadHistory();
+      if ((activeTab === 'overview' || activeTab === 'diff') && diffLoadedAppId !== app.id && !diffLoading) {
+        void loadDiff();
+      }
+      if ((activeTab === 'overview' || activeTab === 'history') && historyLoadedAppId !== app.id && !historyLoading) {
+        void loadHistory();
+      }
     });
     return () => {
       active = false;
@@ -214,9 +223,9 @@ export default function ArgoCDAppDetailDrawer({
   }, [
     activeTab,
     app,
-    diffItems.length,
+    diffLoadedAppId,
     diffLoading,
-    historyItems.length,
+    historyLoadedAppId,
     historyLoading,
     loadDiff,
     loadHistory,
@@ -224,6 +233,20 @@ export default function ArgoCDAppDetailDrawer({
     treeLoading,
     treeNodes.length,
   ]);
+
+  useVisibilityPolling(
+    async () => {
+      if (pollingAppId !== null) {
+        await pollStatusOnce(pollingAppId);
+      }
+    },
+    {
+      enabled: pollingAppId !== null && pollingAppId === app?.id,
+      intervalMs: 3000,
+      maxTicks: 100,
+      onMaxTicksReached: stopPolling,
+    },
+  );
 
   const handleSync = useCallback(async () => {
     if (!app) return;
@@ -236,11 +259,10 @@ export default function ArgoCDAppDetailDrawer({
       });
       Message.success(t(key('syncAccepted')));
       await pollStatusOnce(app.id);
+      void loadDiff();
+      void loadHistory();
       if (!dryRun) {
-        stopPolling();
-        pollRef.current = window.setInterval(() => {
-          void pollStatusOnce(app.id);
-        }, 3000);
+        setPollingAppId(app.id);
       }
       onChanged?.();
     } catch {
@@ -248,7 +270,7 @@ export default function ArgoCDAppDetailDrawer({
     } finally {
       setSyncing(false);
     }
-  }, [app, dryRun, onChanged, pollStatusOnce, prune, revision, stopPolling, t]);
+  }, [app, dryRun, loadDiff, loadHistory, onChanged, pollStatusOnce, prune, revision, t]);
 
   const handleInlineRollback = useCallback(
     async (rev: string) => {
@@ -315,7 +337,7 @@ export default function ArgoCDAppDetailDrawer({
             {node.namespace ? <Tag size="small">{node.namespace}</Tag> : null}
             <Tag color={statusTagColor(health)} size="small">{health}</Tag>
             {node.syncStatus ? <Tag color={statusTagColor(node.syncStatus)} size="small">{node.syncStatus}</Tag> : null}
-            {isWorkload ? (
+            {isWorkload && canViewK8sWorkload ? (
               <Button
                 type="text"
                 size="mini"
@@ -345,7 +367,7 @@ export default function ArgoCDAppDetailDrawer({
       }
     }
     return result;
-  }, [navigate, t, treeNodes]);
+  }, [canViewK8sWorkload, navigate, t, treeNodes]);
 
   const historyColumns = useMemo<ColumnProps<ArgoCDSyncHistoryRow>[]>(
     () => [
@@ -383,6 +405,10 @@ export default function ArgoCDAppDetailDrawer({
     [canManage, handleInlineRollback, t],
   );
 
+  const modifiedDiffCount = useMemo(
+    () => diffItems.filter(isDiffModified).length,
+    [diffItems],
+  );
   const visibleDiffItems = useMemo(
     () => (onlyModifiedDiff ? diffItems.filter(isDiffModified) : diffItems),
     [diffItems, onlyModifiedDiff],
@@ -394,6 +420,56 @@ export default function ArgoCDAppDetailDrawer({
       null,
     [selectedDiffKey, visibleDiffItems],
   );
+
+  const effectiveSync = syncStatus?.syncStatus || app?.syncStatus || app?.status || '-';
+  const effectiveHealth = syncStatus?.healthStatus || app?.healthStatus || '-';
+  const operationPhase = syncStatus?.operationPhase || '';
+  const latestHistory = historyItems[0] ?? null;
+  const feedbackState = useMemo<'failed' | 'running' | 'outofsync' | 'synced'>(() => {
+    const phaseLower = operationPhase.toLowerCase();
+    const syncLower = effectiveSync.toLowerCase();
+    const healthLower = effectiveHealth.toLowerCase();
+    if (
+      phaseLower === 'failed' ||
+      phaseLower === 'error' ||
+      syncLower === 'error' ||
+      healthLower === 'degraded' ||
+      healthLower === 'missing' ||
+      Boolean(app?.lastError)
+    ) {
+      return 'failed';
+    }
+    if (
+      phaseLower === 'running' ||
+      phaseLower === 'progressing' ||
+      syncLower === 'progressing' ||
+      healthLower === 'progressing'
+    ) {
+      return 'running';
+    }
+    if (syncLower === 'outofsync' || modifiedDiffCount > 0) {
+      return 'outofsync';
+    }
+    return 'synced';
+  }, [app, effectiveHealth, effectiveSync, modifiedDiffCount, operationPhase]);
+
+  const feedbackMessage = useMemo(() => {
+    if (feedbackState === 'failed') {
+      const rawErr =
+        syncStatus?.operationMessage ||
+        app?.lastError ||
+        (latestHistory?.status === 'Failed' ? latestHistory.message : '') ||
+        '';
+      return rawErr ? t(rawErr, { defaultValue: rawErr }) : t(key('feedback.failedDesc'));
+    }
+    if (feedbackState === 'running') {
+      return syncStatus?.operationMessage || t(key('feedback.runningDesc'));
+    }
+    if (feedbackState === 'outofsync') {
+      return t(key('feedback.outOfSyncDesc'), { count: modifiedDiffCount });
+    }
+    return t(key('feedback.syncedDesc'));
+  }, [app, feedbackState, latestHistory, modifiedDiffCount, syncStatus, t]);
 
   return (
     <AppDrawer
@@ -458,6 +534,86 @@ export default function ArgoCDAppDetailDrawer({
                   </Space>
                 </div>
               </section>
+
+              <section role="region" aria-label={t(key('feedback.title'))}>
+                <Alert
+                  type={
+                    feedbackState === 'failed'
+                      ? 'error'
+                      : feedbackState === 'outofsync'
+                        ? 'warning'
+                        : feedbackState === 'running'
+                          ? 'info'
+                          : 'success'
+                  }
+                  title={t(key(`feedback.headline.${feedbackState}`))}
+                  content={
+                    <Space direction="vertical" size={8} className="ops-full-width">
+                      <Space size={6} wrap>
+                        <Tag size="small" color={statusTagColor(effectiveSync)}>
+                          {`${t(key('field.status'))}: ${effectiveSync}`}
+                        </Tag>
+                        <Tag size="small" color={statusTagColor(effectiveHealth)}>
+                          {`${t(key('field.health'))}: ${effectiveHealth}`}
+                        </Tag>
+                        {operationPhase ? (
+                          <Tag size="small" color={statusTagColor(operationPhase)}>
+                            {`${t(key('detail.operationPhase'))}: ${operationPhase}`}
+                          </Tag>
+                        ) : null}
+                        {modifiedDiffCount > 0 ? (
+                          <Tag size="small" color="orange">
+                            {t(key('feedback.modifiedCount'), { count: modifiedDiffCount })}
+                          </Tag>
+                        ) : null}
+                        {latestHistory?.revision ? (
+                          <Tag size="small">
+                            {`Rev: ${latestHistory.revision} (${latestHistory.status})`}
+                          </Tag>
+                        ) : null}
+                      </Space>
+                      <Typography.Text className="ops-text-caption">
+                        {feedbackMessage}
+                      </Typography.Text>
+                      <Space size={8} wrap>
+                        {modifiedDiffCount > 0 || effectiveSync.toLowerCase() === 'outofsync' ? (
+                          <Button
+                            size="mini"
+                            type="primary"
+                            onClick={() => {
+                              setOnlyModifiedDiff(modifiedDiffCount > 0);
+                              setActiveTab('diff');
+                            }}
+                          >
+                            {t(key('feedback.viewDiff'), { count: modifiedDiffCount })}
+                          </Button>
+                        ) : null}
+                        {latestHistory ? (
+                          <Button size="mini" onClick={() => setActiveTab('history')}>
+                            {t(key('feedback.viewHistory'))}
+                          </Button>
+                        ) : null}
+                        {app.destinationNamespace && canViewK8sWorkload ? (
+                          <Button
+                            size="mini"
+                            icon={<IconLaunch />}
+                            onClick={() =>
+                              navigate(
+                                `/business/k8s/workload?namespace=${encodeURIComponent(
+                                  app.destinationNamespace!,
+                                )}`,
+                              )
+                            }
+                          >
+                            {t(key('feedback.openNamespaceWorkloads'))}
+                          </Button>
+                        ) : null}
+                      </Space>
+                    </Space>
+                  }
+                />
+              </section>
+
               <Descriptions
                 column={2}
                 data={[
@@ -547,13 +703,17 @@ export default function ArgoCDAppDetailDrawer({
                     setActiveTab('diff');
                     if (diffItems.length === 0 && !diffLoading) void loadDiff();
                   }}
-                  onOpenWorkload={(node) => {
-                    const params = new URLSearchParams();
-                    if (node.namespace) params.set('namespace', node.namespace);
-                    params.set('kind', node.kind.toLowerCase());
-                    params.set('keyword', node.name);
-                    navigate(`/business/k8s/workload?${params.toString()}`);
-                  }}
+                  onOpenWorkload={
+                    canViewK8sWorkload
+                      ? (node) => {
+                          const params = new URLSearchParams();
+                          if (node.namespace) params.set('namespace', node.namespace);
+                          params.set('kind', node.kind.toLowerCase());
+                          params.set('keyword', node.name);
+                          navigate(`/business/k8s/workload?${params.toString()}`);
+                        }
+                      : undefined
+                  }
                 />
               ) : null}
               {!treeLoading && treeViewMode === 'tree' && hierarchicalTreeData.length > 0 ? (

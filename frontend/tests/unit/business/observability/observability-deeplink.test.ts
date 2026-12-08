@@ -26,6 +26,38 @@ describe('observability deep-link parameter parsing', () => {
       tab: 'targets',
       query: '',
     });
+
+    expect(
+      parseMetricsDeepLink(
+        '?tab=queries&namespace=prod-orders&workload=order-api-v1&serviceId=3&serviceInstanceId=9&serviceName=order-api',
+      ),
+    ).toMatchObject({
+      tab: 'queries',
+      query: 'up{namespace="prod-orders",pod=~"order-api-v1.*"}',
+      serviceId: 3,
+      serviceInstanceId: 9,
+      serviceName: 'order-api',
+    });
+
+    expect(
+      parseMetricsDeepLink(
+        '?tab=targets&hostId=12&keyword=10.20.30.40&serviceId=3&serviceInstanceId=9&serviceName=order-api',
+      ),
+    ).toMatchObject({
+      tab: 'targets',
+      query: '',
+      hostId: 12,
+      targetKeyword: '10.20.30.40',
+      serviceId: 3,
+      serviceInstanceId: 9,
+      serviceName: 'order-api',
+    });
+
+    expect(parseMetricsDeepLink('?tab=queries&hostId=12')).toMatchObject({
+      tab: 'queries',
+      query: 'up{host_id="12"}',
+      hostId: 12,
+    });
   });
 
   it('builds safe LogQL filter from keyword/host/service deep links', () => {

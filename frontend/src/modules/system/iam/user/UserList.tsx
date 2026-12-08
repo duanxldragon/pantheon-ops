@@ -550,7 +550,6 @@ const UserList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('system.user.hero.eyebrow')}
           title={t('system.user.hero.title')}
           description={t('system.user.hero.desc')}
           metrics={statusMetrics.slice(0, 3).map((item) => ({

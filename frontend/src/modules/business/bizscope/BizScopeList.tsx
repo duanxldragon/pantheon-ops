@@ -348,7 +348,6 @@ export default function BizScopeList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.bizscope.hero.eyebrow')}
           title={t('operations.bizscope.menu')}
           description={t('business.bizscope.hero.title')}
           metrics={heroMetrics}

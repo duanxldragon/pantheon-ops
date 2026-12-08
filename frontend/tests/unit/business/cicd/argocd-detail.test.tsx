@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import ArgoCDAppDetailDrawer from '../../../../src/modules/business/cicd/argocd/ArgoCDAppDetailDrawer';
+import { useAuthStore } from '../../../../src/store/useAuthStore';
 import type { ArgoCDApplicationRow } from '../../../../src/modules/business/cicd/argocd/api';
 
 vi.mock('react-i18next', () => ({
@@ -55,6 +56,14 @@ describe('ArgoCDAppDetailDrawer', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState({
+      userInfo: {
+        id: 1,
+        username: 'argo-k8s-op',
+        roles: [],
+        perms: ['business:k8s:workload:list'],
+      } as never,
+    });
     argoMocks.getArgoCDResourceTree.mockResolvedValue({
       nodes: [
         {
@@ -163,4 +172,63 @@ describe('ArgoCDAppDetailDrawer', () => {
     });
     expect(screen.getByText('business.cicd.argocd.detail.rollbackToRevision')).toBeTruthy();
   });
+
+  it('surfaces release outcome feedback for OutOfSync diff and Degraded failure states', async () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <ArgoCDAppDetailDrawer app={sampleApp} serverName="prod-argo" canManage onClose={() => undefined} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: 'business.cicd.argocd.feedback.title' }),
+      ).toBeTruthy();
+      expect(screen.getByText('business.cicd.argocd.feedback.headline.outofsync')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('business.cicd.argocd.feedback.viewDiff'));
+    await waitFor(() => {
+      expect(screen.getByText(/Deployment checkout\/checkout-api/)).toBeTruthy();
+    });
+
+    const degradedApp: ArgoCDApplicationRow = {
+      ...sampleApp,
+      id: 8,
+      name: 'checkout-canary',
+      syncStatus: 'Error',
+      healthStatus: 'Degraded',
+      lastError: 'ComparisonError: rpc error: manifest parse failed',
+    };
+
+    rerender(
+      <MemoryRouter>
+        <ArgoCDAppDetailDrawer app={degradedApp} serverName="prod-argo" canManage onClose={() => undefined} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('business.cicd.argocd.feedback.headline.failed')).toBeTruthy();
+      expect(
+        screen.getByText('ComparisonError: rpc error: manifest parse failed'),
+      ).toBeTruthy();
+    });
+    expect(screen.getByText('business.cicd.argocd.feedback.openNamespaceWorkloads')).toBeTruthy();
+
+    // Without business:k8s:workload:list, workload jump links stay hidden even when canManage is true
+    useAuthStore.setState({
+      userInfo: {
+        id: 2,
+        username: 'argo-only-op',
+        roles: [],
+        perms: ['business:cicd:argocd:create'],
+      } as never,
+    });
+    rerender(
+      <MemoryRouter>
+        <ArgoCDAppDetailDrawer app={degradedApp} serverName="prod-argo" canManage onClose={() => undefined} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('business.cicd.argocd.feedback.openNamespaceWorkloads')).toBeNull();
+  }, 15000);
 });

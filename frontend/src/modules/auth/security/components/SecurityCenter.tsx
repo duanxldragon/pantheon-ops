@@ -49,6 +49,7 @@ import {
   buildStandardPagination,
   DateTimeMeta,
   FormSection,
+  GovernanceSummaryBar,
   PageContainer,
   PageEmpty,
   PageLoading,
@@ -866,25 +867,14 @@ const SecurityCenter: React.FC = () => {
           </Card>
         ) : null}
 
-        <Card className="page-panel system-page-hero">
-          <div className="system-page-hero__top">
-            <div className="system-page-hero__copy">
-              <span className="system-page-hero__eyebrow">{t('auth.security.hero.eyebrow')}</span>
-              <Typography.Title heading={5} className="system-page-hero__title">
-                {t('auth.security.hero.title')}
-              </Typography.Title>
-            </div>
-          </div>
-          <div className="system-page-kpi-grid">
-            {statItems.map((item) => (
-              <div key={item.label} className="system-page-kpi">
-                <span className="system-page-kpi__label">{item.label}</span>
-                <div className="system-page-kpi__value">{item.value}</div>
-                <span className="system-page-kpi__hint">{item.hint}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <GovernanceSummaryBar
+          title={t('auth.security.hero.title')}
+          metrics={statItems.map((item) => ({
+            key: item.label,
+            label: item.label,
+            value: item.value,
+          }))}
+        />
 
         <PageSplitLayout
           rail={

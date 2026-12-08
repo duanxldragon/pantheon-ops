@@ -17,6 +17,7 @@ import { IconEye, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
 import { AppDrawer, AppModal, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import '../../shared/ops-shared.css';
 import {
   cancelK8sInstall,
   createK8sInstall,
@@ -189,7 +190,7 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
   );
 
   return (
-    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+    <Space direction="vertical" size={12} className="ops-full-width">
       <Space>
         <Button icon={<IconRefresh />} loading={loading} onClick={() => void loadData()}>
           {t('common.refresh')}
@@ -266,13 +267,13 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
       >
         {logLoading ? <PageLoading /> : null}
         {!logLoading && logData ? (
-          <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Space style={{ justifyContent: 'space-between', width: '100%' }}>
+          <Space direction="vertical" size={16} className="ops-full-width">
+            <div className="ops-flex-between">
               <Tag color={installStatusColor(logData.status)}>{logData.status}</Tag>
               <Button size="small" icon={<IconRefresh />} onClick={() => logTarget && void loadLogs(logTarget)}>
                 {t('common.refresh')}
               </Button>
-            </Space>
+            </div>
             {logData.steps && logData.steps.length > 0 ? (
               <Steps direction="vertical" size="small">
                 {logData.steps.map((step) => (

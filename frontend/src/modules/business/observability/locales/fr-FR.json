@@ -128,5 +128,13 @@
   "business.observability.alertCenter.eventDetail.openArgoCD": "Ouvrir l'application ArgoCD",
   "business.observability.alertCenter.eventDetail.dispositionPersistedHint": "Les actions d'acquittement, de mise en silence et de résolution sont enregistrées dans le moteur d'alertes backend.",
   "business.observability.alertCenter.eventDetail.dispositionFailed": "Échec de l'envoi du traitement de l'alerte",
-  "business.observability.metrics.limit": "Séries max"
+  "business.observability.metrics.limit": "Séries max",
+  "business.observability.monitoring.targetType.host": "Hôte",
+  "business.observability.monitoring.targetType.k8s_cluster": "Cluster Kubernetes",
+  "business.observability.monitoring.targetType.other": "Autre",
+  "business.observability.alertCenter.hero.onPageSuffix": " (page)",
+  "business.observability.monitoring.linkedInstanceBanner": "Affichage du contexte de supervision lié à l’instance de service #{{id}} ({{name}})",
+  "business.observability.monitoring.backToInstance": "Retour à l’instance de service",
+  "business.observability.monitoring.clearInstanceFilter": "Afficher toutes les cibles",
+  "business.observability.monitoring.instanceTargetEmpty": "Aucune cible de collecte n’est encore enregistrée pour l’hôte de cette instance de service"
 }

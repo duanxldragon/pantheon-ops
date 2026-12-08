@@ -1356,7 +1356,6 @@ const I18nList: React.FC = () => {
   const renderPageContent = () => (
     <Space direction="vertical" size={12} className="system-page-template i18n-list-page">
       <GovernanceSummaryBar
-        eyebrow={t('i18n.hero.eyebrow')}
         title={t('i18n.hero.title')}
         description={t('i18n.hero.desc')}
         metrics={heroStats.slice(0, 3).map((item) => ({

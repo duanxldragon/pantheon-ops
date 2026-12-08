@@ -22,6 +22,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import {
   AppModal,
   AppTable,
+  ChartBox,
   ListHeaderActions,
   PageEmpty,
   PageError,
@@ -32,8 +33,8 @@ import {
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import MetricCardGrid from '../../shared/MetricCardGrid';
-import OpsChartBox from '../../shared/OpsChartBox';
 import StatusBadge, { type StatusTone } from '../../shared/StatusBadge';
+import '../../shared/ops-shared.css';
 import {
   acknowledgeK8sSyncDrift,
   createK8sSyncSource,
@@ -71,13 +72,36 @@ const LIFECYCLE_TONES: Record<string, StatusTone> = {
   Deleted: 'neutral',
 };
 
-const LIFECYCLE_NODE_COLORS: Record<string, string> = {
-  Managed: '#059669',
-  Discovered: '#0284c7',
-  Drifted: '#d97706',
-  Unreachable: '#dc2626',
-  Deleted: '#6b7280',
-};
+function readLifecycleNodeColors(): Record<string, string> {
+  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') {
+    return {
+      Managed: 'rgb(0, 180, 42)',
+      Discovered: 'rgb(52, 145, 250)',
+      Drifted: 'rgb(255, 125, 0)',
+      Unreachable: 'rgb(245, 63, 63)',
+      Deleted: 'rgb(134, 144, 156)',
+      fallback: 'rgb(22, 93, 255)',
+    };
+  }
+  const style = getComputedStyle(document.documentElement);
+  const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  return {
+    Managed: token('--color-success', 'rgb(0, 180, 42)'),
+    Discovered: token('--color-info', 'rgb(52, 145, 250)'),
+    Drifted: token('--color-warning', 'rgb(255, 125, 0)'),
+    Unreachable: token('--color-error', 'rgb(245, 63, 63)'),
+    Deleted: token('--text-tertiary', 'rgb(134, 144, 156)'),
+    fallback: token('--brand-primary', 'rgb(22, 93, 255)'),
+  };
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 const TASK_STATUS_TONES: Record<string, StatusTone> = {
   completed: 'success',
@@ -222,6 +246,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
 
   const lineageChartOption = useMemo<EChartsCoreOption | null>(() => {
     if (lineage.nodes.length === 0) return null;
+    const nodeColors = readLifecycleNodeColors();
     const kinds = Array.from(new Set(lineage.nodes.map((n) => n.kind || 'Resource')));
     return {
       tooltip: {
@@ -243,13 +268,13 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
             repulsion: 420,
             edgeLength: [95, 180],
             gravity: 0.08,
-            layoutAnimation: true,
+            layoutAnimation: !prefersReducedMotion(),
           },
           emphasis: {
             focus: 'adjacency',
             edgeLabel: {
               show: true,
-              fontSize: 11,
+              fontSize: 12,
             },
             lineStyle: {
               width: 2.5,
@@ -266,12 +291,12 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
               category: kinds.indexOf(n.kind || 'Resource'),
               symbolSize,
               itemStyle: {
-                color: LIFECYCLE_NODE_COLORS[n.lifecycleState || ''] || '#4f46e5',
+                color: nodeColors[n.lifecycleState || ''] || nodeColors.fallback,
               },
               label: {
                 show: true,
                 position: 'bottom',
-                fontSize: 11,
+                fontSize: 12,
                 formatter: n.name.length > 22 ? `${n.name.slice(0, 20)}…` : n.name,
               },
               rawNode: n,
@@ -416,7 +441,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
 
   const taskColumns = useMemo<ColumnProps<K8sSyncTaskRow>[]>(
     () => [
-      { title: 'ID', dataIndex: 'id', width: 80 },
+      { title: t('business.k8s.sync.field.id'), dataIndex: 'id', width: 80 },
       { title: t('business.k8s.sync.field.source'), dataIndex: 'sourceName', width: 160, render: (_: unknown, row) => row.sourceName || `#${row.sourceId}` },
       {
         title: t('business.k8s.sync.field.status'),
@@ -524,7 +549,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
               placeholder={t('business.k8s.rbac.field.cluster')}
               value={clusterId}
               onChange={(val) => setClusterId(val)}
-              style={{ width: 200 }}
+              className="ops-select-200"
             >
               {clusters.map((cluster) => (
                 <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
@@ -535,7 +560,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
               placeholder={t('business.k8s.sync.field.lifecycle')}
               value={lifecycleFilter || undefined}
               onChange={(val) => setLifecycleFilter(String(val ?? ''))}
-              style={{ width: 160 }}
+              className="ops-select-160"
             >
               {Object.keys(LIFECYCLE_TONES).map((state) => (
                 <Select.Option key={state} value={state}>
@@ -605,7 +630,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
             <Tabs.TabPane key="lineage" title={`${t('business.k8s.sync.tab.lineage')} (${lineage.nodes.length})`}>
               <Space direction="vertical" size={12} className="system-page-template">
                 <Alert type="info" content={t('business.k8s.sync.lineageHint')} />
-                <OpsChartBox
+                <ChartBox
                   option={lineageChartOption}
                   empty={lineage.nodes.length === 0}
                   emptyDescription={t('business.k8s.sync.emptyLineage')}
@@ -663,7 +688,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
             </Select>
           </Form.Item>
           <Form.Item field="syncIntervalSec" label={t('business.k8s.sync.field.intervalSeconds')}>
-            <InputNumber min={30} max={86400} style={{ width: '100%' }} />
+            <InputNumber min={30} max={86400} className="ops-full-width" />
           </Form.Item>
           <Form.Item field="enabled" label={t('common.enabled')} triggerPropName="checked">
             <Switch />
@@ -685,7 +710,7 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
       >
         <Form form={ownershipForm} layout="vertical">
           <Form.Item field="businessScopeId" label={t('business.k8s.rbac.field.businessScopeId')}>
-            <InputNumber min={0} style={{ width: '100%' }} />
+            <InputNumber min={0} className="ops-full-width" />
           </Form.Item>
           <Form.Item field="appName" label={t('business.k8s.sync.field.appName')}>
             <Input />

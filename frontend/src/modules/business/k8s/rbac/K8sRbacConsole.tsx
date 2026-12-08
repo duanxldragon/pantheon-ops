@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -31,6 +32,7 @@ import {
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import StatusBadge, { type StatusTone } from '../../shared/StatusBadge';
+import '../../shared/ops-shared.css';
 import {
   acknowledgeK8sRbacDrift,
   approveK8sRbacGrant,
@@ -57,6 +59,31 @@ import {
 export interface K8sRbacConsoleProps {
   readonly clusters?: K8sClusterRow[];
   readonly canManage?: boolean;
+  readonly initialClusterId?: number;
+  readonly onClusterChange?: (clusterId: number | undefined) => void;
+}
+
+function RbacClusterQuickLinks({ clusterId }: { readonly clusterId: number }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { hasPerm } = usePermission();
+  const canViewCluster = hasPerm('business:k8s:cluster:view');
+  const canViewWorkloads = hasPerm('business:k8s:workload:list');
+
+  return (
+    <Space size={6} wrap>
+      {canViewCluster ? (
+        <Button size="mini" onClick={() => navigate(`/business/k8s/cluster/${clusterId}`)}>
+          {t('business.k8s.contextBar.viewClusterScope')}
+        </Button>
+      ) : null}
+      {canViewWorkloads ? (
+        <Button size="mini" onClick={() => navigate(`/business/k8s/workload?clusterId=${clusterId}`)}>
+          {t('business.k8s.cluster.openWorkloads')}
+        </Button>
+      ) : null}
+    </Space>
+  );
 }
 
 const DEFAULT_ROLE_TEMPLATES: K8sRbacRoleTemplate[] = [
@@ -95,8 +122,14 @@ function templateScopesLabel(tpl: K8sRbacRoleTemplate): string {
   return tpl.scope || 'namespace';
 }
 
-export default function K8sRbacConsole({ clusters: propClusters, canManage: propCanManage }: K8sRbacConsoleProps) {
+export default function K8sRbacConsole({
+  clusters: propClusters,
+  canManage: propCanManage,
+  initialClusterId,
+  onClusterChange,
+}: K8sRbacConsoleProps) {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const { hasPerm } = usePermission();
 
   const canCreateGrant = propCanManage ?? hasPerm('business:k8s:rbac:create');
@@ -111,7 +144,21 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
   const clusters = propClusters ?? fetchedClusters;
 
   const [subTab, setSubTab] = useState<'grants' | 'tenantGrants' | 'drifts'>('grants');
-  const [clusterId, setClusterId] = useState<number | undefined>();
+  const [clusterId, setClusterId] = useState<number | undefined>(() => {
+    if (initialClusterId && initialClusterId > 0) return initialClusterId;
+    if (typeof globalThis.window === 'undefined') return undefined;
+    const fromQuery = Number(new URLSearchParams(globalThis.window.location.search).get('clusterId'));
+    return fromQuery > 0 ? fromQuery : undefined;
+  });
+
+  const prevInitialClusterIdRef = useRef(initialClusterId);
+  useEffect(() => {
+    if (prevInitialClusterIdRef.current === initialClusterId) return;
+    prevInitialClusterIdRef.current = initialClusterId;
+    queueMicrotask(() => {
+      setClusterId(initialClusterId && initialClusterId > 0 ? initialClusterId : undefined);
+    });
+  }, [initialClusterId]);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [keyword, setKeyword] = useState<string>('');
   const [grantPage, setGrantPage] = useState(1);
@@ -183,7 +230,7 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
           pageSize: grantPageSize,
         }),
         getK8sTenantClusterGrants({ clusterId }),
-        getK8sRbacDrifts({ clusterId }),
+        canAckDrift ? getK8sRbacDrifts({ clusterId }) : Promise.resolve({ items: [] }),
       ]);
       const tplList = Array.isArray(tplRes) ? tplRes : tplRes?.items;
       setTemplates(tplList && tplList.length > 0 ? tplList : DEFAULT_ROLE_TEMPLATES);
@@ -196,7 +243,7 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
     } finally {
       setLoading(false);
     }
-  }, [clusterId, grantPage, grantPageSize, statusFilter, t]);
+  }, [canAckDrift, clusterId, grantPage, grantPageSize, statusFilter, t]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -269,6 +316,23 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
     clusters.forEach((c) => map.set(c.id, c.name));
     return map;
   }, [clusters]);
+
+  const activeCluster = useMemo(
+    () => (clusterId ? clusters.find((c) => c.id === clusterId) : undefined),
+    [clusterId, clusters],
+  );
+  const activeGrantCount = useMemo(
+    () => grants.filter((g) => g.status === 'Active').length,
+    [grants],
+  );
+  const attentionGrantCount = useMemo(
+    () => grants.filter((g) => g.status === 'Drifted' || g.status === 'Failed').length,
+    [grants],
+  );
+  const openDriftCount = useMemo(
+    () => drifts.filter((d) => d.status === 'open').length,
+    [drifts],
+  );
 
   const filteredGrants = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -551,13 +615,57 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
 
   return (
     <Space direction="vertical" size={16} className="system-page-template">
+      <section role="region" aria-label={t('business.k8s.rbac.scopeSummaryTitle')}>
+        <Alert
+          type={attentionGrantCount > 0 || openDriftCount > 0 ? 'warning' : 'info'}
+          title={t('business.k8s.rbac.scopeSummaryTitle')}
+          content={
+            <Space direction="vertical" size={6} className="ops-full-width">
+              <Space size={8} wrap>
+                <Tag color="arcoblue" size="small">
+                  {activeCluster
+                    ? `${activeCluster.name} (${activeCluster.environment})`
+                    : t('business.k8s.rbac.allClustersScope', { count: clusters.length })}
+                </Tag>
+                {activeCluster?.businessScopeName ? (
+                  <Tag size="small">
+                    {`${t('business.k8s.contextBar.scope')}: ${activeCluster.businessScopeName}`}
+                  </Tag>
+                ) : null}
+                <Tag color="green" size="small">
+                  {t('business.k8s.rbac.summaryActiveGrants', { count: activeGrantCount })}
+                </Tag>
+                <Tag size="small">
+                  {t('business.k8s.rbac.summaryTenantBoundaries', { count: tenantGrants.length })}
+                </Tag>
+                <Tag color={attentionGrantCount + openDriftCount > 0 ? 'orange' : 'gray'} size="small">
+                  {t('business.k8s.rbac.summaryAttentionItems', {
+                    count: attentionGrantCount + openDriftCount,
+                  })}
+                </Tag>
+              </Space>
+              <Space size={8} wrap>
+                {openDriftCount > 0 && subTab !== 'drifts' ? (
+                  <Button size="mini" onClick={() => setSubTab('drifts')}>
+                    {t('business.k8s.rbac.openDriftsTab', { count: openDriftCount })}
+                  </Button>
+                ) : null}
+                {inRouter && clusterId ? <RbacClusterQuickLinks clusterId={clusterId} /> : null}
+              </Space>
+            </Space>
+          }
+        />
+      </section>
+
       <SearchToolbar
         keyword={keyword}
         onKeywordChange={setKeyword}
         keywordPlaceholder={t('business.k8s.rbac.field.subject')}
+        hasActiveFilters={Boolean(keyword || clusterId || statusFilter)}
         onClearAll={() => {
           setKeyword('');
           setClusterId(undefined);
+          onClusterChange?.(undefined);
           setStatusFilter('');
           setGrantPage(1);
         }}
@@ -565,13 +673,15 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
           <>
             <Select
               allowClear
+              aria-label={t('business.k8s.rbac.field.cluster')}
               placeholder={t('business.k8s.rbac.field.cluster')}
               value={clusterId}
               onChange={(val) => {
                 setClusterId(val);
+                onClusterChange?.(val);
                 setGrantPage(1);
               }}
-              style={{ width: 200 }}
+              className="ops-select-200"
             >
               {clusters.map((cluster) => (
                 <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
@@ -585,7 +695,7 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
                 setStatusFilter(String(val ?? ''));
                 setGrantPage(1);
               }}
-              style={{ width: 160 }}
+              className="ops-select-160"
             >
               {Object.keys(GRANT_STATUS_TONE).map((status) => (
                 <Select.Option key={status} value={status}>
@@ -731,7 +841,7 @@ export default function K8sRbacConsole({ clusters: propClusters, canManage: prop
             </Select>
           </Form.Item>
           <Form.Item field="userId" label="Ops User ID" rules={[{ required: true, message: t('common.required') }]}>
-            <InputNumber min={1} placeholder="1" style={{ width: '100%' }} />
+            <InputNumber min={1} placeholder="1" className="ops-full-width" />
           </Form.Item>
           <Form.Item field="username" label={t('business.k8s.rbac.field.subject')}>
             <Input placeholder="alice" />

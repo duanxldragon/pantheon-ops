@@ -58,6 +58,7 @@ import { formatDateTime } from '../../../../core/format/dateTime';
 import { hostReliability, type HostReliabilityTone } from './reliability';
 import CmdbHostForm from './CmdbHostForm';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 import '../cmdb.css';
 
 const statusColorMap: Record<string, string> = {
@@ -142,7 +143,7 @@ function buildHostColumns({
           <Tag color={osColorMap[row.os] || 'gray'}>
             {t(`business.cmdb.host.os.${row.os}`)}
           </Tag>
-          <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+          <span className="ops-text-tertiary-caption">
             {row.osVersion || '-'}
           </span>
         </Space>
@@ -179,7 +180,7 @@ function buildHostColumns({
             <Tag color={reliabilityColorMap[reliability.tone] || 'gray'}>
               {t(`business.cmdb.host.reliability.${reliability.level}`)}
             </Tag>
-            <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+            <span className="ops-text-tertiary-caption">
               {row.connectivityObservedAt
                 ? formatDateTime(row.connectivityObservedAt)
                 : t('business.cmdb.host.reliability.unknown')}
@@ -196,7 +197,7 @@ function buildHostColumns({
         row.businessScopeName ? (
           <Space direction="vertical" size={2}>
             <span>{row.businessScopeName}</span>
-            <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>
+            <span className="ops-text-tertiary-caption">
               {row.businessScopeCode || '-'}
             </span>
           </Space>
@@ -564,7 +565,6 @@ export default function CmdbHostList() {
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
           icon={<IconDesktop />}
-          eyebrow={t('business.cmdb.host.hero.eyebrow')}
           title={t('business.cmdb.host.title')}
           description={t('business.cmdb.host.hero.title')}
           metrics={heroStats.slice(0, 4).map((item) => ({
