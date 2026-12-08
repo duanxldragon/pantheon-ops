@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-08-ops-v0211-foundation-consumption",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.21.1",
+    "foundationCommit": "f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150",
+    "environment": "Windows host + isolated MySQL 8.0 + Redis (127.0.0.1:6379) + Node v24.14.0 + Go 1.26 + Vite 8.4.1 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "906e4aa0"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.21.1 && npm run rebuild:from-base -- --target .tmp/clean-base-overlay && node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Locked official GitHub release pantheon-base-v0.21.1 (f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150), staged 5093 files in .tmp/clean-base-overlay, verified 54 business overlay paths and 901 shared files with 0 unexpected drift and 36 derived business migrations."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run check:business-foundation && npm run check:inheritance-contract && npm run check:ui-quality-gate && npm run check:docs-frontmatter && npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "901 shared files 0 unexpected drift on live Ops worktree, business foundation (boundaries, overlay, UI contract <=2 inline styles, and script unit tests) PASS, inheritance contract PASS, task-packet & evidence strict checks PASS."
+    },
+    {
+      "command": "npm run audit:i18n-locales && npm run type-check && npm run lint && npx vitest run tests/unit/core/layout/useLayoutMenu.test.tsx tests/unit/business/service/service-instance-monitoring.test.tsx tests/unit/business/observability/observability-deeplink.test.ts tests/unit/business/k8s/workload-anomaly-triage.test.tsx tests/unit/business/k8s/k8s-context-and-rbac-sync.test.tsx tests/unit/business/cicd/argocd-detail.test.tsx && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "5 locales x 5796 keys aligned, 0 TS errors, 0 ESLint errors, inherited useLayoutMenu.test.tsx 9/9 PASS + Stage 1/3 unit tests 17/17 PASS, all 15 prebuild contracts + Vite production build PASS."
+    },
+    {
+      "command": "Isolated real-backend Playwright smoke on upgraded v0.21.1 stack: tests/smoke/platform/shell-visual-contract.spec.ts tests/smoke/business/service/ServiceCatalog.nav.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "shell-visual-contract.spec.ts 17/17 PASS (confirming multi-tab visible SearchToolbar readiness on /system/i18n) and ServiceCatalog.nav.spec.ts 3/3 PASS on v0.21.1 shared sidebar."
+    }
+  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [],
+  "runtimeMetrics": [
+    "Shared drift vs pantheon-base-v0.21.1: 0 unexpected across 901 shared files; Inherited sidebar unit tests: 9/9 PASS; Shell visual contract smoke: 17/17 PASS; ServiceCatalog navigation smoke: 3/3 PASS; Login page diff: 0."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/applications",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-04-instance-detail-monitoring-up-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
+    ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/commands.json",
+    ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+    ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/pr-body.md"
+  ]
+}

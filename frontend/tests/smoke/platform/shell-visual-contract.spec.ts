@@ -1001,7 +1001,13 @@ test('system filter panels and governance bars keep one formal rhythm', async ({
   for (const path of searchToolbarPages) {
     await navigateInShell(page, path);
     await expect(
-      page.locator('.search-toolbar .search-toolbar__body').first(),
+      page
+        .locator('.search-toolbar:visible')
+        .last()
+        .locator(
+          '.search-toolbar__keyword, .search-toolbar__inline .arco-select-view, .search-toolbar__inline .arco-btn',
+        )
+        .first(),
       `${path} search toolbar ready`,
     ).toBeVisible({ timeout: 20000 });
     const cssVariables = await readRootCssVariables(page, ['--shell-filter-control-min-height']);

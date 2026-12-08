@@ -1096,21 +1096,26 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
         globalThis.open(selected.path, '_blank', 'noopener,noreferrer');
         return;
       }
-      navigate(key);
+      if (key !== location.pathname || Boolean(location.search)) {
+        navigate(key);
+      }
       setMobileNavOpen(false);
     },
-    [menuTree, navigate],
+    [location.pathname, location.search, menuTree, navigate],
   );
   const currentRouteTitleKey = resolveRouteTitleKey(matchedRoute, location.pathname);
   const activeMenuPath = pickText(matchedRoute?.activeMenu, location.pathname);
   const { isPathEntitled } = usePlanEntitlements();
-  const isPathAccessible = (path: string) => {
-    if (!isPathEntitled(path)) {
-      return false;
-    }
-    const permission = findRouteByPath(path)?.pagePermission;
-    return !permission || hasPerm(permission);
-  };
+  const isPathAccessible = useCallback(
+    (path: string) => {
+      if (!isPathEntitled(path)) {
+        return false;
+      }
+      const permission = findRouteByPath(path)?.pagePermission;
+      return !permission || hasPerm(permission);
+    },
+    [hasPerm, isPathEntitled],
+  );
   const accessibleTabs = selectAccessibleTabs(openedTabs, isPathAccessible);
   const {
     visibleMenuTree,
@@ -1129,6 +1134,7 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
     routeActiveMenu: matchedRoute?.activeMenu,
     currentRouteTitleKey,
     isPathEntitled,
+    isPathAccessible,
     t,
     handleMenuNavigation,
   });

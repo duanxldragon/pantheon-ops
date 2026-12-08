@@ -109,6 +109,23 @@
       "screenshots": [
         ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png"
       ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/observability/monitoring",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-07-monitoring-targets-linked-instance-1440-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-07-monitoring-targets-linked-instance-1440-dark.png"
+      ]
     }
   ],
   "linkage": {

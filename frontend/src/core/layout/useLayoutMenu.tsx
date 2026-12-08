@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Menu } from '@arco-design/web-react';
 import { type MenuNode, findFirstNavigableMenuPath } from '../../modules/system/iam/menu/api';
 import { renderMenuIcon } from '../menu/icon';
@@ -16,7 +16,8 @@ type NavigateToPath = (path: string) => void;
 
 interface MenuRenderOptions {
   handleMenuNavigation: NavigateToPath;
-  isPathEntitled: (path: string) => boolean;
+  canNavigateToPath: (path: string) => boolean;
+  selectedMenuPath: string;
   t: TranslateLabel;
 }
 
@@ -35,19 +36,23 @@ function findMenuTitleKey(nodes: MenuNode[], path: string): string | undefined {
   return undefined;
 }
 
-function findSelectedMenuPath(nodes: MenuNode[], path: string): string {
+function findMatchedMenuPath(nodes: MenuNode[], path: string): string | undefined {
   for (const item of nodes) {
     if (item.path === path || item.activeMenu === path) {
       return item.path;
     }
     if (item.children?.length) {
-      const childPath = findSelectedMenuPath(item.children, path);
+      const childPath = findMatchedMenuPath(item.children, path);
       if (childPath) {
         return childPath;
       }
     }
   }
-  return path;
+  return undefined;
+}
+
+function findSelectedMenuPath(nodes: MenuNode[], path: string): string {
+  return findMatchedMenuPath(nodes, path) ?? path;
 }
 
 function findMenuTrail(nodes: MenuNode[], path: string, ancestors: MenuNode[] = []): MenuNode[] {
@@ -81,18 +86,64 @@ export function findMenuNodeByPath(nodes: MenuNode[], path: string): MenuNode | 
   return undefined;
 }
 
+function isRoutablePageMenu(
+  item: MenuNode,
+  canNavigateToPath: (path: string) => boolean,
+): boolean {
+  if (item.type === 'M' || !item.path) {
+    return false;
+  }
+  if (item.isExternal === 1) {
+    return true;
+  }
+  if (!canNavigateToPath(item.path)) {
+    return false;
+  }
+  return Boolean(findRouteByPath(item.path) ?? item.component);
+}
+
+function findFirstAccessibleChildPath(
+  nodes: MenuNode[],
+  canNavigateToPath: (path: string) => boolean,
+): string | undefined {
+  for (const item of nodes) {
+    if (item.isExternal !== 1 && isRoutablePageMenu(item, canNavigateToPath)) {
+      return item.path;
+    }
+    if (item.children?.length) {
+      const childPath = findFirstAccessibleChildPath(item.children, canNavigateToPath);
+      if (childPath) {
+        return childPath;
+      }
+    }
+  }
+  const fallback = findFirstNavigableMenuPath(nodes);
+  return fallback && canNavigateToPath(fallback) ? fallback : undefined;
+}
+
 function findMenuNavigationPath(
   item: MenuNode,
-  isPathEntitled: (path: string) => boolean,
+  canNavigateToPath: (path: string) => boolean,
 ): string | undefined {
-  if (item.path && findRouteByPath(item.path) && isPathEntitled(item.path)) {
+  if (isRoutablePageMenu(item, canNavigateToPath)) {
     return item.path;
   }
-  return item.children?.length ? findFirstNavigableMenuPath(item.children) || undefined : undefined;
+  return item.children?.length
+    ? findFirstAccessibleChildPath(item.children, canNavigateToPath)
+    : undefined;
 }
 
 function preloadRouteByPath(path: string) {
   preloadRouteComponent(path).catch(() => undefined);
+}
+
+function stopEnterKeyPropagation(event: ReactKeyboardEvent<HTMLButtonElement>) {
+  // Arco Menu's outer header/item listens for keydown(Enter) AND click.
+  // Stopping Enter keydown propagation lets the native <button> emit a single
+  // click event so SubMenu toggles once instead of opening and snapping shut.
+  if (event.key === 'Enter') {
+    event.stopPropagation();
+  }
 }
 
 function renderMenuItems(nodes: MenuNode[], options: MenuRenderOptions, level = 0): ReactNode[] {
@@ -110,7 +161,8 @@ function renderMenuItems(nodes: MenuNode[], options: MenuRenderOptions, level = 
     ].join(' ');
 
     if (item.children && item.children.length > 0) {
-      const navigationPath = findMenuNavigationPath(item, options.isPathEntitled);
+      const navigationPath = findMenuNavigationPath(item, options.canNavigateToPath);
+      const isSelfSelected = Boolean(item.path && options.selectedMenuPath === item.path);
       const handleGroupNavigation = () => {
         if (navigationPath) {
           options.handleMenuNavigation(navigationPath);
@@ -120,8 +172,15 @@ function renderMenuItems(nodes: MenuNode[], options: MenuRenderOptions, level = 
       return (
         <Menu.SubMenu
           key={item.id.toString()}
+          className={isSelfSelected ? 'app-shell__submenu--self-selected' : undefined}
           title={
-            <button type="button" className={entryClassName} onClick={handleGroupNavigation}>
+            <button
+              type="button"
+              className={entryClassName}
+              aria-current={isSelfSelected ? 'page' : undefined}
+              onClick={handleGroupNavigation}
+              onKeyDown={stopEnterKeyPropagation}
+            >
               <span className={iconClassName}>{renderMenuIcon(item.icon)}</span>
               <span className="app-shell__menu-entry-copy">
                 <span className="app-shell__menu-entry-label">{options.t(item.titleKey)}</span>
@@ -134,9 +193,7 @@ function renderMenuItems(nodes: MenuNode[], options: MenuRenderOptions, level = 
       );
     }
 
-    const handleLeafNavigation = () => {
-      options.handleMenuNavigation(item.path);
-    };
+    const isLeafSelected = Boolean(item.path && options.selectedMenuPath === item.path);
     const handleLeafPreload = () => {
       preloadRouteByPath(item.path);
     };
@@ -146,9 +203,10 @@ function renderMenuItems(nodes: MenuNode[], options: MenuRenderOptions, level = 
         <button
           type="button"
           className={entryClassName}
-          onClick={handleLeafNavigation}
+          aria-current={isLeafSelected ? 'page' : undefined}
           onMouseEnter={handleLeafPreload}
           onFocus={handleLeafPreload}
+          onKeyDown={stopEnterKeyPropagation}
         >
           <span className={iconClassName}>{renderMenuIcon(item.icon)}</span>
           <span className="app-shell__menu-entry-copy">
@@ -201,25 +259,27 @@ function isHiddenByCapabilities(item: MenuNode, caps: CapabilityFilter): boolean
 }
 
 // isNavigableGroup keeps a group that still has a visible child, or that
-// navigates somewhere the plan includes. Resolving the navigation target
-// against the filtered children stops a hidden child from keeping its parent
-// group alive as an empty expandable row.
+// navigates somewhere accessible. Pure directory nodes (type === 'M') with zero
+// visible children are always dropped so empty expandable/404 rows never render.
 function isNavigableGroup(
   item: MenuNode,
   children: MenuNode[],
-  entitled: boolean,
-  isPathEntitled: (path: string) => boolean,
+  canNavigate: boolean,
+  canNavigateToPath: (path: string) => boolean,
 ): boolean {
   if (children.length > 0) {
     return true;
   }
-  return entitled && Boolean(findMenuNavigationPath({ ...item, children }, isPathEntitled));
+  if (item.type === 'M') {
+    return false;
+  }
+  return canNavigate && Boolean(findMenuNavigationPath({ ...item, children }, canNavigateToPath));
 }
 
 function filterMenuTreeByCapabilities(
   nodes: MenuNode[],
   caps: CapabilityFilter,
-  isPathEntitled: (path: string) => boolean,
+  canNavigateToPath: (path: string) => boolean,
 ): MenuNode[] {
   const filtered: MenuNode[] = [];
   for (const item of nodes) {
@@ -227,12 +287,13 @@ function filterMenuTreeByCapabilities(
       continue;
     }
     const children = item.children?.length
-      ? filterMenuTreeByCapabilities(item.children, caps, isPathEntitled)
+      ? filterMenuTreeByCapabilities(item.children, caps, canNavigateToPath)
       : [];
-    const entitled = !item.path || isPathEntitled(item.path);
-    const keep = item.children?.length
-      ? isNavigableGroup(item, children, entitled, isPathEntitled)
-      : entitled;
+    const canNavigate = !item.path || canNavigateToPath(item.path);
+    const keep =
+      item.type === 'M' || Boolean(item.children?.length)
+        ? isNavigableGroup(item, children, canNavigate, canNavigateToPath)
+        : canNavigate;
     if (!keep) {
       continue;
     }
@@ -252,6 +313,8 @@ export interface UseLayoutMenuOptions {
   currentRouteTitleKey?: string;
   /** Plan/feature filter resolved from the module route registry. */
   isPathEntitled: (path: string) => boolean;
+  /** Combined plan + RBAC pagePermission check when available. */
+  isPathAccessible?: (path: string) => boolean;
   t: TranslateLabel;
   handleMenuNavigation: NavigateToPath;
 }
@@ -277,18 +340,21 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
     routeActiveMenu,
     currentRouteTitleKey,
     isPathEntitled,
+    isPathAccessible,
     t,
     handleMenuNavigation,
   } = options;
+
+  const canNavigateToPath = isPathAccessible ?? isPathEntitled;
 
   const visibleMenuTree = useMemo(
     () =>
       filterMenuTreeByCapabilities(
         menuTree,
         { orgEnabled, tenantEnabled, tenantScoped },
-        isPathEntitled,
+        canNavigateToPath,
       ),
-    [menuTree, orgEnabled, tenantEnabled, tenantScoped, isPathEntitled],
+    [menuTree, orgEnabled, tenantEnabled, tenantScoped, canNavigateToPath],
   );
 
   const currentMenuTitleKey = useMemo(
@@ -352,8 +418,14 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
     t,
   ]);
 
+  // Expand all ancestor submenus plus the terminal node itself when it is a
+  // routable parent submenu (e.g. 业务域 /business/business-scope or 服务目录
+  // /business/service-catalog) that still has visible children.
   const menuOpenKeys = useMemo(
-    () => menuTrail.slice(0, -1).map((item) => item.id.toString()),
+    () =>
+      menuTrail
+        .filter((item, index) => index < menuTrail.length - 1 || Boolean(item.children?.length))
+        .map((item) => item.id.toString()),
     [menuTrail],
   );
 
@@ -361,10 +433,11 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
     () =>
       renderMenuItems(visibleMenuTree, {
         handleMenuNavigation,
-        isPathEntitled,
+        canNavigateToPath,
+        selectedMenuPath,
         t,
       }),
-    [handleMenuNavigation, isPathEntitled, t, visibleMenuTree],
+    [canNavigateToPath, handleMenuNavigation, selectedMenuPath, t, visibleMenuTree],
   );
 
   return {
