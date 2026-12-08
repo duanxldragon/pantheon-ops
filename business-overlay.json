@@ -153,7 +153,9 @@
     "tests/scripts/ci-workflow-dispatch.test.mjs",
     "tests/scripts/quality-workflow.test.mjs",
     "config/review-loop-legacy-artifacts.json",
-    "tests/scripts/workflow-method-consumption.test.mjs"
+    "tests/scripts/workflow-method-consumption.test.mjs",
+    "scripts/verify-slice.mjs",
+    "tests/scripts/verify-slice.test.mjs"
   ],
   "backendModules": [
     {

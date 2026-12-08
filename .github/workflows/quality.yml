@@ -230,6 +230,9 @@ jobs:
       - name: Check UI quality gate
         run: npm run check:ui-quality-gate
 
+      - name: Check permission contract
+        run: npm run check:harness-permission-contract
+
       - name: Check business UI contract
         run: npm run check:business-ui-contract
 

@@ -566,11 +566,12 @@ function fileHash(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
 
-function writeReport(targetRoot, baseCommit, copiedBusiness, copiedRepository, rewritten, generated) {
+function writeReport(targetRoot, baseCommit, copiedBusiness, copiedRepository, rewritten, generated, extra = {}) {
   const owned = [...new Set([...copiedBusiness, ...copiedRepository, ...generated])].sort();
   const report = {
     schemaVersion: 1,
     baseCommit,
+    ...extra,
     ownedFiles: owned.map((file) => ({ path: file, sha256: fileHash(path.join(targetRoot, file)) })),
     rewrittenGoImports: rewritten,
     generatedFiles: generated.sort(),
@@ -580,7 +581,7 @@ function writeReport(targetRoot, baseCommit, copiedBusiness, copiedRepository, r
   return report;
 }
 
-export function assembleConsumerTree({ opsRoot = defaultOpsRoot, snapshot, targetRoot, manifestPath } = {}) {
+export function assembleConsumerTree({ opsRoot = defaultOpsRoot, snapshot, targetRoot, manifestPath, reportExtra = {} } = {}) {
   const resolvedManifest = manifestPath ?? path.join(opsRoot, 'business-overlay.json');
   const manifest = JSON.parse(fs.readFileSync(resolvedManifest, 'utf8'));
   assertSafeManifest(manifest);
@@ -624,8 +625,53 @@ export function assembleConsumerTree({ opsRoot = defaultOpsRoot, snapshot, targe
   if (Object.keys(manifest.goDependencies ?? {}).length > 0) {
     generated.push(...normalizeGoDependencies(resolvedTarget));
   }
-  const report = writeReport(resolvedTarget, baseCommit, copiedBusiness, copiedRepository, rewritten, generated);
+  const report = writeReport(resolvedTarget, baseCommit, copiedBusiness, copiedRepository, rewritten, generated, reportExtra);
   return { targetRoot: resolvedTarget, report };
+}
+
+export function previewWithLocalBase({
+  opsRoot = defaultOpsRoot,
+  localBaseRoot,
+  targetRoot = '.tmp/dev-local-base-overlay',
+  manifestPath,
+} = {}) {
+  if (process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true') {
+    throw new Error('--dev-local-base is strictly forbidden in CI; use official GitHub releases');
+  }
+  if (!localBaseRoot) {
+    throw new Error('--dev-local-base requires a local pantheon-base path');
+  }
+  const resolvedOps = path.resolve(opsRoot);
+  const resolvedBase = path.resolve(resolvedOps, localBaseRoot);
+  if (!fs.existsSync(path.join(resolvedBase, 'backend', 'go.mod')) || !fs.existsSync(path.join(resolvedBase, 'frontend', 'package.json'))) {
+    throw new Error(`Invalid local pantheon-base directory: ${resolvedBase}`);
+  }
+  const resolvedTarget = path.resolve(resolvedOps, targetRoot);
+  const normalizedTarget = resolvedTarget.replaceAll('\\', '/');
+  if (!normalizedTarget.includes('/.tmp/')) {
+    throw new Error('--dev-local-base may only write into an ephemeral .tmp/ directory; refusing to overwrite tracked repository paths');
+  }
+  let headSha = 'worktree';
+  const headRes = spawnSync('git', ['-C', resolvedBase, 'rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  if (headRes.status === 0 && headRes.stdout.trim()) {
+    headSha = headRes.stdout.trim();
+  }
+  return assembleConsumerTree({
+    opsRoot: resolvedOps,
+    targetRoot: resolvedTarget,
+    manifestPath,
+    snapshot: {
+      baseRoot: resolvedBase,
+      baseCommit: `dev-local:${headSha}`,
+    },
+    reportExtra: {
+      devLocalBasePreview: true,
+    },
+  });
 }
 
 export function rebuildFromBase({ opsRoot = defaultOpsRoot, baseRoot, targetRoot, manifestPath } = {}) {
@@ -640,8 +686,17 @@ function argument(name) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
   if (process.argv.includes('--base')) throw new Error('--base is no longer supported; fetch the official GitHub release');
-  const result = rebuildFromBase({ targetRoot: argument('--target'), manifestPath: argument('--manifest') });
-  console.log(`OK rebuilt clean Ops tree at ${result.targetRoot}`);
+  const devLocalBase = argument('--dev-local-base');
+  const opsOverride = argument('--ops');
+  const result = devLocalBase
+    ? previewWithLocalBase({
+        opsRoot: opsOverride ? path.resolve(opsOverride) : defaultOpsRoot,
+        localBaseRoot: devLocalBase,
+        targetRoot: argument('--target') ?? '.tmp/dev-local-base-overlay',
+        manifestPath: argument('--manifest'),
+      })
+    : rebuildFromBase({ targetRoot: argument('--target'), manifestPath: argument('--manifest') });
+  console.log(`OK rebuilt ${devLocalBase ? 'DEV LOCAL PREVIEW' : 'clean'} Ops tree at ${result.targetRoot}`);
   console.log(`Base commit: ${result.report.baseCommit}`);
   console.log(`Declared/generated Ops files: ${result.report.ownedFiles.length}`);
 }

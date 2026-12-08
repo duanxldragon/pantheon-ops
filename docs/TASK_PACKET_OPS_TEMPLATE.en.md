@@ -37,13 +37,14 @@ Sync expectation:
 - if the root cause belongs to a shared shell or system domain, route it back to base instead of overriding locally in ops
 
 Verification:
+- One-command isolated full-stack check: `npm run verify:slice` (or bounded self-healing loop `npm run loop:auto`)
 - Backend: `go test ...` / `go test ./...`
 - Frontend: `npm run build`
-- Smoke: business smoke / end-to-end smoke / `none`
-- UI work must attach rendered evidence or record why rendering was not produced
+- Smoke: business smoke / end-to-end smoke (including restricted-role 403 counterexamples, 0 console errors, 0 raw i18n keys)
+- UI work must attach rendered screenshot evidence (do not bypass locally runnable browser verification with `runtimeGap`)
 
-Stop points:
-- pause before changing the base version, deleting inherited overrides, changing business schema, or backporting shared logic
+Stop points (out-of-scope or irreversible actions only; intake-authorized schema/permission/menu/i18n edits proceed autonomously):
+- pause only before changing the official `foundation-release.lock.json` base version, deleting inherited overrides, expanding In/Out scope, or performing irreversible external actions
 ```
 
 Additional sync requirements:

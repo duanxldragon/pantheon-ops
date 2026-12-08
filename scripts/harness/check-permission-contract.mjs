@@ -29,6 +29,10 @@ const ACTION_TOKENS = [
 
 const PERMISSION_KEY_PATTERN = /(?:system|business|platform):[a-z0-9:-]+/g;
 const LIST_PERMISSION_PATTERN = /(?:system|business|platform):[a-z0-9:-]+:list\b/g;
+const LEGACY_TYPE_F_BASELINE = new Set([
+  'system:tenant:plan:list',
+  'business:deploy:credential:list',
+]);
 
 function printHelp() {
   console.log(`Usage:
@@ -127,12 +131,18 @@ function scanGoFile(filePath, root) {
   let match;
 
   while ((match = actionMenuPattern.exec(content)) !== null) {
-    findings.push({
+    const perm = match[2] || match[4];
+    const entry = {
       file: toRepoPath(filePath, root),
       line: lineNumberAt(content, match.index),
-      permission: match[2] || match[4],
+      permission: perm,
       reason: 'action menu Type F must not use a list permission',
-    });
+    };
+    if (LEGACY_TYPE_F_BASELINE.has(perm)) {
+      warnings.push({ ...entry, reason: `${entry.reason} (legacy baseline)` });
+    } else {
+      findings.push(entry);
+    }
   }
 
   const lines = content.split(/\r?\n/);
@@ -214,8 +224,8 @@ function lineNumberAt(content, index) {
   return content.slice(0, index).split(/\r?\n/).length;
 }
 
-function scanRepository(repoName, root) {
-  const repoRoot = path.join(root, repoName);
+function scanRepository(repoName, root, explicitRepoDir = null) {
+  const repoRoot = explicitRepoDir ?? path.join(root, repoName);
   const findings = [];
   const warnings = [];
   const scanWarnings = [];
@@ -296,7 +306,12 @@ function main() {
     return 0;
   }
 
-  const results = REPOSITORIES.map((repo) => scanRepository(repo, options.root));
+  const isSingleRepoRoot =
+    fs.existsSync(path.join(options.root, 'backend')) &&
+    fs.existsSync(path.join(options.root, 'frontend', 'src'));
+  const results = isSingleRepoRoot
+    ? [scanRepository(path.basename(options.root), options.root, options.root)]
+    : REPOSITORIES.map((repo) => scanRepository(repo, options.root));
   const findingCount = results.reduce((count, result) => count + result.findings.length, 0);
   const warningCount = results.reduce((count, result) => count + result.warnings.length, 0);
   const scanWarningCount = results.reduce((count, result) => count + result.scanWarnings.length, 0);

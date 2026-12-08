@@ -37,13 +37,14 @@ English version: [TASK_PACKET_OPS_TEMPLATE.en.md](./TASK_PACKET_OPS_TEMPLATE.en.
 - 如果发现根因属于共享壳层或系统域，回 base 修，不在 ops 本地 override
 
 验证方式：
+- 一键隔离全栈验证：`npm run verify:slice`（或自动自修监督循环 `npm run loop:auto`）
 - Backend: `go test ...` / `go test ./...`
 - Frontend: `npm run build`
-- Smoke: 业务 smoke / 全链路 smoke / `none`
-- UI 任务补 rendered evidence，或明确说明无法渲染原因
+- Smoke: 业务 smoke / 全链路 smoke（含受限角色 403 反例、0 console error、0 裸 i18n key）
+- UI 任务必须提供真实渲染截图证据（禁止使用 `runtimeGap` 绕过本地可执行的浏览器验证）
 
-停点：
-- 如果要修改 base version、删除 inherited override、改业务数据库结构、或回流共享逻辑，先停下确认
+停点（仅限边界外或不可逆操作，准入卡已授权的迁移/权限/菜单/i18n 直接自主推进）：
+- 仅在需要修改正式 `foundation-release.lock.json` 锁定版本、删除 inherited override、跨出 In/Out 范围、或触发外部生产不可逆操作时才停下确认
 ```
 
 同步类任务额外要求：

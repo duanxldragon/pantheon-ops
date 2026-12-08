@@ -23,6 +23,22 @@ const VALID_VERDICTS = new Set([
   'blocked',
   'approved with documented P2 follow-up',
 ]);
+const PASSING_CLOSURE_VERDICTS = new Set([
+  'approved',
+  'approved with documented P2 follow-up',
+]);
+const STRICT_REVIEW_CLOSURE_FROM = '2026-12-09';
+const SELF_REVIEW_PATTERN = /\b(?:primary[\s-]*agent\s+self[\s-]*review|self[\s-]*review)\b/i;
+
+function isEnforcedGeneration(taskId, enforceFrom, filePath = '', metadataDate = '') {
+  const datePrefix = /^(\d{4}-\d{2}-\d{2})-/.exec(String(taskId ?? ''))?.[1];
+  if (datePrefix) return datePrefix >= enforceFrom;
+  const recordedDate = /(\d{4}-\d{2}-\d{2})/.exec(String(metadataDate ?? ''))?.[1];
+  if (recordedDate) return recordedDate >= enforceFrom;
+  const archiveMonth = /[\\/]archive[\\/](\d{4}-\d{2})[\\/]/.exec(String(filePath ?? ''))?.[1];
+  if (archiveMonth) return `${archiveMonth}-31` >= enforceFrom;
+  return true;
+}
 
 function printHelp() {
   console.log(`Usage:
@@ -30,12 +46,18 @@ function printHelp() {
 }
 
 function parseArgs(argv) {
-  const options = { json: false, strict: false, help: false, root: DEFAULT_ROOT, config: DEFAULT_CONFIG, legacyConfig: DEFAULT_LEGACY_CONFIG, files: [] };
+  const options = { json: false, strict: false, help: false, root: DEFAULT_ROOT, config: DEFAULT_CONFIG, legacyConfig: DEFAULT_LEGACY_CONFIG, enforceFrom: STRICT_REVIEW_CLOSURE_FROM, allowOpenVerdict: false, files: [] };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--json') options.json = true;
     else if (arg === '--strict') options.strict = true;
-    else if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--allow-open-verdict') options.allowOpenVerdict = true;
+    else if (arg === '--enforce-from') {
+      const value = argv[index + 1];
+      if (!value) throw new Error('--enforce-from requires YYYY-MM-DD');
+      options.enforceFrom = value;
+      index += 1;
+    } else if (arg === '--help' || arg === '-h') options.help = true;
     else if (arg === '--legacy-config') {
       const value = argv[index + 1];
       if (!value) throw new Error('--legacy-config requires a path');
@@ -140,7 +162,7 @@ function requireNonEmptyString(object, key, errors, label) {
   if (typeof object[key] !== 'string' || object[key].trim() === '') errors.push(`${label}.${key} must be a non-empty string.`);
 }
 
-function validateReview(filePath, root) {
+function validateReview(filePath, root, { strict = false, enforceFrom = STRICT_REVIEW_CLOSURE_FROM, allowOpenVerdict = false } = {}) {
   const content = fs.readFileSync(filePath, 'utf8');
   const extracted = extractMachineReadableBlock(content);
   const result = { file: toRepoPath(filePath, root), errors: [], warnings: [] };
@@ -185,11 +207,22 @@ function validateReview(filePath, root) {
   const expectedTaskManifest = buildTaskManifestPath(expectedTaskId);
   const expectedEvidence = `.harness/evidence/${expectedTaskId}/commands.json`;
   const expectedReview = `.harness/evidence/${expectedTaskId}/review.md`;
+  let manifestTier = null;
+  let manifestStatus = null;
+  let manifestDate = '';
   if (review.linkage.taskManifest !== expectedTaskManifest) {
     result.errors.push(`root.linkage.taskManifest must be "${expectedTaskManifest}".`);
   } else {
     try {
       const manifest = readTaskManifest(root, review.linkage.taskManifest);
+      manifestTier = manifest.payload.tier ?? manifest.payload.riskTier ?? null;
+      manifestStatus = manifest.payload.status ?? null;
+      manifestDate =
+        manifest.payload.updatedAt ??
+        manifest.payload.createdAt ??
+        manifest.payload.taskDoc ??
+        manifest.payload.linkage?.planRefs?.[0] ??
+        '';
       if (manifest.payload.taskId !== expectedTaskId) {
         result.errors.push(
           `linked task manifest task id "${manifest.payload.taskId}" must match "${expectedTaskId}".`,
@@ -198,6 +231,31 @@ function validateReview(filePath, root) {
     } catch (error) {
       result.errors.push(error.message);
     }
+  }
+  const metaDate = review.reviewedAt ?? review.recordedAt ?? review.updatedAt ?? manifestDate;
+  if (
+    strict &&
+    !allowOpenVerdict &&
+    typeof review.verdict === 'string' &&
+    VALID_VERDICTS.has(review.verdict) &&
+    isEnforcedGeneration(expectedTaskId, enforceFrom, filePath, metaDate) &&
+    (manifestStatus === 'completed' || manifestStatus === null) &&
+    !PASSING_CLOSURE_VERDICTS.has(review.verdict)
+  ) {
+    result.errors.push(
+      `root.verdict "${review.verdict}" cannot pass strict closure; resolve findings until verdict is "approved" or "approved with documented P2 follow-up".`,
+    );
+  }
+  const effectiveTier = review.tier ?? review.riskTier ?? manifestTier;
+  if (
+    strict &&
+    isEnforcedGeneration(expectedTaskId, enforceFrom, filePath, metaDate) &&
+    effectiveTier === 'L2' &&
+    (SELF_REVIEW_PATTERN.test(String(review.reviewer ?? '')) || /^[-*\s]*(?:\*\*)?Reviewer(?:\*\*)?[：:]\s*.*self[\s-]*review/im.test(content))
+  ) {
+    result.errors.push(
+      'L2 high-risk review cannot be closed by primary-agent self-review; invoke an independent read-only reviewer subagent.',
+    );
   }
   if (review.linkage.evidence !== expectedEvidence) result.errors.push(`root.linkage.evidence must be "${expectedEvidence}".`);
   else if (!resolveArchiveAwarePath(root, review.linkage.evidence)) result.errors.push(`linked evidence missing: ${review.linkage.evidence}`);
@@ -345,7 +403,13 @@ function main() {
   const { checked, skipped, stale } = partitionLegacy(options.root, discovered, legacyEntries);
   const results =
     checked.length > 0
-      ? checked.map((file) => validateReview(file, options.root))
+      ? checked.map((file) =>
+          validateReview(file, options.root, {
+            strict: options.strict,
+            enforceFrom: options.enforceFrom,
+            allowOpenVerdict: options.allowOpenVerdict,
+          }),
+        )
       : [buildMissingReviewResult(options.root, config.evidenceDir, options.strict)];
   for (const staleEntry of stale) {
     results.push({ file: staleEntry, errors: ['stale legacy review allowlist entry: the artifact no longer exists'], warnings: [] });

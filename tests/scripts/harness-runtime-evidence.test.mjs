@@ -45,3 +45,35 @@ for (const [name, taskFlag, evidenceFlag, hasLogs, exitCode] of [
     assert.equal(report.warningCount, exitCode);
   });
 }
+
+test('prose runtimeGap excuses fail strict mode while EXTERNAL_PROVIDER_UNAVAILABLE passes', (t) => {
+  const tempParent = fs.realpathSync(os.tmpdir());
+  const root = fs.mkdtempSync(path.join(tempParent, 'runtime-evidence-gap-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const manifest = '.harness/tasks/2026-12-10-ops-gap-test/manifest.json';
+  const evidence = '.harness/evidence/2026-12-10-ops-gap-test/commands.json';
+  fs.mkdirSync(path.dirname(path.join(root, manifest)), { recursive: true });
+  fs.mkdirSync(path.dirname(path.join(root, evidence)), { recursive: true });
+  fs.writeFileSync(path.join(root, manifest), JSON.stringify({
+    taskId: '2026-12-10-ops-gap-test', runtimeSensitive: true,
+    goal: 'Block lazy runtimeGap excuses', primaryLayer: 'business/deploy',
+    scope: { in: ['deploy'], out: [] },
+    linkage: { evidenceDir: '.harness/evidence/2026-12-10-ops-gap-test', reviewFile: '.harness/evidence/2026-12-10-ops-gap-test/review.md', changeRef: 'none', planRefs: [] },
+    verificationPlan: { runtimeEvidence: ['browser smoke'] },
+  }));
+  fs.writeFileSync(path.join(root, evidence), JSON.stringify({
+    taskId: '2026-12-10-ops-gap-test', runtimeSensitive: true,
+    linkage: { taskManifest: manifest },
+    runtimeGap: 'not tested locally, deferred to CI',
+  }));
+  const lazy = spawnSync(process.execPath, [checker, '--root', root, '--strict', '--json'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(lazy.status, 1);
+
+  fs.writeFileSync(path.join(root, evidence), JSON.stringify({
+    taskId: '2026-12-10-ops-gap-test', runtimeSensitive: true,
+    linkage: { taskManifest: manifest },
+    runtimeGap: 'EXTERNAL_PROVIDER_UNAVAILABLE: hardware appliance unreachable',
+  }));
+  const qualified = spawnSync(process.execPath, [checker, '--root', root, '--strict', '--json'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(qualified.status, 0);
+});

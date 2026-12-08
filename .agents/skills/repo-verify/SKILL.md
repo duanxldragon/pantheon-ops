@@ -9,7 +9,10 @@ In Pantheon Ops, the consumer tree is rebuilt from a locked Base snapshot. Do no
 
 ## Choose the Verification Phase
 
-During iteration, run the affected package/page checks and regression counterexamples. At final delivery, apply the matrix below and repository-required gates. Reuse passing evidence only when it matches the same candidate and relevant configuration; rerun affected checks after edits. Narrow iteration results never replace required full checks.
+Default one-command isolated full-stack slice verification (auto-provisions MySQL UTC + dual Redis + compiled Go backend + affected `-race` + real-backend Playwright smoke + cleanup):
+- `npm run verify:slice` (or `npm run loop:auto` for bounded self-healing retries)
+
+During iteration, run the affected package/page checks and regression counterexamples. At final delivery, run `npm run verify:slice` plus repository-required gates. Reuse passing evidence only when it matches the same candidate and relevant configuration; rerun affected checks after edits. Narrow iteration results never replace required full checks.
 
 Before runtime-sensitive verification, record candidate/binary identity, isolated DB/Redis fixtures, actual provider availability and resource readiness. A timeout is a failure/gap to diagnose, not a pass; change the hypothesis before repeating an unchanged run. Keep the environment boundary in the current task summary.
 
@@ -54,6 +57,6 @@ For method/entrypoint work run `node ../pantheon-harness/scripts/harness/check-m
 
 ## Hard Rules
 
-- If the change may belong in `pantheon-base`, state that landing-side decision before claiming verification is sufficient.
-- If UI behavior changed, attach rendered evidence or state the runtime gap explicitly.
+- If the change may belong in `pantheon-base`, state that landing-side decision before claiming verification is sufficient (use `npm run preview:local-base` only in `.tmp/` for local cross-repo compile/smoke staging).
+- Locally runnable Docker/Go/Playwright checks and UI rendered evidence MUST pass green via `npm run verify:slice`; **never** bypass locally runnable browser or backend verification with a prose `runtimeGap` (`EXTERNAL_PROVIDER_UNAVAILABLE:` is reserved strictly for unreachable external physical targets).
 - Record exact commands and outcomes.
