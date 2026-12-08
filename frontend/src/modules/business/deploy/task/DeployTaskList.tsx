@@ -75,7 +75,7 @@ import { buildTaskColumns } from './deployTaskListColumns';
 import {
   AsyncContentState,
   DeployTaskStartModal,
-} from './deployTaskListParts';
+} from './DeployTaskListParts';
 import {
   buildSafeServiceCode,
   buildTaskPayloadFromValidatedValues,

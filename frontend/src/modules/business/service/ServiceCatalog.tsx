@@ -49,7 +49,7 @@ import {
   CatalogTabPanel,
   InstanceFormModal,
   ServiceFormModal,
-} from './serviceCatalogModals';
+} from './ServiceCatalogModals';
 import {
   canDeployInstance,
   initialQuery,

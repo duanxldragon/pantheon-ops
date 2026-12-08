@@ -53100,11 +53100,11 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
-      "sha256": "90294e528d879a28b43d7f223214fefad3e0b05b461662206e2771ca11a7770b"
+      "sha256": "73421999650ca46bedb3fbd1152abd4647ffba77caf2706fb892ed4250b08fd4"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
-      "sha256": "e66a7e47b96ff9a3d65198a64e8b4e5785719660e92924c91f1d0e308ee5a8aa"
+      "sha256": "a1b95fa6f1af54519fe0bdd031ff9bc349bb501424c9fe23fbeced903cb01b63"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -54388,7 +54388,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
-      "sha256": "7f3a2a043886ed0d880139e0e789c3efaa2738d48e8a95882a04d7d29c5347a5"
+      "sha256": "7c268e48d1a5a77c5c1883260e0042de90e7c5552259122af79d6a1ebba9cea3"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -57656,7 +57656,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
-      "sha256": "d8053fd7bc0ec54c9bf1ba896fcdfafa4566ea7f883112b90ef2525641e55483"
+      "sha256": "4d494f25bf47389675aa00a7cf29c829aedb3a8c076134780557a656126fa8d7"
     },
     {
       "path": "docs/harness/tasks/k8s-recovery.task.md",
@@ -58288,7 +58288,7 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
-      "sha256": "cf12bb775c01e2b1fb660edab638c6d26b859a58f107ba2f2c3573f965bde9d7"
+      "sha256": "df6cb88ebc973f887d5648467b723e61e35f07c5aea8a8ece8ac5a6ec9d281cd"
     },
     {
       "path": "frontend/src/modules/business/deploy/task/deployTaskListColumns.tsx",
@@ -58299,7 +58299,7 @@
       "sha256": "3da75aa2c3d0bef299952df8386822005b104b50f90240a54f894a202e2eff6b"
     },
     {
-      "path": "frontend/src/modules/business/deploy/task/deployTaskListParts.tsx",
+      "path": "frontend/src/modules/business/deploy/task/DeployTaskListParts.tsx",
       "sha256": "d5f1535cc4e7e6d4d0dcd860f6f448f82c62e3be05bde576e15fd8fe4dc95915"
     },
     {
@@ -58532,14 +58532,14 @@
     },
     {
       "path": "frontend/src/modules/business/observability/AlertCenter.tsx",
-      "sha256": "974c7ec5f6a9cca6e0bb1dcd183a435fe9d8a9d38f3ad5f5113d367737c3f78e"
+      "sha256": "6555252d282e048c900cda479ee0c9a8bb8e0920fec4acc384525e1851639b84"
     },
     {
       "path": "frontend/src/modules/business/observability/alertCenterColumns.tsx",
       "sha256": "e7be5941d144bd8b793bde16ca32211e16052d3fddbf7420b52d30144ab03f85"
     },
     {
-      "path": "frontend/src/modules/business/observability/alertCenterPanels.tsx",
+      "path": "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
       "sha256": "3abada33757100b413d9fba13018f6a3436c87a969695663cbabda72ffe3cfec"
     },
     {
@@ -58624,14 +58624,14 @@
     },
     {
       "path": "frontend/src/modules/business/service/ServiceCatalog.tsx",
-      "sha256": "1f890f4a7b67a44fd45d2282ecb42ebb42a3bd954d9fb912142f5fa193ae31f0"
+      "sha256": "480e25bd451a0808e8e72d1c742b763e0e6d62bd4ac2b50b8efc9dbce7523079"
     },
     {
       "path": "frontend/src/modules/business/service/serviceCatalogHelpers.ts",
       "sha256": "68defc05b131a42e95e01382ac603d0195d993159445f1870c3926e40ab0b3cf"
     },
     {
-      "path": "frontend/src/modules/business/service/serviceCatalogModals.tsx",
+      "path": "frontend/src/modules/business/service/ServiceCatalogModals.tsx",
       "sha256": "59ea016a5d56668d371924eacbfefb1da0002ec601cd42c88915719e0baf627e"
     },
     {

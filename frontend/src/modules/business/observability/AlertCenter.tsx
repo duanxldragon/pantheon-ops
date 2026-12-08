@@ -43,7 +43,7 @@ import {
   AlertEventDetailDrawer,
   AlertRuleFormModal,
   AlertTabs,
-} from './alertCenterPanels';
+} from './AlertCenterPanels';
 import {
   ALERT_PAGE_SIZE,
   buildChannelColumns,

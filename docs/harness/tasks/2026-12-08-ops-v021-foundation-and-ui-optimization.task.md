@@ -51,10 +51,10 @@ business/*
 - **官方 Base `v0.21.0` 升级与 Overlay 脚本加固**：更新 `foundation-release.lock.json` 至 `pantheon-base-v0.21.0`（`d3f9fc97a93384804132ff2bb4b2f75c719e6248`），同步 `docs/PROJECT_INHERITANCE.md` / `.en.md` 版本锚点，补齐 `scripts/business-overlay/rebuild-from-base.mjs`（`opsOnlyScripts` 保留 `check:business-ui-contract`、`test:business-ui-contract`）与 `business-overlay.json`（`businessSmokeScripts` 保留 `test:smoke:business:k8s:backup`）确保幂等重建零脚本丢失。
 - **退役 `OpsChartBox` 重复克隆**：将 `K8sSyncCenter.tsx` 与 `shared-ui-primitives.test.tsx` 切换至 Base `v0.21.0` 共享 `components/data-display/ChartBox`，删除 `OpsChartBox.tsx`，同步更新 `DESIGN.md` 与 `docs/standards/FRONTEND-COMPONENT-USAGE.md`。
 - **四大超长业务页面模块化拆分与轮询收敛**：
-  - `AlertCenter.tsx`（`1,562 → 611` 行）拆出 `alertCenterPanels.tsx` 与 `alertCenterColumns.tsx`；
+  - `AlertCenter.tsx`（`1,562 → 611` 行）拆出 `AlertCenterPanels.tsx` 与 `alertCenterColumns.tsx`；
   - `DeployTaskDetail.tsx`（`1,748 → 937` 行）拆出 `DeployTaskDetailPanels.tsx` 与 `deployTaskDetailColumns.tsx`，并将手写 `setInterval` 迁移至共享 `useVisibilityPolling`；
-  - `ServiceCatalog.tsx`（`1,311 → 959` 行）拆出 `serviceCatalogModals.tsx` 与 `serviceCatalogHelpers.ts`；
-  - `DeployTaskList.tsx`（`1,878 → 1,338` 行）拆出 `deployTaskListParts.tsx`、`deployTaskListHelpers.ts` 与 `useDeployTaskRouteIntents.ts`。
+  - `ServiceCatalog.tsx`（`1,311 → 959` 行）拆出 `ServiceCatalogModals.tsx` 与 `serviceCatalogHelpers.ts`；
+  - `DeployTaskList.tsx`（`1,878 → 1,338` 行）拆出 `DeployTaskListParts.tsx`、`deployTaskListHelpers.ts` 与 `useDeployTaskRouteIntents.ts`。
 - **业务流程图去套框与内联样式预算收紧（`6 → 2`）**：拍平 `deploy.css`（`.deploy-dag__*`）与 `ops-shared.css`（`.ops-flow-*`）多层嵌套边框与阴影；将 `scripts/check-business-ui-contract.mjs` 中 `DEFAULT_INLINE_STYLE_LIMIT` 从 `6` 收紧至 `2` 并清理 15 个业务组件中的静态布局内联样式。
 
 ### Out
@@ -71,14 +71,14 @@ business/*
 - `.harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md`
 - `.harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json`
 - `.harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md`
-- `frontend/src/modules/business/observability/alertCenterPanels.tsx`
+- `frontend/src/modules/business/observability/AlertCenterPanels.tsx`
 - `frontend/src/modules/business/observability/alertCenterColumns.tsx`
 - `frontend/src/modules/business/deploy/task/DeployTaskDetailPanels.tsx`
 - `frontend/src/modules/business/deploy/task/deployTaskDetailColumns.tsx`
-- `frontend/src/modules/business/deploy/task/deployTaskListParts.tsx`
+- `frontend/src/modules/business/deploy/task/DeployTaskListParts.tsx`
 - `frontend/src/modules/business/deploy/task/deployTaskListHelpers.ts`
 - `frontend/src/modules/business/deploy/task/useDeployTaskRouteIntents.ts`
-- `frontend/src/modules/business/service/serviceCatalogModals.tsx`
+- `frontend/src/modules/business/service/ServiceCatalogModals.tsx`
 - `frontend/src/modules/business/service/serviceCatalogHelpers.ts`
 
 ### Modify

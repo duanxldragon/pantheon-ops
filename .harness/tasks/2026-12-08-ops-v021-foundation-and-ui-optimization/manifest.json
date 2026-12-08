@@ -65,14 +65,14 @@
       ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
       ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json",
       ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/review.md",
-      "frontend/src/modules/business/observability/alertCenterPanels.tsx",
+      "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
       "frontend/src/modules/business/observability/alertCenterColumns.tsx",
       "frontend/src/modules/business/deploy/task/DeployTaskDetailPanels.tsx",
       "frontend/src/modules/business/deploy/task/deployTaskDetailColumns.tsx",
-      "frontend/src/modules/business/deploy/task/deployTaskListParts.tsx",
+      "frontend/src/modules/business/deploy/task/DeployTaskListParts.tsx",
       "frontend/src/modules/business/deploy/task/deployTaskListHelpers.ts",
       "frontend/src/modules/business/deploy/task/useDeployTaskRouteIntents.ts",
-      "frontend/src/modules/business/service/serviceCatalogModals.tsx",
+      "frontend/src/modules/business/service/ServiceCatalogModals.tsx",
       "frontend/src/modules/business/service/serviceCatalogHelpers.ts"
     ],
     "modify": [

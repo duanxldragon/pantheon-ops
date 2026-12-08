@@ -12,10 +12,10 @@
 - **退役 `OpsChartBox` 重复克隆**：
   - `K8sSyncCenter.tsx` 与 `shared-ui-primitives.test.tsx` 切换至 Base `v0.21.0` 共享 `components/data-display/ChartBox`，删除 `frontend/src/modules/business/shared/OpsChartBox.tsx`，同步更新 `DESIGN.md` 与 `docs/standards/FRONTEND-COMPONENT-USAGE.md`。
 - **四大超长业务组件模块化拆分与轮询收敛（零 `react-refresh/only-export-components` 告警）**：
-  - `AlertCenter.tsx`（`1,562 → 611` 行）拆分为主页面 + `alertCenterPanels.tsx` + `alertCenterColumns.tsx`；
+  - `AlertCenter.tsx`（`1,562 → 611` 行）拆分为主页面 + `AlertCenterPanels.tsx` + `alertCenterColumns.tsx`；
   - `DeployTaskDetail.tsx`（`1,748 → 937` 行）拆分为主页面 + `DeployTaskDetailPanels.tsx` + `deployTaskDetailColumns.tsx`，并将手写 `setInterval` 迁移至页面不可见自动暂停的 `useVisibilityPolling`；
-  - `ServiceCatalog.tsx`（`1,311 → 959` 行）拆分为主页面 + `serviceCatalogModals.tsx` + `serviceCatalogHelpers.ts`；
-  - `DeployTaskList.tsx`（`1,878 → 1,338` 行）拆分为主页面 + `deployTaskListParts.tsx` + `deployTaskListHelpers.ts`（采用无线性回溯隐患的分段清洗实现 `buildSafeServiceCode`）+ `useDeployTaskRouteIntents.ts`。
+  - `ServiceCatalog.tsx`（`1,311 → 959` 行）拆分为主页面 + `ServiceCatalogModals.tsx` + `serviceCatalogHelpers.ts`；
+  - `DeployTaskList.tsx`（`1,878 → 1,338` 行）拆分为主页面 + `DeployTaskListParts.tsx` + `deployTaskListHelpers.ts`（采用无线性回溯隐患的分段清洗实现 `buildSafeServiceCode`）+ `useDeployTaskRouteIntents.ts`。
 - **业务流程图去套框与内联样式预算收紧（`6 → 2`）**：
   - 消除 `deploy.css`（`.deploy-dag__*`）与 `ops-shared.css`（`.ops-flow-*`）嵌套边框与卡片阴影。
   - 将 `scripts/check-business-ui-contract.mjs` 的 `DEFAULT_INLINE_STYLE_LIMIT` 从 `6` 收紧至 `2`（更新 `tests/scripts/check-business-ui-contract.test.mjs`），清理 `BizScopeDetail`、`CmdbGroupForm`、`CmdbGroupList`、`CmdbHostForm`、`CmdbHostList`、`BackupList`、`ClusterDetail`、`HelmPanel`、`InstallPanel`、`K8sRbacConsole`、`K8sSyncCenter`、`LogExplorer`、`MonitoringCenter`、`QueryWorkspaceHistory`、`ServiceCatalog` 共 15 个业务文件中的静态内联样式。
