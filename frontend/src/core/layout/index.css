@@ -403,16 +403,18 @@
   color: var(--text-primary);
 }
 
-/* Only the active leaf menu item (or collapsed active group) receives the single soft tint */
+/* Only the active leaf menu item (or collapsed active group, or self-selected routable group) receives the single soft tint */
 .app-shell .app-shell__menu .arco-menu-item.arco-menu-selected,
-.app-shell .app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected {
+.app-shell .app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected,
+.app-shell .app-shell__menu .app-shell__submenu--self-selected > .arco-menu-inline-header {
   background: var(--brand-primary-muted);
   box-shadow: none;
   color: var(--brand-primary);
 }
 
 .app-shell .app-shell__menu .arco-menu-item.arco-menu-selected .arco-menu-icon,
-.app-shell .app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected .arco-menu-icon {
+.app-shell .app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected .arco-menu-icon,
+.app-shell .app-shell__menu .app-shell__submenu--self-selected > .arco-menu-inline-header .arco-menu-icon {
   color: var(--brand-primary);
 }
 
@@ -425,7 +427,8 @@
 .app-shell__menu .arco-menu-item.arco-menu-selected .app-shell__menu-entry-icon--level-0,
 .app-shell__menu .arco-menu-item.arco-menu-selected .app-shell__menu-entry-icon--level-1,
 .app-shell__menu .arco-menu-item.arco-menu-selected .app-shell__menu-entry-icon--level-2,
-.app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected .app-shell__menu-entry-icon--level-0 {
+.app-shell__menu .arco-menu-sub:not(.arco-menu-open) > .arco-menu-inline-header.arco-menu-selected .app-shell__menu-entry-icon--level-0,
+.app-shell__menu .app-shell__submenu--self-selected > .arco-menu-inline-header .app-shell__menu-entry-icon--level-0 {
   background: transparent;
   color: var(--brand-primary);
   transform: none;

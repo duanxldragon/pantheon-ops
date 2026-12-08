@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-v0211-foundation-consumption",
+  "title": "升级消费 pantheon-base-v0.21.1 正式发行（同步共享侧栏展开/焦点修复、零问题 SonarCloud 与壳层烟测加固）",
+  "goal": "通过 fetch:base-release + rebuild:from-base 升级锁定底座至 pantheon-base-v0.21.1 (f18687a4)，零手抄同步共享侧栏修复、零问题 SonarCloud 代码与壳层多页签烟测加固，并补齐 businessSmokeScripts 幂等保留。",
+  "primaryLayer": "inheritance-sync",
+  "dependencyLayers": [
+    "platform",
+    "business/service",
+    "business/bizscope",
+    "business/k8s"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-08-ops-v021-foundation-and-ui-optimization",
+    "2026-12-08-ops-service-catalog-monitoring-linkage",
+    "2026-12-08-ops-k8s-argocd-operator-workspace"
+  ],
+  "baseline": {
+    "mainCommit": "906e4aa0",
+    "foundationVersion": "pantheon-base-v0.21.1",
+    "foundationCommit": "f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
+  "sourceRefs": [
+    "VERSION",
+    "foundation-release.lock.json",
+    "business-overlay.json",
+    "scripts/business-overlay/rebuild-from-base.mjs",
+    "docs/PROJECT_INHERITANCE.md",
+    "frontend/src/core/layout/useLayoutMenu.tsx",
+    "frontend/src/core/layout/LayoutSideMenu.tsx",
+    "frontend/tests/smoke/platform/shell-visual-contract.spec.ts"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/FOUNDATION_RELEASE_MODEL.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md"
+  ],
+  "scope": {
+    "in": [
+      "锁定并暂存重建消费官方 pantheon-base-v0.21.1 (f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150)，同步 VERSION 0.21.1 与 PROJECT_INHERITANCE 锚点",
+      "零手抄同步共享侧栏展开/键盘激活/直达单焦点高亮修复、零 SonarCloud Code Smell 改动与 shell-visual-contract 多页签工具栏等待加固",
+      "补齐 business-overlay.json 的 test:smoke:business:k8s:backup 与 rebuild-from-base.mjs 的 Base 专属发版脚本过滤"
+    ],
+    "out": [
+      "登录页 frontend/src/modules/auth/login/*（保持 0 diff）",
+      "后端数据库迁移与系统域权限模型变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
+      ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
+      ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
+      ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/commands.json",
+      ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+      ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/pr-body.md",
+      "docs/release-notes/RELEASE_NOTES_v0.21.0.md",
+      "docs/release-notes/RELEASE_NOTES_v0.21.1.md"
+    ],
+    "modify": [
+      "VERSION",
+      "foundation-release.lock.json",
+      "business-overlay.json",
+      ".business-overlay-report.json",
+      "scripts/business-overlay/rebuild-from-base.mjs",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "docs/release-notes/README.md",
+      "docs/release-notes/README.en.md",
+      "frontend/src/core/layout/AppLayout.tsx",
+      "frontend/src/core/layout/LayoutSideMenu.tsx",
+      "frontend/src/core/layout/index.css",
+      "frontend/src/core/layout/useLayoutMenu.tsx",
+      "frontend/tests/unit/core/layout/useLayoutMenu.test.tsx",
+      "frontend/tests/smoke/platform/shell-visual-contract.spec.ts",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "frontend/src/modules/auth/login/*"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "inheritance-sync",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 foundation-release.lock.json 与 VERSION 锁定 pantheon-base-v0.21.1 (f18687a4)，check:shared-drift 901 共享文件 0 意外漂移。",
+    "A2 共享侧栏展开、键盘导航、直达单焦点高亮与权限降级完整继承，useLayoutMenu.test.tsx 9/9 通过。",
+    "A3 shell-visual-contract.spec.ts 17/17 与 ServiceCatalog.nav.spec.ts 3/3 在真实后端隔离栈全部通过。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行 check:shared-drift、check:business-foundation、check:inheritance-contract、check:docs-frontmatter、check:task-packet 与 check:ui-quality-gate。",
+      "运行前端 audit:i18n-locales、type-check、lint、useLayoutMenu.test.tsx + 业务单测与 15 项 prebuild + vite build。",
+      "在真实后端隔离栈运行 shell-visual-contract.spec.ts 与 ServiceCatalog.nav.spec.ts Playwright 烟测。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/",
+    "reviewPath": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/service-catalog/applications",
+        "/business/service-catalog/instances"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "真实后端隔离栈运行 shell-visual-contract.spec.ts 与 ServiceCatalog.nav.spec.ts 并关联同批 1440x900 / 390x844 明暗截图证据。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "check:shared-drift 901 共享文件 0 意外漂移与 check:inheritance-contract 校验记录。",
+    "继承侧栏单测 9/9、前端 15 项 prebuild + Vite 构建与隔离真后端 Playwright 烟测记录。",
+    "独立只读评审子代理 L2 审查结论。"
+  ],
+  "humanGates": [
+    "维护者最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md"
+}

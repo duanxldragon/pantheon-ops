@@ -447,7 +447,16 @@ function mergePackages(baseRoot, opsRoot, targetRoot, manifest) {
     }
   }
   for (const scriptName of Object.keys(basePackage.scripts)) {
-    if (scriptName.startsWith('release:foundation') || ['test:foundation-release', 'test:release-gate-workflow', 'test:ci-bench-perf-smoke-workflow'].includes(scriptName)) {
+    if (
+      scriptName.startsWith('release:foundation') ||
+      [
+        'release:tag-and-dispatch',
+        'check:downstream-ops-compat',
+        'test:foundation-release',
+        'test:release-gate-workflow',
+        'test:ci-bench-perf-smoke-workflow',
+      ].includes(scriptName)
+    ) {
       delete basePackage.scripts[scriptName];
     }
   }
