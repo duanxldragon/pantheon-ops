@@ -6,7 +6,6 @@ import {
   Card,
   InputNumber,
   Message,
-  Popconfirm,
   Select,
   Space,
   Tag,
@@ -22,6 +21,9 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  SystemRowActions,
+  TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
@@ -44,6 +46,13 @@ const kindColor: Record<string, string> = {
 };
 
 const WORKLOAD_PAGE_SIZE = 100;
+
+function isWorkloadAbnormal(row: K8sWorkloadRow): boolean {
+  if (row.status === 'scaled_down' && row.replicas === 0) {
+    return false;
+  }
+  return row.status !== 'ready' || (row.replicas > 0 && row.readyReplicas < row.replicas);
+}
 
 interface WorkloadTablePanelProps {
   readonly clusterId: number | undefined;
@@ -116,22 +125,38 @@ export default function WorkloadList() {
   const linkedNamespace = searchParams.get('namespace') ?? '';
   const linkedKindRaw = (searchParams.get('kind') ?? '').toLowerCase();
   const linkedKind = ['deployment', 'statefulset', 'daemonset'].includes(linkedKindRaw) ? linkedKindRaw : '';
+  const linkedStatusRaw = (searchParams.get('status') ?? '').toLowerCase();
+  const linkedStatus = ['abnormal', 'ready', 'progressing', 'scaled_down', 'degraded'].includes(
+    linkedStatusRaw,
+  )
+    ? linkedStatusRaw
+    : '';
   const linkedKeyword = (searchParams.get('name') ?? searchParams.get('keyword') ?? '').trim();
-  const linkSignature = `${linkedClusterId ?? ''}|${linkedNamespace}|${linkedKind}|${linkedKeyword}`;
+  const linkSignature = `${linkedClusterId ?? ''}|${linkedNamespace}|${linkedKind}|${linkedStatus}|${linkedKeyword}`;
   const [selection, setSelection] = useState({
     signature: linkSignature,
     clusterId: linkedClusterId ?? opsContext.clusterId,
     namespace: linkedNamespace || opsContext.namespace || '',
     kind: linkedKind,
+    status: linkedStatus,
     keyword: linkedKeyword,
   });
   const clusterId = (selection.signature === linkSignature ? selection.clusterId : linkedClusterId) ?? opsContext.clusterId;
   const namespace = selection.signature === linkSignature ? selection.namespace : (linkedNamespace || opsContext.namespace || '');
   const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
+  const statusFilter = selection.signature === linkSignature ? selection.status : linkedStatus;
   const keyword = selection.signature === linkSignature ? selection.keyword : linkedKeyword;
 
   const updateSelection = useCallback(
-    (patch: Partial<{ clusterId: number | undefined; namespace: string; kind: string; keyword: string }>) => {
+    (
+      patch: Partial<{
+        clusterId: number | undefined;
+        namespace: string;
+        kind: string;
+        status: string;
+        keyword: string;
+      }>,
+    ) => {
       setSelection((current) => {
         const base =
           current.signature === linkSignature
@@ -141,12 +166,22 @@ export default function WorkloadList() {
                 clusterId: linkedClusterId ?? opsContext.clusterId,
                 namespace: linkedNamespace || opsContext.namespace || '',
                 kind: linkedKind,
+                status: linkedStatus,
                 keyword: linkedKeyword,
               };
         return { ...base, ...patch, signature: linkSignature };
       });
     },
-    [linkSignature, linkedClusterId, linkedNamespace, linkedKind, linkedKeyword, opsContext.clusterId, opsContext.namespace],
+    [
+      linkSignature,
+      linkedClusterId,
+      linkedNamespace,
+      linkedKind,
+      linkedStatus,
+      linkedKeyword,
+      opsContext.clusterId,
+      opsContext.namespace,
+    ],
   );
 
   const [data, setData] = useState<K8sWorkloadRow[]>([]);
@@ -220,11 +255,24 @@ export default function WorkloadList() {
     });
   }, [loadData]);
 
-  const filteredData = useMemo(() => {
+  const keywordFilteredData = useMemo(() => {
     const trimmed = keyword.trim().toLowerCase();
     if (!trimmed) return data;
     return data.filter((item) => item.name.toLowerCase().includes(trimmed));
   }, [data, keyword]);
+
+  const abnormalCount = useMemo(
+    () => keywordFilteredData.filter(isWorkloadAbnormal).length,
+    [keywordFilteredData],
+  );
+
+  const filteredData = useMemo(() => {
+    if (!statusFilter) return keywordFilteredData;
+    if (statusFilter === 'abnormal') {
+      return keywordFilteredData.filter(isWorkloadAbnormal);
+    }
+    return keywordFilteredData.filter((item) => item.status === statusFilter);
+  }, [keywordFilteredData, statusFilter]);
 
   const hasMore = Boolean(continueToken);
   const heroMetrics = useMemo(
@@ -232,20 +280,25 @@ export default function WorkloadList() {
       {
         key: 'total',
         label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'),
-        value: filteredData.length,
+        value: keywordFilteredData.length,
       },
       {
         key: 'ready',
         label: t('business.k8s.workload.hero.ready'),
-        value: filteredData.filter((item) => item.status === 'ready').length,
+        value: keywordFilteredData.filter((item) => item.status === 'ready').length,
       },
       {
         key: 'progressing',
         label: t('business.k8s.workload.hero.progressing'),
-        value: filteredData.filter((item) => item.status === 'progressing').length,
+        value: keywordFilteredData.filter((item) => item.status === 'progressing').length,
+      },
+      {
+        key: 'abnormal',
+        label: t('business.k8s.workload.hero.abnormal'),
+        value: abnormalCount,
       },
     ],
-    [filteredData, hasMore, t],
+    [abnormalCount, hasMore, keywordFilteredData, t],
   );
 
   const handleScale = useCallback(async () => {
@@ -285,25 +338,35 @@ export default function WorkloadList() {
       {
         title: t('business.k8s.workload.field.kind'),
         dataIndex: 'kind',
-        width: 130,
+        width: TABLE_COLUMN_WIDTH.sm,
         render: (_: unknown, row) => <Tag color={kindColor[row.kind] || 'gray'}>{row.kind}</Tag>,
       },
       {
         title: t('business.k8s.workload.field.name'),
         dataIndex: 'name',
-        width: 220,
+        width: TABLE_COLUMN_WIDTH.lg,
         render: (_: unknown, row) => (
           <Button type="text" size="small" onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}>
             {row.name}
           </Button>
         ),
       },
-      { title: t('business.k8s.workload.field.namespace'), dataIndex: 'namespace', width: 160 },
+      { title: t('business.k8s.workload.field.namespace'), dataIndex: 'namespace', width: TABLE_COLUMN_WIDTH.name },
       {
         title: t('business.k8s.workload.field.replicas'),
         dataIndex: 'replicas',
-        width: 110,
-        render: (_: unknown, row) => `${row.readyReplicas}/${row.replicas}`,
+        width: TABLE_COLUMN_WIDTH.sm,
+        render: (_: unknown, row) => {
+          const shortfall = row.replicas > 0 && row.readyReplicas < row.replicas;
+          if (shortfall) {
+            return (
+              <Tag color="orange" size="small">
+                {`${row.readyReplicas}/${row.replicas} · ${t('business.k8s.workload.replicaShortfall')}`}
+              </Tag>
+            );
+          }
+          return `${row.readyReplicas}/${row.replicas}`;
+        },
       },
       {
         title: t('business.k8s.workload.field.images'),
@@ -319,7 +382,7 @@ export default function WorkloadList() {
       {
         title: t('business.k8s.workload.field.status'),
         dataIndex: 'status',
-        width: 120,
+        width: TABLE_COLUMN_WIDTH.sm,
         render: (_: unknown, row) => (
           <StatusBadge
             status={row.status}
@@ -327,57 +390,62 @@ export default function WorkloadList() {
           />
         ),
       },
-      { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: 100 },
+      { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: TABLE_COLUMN_WIDTH.status },
       {
         title: t('common.action'),
-        width: 340,
+        width: TABLE_ACTION_COLUMN_WIDTH.medium,
         fixed: 'right',
         render: (_: unknown, row) => (
-          <Space className="system-list__actions">
-            <Button
-              type="text"
-              size="small"
-              icon={<IconCode />}
-              onClick={() => setDetailTarget({ workload: row, tab: 'yaml' })}
-            >
-              {t('business.k8s.workload.detail.yaml')}
-            </Button>
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEye />}
-              onClick={() => setDetailTarget({ workload: row, tab: 'pods' })}
-            >
-              {t('business.k8s.workload.pods')}
-            </Button>
-            <Button
-              type="text"
-              size="small"
-              icon={<IconInfoCircle />}
-              onClick={() => setDetailTarget({ workload: row, tab: 'events' })}
-            >
-              {t('business.k8s.workload.events')}
-            </Button>
-            {canScale && row.kind !== 'DaemonSet' ? (
-              <Button
-                type="text"
-                size="small"
-                onClick={() => {
+          <SystemRowActions
+            maxInlineActions={3}
+            actions={[
+              {
+                key: 'triage',
+                text: t('business.k8s.workload.action.triage'),
+                icon: <IconInfoCircle />,
+                status: 'danger',
+                hidden: !isWorkloadAbnormal(row),
+                onClick: () => setDetailTarget({ workload: row, tab: 'overview' }),
+              },
+              {
+                key: 'pods',
+                text: t('business.k8s.workload.pods'),
+                icon: <IconEye />,
+                onClick: () => setDetailTarget({ workload: row, tab: 'pods' }),
+              },
+              {
+                key: 'events',
+                text: t('business.k8s.workload.events'),
+                icon: <IconInfoCircle />,
+                onClick: () => setDetailTarget({ workload: row, tab: 'events' }),
+              },
+              {
+                key: 'yaml',
+                text: t('business.k8s.workload.detail.yaml'),
+                icon: <IconCode />,
+                onClick: () => setDetailTarget({ workload: row, tab: 'yaml' }),
+              },
+              {
+                key: 'scale',
+                text: t('business.k8s.workload.scale'),
+                hidden: !(canScale && row.kind !== 'DaemonSet'),
+                onClick: () => {
                   setScaleTarget(row);
                   setScaleReplicas(row.replicas || 1);
-                }}
-              >
-                {t('business.k8s.workload.scale')}
-              </Button>
-            ) : null}
-            {canRestart ? (
-              <Popconfirm title={t('business.k8s.workload.restartConfirm')} onOk={() => void handleRestart(row)}>
-                <Button type="text" size="small" icon={<IconRefresh />}>
-                  {t('business.k8s.workload.restart')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
+                },
+              },
+              {
+                key: 'restart',
+                text: t('business.k8s.workload.restart'),
+                icon: <IconRefresh />,
+                hidden: !canRestart,
+                confirm: {
+                  title: t('business.k8s.workload.restartConfirm'),
+                  onOk: () => handleRestart(row),
+                },
+              },
+            ]}
+          />
         ),
       },
     ],
@@ -386,9 +454,8 @@ export default function WorkloadList() {
 
   return (
     <PageContainer>
-      <Space direction="vertical" size={16} className="system-page-template">
+      <Space direction="vertical" size={12} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.workload.hero.eyebrow')}
           title={t('operations.k8s.workload.menu')}
           description={t('business.k8s.workload.hero.title')}
           metrics={heroMetrics}
@@ -408,23 +475,51 @@ export default function WorkloadList() {
           keywordPlaceholder={t('business.k8s.workload.field.namePlaceholder')}
           onKeywordChange={(value) => updateSelection({ keyword: value })}
           inlineFilters={
-            <Select
-              allowClear
-              placeholder={t('business.k8s.workload.field.kind')}
-              value={kind || undefined}
-              onChange={(value) => updateSelection({ kind: value || '' })}
-              className="ops-select-md"
-            >
-              {['deployment', 'statefulset', 'daemonset'].map((item) => (
-                <Select.Option key={item} value={item}>
-                  {t(`business.k8s.workload.kind.${item}`)}
+            <>
+              <Select
+                allowClear
+                placeholder={t('business.k8s.workload.field.kind')}
+                value={kind || undefined}
+                onChange={(value) => updateSelection({ kind: value || '' })}
+                className="ops-select-sm"
+              >
+                {['deployment', 'statefulset', 'daemonset'].map((item) => (
+                  <Select.Option key={item} value={item}>
+                    {t(`business.k8s.workload.kind.${item}`)}
+                  </Select.Option>
+                ))}
+              </Select>
+              <Select
+                allowClear
+                aria-label={t('business.k8s.workload.filter.status')}
+                placeholder={t('business.k8s.workload.filter.status')}
+                value={statusFilter || undefined}
+                onChange={(value) => updateSelection({ status: String(value ?? '') })}
+                className="ops-select-160"
+              >
+                <Select.Option value="abnormal">
+                  {t('business.k8s.workload.filter.abnormalOnly')}
                 </Select.Option>
-              ))}
-            </Select>
+                {['ready', 'progressing', 'scaled_down', 'degraded'].map((item) => (
+                  <Select.Option key={item} value={item}>
+                    {t(`business.k8s.workload.status.${item}`)}
+                  </Select.Option>
+                ))}
+              </Select>
+              <Button
+                type={statusFilter === 'abnormal' ? 'primary' : 'secondary'}
+                status={abnormalCount > 0 ? 'warning' : undefined}
+                onClick={() =>
+                  updateSelection({ status: statusFilter === 'abnormal' ? '' : 'abnormal' })
+                }
+              >
+                {`${t('business.k8s.workload.filter.abnormalQuick')} (${abnormalCount})`}
+              </Button>
+            </>
           }
-          hasActiveFilters={Boolean(keyword || kind)}
+          hasActiveFilters={Boolean(keyword || kind || statusFilter)}
           onClearAll={() => {
-            updateSelection({ keyword: '', kind: '' });
+            updateSelection({ keyword: '', kind: '', status: '' });
           }}
         />
         <WorkloadTablePanel

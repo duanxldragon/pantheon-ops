@@ -567,7 +567,7 @@ const DictItemTab: React.FC<DictItemTabProps> = ({
 
   const renderContextCard = () =>
     selectedType ? (
-      <Card className="dict-workbench__context-card">
+      <div className="dict-workbench__context-card">
         <div className="dict-workbench__context-head">
           <div className="dict-workbench__context-copy">
             <div className="dict-workbench__context-title">{selectedTypeTitle}</div>
@@ -599,7 +599,7 @@ const DictItemTab: React.FC<DictItemTabProps> = ({
             {t('i18n.updatedAt')}: {formatDateTime(selectedType.lastItemUpdatedAt)}
           </span>
         </div>
-      </Card>
+      </div>
     ) : null;
 
   const renderItemStates = () => {

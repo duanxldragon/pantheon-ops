@@ -219,7 +219,11 @@ export function invalidateAllRouteWarmData() {
   warmDataCache.clear();
 }
 
-export function preloadRouteComponent(path?: string, context?: RouteWarmupContext) {
+export function preloadRouteComponent(
+  path?: string,
+  context?: RouteWarmupContext,
+  options?: { includeData?: boolean },
+) {
   if (!path) {
     return Promise.resolve(undefined);
   }
@@ -245,7 +249,10 @@ export function preloadRouteComponent(path?: string, context?: RouteWarmupContex
       return undefined;
     });
   })();
-  const dataTask = preloadRouteData(normalizedPath, context);
+  const shouldIncludeData = options?.includeData ?? true;
+  const dataTask = shouldIncludeData
+    ? preloadRouteData(normalizedPath, context)
+    : Promise.resolve(undefined);
   return Promise.allSettled([componentTask, dataTask]).then(() => undefined);
 }
 
@@ -255,11 +262,13 @@ export function scheduleHighFrequencyRouteWarmup(
 ) {
   const excludedPaths = new Set((options?.excludePaths || []).map((path) => normalizePath(path)));
   const runWarmup = () => {
+    // Post-login idle warmup preloads lightweight JS route chunks only, avoiding
+    // a 20+ concurrent API request burst while preserving on-hover/focus data warmup.
     getRouteDataWarmers().forEach((_warmers, path) => {
       if (excludedPaths.has(normalizePath(path))) {
         return;
       }
-      void preloadRouteComponent(path, context);
+      void preloadRouteComponent(path, context, { includeData: false });
     });
   };
 

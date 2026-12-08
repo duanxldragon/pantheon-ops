@@ -922,7 +922,6 @@ const RoleList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('system.role.hero.eyebrow')}
           title={t('system.role.hero.title')}
           description={t('system.role.hero.desc')}
           metrics={heroStats.slice(0, 3).map((item) => ({

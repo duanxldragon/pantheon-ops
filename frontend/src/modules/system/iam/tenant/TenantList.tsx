@@ -695,7 +695,6 @@ const TenantList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template tenant-list-page">
         <GovernanceSummaryBar
-          eyebrow={t('system.tenant.hero.eyebrow')}
           title={t('system.tenant.hero.title')}
           description={t('system.tenant.hero.desc')}
           metrics={summaryItems.map((item) => ({

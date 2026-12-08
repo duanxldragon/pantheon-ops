@@ -21,7 +21,7 @@
  *    - no-cross-module-css-import
  *    - require-table-card-class
  *    - require-system-list-table-class
- *    - inline-style-budget (default max 6 per new file)
+ *    - inline-style-budget (default max 2 per new file)
  *
  * Escape hatch: append `business-ui-allow: <rule-id>` on the line with PR justification.
  */
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_BASELINE_REL = 'config/business-ui-contract-baseline.json';
-const DEFAULT_INLINE_STYLE_LIMIT = 6;
+const DEFAULT_INLINE_STYLE_LIMIT = 2;
 
 function parseArgs(argv) {
   const options = {
@@ -194,6 +194,14 @@ export function scanBusinessUi(rootDir, baselineData = null) {
             file: rel,
             line: lineNo,
             detail: 'Avoid #fff/#000 inside color-mix() in business CSS; use semantic surface tokens (e.g. var(--panel-bg-solid)) so dark mode remains legible.',
+          });
+        }
+        if (/\btransition\s*:\s*all\b/i.test(line) && !isAllowed(line, 'no-transition-all')) {
+          hardFindings.push({
+            rule: 'no-transition-all',
+            file: rel,
+            line: lineNo,
+            detail: 'Do not use transition: all in business CSS; specify explicit properties.',
           });
         }
       }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Typography } from '@arco-design/web-react';
 import { IconCopy, IconDelete, IconPlus, IconRefresh, IconThunderbolt } from '@arco-design/web-react/icon';
@@ -43,10 +43,12 @@ import {
   type QueryTime,
 } from './api';
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
+import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
 import { copyQueryRecipe, initialQueryRecipe, queryTimeBounds, useQueryWorkspaceIdentity } from './queryWorkspaceState';
 import { parseMetricsDeepLink } from './observabilityDeepLink';
 import PasswordInput from '../../../components/patterns/forms/PasswordInput';
 import './log-explorer.css';
+import '../shared/ops-shared.css';
 import '../../../assets/list-page.css';
 
 const { TabPane } = Tabs;
@@ -281,12 +283,12 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   ];
   return <Space direction="vertical" size={12} className="observability-metrics-workspace">
     <SearchToolbar keyword={recipe ? undefined : rawQuery} keywordPlaceholder={t(key('metricsPlaceholder'))} onKeywordChange={recipe ? undefined : (value) => { clear(); setRawQuery(value); }} onClearAll={() => { clear(); setRawQuery(''); }} hasActiveFilters={Boolean(rawQuery)}
-      inlineFilters={<Select aria-label={t('business.observability.common.datasource')} value={sourceId} placeholder={t('business.observability.common.datasource')} style={{ width: 240 }} onChange={(id) => { clear(); setSourceId(id); setRawQuery(''); setForbidden(false); setRecipe(initialQueryRecipe(metricSources.find((item) => item.id === id)?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus')); }}>{metricSources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select>}
+      inlineFilters={<Select aria-label={t('business.observability.common.datasource')} value={sourceId} placeholder={t('business.observability.common.datasource')} className="ops-select-240" onChange={(id) => { clear(); setSourceId(id); setRawQuery(''); setForbidden(false); setRecipe(initialQueryRecipe(metricSources.find((item) => item.id === id)?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus')); }}>{metricSources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select>}
       extra={<Space wrap><Button type="primary" disabled={loading || forbidden || !source || (!recipe && !rawQuery.trim())} onClick={() => void run()}>{t(key('run'))}</Button><Button disabled={!loading} onClick={clear}>{t('business.observability.logs.stop')}</Button></Space>} />
     <QueryWorkspaceHistory selectionKey={JSON.stringify([rawQuery, time, limit])} sourceId={sourceId} kind={kind} sources={metricSources} recipe={recipe} onRecipeChange={(value) => { clear(); setRecipe(value); setRawQuery(''); if (value) setLimit(value.limit); }} onBeforeRestore={clear} onRestore={restore} onDenied={deny} epoch={epoch} forbidden={forbidden} />
     {!recipe && (
       <div className="observability-workspace-controls">
-        <Select aria-label={t(key('duration'))} value={time.mode === 'relative' ? time.duration : 'absolute'} style={{ width: 180 }} onChange={(duration) => { clear(); setTime({ mode: 'relative', duration: duration as QueryDuration }); }}>
+        <Select aria-label={t(key('duration'))} value={time.mode === 'relative' ? time.duration : 'absolute'} className="ops-select-180" onChange={(duration) => { clear(); setTime({ mode: 'relative', duration: duration as QueryDuration }); }}>
           {time.mode === 'absolute' && <Select.Option value="absolute" disabled>{t(key('absoluteRestored'))}</Select.Option>}
           {['5m', '15m', '1h', '6h', '24h'].map((duration) => <Select.Option key={duration} value={duration}>{t(key(`duration.${duration}`))}</Select.Option>)}
         </Select>
@@ -307,7 +309,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
           <Tag
             key={label}
             size="small"
-            style={{ cursor: 'pointer' }}
+            className="ops-clickable"
             onClick={() => {
               setRawQuery((prev) => (prev ? `${prev} ${label}=""` : `{${label}=""}`));
             }}
@@ -335,7 +337,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
     <Card className="page-panel system-list__table-card">
       {completed && <p className="observability-workspace-note">{t(key('metricsContext'), completed)}</p>}
       {loading && <PageLoading />}
-      {forbidden && <PageEmpty description={t(key('forbidden'))} />}
+      {forbidden && <BusinessForbiddenNotice description={t(key('forbidden'))} />}
       {error && !forbidden && <PageError onRetry={() => void run()} />}
       {!loading && !error && !forbidden && !rows.length && <PageEmpty description={t(key(!source ? 'metricsNoSource' : completed ? 'metricsEmpty' : 'metricsReady'))} />}
       {!loading && !error && !forbidden && rows.length > 0 && <AppTable rowKey="id" columns={columns} data={rows} pagination={buildStandardPagination(t, { pageSize: 20, total: rows.length })} scroll={{ x: 'max-content' }} />}
@@ -377,11 +379,25 @@ export default function MonitoringCenter() {
     setTargetVisible(false); setDatasourceVisible(false); setSubmitting(false); targetForm.resetFields(); datasourceForm.resetFields();
   }, [cancelLists, targetForm, datasourceForm]));
 
-  const [targetKeyword, setTargetKeyword] = useState('');
+  const inRouter = useInRouterContext();
+  const [initialDeepLink] = useState(() => readMetricsDeepLink());
+  const [targetKeyword, setTargetKeyword] = useState(() => initialDeepLink.targetKeyword);
+  const [targetHostIdFilter, setTargetHostIdFilter] = useState<number | undefined>(() => initialDeepLink.hostId);
+  const [linkedInstanceContext, setLinkedInstanceContext] = useState(() =>
+    initialDeepLink.serviceInstanceId
+      ? {
+          id: initialDeepLink.serviceInstanceId,
+          serviceId: initialDeepLink.serviceId,
+          name: initialDeepLink.serviceName || `#${initialDeepLink.serviceInstanceId}`,
+        }
+      : null,
+  );
   const [datasourceKeyword, setDatasourceKeyword] = useState('');
   const canCreate = hasPerm('business:observability:metric_source:create');
   const canDelete = hasPerm('business:observability:metric_source:delete');
   const canTest = hasPerm('business:observability:metric_source:update');
+  const canViewServiceCatalog =
+    hasPerm('business:service:list') || hasPerm('business:service:view');
 
   const loadTargets = useCallback(async () => {
     targetsRequest.current?.abort();
@@ -389,7 +405,7 @@ export default function MonitoringCenter() {
     const captured = snapshot();
     setTargetsLoading(true); setTargetsError(null); setTargets([]);
     try {
-      const response = await getMonitoringTargetList(controller.signal);
+      const response = await getMonitoringTargetList(controller.signal, undefined, targetHostIdFilter);
       if (controller.signal.aborted || targetsRequest.current !== controller || !isCurrent(captured)) return;
       setTargets(response.items);
     } catch (requestError) {
@@ -398,7 +414,7 @@ export default function MonitoringCenter() {
     } finally {
       if (targetsRequest.current === controller) { targetsRequest.current = null; setTargetsLoading(false); }
     }
-  }, [snapshot, isCurrent]);
+  }, [snapshot, isCurrent, targetHostIdFilter]);
   const loadDatasources = useCallback(async () => {
     datasourcesRequest.current?.abort();
     const controller = new AbortController(); datasourcesRequest.current = controller;
@@ -597,16 +613,19 @@ export default function MonitoringCenter() {
   );
 
   const filteredTargets = useMemo(() => {
+    const byHost = targetHostIdFilter
+      ? targets.filter((row) => row.hostId === targetHostIdFilter)
+      : targets;
     const q = targetKeyword.trim().toLowerCase();
-    if (!q) return targets;
-    return targets.filter((row) =>
+    if (!q) return byHost;
+    return byHost.filter((row) =>
       [row.targetName, row.hostName, row.hostIp, row.endpoint, row.targetType]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
         .includes(q),
     );
-  }, [targetKeyword, targets]);
+  }, [targetHostIdFilter, targetKeyword, targets]);
 
   const filteredDatasources = useMemo(() => {
     const q = datasourceKeyword.trim().toLowerCase();
@@ -624,7 +643,6 @@ export default function MonitoringCenter() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.observability.monitoring.hero.eyebrow')}
           title={t('operations.observability.monitoring.menu')}
           description={t('business.observability.monitoring.hero.title')}
           metrics={[
@@ -633,14 +651,55 @@ export default function MonitoringCenter() {
             { key: 'datasources', label: t('business.observability.monitoring.hero.datasources'), value: datasources.length },
           ]}
         />
-          <Tabs defaultActiveTab={readMetricsDeepLink().tab}>
+        {linkedInstanceContext ? (
+          <Alert
+            type="info"
+            content={
+              <Space wrap align="center">
+                <span>
+                  {t('business.observability.monitoring.linkedInstanceBanner', {
+                    id: linkedInstanceContext.id,
+                    name: linkedInstanceContext.name,
+                  })}
+                </span>
+                {inRouter && canViewServiceCatalog ? (
+                  <Link
+                    to={`/business/service-catalog/instances?${new URLSearchParams({
+                      ...(linkedInstanceContext.serviceId
+                        ? { serviceId: String(linkedInstanceContext.serviceId) }
+                        : {}),
+                      instanceId: String(linkedInstanceContext.id),
+                    }).toString()}`}
+                  >
+                    <Button size="mini">
+                      {t('business.observability.monitoring.backToInstance')}
+                    </Button>
+                  </Link>
+                ) : null}
+                {targetHostIdFilter || targetKeyword ? (
+                  <Button
+                    size="mini"
+                    onClick={() => {
+                      setTargetHostIdFilter(undefined);
+                      setTargetKeyword('');
+                      setLinkedInstanceContext(null);
+                    }}
+                  >
+                    {t('business.observability.monitoring.clearInstanceFilter')}
+                  </Button>
+                ) : null}
+              </Space>
+            }
+          />
+        ) : null}
+          <Tabs defaultActiveTab={initialDeepLink.tab}>
             <TabPane key="queries" title={t('business.observability.workspace.metricsTab')}>
-              {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
+              {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
             </TabPane>
             <TabPane key="targets" title={t('business.observability.monitoring.targetsTab')}>
               <Alert
                 type="info"
-                style={{ marginBottom: 12 }}
+                className="ops-mb-sm"
                 content={
                   <Space wrap>
                     <span>{t('business.observability.monitoring.httpSdLabel')}</span>
@@ -663,12 +722,15 @@ export default function MonitoringCenter() {
                 keyword={targetKeyword}
                 keywordPlaceholder={t('common.keyword')}
                 onKeywordChange={setTargetKeyword}
-                hasActiveFilters={Boolean(targetKeyword)}
-                onClearAll={() => setTargetKeyword('')}
+                hasActiveFilters={Boolean(targetKeyword) || Boolean(targetHostIdFilter)}
+                onClearAll={() => {
+                  setTargetKeyword('');
+                  setTargetHostIdFilter(undefined);
+                }}
                 extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined}
               />
               <Card className="page-panel system-list__table-card">
-                {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : filteredTargets.length === 0 ? <PageEmpty description={t('business.observability.metricSource.empty')} /> : <AppTable className="system-list__table" rowKey="id" columns={targetColumns} data={filteredTargets} pagination={false} scroll={{ x: 'max-content' }} />}
+                {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : filteredTargets.length === 0 ? <PageEmpty description={t(targetHostIdFilter ? 'business.observability.monitoring.instanceTargetEmpty' : 'business.observability.metricSource.empty')} /> : <AppTable className="system-list__table" rowKey="id" columns={targetColumns} data={filteredTargets} pagination={false} scroll={{ x: 'max-content' }} />}
               </Card>
             </TabPane>
             <TabPane key="datasources" title={t('business.observability.monitoring.datasourcesTab')}>
@@ -681,7 +743,7 @@ export default function MonitoringCenter() {
                 extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => setDatasourceVisible(true)}>{t('business.observability.monitoring.addDatasource')}</Button> : undefined}
               />
               <Card className="page-panel system-list__table-card">
-                {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <PageEmpty description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : filteredDatasources.length === 0 ? <PageEmpty description={t('business.observability.monitoring.datasourceEmpty')} /> : <AppTable className="system-list__table" rowKey="id" columns={datasourceColumns} data={filteredDatasources} pagination={false} scroll={{ x: 'max-content' }} />}
+                {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : filteredDatasources.length === 0 ? <PageEmpty description={t('business.observability.monitoring.datasourceEmpty')} /> : <AppTable className="system-list__table" rowKey="id" columns={datasourceColumns} data={filteredDatasources} pagination={false} scroll={{ x: 'max-content' }} />}
               </Card>
             </TabPane>
           </Tabs>
@@ -689,7 +751,7 @@ export default function MonitoringCenter() {
 
       <AppModal visible={targetVisible} title={t('business.observability.monitoring.addTarget')} confirmLoading={submitting} okButtonProps={{ disabled: scopesLoading || Boolean(scopesError) }} onOk={() => void submitTarget()} onCancel={closeTarget}>
         {scopesLoading && <PageLoading />}
-        {scopesError === 'denied' && <PageEmpty description={t('business.observability.workspace.forbidden')} />}
+        {scopesError === 'denied' && <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} />}
         {scopesError === 'unavailable' && <PageError onRetry={() => void loadScopes()} />}
         <Form form={targetForm} layout="vertical" initialValues={{ targetType: 'host', metricsPath: '/metrics' }}>
           <FormItem field="hostId" label={t('business.observability.monitoring.field.cmdbHost')} extra={t('business.observability.monitoring.field.cmdbHostHint')}>
@@ -713,7 +775,7 @@ export default function MonitoringCenter() {
             </Select>
           </FormItem>
           <FormItem field="businessScopeId" label={t('business.observability.monitoring.field.scope')}><Select allowClear disabled={scopesLoading || Boolean(scopesError)}>{bizScopes.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
-          <FormItem field="targetType" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}><Select><Select.Option value="host">Host</Select.Option><Select.Option value="k8s_cluster">Kubernetes</Select.Option><Select.Option value="other">Other</Select.Option></Select></FormItem>
+          <FormItem field="targetType" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}><Select><Select.Option value="host">{t('business.observability.monitoring.targetType.host')}</Select.Option><Select.Option value="k8s_cluster">{t('business.observability.monitoring.targetType.k8s_cluster')}</Select.Option><Select.Option value="other">{t('business.observability.monitoring.targetType.other')}</Select.Option></Select></FormItem>
           <FormItem field="targetName" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}><Input /></FormItem>
           <FormItem field="endpoint" label={t('business.observability.monitoring.field.endpoint')}><Input placeholder={t('business.observability.monitoring.field.endpointPlaceholder')} /></FormItem>
           <FormItem field="metricsPath" label={t('business.observability.metricSource.metricsPath')}><Input /></FormItem>

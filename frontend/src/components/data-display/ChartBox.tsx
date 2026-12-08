@@ -16,6 +16,7 @@ export interface ChartBoxProps {
   className?: string;
   notMerge?: boolean;
   onChartReady?: (chart: EChartsType) => void;
+  onNodeClick?: (params: unknown) => void;
 }
 
 interface ChartThemeTokens {
@@ -32,25 +33,7 @@ type EChartsRuntime = typeof import('echarts/core');
 let echartsRuntimePromise: Promise<EChartsRuntime> | null = null;
 
 async function loadEChartsRuntime(): Promise<EChartsRuntime> {
-  echartsRuntimePromise ??= Promise.all([
-    import('echarts/core'),
-    import('echarts/charts'),
-    import('echarts/components'),
-    import('echarts/renderers'),
-  ]).then(([echartsCore, charts, components, renderers]) => {
-    echartsCore.use([
-      charts.LineChart,
-      charts.BarChart,
-      charts.PieChart,
-      charts.GaugeChart,
-      components.GridComponent,
-      components.TooltipComponent,
-      components.LegendComponent,
-      components.DataZoomComponent,
-      renderers.CanvasRenderer,
-    ]);
-    return echartsCore;
-  });
+  echartsRuntimePromise ??= import('./echartsRuntime').then((mod) => mod.getEChartsRuntime());
   return echartsRuntimePromise;
 }
 
@@ -151,17 +134,23 @@ const ChartBox: React.FC<ChartBoxProps> = ({
   className,
   notMerge = true,
   onChartReady,
+  onNodeClick,
 }) => {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<EChartsType | null>(null);
   const readyCallbackRef = useRef(onChartReady);
+  const nodeClickRef = useRef(onNodeClick);
   const summaryId = useId();
   const [themeRevision, setThemeRevision] = useState(0);
 
   useEffect(() => {
     readyCallbackRef.current = onChartReady;
   }, [onChartReady]);
+
+  useEffect(() => {
+    nodeClickRef.current = onNodeClick;
+  }, [onNodeClick]);
 
   useEffect(() => {
     if (globalThis.document === undefined || typeof MutationObserver === 'undefined') {
@@ -201,6 +190,9 @@ const ChartBox: React.FC<ChartBoxProps> = ({
         if (!instance || instance.isDisposed()) {
           instance = echarts.init(containerRef.current, undefined, { renderer: 'canvas' });
           chartRef.current = instance;
+          instance.on('click', (params: unknown) => {
+            nodeClickRef.current?.(params);
+          });
           readyCallbackRef.current?.(instance);
         }
         const tokens = readChartThemeTokens();

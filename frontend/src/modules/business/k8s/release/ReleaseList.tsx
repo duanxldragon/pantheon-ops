@@ -34,10 +34,10 @@ import {
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
+import { useVisibilityPolling } from '../../shared/useVisibilityPolling';
 import { canRetryFromStatus, resolveTaskStatusKind, summarizeTaskStatuses, taskStatusTone, taskStatusLabelKey } from '../../shared/taskStatus';
 import {
   createK8sRelease,
-  getK8sClusterList,
   getK8sReleaseList,
   previewK8sRelease,
   reconcileK8sRelease,
@@ -95,21 +95,6 @@ export default function ReleaseList() {
   const canRollback = hasPerm('business:k8s:release:rollback');
   const canReconcile = hasPerm('business:k8s:release:reconcile');
 
-  const loadClusters = useCallback(async () => {
-    try {
-      const result = await getK8sClusterList({ page: 1, pageSize: 100 });
-      setClusters(result.items);
-    } catch {
-      // best-effort
-    }
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void loadClusters();
-    });
-  }, [loadClusters]);
-
   const loadData = useCallback(async (nextQuery: K8sReleaseListQuery = query) => {
     setLoading(true);
     setError(null);
@@ -125,13 +110,24 @@ export default function ReleaseList() {
     }
   }, [query, t]);
 
+  const refreshDataSilently = useCallback(async () => {
+    try {
+      const result = await getK8sReleaseList(query);
+      setData(result.items);
+      setTotal(result.total);
+      setError(null);
+    } catch {
+      // Preserve current table view and avoid toast spam during background rollout polling.
+    }
+  }, [query]);
+
   useEffect(() => {
     queueMicrotask(() => {
       void loadData();
     });
   }, [loadData]);
 
-  // Auto-poll active rollouts every 5 seconds (V-07).
+  // Auto-poll active rollouts every 5 seconds while tab is visible (V-07).
   const hasActiveRelease = useMemo(
     () =>
       data.some((item) => {
@@ -140,13 +136,10 @@ export default function ReleaseList() {
       }),
     [data],
   );
-  useEffect(() => {
-    if (!hasActiveRelease) return;
-    const timer = globalThis.setInterval(() => {
-      void loadData(query);
-    }, 5000);
-    return () => globalThis.clearInterval(timer);
-  }, [hasActiveRelease, loadData, query]);
+  useVisibilityPolling(refreshDataSilently, {
+    enabled: hasActiveRelease,
+    intervalMs: 5000,
+  });
 
   const filteredData = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -164,15 +157,16 @@ export default function ReleaseList() {
     () => summarizeTaskStatuses('release', data.map((item) => item.status)),
     [data],
   );
+  const pageScopeSuffix = data.length < total ? t('business.k8s.release.hero.onPageSuffix') : '';
   const heroMetrics = useMemo(
     () => [
       { key: 'total', label: t('business.k8s.release.hero.total'), value: total },
-      { key: 'success', label: t('business.k8s.release.hero.success'), value: summary.succeeded },
-      { key: 'failed', label: t('business.k8s.release.hero.failed'), value: summary.failed },
-      { key: 'pending', label: t(taskStatusLabelKey('pending')), value: summary.pending + summary.running },
-      { key: 'unknown', label: t(taskStatusLabelKey('unknown')), value: summary.unknown },
+      { key: 'success', label: `${t('business.k8s.release.hero.success')}${pageScopeSuffix}`, value: summary.succeeded },
+      { key: 'failed', label: `${t('business.k8s.release.hero.failed')}${pageScopeSuffix}`, value: summary.failed },
+      { key: 'pending', label: `${t(taskStatusLabelKey('pending'))}${pageScopeSuffix}`, value: summary.pending + summary.running },
+      { key: 'unknown', label: `${t(taskStatusLabelKey('unknown'))}${pageScopeSuffix}`, value: summary.unknown },
     ],
-    [summary, t, total],
+    [pageScopeSuffix, summary, t, total],
   );
 
   const closeCreate = useCallback(() => {
@@ -333,7 +327,6 @@ export default function ReleaseList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.release.hero.eyebrow')}
           title={t('operations.k8s.release.menu')}
           description={t('business.k8s.release.hero.title')}
           metrics={heroMetrics}
@@ -342,6 +335,7 @@ export default function ReleaseList() {
           clusterId={query.clusterId}
           namespace={query.namespace ?? ''}
           allowClearCluster
+          onClustersLoaded={setClusters}
           onClusterChange={(clusterId) => setQuery((current) => ({ ...current, clusterId, page: 1 }))}
           onNamespaceChange={(namespace) => setQuery((current) => ({ ...current, namespace: namespace || undefined, page: 1 }))}
         />

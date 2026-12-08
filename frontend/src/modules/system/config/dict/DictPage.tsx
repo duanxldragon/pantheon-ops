@@ -164,7 +164,6 @@ const DictPage: React.FC = () => {
       <Space direction="vertical" size={12} className="system-page-template">
         <GovernanceSummaryBar
           className="dict-page__governance-bar"
-          eyebrow={t('system.dict.header.eyebrow')}
           title={t('system.dict.header.title')}
           description={t('system.dict.hero.desc')}
           metrics={[

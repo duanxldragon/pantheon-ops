@@ -134,7 +134,6 @@ export default function HostBinding() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.bizscope.hero.eyebrow')}
           title={t('operations.bizscope.hostBinding.menu')}
           description={t(key('description'))}
           metrics={heroMetrics}

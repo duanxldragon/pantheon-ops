@@ -40,6 +40,7 @@ import {
 import ClusterForm from './ClusterForm';
 import InstallPanel from '../install/InstallPanel';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 
 const emptyQuery: K8sClusterListQuery = {
   keyword: '',
@@ -75,8 +76,9 @@ export default function ClusterList() {
   const canUpdate = hasPerm('business:k8s:cluster:update');
   const canDelete = hasPerm('business:k8s:cluster:delete');
   const canView = hasPerm('business:k8s:cluster:view');
+  const canViewWorkloads = hasPerm('business:k8s:workload:list');
   const canSync = hasPerm('business:k8s:cluster:sync');
-  const canViewAccess = hasPerm('business:k8s:rbac:view') || hasPerm('business:k8s:oidc:view');
+  const canViewAccess = hasPerm('business:k8s:rbac:view');
   const canViewSyncCenter = hasPerm('business:k8s:sync:view');
 
   const loadData = useCallback(async (nextQuery: K8sClusterListQuery = query) => {
@@ -235,6 +237,25 @@ export default function ClusterList() {
                 {t('common.detail')}
               </Button>
             ) : null}
+            {canViewWorkloads ? (
+              <Button
+                type="text"
+                size="small"
+                onClick={() => navigate(`/business/k8s/workload?clusterId=${row.id}`)}
+              >
+                {t('business.k8s.cluster.openWorkloads')}
+              </Button>
+            ) : null}
+            {canViewAccess ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<IconSafe />}
+                onClick={() => navigate(`/business/k8s/access?clusterId=${row.id}`)}
+              >
+                {t('business.k8s.cluster.verifyAccess')}
+              </Button>
+            ) : null}
             {canSync ? (
               <Button
                 type="text"
@@ -277,14 +298,13 @@ export default function ClusterList() {
         ),
       },
     ],
-    [canDelete, canSync, canUpdate, canView, handleSync, loadData, navigate, query, syncingId, t],
+      [canDelete, canSync, canUpdate, canView, canViewAccess, canViewWorkloads, handleSync, loadData, navigate, query, syncingId, t],
   );
 
   return (
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.cluster.hero.eyebrow')}
           title={t('operations.k8s.cluster.menu')}
           description={t('business.k8s.cluster.hero.title')}
           metrics={heroMetrics}
@@ -306,7 +326,7 @@ export default function ClusterList() {
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={activeTab} onChange={(key) => setActiveTab(key as typeof activeTab)}>
             <Tabs.TabPane key="clusters" title={t('operations.k8s.cluster.menu')}>
-              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              <Space direction="vertical" size={16} className="ops-full-width">
                 <SearchToolbar
                   keyword={query.keyword ?? ''}
                   keywordPlaceholder={t('business.k8s.cluster.field.keywordPlaceholder')}

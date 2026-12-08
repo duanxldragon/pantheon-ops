@@ -5,25 +5,21 @@ import DeployTaskWorkbenchModal, {
   type SaveUnknownState,
   type TaskFormValues,
 } from './DeployTaskWorkbenchModal';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Button,
   Card,
   Form,
-  Input,
   Message,
   Popconfirm,
   Select,
   Space,
 } from '@arco-design/web-react';
-import type { FormInstance } from '@arco-design/web-react/es/Form';
 import { IconClose, IconDownload, IconPlus, IconTool } from '@arco-design/web-react/icon';
 import {
-  AppModal,
   AppTable,
   SearchToolbar,
   GovernanceInsightDrawer,
@@ -33,28 +29,20 @@ import {
   ListHeaderActions,
   PageContainer,
   PageEmpty,
-  PageError,
-  PageLoading,
-  SubmitBar,
   TableBatchActionBar,
   buildStandardPagination,
   useGovernanceRail,
 } from '../../../../components';
-import { isForbiddenRequestError, isRequestError } from '../../../../api/request';
 import { usePermission } from '../../../../hooks/usePermission';
 import { getGroupList, type GroupRow } from '../../cmdb/group/api';
-import { getHostDetail, getHostList, type HostRow } from '../../cmdb/host/api';
+import { getHostList, type HostRow } from '../../cmdb/host/api';
 import {
-  getBizScopeDetail,
   getBizScopeOptions,
-  getEnvironmentOptions,
   type BizScopeOptionItem,
 } from '../../bizscope/api';
 import {
   createService,
   createServiceInstance,
-  getApplicationList,
-  getServiceInstanceList,
   type ApplicationRow,
 } from '../../service/api';
 import {
@@ -63,7 +51,6 @@ import {
   createDeployTask,
   deleteDeployTask,
   getDeployCredentialList,
-  getDeployTaskDetail,
   getDeployPackageList,
   getDeployTaskList,
   getDeployTemplateList,
@@ -83,50 +70,33 @@ import {
   buildDeployTemplateDefaultParameters,
   getDeployFixedTemplateCatalogEntry,
 } from '../catalog';
+import { useVisibilityPolling } from '../../shared/useVisibilityPolling';
 import { buildTaskColumns } from './deployTaskListColumns';
-import { buildTaskSecretFieldMap, buildTaskSecretSubmission } from './deployTaskSecretParams';
+import {
+  AsyncContentState,
+  DeployTaskStartModal,
+} from './deployTaskListParts';
+import {
+  buildSafeServiceCode,
+  buildTaskPayloadFromValidatedValues,
+  DEFAULT_POST_DEPLOY_LINKAGE,
+  flattenGroups,
+  IDLE_HOST_CONTEXT,
+} from './deployTaskListHelpers';
+import { buildTaskSecretFieldMap } from './deployTaskSecretParams';
 import {
   buildInitialTaskTemplateParams,
   clearPendingStartIntent,
-  deriveVerifiedEnvironment,
   findMatchingDraftAfterUnknownSave,
-  isHostDeployableStatus,
   isUnknownTransportError,
-  stringifyParamValue,
   writePendingMonitoringIntent,
   type HostDeployContext,
 } from './deployWorkbenchState';
 import { credentialsForTask } from './taskCredentials';
+import { useDeployTaskRouteIntents } from './useDeployTaskRouteIntents';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import '../../../../assets/list-page.css';
 import '../deploy.css';
-
-const IDLE_HOST_CONTEXT: HostDeployContext = {
-  status: 'idle',
-  environment: { status: 'missing', options: [] },
-  linkedInstances: [],
-};
-
-const DEFAULT_POST_DEPLOY_LINKAGE: PostDeployLinkageState = {
-  linkServiceEnabled: false,
-  serviceMode: 'existing',
-  existingInstanceId: undefined,
-  applicationId: undefined,
-  newServiceName: '',
-  enrollMonitoringEnabled: false,
-  monitoringPort: 9100,
-  monitoringMetricsPath: '/metrics',
-};
-
-function buildSafeServiceCode(name: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '')
-    .slice(0, 32);
-  return `${slug || 'svc'}-${Date.now().toString(36)}`;
-}
 
 export default function DeployTaskList() {
   const { t } = useTranslation();
@@ -181,22 +151,10 @@ export default function DeployTaskList() {
   const [selectedTemplate, setSelectedTemplate] = useState<DeployTemplateRow | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
   const [selectedRowMap, setSelectedRowMap] = useState<Record<number, DeployTaskRow>>({});
-  const [routeEditHandledId, setRouteEditHandledId] = useState<number | null>(null);
   const [serviceLink, setServiceLink] = useState<{ serviceId: number; serviceInstanceId: number } | null>(null);
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [postDeployLinkage, setPostDeployLinkage] = useState<PostDeployLinkageState>(DEFAULT_POST_DEPLOY_LINKAGE);
   const [prefillHostIds, setPrefillHostIds] = useState<number[]>([]);
-  const routeCreateFor = searchParams.get('createFor') ?? '';
-  const routeCreateServiceId = Number(searchParams.get('serviceId') || 0);
-  const routeCreateServiceInstanceId = Number(searchParams.get('serviceInstanceId') || 0);
-  const routeCreateScopeId = Number(searchParams.get('businessScopeId') || 0);
-  const routeCreateHostId = Number(searchParams.get('hostId') || 0);
-  const routeCreateServiceName = searchParams.get('serviceName') || '';
-  const routeWorkbenchTaskId = Number(searchParams.get('workbenchTaskId') || 0);
-  const routeWorkbenchStep = searchParams.get('workbenchStep') ?? '';
-  const routeOriginHostId = Number(searchParams.get('originHostId') || 0);
-  const createIntentHandled = useRef('');
-  const workbenchResumeHandled = useRef('');
 
   useEffect(() => {
     let current = true;
@@ -356,15 +314,10 @@ export default function DeployTaskList() {
     [data],
   );
 
-  useEffect(() => {
-    if (!hasActiveTasks) {
-      return;
-    }
-    const timer = globalThis.setInterval(() => {
-      void refreshDataSilently();
-    }, 5000);
-    return () => globalThis.clearInterval(timer);
-  }, [hasActiveTasks, refreshDataSilently]);
+  useVisibilityPolling(refreshDataSilently, {
+    enabled: hasActiveTasks,
+    intervalMs: 5000,
+  });
 
   // Keep cached snapshots of selected rows fresh across pagination so batch cancel works cross-page.
   useEffect(() => {
@@ -602,6 +555,7 @@ export default function DeployTaskList() {
     setSourceKind(defaultTemplate ? 'template' : 'package');
     setTaskAction((defaultTemplate?.defaultAction as TaskFormValues['action']) || 'install');
     setVisible(true);
+    return options;
   };
 
   const openEdit = useCallback(async (row: DeployTaskRow, isCurrent: () => boolean = () => true, initialStep = 0) => {
@@ -684,449 +638,57 @@ export default function DeployTaskList() {
     setVisible(true);
   }, [form, loadCredentialsForWorkbench, loadOptions, loadScopedHosts]);
 
-  // Hydrating translations or router callback identities must not cancel a
-  // pending editor load for the same task. Only task/permission changes own it.
-  const routeEditCallbacks = useRef({ openEdit, clearTaskEditIntent, t });
-  useEffect(() => {
-    routeEditCallbacks.current = { openEdit, clearTaskEditIntent, t };
-  }, [openEdit, clearTaskEditIntent, t]);
-  const routeEditId = Number(searchParams.get('editId') || 0);
-  useEffect(() => {
-    if (!Number.isSafeInteger(routeEditId) || routeEditId <= 0) {
-      // Keep the intent consumed while navigation removes editId. Clearing it
-      // in closeTaskModal can reopen the editor before that navigation commits.
-      const timer = globalThis.setTimeout(() => setRouteEditHandledId(null), 0);
-      return () => globalThis.clearTimeout(timer);
-    }
-    if (!canUpdate || routeEditHandledId === routeEditId) return;
-    let cancelled = false;
-    const timer = globalThis.setTimeout(() => {
-      // Read the detail even when a summary row is cached: selection provenance
-      // and editability must reflect the current persisted task.
-      void getDeployTaskDetail(routeEditId).then(async (row) => {
-        if (cancelled) return;
-        await routeEditCallbacks.current.openEdit(row, () => !cancelled);
-        if (!cancelled) setRouteEditHandledId(routeEditId);
-      }).catch(() => {
-        if (!cancelled) { Message.error(routeEditCallbacks.current.t('common.loadFailed')); routeEditCallbacks.current.clearTaskEditIntent(); }
-      });
-    }, 0);
-    return () => { cancelled = true; globalThis.clearTimeout(timer); };
-  }, [canUpdate, routeEditHandledId, routeEditId]);
-
-  // A service instance or CMDB host can hand off a create intent through the route.
-  // Always validate host ownership, scope, and eligibility through real read APIs
-  // before trusting route parameters.
-  const routeCreateKey =
-    routeCreateFor === 'service-instance' && routeCreateServiceInstanceId > 0
-      ? `svc:${routeCreateServiceInstanceId}:${routeCreateScopeId}:${routeCreateHostId}`
-      : routeCreateFor === 'cmdb-host' && routeCreateHostId > 0
-        ? `host:${routeCreateHostId}:${routeCreateScopeId}`
-        : '';
-  const createIntentCallbacks = useRef({
-    openCreate,
-    clearCreateIntent,
-    loadScopedHosts,
+  const markWorkbenchResumeHandled = useDeployTaskRouteIntents({
+    searchParams,
+    setSearchParams,
+    navigate,
     form,
     t,
+    canCreate,
+    canUpdate,
+    canDetail,
+    canStart,
+    canCreateService,
     canViewBizScope,
     canViewBizScopeEnv,
     canViewServiceInstances,
+    templates,
+    packages,
+    openCreate,
+    openEdit,
+    clearTaskEditIntent,
+    clearCreateIntent,
+    syncWorkbenchParams,
+    loadScopedHosts,
+    setVisible,
+    setHostContext,
+    setServiceLink,
+    setPrefillHostIds,
+    setOriginHostId,
+    setSelectedBusinessScopeId,
+    setTargetResolution,
+    setSelectedEnvironment,
+    setPostDeployLinkage,
+    setApplications,
+    setSourceKind,
+    setTaskAction,
+    setSelectedTemplate,
+    setSelectedPackage,
   });
-  useEffect(() => {
-    createIntentCallbacks.current = {
-      openCreate,
-      clearCreateIntent,
-      loadScopedHosts,
-      form,
-      t,
-      canViewBizScope,
-      canViewBizScopeEnv,
-      canViewServiceInstances,
-    };
-  });
-  useEffect(() => {
-    if (!routeCreateKey || !canCreate || createIntentHandled.current === routeCreateKey) return;
-    let cancelled = false;
-    const controller = new AbortController();
-    const timer = globalThis.setTimeout(() => {
-      createIntentHandled.current = routeCreateKey;
-      void (async () => {
-        const current = createIntentCallbacks.current;
-        if (routeCreateFor === 'service-instance') {
-          await current.openCreate();
-          if (cancelled) return;
-          setServiceLink({ serviceId: routeCreateServiceId, serviceInstanceId: routeCreateServiceInstanceId });
-          if (routeCreateHostId > 0) {
-            setPrefillHostIds([routeCreateHostId]);
-            setOriginHostId(routeCreateHostId);
-          }
-          if (routeCreateScopeId > 0) {
-            setSelectedBusinessScopeId(routeCreateScopeId);
-            await current.loadScopedHosts(routeCreateScopeId);
-            if (cancelled) return;
-            current.form.setFieldsValue({
-              businessScopeId: routeCreateScopeId,
-              ...(routeCreateServiceName ? { name: current.t('business.deploy.task.createForInstanceName', { name: routeCreateServiceName }) } : {}),
-            });
-          }
-          current.clearCreateIntent();
-          return;
-        }
-
-        // CMDB Host entry: keep hostContext in loading state during option load so manual selector never flashes.
-        const loadingHostContext: HostDeployContext = {
-          status: 'loading',
-          hostId: routeCreateHostId,
-          environment: { status: 'missing', options: [] },
-          linkedInstances: [],
-        };
-        setHostContext(loadingHostContext);
-        setVisible(true);
-        await current.openCreate(loadingHostContext);
-        if (cancelled) return;
-        setOriginHostId(routeCreateHostId);
-
-        try {
-          const host = await getHostDetail(routeCreateHostId, controller.signal, true);
-          if (cancelled) return;
-
-          if (!host.businessScopeId || host.businessScopeId <= 0) {
-            setHostContext({
-              status: 'unassigned',
-              hostId: host.id,
-              host,
-              environment: { status: 'missing', options: [] },
-              linkedInstances: [],
-            });
-            current.clearCreateIntent();
-            return;
-          }
-
-          if (routeCreateScopeId > 0 && routeCreateScopeId !== host.businessScopeId) {
-            setHostContext({
-              status: 'out-of-scope',
-              hostId: host.id,
-              host,
-              businessScopeId: host.businessScopeId,
-              businessScopeName: host.businessScopeName,
-              environment: { status: 'missing', options: [] },
-              linkedInstances: [],
-            });
-            current.clearCreateIntent();
-            return;
-          }
-
-          if (!isHostDeployableStatus(host.status)) {
-            setHostContext({
-              status: 'ineligible',
-              hostId: host.id,
-              host,
-              businessScopeId: host.businessScopeId,
-              businessScopeName: host.businessScopeName,
-              environment: { status: 'missing', options: [] },
-              linkedInstances: [],
-            });
-            current.clearCreateIntent();
-            return;
-          }
-
-          const [resolved, envOptions, scopeDetail, hostInstances] = await Promise.all([
-            resolveDeployTargets(
-              {
-                businessScopeId: host.businessScopeId,
-                hostIds: [host.id],
-                groupIds: [],
-                includeScope: false,
-                manual: [],
-                excludedIds: [],
-              },
-              controller.signal,
-            ),
-            current.canViewBizScopeEnv
-              ? getEnvironmentOptions(host.businessScopeId, true).catch(() => [])
-              : Promise.resolve([]),
-            current.canViewBizScope
-              ? getBizScopeDetail(host.businessScopeId, controller.signal).catch(() => null)
-              : Promise.resolve(null),
-            current.canViewServiceInstances
-              ? getServiceInstanceList({ hostId: host.id, page: 1, pageSize: 20 }, controller.signal)
-                .then((resp) => resp.items)
-                .catch(() => [])
-              : Promise.resolve([]),
-          ]);
-          if (cancelled) return;
-
-          if (
-            resolved.unavailableCount > 0 ||
-            resolved.ineligibleCount > 0 ||
-            resolved.hosts.length === 0 ||
-            !resolved.hosts.some((item) => item.id === host.id)
-          ) {
-            setHostContext({
-              status: resolved.unavailableCount > 0 ? 'out-of-scope' : 'ineligible',
-              hostId: host.id,
-              host,
-              businessScopeId: host.businessScopeId,
-              businessScopeName: scopeDetail?.name || host.businessScopeName,
-              resolution: resolved,
-              environment: { status: 'missing', options: [] },
-              linkedInstances: hostInstances,
-            });
-            current.clearCreateIntent();
-            return;
-          }
-
-          const envState = deriveVerifiedEnvironment({
-            envOptions,
-            scopeEnvironment: scopeDetail?.environment,
-            host,
-            hostInstances,
-          });
-          setSelectedBusinessScopeId(host.businessScopeId);
-          setPrefillHostIds([host.id]);
-          setTargetResolution(resolved);
-          setSelectedEnvironment(envState.status === 'unique' ? envState.value : undefined);
-          await current.loadScopedHosts(host.businessScopeId);
-          if (cancelled) return;
-
-          current.form.setFieldsValue({
-            name: current.t('business.deploy.task.createForHostName', { name: host.hostname }),
-            targetType: 'host',
-            businessScopeId: host.businessScopeId,
-            targetIds: [host.id],
-          });
-
-          setHostContext({
-            status: 'ready',
-            hostId: host.id,
-            host,
-            businessScopeId: host.businessScopeId,
-            businessScopeName: scopeDetail?.name || host.businessScopeName,
-            resolution: resolved,
-            environment: envState,
-            linkedInstances: hostInstances,
-          });
-          setPostDeployLinkage(DEFAULT_POST_DEPLOY_LINKAGE);
-          if (canCreateService && host.businessScopeId > 0) {
-            void getApplicationList({ businessScopeId: host.businessScopeId, status: 'active', page: 1, pageSize: 50 })
-              .then((res) => {
-                if (!cancelled) setApplications(res.items || []);
-              })
-              .catch(() => {
-                if (!cancelled) setApplications([]);
-              });
-          }
-          current.clearCreateIntent();
-        } catch (err) {
-          if (cancelled) return;
-          const isMissing = isRequestError(err) && (err.status === 404 || err.code === 404);
-          setHostContext({
-            status: isForbiddenRequestError(err) ? 'forbidden' : isMissing ? 'not-found' : 'error',
-            hostId: routeCreateHostId,
-            environment: { status: 'missing', options: [] },
-            linkedInstances: [],
-          });
-          current.clearCreateIntent();
-        }
-      })();
-    }, 0);
-    return () => {
-      cancelled = true;
-      controller.abort();
-      globalThis.clearTimeout(timer);
-    };
-  }, [
-    canCreate,
-    canCreateService,
-    routeCreateFor,
-    routeCreateHostId,
-    routeCreateKey,
-    routeCreateScopeId,
-    routeCreateServiceId,
-    routeCreateServiceInstanceId,
-    routeCreateServiceName,
-  ]);
-
-  // Resume an in-progress workbench confirmation by persisted task ID after page refresh.
-  const workbenchResumeKey =
-    Number.isSafeInteger(routeWorkbenchTaskId) && routeWorkbenchTaskId > 0
-      ? `${routeWorkbenchTaskId}:${routeWorkbenchStep}`
-      : '';
-  useEffect(() => {
-    if (!workbenchResumeKey) {
-      workbenchResumeHandled.current = '';
-      return;
-    }
-    if (workbenchResumeHandled.current === workbenchResumeKey) return;
-    if (!canDetail) {
-      syncWorkbenchParams();
-      return;
-    }
-    const wantsConfirm = routeWorkbenchStep === 'confirm';
-    const allowedInWorkbench = wantsConfirm ? (canStart || canUpdate) : canUpdate;
-    if (!allowedInWorkbench) {
-      workbenchResumeHandled.current = workbenchResumeKey;
-      const detailParams = new URLSearchParams();
-      if (routeOriginHostId > 0) detailParams.set('originHostId', String(routeOriginHostId));
-      const suffix = detailParams.toString() ? `?${detailParams.toString()}` : '';
-      navigate(`/business/deploy/task/${routeWorkbenchTaskId}${suffix}`, { replace: true });
-      return;
-    }
-    let cancelled = false;
-    const timer = globalThis.setTimeout(() => {
-      workbenchResumeHandled.current = workbenchResumeKey;
-      void getDeployTaskDetail(routeWorkbenchTaskId)
-        .then(async (row) => {
-          if (cancelled) return;
-          if (routeOriginHostId > 0) {
-            setOriginHostId(routeOriginHostId);
-          }
-          if (row.status !== 'draft') {
-            const detailParams = new URLSearchParams();
-            if (row.status === 'pending') detailParams.set('accepted', '1');
-            if (routeOriginHostId > 0) detailParams.set('originHostId', String(routeOriginHostId));
-            const suffix = detailParams.toString() ? `?${detailParams.toString()}` : '';
-            navigate(`/business/deploy/task/${row.id}${suffix}`, { replace: true });
-            return;
-          }
-          await routeEditCallbacks.current.openEdit(
-            row,
-            () => !cancelled,
-            wantsConfirm ? 1 : 0,
-          );
-        })
-        .catch(() => {
-          if (!cancelled) {
-            Message.error(routeEditCallbacks.current.t('common.loadFailed'));
-            syncWorkbenchParams();
-          }
-        });
-    }, 0);
-    return () => {
-      cancelled = true;
-      globalThis.clearTimeout(timer);
-    };
-  }, [canDetail, canStart, canUpdate, navigate, routeOriginHostId, routeWorkbenchStep, routeWorkbenchTaskId, syncWorkbenchParams, workbenchResumeKey]);
-
-  // Support quick-deploy deep links from DeployPackageList (?packageId=) and DeployTemplateList (?templateId=).
-  const routePrefillTemplateId = Number(searchParams.get('templateId') || 0);
-  const routePrefillPackageId = Number(searchParams.get('packageId') || 0);
-  const prefillSourceKey =
-    routePrefillTemplateId > 0
-      ? `tpl:${routePrefillTemplateId}`
-      : routePrefillPackageId > 0
-        ? `pkg:${routePrefillPackageId}`
-        : '';
-  const prefillSourceHandled = useRef('');
-  useEffect(() => {
-    if (!prefillSourceKey || !canCreate || prefillSourceHandled.current === prefillSourceKey) return;
-    let cancelled = false;
-    const timer = globalThis.setTimeout(() => {
-      prefillSourceHandled.current = prefillSourceKey;
-      void (async () => {
-        const current = createIntentCallbacks.current;
-        await current.openCreate();
-        if (cancelled) return;
-        if (routePrefillTemplateId > 0) {
-          setSourceKind('template');
-          const matchedTemplate = templates.find((item) => item.id === routePrefillTemplateId) ?? null;
-          setSelectedTemplate(matchedTemplate);
-          setSelectedPackage(null);
-          current.form.setFieldsValue({ sourceKind: 'template', templateId: routePrefillTemplateId, packageId: undefined });
-        } else if (routePrefillPackageId > 0) {
-          setSourceKind('package');
-          const matchedPackage = packages.find((item) => item.id === routePrefillPackageId) ?? null;
-          setSelectedPackage(matchedPackage);
-          setSelectedTemplate(null);
-          current.form.setFieldsValue({ sourceKind: 'package', packageId: routePrefillPackageId, templateId: undefined });
-        }
-        const next = new URLSearchParams(searchParams);
-        next.delete('templateId');
-        next.delete('packageId');
-        setSearchParams(next, { replace: true });
-      })();
-    }, 0);
-    return () => { cancelled = true; globalThis.clearTimeout(timer); };
-  }, [canCreate, packages, prefillSourceKey, routePrefillPackageId, routePrefillTemplateId, searchParams, setSearchParams, templates]);
 
   const buildTaskPayloadFromForm = async (): Promise<DeployTaskPayload | null> => {
     const values = await form.validate();
-    // When entering from a verified CMDB host with the manual target editor collapsed,
-    // Arco Form.validate omits unmounted target fields; fall back to verified workbench state.
-    const resolvedTargetType: 'host' | 'group' = values.targetType ?? targetType;
-    const resolvedBusinessScopeId =
-      resolvedTargetType === 'host'
-        ? (values.businessScopeId ?? selectedBusinessScopeId ?? hostContext?.businessScopeId)
-        : undefined;
-    const resolvedTargetIds: number[] =
-      Array.isArray(values.targetIds) && values.targetIds.length > 0
-        ? values.targetIds
-        : resolvedTargetType === 'host'
-          ? (
-            targetResolution?.hosts.map((item) => item.id) ??
-            (hostContext?.status === 'ready' && typeof hostContext.hostId === 'number' && hostContext.hostId > 0
-              ? [hostContext.hostId]
-              : [])
-          )
-          : [];
-    if (
-      resolvedTargetType === 'host' &&
-      (
-        !targetResolution ||
-        !resolvedBusinessScopeId ||
-        targetResolution.selection.businessScopeId !== resolvedBusinessScopeId ||
-        targetResolution.unavailableCount > 0 ||
-        targetResolution.ineligibleCount > 0 ||
-        targetResolution.hosts.length === 0 ||
-        resolvedTargetIds.length === 0
-      )
-    ) {
-      Message.warning(t('business.deploy.selection.required'));
-      return null;
-    }
-    const payload: DeployTaskPayload = {
-      name: values.name,
-      action: values.action,
-      targetType: resolvedTargetType,
-      targetIds: resolvedTargetIds,
-      executorType: values.executorType,
-      targetSelection: resolvedTargetType === 'host' ? targetResolution?.selection : undefined,
-      scopeVersion: resolvedTargetType === 'host' ? targetResolution?.scopeVersion : undefined,
-      businessScopeId: resolvedTargetType === 'host' ? resolvedBusinessScopeId : undefined,
-      remark: values.remark,
-    };
-    if (values.sourceKind === 'template') {
-      payload.templateId = values.templateId;
-    } else {
-      payload.packageId = values.packageId as number;
-    }
-    const activeDraft = persistedTask || editingTask;
-    if (Object.keys(runtimeParameterSchema).length > 0) {
-      payload.templateParams = {
-        action: values.action || 'install',
-        ...buildTaskTemplateParams(values.templateParams, runtimeParameterSchema),
-      };
-    } else if (activeDraft) {
-      payload.templateParams = {};
-    }
-    if (payload.templateParams) {
-      const secretSubmission = buildTaskSecretSubmission(
-        values.templateParams,
-        runtimeSecretFieldMap,
-        activeDraft,
-      );
-      Object.keys(runtimeSecretFieldMap).forEach((key) => {
-        delete payload.templateParams![key];
-      });
-      Object.keys(secretSubmission.templateParams).forEach((key) => {
-        payload.templateParams![key] = secretSubmission.templateParams[key];
-      });
-      if (Object.keys(secretSubmission.secretParams).length > 0) {
-        payload.secretParams = secretSubmission.secretParams;
-      }
-    }
-    return payload;
+    return buildTaskPayloadFromValidatedValues({
+      values,
+      targetType,
+      selectedBusinessScopeId,
+      hostContext,
+      targetResolution,
+      activeDraft: persistedTask || editingTask,
+      runtimeParameterSchema,
+      runtimeSecretFieldMap,
+      t,
+    });
   };
 
   const recoverUnknownDraft = async (
@@ -1288,7 +850,7 @@ export default function DeployTaskList() {
           await loadCredentialsForWorkbench();
         }
         setFormStep(1);
-        workbenchResumeHandled.current = `${saved.id}:confirm`;
+        markWorkbenchResumeHandled(`${saved.id}:confirm`);
         syncWorkbenchParams(saved.id, 'confirm', originHostId);
       } else {
         closeTaskModal();
@@ -1329,7 +891,7 @@ export default function DeployTaskList() {
       await loadCredentialsForWorkbench();
     }
     setFormStep(1);
-    workbenchResumeHandled.current = `${recovered.id}:confirm`;
+    markWorkbenchResumeHandled(`${recovered.id}:confirm`);
     syncWorkbenchParams(recovered.id, 'confirm', originHostId);
   };
 
@@ -1497,7 +1059,6 @@ export default function DeployTaskList() {
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
           icon={<IconTool />}
-          eyebrow={t('business.deploy.task.hero.eyebrow')}
           title={t('operations.deploy.task.menu')}
           description={t('business.deploy.task.hero.title')}
           metrics={heroStats.map((item) => ({ key: item.key, label: item.label, value: item.value }))}
@@ -1674,7 +1235,7 @@ export default function DeployTaskList() {
         onBackToConfigure={() => {
           setFormStep(0);
           if (persistedTask) {
-            workbenchResumeHandled.current = `${persistedTask.id}:configure`;
+            markWorkbenchResumeHandled(`${persistedTask.id}:configure`);
             syncWorkbenchParams(persistedTask.id, 'configure', originHostId);
           }
         }}
@@ -1777,107 +1338,4 @@ export default function DeployTaskList() {
       </AsyncContentState>
     </PageContainer>
   );
-}
-
-interface AsyncContentStateProps {
-  readonly loading: boolean;
-  readonly error: unknown;
-  readonly empty: boolean;
-  readonly emptyText: string;
-  readonly failedText: string;
-  readonly onRetry: () => void;
-  readonly children: ReactNode;
-}
-
-function AsyncContentState({ loading, error, empty, emptyText, failedText, onRetry, children }: AsyncContentStateProps) {
-  if (loading) {
-    return <PageLoading />;
-  }
-  if (error) {
-    return <PageError description={failedText} onRetry={onRetry} />;
-  }
-  if (empty) {
-    return <PageEmpty description={emptyText} />;
-  }
-  return <>{children}</>;
-}
-
-interface DeployTaskStartModalProps {
-  t: TFunction;
-  visible: boolean;
-  form: FormInstance<StartDeployTaskPayload>;
-  task: DeployTaskRow | null;
-  credentials: DeployCredentialRow[];
-  submitting: boolean;
-  onClose: () => void;
-  onCancel: () => void;
-  onSubmit: () => void;
-}
-
-function DeployTaskStartModal({ t, visible, form, task, credentials, submitting, onClose, onCancel, onSubmit }: Readonly<DeployTaskStartModalProps>) {
-  return (
-    <AppModal
-      title={t('business.deploy.task.startSshTitle')}
-      visible={visible}
-      footer={null}
-      onCancel={onClose}
-    >
-      <Form form={form} layout="vertical">
-        <div style={{ color: 'var(--text-tertiary)', marginBottom: 16 }}>
-          {t('business.deploy.task.startSshHint')}
-        </div>
-        {task?.templateParams && Object.keys(task.templateParams).length > 0 ? (
-          <div style={{ color: 'var(--text-tertiary)', marginBottom: 16 }}>
-            {t('business.deploy.task.startSshTemplateHint')}
-          </div>
-        ) : null}
-        <Form.Item field="credentialRefId" label={t('business.deploy.task.credentialRefId')} rules={[{ required: true, message: t('business.deploy.task.credentialRefIdRequired') }]}>
-          <Select placeholder={t('business.deploy.task.credentialRefIdPlaceholder')}>
-            {credentials.map((item) => (
-              <Select.Option key={item.id} value={item.id}>
-                {item.name}（{item.username} · {item.authMode === 'private_key' ? t('business.deploy.task.authMode.privateKey') : t('business.deploy.task.authMode.password')}）
-              </Select.Option>
-            ))}
-          </Select>
-        </Form.Item>
-        <Form.Item
-          field="hostFingerprint"
-          label={t('business.deploy.task.hostFingerprint')}
-          extra={t('business.deploy.workbench.hostKeyAutoPinNotice')}
-        >
-          <Input placeholder={t('business.deploy.task.hostFingerprintPlaceholder')} />
-        </Form.Item>
-        <SubmitBar
-          loading={submitting}
-          onCancel={onCancel}
-          onSubmit={onSubmit}
-        />
-      </Form>
-    </AppModal>
-  );
-}
-
-function buildTaskTemplateParams(
-  params: Record<string, string> | undefined,
-  schema: Record<string, unknown>,
-) {
-  const result: Record<string, string> = {};
-  Object.entries(schema || {}).forEach(([key, value]) => {
-    const currentValue = params?.[key];
-    if (typeof currentValue === 'string' && currentValue.trim()) {
-      result[key] = currentValue.trim();
-      return;
-    }
-    if (value != null) {
-      const trimmed = stringifyParamValue(value, '').trim();
-      if (trimmed) {
-        result[key] = trimmed;
-      }
-    }
-  });
-  return result;
-}
-
-function flattenGroups(groups: GroupRow[]): GroupRow[] {
-  return groups.flatMap((group) => [group, ...flattenGroups(group.children || [])]);
 }

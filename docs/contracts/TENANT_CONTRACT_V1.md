@@ -333,11 +333,11 @@ DDL 与种子：编号迁移 `000030_tenant_plan_definitions`；AutoMigrate 部�
 
 ### 2.7 V2.0-O4 业务租户增量合同（实施中，2026-11-09）
 
-维护者已明确批准“扩展 Base 业务租户合同，同批实现并验收租户隔离”。独立 CODE/ARCH 已批准实施方案；本条定义同批交付目标，**尚未表示实现验收或正式发行完成**。当前已发行 V1.10 与旧助手继续按 §2.6 工作；只有四项前置条件和正式配对消费均通过后，采用模块才可声明 V2 隔离。唯一实施与证据入口是 O4 计划及其父任务。
+维护者已明确批准“扩展 Base 业务租户合同，同批实现并验收租户隔离”。独立 CODE/ARCH 已批准实施方案；本条定义同批交付目标，**尚未表示实现验收或正式发行完成**。当前已发行 V1.10 与旧助手继续按 §2.6 工作；只有四项前置条件和正式配对消费均通过后，采用模块才可声明 V2 隔离。唯一实施与证据入口是 [O4 计划](../../.harness/archive/2026-11/tasks/2026-11-07-ops-formal-queue-foundation-gaps/o4-tenant-implementation-plan.md)及其父任务。
 
 - Base 提供显式 `TenantScopedBusinessGroup` 和只读的当前身份/权限端口；旧 `ProtectedGroup`、`ProtectedGroupWithRedis`、`DataScopedGroup` 的默认链和既有系统域语义保持。缺失/异常/未知租户模式、DB/Redis/授权依赖和上下文拒绝，不降级为 compat。
 - 当前主体、会话、用户、角色、成员关系、租户生命周期与解析来源在入口、实际访问 provider 前和结果释放前重新验证；租户和用户不能由请求 body 或任意 header 指定。平台 header 覆盖仍按 §3 的平台能力规则；`tenant_id=0` 只能访问全局行，管理员也不绕过私人记录的 actor 隔离。
-- 首批仅采用 Ops `biz_observability_datasource`、`biz_observability_query_history`、`biz_observability_saved_view`、`biz_observability_query_budget` 和 `biz_observability_schema_capability`，详见资源矩阵。其余业务模块、告警/通知和目标仍是旧单租户语义；告警只可引用 tenant0 数据源，不隐式获得私有数据源权限。
+- 首批仅采用 Ops `obs_prometheus_datasource`、`obs_query_history`、`obs_saved_view`、`obs_query_owner_budget` 和 `obs_schema_capability`，详见资源矩阵。其余业务模块、告警/通知和目标仍是旧单租户语义；告警只可引用 tenant0 数据源，不隐式获得私有数据源权限。
 - 历史和保存视图始终以 `(tenant_id, actor_id)` 归属；来源、租户和用户更新不可变。只保存服务端审核的目录 ID/枚举配方及有界安全元数据，不保存原查询、自由名称、标签原值、结果、provider 警告/错误或令牌。原始查询只能形成不可恢复表达式的元数据历史；恢复必须重新授权且不执行，运行仍需独立权限与用户操作。
 - 采用查询切换 POST，同批更新产品调用；旧含表达式 GET 别名返回升级提示而不执行，不能继续用于产品链接。审计在 body/CSRF/权限拒绝之前按精确 method/template 采用元数据策略，采用路由的关联 ID 仅由服务器生成。默认路由审计不变。
 - 真实生成器 V2 仅支持已验收的平面 tenant CRUD，产出归属、谓词、租户前导索引及 required bootstrap；初始化失败阻止服务就绪，旧 V1 输出保留其入口。业务 SQL 迁移37、dirty 拒绝/独占形状验证恢复、保留式 down 与旧进程停止/受支持启动包装器必须真机验证，不用 AutoMigrate 或版本戳绕过。

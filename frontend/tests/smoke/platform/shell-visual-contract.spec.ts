@@ -721,11 +721,11 @@ test('setting workspace keeps summary and single-group config view on the shared
   });
 
   expect(overviewContract.summary?.display).toBe('grid');
-  expect(overviewContract.summary?.paddingTop).toBe('10px');
-  expect(overviewContract.summary?.paddingBottom).toBe('10px');
+  expect(overviewContract.summary?.paddingTop).toBe('2px');
+  expect(overviewContract.summary?.paddingBottom).toBe('4px');
   expect(overviewContract.anchorGrid?.display).toBe('flex');
-  expect(overviewContract.anchorGrid?.gap).toBe('0px');
-  expect(overviewContract.anchorItem?.height).toBeLessThanOrEqual(120);
+  expect(overviewContract.anchorGrid?.gap).toBe('2px');
+  expect(overviewContract.anchorItem?.height).toBeLessThanOrEqual(48);
   expect(overviewContract.anchorTitle?.fontSize).toBe('13px');
   expect(overviewContract.workspace?.top).toBeGreaterThan(overviewContract.summary!.top);
   expect(overviewContract.sideRailPanel?.position).toBe('relative');
@@ -808,11 +808,9 @@ test('high-sensitivity config pages keep a single summary shell without hero wal
       alertDisplay: alert ? globalThis.getComputedStyle(alert).display : null,
       hasDataTable: Boolean(table),
       hasEmptyState: Boolean(empty),
-      governanceColumns: governanceBar
-        ? globalThis.getComputedStyle(governanceBar).gridTemplateColumns
-            .split(' ')
-            .filter(Boolean).length
-        : 0,
+      governanceDisplay: governanceBar
+        ? globalThis.getComputedStyle(governanceBar).display
+        : null,
       metricCount: metrics.length,
       metricTopOffsets: metrics.map((item) => Math.round(item.getBoundingClientRect().top)),
       tableBody: read(tableBody),
@@ -828,7 +826,7 @@ test('high-sensitivity config pages keep a single summary shell without hero wal
   expect(moduleShellContract.alertCount).toBe(1);
   expect(moduleShellContract.alertDisplay).toBeTruthy();
   expect(moduleShellContract.hasDataTable || moduleShellContract.hasEmptyState).toBeTruthy();
-  expect(moduleShellContract.governanceColumns).toBe(2);
+  expect(moduleShellContract.governanceDisplay).toBe('grid');
   expect(moduleShellContract.metricCount).toBe(5);
   expect(new Set(moduleShellContract.metricTopOffsets).size).toBe(1);
   expect(moduleShellContract.tableBody?.paddingTop).toBe(modulePaddingTop);
@@ -1767,8 +1765,8 @@ test('dict management keeps both tabs on the shared list rhythm', async ({ page 
       .first(),
   ).toBeVisible();
   const typeTabContract = await readDictTabContract();
-  expect(typeTabContract.governancePaddingTop).toBe('10px');
-  expect(typeTabContract.governancePaddingBottom).toBe('10px');
+  expect(typeTabContract.governancePaddingTop).toBe('2px');
+  expect(typeTabContract.governancePaddingBottom).toBe('4px');
   expect(typeTabContract.hasSharedSystemTable).toBe(true);
   // SearchToolbar：单行工具栏，只校验体与控件最小高度（无 form-item 结构）。
   expect(typeTabContract.filterBody?.paddingTop).toBe(filterPaddingTop);

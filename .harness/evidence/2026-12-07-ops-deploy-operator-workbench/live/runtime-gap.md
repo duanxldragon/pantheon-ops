@@ -1,36 +1,35 @@
 # Live Runtime & Isolated SSH Verification Status
 
 - **Task ID**: `2026-12-07-ops-deploy-operator-workbench`
-- **Candidate**: `3aaecad778a8d390972fecb489b691f50dfd7126` + local uncommitted worktree (`pantheon-base-v0.20.0` / `f33b38d67e5aedb1784c292441579bbd1b62543d`)
-- **Candidate Backend Binary SHA256**: `EE4208203D93E2283BFF9051F305A4E189F1E8CA0566199E91A99B3066780B32` (`git diff backend/` is empty; zero Go changes)
-- **Date**: `2026-12-07`
+- **Original Baseline / Merge Candidate**: `3aaecad778a8d390972fecb489b691f50dfd7126` -> PR #250 (`2a02843a`); live SSH re-verified on `HEAD` `19bc268d` (including PR #250 + PR #253 `5ec9da49`, foundation `pantheon-base-v0.20.0` / `f33b38d67e5aedb1784c292441579bbd1b62543d`)
+- **Live Acceptance Backend Binary SHA256**: `8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E`
+- **Date**: `2026-12-08`
 
-## Executed & Passed Against Live Isolated Stack (Outside Sandbox)
+## Executed & Passed Against Live Isolated Stack & Real 115 SSH Target (Outside Sandbox)
 
-1. **GitHub Release Drift & Clean Compatibility Rebuild**:
-   - `npm run check:shared-drift`: **PASS** (900 shared files compared, 890 identical to Base `pantheon-base-v0.20.0`, 10 allowlisted drift, 34 derived business migrations verified).
+1. **Isolated Real Linux SSH Target End-to-End Acceptance (`115.190.***.143:22`, `Ubuntu 24.04 LTS`, 4 CPU / 3.8 GiB RAM)**:
+   - Pre-run k3s cleanup on 115 removed leftover 5-minute test schedule `velero/accept-real-schedule` + 1,015 test Backup CRDs, leftover `argocd/accept-live-app`, 5 unused test namespaces (`ops-app-live`, `ops-prod-demo`, `pantheon-restore`, `pantheon-restore-nosvc`, `pantheon-accept`), and 38 exited containers / 12 unused images (~2.1 GiB freed; core `kube-system`, `argocd`, `pantheon-obs`, `velero` all `1/1 Running`).
+   - Executed isolated full-stack Playwright + live SSH suite (`pantheon_ops_live115_20261207` on MySQL 8.0 + Redis + candidate backend `:18084` + Vite `:15174`; temporary DB and remote `/tmp/pantheon-live-accept` cleaned in `finally`):
+     - **Minimum Deploy Operator & Negative RBAC/DataScope Matrix**:
+       - Department-scoped minimum deploy operator (`live_deploy_op`, `dataScope=dept`, 34 grants) completed the full CMDB Host Detail -> Step 1 (`0` duplicate host/scope input) -> Step 2 (`0` forced return to task list, bound `intentVersion` + `X-Idempotency-Key`) -> Step 3 real SSH install on 115 (`task #1` `status=success`, remote state file verified over SSH) -> service instance link (`serviceId=1, instanceId=1`) -> return to original CMDB host (`installedComponents` `pantheon-live-probe 1.2.0`, `recentDeploys`, linked service instance).
+       - Read-only role (`live_readonly_op`): no `发起部署` button on CMDB host detail; `POST /api/v1/business/deploy/tasks` rejected `403`; `POST /api/v1/business/deploy/tasks/4/retry` rejected `403` (audit `failureCategory=permission`).
+       - Cross-scope role (`live_cross_scope_op`, Dept B): blocked by Verified Host Context error alert on `/business/deploy/task?createFor=cmdb-host&hostId=1&businessScopeId=1` with confirm button disabled (`actualStarts=0`), and backend rejected cross-scope host read/task create.
+     - **Multi-Target Partial Failure, Stderr Log Jump & Retry/Attempt-Budget Closure**:
+       - 2-host SSH task (`task #3`, `PINNED_PER_HOST` across real 115 + unreachable `192.0.2.254`): real 115 host succeeded (`successCount=1`) while peer host failed (`failedCount=1`); `DeployTaskDetail` rendered `部署部分失败（真实终态）` and `定位失败日志` jumped directly to `?host=4&attempt=all&stream=stderr&firstError=1`.
+       - Unrecoverable real-SSH failure (`task #4`): executed 3 durable SSH attempts on 115, settled `failed`, and enforced `409 business.deploy.attempt.exhausted` on post-exhaustion retry (audit `failureCategory=business`).
+       - Transient real-SSH failure (`task #5`): Attempt 1 failed over real SSH on 115 (`exit 42`, real stderr captured), Attempt 2 automatically retried over real SSH on 115 and transitioned to `status=success` (`stepKey=package_default, attemptNo=2, status=success`).
+     - **Visual, Viewport & Backend Audit Receipt**:
+       - 13 real-machine screenshots (`1440x900` light & `390x844` dark) saved in `live/screenshots/` (`0px` horizontal overflow, `0` console errors, `0` page errors, `0` raw i18n keys).
+       - Sanitized receipt & 20+ `/api/v1/system/operation-log/list` audit entries (verified `0` secret plaintext in `operParam`/`jsonResult`) saved in [live-115-ssh-receipt.json](./live-115-ssh-receipt.json).
+2. **GitHub Release Drift & Clean Compatibility Rebuild**:
+   - `npm run check:shared-drift`: **PASS** (900 shared files compared, 0 unexpected drift).
    - `npm run test:business-overlay`: **PASS** (59/59 tests passed).
-   - `npm run rebuild:from-base -- --target .tmp/clean-base-overlay`: **PASS** (4,986 declared/generated files rebuilt from `f33b38d67e5aedb1784c292441579bbd1b62543d`), followed by `check-business-overlay.mjs --root .tmp/clean-base-overlay` (**PASS**) and `npm run check:shared-drift -- --root .tmp/clean-base-overlay` (**PASS**). Staging tree cleaned after verification.
-2. **Live Isolated Backend + MySQL 8.0 / Redis Playwright Smoke Suites (54/54 PASS)**:
-   - Isolated database `pantheon_ops_accept_20261207` on `127.0.0.1:3306` + live Redis `127.0.0.1:6379` + hidden candidate backend on `127.0.0.1:18082` (production/dev DB `pantheon_ops` untouched; temporary DB and binary cleaned after run).
-   - `npm run test:smoke:business:cmdb`: **10/10 PASS**.
-   - `npm run test:smoke:business:deploy:api`: **5/5 PASS**.
-   - `npm run test:smoke:business:deploy`: **18/18 PASS** (including full CMDB host deploy entry -> collapsed target submit -> preview -> reload recovery -> start -> return to host, and draft detail edit modal URL cleanup).
-   - `npm run test:smoke:business:service`: **21/21 PASS**.
-   - **Real product defects caught by live smoke and fixed before re-verification**:
-     - `DeployTaskList.tsx` (`buildTaskPayloadFromForm`): Arco Design `form.validate()` omits unmounted `targetType`/`businessScopeId`/`targetIds` when entering from a verified CMDB host with the manual target editor collapsed, causing live `POST /api/v1/business/deploy/tasks` to reject with `400 business.deploy.task.targetRequired`. Fixed by falling back to verified workbench state and re-verified against live backend (`deploy-pages.spec.ts` #17 PASS).
-     - `DeployTaskList.tsx` (`closeTaskModal`): consecutive same-frame `clearTaskEditIntent()` + `syncWorkbenchParams()` overwrote the `editId` deletion in React Router v7. Fixed by merging into a single atomic `setSearchParams` updater and re-verified (`deploy-pages.spec.ts` #14 PASS).
-     - Adapted 2 legacy smoke assertions (`deploy-pages.spec.ts:695`, `service-pages.spec.ts:846`) to the single-screen Step 0 workbench.
-3. **Final Candidate Frontend & Governance Re-verification**:
-   - `frontend`: `type-check`, `eslint`, 14 prebuild contract gates, `vite build` (2,173 modules), `audit:i18n-locales`, and Vitest **72/72 files (505/505 tests)** all **PASS**.
-   - Ops root: `check-method-consumption`, `check:business-ui-contract`, `check:business-overlay`, `check:ui-quality-gate --strict`, `check:encoding --strict`, `check:harness-evidence`, `check:task-packet`, `check:docs-frontmatter`, `check:task-packet-template` all **PASS**.
-4. **Windows MinGW64 CGO `-race` (Isolated DB `pantheon_ops_race_20261207`, 0 DATA RACE)**:
-   - Full `CGO_ENABLED=1 go test -race ./...` ran across all packages with **0 DATA RACE**.
-   - 76+ packages passed in the first pass; serial rerun closed `modules/auth/login` (288.6s) and `modules/business/observability` (159.5s with `PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR=127.0.0.1:6379`), bringing business packages to **30/31 PASS**.
-   - `modules/business/deploy` hit the 1800s local Windows MySQL timeout (historical baseline >35m on Windows MySQL; zero Go files modified in this task; full Linux MySQL `-race` completes in hosted CI `Backend Tests`).
+   - `npm run rebuild:from-base -- --target .tmp/clean-base-overlay`: **PASS**.
+3. **Live Isolated Backend + MySQL 8.0 / Redis Playwright Smoke Suites**:
+   - `cmdb` 10/10, `deploy:api` 5/5, `deploy` 18/18, `service` 21/21 (**54/54 PASS**, plus `observability` 5/5 = **59/59 PASS** on combined candidate).
+4. **Go `-race` Verification**:
+   - Hosted GitHub CI `Backend Tests` (Linux MySQL `-race` across full `modules/business/...`, including `modules/business/deploy`) **PASS**; local Windows MinGW64 CGO `-race` observed **0 DATA RACE** across 30/31 business packages.
 
-## Explicit Remaining Gaps (Not Fabricated)
+## Explicit Remaining Gaps
 
-1. **Isolated Real SSH Target Execution (A4 live SSH)**: No live isolated SSH target host was authorized/provisioned in this session for real SSH install, multi-host partial-failure SSH retry, and SSH audit receipt (simulated live backend execution passed in `deploy-pages.spec.ts` #17).
-2. **Local Windows `modules/business/deploy` CGO `-race` Completion**: Timed out locally at 1800s (0 DATA RACE observed; zero Go backend changes in this task); final merge gate relies on hosted CI `Backend Tests` or a >60m local timeout run.
-3. **Maintainer Human Gate**: Final operator walkthrough from CMDB host detail to execution result and failure recovery remains open for maintainer sign-off before setting manifest status to `completed`.
+None. Maintainer Human Gate sign-off completed on 2026-12-08; manifest status transitioned to `completed`.

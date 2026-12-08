@@ -3,7 +3,6 @@ import {
   Button,
   Card,
   Descriptions,
-  Grid,
   Select,
   Space,
   Tag,
@@ -48,9 +47,6 @@ function remediationActionLabel(action: string | undefined, t: TranslateFn) {
   }
   return '-';
 }
-
-const Row = Grid.Row;
-const Col = Grid.Col;
 
 function dedupePermissions(items: PermissionWorkbenchPermission[]) {
   const seen = new Set<string>();
@@ -361,14 +357,27 @@ export const PermissionWorkbenchTab: React.FC<PermissionWorkbenchTabProps> = ({
   ];
 
   const renderContext = () => (
-    <div className="page-panel permission-workbench__context">
+    <div className="permission-workbench__context">
       <div className="permission-workbench__context-copy">
-        <span className="permission-workbench__context-kicker">
-          {t('system.permission.workbench.positioningTitle')}
-        </span>
-        <Typography.Text type="secondary" className="permission-workbench__context-desc">
-          {t('system.permission.workbench.positioningHint')}
-        </Typography.Text>
+        {workbench ? (
+          <div className="permission-workbench__inline-metrics">
+            <strong className="permission-workbench__context-title">
+              {t('system.permission.workbench.positioningTitle')}
+            </strong>
+            {overviewCards.map((item) => (
+              <span key={item.title} className="permission-workbench__inline-metric">
+                <span>{item.title}</span>
+                <strong>{item.value}</strong>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <Typography.Text type="secondary" className="permission-workbench__context-desc">
+            <strong>{t('system.permission.workbench.positioningTitle')}</strong>
+            {' · '}
+            {t('system.permission.workbench.positioningHint')}
+          </Typography.Text>
+        )}
       </div>
       <div className="permission-workbench__context-tools system-list__work-actions">
         {utilityActions ? (
@@ -415,22 +424,6 @@ export const PermissionWorkbenchTab: React.FC<PermissionWorkbenchTabProps> = ({
     </div>
   );
 
-  const renderOverview = () =>
-    workbench ? (
-      <Row gutter={[10, 10]} className="permission-workbench__overview">
-        {overviewCards.map((item) => (
-          <Col xs={24} sm={12} lg={6} key={item.title}>
-            <Card className="page-stat-panel permission-workbench__overview-card">
-              <Typography.Text type="secondary">{item.title}</Typography.Text>
-              <Typography.Title heading={4} className="permission-workbench__overview-value">
-                {item.value}
-              </Typography.Title>
-            </Card>
-          </Col>
-        ))}
-      </Row>
-    ) : null;
-
   const renderWorkbenchStates = () => (
     <>
       {workbenchLoading && !workbench ? <PageLoading /> : null}
@@ -468,7 +461,6 @@ export const PermissionWorkbenchTab: React.FC<PermissionWorkbenchTabProps> = ({
   const renderWorkbenchContent = () => (
     <Space direction="vertical" size={10} className="permission-workbench">
       {renderContext()}
-      {renderOverview()}
 
       <div className="permission-workbench__filter-shell">
         <SearchToolbar

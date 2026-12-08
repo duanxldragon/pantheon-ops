@@ -20,7 +20,33 @@ export function parseMetricsDeepLink(search: string) {
   const rawHint = (params.get('ip') ?? params.get('instance') ?? params.get('host') ?? '')
     .trim()
     .slice(0, 128);
-  const query = rawQuery || (rawHint ? `up{instance=~"${escapePromQLRegexLiteral(rawHint)}.*"}` : '');
+  const rawNamespace = (params.get('namespace') ?? '').trim().slice(0, 128);
+  const rawWorkload = (params.get('workload') ?? '').trim().slice(0, 128);
+  const rawHostId = Number(params.get('hostId') ?? '');
+  const hostId = Number.isSafeInteger(rawHostId) && rawHostId > 0 ? rawHostId : undefined;
+  const rawServiceInstanceId = Number(params.get('serviceInstanceId') ?? '');
+  const serviceInstanceId =
+    Number.isSafeInteger(rawServiceInstanceId) && rawServiceInstanceId > 0
+      ? rawServiceInstanceId
+      : undefined;
+  const rawServiceId = Number(params.get('serviceId') ?? '');
+  const serviceId =
+    Number.isSafeInteger(rawServiceId) && rawServiceId > 0 ? rawServiceId : undefined;
+  const serviceName = (params.get('serviceName') ?? '').trim().slice(0, 128);
+  const targetKeyword = (params.get('keyword') ?? '').trim().slice(0, 128);
+
+  const workloadQuery = rawNamespace
+    ? rawWorkload
+      ? `up{namespace="${escapeLogQLQuoted(rawNamespace)}",pod=~"${escapePromQLRegexLiteral(rawWorkload)}.*"}`
+      : `up{namespace="${escapeLogQLQuoted(rawNamespace)}"}`
+    : '';
+  const hostIdQuery =
+    !rawHint && !workloadQuery && hostId && rawTab === 'queries' ? `up{host_id="${hostId}"}` : '';
+  const query =
+    rawQuery ||
+    (rawHint ? `up{instance=~"${escapePromQLRegexLiteral(rawHint)}.*"}` : '') ||
+    workloadQuery ||
+    hostIdQuery;
   const tab =
     rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets'
       ? rawTab
@@ -35,7 +61,16 @@ export function parseMetricsDeepLink(search: string) {
     Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
       ? { mode: 'absolute', start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() }
       : { mode: 'relative', duration: '15m' as QueryDuration };
-  return { tab, query, time };
+  return {
+    tab,
+    query,
+    time,
+    hostId,
+    targetKeyword,
+    serviceId,
+    serviceInstanceId,
+    serviceName,
+  };
 }
 
 export function parseLogsDeepLink(search: string, nowMs = Date.now()) {

@@ -56,6 +56,7 @@ import CmdbGroupForm from './CmdbGroupForm';
 import { usePermission } from '../../../../hooks/usePermission';
 import '../../../../assets/list-page.css';
 import '../cmdb.css';
+import '../../shared/ops-shared.css';
 
 function flattenGroups(groups: GroupRow[]): GroupRow[] {
   return groups.flatMap((group) => [group, ...flattenGroups(group.children || [])]);
@@ -548,7 +549,6 @@ export default function CmdbGroupList() {
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
           icon={<IconBranch />}
-          eyebrow={t('business.cmdb.group.hero.eyebrow')}
           title={t('business.cmdb.group.title')}
           description={t('business.cmdb.group.hero.title')}
           metrics={heroStats.slice(0, 3).map((item) => ({
@@ -651,8 +651,8 @@ export default function CmdbGroupList() {
         />
         <div className="cmdb-page__split">
           <Card className="page-panel cmdb-page__side-panel">
-            <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Typography.Text className="cmdb-page__side-title" style={{ marginBottom: 0 }}>
+            <div className="ops-flex-between ops-mb-xs">
+              <Typography.Text className="cmdb-page__side-title ops-mb-0">
                 {t('business.cmdb.group.tree.title')}
               </Typography.Text>
               {treeFilterGroupId ? (
@@ -667,7 +667,7 @@ export default function CmdbGroupList() {
                   {t('common.all')}
                 </Button>
               ) : null}
-            </Space>
+            </div>
             <AsyncContentState
               loading={loading && data.length === 0}
               error={data.length === 0 ? error : null}
@@ -820,7 +820,7 @@ export default function CmdbGroupList() {
             scroll={{ x: 'max-content' }}
           />
         ) : (
-          <div style={{ color: 'var(--text-tertiary)' }}>
+          <div className="ops-text-tertiary">
             {t('business.cmdb.group.empty')}
           </div>
         )}

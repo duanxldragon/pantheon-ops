@@ -6,6 +6,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Radio,
   Select,
   Space,
   Tag,
@@ -785,7 +786,6 @@ const MenuList: React.FC = () => {
   const renderPageContent = () => (
     <Space direction="vertical" size={16} className="system-page-template">
       <GovernanceSummaryBar
-        eyebrow={t('system.menu.hero.eyebrow')}
         title={t('system.menu.hero.title')}
         description={t('system.menu.hero.desc')}
         metrics={heroStats.slice(0, 3).map((item) => ({
@@ -825,32 +825,32 @@ const MenuList: React.FC = () => {
         <Card className="page-panel system-list__table-card">
           <div className="system-list__work-actions">
             <PageActions>
-              <Space size={4} className="menu-view-switcher">
-                <Button
-                  size="small"
-                  type={viewMode === 'table' ? 'primary' : 'secondary'}
-                  icon={<IconList />}
-                  onClick={() => setViewMode('table')}
-                >
-                  {t('system.menu.view.table')}
-                </Button>
-                <Button
-                  size="small"
-                  type={viewMode === 'list' ? 'primary' : 'secondary'}
-                  icon={<IconUnorderedList />}
-                  onClick={() => setViewMode('list')}
-                >
-                  {t('system.menu.view.list')}
-                </Button>
-                <Button
-                  size="small"
-                  type={viewMode === 'card' ? 'primary' : 'secondary'}
-                  icon={<IconApps />}
-                  onClick={() => setViewMode('card')}
-                >
-                  {t('system.menu.view.card')}
-                </Button>
-              </Space>
+              <Radio.Group
+                type="button"
+                size="small"
+                className="menu-view-switcher"
+                value={viewMode}
+                onChange={(val) => setViewMode(val as 'table' | 'list' | 'card')}
+              >
+                <Radio value="table">
+                  <Space size={4}>
+                    <IconList />
+                    {t('system.menu.view.table')}
+                  </Space>
+                </Radio>
+                <Radio value="list">
+                  <Space size={4}>
+                    <IconUnorderedList />
+                    {t('system.menu.view.list')}
+                  </Space>
+                </Radio>
+                <Radio value="card">
+                  <Space size={4}>
+                    <IconApps />
+                    {t('system.menu.view.card')}
+                  </Space>
+                </Radio>
+              </Radio.Group>
               <Button type="primary" icon={<IconPlus />} onClick={openCreate} disabled={!canCreate}>
                 {t('common.add')}
               </Button>

@@ -1803,7 +1803,6 @@ ${this.generateRowActionItems()}
       return '';
     }
     return `        <GovernanceSummaryBar
-          eyebrow={t('generator.wizard.listLayout.governance', 'Governance')}
           title={t('${buildTitleKey(this.schema.scope, this.schema.name)}')}
           description={t('generator.wizard.relationFields.help')}
           metrics={[

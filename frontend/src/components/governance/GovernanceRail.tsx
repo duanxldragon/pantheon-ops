@@ -59,8 +59,15 @@ export const GovernanceRailToggleButton: React.FC<GovernanceRailToggleButtonProp
   disabled = false,
 }) => (
   <Button
+    size="small"
     icon={<IconStorage />}
-    type={expanded ? 'primary' : 'secondary'}
+    type="secondary"
+    aria-expanded={expanded}
+    className={
+      expanded
+        ? 'governance-rail-toggle governance-rail-toggle--active'
+        : 'governance-rail-toggle'
+    }
     onClick={onToggle}
     disabled={disabled}
   >

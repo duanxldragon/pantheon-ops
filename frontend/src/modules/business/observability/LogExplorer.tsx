@@ -25,6 +25,7 @@ import { getDatasourceList, queryLogs, type DatasourceRow, type QueryRecipe, typ
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
 import { copyQueryRecipe, queryTimeBounds, utcInputTime, useQueryWorkspaceIdentity } from './queryWorkspaceState';
 import { parseLogsDeepLink } from './observabilityDeepLink';
+import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
 import '../../../assets/list-page.css';
 
 interface FollowIntent { datasourceId: number; query: string; limit: number; recipe: QueryRecipe | null }
@@ -226,18 +227,49 @@ export default function LogExplorer() {
     let active = true;
     let timer: number | undefined;
     let ownedRequest: AbortController | null = null;
+    const clearTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
     const poll = async () => {
+      if (!active || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
       const pending = executeRef.current(followIntent);
       ownedRequest = request.current;
       const success = await pending;
       if (!active) return;
-      if (!success) { setFollowIntent(null); return; }
-      timer = window.setTimeout(() => { void poll(); }, 5000);
+      if (!success) {
+        setFollowIntent(null);
+        return;
+      }
+      if (typeof document === 'undefined' || !document.hidden) {
+        timer = window.setTimeout(() => {
+          void poll();
+        }, 5000);
+      }
+    };
+    const handleVisibility = () => {
+      if (!active) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        clearTimer();
+      } else {
+        clearTimer();
+        void poll();
+      }
     };
     void poll();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
     return () => {
       active = false;
-      window.clearTimeout(timer);
+      clearTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
       if (ownedRequest && request.current === ownedRequest) ownedRequest.abort();
     };
   }, [followIntent]);
@@ -300,7 +332,7 @@ export default function LogExplorer() {
               {previews.map(({ key, value, text }) => (
                 <Tag
                   key={key}
-                  style={{ cursor: 'pointer' }}
+                  className="ops-clickable"
                   onClick={() => handleLabelClick(key, value)}
                 >
                   <span className="observability-log-labels__value">{text.length > 80 ? `${text.slice(0, 80)}…` : text}</span>
@@ -321,8 +353,8 @@ export default function LogExplorer() {
           const formattedJson = isExpanded ? formatJsonPreview(row.message) : null;
           return (
             <div className={`ops-log-row ops-log-row--${level}`}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span style={{ wordBreak: 'break-word' }}>{row.message}</span>
+              <div className="ops-flex-between">
+                <span className="ops-break-word">{row.message}</span>
                 <Button type="text" size="mini" onClick={() => toggleRowExpand(row.id)}>
                   {isExpanded ? t('business.observability.logs.collapseJson') : t('business.observability.logs.expandJson')}
                 </Button>
@@ -344,7 +376,6 @@ export default function LogExplorer() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.observability.logs.hero.eyebrow')}
           title={t('operations.observability.logs.menu')}
           description={t('business.observability.logs.hero.title')}
           metrics={[
@@ -358,9 +389,10 @@ export default function LogExplorer() {
           onKeywordChange={recipe ? undefined : (value) => { stopFollowing(); setQuery(value); setRestored(false); }}
           inlineFilters={
             <Select
+              aria-label={t('business.observability.common.datasource')}
               value={datasourceId}
               placeholder={t('business.observability.common.datasource')}
-              style={{ width: 240 }}
+              className="ops-select-md"
               onChange={chooseDatasource}
             >
               {datasources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}
@@ -417,7 +449,7 @@ export default function LogExplorer() {
           {completed && completed.omittedRows > 0 && <Alert type="warning" content={t('business.observability.logs.rowsOmitted', { count: completed.omittedRows })} />}
           {completed && completed.atLimit && completed.omittedRows === 0 && <Tag>{t('business.observability.logs.rowLimitReached')}</Tag>}
           {stopped ? <Tag>{t('business.observability.logs.stopped')}</Tag> : null}
-          {forbidden ? <PageEmpty description={t('business.observability.logs.forbidden')} /> : null}
+          {forbidden ? <BusinessForbiddenNotice description={t('business.observability.logs.forbidden')} /> : null}
           {loading && items.length === 0 ? <PageLoading /> : null}
           {error && !forbidden && items.length === 0 ? <PageError onRetry={() => void executeQuery()} /> : null}
           {!loading && !error && datasources.length === 0 ? <PageEmpty description={t('business.observability.logs.noDatasource')} /> : null}

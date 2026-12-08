@@ -127,6 +127,18 @@ const RULES = [
       return /\d+px/.test(value);
     },
   },
+  {
+    id: 'no-transition-all',
+    contract: 'DESIGN.md §7.9 — transition: all is banned; specify explicit properties',
+    extensions: ['.css'],
+    violates: (line) => /\btransition\s*:\s*all\b/i.test(line),
+  },
+  {
+    id: 'no-undefined-legacy-token',
+    contract: 'DESIGN.md §7.7 — undefined legacy tokens (--color-primary, --page-bg, --text-quaternary) are banned',
+    extensions: ['.css', '.tsx', '.ts'],
+    violates: (line) => /var\(\s*--(?:color-primary|page-bg|text-quaternary)\b/.test(line),
+  },
 ];
 
 function walk(dir) {

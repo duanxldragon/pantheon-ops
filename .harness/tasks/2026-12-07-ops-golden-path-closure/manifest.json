@@ -13,7 +13,7 @@
     "business/capability",
     "business/opsinit"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",

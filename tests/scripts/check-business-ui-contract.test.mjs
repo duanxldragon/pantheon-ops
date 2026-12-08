@@ -59,8 +59,6 @@ test('ratcheted rules block new vacuous SearchToolbar, cross-module CSS, missing
       '      <SearchToolbar onClearAll={() => undefined} />',
       '      <AppTable data={[]} />',
       '      <div style={{ margin: 1 }} /><div style={{ margin: 2 }} /><div style={{ margin: 3 }} />',
-      '      <div style={{ margin: 4 }} /><div style={{ margin: 5 }} /><div style={{ margin: 6 }} />',
-      '      <div style={{ margin: 7 }} />',
       '    </div>',
       '  );',
       '}',

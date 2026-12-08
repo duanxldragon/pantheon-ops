@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-k8s-argocd-operator-workspace",
+  "title": "K8s 独立工作区（异常定位与集群权限核对）及 Argo CD 发布反馈优化",
+  "goal": "按开发者指定命名空间工作负载异常定位与管理员切换集群核对权限/资源范围两条路径优化 K8s 工作区，并补齐 Argo CD 应用同步状态、Manifest Diff 与发布结果反馈闭环。",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/k8s",
+    "business/cicd"
+  ],
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "qualityProfile": "frontend-ui-l2",
+  "activation": "core",
+  "dependencies": [
+    "2026-12-07-ops-deploy-operator-workbench",
+    "2026-12-07-ops-golden-path-closure"
+  ],
+  "baseline": {
+    "mainCommit": "19bc268d",
+    "foundationVersion": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
+  "sourceRefs": [
+    "frontend/src/modules/business/k8s/workload/WorkloadList.tsx",
+    "frontend/src/modules/business/k8s/workload/WorkloadDetailDrawer.tsx",
+    "frontend/src/modules/business/k8s/components/K8sContextBar.tsx",
+    "frontend/src/modules/business/k8s/cluster/ClusterList.tsx",
+    "frontend/src/modules/business/k8s/rbac/K8sAccessPage.tsx",
+    "frontend/src/modules/business/k8s/rbac/K8sRbacConsole.tsx",
+    "frontend/src/modules/business/cicd/argocd/ArgoCDList.tsx",
+    "frontend/src/modules/business/cicd/argocd/ArgoCDAppDetailDrawer.tsx"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "DESIGN.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_ARGOCD_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/standards/FRONTEND-UI-DESIGN-STANDARD.md"
+  ],
+  "scope": {
+    "in": [
+      "K8s 工作负载页异常汇总、仅看异常过滤、副本缺口标记及详情抽屉异常诊断摘要与异常 Pod 日志自动定位",
+      "K8s 上下文切换栏集群状态/业务域/命名空间范围展示、集群列表快捷跳转与 RBAC/OIDC 集群上下文深链核对摘要",
+      "Argo CD 应用列表异常汇总快筛及详情概览发布同步反馈横幅、Manifest Diff 感知与跳转 K8s 工作负载联动"
+    ],
+    "out": [
+      "服务目录去重与部署实例监控联动",
+      "共享侧栏父项展开与高亮修复",
+      "foundation-release.lock.json、Base 共享源码与系统域权限模型变更"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
+      ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
+      "frontend/tests/unit/business/k8s/workload-anomaly-triage.test.tsx",
+      ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
+      ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/commands.json",
+      ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/k8s/workload/WorkloadList.tsx",
+      "frontend/src/modules/business/k8s/workload/WorkloadDetailDrawer.tsx",
+      "frontend/src/modules/business/k8s/components/K8sContextBar.tsx",
+      "frontend/src/modules/business/k8s/cluster/ClusterList.tsx",
+      "frontend/src/modules/business/k8s/rbac/K8sAccessPage.tsx",
+      "frontend/src/modules/business/k8s/rbac/K8sRbacConsole.tsx",
+      "frontend/src/modules/business/k8s/rbac/K8sOidcWorkbench.tsx",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDList.tsx",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDAppDetailDrawer.tsx",
+      "frontend/src/modules/business/k8s/locales/zh-CN.json",
+      "frontend/src/modules/business/k8s/locales/en-US.json",
+      "frontend/src/modules/business/k8s/locales/ja-JP.json",
+      "frontend/src/modules/business/k8s/locales/ko-KR.json",
+      "frontend/src/modules/business/k8s/locales/fr-FR.json",
+      "frontend/src/modules/business/v12locales/zh-CN.json",
+      "frontend/src/modules/business/v12locales/en-US.json",
+      "frontend/src/modules/business/v12locales/ja-JP.json",
+      "frontend/src/modules/business/v12locales/ko-KR.json",
+      "frontend/src/modules/business/v12locales/fr-FR.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/tests/unit/business/k8s/k8s-context-and-rbac-sync.test.tsx",
+      "frontend/tests/unit/business/cicd/argocd-detail.test.tsx",
+      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "Base 共享源码、系统域权限模型、已发布迁移与生产环境"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 开发者可在指定命名空间一键过滤异常工作负载并在抽屉概览直达 Warning 事件与异常 Pod 日志。",
+    "A2 管理员切换集群可查看集群健康/业务域/命名空间范围并深链跳转预选该集群的 RBAC/OIDC 权限核对页。",
+    "A3 Argo CD 应用列表与详情清晰呈现同步/健康状态、Manifest Diff 差异资源数与发布结果反馈并支持定位 K8s 工作负载。",
+    "A4 5 语言本地化、单测、烟测、UI 契约门禁与桌面/窄屏明暗真机证据全部通过。"
+  ],
+  "verificationPlan": {
+    "checks": [
+      "运行 check:task-packet、check:docs-frontmatter、check:ui-quality-gate、check:business-ui-contract、check:business-overlay 与 check:shared-drift。",
+      "运行前端 type-check、lint、build、audit:i18n-locales 与 vitest 单元测试。",
+      "运行 K8s Playwright 烟测及 115 真机 k3s / Argo CD 端到端浏览器验收。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/",
+    "reviewPath": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md",
+    "visualEvidence": {
+      "required": true,
+      "routes": [
+        "/business/k8s/workload",
+        "/business/k8s/cluster",
+        "/business/k8s/access",
+        "/business/cicd/argocd"
+      ],
+      "viewports": [
+        "1440x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "screen-reader-name",
+        "zoom-200",
+        "reduced-motion",
+        "non-color-status"
+      ],
+      "verificationMethod": "同一候选运行真后端隔离 Playwright 烟测与 115 真机 k3s / Argo CD 浏览器截图核验。"
+    }
+  },
+  "runtimeSensitive": true,
+  "evidenceRequired": [
+    "候选构建、本地化审计、单测与 K8s/Argo CD 浏览器回归结果。",
+    "115 真机 k3s 命名空间工作负载异常定位、集群切换权限核对与 Argo CD 发布反馈浏览器证据。",
+    "独立代码评审结论。"
+  ],
+  "humanGates": [
+    "维护者最终视觉与功能验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md"
+}

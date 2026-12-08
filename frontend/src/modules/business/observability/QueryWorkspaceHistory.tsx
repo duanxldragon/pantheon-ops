@@ -4,6 +4,8 @@ import { Alert, Button, Pagination, Popconfirm, Select, Space, Tabs, Tag } from 
 import { IconHistory, IconRefresh, IconSave } from '@arco-design/web-react/icon';
 import { usePermission, isForbiddenRequestError } from '@duanxldragon/pantheon-base-ui';
 import { AppDrawer, PageEmpty, PageError, PageLoading } from '../../../components';
+import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
+import '../shared/ops-shared.css';
 import {
   deleteQueryHistory, deleteSavedView, getQueryCatalog, getQueryHistory, getSavedViews,
   restoreQueryHistory, restoreSavedView, saveQueryView,
@@ -175,17 +177,17 @@ export default function QueryWorkspaceHistory({ sourceId, kind, sources, recipe,
   return <>
     <div className="observability-workspace-controls">
       <Space wrap>
-        <Select aria-label={t(key('editorMode'))} value={recipe ? 'recipe' : 'raw'} disabled={!catalog || forbidden} style={{ width: 180 }} onChange={(mode) => onRecipeChange(mode === 'recipe' ? initialQueryRecipe(kind) : null)}>
+        <Select aria-label={t(key('editorMode'))} value={recipe ? 'recipe' : 'raw'} disabled={!catalog || forbidden} className="ops-select-180" onChange={(mode) => onRecipeChange(mode === 'recipe' ? initialQueryRecipe(kind) : null)}>
           <Select.Option value="recipe">{t(key('catalogRecipe'))}</Select.Option>
           {!recipeOnly && <Select.Option value="raw">{t(key('rawEditor'))}</Select.Option>}
         </Select>
         {recipe && catalog && <>
           <Tag>{t(key(`field.${kind === 'loki' ? 'stream' : kind === 'tempo' ? 'service' : 'availability'}`))}</Tag>
-          {kind === 'loki' && <Select aria-label={t(key('severity'))} value={selectedRule?.value ?? 'all'} style={{ width: 160 }} onChange={(value) => onRecipeChange({ ...recipe, rules: [{ field: 'stream', op: 'exists' }, ...(value === 'all' ? [] : [{ field: 'severity', op: 'equals', value }])] })}>
+          {kind === 'loki' && <Select aria-label={t(key('severity'))} value={selectedRule?.value ?? 'all'} className="ops-select-160" onChange={(value) => onRecipeChange({ ...recipe, rules: [{ field: 'stream', op: 'exists' }, ...(value === 'all' ? [] : [{ field: 'severity', op: 'equals', value }])] })}>
             <Select.Option value="all">{t(key('allSeverity'))}</Select.Option>
             {['info', 'warning', 'error'].map((value) => <Select.Option key={value} value={value}>{t(key(`severity.${value}`))}</Select.Option>)}
           </Select>}
-          <Select aria-label={t(key('duration'))} value={recipe.time.mode === 'relative' ? recipe.time.duration : 'absolute'} style={{ width: 180 }} onChange={(duration) => onRecipeChange({ ...recipe, time: { mode: 'relative', duration: duration as QueryDuration } })}>
+          <Select aria-label={t(key('duration'))} value={recipe.time.mode === 'relative' ? recipe.time.duration : 'absolute'} className="ops-select-180" onChange={(duration) => onRecipeChange({ ...recipe, time: { mode: 'relative', duration: duration as QueryDuration } })}>
             {recipe.time.mode === 'absolute' && <Select.Option value="absolute" disabled>{t(key('absoluteRestored'))}</Select.Option>}
             {catalog.durations.map((duration) => <Select.Option key={duration} value={duration}>{t(key(`duration.${duration}`))}</Select.Option>)}
           </Select>
@@ -212,7 +214,7 @@ export default function QueryWorkspaceHistory({ sourceId, kind, sources, recipe,
       </div>
       <p className="observability-workspace-note">{t(key(tab === 'history' ? 'retention' : 'privateViews'))}</p>
       {loading && <PageLoading />}
-      {error === 'denied' && <PageEmpty description={t(key('forbidden'))} />}
+      {error === 'denied' && <BusinessForbiddenNotice description={t(key('forbidden'))} />}
       {error === 'conflict' && <Alert type="warning" content={t(key('conflict'))} />}
       {error === 'unavailable' && <PageError onRetry={() => void load(tab, page)} />}
       {!loading && !error && rows.length === 0 && <PageEmpty description={t(key(tab === 'history' ? 'emptyHistory' : 'emptyViews'))} />}

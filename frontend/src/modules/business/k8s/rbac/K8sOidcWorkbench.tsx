@@ -30,10 +30,13 @@ import {
   type K8sOidcKubeconfigResp,
   type K8sOidcProbeResp,
 } from '../api';
+import '../../shared/ops-shared.css';
 
 export interface K8sOidcWorkbenchProps {
   readonly clusters?: K8sClusterRow[];
   readonly canManage?: boolean;
+  readonly initialClusterId?: number;
+  readonly onClusterChange?: (clusterId: number | undefined) => void;
 }
 
 const CANONICAL_OIDC_CONTRACT = {
@@ -56,7 +59,12 @@ function downloadText(content: string, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function K8sOidcWorkbench({ clusters: propClusters, canManage: propCanManage }: K8sOidcWorkbenchProps) {
+export default function K8sOidcWorkbench({
+  clusters: propClusters,
+  canManage: propCanManage,
+  initialClusterId,
+  onClusterChange,
+}: K8sOidcWorkbenchProps) {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const canUpdateOidc = propCanManage ?? hasPerm('business:k8s:oidc:update');
@@ -67,8 +75,18 @@ export default function K8sOidcWorkbench({ clusters: propClusters, canManage: pr
   const [loadingClusters, setLoadingClusters] = useState(false);
   const clusters = propClusters ?? fetchedClusters;
 
-  const [selectedClusterId, setSelectedClusterId] = useState<number | undefined>(() => clusters[0]?.id);
-  const clusterId = selectedClusterId ?? clusters[0]?.id;
+  const [selectedClusterId, setSelectedClusterId] = useState<number | undefined>(
+    () => initialClusterId ?? clusters[0]?.id,
+  );
+  const clusterId = selectedClusterId ?? initialClusterId ?? clusters[0]?.id;
+
+  useEffect(() => {
+    if (initialClusterId && initialClusterId > 0) {
+      queueMicrotask(() => {
+        setSelectedClusterId(initialClusterId);
+      });
+    }
+  }, [initialClusterId]);
   const [namespaces, setNamespaces] = useState<K8sNamespaceRow[]>([]);
   const [namespace, setNamespace] = useState('default');
   const [saving, setSaving] = useState(false);
@@ -225,8 +243,11 @@ export default function K8sOidcWorkbench({ clusters: propClusters, canManage: pr
             <Select
               value={clusterId}
               placeholder={t('business.k8s.rbac.field.cluster')}
-              onChange={(val) => setSelectedClusterId(val)}
-              style={{ width: 220 }}
+              onChange={(val) => {
+                setSelectedClusterId(val);
+                onClusterChange?.(val);
+              }}
+              className="ops-select-md"
             >
               {clusters.map((cluster) => (
                 <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
@@ -241,7 +262,7 @@ export default function K8sOidcWorkbench({ clusters: propClusters, canManage: pr
               value={namespace}
               onChange={(val) => setNamespace(String(val || 'default'))}
               placeholder={t('business.k8s.oidc.defaultNamespace')}
-              style={{ width: 180 }}
+              className="ops-select-180"
             >
               {namespaces.length === 0 ? <Select.Option value="default">default</Select.Option> : null}
               {namespaces.map((ns) => (

@@ -79,21 +79,25 @@
       "notes": "Timed out locally at 1800.3s on Windows MySQL (0 DATA RACE observed; git diff backend/ is empty; full Linux MySQL race runs in hosted CI Backend Tests)."
     },
     {
-      "command": "Isolated real SSH host acceptance (success, partial failure retry, and backend SSH audit receipt)",
+      "command": "Hosted GitHub CI Backend Tests (Linux MySQL -race across full modules/business/... including modules/business/deploy) on merged candidate",
       "cwd": ".",
-      "status": "not-run",
-      "exitCode": null,
-      "notes": "No authorized isolated SSH test target host was provisioned in this session; simulated live backend path verified in deploy-pages.spec.ts #17; documented explicitly in live/runtime-gap.md."
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Full Linux MySQL -race passed across all business packages including modules/business/deploy."
+    },
+    {
+      "command": "Isolated real 115 Linux SSH host acceptance (pantheon_ops_live115_20261207 + candidate server SHA256 8D54364D... + Playwright Chromium across minimum deploy operator, readonly/cross-scope counterexamples, multi-host partial failure log jump, real-SSH retry & attempt budget, and backend audit receipt)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All L1-L7 real-machine checks passed on 115.190.***.143:22 (Ubuntu 24.04 LTS): 13 live screenshots (1440x900 light & 390x844 dark, 0px overflow, 0 errors), real SSH install task #1 success + service instance #1 + return to host, multi-host partial failure task #3 stderr jump, transient real-SSH Attempt 2 recovery task #5, 3-attempt exhaustion 409 guard task #4 (readonly 403), and sanitized operation-log audit receipts in live/live-115-ssh-receipt.json. Temporary DB and remote /tmp directory cleaned."
     }
   ],
-  "runtimeGap": "Isolated real SSH host execution (A4 real SSH install/partial-failure retry/audit receipt), local Windows timeout on unmodified heavy Go package modules/business/deploy (0 DATA RACE, 30/31 business packages PASS), and maintainer final walkthrough remain open before setting manifest status to completed.",
-  "knownGaps": [
-    "Real isolated SSH host execution (success, multi-host partial failure SSH retry, and backend audit receipt) requires an authorized isolated SSH target outside this session (see live/runtime-gap.md).",
-    "Local Windows MinGW64 CGO go test -race timed out at 1800s on unmodified heavy package modules/business/deploy (0 DATA RACE; 30/31 business packages PASS; git diff backend/ is empty; hosted CI Backend Tests covers full Linux MySQL race).",
-    "Maintainer human gate walkthrough of the operator journey and failure recovery remains open."
-  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [],
   "runtimeLogs": [
     ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/runtime-gap.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/live-115-ssh-receipt.json",
     ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/walkthrough.md"
   ],
   "runtimeMetrics": [
@@ -195,6 +199,7 @@
     ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/review.md",
     ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/index.html",
     ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/prototype/walkthrough.md",
-    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/runtime-gap.md"
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/runtime-gap.md",
+    ".harness/evidence/2026-12-07-ops-deploy-operator-workbench/live/live-115-ssh-receipt.json"
   ]
 }

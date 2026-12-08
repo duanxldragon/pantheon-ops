@@ -42,6 +42,7 @@ import { formatDateTime } from '../../../core/format/dateTime';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../bizscope/api';
 import { getGroupList, type GroupRow } from '../cmdb/group/api';
 import DeployTargetSelector from '../deploy/task/DeployTargetSelector';
+import { useVisibilityPolling } from '../shared/useVisibilityPolling';
 import {
   getDeployCredentialList,
   type DeployCredentialRow,
@@ -162,20 +163,10 @@ export default function DistributionTaskList() {
   } = useFiledistListQuery(lookupTasks);
 
   const hasActiveTasks = useMemo(() => tasks.some((task) => isTaskActive(task.status)), [tasks]);
-  useEffect(() => {
-    if (!hasActiveTasks) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      await refreshTasksSilently();
-      if (!stopped) timer = setTimeout(() => void poll(), 5000);
-    };
-    timer = setTimeout(() => void poll(), 5000);
-    return () => {
-      clearTimeout(timer);
-      stopped = true;
-    };
-  }, [hasActiveTasks, refreshTasksSilently]);
+  useVisibilityPolling(refreshTasksSilently, {
+    enabled: hasActiveTasks,
+    intervalMs: 5000,
+  });
 
   const openCreate = useCallback(
     async (initialFile?: FileRecordRow) => {
@@ -594,7 +585,6 @@ export default function DistributionTaskList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('operations.filedist.menu')}
           title={t('operations.filedist.tasks.menu')}
           description={t('business.filedist.taskOverview')}
           metrics={[

@@ -1,8 +1,8 @@
 # Verification Summary: 2026-12-07-ops-golden-path-closure
 
 - **Task**: 主机接入→部署→服务→监控黄金路径闭环（包 2，`business/*` 业务域）
-- **Baseline / Candidate**: 基于 PR #250 (`0ba616fd`, 含最新 `origin/main` + `k8s-pages.spec.ts` 标题修复) + 锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)；候选后端在托管 CI 完整 Linux MySQL `-race` 与本地真后端隔离烟测均已验证
-- **Status**: `in-progress` — 代码实现、迁移 000053、独立 L2 安全与代码评审（`approved`）、托管 CI 完整 Linux MySQL `-race`（含 `business/deploy`）、SonarCloud 质量门禁（`OK`）、CodeQL `js/double-escaping` 修复、CMDB SSH 采集握手超时收敛（`dialSSHWithTimeout`）、监控目标 `hostId` 过滤（关闭 `>100` 分页缺口）、全量前端单测/构建/5 语言审计、`check:shared-drift` / `test:business-overlay` 及 **59/59 真后端隔离 Playwright 烟测**均已通过；保留真实隔离 SSH 主机 + Exporter 实测（当前受本机 TUN 代理 `198.18.0.1` 劫持阻塞，需维护者加直连规则后复跑）与维护者终验作为显式 gap（manifest 维持 `in-progress`）
+- **Baseline / Candidate**: 基于 PR #250 (`2a02843a`) 与 PR #253 (`5ec9da49`)，在当前 `HEAD` `19bc268d`（真机验收后端二进制 SHA256 `8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E`）完成 115 真机全链路实测；锁定底座 `pantheon-base-v0.20.0` (`f33b38d67e5aedb1784c292441579bbd1b62543d`，0 意外漂移)
+- **Status**: `completed`（2026-12-08 维护者终验通过结单）— 代码实现、迁移 000053、独立 L2 安全与代码评审（`approved`）、托管 CI 完整 Linux MySQL `-race`（含 `business/deploy`）、SonarCloud 质量门禁（`OK`）、CodeQL `js/double-escaping` 修复、CMDB SSH 采集握手超时收敛（`dialSSHWithTimeout`）、监控目标 `hostId` 过滤（关闭 `>100` 分页缺口）、全量前端单测/构建/5 语言审计、`check:shared-drift` / `test:business-overlay`、**59/59 真后端隔离 Playwright 烟测**、**115 真实隔离 Linux SSH 主机 + Prometheus HTTP-SD 实时探活端到端实测（L1–L7 全绿，13 张明暗/窄屏真机截图 + 后端审计回执）**及维护者终验均已完成；无剩余阻塞缺口
 
 ## Goal & Scope
 
@@ -44,6 +44,12 @@
 - **独立 L2 代码与安全审查**：
   - 独立只读审查子代理（`1a36588e-c453-4dae-803e-5a745d917a58`）两轮审查捕获 2×P0 + 3×P1 + 5×P2，全部修复并补充单测后复核通过（**APPROVED WITH RESIDUAL GAPS**，0 阻塞项）。
 
+- **115 真实隔离 Linux SSH 主机 + 实时 Exporter 探活端到端实测（`pantheon_ops_live115_20261207` 隔离库 + 最小部署角色 `live_deploy_op`）**：
+  - 清理 115 主机 k3s 残留测试计划 `accept-real-schedule`（1,015 条测试 Backup CRD）与 5 个残留测试命名空间（释放约 2.1 GiB 磁盘）后，L1–L7 全链路一次性通过：
+  - 免输指纹托管凭据采集自动钉扎 `SHA256:i62Swok2N3hS3DRV0QIAiGh4Eai9x6BGK56r1JY/5/A` 并保存默认凭据（采集回 `Ubuntu 24.04 LTS` / 4 核 / 3.8 GiB）；伪造指纹严格阻断（`cmdbhost.ssh_host_key_mismatch`）且仅在 UI 显式勾选信任后刷新；
+  - 部署工作台自动继承默认凭据与已钉扎指纹，真机 SSH 安装成功（任务 `#1`）并联动新建 VM 服务实例 `#1`、注册 HTTP-SD 且对 `115.190.***.143:9090/metrics` 实时探活返回 `up`（`已纳管 · 探活正常`）；任务 `#2` 对外网未放行的 `:9100/metrics` 验证部署 `success` 与监控 `已纳管 · 探活待就绪` 严格解耦；
+  - 回原主机与监控/日志/告警深链在 `1440×900` 明色与 `390×844` 暗色下 13 张真机截图 `0px` 溢出、0 报错、0 裸 i18n key，产出脱敏审计回执 [live-115-ssh-receipt.json](./live/live-115-ssh-receipt.json) 并在结束后销毁远端 `/tmp/pantheon-live-accept` 与本地隔离库。
+
 ## Remaining Explicit Gaps
 
-见 [runtime-gap.md](./live/runtime-gap.md)。托管 CI 完整 Linux MySQL `-race` 与监控目标 `hostId` 分页缺口均已关闭；因真实隔离 SSH 目标主机实测受本机 TUN 代理（`198.18.0.1`）劫持尚未跑通，且维护者最终视觉/功能验收仍开放，任务 manifest 状态保持 `in-progress`。
+见 [runtime-gap.md](./live/runtime-gap.md)。无剩余缺口——托管 CI 完整 Linux MySQL `-race`、监控目标 `hostId` 分页缺口、115 真实隔离 SSH + 实时 Exporter 探活实测及维护者最终验收（Human Gate）均已于 2026-12-08 完成，任务 manifest 已结单为 `completed`。

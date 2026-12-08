@@ -328,7 +328,6 @@ export default function StorageList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.storage.hero.eyebrow')}
           title={t('operations.k8s.storage.menu')}
           description={t('business.k8s.storage.hero.title')}
           metrics={heroMetrics}

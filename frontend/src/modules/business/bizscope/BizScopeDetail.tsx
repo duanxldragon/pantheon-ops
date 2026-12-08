@@ -578,15 +578,14 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
                   {catalogTiles.map((tile) => (
                     <Button
                       key={tile.key}
-                      className="page-panel"
-                      style={{ height: 'auto', padding: '12px 20px' }}
+                      className="page-panel ops-catalog-tile-btn"
                       onClick={() => navigate(tile.to)}
                     >
                       <Space direction="vertical" size={2}>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                        <span className="ops-text-secondary-caption">
                           {tile.label}
                         </span>
-                        <span style={{ fontSize: 22, fontWeight: 600 }}>{tile.value}</span>
+                        <span className="ops-catalog-tile-value">{tile.value}</span>
                       </Space>
                     </Button>
                   ))}
@@ -677,7 +676,7 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
             )
           }
         >
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Space direction="vertical" size={12} className="ops-full-width">
             <HostTableSection
               loading={hostsLoading}
               error={hostsError}
@@ -721,7 +720,7 @@ function BizScopeDetailView({ scopeId }: { scopeId: number }) {
           </Space>
         }
       >
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Space direction="vertical" size={16} className="ops-full-width">
           <Typography.Text type="secondary">
             {t('business.bizscope.availableHostsLead')}
           </Typography.Text>

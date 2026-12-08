@@ -2,7 +2,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { checkPermission } from '../core/permission/checkPermission';
 
 export const usePermission = () => {
-  const { userInfo } = useAuthStore();
+  const userInfo = useAuthStore((state) => state.userInfo);
   const isAdmin = userInfo?.roles?.includes('admin') || false;
 
   return {

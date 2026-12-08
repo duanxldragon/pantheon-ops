@@ -430,6 +430,13 @@ function mergePackages(baseRoot, opsRoot, targetRoot, manifest) {
     'check:deploy-assets',
     'check:business-boundaries',
     'test:business-boundaries',
+    'preview:local-base',
+    'loop:auto',
+    'verify:slice',
+    'check:method-consumption',
+    'check:intake',
+    'test:business-ui-contract',
+    'check:business-ui-contract',
     'check:business-foundation',
     'check:gorm-sql-literal',
     'test:gorm-sql-literal',
@@ -647,8 +654,18 @@ export function previewWithLocalBase({
     throw new Error(`Invalid local pantheon-base directory: ${resolvedBase}`);
   }
   const resolvedTarget = path.resolve(resolvedOps, targetRoot);
-  const normalizedTarget = resolvedTarget.replaceAll('\\', '/');
-  if (!normalizedTarget.includes('/.tmp/')) {
+  const normalizedTarget = repoPath(resolvedTarget);
+  const normalizedOps = repoPath(resolvedOps);
+  const normalizedBase = repoPath(resolvedBase);
+  const opsTmpRoot = `${normalizedOps}/.tmp`;
+  const baseTmpRoot = `${normalizedBase}/.tmp`;
+  const inOpsTmp = isWithin(normalizedTarget, opsTmpRoot) && normalizedTarget !== opsTmpRoot;
+  const inBaseTmp = isWithin(normalizedTarget, baseTmpRoot) && normalizedTarget !== baseTmpRoot;
+  const insideRepoOutsideTmp =
+    (isWithin(normalizedTarget, normalizedOps) && !inOpsTmp) ||
+    (isWithin(normalizedTarget, normalizedBase) && !inBaseTmp);
+  const hasTmpSegment = normalizedTarget.includes('/.tmp/');
+  if (insideRepoOutsideTmp || (!inOpsTmp && !inBaseTmp && !hasTmpSegment)) {
     throw new Error('--dev-local-base may only write into an ephemeral .tmp/ directory; refusing to overwrite tracked repository paths');
   }
   let headSha = 'worktree';

@@ -243,7 +243,6 @@ export default function FileLibraryPage() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('operations.filedist.menu')}
           title={t('operations.filedist.files.menu')}
           description={t('business.filedist.filesPageDesc')}
           metrics={[

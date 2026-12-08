@@ -325,7 +325,6 @@ const LoginLogList: React.FC = () => {
       <Space direction="vertical" size={16} className="system-page-template auth-login-log-page">
         <GovernanceListSummary
           className="auth-login-log-page__hero"
-          eyebrow={t('auth.loginLog.hero.eyebrow')}
           title={t('auth.loginLog.hero.title')}
           description={t('auth.loginLog.hero.desc')}
           metrics={heroStats.slice(0, 3).map((item) => ({

@@ -328,7 +328,7 @@
   border: 0;
   background: var(--panel-muted);
   color: var(--text-primary);
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.6;
   resize: none;
@@ -337,6 +337,11 @@
 
 .code-editor__fallback:focus {
   outline: none;
+}
+
+.code-editor__fallback:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
 }
 
 .code-diff-viewer__toggle {

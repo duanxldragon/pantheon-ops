@@ -19,6 +19,7 @@ import {
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { AppTable, PageContainer, PageEmpty, PageLoading } from '../../../components';
 import BusinessPageHeader from '../shared/BusinessPageHeader';
+import MetricCardGrid from '../shared/MetricCardGrid';
 import { usePermission } from '../../../hooks/usePermission';
 import { isForbiddenRequestError, isRequestError } from '../../../api/request';
 import { formatDateTime } from '../../../core/format/dateTime';
@@ -278,37 +279,33 @@ export default function FiledistDetail() {
               }
             />
           ) : null}
-          <div className="filedist-detail__kpi-grid">
-            <div className="filedist-detail__kpi-card">
-              <span className="filedist-detail__kpi-label">{t('business.filedist.status')}</span>
-              <div>{status(task.status)}</div>
-              <Progress percent={task.progress ?? 0} size="small" />
-            </div>
-            <div className="filedist-detail__kpi-card">
-              <span className="filedist-detail__kpi-label">{t('business.filedist.totalHosts')}</span>
-              <span className="filedist-detail__kpi-value">
-                {targets.length ? summary.total : task.totalTargets ?? 0}
-              </span>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {`${t(taskStatusLabelKey('running'))} ${summary.running} · ${t(taskStatusLabelKey('pending'))} ${summary.pending}`}
-              </Typography.Text>
-            </div>
-            <div className="filedist-detail__kpi-card">
-              <span className="filedist-detail__kpi-label">{t('business.filedist.success')}</span>
-              <span className="filedist-detail__kpi-value">
-                {targets.length ? summary.succeeded : task.successCount ?? 0}
-              </span>
-            </div>
-            <div className="filedist-detail__kpi-card">
-              <span className="filedist-detail__kpi-label">{t('business.filedist.failed')}</span>
-              <span className="filedist-detail__kpi-value">
-                {targets.length ? summary.failed : task.failedCount ?? 0}
-              </span>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {`${t(taskStatusLabelKey('retryable'))} ${summary.retryable} · ${t(taskStatusLabelKey('unknown'))} ${summary.unknown}`}
-              </Typography.Text>
-            </div>
-          </div>
+          <MetricCardGrid
+            items={[
+              {
+                key: 'status',
+                label: t('business.filedist.status'),
+                value: status(task.status),
+                hint: <Progress percent={task.progress ?? 0} size="small" />,
+              },
+              {
+                key: 'totalHosts',
+                label: t('business.filedist.totalHosts'),
+                value: targets.length ? summary.total : task.totalTargets ?? 0,
+                hint: `${t(taskStatusLabelKey('running'))} ${summary.running} · ${t(taskStatusLabelKey('pending'))} ${summary.pending}`,
+              },
+              {
+                key: 'success',
+                label: t('business.filedist.success'),
+                value: targets.length ? summary.succeeded : task.successCount ?? 0,
+              },
+              {
+                key: 'failed',
+                label: t('business.filedist.failed'),
+                value: targets.length ? summary.failed : task.failedCount ?? 0,
+                hint: `${t(taskStatusLabelKey('retryable'))} ${summary.retryable} · ${t(taskStatusLabelKey('unknown'))} ${summary.unknown}`,
+              },
+            ]}
+          />
           <Descriptions
             className="filedist-detail__summary"
             column={{ xs: 1, sm: 2, lg: 3 }}

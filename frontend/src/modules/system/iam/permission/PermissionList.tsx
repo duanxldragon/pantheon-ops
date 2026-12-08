@@ -747,7 +747,6 @@ const PermissionList: React.FC = () => {
     <Space direction="vertical" size={16} className="system-page-template">
       <GovernanceSummaryBar
         className="permission-page__governance-bar"
-        eyebrow={t('system.permission.hero.eyebrow')}
         title={t('system.permission.hero.title')}
         description={t('system.permission.hero.desc')}
         metrics={heroStats.slice(0, 3).map((item) => ({
@@ -765,17 +764,21 @@ const PermissionList: React.FC = () => {
         }
       />
       <div className="permission-page__content">
-        <Card className="page-panel permission-workbench__tabs permission-page__tabs-panel">
-          <Tabs activeTab={activeTab} onChange={(value) => setActiveTab(value as PermissionTabKey)}>
-            <Tabs.TabPane key="workbench" title={t('system.permission.workbench.tab')} />
-            <Tabs.TabPane key="data-scope" title={t('system.permission.dataScope.tab')} />
-            <Tabs.TabPane key="api" title={t('system.permission.policy.tab')} />
-          </Tabs>
-        </Card>
-
-        {renderWorkbenchTab()}
-        {renderDataScopeTab()}
-        {renderApiTab()}
+        <Tabs
+          className="permission-workbench__tabs permission-page__tabs-panel"
+          activeTab={activeTab}
+          onChange={(value) => setActiveTab(value as PermissionTabKey)}
+        >
+          <Tabs.TabPane key="workbench" title={t('system.permission.workbench.tab')}>
+            {renderWorkbenchTab()}
+          </Tabs.TabPane>
+          <Tabs.TabPane key="data-scope" title={t('system.permission.dataScope.tab')}>
+            {renderDataScopeTab()}
+          </Tabs.TabPane>
+          <Tabs.TabPane key="api" title={t('system.permission.policy.tab')}>
+            {renderApiTab()}
+          </Tabs.TabPane>
+        </Tabs>
       </div>
     </Space>
   );

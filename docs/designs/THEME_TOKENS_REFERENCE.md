@@ -5,14 +5,14 @@ layer: platform
 status: Active
 linked_contracts:
   - docs/contracts/PLATFORM_CONTRACT.md
-updated_at: 2026-07-09
+updated_at: 2026-12-07
 ---
 
 # 主题 Token 参考表 (Theme Tokens Reference)
 
 English version: [THEME_TOKENS_REFERENCE.en.md](./THEME_TOKENS_REFERENCE.en.md)
 
-本文记录当前 `frontend/src/index.css` 的真实实现。它是 light-mode 的单一真相源；文档里不再保留尚未落地的 `--pantheon-*`、暗色模式、通用 spacing/type/motion/z-index 承诺。后续改样式时，优先对齐这里和 `frontend/src/index.css`。
+本文记录当前 `frontend/src/index.css` 的真实实现。它是亮色与暗色双模式、四套内置品牌主题以及间距/字号/圆角/动效/层级阶梯的单一真相源。后续改样式时，优先对齐这里和 `frontend/src/index.css`。
 
 ---
 
@@ -75,14 +75,11 @@ English version: [THEME_TOKENS_REFERENCE.en.md](./THEME_TOKENS_REFERENCE.en.md)
 
 ### 3.2 emerald
 
-- `--brand-primary`: `#00a870`
-- `--brand-primary-soft`: `rgba(0, 168, 112, 0.13)`
-- `--brand-primary-muted`: `rgba(0, 168, 112, 0.08)`
-- `--brand-gradient`: `#00a870`
+- `--brand-primary`: `#007f56`（亮色模式 AA >= 4.78:1；暗色模式 `#1fc78f` + `--brand-on-primary: #0b1018`）
+- `--brand-primary-soft`: `rgba(0, 127, 86, 0.13)`
+- `--brand-primary-muted`: `rgba(0, 127, 86, 0.08)`
 - `--shell-sider-bg`: `#143126`
 - `--shell-sider-elevated`: `#1a3d32`
-- `--shell-brand-shadow`: `0 12px 28px rgba(0, 168, 112, 0.26)`
-- `--login-glow`: `rgba(0, 168, 112, 0.14)`
 
 ### 3.3 violet
 
@@ -163,17 +160,14 @@ English version: [THEME_TOKENS_REFERENCE.en.md](./THEME_TOKENS_REFERENCE.en.md)
 
 ---
 
-## 6. 字号
+## 6. 字号与字体栈
 
-当前实现没有共享的字号阶梯 token。`body` 仍使用系统字体栈，页面和组件里的字号由各自 CSS 直接写入。
+全局已落地语义字号、行高与等宽代码字体栈：
 
-真相是：
-
-- 没有 `--font-size-*` / `--line-height-*`
-- 没有 `Source Sans 3` 全局加载
-- 代码字体与数据字体的特殊处理只存在于局部组件样式里
-
-如果后续要做字号统一，需要先补实现，再补文档。
+- `--font-size-caption` (`12px`) / `--font-size-body-sm` (`13px`) / `--font-size-body` (`14px`) / `--font-size-body-lg` (`16px`) / `--font-size-heading-sm` (`18px`) / `--font-size-heading` (`20px`) / `--font-size-display` (`24px`)
+- `--line-height-tight` (`1.3`) / `--line-height-base` (`1.5`) / `--line-height-relaxed` (`1.7`)
+- `--font-mono`: `'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
+- `body` 默认启用 `font-feature-settings: 'tnum' 1` 保证监控指标、表格计数与治理统计等宽对齐。
 
 ---
 
@@ -185,12 +179,13 @@ English version: [THEME_TOKENS_REFERENCE.en.md](./THEME_TOKENS_REFERENCE.en.md)
 | `--radius-sm`      | `4px`              | 小按钮 / tag         |
 | `--radius-md`      | `6px`              | 输入框 / 普通控件    |
 | `--radius-lg`      | `8px`              | 卡片 / 浮层          |
+| `--radius-xl`      | `12px`             | 大型浮层 / 弹窗面板  |
 | `--radius-overlay` | `8px`              | Overlay / Modal 基线 |
 | `--radius-control` | `var(--radius-md)` | 控件语义别名         |
 | `--radius-action`  | `var(--radius-sm)` | 动作按钮语义别名     |
 | `--radius-pill`    | `999px`            | 胶囊 / 徽标          |
 
-当前没有 `--radius-xl`，也不鼓励超出这条阶梯的自由圆角。
+不允许在业务 CSS 中新增阶梯之外的硬编码圆角（如 `10px`、`3px`）。
 
 ---
 
@@ -202,46 +197,38 @@ English version: [THEME_TOKENS_REFERENCE.en.md](./THEME_TOKENS_REFERENCE.en.md)
 | `--panel-shadow-soft`   | `0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 18px rgba(15, 23, 42, 0.03)` | 轻提升     |
 | `--panel-shadow-strong` | `0 18px 42px rgba(15, 23, 42, 0.14)`                                  | 强浮层     |
 
-没有单独的 dark-mode 阴影 token，因为当前运行时不提供 dark mode。
+暗色模式在 `:root[data-color-mode='dark']` 中重定义为更高不透明度的深色阴影。
 
 ---
 
 ## 9. 动效
 
-当前实现没有 `--motion-*` token。组件里直接写了 `0.18s`、`0.2s` 这类过渡时间，并通过 `prefers-reduced-motion` 做降级。
+全局提供标准动效时长与缓动曲线 Token，并严禁 `transition: all`：
 
-这意味着：
-
-- 动效是实现细节，不是文档承诺
-- 如果未来要抽象 motion token，需要先改代码，再改文档
+- `--motion-duration-fast` (`120ms`) / `--motion-duration-base` (`200ms`) / `--motion-duration-slow` (`320ms`)
+- `--motion-ease-standard` (`cubic-bezier(0.4, 0, 0.2, 1)`) / `--motion-ease-emphasized` (`cubic-bezier(0.2, 0, 0, 1)`)
+- `@media (prefers-reduced-motion: reduce)` 对全局 `*` / `*::before` / `*::after` 统一降级为即时过渡。
 
 ---
 
 ## 10. Z-index
 
-当前没有共享 `--z-*` 阶梯。层级主要依赖 Arco 默认层级和局部布局实现。
+全局浮层层级阶梯：
 
-这意味着：
-
-- 下拉、Tooltip、Modal、Drawer 的层级裁决仍在组件库和局部代码里
-- 如果后续需要统一浮层层级，先补实现，再补 token 文档
+- `--z-base` (`1`) / `--z-sticky` (`100`) / `--z-dropdown` (`1000`) / `--z-overlay` (`1200`) / `--z-modal` (`1300`) / `--z-notification` (`1400`)
 
 ---
 
-## 11. 主题切换实现约定
+## 11. 主题与明暗模式切换实现约定
 
-- 主题通过 `:root[data-pantheon-theme="indigo|emerald|violet|slate"]` 挂载
-- 切换主题只改 CSS 变量值，不重建 DOM
-- 当前只支持 light mode
-- 运行时没有 `data-color-mode`
-- `DARK_MODE_DESIGN.md` 目前是 Deferred，不是已落地规范
+- 品牌主题通过 `:root[data-pantheon-theme="indigo|emerald|violet|slate"]` 挂载
+- 明暗模式通过 `:root[data-color-mode="light|dark"]` 与 `body[arco-theme]` 同步挂载
+- 主按钮前景色统一使用 `--brand-on-primary`（亮色 `#ffffff`，暗色 `#0b1018`），确保四套主题在亮暗双模式下均满足 WCAG AA (`>= 4.5:1`)
 
 ---
 
 ## 12. 验收
 
-- 4 个主题都能在同一套壳层里正常渲染
-- Dashboard、列表页、row actions、状态提示都消费语义 token
-- 业务代码不再新增 `--pantheon-*` 运行时引用
-- `Dashboard.css` 已纳入 shell visual contract 检查
-- 暗色模式不再被当成已交付能力描述
+- 4 套主题 × 亮/暗双模式均通过 `npm run --prefix frontend check:contrast`（含正文、链接与主按钮对比度，已接入 `prebuild` 门禁）
+- Dashboard、应用壳层、单行治理栏、列表页、行操作与状态反馈全面消费语义 Token
+- `check-ui-contract.mjs` 机械拦截硬编码模块颜色、`transition: all` 与废弃未定义变量

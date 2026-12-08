@@ -612,7 +612,6 @@ export default function CmdbLabelSchemaList() {
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
           icon={<IconTags />}
-          eyebrow={t('business.cmdb.label.hero.eyebrow')}
           title={t('business.cmdb.label.schema.title')}
           description={t('business.cmdb.label.hero.title')}
           metrics={heroStats}

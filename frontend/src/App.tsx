@@ -38,7 +38,7 @@ const SecondaryVerifyModal = lazy(() =>
 );
 
 const AuthGuard = ({ children }: { children: ReactElement }) => {
-  const { token } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
   if (!token && !hasAuthSession()) {
     return <Navigate to="/login" replace />;
   }
@@ -46,7 +46,8 @@ const AuthGuard = ({ children }: { children: ReactElement }) => {
 };
 
 const DefaultHomeRedirect = () => {
-  const { token, userInfo } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const userInfo = useAuthStore((state) => state.userInfo);
   const { menuTree, loading, loadError, fetchMenuTree } = useMenuStore();
 
   useEffect(() => {
@@ -87,7 +88,7 @@ const DefaultHomeRedirect = () => {
 function App() {
   const [verifyVisible, setVerifyVisible] = useState(false);
   const warmupTokenRef = useRef<string | null>(null);
-  const { token } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
   const { menuTree, fetchMenuTree } = useMenuStore();
   const { i18n } = useTranslation();
   const arcoLocale = resolveArcoLocale(i18n.language);

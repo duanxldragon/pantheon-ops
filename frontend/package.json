@@ -7,6 +7,10 @@
   "main": "./dist/index.cjs.js",
   "module": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "**/*.css",
+    "./src/core/arco/style.ts"
+  ],
   "files": [
     "dist",
     "src",
@@ -38,7 +42,7 @@
   "scripts": {
     "dev": "vite",
     "predev": "npm run patch:arco-react19",
-    "prebuild": "npm run patch:arco-react19 && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
+    "prebuild": "npm run patch:arco-react19 && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:system-datetime-presentation && npm run check:shell-visual-contract && npm run check:ui-contract && npm run check:contrast && npm run check:password-toggle && npm run check:search-toolbar-contract && npm run check:important-budget && npm run check:system-page-admission && npm run check:smoke-web-base && npm run check:smoke-coverage-contract && npm run check:import-path-case",
     "build": "tsc -b && vite build",
     "build:lib": "cross-env BUILD_MODE=library tsc -b && cross-env BUILD_MODE=library vite build",
     "patch:arco-react19": "node ./scripts/patch-arco-react19.mjs",

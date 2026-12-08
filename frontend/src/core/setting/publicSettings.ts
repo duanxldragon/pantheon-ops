@@ -27,7 +27,10 @@ export interface PublicSettingsState {
 }
 
 const PUBLIC_SETTINGS_STORAGE_KEY = 'pantheon_public_settings';
-const PUBLIC_SETTINGS_FALLBACK_SITE_NAME = 'Pantheon Base';
+const envFallbackSiteName = (
+  import.meta.env.VITE_DEFAULT_SITE_NAME as string | undefined
+)?.trim();
+const PUBLIC_SETTINGS_FALLBACK_SITE_NAME = envFallbackSiteName || 'Pantheon Base';
 
 let publicSettingsState: PublicSettingsState = readStoredPublicSettings();
 const listeners = new Set<() => void>();

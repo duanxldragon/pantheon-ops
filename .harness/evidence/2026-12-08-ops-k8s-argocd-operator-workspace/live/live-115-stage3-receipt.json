@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-08-ops-k8s-argocd-operator-workspace",
+  "executedAt": "2026-12-08T03:08:16.067Z",
+  "candidate": {
+    "gitHead": "19bc268d",
+    "foundationRelease": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "backendBinarySha256": "8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E",
+    "isolatedDatabase": "pantheon_ops_live115_20261208"
+  },
+  "liveTarget": {
+    "redactedIp": "115.190.***.143",
+    "k3sVersion": "v1.37.2+k3s1",
+    "k3sStatus": "healthy",
+    "readyNodes": 1,
+    "totalNodes": 1,
+    "acceptanceNamespace": "pantheon-accept",
+    "argoServerConnected": true
+  },
+  "verifications": {
+    "developerNamespaceWorkloadAnomalyFilterAndTriage": "PASS",
+    "anomalousPodLogsAutoSelected": "PASS",
+    "clusterAdminContextScopeAndRbacDeepLinkVerify": "PASS",
+    "developerWithoutRbacPermHidesVerifyEntry": "PASS",
+    "argoCdOutOfSyncManifestDiffAndSyncedConvergenceFeedback": "PASS",
+    "argoCdToK8sNamespaceWorkloadLinkage": "PASS",
+    "consoleErrorsCount": 0,
+    "pageErrorsCount": 0
+  },
+  "screenshots": [
+    {
+      "file": "s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+      "route": "/business/k8s/workload?clusterId=1&namespace=pantheon-accept",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-02-k8s-workload-namespace-abnormal-390-dark.png",
+      "route": "/business/k8s/workload?clusterId=1&namespace=pantheon-accept",
+      "viewport": "390x844",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-03-k8s-workload-triage-overview-1440-light.png",
+      "route": "/business/k8s/workload?clusterId=1&namespace=pantheon-accept",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-04-k8s-workload-triage-logs-1440-dark.png",
+      "route": "/business/k8s/workload?clusterId=1&namespace=pantheon-accept",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-05-k8s-cluster-list-actions-1440-light.png",
+      "route": "/business/k8s/cluster",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-06-k8s-rbac-scope-verify-1440-light.png",
+      "route": "/business/k8s/access?clusterId=1",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-07-k8s-rbac-scope-verify-390-dark.png",
+      "route": "/business/k8s/access?clusterId=1",
+      "viewport": "390x844",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-08-argocd-list-attention-1440-light.png",
+      "route": "/business/cicd/argocd",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-09-argocd-feedback-outofsync-1440-light.png",
+      "route": "/business/cicd/argocd",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-10-argocd-diff-1440-dark.png",
+      "route": "/business/cicd/argocd",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-11-argocd-feedback-synced-1440-light.png",
+      "route": "/business/cicd/argocd",
+      "viewport": "1440x900",
+      "theme": "light",
+      "overflowPx": 0
+    },
+    {
+      "file": "s3-12-argocd-feedback-synced-390-dark.png",
+      "route": "/business/cicd/argocd",
+      "viewport": "390x844",
+      "theme": "dark",
+      "overflowPx": 0
+    }
+  ]
+}

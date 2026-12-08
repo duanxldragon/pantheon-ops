@@ -63,6 +63,7 @@ import {
   type K8sVeleroStatus,
 } from '../api';
 import '../../../../assets/list-page.css';
+import '../../shared/ops-shared.css';
 
 type BackupTab = 'backups' | 'schedules' | 'restores' | 'locations';
 
@@ -433,7 +434,7 @@ export default function BackupList() {
           </Tooltip>
         ),
       },
-      { title: 'TTL', dataIndex: 'ttl', width: 80, render: (v: number) => `${v}h` },
+      { title: t('business.k8s.backup.field.ttl'), dataIndex: 'ttl', width: 80, render: (v: number) => `${v}h` },
       {
         title: t('business.k8s.backup.field.errors'),
         dataIndex: 'errors',
@@ -478,7 +479,7 @@ export default function BackupList() {
   const scheduleColumns = useMemo<ColumnProps<K8sScheduleRow>[]>(
     () => [
       { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 240 },
-      { title: 'Cron', dataIndex: 'cronExpression', width: 140 },
+      { title: t('business.k8s.backup.field.cron'), dataIndex: 'cronExpression', width: 140 },
       {
         title: t('business.k8s.backup.field.status'),
         dataIndex: 'enabled',
@@ -561,7 +562,7 @@ export default function BackupList() {
   const restoreColumns = useMemo<ColumnProps<K8sRestoreRow>[]>(
     () => [
       { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 240 },
-      { title: 'Backup', dataIndex: 'backupName', width: 260 },
+      { title: t('business.k8s.backup.field.backup'), dataIndex: 'backupName', width: 260 },
       {
         title: t('business.k8s.backup.field.status'),
         dataIndex: 'status',
@@ -571,7 +572,7 @@ export default function BackupList() {
         ),
       },
       {
-        title: 'PVs',
+        title: t('business.k8s.backup.field.pvs'),
         dataIndex: 'restorePvs',
         width: 70,
         render: (value: boolean) => (value ? t('common.yes') : t('common.no')),
@@ -614,9 +615,9 @@ export default function BackupList() {
   const locationColumns = useMemo<ColumnProps<K8sStorageLocationRow>[]>(
     () => [
       { title: t('business.k8s.backup.field.name'), dataIndex: 'name', width: 220 },
-      { title: 'Provider', dataIndex: 'provider', width: 100 },
-      { title: 'Bucket', dataIndex: 'bucket', width: 200 },
-      { title: 'Region', dataIndex: 'region', width: 120 },
+      { title: t('business.k8s.backup.field.provider'), dataIndex: 'provider', width: 100 },
+      { title: t('business.k8s.backup.field.bucket'), dataIndex: 'bucket', width: 200 },
+      { title: t('business.k8s.backup.field.region'), dataIndex: 'region', width: 120 },
       {
         title: t('business.k8s.backup.field.phase'),
         dataIndex: 'phase',
@@ -631,10 +632,10 @@ export default function BackupList() {
           ),
       },
       {
-        title: 'Default',
+        title: t('business.k8s.backup.field.default'),
         dataIndex: 'isDefault',
         width: 90,
-        render: (value: boolean) => (value ? <Tag color="blue">Default</Tag> : null),
+        render: (value: boolean) => (value ? <Tag color="blue">{t('business.k8s.backup.field.default')}</Tag> : null),
       },
       {
         title: t('common.action'),
@@ -841,7 +842,6 @@ export default function BackupList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.backup.hero.eyebrow')}
           title={t('business.k8s.backup.hero.title')}
           description={
             veleroStatus
@@ -894,7 +894,7 @@ export default function BackupList() {
               title={`${t('business.k8s.backup.tab.locations')} (${locationData.length})`}
             />
           </Tabs>
-          <div style={{ marginTop: 16 }}>{tabContent}</div>
+          <div className="ops-mt-md">{tabContent}</div>
         </Card>
       </Space>
 
@@ -927,7 +927,7 @@ export default function BackupList() {
             <Input placeholder="app=web" />
           </Form.Item>
           <Form.Item label="TTL (h)" field="ttl">
-            <InputNumber min={1} max={8760} style={{ width: '100%' }} />
+            <InputNumber min={1} max={8760} className="ops-full-width" />
           </Form.Item>
           <Form.Item label={t('business.k8s.backup.field.storageLocation')} field="storageLocation">
             <Select allowClear placeholder={t('business.k8s.backup.form.defaultLocation')}>
@@ -976,7 +976,7 @@ export default function BackupList() {
             <Input placeholder="default,app" />
           </Form.Item>
           <Form.Item label="TTL (h)" field="ttl">
-            <InputNumber min={1} max={8760} style={{ width: '100%' }} />
+            <InputNumber min={1} max={8760} className="ops-full-width" />
           </Form.Item>
           <Form.Item
             label={t('business.k8s.backup.field.storageLocation')}

@@ -121,8 +121,16 @@ export default defineConfig({
               test: /node_modules[\\/](axios|zustand|i18next|react-i18next)[\\/]/,
             },
             {
+              name: 'echarts-vendor',
+              test: /node_modules[\\/](echarts|zrender)[\\/]/,
+            },
+            {
+              name: 'codemirror-vendor',
+              test: /node_modules[\\/](@codemirror|@lezer)[\\/]/,
+            },
+            {
               name: 'platform-builder',
-              test: /frontend[\\/]src[\\/](modules[\\/](generator|system[\\/]dynamicmodule)|generator[\\/])|node_modules[\\/]jszip[\\/]/,
+              test: /src[\\/](modules[\\/]lowcode[\\/]|generator[\\/])|node_modules[\\/]jszip[\\/]/,
             },
           ],
         },

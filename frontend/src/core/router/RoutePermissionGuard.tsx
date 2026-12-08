@@ -10,7 +10,8 @@ interface RoutePermissionGuardProps {
 }
 
 const RoutePermissionGuard: React.FC<RoutePermissionGuardProps> = ({ permission, children }) => {
-  const { token, userInfo } = useAuthStore();
+  const token = useAuthStore((state) => state.token);
+  const userInfo = useAuthStore((state) => state.userInfo);
   // null = still loading, false = ready, true = profile fetch failed (retryable)
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [retrySeq, setRetrySeq] = useState(0);

@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-08-ops-service-catalog-monitoring-linkage",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "foundation": "pantheon-base-v0.20.0",
+    "foundationCommit": "f33b38d67e5aedb1784c292441579bbd1b62543d",
+    "environment": "Windows host + isolated MySQL 8.0 (pantheon_ops_live115_20261208) + Redis (127.0.0.1:6379) + live 115 Linux SSH & Prometheus target + Node v24.14.0 + Vite 8.4.0 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "19bc268d"
+  },
+  "commands": [
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness && npm run check:task-packet && npm run check:docs-frontmatter && npm run check:ui-quality-gate && npm run check:business-ui-contract && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Method consumption OK, task-packet 0 errors, docs-frontmatter PASS, UI quality gate strict 0 findings, business UI contract 0 blocking findings across 141 files (0 inline-style files), business overlay 54 declared paths OK."
+    },
+    {
+      "command": "npm run audit:i18n-locales && npm run type-check && npm run lint && npm run build && npx vitest run tests/unit/business/observability/observability-deeplink.test.ts tests/unit/business/service/service-instance-monitoring.test.tsx tests/unit/business/observability/metrics-query-state.test.tsx",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "5 locales x 5796 keys (0 missing/extra/empty), 0 TS errors, 0 ESLint errors/warnings, all 14 prebuild contracts + Vite build (2186 modules) passed, 21/21 Vitest unit tests passed."
+    },
+    {
+      "command": "Playwright smoke suites: tests/smoke/business/service/ServiceCatalog.nav.spec.ts tests/smoke/business/service/service-pages.spec.ts tests/smoke/business/observability-filedist-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "26/26 Playwright smoke tests passed (ServiceCatalog.nav 3/3, service-pages 19/19, observability-filedist-pages 4/4)."
+    },
+    {
+      "command": "Isolated live 115 SSH + Prometheus end-to-end browser acceptance (pantheon_ops_live115_20261208, candidate server SHA256 8D54364D9CC19C65CB1AD64F4C93B6B076DCC2DBAE4FDFA98A952BBBE1A5285E, 1440x900 & 390x844 light/dark)",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "10 live screenshots captured with 0px overflow, 0 raw i18n keys, 0 console/page errors: verified 0 in-page tablists on ServiceCatalog, real SSH deploy -> ServiceInstanceDetails (:9090/metrics up) -> MonitoringCenter same-instance PromQL & target filter, unbound defensive state, unmonitored state, and no-monitoring-permission user (0 observability target requests). Isolated DB and remote /tmp cleaned."
+    }
+  ],
+  "completedAt": "2026-12-08",
+  "knownGaps": [
+    "Shared sidebar routable-parent expansion fix lands in pantheon-base (2026-12-08-base-sidebar-submenu-expansion-and-focus) and syncs to pantheon-ops on the next Foundation Release."
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/live/live-115-stage1-receipt.json"
+  ],
+  "runtimeMetrics": [
+    "ServiceCatalog in-page duplicate tablists: 1 -> 0; Vitest targeted unit tests: 21/21 PASS; Playwright service & observability smoke tests: 26/26 PASS; Live 115 screenshots: 10/10 PASS (0px overflow at 1440x900 & 390x844 light/dark, 0 unauthorized target requests for no-monitoring-perm user)."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/applications",
+      "checkedStates": [
+        "loading",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/services",
+      "checkedStates": [
+        "loading",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-02-catalog-instances-drilldown-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-02-catalog-instances-drilldown-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-04-instance-detail-monitoring-up-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-04-instance-detail-monitoring-up-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-08-instance-unbound-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-09-instance-unmonitored-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-10-instance-no-monitoring-perm-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-05-instance-detail-monitoring-up-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-05-instance-detail-monitoring-up-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/observability/monitoring",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-06-monitoring-metrics-linked-instance-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-06-monitoring-metrics-linked-instance-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-07-monitoring-targets-linked-instance-1440-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/",
+    "summaryFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
+    ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/commands.json",
+    ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md",
+    ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/live/live-115-stage1-receipt.json"
+  ]
+}

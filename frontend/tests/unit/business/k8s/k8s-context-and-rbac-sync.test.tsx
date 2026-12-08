@@ -1,10 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import K8sContextBar from '../../../../src/modules/business/k8s/components/K8sContextBar';
+import K8sAccessPage from '../../../../src/modules/business/k8s/rbac/K8sAccessPage';
 import K8sRbacConsole from '../../../../src/modules/business/k8s/rbac/K8sRbacConsole';
 import K8sSyncCenter from '../../../../src/modules/business/k8s/sync/K8sSyncCenter';
 import K8sOidcWorkbench from '../../../../src/modules/business/k8s/rbac/K8sOidcWorkbench';
 import { clearOpsContext } from '../../../../src/modules/business/shared/opsContextStore';
+import { useAuthStore } from '../../../../src/store/useAuthStore';
 import type { K8sClusterRow } from '../../../../src/modules/business/k8s/api';
 
 vi.mock('react-i18next', () => ({
@@ -97,6 +100,7 @@ describe('K8s ContextBar, RBAC Console, Sync Center & OIDC Workbench', () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     clearOpsContext();
+    useAuthStore.setState({ userInfo: null });
     k8sApiMocks.getK8sClusterList.mockResolvedValue({ items: sampleClusters, total: 1, page: 1, pageSize: 100 });
     k8sApiMocks.getK8sNamespaces.mockResolvedValue({ items: [{ name: 'default', status: 'Active', labels: {}, creationTimestamp: '' }], total: 1 });
     k8sApiMocks.getK8sRbacTemplates.mockResolvedValue([
@@ -190,5 +194,117 @@ describe('K8s ContextBar, RBAC Console, Sync Center & OIDC Workbench', () => {
     expect(k8sApiMocks.saveK8sOidcConfig).not.toHaveBeenCalled();
     expect(screen.getByText('business.k8s.oidc.compatible')).toBeTruthy();
     expect(screen.getByText('https://idp.local/realms/ops')).toBeTruthy();
+  });
+
+  it('shows active cluster scope badges and permission-gated quick links in K8sContextBar', async () => {
+    useAuthStore.setState({
+      userInfo: {
+        id: 1,
+        username: 'cluster-admin',
+        roles: [],
+        perms: ['business:k8s:cluster:view', 'business:k8s:rbac:view'],
+      } as never,
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/business/k8s/workload']}>
+        <K8sContextBar clusterId={1} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/business\.k8s\.contextBar\.scope: Core/)).toBeTruthy();
+    });
+    expect(screen.getByText('business.k8s.contextBar.viewClusterScope')).toBeTruthy();
+    expect(screen.getByText('business.k8s.contextBar.verifyPermissions')).toBeTruthy();
+    unmount();
+
+    // Without RBAC/OIDC permission, verifyPermissions quick action stays hidden
+    useAuthStore.setState({
+      userInfo: {
+        id: 2,
+        username: 'dev-viewer',
+        roles: [],
+        perms: ['business:k8s:workload:list'],
+      } as never,
+    });
+    render(
+      <MemoryRouter initialEntries={['/business/k8s/workload']}>
+        <K8sContextBar clusterId={1} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/business\.k8s\.contextBar\.scope: Core/)).toBeTruthy();
+    });
+    expect(screen.queryByText('business.k8s.contextBar.verifyPermissions')).toBeNull();
+    expect(screen.queryByText('business.k8s.contextBar.viewClusterScope')).toBeNull();
+  });
+
+  it('hydrates clusterId from URL in K8sAccessPage, resets on undefined, and gates drift/OIDC fetches by permission', async () => {
+    const twoClusters: K8sClusterRow[] = [
+      ...sampleClusters,
+      {
+        ...sampleClusters[0],
+        id: 2,
+        code: 'stage-02',
+        name: 'Stage Cluster',
+        environment: 'test',
+        businessScopeName: 'Edge',
+      },
+    ];
+    k8sApiMocks.getK8sClusterList.mockResolvedValue({
+      items: twoClusters,
+      total: 2,
+      page: 1,
+      pageSize: 100,
+    });
+    // Minimal RBAC viewer without business:k8s:rbac:drift or business:k8s:oidc:view
+    useAuthStore.setState({
+      userInfo: {
+        id: 3,
+        username: 'rbac-viewer',
+        roles: [],
+        perms: ['business:k8s:rbac:view'],
+      } as never,
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/business/k8s/access?clusterId=2&tab=oidc']}>
+        <K8sAccessPage />
+      </MemoryRouter>,
+    );
+
+    // OIDC tab renders forbidden notice without firing unauthorized getK8sOidcConfig
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'business.k8s.cluster.tab.rbac' })).toBeTruthy();
+    });
+    expect(k8sApiMocks.getK8sOidcConfig).not.toHaveBeenCalled();
+
+    // Switching to RBAC tab hydrates clusterId=2 from URL and skips drift fetch without drift permission
+    fireEvent.click(screen.getByRole('tab', { name: 'business.k8s.cluster.tab.rbac' }));
+    await waitFor(() => {
+      expect(k8sApiMocks.getK8sRbacGrants).toHaveBeenCalledWith(
+        expect.objectContaining({ clusterId: 2 }),
+      );
+      expect(screen.getByText('Stage Cluster (test)')).toBeTruthy();
+    });
+    expect(k8sApiMocks.getK8sRbacDrifts).not.toHaveBeenCalled();
+    expect(k8sApiMocks.getK8sOidcConfig).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('region', { name: 'business.k8s.rbac.scopeSummaryTitle' }),
+    ).toBeTruthy();
+    unmount();
+
+    // Verify K8sRbacConsole clears clusterId when initialClusterId transitions from 2 -> undefined
+    const { rerender } = render(<K8sRbacConsole clusters={twoClusters} canManage initialClusterId={2} />);
+    await waitFor(() => {
+      expect(screen.getByText('Stage Cluster (test)')).toBeTruthy();
+    });
+    rerender(<K8sRbacConsole clusters={twoClusters} canManage initialClusterId={undefined} />);
+    await waitFor(() => {
+      expect(k8sApiMocks.getK8sRbacGrants).toHaveBeenLastCalledWith(
+        expect.objectContaining({ clusterId: undefined }),
+      );
+    });
   });
 });

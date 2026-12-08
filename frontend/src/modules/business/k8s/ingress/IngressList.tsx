@@ -350,7 +350,7 @@ export default function IngressList() {
         ),
       },
       {
-        title: 'TLS',
+        title: t('business.k8s.ingress.field.tls'),
         dataIndex: 'tls',
         width: 100,
         render: (_: unknown, row) =>
@@ -408,7 +408,6 @@ export default function IngressList() {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.ingress.hero.eyebrow')}
           title={t('operations.k8s.ingress.menu')}
           description={t('business.k8s.ingress.hero.title')}
           metrics={heroMetrics}

@@ -37,6 +37,7 @@ import {
   PageLoading,
   PageRequestError,
   TABLE_ACTION_COLUMN_WIDTH,
+  TABLE_COLUMN_WIDTH,
   TimeRangeFilter,
   type GovernanceCleanupPayload,
   useGovernanceRail,
@@ -297,7 +298,7 @@ const SessionList: React.FC = () => {
     {
       title: t('system.user.username'),
       dataIndex: 'username',
-      width: 168,
+      width: TABLE_COLUMN_WIDTH.time,
       render: (value: string, row: AdminSessionRow) => {
         const isCurrentSession = currentSessionId
           ? row.sessionId === currentSessionId
@@ -314,7 +315,7 @@ const SessionList: React.FC = () => {
       {
         title: t('system.profile.nickname'),
         dataIndex: 'nickname',
-        width: 160,
+        width: TABLE_COLUMN_WIDTH.name,
         render: (value: string) => <span style={{ whiteSpace: 'nowrap' }}>{value || '-'}</span>,
       },
       'low',
@@ -322,13 +323,13 @@ const SessionList: React.FC = () => {
     {
       title: t('auth.session.ip'),
       dataIndex: 'lastIp',
-      width: 128,
+      width: TABLE_COLUMN_WIDTH.ip,
       render: (value: string) => <span style={{ whiteSpace: 'nowrap' }}>{value || '-'}</span>,
     },
     {
       title: t('auth.session.userAgent'),
       dataIndex: 'device',
-      width: 260,
+      width: TABLE_COLUMN_WIDTH.xl,
       render: (_: unknown, row: AdminSessionRow) => (
         <Space direction="vertical" size={2}>
           <span className="auth-device-summary">{formatClientSummary(row)}</span>
@@ -342,7 +343,7 @@ const SessionList: React.FC = () => {
       {
         title: t('auth.session.lastActive'),
         dataIndex: 'lastActivityAt',
-        width: 150,
+        width: TABLE_COLUMN_WIDTH.datetime,
         render: (_: unknown, row: AdminSessionRow) => (
           <Typography.Text className="system-list__datetime-text">
             {formatDateTime(row.lastActivityAt || row.lastRefreshAt, { withSeconds: true })}
@@ -355,7 +356,7 @@ const SessionList: React.FC = () => {
       {
         title: t('auth.session.refreshExpiresAt'),
         dataIndex: 'refreshExpiresAt',
-        width: 160,
+        width: TABLE_COLUMN_WIDTH.datetime,
         render: (value: string) => (
           <Typography.Text className="system-list__datetime-text">
             {formatDateTime(value, { withSeconds: true })}
@@ -367,7 +368,7 @@ const SessionList: React.FC = () => {
     {
       title: t('auth.session.status'),
       dataIndex: 'revokedAt',
-      width: 110,
+      width: TABLE_COLUMN_WIDTH.status,
       render: (value?: string) =>
         value ? (
           <Tag color="red">{t('auth.session.status.revoked')}</Tag>
@@ -455,7 +456,6 @@ const SessionList: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceListSummary
-          eyebrow={t('auth.session.hero.eyebrow')}
           title={t('auth.session.hero.title')}
           description={t('auth.session.hero.desc')}
           metrics={heroStats.slice(0, 3).map((item) => ({

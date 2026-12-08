@@ -8,13 +8,9 @@ export default function K8sSyncPage() {
 
   return (
     <PageContainer>
-      <Space direction="vertical" size={16} className="system-page-template">
+      <Space direction="vertical" size={12} className="system-page-template">
         <GovernanceSummaryBar
-          eyebrow={t('business.k8s.menu')}
           title={t('operations.k8s.sync.menu')}
-          description={t('business.k8s.sync.pageSubtitle', {
-            defaultValue: t('business.k8s.cluster.tab.sync'),
-          })}
           metrics={[]}
         />
         <K8sSyncCenter />

@@ -201,7 +201,6 @@ const TenantOverview: React.FC = () => {
     <PageContainer>
       <Space direction="vertical" size={16} className="system-page-template tenant-overview-page">
         <GovernanceSummaryBar
-          eyebrow={t('system.tenant.overview.hero.eyebrow')}
           title={t('system.tenant.overview.hero.title')}
           metrics={summaryItems}
           action={

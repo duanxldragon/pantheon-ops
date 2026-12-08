@@ -9,8 +9,6 @@ linked_contracts:
 updated_at: 2026-11-09
 ---
 
-<!-- 2026-11-28: query workspace tables renamed by migration 000046; old obs_* names are the pre-46 identifiers. -->
-
 # Tenant Resource Scope Matrix Template and Global Unique-Key Registry
 
 Chinese version: [TENANT_RESOURCE_SCOPE_MATRIX.md](./TENANT_RESOURCE_SCOPE_MATRIX.md)
@@ -106,12 +104,12 @@ claims are implemented and frozen by the tenant contract.
 
 This is the authorized target matrix. Migration37, runtime and official paired consumption remain unaccepted; these are not shipped V1 resources. Existing rows remain tenant0 without inferring ownership from department/username; system resource classifications remain.
 
-| Table                                 | Scope / indices                                                                                                             | Content and retention                                                                                                              |
-| :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `biz_observability_datasource`        | tenant-owned; non-null default0 tenant_id, UNIQUE `(tenant_id,name)`, `(tenant_id,is_default,deleted_at)`, `(tenant_id,id)` | Preserve encrypted config/IDs; reauthorize reads/writes/queries; legacy alerts reference0 only                                     |
-| `biz_observability_query_history`     | tenant+actor-owned; `(tenant_id,actor_id,created_at,id)`, `(tenant_id,datasource_id)`, `(expires_at,id)`                    | Safe metadata/optional server recipe;30days/newest500/2MiB perowner; hard deletion including inaccessible-source owner cleanup     |
-| `biz_observability_saved_view`        | tenant+actor-owned; `(tenant_id,actor_id,updated_at,id)`, `(tenant_id,datasource_id)`                                       | Immutable source, safe recipes/time/limit enums, revision/generated ordinal;50/256KiB perowner, no arbitrary name/automatic expiry |
-| `biz_observability_query_budget`      | tenant+actor-owned; composite PK `(tenant_id,actor_id)`                                                                     | Identity/safe timestamps only; retain empty guards, no request reclamation; consistent owner→datasource→record lock order          |
-| `biz_observability_schema_capability` | derived; capability PK                                                                                                      | Write only after exact shape validation; retain on down; supported startup also validates actual schema                            |
+| Table                       | Scope / indices                                                                                                             | Content and retention                                                                                                              |
+| :-------------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `obs_prometheus_datasource` | tenant-owned; non-null default0 tenant_id, UNIQUE `(tenant_id,name)`, `(tenant_id,is_default,deleted_at)`, `(tenant_id,id)` | Preserve encrypted config/IDs; reauthorize reads/writes/queries; legacy alerts reference0 only                                     |
+| `obs_query_history`         | tenant+actor-owned; `(tenant_id,actor_id,created_at,id)`, `(tenant_id,datasource_id)`, `(expires_at,id)`                    | Safe metadata/optional server recipe;30days/newest500/2MiB perowner; hard deletion including inaccessible-source owner cleanup     |
+| `obs_saved_view`            | tenant+actor-owned; `(tenant_id,actor_id,updated_at,id)`, `(tenant_id,datasource_id)`                                       | Immutable source, safe recipes/time/limit enums, revision/generated ordinal;50/256KiB perowner, no arbitrary name/automatic expiry |
+| `obs_query_owner_budget`    | tenant+actor-owned; composite PK `(tenant_id,actor_id)`                                                                     | Identity/safe timestamps only; retain empty guards, no request reclamation; consistent owner→datasource→record lock order          |
+| `obs_schema_capability`     | derived; capability PK                                                                                                      | Write only after exact shape validation; retain on down; supported startup also validates actual schema                            |
 
 New private metadata retention/deletion does not authorize legacy data destruction. Source purge serializes with alert reference creation and covers attached private records/budgets without exposing other actors. User/tenant removal uses bounded orphan cleanup; denial is not proof of physical purge. Tenant contract §2.7 and the O4 plan define complete permission/migration/generator/official-consumption gates.
