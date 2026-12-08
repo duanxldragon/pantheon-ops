@@ -1,6 +1,11 @@
 {
   "license": "MIT",
   "scripts": {
+    "check:intake": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --profile pantheon",
+    "check:method-consumption": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness --allow-descendant",
+    "verify:slice": "node scripts/verify-slice.mjs",
+    "loop:auto": "node ../pantheon-harness/scripts/harness/run-loop-supervisor.mjs --root .",
+    "preview:local-base": "node scripts/business-overlay/rebuild-from-base.mjs --dev-local-base ../pantheon-base --target .tmp/dev-local-base-overlay",
     "apply:github-feedback": "node scripts/address-github-feedback.mjs",
     "run:github-feedback-loop": "node scripts/run-github-feedback-loop.mjs",
     "test:branch-hygiene": "node --test tests/scripts/cleanup-github-branches.test.mjs",

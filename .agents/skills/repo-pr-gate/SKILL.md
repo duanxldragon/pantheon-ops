@@ -42,7 +42,7 @@ High-risk scope in this repo includes:
   - use `gh-address-comments` before calling the PR ready
 - UI change:
   - use `impeccable`
-  - attach rendered evidence or a concrete runtime gap
+  - attach rendered screenshot evidence (never bypass locally runnable UI verification with `runtimeGap`)
 - Runtime-sensitive or security-sensitive change:
   - run `security-diff-scan`
 - Business-overlay or lock change:

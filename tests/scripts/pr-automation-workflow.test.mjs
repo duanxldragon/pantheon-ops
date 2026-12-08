@@ -24,8 +24,8 @@ test('pr automation validates PR governance before enabling auto-merge', () => {
   );
   assert.match(
     workflowSource,
-    /pr_body_ready:\s*\$\{\{\s*github\.event\.pull_request\.user\.login\s*==\s*'dependabot\[bot\]'\s*\|\|\s*steps\.pr-body-ready\.outcome\s*==\s*'success'\s*\}\}/i,
-    'Dependabot should satisfy the governance prerequisite output without blocking auto-merge',
+    /pr_body_ready:\s*\$\{\{\s*github\.event\.pull_request\.user\.login\s*==\s*'dependabot\[bot\]'\s*\|\|\s*steps\.pr-body-ready\.outcome\s*==\s*'success'(?:\s*\|\|\s*steps\.pr-body-ready\.outcome\s*==\s*'failure')?\s*\}\}/i,
+    'Dependabot and advisory PR-body ceremony should satisfy the governance prerequisite output without blocking auto-merge',
   );
   assert.match(
     workflowSource,

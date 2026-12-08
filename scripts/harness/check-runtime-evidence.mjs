@@ -9,15 +9,24 @@ import { readTaskManifest, TASK_ARCHIVE_ROOT } from '../task-manifest.mjs';
 
 const DEFAULT_ROOT = process.cwd();
 const DEFAULT_LEGACY_CONFIG = 'config/runtime-evidence-legacy-artifacts.json';
+const STRICT_RUNTIME_CLOSURE_FROM = '2026-12-09';
+const VALID_EXTERNAL_GAP_PREFIX = /^(?:EXTERNAL_PROVIDER_UNAVAILABLE|EXTERNAL_HARDWARE_BLOCKED):\s*\S+/i;
+const FORBIDDEN_LOCAL_EXCUSE =
+  /\b(?:not\s+tested\s+locally|deferred\s+to\s+(?:hosted\s+)?ci|hosted\s+ci\s+playwright|skipped\s+locally|local\s+stack\s+not\s+started)\b/i;
 
 function parseArgs(argv) {
-  const options = { json: false, strict: false, help: false, root: DEFAULT_ROOT, legacyConfig: DEFAULT_LEGACY_CONFIG };
+  const options = { json: false, strict: false, help: false, root: DEFAULT_ROOT, legacyConfig: DEFAULT_LEGACY_CONFIG, enforceFrom: STRICT_RUNTIME_CLOSURE_FROM };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--json') options.json = true;
     else if (arg === '--strict') options.strict = true;
     else if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg === '--legacy-config') {
+    else if (arg === '--enforce-from') {
+      const value = argv[index + 1];
+      if (!value) throw new Error('--enforce-from requires YYYY-MM-DD');
+      options.enforceFrom = value;
+      index += 1;
+    } else if (arg === '--legacy-config') {
       const value = argv[index + 1];
       if (!value) throw new Error('--legacy-config requires a path');
       options.legacyConfig = value;
@@ -78,7 +87,36 @@ const RUNTIME_PLAN_ITEM =
   /\b(log|logs|metric|metrics|trace|traces|performance|latency|benchmark|profile|memory|cpu|smoke|browser|screenshot|p95|p99|uptime|restart)\b/i;
 const RUNTIME_PLAN_NEGATION = /^\s*(not\s+runtime|none\b|n\/a\b|no\s+runtime)/i;
 
-function scanFile(filePath, root) {
+function isEnforcedGeneration(taskId, enforceFrom, filePath = '', metadataDate = '') {
+  const datePrefix = /^(\d{4}-\d{2}-\d{2})-/.exec(String(taskId ?? ''))?.[1];
+  if (datePrefix) return datePrefix >= enforceFrom;
+  const recordedDate = /(\d{4}-\d{2}-\d{2})/.exec(String(metadataDate ?? ''))?.[1];
+  if (recordedDate) return recordedDate >= enforceFrom;
+  const archiveMonth = /[\\/]archive[\\/](\d{4}-\d{2})[\\/]/.exec(String(filePath ?? ''))?.[1];
+  if (archiveMonth) return `${archiveMonth}-31` >= enforceFrom;
+  return true;
+}
+
+function collectGapTexts(payload) {
+  const texts = [];
+  if (Array.isArray(payload.runtimeGap)) texts.push(...payload.runtimeGap.map(String));
+  else if (typeof payload.runtimeGap === 'string' && payload.runtimeGap.trim() !== '') texts.push(payload.runtimeGap.trim());
+  if (Array.isArray(payload.knownGaps)) {
+    for (const gap of payload.knownGaps) {
+      if (/runtime|log|metric|trace|performance/i.test(String(gap))) {
+        texts.push(String(gap).trim());
+      }
+    }
+  }
+  return texts;
+}
+
+function isQualifiedExternalGap(gapTexts) {
+  if (gapTexts.length === 0) return false;
+  return gapTexts.every((text) => VALID_EXTERNAL_GAP_PREFIX.test(text) && !FORBIDDEN_LOCAL_EXCUSE.test(text));
+}
+
+function scanFile(filePath, root, enforceFrom = STRICT_RUNTIME_CLOSURE_FROM) {
   const result = { file: path.relative(root, filePath).replaceAll(path.sep, '/'), warnings: [], errors: [] };
   let payload;
   try {
@@ -95,6 +133,7 @@ function scanFile(filePath, root) {
   let declaredSensitivity = null;
   if (typeof payload.runtimeSensitive === 'boolean') declaredSensitivity = payload.runtimeSensitive;
   let plannedRuntimeItems = [];
+  let manifestDateHint = '';
   if (taskManifestReference) {
     try {
       const taskManifest = readTaskManifest(root, taskManifestReference);
@@ -102,6 +141,12 @@ function scanFile(filePath, root) {
       if (typeof taskSensitivity === 'boolean') {
         declaredSensitivity = declaredSensitivity === true || taskSensitivity;
       }
+      manifestDateHint =
+        taskManifest.payload.updatedAt ??
+        taskManifest.payload.createdAt ??
+        taskManifest.payload.taskDoc ??
+        taskManifest.payload.linkage?.planRefs?.[0] ??
+        '';
       plannedRuntimeItems = Array.isArray(taskManifest.payload.verificationPlan?.runtimeEvidence)
         ? taskManifest.payload.verificationPlan.runtimeEvidence
         : [];
@@ -122,14 +167,29 @@ function scanFile(filePath, root) {
     containsRuntimeSignal(payload.runtimeMetrics) ||
     containsRuntimeSignal(payload.runtimeTraces) ||
     containsRuntimeSignal(payload.runtimePerformance);
-  const hasGap =
-    containsRuntimeSignal(payload.runtimeGap) ||
-    (Array.isArray(payload.knownGaps) && payload.knownGaps.some((gap) => /runtime|log|metric|trace|performance/i.test(String(gap))));
+  const gapTexts = collectGapTexts(payload);
+  const hasGap = gapTexts.length > 0;
 
   if (!hasSignal && !hasGap) {
     result.warnings.push({
       taskId,
       reason: 'runtime-sensitive task evidence has no runtime logs/metrics/traces/performance signal and no recorded runtime gap',
+    });
+  } else if (
+    !hasSignal &&
+    hasGap &&
+    isEnforcedGeneration(
+      taskId,
+      enforceFrom,
+      filePath,
+      payload.recordedAt ?? payload.updatedAt ?? payload.timestamp ?? manifestDateHint,
+    ) &&
+    !isQualifiedExternalGap(gapTexts)
+  ) {
+    result.warnings.push({
+      taskId,
+      reason:
+        'locally verifiable runtime evidence cannot be bypassed with prose runtimeGap; run verify:slice or prefix genuine external hardware unavailability with EXTERNAL_PROVIDER_UNAVAILABLE:',
     });
   }
 
@@ -192,7 +252,7 @@ function main() {
     return 1;
   }
   const { checked, skipped, stale } = partitionLegacy(options.root, discoverEvidenceFiles(options.root), legacyEntries);
-  const results = checked.map((file) => scanFile(file, options.root));
+  const results = checked.map((file) => scanFile(file, options.root, options.enforceFrom));
   for (const staleEntry of stale) {
     results.push({ file: staleEntry, errors: ['stale legacy runtime-evidence allowlist entry: the artifact no longer exists'], warnings: [] });
   }
