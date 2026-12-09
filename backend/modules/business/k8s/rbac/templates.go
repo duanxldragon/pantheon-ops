@@ -33,6 +33,13 @@ const (
 
 	ScopeCluster   = "cluster"
 	ScopeNamespace = "namespace"
+
+	apiGroupRBAC         = "rbac.authorization.k8s.io"
+	apiGroupNetworking   = "networking.k8s.io"
+	resPodsStatus        = "pods/status"
+	resPodsLog           = "pods/log"
+	resDeploymentsScale  = "deployments/scale"
+	resStatefulSetsScale = "statefulsets/scale"
 )
 
 // Role template validation and compliance errors.
@@ -170,88 +177,134 @@ func AuditClusterRoleCompliance(template string, cr *rbacv1.ClusterRole) error {
 	if !strings.HasPrefix(cr.Name, ManagedClusterRolePrefix) {
 		return fmt.Errorf("%w: ClusterRole name %q must start with %q", ErrRoleTemplateCompliance, cr.Name, ManagedClusterRolePrefix)
 	}
-	forbiddenVerbs := map[string]struct{}{
-		"*":           {},
-		"impersonate": {},
-		"escalate":    {},
-		"bind":        {},
-	}
-	writeVerbs := map[string]struct{}{
-		"create":           {},
-		"update":           {},
-		"patch":            {},
-		"delete":           {},
-		"deletecollection": {},
-	}
 	for _, rule := range cr.Rules {
-		for _, g := range rule.APIGroups {
-			if strings.TrimSpace(g) == "*" {
-				return fmt.Errorf("%w: wildcard apiGroup forbidden in template %q", ErrRoleTemplateCompliance, template)
-			}
+		hasWrite, err := auditPolicyRuleBase(template, rule)
+		if err != nil {
+			return err
 		}
-		for _, r := range rule.Resources {
-			if strings.TrimSpace(r) == "*" {
-				return fmt.Errorf("%w: wildcard resource forbidden in template %q", ErrRoleTemplateCompliance, template)
-			}
+		if err := auditTemplateSpecificRule(template, rule, hasWrite); err != nil {
+			return err
 		}
-		hasWrite := false
-		for _, v := range rule.Verbs {
-			lv := strings.ToLower(strings.TrimSpace(v))
-			if _, bad := forbiddenVerbs[lv]; bad {
-				return fmt.Errorf("%w: forbidden verb %q in template %q", ErrRoleTemplateCompliance, v, template)
-			}
-			if _, w := writeVerbs[lv]; w {
-				hasWrite = true
-			}
-		}
+	}
+	return nil
+}
 
-		switch template {
-		case TemplateViewer:
-			if hasWrite {
-				return fmt.Errorf("%w: k8s_viewer must be strictly read-only", ErrRoleTemplateCompliance)
-			}
-			if containsResource(rule.Resources, "secrets") {
-				return fmt.Errorf("%w: k8s_viewer must never access secrets", ErrRoleTemplateCompliance)
-			}
-		case TemplateOperator:
-			if containsResource(rule.Resources, "secrets") {
-				return fmt.Errorf("%w: k8s_operator must never access secrets", ErrRoleTemplateCompliance)
-			}
-			if slices.Contains(rule.APIGroups, "rbac.authorization.k8s.io") {
-				return fmt.Errorf("%w: k8s_operator must never touch RBAC resources", ErrRoleTemplateCompliance)
-			}
-			if hasWrite && containsResource(rule.Resources, "configmaps") {
-				return fmt.Errorf("%w: k8s_operator must only have read-only configmaps", ErrRoleTemplateCompliance)
-			}
-			if hasWrite && (containsResource(rule.Resources, "jobs") || containsResource(rule.Resources, "cronjobs")) {
-				return fmt.Errorf("%w: k8s_operator must not create arbitrary jobs/cronjobs (prevents secret/SA escalation)", ErrRoleTemplateCompliance)
-			}
-		case TemplateNamespaceAdmin:
-			if slices.Contains(rule.APIGroups, "rbac.authorization.k8s.io") && hasWrite {
-				return fmt.Errorf("%w: k8s_namespace_admin must not mutate cluster RBAC", ErrRoleTemplateCompliance)
-			}
-			for _, clusterRes := range []string{"clusterroles", "clusterrolebindings", "nodes", "persistentvolumes", "namespaces"} {
-				if containsResource(rule.Resources, clusterRes) {
-					return fmt.Errorf("%w: k8s_namespace_admin must not access %s", ErrRoleTemplateCompliance, clusterRes)
-				}
-			}
-		case TemplateClusterAdmin:
-			if slices.Contains(rule.APIGroups, "rbac.authorization.k8s.io") && hasWrite {
-				return fmt.Errorf("%w: k8s_cluster_admin must not mutate RBAC bindings/roles directly", ErrRoleTemplateCompliance)
-			}
-			if slices.Contains(rule.APIGroups, "admissionregistration.k8s.io") && hasWrite {
-				return fmt.Errorf("%w: k8s_cluster_admin must not tamper with admission webhooks", ErrRoleTemplateCompliance)
-			}
-			if slices.Contains(rule.APIGroups, "audit.k8s.io") && hasWrite {
-				return fmt.Errorf("%w: k8s_cluster_admin must not tamper with audit rules", ErrRoleTemplateCompliance)
-			}
-			if containsResource(rule.Resources, "secrets") {
-				return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide secrets access (prevents kube-system token theft)", ErrRoleTemplateCompliance)
-			}
-			if slices.Contains(rule.Resources, "pods/exec") {
-				return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide pods/exec", ErrRoleTemplateCompliance)
-			}
+func auditPolicyRuleBase(template string, rule rbacv1.PolicyRule) (bool, error) {
+	if containsWildcardEntry(rule.APIGroups) {
+		return false, fmt.Errorf("%w: wildcard apiGroup forbidden in template %q", ErrRoleTemplateCompliance, template)
+	}
+	if containsWildcardEntry(rule.Resources) {
+		return false, fmt.Errorf("%w: wildcard resource forbidden in template %q", ErrRoleTemplateCompliance, template)
+	}
+	hasWrite, forbidden := classifyRuleVerbs(rule.Verbs)
+	if forbidden != "" {
+		return false, fmt.Errorf("%w: forbidden verb %q in template %q", ErrRoleTemplateCompliance, forbidden, template)
+	}
+	return hasWrite, nil
+}
+
+func containsWildcardEntry(entries []string) bool {
+	for _, entry := range entries {
+		if strings.TrimSpace(entry) == "*" {
+			return true
 		}
+	}
+	return false
+}
+
+func classifyRuleVerbs(verbs []string) (bool, string) {
+	hasWrite := false
+	for _, v := range verbs {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "*", "impersonate", "escalate", "bind":
+			return false, v
+		case "create", "update", "patch", "delete", "deletecollection":
+			hasWrite = true
+		}
+	}
+	return hasWrite, ""
+}
+
+func auditTemplateSpecificRule(template string, rule rbacv1.PolicyRule, hasWrite bool) error {
+	switch template {
+	case TemplateViewer:
+		return auditViewerRule(rule, hasWrite)
+	case TemplateOperator:
+		return auditOperatorRule(rule, hasWrite)
+	case TemplateNamespaceAdmin:
+		return auditNamespaceAdminRule(rule, hasWrite)
+	case TemplateClusterAdmin:
+		return auditClusterAdminRule(rule, hasWrite)
+	default:
+		return nil
+	}
+}
+
+func auditViewerRule(rule rbacv1.PolicyRule, hasWrite bool) error {
+	if hasWrite {
+		return fmt.Errorf("%w: k8s_viewer must be strictly read-only", ErrRoleTemplateCompliance)
+	}
+	if containsResource(rule.Resources, "secrets") {
+		return fmt.Errorf("%w: k8s_viewer must never access secrets", ErrRoleTemplateCompliance)
+	}
+	return nil
+}
+
+func auditOperatorRule(rule rbacv1.PolicyRule, hasWrite bool) error {
+	if containsResource(rule.Resources, "secrets") {
+		return fmt.Errorf("%w: k8s_operator must never access secrets", ErrRoleTemplateCompliance)
+	}
+	if slices.Contains(rule.APIGroups, apiGroupRBAC) {
+		return fmt.Errorf("%w: k8s_operator must never touch RBAC resources", ErrRoleTemplateCompliance)
+	}
+	if !hasWrite {
+		return nil
+	}
+	if containsResource(rule.Resources, "configmaps") {
+		return fmt.Errorf("%w: k8s_operator must only have read-only configmaps", ErrRoleTemplateCompliance)
+	}
+	if containsResource(rule.Resources, "jobs") || containsResource(rule.Resources, "cronjobs") {
+		return fmt.Errorf("%w: k8s_operator must not create arbitrary jobs/cronjobs (prevents secret/SA escalation)", ErrRoleTemplateCompliance)
+	}
+	return nil
+}
+
+func auditNamespaceAdminRule(rule rbacv1.PolicyRule, hasWrite bool) error {
+	if hasWrite && slices.Contains(rule.APIGroups, apiGroupRBAC) {
+		return fmt.Errorf("%w: k8s_namespace_admin must not mutate cluster RBAC", ErrRoleTemplateCompliance)
+	}
+	for _, clusterRes := range []string{"clusterroles", "clusterrolebindings", "nodes", "persistentvolumes", "namespaces"} {
+		if containsResource(rule.Resources, clusterRes) {
+			return fmt.Errorf("%w: k8s_namespace_admin must not access %s", ErrRoleTemplateCompliance, clusterRes)
+		}
+	}
+	return nil
+}
+
+func auditClusterAdminRule(rule rbacv1.PolicyRule, hasWrite bool) error {
+	if hasWrite {
+		if err := auditClusterAdminWriteGroups(rule.APIGroups); err != nil {
+			return err
+		}
+	}
+	if containsResource(rule.Resources, "secrets") {
+		return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide secrets access (prevents kube-system token theft)", ErrRoleTemplateCompliance)
+	}
+	if slices.Contains(rule.Resources, "pods/exec") {
+		return fmt.Errorf("%w: k8s_cluster_admin must not hold cluster-wide pods/exec", ErrRoleTemplateCompliance)
+	}
+	return nil
+}
+
+func auditClusterAdminWriteGroups(groups []string) error {
+	if slices.Contains(groups, apiGroupRBAC) {
+		return fmt.Errorf("%w: k8s_cluster_admin must not mutate RBAC bindings/roles directly", ErrRoleTemplateCompliance)
+	}
+	if slices.Contains(groups, "admissionregistration.k8s.io") {
+		return fmt.Errorf("%w: k8s_cluster_admin must not tamper with admission webhooks", ErrRoleTemplateCompliance)
+	}
+	if slices.Contains(groups, "audit.k8s.io") {
+		return fmt.Errorf("%w: k8s_cluster_admin must not tamper with audit rules", ErrRoleTemplateCompliance)
 	}
 	return nil
 }
@@ -293,7 +346,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{""},
-				Resources: []string{"pods", "pods/status", "services", "endpoints", "configmaps", "namespaces", "nodes", "persistentvolumeclaims", "events"},
+				Resources: []string{"pods", resPodsStatus, "services", "endpoints", "configmaps", "namespaces", "nodes", "persistentvolumeclaims", "events"},
 				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
@@ -307,7 +360,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
-				APIGroups: []string{"networking.k8s.io"},
+				APIGroups: []string{apiGroupNetworking},
 				Resources: []string{"ingresses", "networkpolicies"},
 				Verbs:     []string{"get", "list", "watch"},
 			},
@@ -323,7 +376,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{""},
-				Resources: []string{"pods", "pods/status", "pods/log", "services", "endpoints", "configmaps", "persistentvolumeclaims", "events"},
+				Resources: []string{"pods", resPodsStatus, resPodsLog, "services", "endpoints", "configmaps", "persistentvolumeclaims", "events"},
 				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
@@ -338,7 +391,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 			},
 			{
 				APIGroups: []string{"apps"},
-				Resources: []string{"deployments/scale", "statefulsets/scale"},
+				Resources: []string{resDeploymentsScale, resStatefulSetsScale},
 				Verbs:     []string{"get", "update", "patch"},
 			},
 			{
@@ -347,7 +400,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 				Verbs:     []string{"get", "list", "watch"},
 			},
 			{
-				APIGroups: []string{"networking.k8s.io"},
+				APIGroups: []string{apiGroupNetworking},
 				Resources: []string{"ingresses"},
 				Verbs:     []string{"get", "list", "watch"},
 			},
@@ -363,12 +416,12 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{""},
-				Resources: []string{"pods", "pods/status", "pods/log", "pods/exec", "pods/portforward", "services", "endpoints", "configmaps", "secrets", "persistentvolumeclaims", "serviceaccounts", "events"},
+				Resources: []string{"pods", resPodsStatus, resPodsLog, "pods/exec", "pods/portforward", "services", "endpoints", "configmaps", "secrets", "persistentvolumeclaims", "serviceaccounts", "events"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
 				APIGroups: []string{"apps"},
-				Resources: []string{"deployments", "deployments/scale", "replicasets", "statefulsets", "statefulsets/scale", "daemonsets"},
+				Resources: []string{"deployments", resDeploymentsScale, "replicasets", "statefulsets", resStatefulSetsScale, "daemonsets"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
@@ -377,7 +430,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
-				APIGroups: []string{"networking.k8s.io"},
+				APIGroups: []string{apiGroupNetworking},
 				Resources: []string{"ingresses", "networkpolicies"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
@@ -398,7 +451,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 		Rules: []rbacv1.PolicyRule{
 			{
 				APIGroups: []string{""},
-				Resources: []string{"namespaces", "pods", "pods/status", "pods/log", "services", "endpoints", "configmaps", "persistentvolumes", "persistentvolumeclaims", "events", "resourcequotas", "limitranges"},
+				Resources: []string{"namespaces", "pods", resPodsStatus, resPodsLog, "services", "endpoints", "configmaps", "persistentvolumes", "persistentvolumeclaims", "events", "resourcequotas", "limitranges"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
@@ -408,7 +461,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 			},
 			{
 				APIGroups: []string{"apps"},
-				Resources: []string{"deployments", "deployments/scale", "replicasets", "statefulsets", "statefulsets/scale", "daemonsets"},
+				Resources: []string{"deployments", resDeploymentsScale, "replicasets", "statefulsets", resStatefulSetsScale, "daemonsets"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
@@ -417,7 +470,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
-				APIGroups: []string{"networking.k8s.io"},
+				APIGroups: []string{apiGroupNetworking},
 				Resources: []string{"ingresses", "ingressclasses", "networkpolicies"},
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
@@ -432,7 +485,7 @@ var predefinedTemplates = map[string]RoleTemplateSpec{
 				Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 			},
 			{
-				APIGroups: []string{"rbac.authorization.k8s.io"},
+				APIGroups: []string{apiGroupRBAC},
 				Resources: []string{"roles", "rolebindings", "clusterroles", "clusterrolebindings"},
 				Verbs:     []string{"get", "list", "watch"},
 			},

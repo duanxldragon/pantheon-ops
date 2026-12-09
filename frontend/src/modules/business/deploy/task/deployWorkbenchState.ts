@@ -234,13 +234,10 @@ export function classifyPreviewStartError(error: unknown): 'forbidden' | 'unknow
   return 'stale';
 }
 
-export function deriveVerifiedEnvironment(args: {
-  envOptions?: EnvironmentOption[];
-  scopeEnvironment?: string;
-  host?: Pick<HostRow, 'labelValues'> | null;
-  hostInstances?: ServiceInstanceRow[];
-}): VerifiedEnvironmentState {
-  const normalizedOptions = (args.envOptions || [])
+function normalizeUniqueEnvOptions(
+  envOptions?: EnvironmentOption[],
+): Array<{ code: string; name: string }> {
+  const normalizedOptions = (envOptions || [])
     .map((item) => ({
       code: (item.code || item.value || '').trim(),
       name: (item.name || item.label || item.code || item.value || '').trim(),
@@ -253,68 +250,72 @@ export function deriveVerifiedEnvironment(args: {
       uniqueOptionMap.set(option.code, option);
     }
   }
-  const options = [...uniqueOptionMap.values()];
+  return [...uniqueOptionMap.values()];
+}
 
-  const activeInstanceEnvs = [
+function extractActiveInstanceEnvs(hostInstances?: ServiceInstanceRow[]): string[] {
+  return [
     ...new Set(
-      (args.hostInstances || [])
+      (hostInstances || [])
         .filter((inst) => inst.status !== 'retired' && inst.status !== 'disabled')
         .map((inst) => (inst.environment || '').trim())
         .filter(Boolean),
     ),
   ];
+}
 
-  if (options.length === 1) {
-    return {
-      status: 'unique',
-      value: options[0].code,
-      label: options[0].name,
-      source: 'bizscope-env',
-      options,
-    };
+function extractHostEnvLabels(host?: Pick<HostRow, 'labelValues'> | null): string[] {
+  return [
+    ...new Set(
+      (host?.labelValues || [])
+        .filter((entry) => ['env', 'environment'].includes(entry.key.trim().toLowerCase()))
+        .map((entry) => entry.val.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+function resolveMultiOptionEnvironment(
+  options: Array<{ code: string; name: string }>,
+  activeInstanceEnvs: string[],
+  hostEnvLabels: string[],
+): VerifiedEnvironmentState {
+  if (activeInstanceEnvs.length === 1) {
+    const matched = options.find((opt) => opt.code === activeInstanceEnvs[0]);
+    if (matched) {
+      return {
+        status: 'unique',
+        value: matched.code,
+        label: matched.name,
+        source: 'service-instance',
+        options,
+      };
+    }
   }
 
-  if (options.length > 1) {
-    if (activeInstanceEnvs.length === 1) {
-      const matched = options.find((opt) => opt.code === activeInstanceEnvs[0]);
-      if (matched) {
-        return {
-          status: 'unique',
-          value: matched.code,
-          label: matched.name,
-          source: 'service-instance',
-          options,
-        };
-      }
+  if (hostEnvLabels.length === 1) {
+    const matched = options.find((opt) => opt.code === hostEnvLabels[0]);
+    if (matched) {
+      return {
+        status: 'unique',
+        value: matched.code,
+        label: matched.name,
+        source: 'bizscope-env',
+        options,
+      };
     }
-
-    const hostEnvLabels = [
-      ...new Set(
-        (args.host?.labelValues || [])
-          .filter((entry) => ['env', 'environment'].includes(entry.key.trim().toLowerCase()))
-          .map((entry) => entry.val.trim())
-          .filter(Boolean),
-      ),
-    ];
-    if (hostEnvLabels.length === 1) {
-      const matched = options.find((opt) => opt.code === hostEnvLabels[0]);
-      if (matched) {
-        return {
-          status: 'unique',
-          value: matched.code,
-          label: matched.name,
-          source: 'bizscope-env',
-          options,
-        };
-      }
-    }
-
-    return {
-      status: 'ambiguous',
-      options,
-    };
   }
 
+  return {
+    status: 'ambiguous',
+    options,
+  };
+}
+
+function resolveFallbackEnvironment(
+  activeInstanceEnvs: string[],
+  scopeEnvironment?: string,
+): VerifiedEnvironmentState {
   if (activeInstanceEnvs.length === 1) {
     const code = activeInstanceEnvs[0];
     return {
@@ -333,7 +334,7 @@ export function deriveVerifiedEnvironment(args: {
     };
   }
 
-  const scopeEnv = (args.scopeEnvironment || '').trim();
+  const scopeEnv = (scopeEnvironment || '').trim();
   if (scopeEnv) {
     return {
       status: 'unique',
@@ -350,6 +351,36 @@ export function deriveVerifiedEnvironment(args: {
   };
 }
 
+export function deriveVerifiedEnvironment(args: {
+  envOptions?: EnvironmentOption[];
+  scopeEnvironment?: string;
+  host?: Pick<HostRow, 'labelValues'> | null;
+  hostInstances?: ServiceInstanceRow[];
+}): VerifiedEnvironmentState {
+  const options = normalizeUniqueEnvOptions(args.envOptions);
+  const activeInstanceEnvs = extractActiveInstanceEnvs(args.hostInstances);
+
+  if (options.length === 1) {
+    return {
+      status: 'unique',
+      value: options[0].code,
+      label: options[0].name,
+      source: 'bizscope-env',
+      options,
+    };
+  }
+
+  if (options.length > 1) {
+    return resolveMultiOptionEnvironment(
+      options,
+      activeInstanceEnvs,
+      extractHostEnvLabels(args.host),
+    );
+  }
+
+  return resolveFallbackEnvironment(activeInstanceEnvs, args.scopeEnvironment);
+}
+
 function sameSortedIds(left: number[] | undefined, right: number[] | undefined): boolean {
   const a = [...new Set(left || [])].sort((x, y) => x - y);
   const b = [...new Set(right || [])].sort((x, y) => x - y);
@@ -357,36 +388,49 @@ function sameSortedIds(left: number[] | undefined, right: number[] | undefined):
   return a.every((value, idx) => value === b[idx]);
 }
 
+function isCreatedOnOrAfter(createdAt: string | undefined, minCreatedAtMs: number | undefined): boolean {
+  if (minCreatedAtMs === undefined || !createdAt) return true;
+  const createdMs = Date.parse(createdAt);
+  return !Number.isFinite(createdMs) || createdMs >= minCreatedAtMs;
+}
+
+function matchesSubmittedArtifact(row: DeployTaskRow, submitted: DeployTaskPayload): boolean {
+  if (submitted.templateId) {
+    return row.templateId === submitted.templateId;
+  }
+  if (submitted.packageId) {
+    return row.packageId === submitted.packageId;
+  }
+  return true;
+}
+
+function isMatchingSavedDraft(
+  row: DeployTaskRow,
+  submitted: DeployTaskPayload,
+  minCreatedAtMs?: number,
+): boolean {
+  const matchesBaseFields =
+    row.status === 'draft' &&
+    row.name === submitted.name &&
+    row.targetType === submitted.targetType &&
+    row.executorType === submitted.executorType &&
+    (row.action || 'install') === (submitted.action || 'install') &&
+    (row.remark || '') === (submitted.remark || '');
+  if (!matchesBaseFields) return false;
+  if (!isCreatedOnOrAfter(row.createdAt, minCreatedAtMs)) return false;
+  if (submitted.targetType === 'host' && row.businessScopeId !== (submitted.businessScopeId || 0)) {
+    return false;
+  }
+  if (!matchesSubmittedArtifact(row, submitted)) return false;
+  return sameSortedIds(row.targetIds, submitted.targetIds);
+}
+
 export function findMatchingDraftAfterUnknownSave(
   items: DeployTaskRow[],
   submitted: DeployTaskPayload,
   minCreatedAtMs?: number,
 ): DeployTaskRow | null {
-  const matches = items.filter((row) => {
-    if (row.status !== 'draft') return false;
-    if (row.name !== submitted.name) return false;
-    if (row.targetType !== submitted.targetType) return false;
-    if (row.executorType !== submitted.executorType) return false;
-    if ((row.action || 'install') !== (submitted.action || 'install')) return false;
-    if ((row.remark || '') !== (submitted.remark || '')) return false;
-    if (minCreatedAtMs !== undefined && row.createdAt) {
-      const createdMs = Date.parse(row.createdAt);
-      if (Number.isFinite(createdMs) && createdMs < minCreatedAtMs) {
-        return false;
-      }
-    }
-    if (submitted.targetType === 'host' && row.businessScopeId !== (submitted.businessScopeId || 0)) {
-      return false;
-    }
-    if (submitted.templateId && row.templateId !== submitted.templateId) {
-      return false;
-    }
-    if (!submitted.templateId && submitted.packageId && row.packageId !== submitted.packageId) {
-      return false;
-    }
-    return sameSortedIds(row.targetIds, submitted.targetIds);
-  });
-
+  const matches = items.filter((row) => isMatchingSavedDraft(row, submitted, minCreatedAtMs));
   return matches.length === 1 ? matches[0] : null;
 }
 

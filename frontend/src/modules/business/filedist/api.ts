@@ -148,7 +148,8 @@ export async function uploadFile(
   const chunkSize = initResp.chunkSize > 0 ? initResp.chunkSize : CHUNK_UPLOAD_THRESHOLD;
   const actualChunks = Math.ceil(file.size / chunkSize);
 
-  for (let idx = 0; idx < actualChunks; idx += 1) {
+  const uploadNext = async (idx: number): Promise<void> => {
+    if (idx >= actualChunks) return;
     const start = idx * chunkSize;
     const end = Math.min(file.size, start + chunkSize);
     const slice = file.slice(start, end);
@@ -163,7 +164,9 @@ export async function uploadFile(
       timeout: 120000,
     });
     onProgress?.(Math.min(99, Math.round(((idx + 1) / actualChunks) * 100)));
-  }
+    await uploadNext(idx + 1);
+  };
+  await uploadNext(0);
 
   const completed = await apiRequest<FileRecordRow>({
     url: '/business/filedist/files/upload/complete',
@@ -270,7 +273,7 @@ export interface FiledistStorageConfig {
 export interface FiledistStorageRow {
   id: number;
   name: string;
-  type: FiledistStorageDriver | string;
+  type: string;
   basePath?: string;
   config?: FiledistStorageConfig;
   maxSize?: number;

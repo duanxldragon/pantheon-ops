@@ -73,6 +73,15 @@ interface IngressFormValues {
   tls?: IngressTlsFormItem[];
 }
 
+type ArcoIngressForm = ReturnType<typeof Form.useForm<IngressFormValues>>[0];
+
+const DEFAULT_INGRESS_PATH: IngressPathFormItem = {
+  path: '/',
+  pathType: 'Prefix',
+  serviceName: '',
+  servicePort: 80,
+};
+
 function buildRulesFromForm(values: IngressFormValues): K8sIngressRule[] {
   return (values.rules || [])
     .filter((rule) => rule && (rule.host?.trim() || (rule.paths && rule.paths.length > 0)))
@@ -101,6 +110,343 @@ function buildTlsFromForm(values: IngressFormValues): K8sIngressTLS[] | undefine
     })
     .filter((item) => item.secretName || item.hosts.length > 0);
   return entries.length > 0 ? entries : undefined;
+}
+
+function mapRulePathsToFormItems(paths?: K8sIngressRule['paths']): IngressPathFormItem[] {
+  if (!paths || paths.length === 0) {
+    return [{ ...DEFAULT_INGRESS_PATH }];
+  }
+  return paths.map((p) => ({
+    path: p.path || '/',
+    pathType: p.pathType || 'Prefix',
+    serviceName: p.serviceName || '',
+    servicePort: p.servicePort || 80,
+  }));
+}
+
+function mapDetailToIngressFormValues(target: K8sIngressDetail): IngressFormValues {
+  const mappedRules: IngressRuleFormItem[] =
+    target.rules && target.rules.length > 0
+      ? target.rules.map((rule) => ({
+          host: rule.host || '',
+          paths: mapRulePathsToFormItems(rule.paths),
+        }))
+      : [
+          {
+            host: target.hosts?.[0] || '',
+            paths: [{ ...DEFAULT_INGRESS_PATH }],
+          },
+        ];
+  const mappedTls: IngressTlsFormItem[] = (target.tls || []).map((tls) => ({
+    secretName: tls.secretName || '',
+    hosts: (tls.hosts || []).join(', '),
+  }));
+  return {
+    name: target.name,
+    namespace: target.namespace,
+    ingressClass: target.ingressClass || 'nginx',
+    rules: mappedRules,
+    tls: mappedTls,
+  };
+}
+
+function IngressTablePanel({
+  clusterId,
+  loading,
+  error,
+  data,
+  columns,
+  onRetry,
+}: Readonly<{
+  clusterId: number | undefined;
+  loading: boolean;
+  error: unknown;
+  data: K8sIngressRow[];
+  columns: ColumnProps<K8sIngressRow>[];
+  onRetry: () => void;
+}>) {
+  const { t } = useTranslation();
+  if (!clusterId) {
+    return <PageEmpty description={t('business.k8s.ingress.selectClusterHint')} />;
+  }
+  if (loading) {
+    return <PageLoading />;
+  }
+  if (error) {
+    return <PageError onRetry={onRetry} />;
+  }
+  if (data.length === 0) {
+    return <PageEmpty description={t('business.k8s.ingress.empty')} />;
+  }
+  return (
+    <AppTable
+      className="system-list__table"
+      rowKey="id"
+      columns={columns}
+      data={data}
+      pagination={false}
+      scroll={{ x: 'max-content' }}
+    />
+  );
+}
+
+function IngressDetailContent({ detailTarget }: Readonly<{ detailTarget: K8sIngressDetail }>) {
+  const { t } = useTranslation();
+  const rules = detailTarget.rules ?? [];
+  const tlsItems = detailTarget.tls ?? [];
+
+  return (
+    <Space direction="vertical" size={16} className="ops-full-width">
+      <Descriptions
+        column={2}
+        data={[
+          { label: t('business.k8s.ingress.field.name'), value: detailTarget.name },
+          { label: t('business.k8s.ingress.field.namespace'), value: detailTarget.namespace },
+          { label: t('business.k8s.ingress.field.ingressClass'), value: detailTarget.ingressClass || '-' },
+          { label: t('business.k8s.ingress.field.status'), value: <StatusBadge status={detailTarget.status} label={detailTarget.status} /> },
+          { label: t('business.k8s.ingress.field.loadBalancerIp'), value: detailTarget.loadBalancerIp || '-' },
+          { label: t('business.k8s.ingress.field.createdAt'), value: detailTarget.createdAt ? formatDateTime(detailTarget.createdAt) : '-' },
+        ]}
+      />
+      <strong>{t('business.k8s.ingress.detail.rules')}</strong>
+      {rules.length === 0 ? (
+        <PageEmpty description={t('business.k8s.ingress.detail.noRules')} />
+      ) : (
+        <Space direction="vertical" size={8} className="ops-full-width">
+          {rules.map((rule, idx) => (
+            <Card key={`${rule.host}-${idx}`} size="small" title={rule.host || '*'}>
+              <Space direction="vertical" size={4} className="ops-full-width">
+                {(rule.paths ?? []).map((p, pIdx) => (
+                  <div key={`${p.path}-${pIdx}`}>
+                    <Tag color="arcoblue">{p.pathType || 'Prefix'}</Tag>{' '}
+                    <code>{p.path}</code> {' -> '} <strong>{`${p.serviceName}:${p.servicePort}`}</strong>
+                  </div>
+                ))}
+              </Space>
+            </Card>
+          ))}
+        </Space>
+      )}
+      <strong>{t('business.k8s.ingress.detail.tls')}</strong>
+      {tlsItems.length === 0 ? (
+        <PageEmpty description={t('business.k8s.ingress.detail.noTls')} />
+      ) : (
+        <Space direction="vertical" size={8} className="ops-full-width">
+          {tlsItems.map((tls, idx) => (
+            <Card key={`${tls.secretName}-${idx}`} size="small">
+              <Space wrap>
+                <Tag color="green">{tls.secretName}</Tag>
+                {(tls.hosts ?? []).map((h) => (
+                  <Tag key={h}>{h}</Tag>
+                ))}
+              </Space>
+            </Card>
+          ))}
+        </Space>
+      )}
+    </Space>
+  );
+}
+
+function IngressRulePathsFieldList({ fieldName }: Readonly<{ fieldName: string }>) {
+  const { t } = useTranslation();
+  return (
+    <Form.List field={fieldName}>
+      {(pathFields, pathOps) => (
+        <Space direction="vertical" size={8} className="ops-full-width">
+          {pathFields.map((pathField, pathIdx) => (
+            <Space key={pathField.key} wrap align="start">
+              <Form.Item
+                field={`${pathField.field}.path`}
+                label={t('business.k8s.ingress.field.path')}
+                rules={[{ required: true, message: t('common.required') }]}
+              >
+                <Input placeholder="/" />
+              </Form.Item>
+              <Form.Item
+                field={`${pathField.field}.pathType`}
+                label={t('business.k8s.ingress.field.pathType')}
+                initialValue="Prefix"
+              >
+                <Select className="ops-select-sm">
+                  <Select.Option value="Prefix">Prefix</Select.Option>
+                  <Select.Option value="Exact">Exact</Select.Option>
+                  <Select.Option value="ImplementationSpecific">ImplementationSpecific</Select.Option>
+                </Select>
+              </Form.Item>
+              <Form.Item
+                field={`${pathField.field}.serviceName`}
+                label={t('business.k8s.ingress.field.serviceName')}
+                rules={[{ required: true, message: t('common.required') }]}
+              >
+                <Input placeholder="web-svc" />
+              </Form.Item>
+              <Form.Item
+                field={`${pathField.field}.servicePort`}
+                label={t('business.k8s.ingress.field.servicePort')}
+                rules={[{ required: true, message: t('common.required') }]}
+              >
+                <Input type="number" placeholder="80" />
+              </Form.Item>
+              {pathFields.length > 1 ? (
+                <Popconfirm title={t('common.deleteConfirm')} onOk={() => pathOps.remove(pathIdx)}>
+                  <Button type="text" size="small" status="danger">
+                    {t('common.delete')}
+                  </Button>
+                </Popconfirm>
+              ) : null}
+            </Space>
+          ))}
+          <Button
+            size="mini"
+            type="dashed"
+            icon={<IconPlus />}
+            onClick={() => pathOps.add({ ...DEFAULT_INGRESS_PATH })}
+          >
+            {t('business.k8s.ingress.field.path')}
+          </Button>
+        </Space>
+      )}
+    </Form.List>
+  );
+}
+
+function IngressRulesFieldList() {
+  const { t } = useTranslation();
+  return (
+    <Form.List field="rules">
+      {(ruleFields, ruleOps) => (
+        <Space direction="vertical" size={12} className="ops-full-width">
+          {ruleFields.map((ruleField, ruleIdx) => (
+            <Card
+              key={ruleField.key}
+              size="small"
+              title={`${t('business.k8s.ingress.detail.rules')} #${ruleIdx + 1}`}
+              extra={
+                ruleFields.length > 1 ? (
+                  <Popconfirm title={t('common.deleteConfirm')} onOk={() => ruleOps.remove(ruleIdx)}>
+                    <Button type="text" size="mini" status="danger">
+                      {t('common.delete')}
+                    </Button>
+                  </Popconfirm>
+                ) : null
+              }
+            >
+              <Form.Item
+                field={`${ruleField.field}.host`}
+                label={t('business.k8s.ingress.field.hosts')}
+                rules={[{ required: true, message: t('common.required') }]}
+              >
+                <Input placeholder="app.example.com" />
+              </Form.Item>
+              <IngressRulePathsFieldList fieldName={`${ruleField.field}.paths`} />
+            </Card>
+          ))}
+          <Button
+            size="small"
+            type="dashed"
+            icon={<IconPlus />}
+            onClick={() =>
+              ruleOps.add({
+                host: '',
+                paths: [{ ...DEFAULT_INGRESS_PATH }],
+              })
+            }
+          >
+            {t('business.k8s.ingress.detail.rules')}
+          </Button>
+        </Space>
+      )}
+    </Form.List>
+  );
+}
+
+function IngressTlsFieldList() {
+  const { t } = useTranslation();
+  return (
+    <Form.List field="tls">
+      {(tlsFields, tlsOps) => (
+        <Space direction="vertical" size={8} className="ops-full-width">
+          {tlsFields.map((tlsField, tlsIdx) => (
+            <Space key={tlsField.key} wrap align="start">
+              <Form.Item field={`${tlsField.field}.secretName`} label={t('business.k8s.ingress.field.tlsSecret')}>
+                <Input placeholder="web-tls-secret" />
+              </Form.Item>
+              <Form.Item field={`${tlsField.field}.hosts`} label={t('business.k8s.ingress.field.tlsHosts')}>
+                <Input placeholder="app.example.com" />
+              </Form.Item>
+              <Popconfirm title={t('common.deleteConfirm')} onOk={() => tlsOps.remove(tlsIdx)}>
+                <Button type="text" size="small" status="danger">
+                  {t('common.delete')}
+                </Button>
+              </Popconfirm>
+            </Space>
+          ))}
+          <Button size="small" type="dashed" icon={<IconPlus />} onClick={() => tlsOps.add({ secretName: '', hosts: '' })}>
+            {t('business.k8s.ingress.detail.tls')}
+          </Button>
+        </Space>
+      )}
+    </Form.List>
+  );
+}
+
+function IngressEditorModal({
+  visible,
+  editing,
+  namespaces,
+  form,
+  submitting,
+  onClose,
+  onSave,
+}: Readonly<{
+  visible: boolean;
+  editing: boolean;
+  namespaces: K8sNamespaceRow[];
+  form: ArcoIngressForm;
+  submitting: boolean;
+  onClose: () => void;
+  onSave: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      size="lg"
+      footer={null}
+      title={editing ? t('business.k8s.ingress.editTitle') : t('business.k8s.ingress.createTitle')}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item field="namespace" label={t('business.k8s.ingress.field.namespace')} rules={[{ required: true, message: t('common.required') }]}>
+          <Select showSearch allowCreate disabled={editing}>
+            {namespaces.map((ns) => (
+              <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+        <Form.Item field="name" label={t('business.k8s.ingress.field.name')} rules={[{ required: true, message: t('common.required') }]}>
+          <Input disabled={editing} placeholder="web-ingress" />
+        </Form.Item>
+        <Form.Item field="ingressClass" label={t('business.k8s.ingress.field.ingressClass')}>
+          <Input placeholder="nginx" />
+        </Form.Item>
+
+        <Divider orientation="left">{t('business.k8s.ingress.detail.rules')}</Divider>
+        <IngressRulesFieldList />
+
+        <Divider orientation="left">{t('business.k8s.ingress.detail.tls')}</Divider>
+        <IngressTlsFieldList />
+
+        <Space className="ops-mt-md">
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={submitting} onClick={onSave}>
+            {editing ? t('common.save') : t('common.create')}
+          </Button>
+        </Space>
+      </Form>
+    </AppModal>
+  );
 }
 
 export default function IngressList() {
@@ -190,7 +536,7 @@ export default function IngressList() {
       rules: [
         {
           host: '',
-          paths: [{ path: '/', pathType: 'Prefix', serviceName: '', servicePort: 80 }],
+          paths: [{ ...DEFAULT_INGRESS_PATH }],
         },
       ],
       tls: [],
@@ -208,37 +554,7 @@ export default function IngressList() {
         // fallback to row data
       }
       setEditing(target);
-      const mappedRules: IngressRuleFormItem[] =
-        target.rules && target.rules.length > 0
-          ? target.rules.map((rule) => ({
-              host: rule.host || '',
-              paths:
-                rule.paths && rule.paths.length > 0
-                  ? rule.paths.map((p) => ({
-                      path: p.path || '/',
-                      pathType: p.pathType || 'Prefix',
-                      serviceName: p.serviceName || '',
-                      servicePort: p.servicePort || 80,
-                    }))
-                  : [{ path: '/', pathType: 'Prefix', serviceName: '', servicePort: 80 }],
-            }))
-          : [
-              {
-                host: target.hosts?.[0] || '',
-                paths: [{ path: '/', pathType: 'Prefix', serviceName: '', servicePort: 80 }],
-              },
-            ];
-      const mappedTls: IngressTlsFormItem[] = (target.tls || []).map((tls) => ({
-        secretName: tls.secretName || '',
-        hosts: (tls.hosts || []).join(', '),
-      }));
-      form.setFieldsValue({
-        name: target.name,
-        namespace: target.namespace,
-        ingressClass: target.ingressClass || 'nginx',
-        rules: mappedRules,
-        tls: mappedTls,
-      });
+      form.setFieldsValue(mapDetailToIngressFormValues(target));
       setEditorOpen(true);
     },
     [form],
@@ -446,15 +762,14 @@ export default function IngressList() {
           onClearAll={() => setName('')}
         />
         <Card className="page-panel system-list__table-card">
-          {!clusterId ? <PageEmpty description={t('business.k8s.ingress.selectClusterHint')} /> : null}
-          {clusterId && loading ? <PageLoading /> : null}
-          {clusterId && error && !loading ? <PageError onRetry={loadData} /> : null}
-          {clusterId && !loading && !error && data.length === 0 ? (
-            <PageEmpty description={t('business.k8s.ingress.empty')} />
-          ) : null}
-          {clusterId && !loading && !error && data.length > 0 ? (
-            <AppTable className="system-list__table" rowKey="id" columns={columns} data={data} pagination={false} scroll={{ x: 'max-content' }} />
-          ) : null}
+          <IngressTablePanel
+            clusterId={clusterId}
+            loading={loading}
+            error={error}
+            data={data}
+            columns={columns}
+            onRetry={() => void loadData()}
+          />
         </Card>
       </Space>
 
@@ -466,220 +781,21 @@ export default function IngressList() {
         footer={null}
       >
         {detailLoading ? <PageLoading /> : null}
-        {detailTarget ? (
-          <Space direction="vertical" size={16} className="ops-full-width">
-            <Descriptions
-              column={2}
-              data={[
-                { label: t('business.k8s.ingress.field.name'), value: detailTarget.name },
-                { label: t('business.k8s.ingress.field.namespace'), value: detailTarget.namespace },
-                { label: t('business.k8s.ingress.field.ingressClass'), value: detailTarget.ingressClass || '-' },
-                { label: t('business.k8s.ingress.field.status'), value: <StatusBadge status={detailTarget.status} label={detailTarget.status} /> },
-                { label: t('business.k8s.ingress.field.loadBalancerIp'), value: detailTarget.loadBalancerIp || '-' },
-                { label: t('business.k8s.ingress.field.createdAt'), value: detailTarget.createdAt ? formatDateTime(detailTarget.createdAt) : '-' },
-              ]}
-            />
-            <strong>{t('business.k8s.ingress.detail.rules')}</strong>
-            {(detailTarget.rules ?? []).length === 0 ? (
-              <PageEmpty description={t('business.k8s.ingress.detail.noRules')} />
-            ) : (
-              <Space direction="vertical" size={8} className="ops-full-width">
-                {(detailTarget.rules ?? []).map((rule, idx) => (
-                  <Card key={`${rule.host}-${idx}`} size="small" title={rule.host || '*'}>
-                    <Space direction="vertical" size={4} className="ops-full-width">
-                      {(rule.paths ?? []).map((p, pIdx) => (
-                        <div key={`${p.path}-${pIdx}`}>
-                          <Tag color="arcoblue">{p.pathType || 'Prefix'}</Tag>{' '}
-                          <code>{p.path}</code> {' -> '} <strong>{`${p.serviceName}:${p.servicePort}`}</strong>
-                        </div>
-                      ))}
-                    </Space>
-                  </Card>
-                ))}
-              </Space>
-            )}
-            <strong>{t('business.k8s.ingress.detail.tls')}</strong>
-            {(detailTarget.tls ?? []).length === 0 ? (
-              <PageEmpty description={t('business.k8s.ingress.detail.noTls')} />
-            ) : (
-              <Space direction="vertical" size={8} className="ops-full-width">
-                {(detailTarget.tls ?? []).map((tls, idx) => (
-                  <Card key={`${tls.secretName}-${idx}`} size="small">
-                    <Space wrap>
-                      <Tag color="green">{tls.secretName}</Tag>
-                      {(tls.hosts ?? []).map((h) => (
-                        <Tag key={h}>{h}</Tag>
-                      ))}
-                    </Space>
-                  </Card>
-                ))}
-              </Space>
-            )}
-          </Space>
-        ) : null}
+        {detailTarget ? <IngressDetailContent detailTarget={detailTarget} /> : null}
       </AppDrawer>
 
-      <AppModal
+      <IngressEditorModal
         visible={editorOpen}
-        size="lg"
-        footer={null}
-        title={editing ? t('business.k8s.ingress.editTitle') : t('business.k8s.ingress.createTitle')}
-        onCancel={() => {
+        editing={Boolean(editing)}
+        namespaces={namespaces}
+        form={form}
+        submitting={submitting}
+        onClose={() => {
           setEditorOpen(false);
           setEditing(null);
         }}
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item field="namespace" label={t('business.k8s.ingress.field.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select showSearch allowCreate disabled={Boolean(editing)}>
-              {namespaces.map((ns) => (
-                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item field="name" label={t('business.k8s.ingress.field.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input disabled={Boolean(editing)} placeholder="web-ingress" />
-          </Form.Item>
-          <Form.Item field="ingressClass" label={t('business.k8s.ingress.field.ingressClass')}>
-            <Input placeholder="nginx" />
-          </Form.Item>
-
-          <Divider orientation="left">{t('business.k8s.ingress.detail.rules')}</Divider>
-          <Form.List field="rules">
-            {(ruleFields, ruleOps) => (
-              <Space direction="vertical" size={12} className="ops-full-width">
-                {ruleFields.map((ruleField, ruleIdx) => (
-                  <Card
-                    key={ruleField.key}
-                    size="small"
-                    title={`${t('business.k8s.ingress.detail.rules')} #${ruleIdx + 1}`}
-                    extra={
-                      ruleFields.length > 1 ? (
-                        <Popconfirm title={t('common.deleteConfirm')} onOk={() => ruleOps.remove(ruleIdx)}>
-                          <Button type="text" size="mini" status="danger">
-                            {t('common.delete')}
-                          </Button>
-                        </Popconfirm>
-                      ) : null
-                    }
-                  >
-                    <Form.Item
-                      field={`${ruleField.field}.host`}
-                      label={t('business.k8s.ingress.field.hosts')}
-                      rules={[{ required: true, message: t('common.required') }]}
-                    >
-                      <Input placeholder="app.example.com" />
-                    </Form.Item>
-                    <Form.List field={`${ruleField.field}.paths`}>
-                      {(pathFields, pathOps) => (
-                        <Space direction="vertical" size={8} className="ops-full-width">
-                          {pathFields.map((pathField, pathIdx) => (
-                            <Space key={pathField.key} wrap align="start">
-                              <Form.Item
-                                field={`${pathField.field}.path`}
-                                label={t('business.k8s.ingress.field.path')}
-                                rules={[{ required: true, message: t('common.required') }]}
-                              >
-                                <Input placeholder="/" />
-                              </Form.Item>
-                              <Form.Item
-                                field={`${pathField.field}.pathType`}
-                                label={t('business.k8s.ingress.field.pathType')}
-                                initialValue="Prefix"
-                              >
-                                <Select className="ops-select-sm">
-                                  <Select.Option value="Prefix">Prefix</Select.Option>
-                                  <Select.Option value="Exact">Exact</Select.Option>
-                                  <Select.Option value="ImplementationSpecific">ImplementationSpecific</Select.Option>
-                                </Select>
-                              </Form.Item>
-                              <Form.Item
-                                field={`${pathField.field}.serviceName`}
-                                label={t('business.k8s.ingress.field.serviceName')}
-                                rules={[{ required: true, message: t('common.required') }]}
-                              >
-                                <Input placeholder="web-svc" />
-                              </Form.Item>
-                              <Form.Item
-                                field={`${pathField.field}.servicePort`}
-                                label={t('business.k8s.ingress.field.servicePort')}
-                                rules={[{ required: true, message: t('common.required') }]}
-                              >
-                                <Input type="number" placeholder="80" />
-                              </Form.Item>
-                              {pathFields.length > 1 ? (
-                                <Popconfirm title={t('common.deleteConfirm')} onOk={() => pathOps.remove(pathIdx)}>
-                                  <Button type="text" size="small" status="danger">
-                                    {t('common.delete')}
-                                  </Button>
-                                </Popconfirm>
-                              ) : null}
-                            </Space>
-                          ))}
-                          <Button
-                            size="mini"
-                            type="dashed"
-                            icon={<IconPlus />}
-                            onClick={() => pathOps.add({ path: '/', pathType: 'Prefix', serviceName: '', servicePort: 80 })}
-                          >
-                            {t('business.k8s.ingress.field.path')}
-                          </Button>
-                        </Space>
-                      )}
-                    </Form.List>
-                  </Card>
-                ))}
-                <Button
-                  size="small"
-                  type="dashed"
-                  icon={<IconPlus />}
-                  onClick={() =>
-                    ruleOps.add({
-                      host: '',
-                      paths: [{ path: '/', pathType: 'Prefix', serviceName: '', servicePort: 80 }],
-                    })
-                  }
-                >
-                  {t('business.k8s.ingress.detail.rules')}
-                </Button>
-              </Space>
-            )}
-          </Form.List>
-
-          <Divider orientation="left">{t('business.k8s.ingress.detail.tls')}</Divider>
-          <Form.List field="tls">
-            {(tlsFields, tlsOps) => (
-              <Space direction="vertical" size={8} className="ops-full-width">
-                {tlsFields.map((tlsField, tlsIdx) => (
-                  <Space key={tlsField.key} wrap align="start">
-                    <Form.Item field={`${tlsField.field}.secretName`} label={t('business.k8s.ingress.field.tlsSecret')}>
-                      <Input placeholder="web-tls-secret" />
-                    </Form.Item>
-                    <Form.Item field={`${tlsField.field}.hosts`} label={t('business.k8s.ingress.field.tlsHosts')}>
-                      <Input placeholder="app.example.com" />
-                    </Form.Item>
-                    <Popconfirm title={t('common.deleteConfirm')} onOk={() => tlsOps.remove(tlsIdx)}>
-                      <Button type="text" size="small" status="danger">
-                        {t('common.delete')}
-                      </Button>
-                    </Popconfirm>
-                  </Space>
-                ))}
-                <Button size="small" type="dashed" icon={<IconPlus />} onClick={() => tlsOps.add({ secretName: '', hosts: '' })}>
-                  {t('business.k8s.ingress.detail.tls')}
-                </Button>
-              </Space>
-            )}
-          </Form.List>
-
-          <Space className="ops-mt-md">
-            <Button onClick={() => { setEditorOpen(false); setEditing(null); }}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleSave()}>
-              {editing ? t('common.save') : t('common.create')}
-            </Button>
-          </Space>
-        </Form>
-      </AppModal>
+        onSave={() => void handleSave()}
+      />
     </PageContainer>
   );
 }

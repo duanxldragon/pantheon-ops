@@ -128,7 +128,7 @@ function AsyncContentState({
   failedText,
   onRetry,
   children,
-}: AsyncContentStateProps) {
+}: Readonly<AsyncContentStateProps>) {
   if (loading) {
     return <PageLoading />;
   }
@@ -139,6 +139,329 @@ function AsyncContentState({
     return <PageEmpty description={emptyText} />;
   }
   return <>{children}</>;
+}
+
+function resolveSyncedGroupIds(
+  flat: GroupRow[],
+  selectedGroupId: number | null,
+  treeFilterGroupId: number | null,
+): { nextSelectedId: number | null; nextTreeFilterId: number | null } {
+  let nextSelectedId = selectedGroupId;
+  if (!selectedGroupId && flat.length > 0) {
+    nextSelectedId = flat[0].id;
+  } else if (selectedGroupId && !flat.some((item) => item.id === selectedGroupId)) {
+    nextSelectedId = flat[0]?.id ?? null;
+  }
+  const nextTreeFilterId =
+    treeFilterGroupId && !flat.some((item) => item.id === treeFilterGroupId)
+      ? null
+      : treeFilterGroupId;
+  return { nextSelectedId, nextTreeFilterId };
+}
+
+function buildGroupTreeNodes(
+  groups: GroupRow[],
+  selectedGroupId: number | null,
+  t: (key: string) => string,
+): TreeDataType[] {
+  const toNode = (group: GroupRow): TreeDataType => {
+    const aggregateCount = group.aggregateMemberCount ?? group.memberCount;
+    const ruleText = group.conditions?.rules
+      ?.map((rule) => `${rule.key} ${rule.op} ${rule.val}`)
+      .join(' ');
+    return {
+      title: (
+        <div className="cmdb-page__tree-node">
+          <span className="cmdb-page__tree-node-copy">
+            <span className="cmdb-page__tree-node-title">{group.name}</span>
+            <span className="cmdb-page__tree-node-subtitle">
+              {t('business.cmdb.group.memberCount')} {group.memberCount} {' · '}
+              {t('business.cmdb.group.aggregateMemberCount')} {aggregateCount}
+            </span>
+          </span>
+          <Tag size="small" color={group.id === selectedGroupId ? 'arcoblue' : 'gray'}>
+            {aggregateCount}
+          </Tag>
+        </div>
+      ),
+      key: String(group.id),
+      searchText: `${group.name} ${group.description} ${ruleText}`,
+      children: group.children?.map(toNode),
+    } as TreeDataType;
+  };
+  return groups.map(toNode);
+}
+
+interface CmdbGroupRowActionsProps {
+  readonly row: GroupRow;
+  readonly canDetail: boolean;
+  readonly canUpdate: boolean;
+  readonly canCreate: boolean;
+  readonly canDelete: boolean;
+  readonly onViewMembers: (row: GroupRow) => void;
+  readonly onEdit: (row: GroupRow) => void;
+  readonly onCreateChild: (row: GroupRow) => void;
+  readonly onDelete: (id: number) => void;
+}
+
+function CmdbGroupRowActions({
+  row,
+  canDetail,
+  canUpdate,
+  canCreate,
+  canDelete,
+  onViewMembers,
+  onEdit,
+  onCreateChild,
+  onDelete,
+}: Readonly<CmdbGroupRowActionsProps>) {
+  const { t } = useTranslation();
+  return (
+    <Space className="system-list__actions">
+      {canDetail ? (
+        <Button type="text" size="small" icon={<IconEye />} onClick={() => onViewMembers(row)}>
+          {t('business.cmdb.group.members')}
+        </Button>
+      ) : null}
+      {canUpdate ? (
+        <Button type="text" size="small" icon={<IconEdit />} onClick={() => onEdit(row)}>
+          {t('common.edit')}
+        </Button>
+      ) : null}
+      {canCreate ? (
+        <Button type="text" size="small" icon={<IconPlus />} onClick={() => onCreateChild(row)}>
+          {t('business.cmdb.group.createChild')}
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Popconfirm title={t('business.cmdb.group.deleteConfirm')} onOk={() => onDelete(row.id)}>
+          <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+            {t('common.delete')}
+          </Button>
+        </Popconfirm>
+      ) : null}
+    </Space>
+  );
+}
+
+function buildCmdbGroupColumns(options: {
+  t: (key: string) => string;
+  allGroups: GroupRow[];
+  canDetail: boolean;
+  canUpdate: boolean;
+  canCreate: boolean;
+  canDelete: boolean;
+  onViewMembers: (row: GroupRow) => void;
+  onEdit: (row: GroupRow) => void;
+  onCreateChild: (row: GroupRow) => void;
+  onDelete: (id: number) => void;
+}): ColumnProps<GroupRow>[] {
+  const {
+    t,
+    allGroups,
+    canDetail,
+    canUpdate,
+    canCreate,
+    canDelete,
+    onViewMembers,
+    onEdit,
+    onCreateChild,
+    onDelete,
+  } = options;
+  return [
+    {
+      title: t('business.cmdb.group.name'),
+      dataIndex: 'name',
+      width: 200,
+      render: (_: unknown, row: GroupRow) => (
+        <Space>
+          <IconBranch />
+          {row.name}
+        </Space>
+      ),
+    },
+    {
+      title: t('business.cmdb.group.parent'),
+      dataIndex: 'parentId',
+      width: 160,
+      render: (_: unknown, row: GroupRow) =>
+        row.parentId ? findGroupById(allGroups, row.parentId)?.name || '-' : t('business.cmdb.group.noParent'),
+    },
+    {
+      title: t('business.cmdb.group.description'),
+      dataIndex: 'description',
+      width: 300,
+      render: (_: unknown, row: GroupRow) => row.description || '-',
+    },
+    {
+      title: t('business.cmdb.group.conditions'),
+      dataIndex: 'conditions',
+      width: 300,
+      render: (_: unknown, row: GroupRow) =>
+        row.conditions?.rules?.length ? (
+          <Space wrap size={4}>
+            {row.conditions.rules.map((r) => (
+              <Tag key={`${r.key}-${r.op}-${r.val}`} size="small">
+                {r.key} {r.op} {r.val}
+              </Tag>
+            ))}
+          </Space>
+        ) : (
+          '-'
+        ),
+    },
+    {
+      title: t('business.cmdb.group.memberCount'),
+      dataIndex: 'memberCount',
+      width: 100,
+      render: (_: unknown, row: GroupRow) => <Tag color="arcoblue">{row.memberCount}</Tag>,
+    },
+    {
+      title: t('business.cmdb.group.aggregateMemberCount'),
+      dataIndex: 'aggregateMemberCount',
+      width: 120,
+      render: (_: unknown, row: GroupRow) => (
+        <Tag color="green">{row.aggregateMemberCount ?? row.memberCount}</Tag>
+      ),
+    },
+    {
+      title: t('business.cmdb.group.descendantGroupCount'),
+      dataIndex: 'descendantGroupCount',
+      width: 120,
+      render: (_: unknown, row: GroupRow) => (
+        <Tag color="purple">{row.descendantGroupCount ?? row.childCount ?? 0}</Tag>
+      ),
+    },
+    {
+      title: t('common.action'),
+      key: 'action',
+      fixed: 'right',
+      width: TABLE_ACTION_COLUMN_WIDTH.wide,
+      render: (_: unknown, row: GroupRow) => (
+        <CmdbGroupRowActions
+          row={row}
+          canDetail={canDetail}
+          canUpdate={canUpdate}
+          canCreate={canCreate}
+          canDelete={canDelete}
+          onViewMembers={onViewMembers}
+          onEdit={onEdit}
+          onCreateChild={onCreateChild}
+          onDelete={onDelete}
+        />
+      ),
+    },
+  ];
+}
+
+interface CmdbGroupHeaderActionsProps {
+  readonly canCreate: boolean;
+  readonly canExport: boolean;
+  readonly canImport: boolean;
+  readonly onAdd: () => void;
+  readonly onExport: () => void;
+  readonly onDownloadTemplate: () => void;
+  readonly onImport: (file: File) => Promise<void>;
+}
+
+function CmdbGroupHeaderActions({
+  canCreate,
+  canExport,
+  canImport,
+  onAdd,
+  onExport,
+  onDownloadTemplate,
+  onImport,
+}: Readonly<CmdbGroupHeaderActionsProps>) {
+  const { t } = useTranslation();
+  if (!canCreate && !canExport && !canImport) {
+    return null;
+  }
+  let utilityActions: ReactNode;
+  if (canExport || canImport) {
+    utilityActions = (
+      <>
+        {canExport ? (
+          <Button icon={<IconDownload />} onClick={onExport}>
+            {t('common.export')}
+          </Button>
+        ) : null}
+        {canImport ? (
+          <>
+            <Button icon={<IconDownload />} onClick={onDownloadTemplate}>
+              {t('common.downloadTemplate')}
+            </Button>
+            <ImportCsvButton disabled={!canImport} onSelect={onImport}>
+              {t('common.import')}
+            </ImportCsvButton>
+          </>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <ListHeaderActions
+      primary={
+        canCreate ? (
+          <Button type="primary" icon={<IconPlus />} onClick={onAdd}>
+            {t('common.add')}
+          </Button>
+        ) : undefined
+      }
+      utility={utilityActions}
+    />
+  );
+}
+
+interface CmdbGroupMembersDrawerProps {
+  readonly visible: boolean;
+  readonly memberData: GroupMemberResp | null;
+  readonly onClose: () => void;
+}
+
+function CmdbGroupMembersDrawer({
+  visible,
+  memberData,
+  onClose,
+}: Readonly<CmdbGroupMembersDrawerProps>) {
+  const { t } = useTranslation();
+  const drawerTitle = memberData
+    ? `${t('business.cmdb.group.members')} - ${memberData.groupName}`
+    : t('business.cmdb.group.members');
+  return (
+    <AppDrawer visible={visible} onCancel={onClose} title={drawerTitle} size="lg" footer={null}>
+      {memberData?.members?.length ? (
+        <AppTable
+          data={memberData.members}
+          columns={[
+            {
+              title: t('business.cmdb.host.hostname'),
+              dataIndex: 'hostname',
+              render: (_: unknown, row: GroupMemberRow) => (
+                <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
+              ),
+            },
+            { title: t('business.cmdb.host.ip'), dataIndex: 'ip' },
+            {
+              title: t('business.cmdb.host.status'),
+              dataIndex: 'status',
+              render: (_: unknown, row: GroupMemberRow) => (
+                <Tag color={row.status === 'online' ? 'green' : 'gray'}>
+                  {t(`business.cmdb.host.status.${row.status}`)}
+                </Tag>
+              ),
+            },
+          ]}
+          rowKey="id"
+          pagination={false}
+          size="small"
+          scroll={{ x: 'max-content' }}
+        />
+      ) : (
+        <div className="ops-text-tertiary">{t('business.cmdb.group.empty')}</div>
+      )}
+    </AppDrawer>
+  );
 }
 
 export default function CmdbGroupList() {
@@ -201,15 +524,16 @@ export default function CmdbGroupList() {
 
   useEffect(() => {
     queueMicrotask(() => {
-      const flat = filteredFlatData;
-      if (!selectedGroupId && flat.length > 0) {
-        setSelectedGroupId(flat[0].id);
+      const { nextSelectedId, nextTreeFilterId } = resolveSyncedGroupIds(
+        filteredFlatData,
+        selectedGroupId,
+        treeFilterGroupId,
+      );
+      if (nextSelectedId !== selectedGroupId) {
+        setSelectedGroupId(nextSelectedId);
       }
-      if (selectedGroupId && !flat.some((item) => item.id === selectedGroupId)) {
-        setSelectedGroupId(flat[0]?.id ?? null);
-      }
-      if (treeFilterGroupId && !flat.some((item) => item.id === treeFilterGroupId)) {
-        setTreeFilterGroupId(null);
+      if (nextTreeFilterId !== treeFilterGroupId) {
+        setTreeFilterGroupId(nextTreeFilterId);
       }
     });
   }, [filteredFlatData, selectedGroupId, treeFilterGroupId]);
@@ -228,6 +552,12 @@ export default function CmdbGroupList() {
       void loadData();
     });
   }, [loadData]);
+
+  const closeFormModal = () => {
+    setVisible(false);
+    setEditing(null);
+    setInitialParentId(null);
+  };
 
   const handleDelete = async (id: number) => {
     await deleteGroup(id);
@@ -260,9 +590,7 @@ export default function CmdbGroupList() {
         await createGroup(values);
         Message.success(t('common.createSuccess'));
       }
-      setVisible(false);
-      setEditing(null);
-      setInitialParentId(null);
+      closeFormModal();
       void loadData();
     } finally {
       setSubmitting(false);
@@ -278,9 +606,7 @@ export default function CmdbGroupList() {
 
   const handleExport = async () => {
     try {
-      await exportGroups({
-        keyword: queryKeyword,
-      });
+      await exportGroups({ keyword: queryKeyword });
       Message.success(t('common.exportSuccess'));
     } catch {
       Message.error(t('common.exportFailed'));
@@ -307,6 +633,30 @@ export default function CmdbGroupList() {
     }
   };
 
+  const handleTreeSelect = (keys: string[]) => {
+    const nextKey = keys[0];
+    if (!nextKey) {
+      setTreeFilterGroupId(null);
+      setPage(1);
+      return;
+    }
+    const nextId = Number(nextKey);
+    if (!Number.isNaN(nextId)) {
+      setSelectedGroupId(nextId);
+      setTreeFilterGroupId((current) => (current === nextId ? null : nextId));
+      setPage(1);
+    }
+  };
+
+  const handlePageChange = (nextPage: number, nextPageSize: number) => {
+    if (nextPageSize && nextPageSize !== pageSize) {
+      setPageSize(nextPageSize);
+      setPage(1);
+      return;
+    }
+    setPage(nextPage || 1);
+  };
+
   const selectedGroup = useMemo(
     () => findGroupById(filteredTreeData, selectedGroupId) || findFirstGroup(filteredTreeData) || null,
     [filteredTreeData, selectedGroupId],
@@ -314,72 +664,32 @@ export default function CmdbGroupList() {
 
   const flatData = useMemo(() => flattenGroups(data), [data]);
 
-  const groupTreeData = useMemo<TreeDataType[]>(() => {
-    const toNode = (group: GroupRow): TreeDataType => ({
-      title: (
-        <div className="cmdb-page__tree-node">
-          <span className="cmdb-page__tree-node-copy">
-            <span className="cmdb-page__tree-node-title">{group.name}</span>
-            <span className="cmdb-page__tree-node-subtitle">
-              {t('business.cmdb.group.memberCount')}
-              {' '}
-              {group.memberCount}
-              {' · '}
-              {t('business.cmdb.group.aggregateMemberCount')}
-              {' '}
-              {group.aggregateMemberCount ?? group.memberCount}
-            </span>
-          </span>
-          <Tag size="small" color={group.id === selectedGroupId ? 'arcoblue' : 'gray'}>
-            {group.aggregateMemberCount ?? group.memberCount}
-          </Tag>
-        </div>
-      ),
-      key: String(group.id),
-      searchText: `${group.name} ${group.description} ${group.conditions?.rules
-        ?.map((rule) => `${rule.key} ${rule.op} ${rule.val}`)
-        .join(' ')}`,
-      children: group.children?.map(toNode),
-    }) as TreeDataType;
-    return filteredTreeData.map(toNode);
-  }, [filteredTreeData, selectedGroupId, t]);
+  const groupTreeData = useMemo<TreeDataType[]>(
+    () => buildGroupTreeNodes(filteredTreeData, selectedGroupId, t),
+    [filteredTreeData, selectedGroupId, t],
+  );
 
   const defaultExpandedKeys = useMemo(
     () => filteredFlatData.map((group) => String(group.id)),
     [filteredFlatData],
   );
 
-  const heroStats = useMemo(
+  const heroMetrics = useMemo(
     () => [
       {
         key: 'total',
         label: t('business.cmdb.group.hero.total'),
         value: flatData.length,
-        hint: t('business.cmdb.group.hero.totalHint'),
       },
       {
         key: 'members',
         label: t('business.cmdb.group.hero.aggregateMembers'),
         value: selectedGroup?.aggregateMemberCount ?? selectedGroup?.memberCount ?? 0,
-        hint: t('business.cmdb.group.hero.aggregateMembersHint'),
       },
       {
         key: 'children',
         label: t('business.cmdb.group.hero.children'),
         value: selectedGroup?.descendantGroupCount ?? selectedGroup?.childCount ?? 0,
-        hint: t('business.cmdb.group.hero.childrenHint'),
-      },
-      {
-        key: 'scope',
-        label: t('business.cmdb.group.hero.scope'),
-        value: t('business.cmdb.group.hero.scopeValue'),
-        hint: t('business.cmdb.group.hero.scopeHint'),
-      },
-      {
-        key: 'rules',
-        label: t('business.cmdb.group.hero.rules'),
-        value: selectedGroup?.conditions?.rules?.length || 0,
-        hint: t('business.cmdb.group.hero.rulesHint'),
       },
     ],
     [flatData.length, selectedGroup, t],
@@ -416,133 +726,29 @@ export default function CmdbGroupList() {
     [selectedGroup, t],
   );
 
-  const columns: ColumnProps<GroupRow>[] = [
-    {
-      title: t('business.cmdb.group.name'),
-      dataIndex: 'name',
-      width: 200,
-      render: (_: unknown, row: GroupRow) => (
-        <Space>
-          <IconBranch />
-          {row.name}
-        </Space>
-      ),
+  const columns = buildCmdbGroupColumns({
+    t,
+    allGroups: data,
+    canDetail,
+    canUpdate,
+    canCreate,
+    canDelete,
+    onViewMembers: (row) => void handleViewMembers(row),
+    onEdit: (row) => {
+      setEditing(row);
+      setInitialParentId(null);
+      setVisible(true);
     },
-    {
-      title: t('business.cmdb.group.parent'),
-      dataIndex: 'parentId',
-      width: 160,
-      render: (_: unknown, row: GroupRow) =>
-        row.parentId
-          ? findGroupById(data, row.parentId)?.name || '-'
-          : t('business.cmdb.group.noParent'),
+    onCreateChild: (row) => {
+      setEditing(null);
+      setInitialParentId(row.id);
+      setVisible(true);
     },
-    {
-      title: t('business.cmdb.group.description'),
-      dataIndex: 'description',
-      width: 300,
-      render: (_: unknown, row: GroupRow) => row.description || '-',
-    },
-    {
-      title: t('business.cmdb.group.conditions'),
-      dataIndex: 'conditions',
-      width: 300,
-      render: (_: unknown, row: GroupRow) =>
-        row.conditions?.rules?.length ? (
-          <Space wrap size={4}>
-            {row.conditions.rules.map((r) => (
-              <Tag key={`${r.key}-${r.op}-${r.val}`} size="small">
-                {r.key} {r.op} {r.val}
-              </Tag>
-            ))}
-          </Space>
-        ) : (
-          '-'
-        ),
-    },
-    {
-      title: t('business.cmdb.group.memberCount'),
-      dataIndex: 'memberCount',
-      width: 100,
-      render: (_: unknown, row: GroupRow) => (
-        <Tag color="arcoblue">{row.memberCount}</Tag>
-      ),
-    },
-    {
-      title: t('business.cmdb.group.aggregateMemberCount'),
-      dataIndex: 'aggregateMemberCount',
-      width: 120,
-      render: (_: unknown, row: GroupRow) => (
-        <Tag color="green">{row.aggregateMemberCount ?? row.memberCount}</Tag>
-      ),
-    },
-    {
-      title: t('business.cmdb.group.descendantGroupCount'),
-      dataIndex: 'descendantGroupCount',
-      width: 120,
-      render: (_: unknown, row: GroupRow) => (
-        <Tag color="purple">{row.descendantGroupCount ?? row.childCount ?? 0}</Tag>
-      ),
-    },
-    {
-      title: t('common.action'),
-      key: 'action',
-      fixed: 'right',
-      width: TABLE_ACTION_COLUMN_WIDTH.wide,
-      render: (_: unknown, row: GroupRow) => (
-        <Space className="system-list__actions">
-          {canDetail && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEye />}
-              onClick={() => handleViewMembers(row)}
-            >
-              {t('business.cmdb.group.members')}
-            </Button>
-          )}
-          {canUpdate && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEdit />}
-              onClick={() => {
-                setEditing(row);
-                setInitialParentId(null);
-                setVisible(true);
-              }}
-            >
-              {t('common.edit')}
-            </Button>
-          )}
-          {canCreate && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconPlus />}
-              onClick={() => {
-                setEditing(null);
-                setInitialParentId(row.id);
-                setVisible(true);
-              }}
-            >
-              {t('business.cmdb.group.createChild')}
-            </Button>
-          )}
-          {canDelete && (
-            <Popconfirm
-              title={t('business.cmdb.group.deleteConfirm')}
-              onOk={() => handleDelete(row.id)}
-            >
-              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-      ),
-    },
-  ];
+    onDelete: (id) => void handleDelete(id),
+  });
+
+  const initialAsyncLoading = loading && data.length === 0;
+  const initialAsyncError = data.length === 0 ? error : null;
 
   return (
     <PageContainer>
@@ -551,11 +757,7 @@ export default function CmdbGroupList() {
           icon={<IconBranch />}
           title={t('business.cmdb.group.title')}
           description={t('business.cmdb.group.hero.title')}
-          metrics={heroStats.slice(0, 3).map((item) => ({
-            key: item.key,
-            label: item.label,
-            value: item.value,
-          }))}
+          metrics={heroMetrics}
           action={
             <GovernanceRailToggleButton
               expanded={governanceRail.expanded}
@@ -587,54 +789,25 @@ export default function CmdbGroupList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate || canExport || canImport ? (
-              <ListHeaderActions
-                primary={
-                  canCreate ? (
-                    <Button
-                      type="primary"
-                      icon={<IconPlus />}
-                      onClick={() => {
-                        setEditing(null);
-                        setInitialParentId(null);
-                        setVisible(true);
-                      }}
-                    >
-                      {t('common.add')}
-                    </Button>
-                  ) : undefined
-                }
-                utility={
-                  canExport || canImport ? (
-                    <>
-                      {canExport ? (
-                        <Button icon={<IconDownload />} onClick={handleExport}>
-                          {t('common.export')}
-                        </Button>
-                      ) : null}
-                      {canImport ? (
-                        <>
-                          <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
-                            {t('common.downloadTemplate')}
-                          </Button>
-                          <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
-                            {t('common.import')}
-                          </ImportCsvButton>
-                        </>
-                      ) : null}
-                    </>
-                  ) : undefined
-                }
-              />
-            ) : undefined
+            <CmdbGroupHeaderActions
+              canCreate={canCreate}
+              canExport={canExport}
+              canImport={canImport}
+              onAdd={() => {
+                setEditing(null);
+                setInitialParentId(null);
+                setVisible(true);
+              }}
+              onExport={() => void handleExport()}
+              onDownloadTemplate={() => void handleDownloadTemplate()}
+              onImport={handleImport}
+            />
           }
           actions={
             canDelete ? (
               <Popconfirm
                 title={t('common.deleteConfirm')}
-                onOk={() => {
-                  void handleBatchDelete();
-                }}
+                onOk={handleBatchDelete}
                 disabled={selectedRowKeys.length === 0 || submitting}
               >
                 <Button
@@ -669,8 +842,8 @@ export default function CmdbGroupList() {
               ) : null}
             </div>
             <AsyncContentState
-              loading={loading && data.length === 0}
-              error={data.length === 0 ? error : null}
+              loading={initialAsyncLoading}
+              error={initialAsyncError}
               empty={filteredTreeData.length === 0}
               emptyText={t('business.cmdb.group.empty')}
               failedText={t('common.loadFailedDesc')}
@@ -682,28 +855,15 @@ export default function CmdbGroupList() {
                 defaultExpandedKeys={defaultExpandedKeys}
                 treeData={groupTreeData}
                 selectedKeys={treeFilterGroupId ? [String(treeFilterGroupId)] : []}
-                onSelect={(keys) => {
-                  const nextKey = keys[0];
-                  if (!nextKey) {
-                    setTreeFilterGroupId(null);
-                    setPage(1);
-                    return;
-                  }
-                  const nextId = Number(nextKey);
-                  if (!Number.isNaN(nextId)) {
-                    setSelectedGroupId(nextId);
-                    setTreeFilterGroupId((current) => (current === nextId ? null : nextId));
-                    setPage(1);
-                  }
-                }}
+                onSelect={handleTreeSelect}
               />
             </AsyncContentState>
           </Card>
           <div className="cmdb-page__content-stack">
             <Card className="page-panel system-list__table-card cmdb-page__group-table-card">
               <AsyncContentState
-                loading={loading && data.length === 0}
-                error={data.length === 0 ? error : null}
+                loading={initialAsyncLoading}
+                error={initialAsyncError}
                 empty={tableFlatData.length === 0}
                 emptyText={t('business.cmdb.group.empty')}
                 failedText={t('common.loadFailedDesc')}
@@ -719,19 +879,13 @@ export default function CmdbGroupList() {
                     selectedRowKeys,
                     checkCrossPage: true,
                     preserveSelectedRowKeys: true,
-                    onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
+                    onChange: setSelectedRowKeys,
                   }}
                   pagination={buildStandardPagination(t, {
                     current: page,
                     pageSize,
                     total: tableFlatData.length,
-                    onChange: (nextPage, nextPageSize) => {
-                      setPage(nextPage || 1);
-                      if (nextPageSize && nextPageSize !== pageSize) {
-                        setPageSize(nextPageSize);
-                        setPage(1);
-                      }
-                    },
+                    onChange: handlePageChange,
                     pageSizeChangeResetCurrent: true,
                   })}
                   rowKey="id"
@@ -755,16 +909,8 @@ export default function CmdbGroupList() {
       </GovernanceInsightDrawer>
       <AppModal
         visible={visible}
-        onCancel={() => {
-          setVisible(false);
-          setEditing(null);
-          setInitialParentId(null);
-        }}
-        title={
-          editing
-            ? t('business.cmdb.group.editTitle')
-            : t('business.cmdb.group.createTitle')
-        }
+        onCancel={closeFormModal}
+        title={editing ? t('business.cmdb.group.editTitle') : t('business.cmdb.group.createTitle')}
         footer={null}
         size="lg"
       >
@@ -773,58 +919,15 @@ export default function CmdbGroupList() {
           initialParentId={initialParentId}
           groupOptions={data}
           onSubmit={handleFormSubmit}
-          onCancel={() => {
-            setVisible(false);
-            setEditing(null);
-            setInitialParentId(null);
-          }}
+          onCancel={closeFormModal}
           submitting={submitting}
         />
       </AppModal>
-      <AppDrawer
+      <CmdbGroupMembersDrawer
         visible={membersDrawer}
-        onCancel={() => setMembersDrawer(false)}
-        title={
-          memberData
-            ? `${t('business.cmdb.group.members')} - ${memberData.groupName}`
-            : t('business.cmdb.group.members')
-        }
-        size="lg"
-        footer={null}
-      >
-        {memberData?.members?.length ? (
-          <AppTable
-            data={memberData.members}
-            columns={[
-              {
-                title: t('business.cmdb.host.hostname'),
-                dataIndex: 'hostname',
-                render: (_: unknown, row: GroupMemberRow) => (
-                  <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
-                ),
-              },
-              { title: t('business.cmdb.host.ip'), dataIndex: 'ip' },
-              {
-                title: t('business.cmdb.host.status'),
-                dataIndex: 'status',
-                render: (_: unknown, row: GroupMemberRow) => (
-                  <Tag color={row.status === 'online' ? 'green' : 'gray'}>
-                    {t(`business.cmdb.host.status.${row.status}`)}
-                  </Tag>
-                ),
-              },
-            ]}
-            rowKey="id"
-            pagination={false}
-            size="small"
-            scroll={{ x: 'max-content' }}
-          />
-        ) : (
-          <div className="ops-text-tertiary">
-            {t('business.cmdb.group.empty')}
-          </div>
-        )}
-      </AppDrawer>
+        memberData={memberData}
+        onClose={() => setMembersDrawer(false)}
+      />
     </PageContainer>
   );
 }

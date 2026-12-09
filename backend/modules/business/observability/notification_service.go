@@ -123,13 +123,18 @@ func redactNotificationConfig(config map[string]interface{}) map[string]interfac
 	return redacted
 }
 
+func hasEmptyOrMissingHeaders(incoming map[string]interface{}) bool {
+	incomingHeaders, exists := incoming["headers"]
+	if !exists {
+		return true
+	}
+	m, ok := incomingHeaders.(map[string]interface{})
+	return ok && len(m) == 0
+}
+
 func preserveNotificationConfig(incoming, stored map[string]interface{}) map[string]interface{} {
 	merged := secrets.PreserveStoredFields(incoming, stored, notificationSecretFields...)
-	if incomingHeaders, exists := incoming["headers"]; !exists {
-		if storedHeaders, ok := stored["headers"]; ok {
-			merged["headers"] = storedHeaders
-		}
-	} else if m, ok := incomingHeaders.(map[string]interface{}); ok && len(m) == 0 {
+	if hasEmptyOrMissingHeaders(incoming) {
 		if storedHeaders, ok := stored["headers"]; ok {
 			merged["headers"] = storedHeaders
 		}

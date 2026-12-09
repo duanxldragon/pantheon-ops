@@ -38,10 +38,13 @@ const (
 )
 
 const (
-	whereStatusEq        = "status = ?"
-	whereApplicationIDEq = "application_id = ?"
-	whereServiceIDEq     = "service_id = ?"
-	orderIDDesc          = "id DESC"
+	whereStatusEq          = "status = ?"
+	whereApplicationIDEq   = "application_id = ?"
+	whereServiceIDEq       = "service_id = ?"
+	whereBusinessScopeIDEq = "business_scope_id = ?"
+	whereApplicationIDIn   = "application_id IN (?)"
+	whereServiceIDIn       = "service_id IN (?)"
+	orderIDDesc            = "id DESC"
 )
 
 // Manager owns application, service, and service-instance persistence operations.
@@ -110,7 +113,7 @@ func (m *Manager) ListApplications(q ApplicationQuery, scope *common.DataScopeRe
 		db = db.Where(whereStatusEq, q.Status)
 	}
 	if q.BusinessScopeID > 0 {
-		db = db.Where("business_scope_id = ?", q.BusinessScopeID)
+		db = db.Where(whereBusinessScopeIDEq, q.BusinessScopeID)
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -269,7 +272,7 @@ func (m *Manager) ListServices(q ServiceQuery, scope *common.DataScopeReq) (*Ser
 		db = db.Where(whereStatusEq, q.Status)
 	}
 	if q.BusinessScopeID > 0 {
-		db = db.Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id"))
+		db = db.Where(whereApplicationIDIn, m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -470,8 +473,8 @@ func (m *Manager) ListInstances(q InstanceQuery, scope *common.DataScopeReq) (*I
 		db = db.Where(whereStatusEq, q.Status)
 	}
 	if q.BusinessScopeID > 0 {
-		db = db.Where("service_id IN (?)", m.serviceQuery(scope).
-			Where("application_id IN (?)", m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id")).Select("id"))
+		db = db.Where(whereServiceIDIn, m.serviceQuery(scope).
+			Where(whereApplicationIDIn, m.applicationsUnderScope(q.BusinessScopeID, scope).Select("id")).Select("id"))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -506,17 +509,17 @@ func (m *Manager) ScopeSummary(ctx context.Context, scopeID uint64, scope *commo
 	db := m.root().WithContext(ctx)
 	var summary ScopeSummaryResponse
 	if err := db.Model(&Application{}).Scopes(database.WithDataScope(scope)).
-		Where("business_scope_id = ?", scopeID).Count(&summary.Applications).Error; err != nil {
+		Where(whereBusinessScopeIDEq, scopeID).Count(&summary.Applications).Error; err != nil {
 		return summary, err
 	}
 	scopeApplications := m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).
-		Where("business_scope_id = ?", scopeID).Select("id")
+		Where(whereBusinessScopeIDEq, scopeID).Select("id")
 	if err := db.Model(&Service{}).
-		Where("application_id IN (?)", scopeApplications).Count(&summary.Services).Error; err != nil {
+		Where(whereApplicationIDIn, scopeApplications).Count(&summary.Services).Error; err != nil {
 		return summary, err
 	}
 	if err := m.instanceQuery(scope).WithContext(ctx).
-		Where("service_id IN (?)", m.root().Model(&Service{}).Where("application_id IN (?)", scopeApplications).Select("id")).
+		Where(whereServiceIDIn, m.root().Model(&Service{}).Where(whereApplicationIDIn, scopeApplications).Select("id")).
 		Count(&summary.Instances).Error; err != nil {
 		return summary, err
 	}
@@ -830,17 +833,17 @@ func (m *Manager) ensureTargetUnique(row *ServiceInstance) error {
 }
 
 func (m *Manager) applicationsUnderScope(scopeID uint64, scope *common.DataScopeReq) *gorm.DB {
-	return m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Where("business_scope_id = ?", scopeID)
+	return m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Where(whereBusinessScopeIDEq, scopeID)
 }
 
 func (m *Manager) serviceQuery(scope *common.DataScopeReq) *gorm.DB {
-	db := m.root().Model(&Service{}).Where("application_id IN (?)",
+	db := m.root().Model(&Service{}).Where(whereApplicationIDIn,
 		m.root().Model(&Application{}).Scopes(database.WithDataScope(scope)).Select("id"))
 	return db
 }
 
 func (m *Manager) instanceQuery(scope *common.DataScopeReq) *gorm.DB {
-	return m.root().Model(&ServiceInstance{}).Where("service_id IN (?)",
+	return m.root().Model(&ServiceInstance{}).Where(whereServiceIDIn,
 		m.serviceQuery(scope).Select("id"))
 }
 

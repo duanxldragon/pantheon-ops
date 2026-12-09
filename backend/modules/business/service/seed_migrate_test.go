@@ -12,14 +12,19 @@ import (
 	"gorm.io/gorm"
 )
 
+type legacyMenuRow struct {
+	id, parent                    uint64
+	path, module, mtype, titleKey string
+}
+
 // insertLegacyMenu writes one system_menu row and its fk-less bindings so the
 // fixture below can reproduce the exact upgraded-old state (id159 /business/service).
-func insertLegacyMenu(t *testing.T, db *gorm.DB, id, parent uint64, path, module, mtype, titleKey string) {
+func insertLegacyMenu(t *testing.T, db *gorm.DB, row legacyMenuRow) {
 	t.Helper()
 	now := time.Now()
 	if err := db.Exec("INSERT INTO system_menu (id, parent_id, title_key, path, component, page_perm, perms, type, icon, route_name, module, sort, is_visible, is_cache, created_at, updated_at) VALUES (?, ?, ?, ?, '', '', '', ?, '', '', ?, 0, 1, 0, ?, ?)",
-		id, parent, titleKey, path, mtype, module, now, now).Error; err != nil {
-		t.Fatalf("insert menu %d: %v", id, err)
+		row.id, row.parent, row.titleKey, row.path, row.mtype, row.module, now, now).Error; err != nil {
+		t.Fatalf("insert menu %d: %v", row.id, err)
 	}
 }
 
@@ -46,16 +51,16 @@ func fixtureUpgradedOldMenuDB(t *testing.T) *gorm.DB {
 		t.Fatalf("create menu tables: %v", err)
 	}
 	// Upgraded legacy + current duplicate parents.
-	insertLegacyMenu(t, db, 159, 0, "/business/service", serviceModuleKey, "C", menuTitleKeyService)
-	insertLegacyMenu(t, db, 1818, 0, "/business/service-catalog", serviceModuleKey, "C", menuTitleKeyService)
-	insertLegacyMenu(t, db, 1819, 1818, "/business/service-catalog/applications", serviceModuleKey, "C", menuTitleKeyServiceApplication)
-	insertLegacyMenu(t, db, 1820, 1818, "/business/service-catalog/services", serviceModuleKey, "C", menuTitleKeyServiceService)
-	insertLegacyMenu(t, db, 1821, 1818, "/business/service-catalog/instances", serviceModuleKey, "C", menuTitleKeyServiceInstance)
+	insertLegacyMenu(t, db, legacyMenuRow{159, 0, "/business/service", serviceModuleKey, "C", menuTitleKeyService})
+	insertLegacyMenu(t, db, legacyMenuRow{1818, 0, "/business/service-catalog", serviceModuleKey, "C", menuTitleKeyService})
+	insertLegacyMenu(t, db, legacyMenuRow{1819, 1818, "/business/service-catalog/applications", serviceModuleKey, "C", menuTitleKeyServiceApplication})
+	insertLegacyMenu(t, db, legacyMenuRow{1820, 1818, "/business/service-catalog/services", serviceModuleKey, "C", menuTitleKeyServiceService})
+	insertLegacyMenu(t, db, legacyMenuRow{1821, 1818, "/business/service-catalog/instances", serviceModuleKey, "C", menuTitleKeyServiceInstance})
 	// A user-custom child under the canonical parent (module not owned by
 	// business.service) -> merge must NOT leave it dangling under a deleted parent.
-	insertLegacyMenu(t, db, 4301, 1818, "/business/custom/child", "business.custom", "C", "custom.child.menu")
+	insertLegacyMenu(t, db, legacyMenuRow{4301, 1818, "/business/custom/child", "business.custom", "C", "custom.child.menu"})
 	// Same legacy path but owned elsewhere (a user custom menu) -> must survive.
-	insertLegacyMenu(t, db, 291, 0, "/business/service", "business.custom", "C", "custom.service.menu")
+	insertLegacyMenu(t, db, legacyMenuRow{291, 0, "/business/service", "business.custom", "C", "custom.service.menu"})
 	// Bindings: legacy owns two, canonical owns one unique + one duplicate tenant.
 	insertRoleMenu(t, db, 0, 10, 159)
 	insertRoleMenu(t, db, 7, 20, 159)
@@ -177,7 +182,7 @@ func TestMergeLegacyServiceMenuPromotesOnlyLegacy(t *testing.T) {
 		t.Fatalf("create menu tables: %v", err)
 	}
 	// Only the stale legacy row exists -> promoted in place, keeps current id/path source.
-	insertLegacyMenu(t, db, 159, 0, "/business/service", serviceModuleKey, "C", menuTitleKeyService)
+	insertLegacyMenu(t, db, legacyMenuRow{159, 0, "/business/service", serviceModuleKey, "C", menuTitleKeyService})
 	insertRoleMenu(t, db, 7, 42, 159)
 
 	if err := seedMenus(db); err != nil {

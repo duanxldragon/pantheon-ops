@@ -15,15 +15,18 @@ import (
 )
 
 const (
-	envCodeExistsKey  = "business.bizscope.environment.codeExists"
-	envNotFoundKey    = "business.bizscope.environment.notFound"
-	envStatusInvalid  = "business.bizscope.environment.statusInvalid"
-	envCodeInvalid    = "business.bizscope.environment.codeRequired"
-	envNameRequired   = "business.bizscope.environment.nameRequired"
-	envStatusRequired = "business.bizscope.environment.statusRequired"
-	envTypeInvalid    = "business.bizscope.environment.envTypeInvalid"
-	envTypeRequired   = "business.bizscope.environment.envTypeRequired"
-	activeStatus      = "active"
+	envCodeExistsKey         = "business.bizscope.environment.codeExists"
+	envNotFoundKey           = "business.bizscope.environment.notFound"
+	envStatusInvalid         = "business.bizscope.environment.statusInvalid"
+	envCodeInvalid           = "business.bizscope.environment.codeRequired"
+	envNameRequired          = "business.bizscope.environment.nameRequired"
+	envStatusRequired        = "business.bizscope.environment.statusRequired"
+	envTypeInvalid           = "business.bizscope.environment.envTypeInvalid"
+	envTypeRequired          = "business.bizscope.environment.envTypeRequired"
+	activeStatus             = "active"
+	bizScopeIDWhereClause    = "business_scope_id = ?"
+	bizScopeAndIDWhereClause = "business_scope_id = ? AND id = ?"
+	envOrderByIDAsc          = "id asc"
 )
 
 var validEnvTypes = map[string]bool{"dev": true, "test": true, "prod": true}
@@ -46,7 +49,7 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery, 
 		return nil, err
 	}
 
-	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID))
+	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where(bizScopeIDWhereClause, scopeID))
 	if query.Code != "" {
 		db = db.Where("code LIKE ?", "%"+query.Code+"%")
 	}
@@ -54,7 +57,7 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery, 
 		db = db.Where("name LIKE ?", "%"+query.Name+"%")
 	}
 	if query.Status != "" {
-		db = db.Where("status = ?", query.Status)
+		db = db.Where(bizScopeStatusWhereClause, query.Status)
 	}
 
 	var total int64
@@ -63,7 +66,7 @@ func (s *Service) ListEnvironments(scopeID uint64, query *EnvironmentListQuery, 
 	}
 
 	var rows []BusinessEnvironment
-	if err := db.Order("id asc").Offset((query.Page - 1) * query.PageSize).Limit(query.PageSize).Find(&rows).Error; err != nil {
+	if err := db.Order(envOrderByIDAsc).Offset((query.Page - 1) * query.PageSize).Limit(query.PageSize).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 
@@ -83,9 +86,9 @@ func (s *Service) ListEnvironmentOptions(scopeID uint64, activeOnly bool, dataSc
 	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
 		return nil, err
 	}
-	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where("business_scope_id = ?", scopeID)).Order("id asc")
+	db := s.Scoped(s.db.Model(&BusinessEnvironment{}).Where(bizScopeIDWhereClause, scopeID)).Order(envOrderByIDAsc)
 	if activeOnly {
-		db = db.Where("status = ?", activeStatus)
+		db = db.Where(bizScopeStatusWhereClause, activeStatus)
 	}
 	var rows []BusinessEnvironment
 	if err := db.Find(&rows).Error; err != nil {
@@ -110,8 +113,8 @@ func (s *Service) EnvironmentCodes(ctx context.Context, scopeID uint64) ([]strin
 	var rows []BusinessEnvironment
 	err := s.db.WithContext(ctx).
 		Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx)))).
-		Where("business_scope_id = ?", scopeID).
-		Order("id asc").Find(&rows).Error
+		Where(bizScopeIDWhereClause, scopeID).
+		Order(envOrderByIDAsc).Find(&rows).Error
 	if err != nil {
 		return nil, false, err
 	}
@@ -177,7 +180,7 @@ func (s *Service) CreateEnvironment(scopeID uint64, req *CreateEnvironmentReques
 }
 
 // UpdateEnvironment updates the provided fields of an existing environment.
-func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnvironmentRequest, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
+func (s *Service) UpdateEnvironment(scopeID, id uint64, req *UpdateEnvironmentRequest, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
@@ -188,51 +191,17 @@ func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnviro
 		return nil, err
 	}
 	var row BusinessEnvironment
-	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
+	if err := s.Scoped(s.db).Where(bizScopeAndIDWhereClause, scopeID, id).First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New(envNotFoundKey)
 		}
 		return nil, err
 	}
-	if req.Code != nil {
-		code := strings.TrimSpace(*req.Code)
-		if code == "" {
-			return nil, errors.New(envCodeInvalid)
-		}
-		if s.environmentCodeExists(scopeID, code, id) {
-			return nil, errors.New(envCodeExistsKey)
-		}
-		row.Code = code
+	if err := s.updateEnvironmentCode(scopeID, id, req.Code, &row); err != nil {
+		return nil, err
 	}
-	if req.Name != nil {
-		name := strings.TrimSpace(*req.Name)
-		if name == "" {
-			return nil, errors.New(envNameRequired)
-		}
-		row.Name = name
-	}
-	if req.EnvType != nil {
-		envType := strings.TrimSpace(*req.EnvType)
-		if envType == "" {
-			return nil, errors.New(envTypeRequired)
-		}
-		if !validEnvTypes[envType] {
-			return nil, errors.New(envTypeInvalid)
-		}
-		row.EnvType = envType
-	}
-	if req.Status != nil {
-		status := strings.TrimSpace(*req.Status)
-		if status == "" {
-			return nil, errors.New(envStatusRequired)
-		}
-		if !validEnvironmentStatus(status) {
-			return nil, errors.New(envStatusInvalid)
-		}
-		row.Status = status
-	}
-	if req.Remark != nil {
-		row.Remark = strings.TrimSpace(*req.Remark)
+	if err := applyEnvironmentMetadata(req, &row); err != nil {
+		return nil, err
 	}
 	if err := s.db.Save(&row).Error; err != nil {
 		return nil, err
@@ -241,15 +210,80 @@ func (s *Service) UpdateEnvironment(scopeID uint64, id uint64, req *UpdateEnviro
 	return &resp, nil
 }
 
+func (s *Service) updateEnvironmentCode(scopeID, id uint64, rawCode *string, row *BusinessEnvironment) error {
+	if rawCode == nil {
+		return nil
+	}
+	code := strings.TrimSpace(*rawCode)
+	if code == "" {
+		return errors.New(envCodeInvalid)
+	}
+	if s.environmentCodeExists(scopeID, code, id) {
+		return errors.New(envCodeExistsKey)
+	}
+	row.Code = code
+	return nil
+}
+
+func applyEnvironmentMetadata(req *UpdateEnvironmentRequest, row *BusinessEnvironment) error {
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			return errors.New(envNameRequired)
+		}
+		row.Name = name
+	}
+	if req.EnvType != nil {
+		envType, err := validateEnvTypeValue(*req.EnvType)
+		if err != nil {
+			return err
+		}
+		row.EnvType = envType
+	}
+	if req.Status != nil {
+		status, err := validateEnvStatusValue(*req.Status)
+		if err != nil {
+			return err
+		}
+		row.Status = status
+	}
+	if req.Remark != nil {
+		row.Remark = strings.TrimSpace(*req.Remark)
+	}
+	return nil
+}
+
+func validateEnvTypeValue(raw string) (string, error) {
+	envType := strings.TrimSpace(raw)
+	if envType == "" {
+		return "", errors.New(envTypeRequired)
+	}
+	if !validEnvTypes[envType] {
+		return "", errors.New(envTypeInvalid)
+	}
+	return envType, nil
+}
+
+func validateEnvStatusValue(raw string) (string, error) {
+	status := strings.TrimSpace(raw)
+	if status == "" {
+		return "", errors.New(envStatusRequired)
+	}
+	if !validEnvironmentStatus(status) {
+		return "", errors.New(envStatusInvalid)
+	}
+	return status, nil
+}
+
 // DeleteEnvironment removes an environment; it fails if none exists.
-func (s *Service) DeleteEnvironment(scopeID uint64, id uint64, dataScopes ...*common.DataScopeReq) error {
+func (s *Service) DeleteEnvironment(scopeID, id uint64, dataScopes ...*common.DataScopeReq) error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
 	if err := s.requireScopeVisible(scopeID, firstDataScope(dataScopes)); err != nil {
 		return err
 	}
-	result := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).Delete(&BusinessEnvironment{})
+	result := s.Scoped(s.db).Where(bizScopeAndIDWhereClause, scopeID, id).Delete(&BusinessEnvironment{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -260,7 +294,7 @@ func (s *Service) DeleteEnvironment(scopeID uint64, id uint64, dataScopes ...*co
 }
 
 // GetEnvironment returns a single environment for a business scope.
-func (s *Service) GetEnvironment(scopeID uint64, id uint64, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
+func (s *Service) GetEnvironment(scopeID, id uint64, dataScopes ...*common.DataScopeReq) (*EnvironmentListResp, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
 	}
@@ -268,7 +302,7 @@ func (s *Service) GetEnvironment(scopeID uint64, id uint64, dataScopes ...*commo
 		return nil, err
 	}
 	var row BusinessEnvironment
-	if err := s.Scoped(s.db).Where("business_scope_id = ? AND id = ?", scopeID, id).First(&row).Error; err != nil {
+	if err := s.Scoped(s.db).Where(bizScopeAndIDWhereClause, scopeID, id).First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errors.New(envNotFoundKey)
 		}

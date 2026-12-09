@@ -87,13 +87,11 @@ func (c *TenantOIDCConfig) Validate() error {
 	if c == nil {
 		return fmt.Errorf("%w: nil config", ErrOIDCConfigInvalid)
 	}
-	issuer := strings.TrimSpace(c.IssuerURL)
-	if issuer == "" {
+	if strings.TrimSpace(c.IssuerURL) == "" {
 		return fmt.Errorf("%w: issuerUrl is required", ErrOIDCConfigInvalid)
 	}
-	parsed, err := url.Parse(issuer)
-	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Host == "" {
-		return fmt.Errorf("%w: issuerUrl must be a valid https URL", ErrOIDCConfigInvalid)
+	if err := validateOIDCHTTPSURL(c.IssuerURL, "issuerUrl"); err != nil {
+		return err
 	}
 	if strings.TrimSpace(c.ClientID) == "" {
 		return fmt.Errorf("%w: clientId is required", ErrOIDCConfigInvalid)
@@ -104,36 +102,46 @@ func (c *TenantOIDCConfig) Validate() error {
 	if c.TokenTTLSeconds < MinOIDCTokenTTLSeconds || c.TokenTTLSeconds > MaxOIDCTokenTTLSeconds {
 		return fmt.Errorf("%w: tokenTtlSeconds must be between %d and %d", ErrOIDCConfigInvalid, MinOIDCTokenTTLSeconds, MaxOIDCTokenTTLSeconds)
 	}
-	if strings.TrimSpace(c.UsernameClaim) == "" {
+	if err := c.normalizeAndValidateClaims(); err != nil {
+		return err
+	}
+	if c.RevocationEndpoint != "" {
+		return validateOIDCHTTPSURL(c.RevocationEndpoint, "revocationEndpoint")
+	}
+	return nil
+}
+
+func validateOIDCHTTPSURL(raw, fieldName string) error {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.Host == "" {
+		return fmt.Errorf("%w: %s must be a valid https URL", ErrOIDCConfigInvalid, fieldName)
+	}
+	return nil
+}
+
+func (c *TenantOIDCConfig) normalizeAndValidateClaims() error {
+	c.UsernameClaim = strings.TrimSpace(c.UsernameClaim)
+	if c.UsernameClaim == "" {
 		c.UsernameClaim = DefaultOIDCUsernameClaim
-	} else {
-		c.UsernameClaim = strings.TrimSpace(c.UsernameClaim)
-		if c.UsernameClaim != DefaultOIDCUsernameClaim {
-			return fmt.Errorf("%w: usernameClaim must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernameClaim)
-		}
+	}
+	if c.UsernameClaim != DefaultOIDCUsernameClaim {
+		return fmt.Errorf("%w: usernameClaim must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernameClaim)
 	}
 	trimmedPrefix := strings.TrimSpace(c.UsernamePrefix)
 	if trimmedPrefix == "" {
-		c.UsernamePrefix = DefaultOIDCUsernamePrefix
-	} else if trimmedPrefix != DefaultOIDCUsernamePrefix {
-		return fmt.Errorf("%w: usernamePrefix must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernamePrefix)
-	} else {
-		c.UsernamePrefix = trimmedPrefix
+		trimmedPrefix = DefaultOIDCUsernamePrefix
 	}
-	if strings.TrimSpace(c.GroupsClaim) == "" {
+	if trimmedPrefix != DefaultOIDCUsernamePrefix {
+		return fmt.Errorf("%w: usernamePrefix must be %q to match canonical RBAC subjects", ErrOIDCConfigInvalid, DefaultOIDCUsernamePrefix)
+	}
+	c.UsernamePrefix = trimmedPrefix
+	c.GroupsClaim = strings.TrimSpace(c.GroupsClaim)
+	if c.GroupsClaim == "" {
 		c.GroupsClaim = DefaultOIDCGroupsClaim
-	} else {
-		c.GroupsClaim = strings.TrimSpace(c.GroupsClaim)
 	}
 	c.GroupsPrefix = strings.TrimSpace(c.GroupsPrefix)
 	if c.GroupsPrefix != DefaultOIDCGroupsPrefix {
 		return fmt.Errorf("%w: groupsPrefix must be empty because tenant groups already carry %q", ErrOIDCConfigInvalid, ImpersonationSubjectPrefix)
-	}
-	if c.RevocationEndpoint != "" {
-		revURL, err := url.Parse(strings.TrimSpace(c.RevocationEndpoint))
-		if err != nil || !strings.EqualFold(revURL.Scheme, "https") || revURL.Host == "" {
-			return fmt.Errorf("%w: revocationEndpoint must be a valid https URL", ErrOIDCConfigInvalid)
-		}
 	}
 	return nil
 }

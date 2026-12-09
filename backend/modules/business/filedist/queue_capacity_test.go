@@ -113,7 +113,7 @@ func TestDistributionPanicFailsOnlyItsTarget(t *testing.T) {
 	if failed.Status != statusFailed || failed.Error != "business.filedist.task.transferFailed" {
 		t.Fatalf("panicking target = %q/%q; want failed transfer marker", failed.Status, failed.Error)
 	}
-	if engine.ctx.Err() != nil {
+	if engine.engineContext().Err() != nil {
 		t.Fatal("panic stopped the engine")
 	}
 

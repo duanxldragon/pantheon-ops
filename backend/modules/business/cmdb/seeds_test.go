@@ -218,7 +218,7 @@ func mustCreateCmdbSeedTables(t *testing.T, db *gorm.DB) {
 	}
 }
 
-func assertCmdbRecordCount(t *testing.T, db *gorm.DB, table string, where string, expected int64) {
+func assertCmdbRecordCount(t *testing.T, db *gorm.DB, table, where string, expected int64) {
 	t.Helper()
 	var count int64
 	if err := db.Table(table).Where(where).Count(&count).Error; err != nil {

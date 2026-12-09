@@ -128,7 +128,7 @@ func (s *DatasourceService) Create(dto DatasourceDTO, createdBy string, scopes .
 			}
 		}
 		if dto.IsDefault {
-			if err := tx.Model(&PrometheusDatasource{}).Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(scope)).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
+			if err := tx.Model(&PrometheusDatasource{}).Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(scope)).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
 				return err
 			}
 		}
@@ -222,11 +222,11 @@ func (s *DatasourceService) Update(id uint64, dto DatasourceDTO, scopes ...*comm
 			}
 		}
 		var record PrometheusDatasource
-		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(scope)).Clauses(clause.Locking{Strength: "UPDATE"}).First(&record, id).Error; err != nil {
+		if err := tx.Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(scope)).Clauses(clause.Locking{Strength: "UPDATE"}).First(&record, id).Error; err != nil {
 			return err
 		}
 		if dto.IsDefault {
-			if err := tx.Model(&PrometheusDatasource{}).Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(scope)).Where("is_default = ? AND id != ?", true, id).Update("is_default", false).Error; err != nil {
+			if err := tx.Model(&PrometheusDatasource{}).Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(scope)).Where("is_default = ? AND id != ?", true, id).Update("is_default", false).Error; err != nil {
 				return err
 			}
 		}
@@ -256,7 +256,7 @@ func (s *DatasourceService) Delete(id uint64, scopes ...*common.DataScopeReq) er
 	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var record PrometheusDatasource
-		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(scope)).Clauses(clause.Locking{Strength: "UPDATE"}).First(&record, id).Error; err != nil {
+		if err := tx.Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(scope)).Clauses(clause.Locking{Strength: "UPDATE"}).First(&record, id).Error; err != nil {
 			return err
 		}
 		var count int64
@@ -298,7 +298,16 @@ func (s *DatasourceService) testConnectionRecord(record *PrometheusDatasource) (
 	}
 
 	// Test connection
-	healthy, err := testDatasourceConnectionContext(s.db.Statement.Context, s.ssrfValidator, record.Type, record.URL, record.Username, password, bearerToken, record.Timeout, func() error { return s.recheckRecord(record) })
+	healthy, err := testDatasourceConnectionContext(s.db.Statement.Context, datasourceConnectionProbe{
+		validator:      s.ssrfValidator,
+		datasourceType: record.Type,
+		rawURL:         record.URL,
+		username:       record.Username,
+		password:       password,
+		bearerToken:    bearerToken,
+		timeout:        record.Timeout,
+		checkpoint:     func() error { return s.recheckRecord(record) },
+	})
 	if checkErr := s.recheckRecord(record); checkErr != nil {
 		return false, checkErr
 	}
@@ -648,33 +657,52 @@ func applyDatasourceAuth(req *http.Request, username, password, bearerToken stri
 	}
 }
 
+type datasourceConnectionProbe struct {
+	validator      *ssrf.Validator
+	datasourceType string
+	rawURL         string
+	username       string
+	password       string
+	bearerToken    string
+	timeout        int
+	checkpoint     func() error
+}
+
 func testDatasourceConnection(datasourceType, rawURL, username, password, bearerToken string, timeout int) (bool, error) {
 	validator := ssrf.DefaultValidator()
 	validator.AllowedPorts = observabilityAllowedPorts()
-	return testDatasourceConnectionContext(context.Background(), validator, datasourceType, rawURL, username, password, bearerToken, timeout, nil)
+	return testDatasourceConnectionContext(context.Background(), datasourceConnectionProbe{
+		validator:      validator,
+		datasourceType: datasourceType,
+		rawURL:         rawURL,
+		username:       username,
+		password:       password,
+		bearerToken:    bearerToken,
+		timeout:        timeout,
+	})
 }
 
-func testDatasourceConnectionContext(parent context.Context, validator *ssrf.Validator, datasourceType, rawURL, username, password, bearerToken string, timeout int, checkpoint func() error) (bool, error) {
+func testDatasourceConnectionContext(parent context.Context, probe datasourceConnectionProbe) (bool, error) {
 	if err := parent.Err(); err != nil {
 		return false, err
 	}
-	if validator == nil {
+	if probe.validator == nil {
 		return false, ErrWorkspaceDenied
 	}
 	// SSRF Protection: Validate URL before testing connection
-	if err := validator.ValidateURL(rawURL); err != nil {
+	if err := probe.validator.ValidateURL(probe.rawURL); err != nil {
 		return false, fmt.Errorf("observability.datasource_invalid_url: %w", err)
 	}
 
-	timeout = normalizeTimeout(timeout)
+	timeout := normalizeTimeout(probe.timeout)
 	ctx, cancel := context.WithTimeout(parent, time.Duration(timeout)*time.Second)
 	defer cancel()
 
 	testPath := "/api/v1/status/config"
-	if datasourceType == "loki" || datasourceType == sourceKindTempo {
+	if probe.datasourceType == "loki" || probe.datasourceType == sourceKindTempo {
 		testPath = "/ready"
 	}
-	baseURL, err := url.Parse(rawURL)
+	baseURL, err := url.Parse(probe.rawURL)
 	if err != nil {
 		return false, err
 	}
@@ -685,12 +713,12 @@ func testDatasourceConnectionContext(parent context.Context, validator *ssrf.Val
 		return false, err
 	}
 
-	applyDatasourceAuth(req, username, password, bearerToken)
+	applyDatasourceAuth(req, probe.username, probe.password, probe.bearerToken)
 
 	// SSRF Protection: Use validator's HTTP client with redirect protection
-	client := validator.CreateHTTPClient(time.Duration(timeout) * time.Second)
-	if checkpoint != nil {
-		if err := checkpoint(); err != nil {
+	client := probe.validator.CreateHTTPClient(time.Duration(timeout) * time.Second)
+	if probe.checkpoint != nil {
+		if err := probe.checkpoint(); err != nil {
 			return false, err
 		}
 	}
@@ -704,7 +732,7 @@ func testDatasourceConnectionContext(parent context.Context, validator *ssrf.Val
 	if resp.StatusCode != http.StatusOK {
 		return false, fmt.Errorf("observability.datasource_test_status_%d", resp.StatusCode)
 	}
-	if datasourceType == "loki" || datasourceType == sourceKindTempo {
+	if probe.datasourceType == "loki" || probe.datasourceType == sourceKindTempo {
 		return true, nil
 	}
 
@@ -736,7 +764,7 @@ func (s *DatasourceService) WithTenantContext(tc *tenant.Context) (*DatasourceSe
 	copied.tenantBound = true
 	return &copied, nil
 }
-func (s *DatasourceService) tenantDB() *gorm.DB { return s.db.Where("tenant_id = ?", s.tenantID) }
+func (s *DatasourceService) tenantDB() *gorm.DB { return s.db.Where(tenantIDWhereClause, s.tenantID) }
 
 func (s *DatasourceService) recheckRecord(record *PrometheusDatasource) error {
 	if err := s.db.Statement.Context.Err(); err != nil {

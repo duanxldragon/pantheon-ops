@@ -95,18 +95,7 @@ func applyFileScope(db *gorm.DB, scope *common.DataScopeReq) *gorm.DB {
 
 // applyTaskScope mirrors applyFileScope for distribution tasks.
 func applyTaskScope(db *gorm.DB, scope *common.DataScopeReq) *gorm.DB {
-	mode, ok := resolveFileDistScope(scope)
-	if !ok {
-		return db.Where("1 = 0")
-	}
-	switch mode {
-	case fileDistScopeSelf:
-		return db.Where("owner_id = ?", scope.UserID)
-	case fileDistScopeDept:
-		return db.Where("dept_id = ?", scope.DeptID)
-	default:
-		return db
-	}
+	return applyFileScope(db, scope)
 }
 
 // scopesOf returns the first optional scope; nil means the trusted system path

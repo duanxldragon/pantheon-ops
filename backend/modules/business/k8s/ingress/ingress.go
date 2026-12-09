@@ -31,6 +31,7 @@ const (
 	msgParamInvalid     = "common.param_invalid"
 	msgIngressConflict  = "k8s.ingress.resource_version_conflict"
 	msgIngressNotFound  = "k8s.ingress.not_found"
+	msgPermissionDenied = "k8s.rbac.permission_denied"
 	codeConflict        = 409
 	opTimeout           = 30 * time.Second
 	ingressStatusActive = "active"
@@ -498,7 +499,7 @@ func (h *IngressHandler) SyncCluster(c *gin.Context) {
 	namespace := strings.TrimSpace(req.Namespace)
 	if h.rbacSvc != nil && namespace != "" &&
 		!h.rbacSvc.CheckHandlerPermission(c, req.ClusterID, namespace, rbac.ResourceTypeIngress, rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	result, err := h.service(c).SyncIngresses(req.ClusterID, req.Namespace, common.GetDataScope(c))
@@ -534,7 +535,7 @@ func (h *IngressHandler) Sync(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeIngress, rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	record, err := h.service(c).Sync(id, common.GetDataScope(c))
@@ -555,7 +556,7 @@ func (h *IngressHandler) Delete(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeIngress, rbac.ActionDelete) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := h.service(c).DeleteWithResourceVersion(id, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -58,6 +58,288 @@ const emptyQuery: BizScopeListQuery = {
   pageSize: 20,
 };
 
+async function fetchBizScopesPage(
+  nextQuery: BizScopeListQuery,
+  nextKeyword: string,
+): Promise<{ items: BizScopeRow[]; total: number }> {
+  const trimmedKeyword = nextKeyword.trim();
+  if (!trimmedKeyword) {
+    return getBizScopeList(nextQuery);
+  }
+  const baseFilter: BizScopeListQuery = {
+    owner: nextQuery.owner,
+    environment: nextQuery.environment,
+    status: nextQuery.status,
+    page: 1,
+    pageSize: 100,
+  };
+  const [byName, byCode] = await Promise.all([
+    getBizScopeList({ ...baseFilter, name: trimmedKeyword, code: nextQuery.code }),
+    getBizScopeList({ ...baseFilter, code: trimmedKeyword, name: nextQuery.name }),
+  ]);
+  const mergedMap = new Map<number, BizScopeRow>();
+  for (const row of [...byName.items, ...byCode.items]) {
+    mergedMap.set(row.id, row);
+  }
+  const merged = Array.from(mergedMap.values()).sort((a, b) => b.id - a.id);
+  const currentPage = nextQuery.page || 1;
+  const currentSize = nextQuery.pageSize || 20;
+  const start = (currentPage - 1) * currentSize;
+  return {
+    items: merged.slice(start, start + currentSize),
+    total: merged.length,
+  };
+}
+
+function buildBizScopeExportFilter(query: BizScopeListQuery, keyword: string) {
+  const trimmedKeyword = keyword.trim();
+  return {
+    code: query.code || undefined,
+    name: query.name || trimmedKeyword || undefined,
+    owner: query.owner || undefined,
+    environment: query.environment || undefined,
+    status: query.status || undefined,
+  };
+}
+
+interface BizScopeRowActionsProps {
+  readonly row: BizScopeRow;
+  readonly canView: boolean;
+  readonly canUpdate: boolean;
+  readonly canDelete: boolean;
+  readonly onView: (row: BizScopeRow) => void;
+  readonly onEdit: (row: BizScopeRow) => void;
+  readonly onDelete: (row: BizScopeRow) => Promise<void>;
+}
+
+function BizScopeRowActions({
+  row,
+  canView,
+  canUpdate,
+  canDelete,
+  onView,
+  onEdit,
+  onDelete,
+}: Readonly<BizScopeRowActionsProps>) {
+  const { t } = useTranslation();
+  return (
+    <Space className="system-list__actions">
+      {canView ? (
+        <Button type="text" size="small" icon={<IconEye />} onClick={() => onView(row)}>
+          {t('common.detail')}
+        </Button>
+      ) : null}
+      {canUpdate ? (
+        <Button type="text" size="small" icon={<IconEdit />} onClick={() => onEdit(row)}>
+          {t('common.edit')}
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Popconfirm title={t('business.bizscope.deleteConfirm')} onOk={() => onDelete(row)}>
+          <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+            {t('common.delete')}
+          </Button>
+        </Popconfirm>
+      ) : null}
+    </Space>
+  );
+}
+
+function buildBizScopeColumns(options: {
+  t: (key: string) => string;
+  canView: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  onView: (row: BizScopeRow) => void;
+  onEdit: (row: BizScopeRow) => void;
+  onDelete: (row: BizScopeRow) => Promise<void>;
+}): ColumnProps<BizScopeRow>[] {
+  const { t, canView, canUpdate, canDelete, onView, onEdit, onDelete } = options;
+  return [
+    {
+      title: t('business.bizscope.field.code'),
+      dataIndex: 'code',
+      width: 160,
+      render: (_: unknown, row) => <Tag color="arcoblue">{row.code}</Tag>,
+    },
+    {
+      title: t('business.bizscope.field.name'),
+      dataIndex: 'name',
+      width: 180,
+      render: (_: unknown, row) =>
+        canView ? <Link to={`/business/business-scope/${row.id}`}>{row.name}</Link> : row.name,
+    },
+    {
+      title: t('business.bizscope.field.owner'),
+      dataIndex: 'owner',
+      width: 140,
+      render: (_: unknown, row) => row.owner || '-',
+    },
+    {
+      title: t('business.bizscope.field.environment'),
+      dataIndex: 'environment',
+      width: 120,
+      render: (_: unknown, row) => t(`business.bizscope.environment.${row.environment}`),
+    },
+    {
+      title: t('business.bizscope.field.status'),
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, row) => (
+        <Tag color={row.status === 'active' ? 'green' : 'gray'}>
+          {t(`business.bizscope.status.${row.status}`)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('business.bizscope.field.remark'),
+      dataIndex: 'remark',
+      render: (_: unknown, row) => row.remark || '-',
+    },
+    {
+      title: t('common.action'),
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <BizScopeRowActions
+          row={row}
+          canView={canView}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          onView={onView}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ),
+    },
+  ];
+}
+
+interface BizScopeHeaderActionsProps {
+  readonly canCreate: boolean;
+  readonly canExport: boolean;
+  readonly canImport: boolean;
+  readonly onAdd: () => void;
+  readonly onExport: () => void;
+  readonly onDownloadTemplate: () => void;
+  readonly onImport: (file: File) => Promise<void>;
+}
+
+function BizScopeHeaderActions({
+  canCreate,
+  canExport,
+  canImport,
+  onAdd,
+  onExport,
+  onDownloadTemplate,
+  onImport,
+}: Readonly<BizScopeHeaderActionsProps>) {
+  const { t } = useTranslation();
+  if (!canCreate && !canExport && !canImport) {
+    return null;
+  }
+  let utilityActions: ReactNode;
+  if (canExport || canImport) {
+    utilityActions = (
+      <>
+        {canExport ? (
+          <Button icon={<IconDownload />} onClick={onExport}>
+            {t('common.export')}
+          </Button>
+        ) : null}
+        {canImport ? (
+          <>
+            <Button icon={<IconDownload />} onClick={onDownloadTemplate}>
+              {t('common.downloadTemplate')}
+            </Button>
+            <ImportCsvButton disabled={!canImport} onSelect={onImport}>
+              {t('common.import')}
+            </ImportCsvButton>
+          </>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <ListHeaderActions
+      primary={
+        canCreate ? (
+          <Button type="primary" icon={<IconPlus />} onClick={onAdd}>
+            {t('common.add')}
+          </Button>
+        ) : undefined
+      }
+      utility={utilityActions}
+    />
+  );
+}
+
+interface BizScopeTableCardProps {
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly data: BizScopeRow[];
+  readonly columns: ColumnProps<BizScopeRow>[];
+  readonly selectedRowKeys: Array<string | number>;
+  readonly onSelectionChange: (rowKeys: Array<string | number>) => void;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+  readonly onPageChange: (page: number, pageSize: number) => void;
+  readonly onRetry: () => void;
+}
+
+function BizScopeTableCard({
+  loading,
+  error,
+  data,
+  columns,
+  selectedRowKeys,
+  onSelectionChange,
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  onRetry,
+}: Readonly<BizScopeTableCardProps>) {
+  const { t } = useTranslation();
+  if (data.length === 0) {
+    return (
+      <Card className="page-panel system-list__table-card">
+        {loading ? <PageLoading /> : null}
+        {error ? <PageError onRetry={onRetry} /> : null}
+        {!loading && !error ? <PageEmpty description={t('business.bizscope.empty')} /> : null}
+      </Card>
+    );
+  }
+  return (
+    <Card className="page-panel system-list__table-card">
+      <AppTable
+        className="system-list__table"
+        rowKey="id"
+        loading={loading}
+        data={data}
+        columns={columns}
+        scroll={{ x: 'max-content' }}
+        rowSelection={{
+          type: 'checkbox',
+          selectedRowKeys,
+          checkCrossPage: true,
+          preserveSelectedRowKeys: true,
+          fixed: true,
+          onChange: onSelectionChange,
+        }}
+        pagination={buildStandardPagination(t, {
+          current: page,
+          pageSize,
+          total,
+          onChange: onPageChange,
+          pageSizeChangeResetCurrent: true,
+        })}
+      />
+    </Card>
+  );
+}
+
 export default function BizScopeList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -85,34 +367,9 @@ export default function BizScopeList() {
     setLoading(true);
     setError(null);
     try {
-      const trimmedKeyword = nextKeyword.trim();
-      if (trimmedKeyword) {
-        const baseFilter: BizScopeListQuery = {
-          owner: nextQuery.owner,
-          environment: nextQuery.environment,
-          status: nextQuery.status,
-          page: 1,
-          pageSize: 100,
-        };
-        const [byName, byCode] = await Promise.all([
-          getBizScopeList({ ...baseFilter, name: trimmedKeyword, code: nextQuery.code }),
-          getBizScopeList({ ...baseFilter, code: trimmedKeyword, name: nextQuery.name }),
-        ]);
-        const mergedMap = new Map<number, BizScopeRow>();
-        for (const row of [...byName.items, ...byCode.items]) {
-          mergedMap.set(row.id, row);
-        }
-        const merged = Array.from(mergedMap.values()).sort((a, b) => b.id - a.id);
-        const currentPage = nextQuery.page || 1;
-        const currentSize = nextQuery.pageSize || 20;
-        const start = (currentPage - 1) * currentSize;
-        setData(merged.slice(start, start + currentSize));
-        setTotal(merged.length);
-      } else {
-        const result = await getBizScopeList(nextQuery);
-        setData(result.items);
-        setTotal(result.total);
-      }
+      const result = await fetchBizScopesPage(nextQuery, nextKeyword);
+      setData(result.items);
+      setTotal(result.total);
     } catch (requestError) {
       setError(requestError);
       Message.error(t('common.loadFailed'));
@@ -174,6 +431,11 @@ export default function BizScopeList() {
     setQuery((current) => ({ ...current, ...patch, page: 1 }));
   };
 
+  const closeModal = () => {
+    setVisible(false);
+    setEditing(null);
+  };
+
   const handleSubmit = async (values: BizScopePayload) => {
     setSubmitting(true);
     try {
@@ -184,8 +446,7 @@ export default function BizScopeList() {
         await createBizScope(values);
         Message.success(t('common.createSuccess'));
       }
-      setVisible(false);
-      setEditing(null);
+      closeModal();
       await loadData(query);
     } finally {
       setSubmitting(false);
@@ -209,14 +470,7 @@ export default function BizScopeList() {
 
   const handleExport = async () => {
     try {
-      const trimmedKeyword = keyword.trim();
-      await exportBizScopes({
-        code: query.code || undefined,
-        name: query.name || trimmedKeyword || undefined,
-        owner: query.owner || undefined,
-        environment: query.environment || undefined,
-        status: query.status || undefined,
-      });
+      await exportBizScopes(buildBizScopeExportFilter(query, keyword));
       Message.success(t('common.exportSuccess'));
     } catch {
       Message.error(t('common.exportFailed'));
@@ -249,100 +503,36 @@ export default function BizScopeList() {
   };
 
   const columns = useMemo<ColumnProps<BizScopeRow>[]>(
-    () => [
-      {
-        title: t('business.bizscope.field.code'),
-        dataIndex: 'code',
-        width: 160,
-        render: (_: unknown, row) => <Tag color="arcoblue">{row.code}</Tag>,
-      },
-      {
-        title: t('business.bizscope.field.name'),
-        dataIndex: 'name',
-        width: 180,
-        render: (_: unknown, row) =>
-          canView ? (
-            <Link to={`/business/business-scope/${row.id}`}>{row.name}</Link>
-          ) : (
-            row.name
-          ),
-      },
-      {
-        title: t('business.bizscope.field.owner'),
-        dataIndex: 'owner',
-        width: 140,
-        render: (_: unknown, row) => row.owner || '-',
-      },
-      {
-        title: t('business.bizscope.field.environment'),
-        dataIndex: 'environment',
-        width: 120,
-        render: (_: unknown, row) => t(`business.bizscope.environment.${row.environment}`),
-      },
-      {
-        title: t('business.bizscope.field.status'),
-        dataIndex: 'status',
-        width: 120,
-        render: (_: unknown, row) => (
-          <Tag color={row.status === 'active' ? 'green' : 'gray'}>
-            {t(`business.bizscope.status.${row.status}`)}
-          </Tag>
-        ),
-      },
-      {
-        title: t('business.bizscope.field.remark'),
-        dataIndex: 'remark',
-        render: (_: unknown, row) => row.remark || '-',
-      },
-      {
-        title: t('common.action'),
-        width: TABLE_ACTION_COLUMN_WIDTH.medium,
-        fixed: 'right',
-        render: (_: unknown, row) => (
-          <Space className="system-list__actions">
-            {canView ? (
-              <Button
-                type="text"
-                size="small"
-                icon={<IconEye />}
-                onClick={() => navigate(`/business/business-scope/${row.id}`)}
-              >
-                {t('common.detail')}
-              </Button>
-            ) : null}
-            {canUpdate ? (
-              <Button
-                type="text"
-                size="small"
-                icon={<IconEdit />}
-                onClick={() => {
-                  setEditing(row);
-                  setVisible(true);
-                }}
-              >
-                {t('common.edit')}
-              </Button>
-            ) : null}
-            {canDelete ? (
-              <Popconfirm
-                title={t('business.bizscope.deleteConfirm')}
-                onOk={async () => {
-                  await deleteBizScope(row.id);
-                  Message.success(t('common.deleteSuccess'));
-                  await loadData(query);
-                }}
-              >
-                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
-        ),
-      },
-    ],
+    () =>
+      buildBizScopeColumns({
+        t,
+        canView,
+        canUpdate,
+        canDelete,
+        onView: (row) => navigate(`/business/business-scope/${row.id}`),
+        onEdit: (row) => {
+          setEditing(row);
+          setVisible(true);
+        },
+        onDelete: async (row) => {
+          await deleteBizScope(row.id);
+          Message.success(t('common.deleteSuccess'));
+          await loadData(query);
+        },
+      }),
     [canDelete, canUpdate, canView, loadData, navigate, query, t],
   );
+
+  const hasActiveFilters = Boolean(
+    keyword || query.code || query.name || query.owner || query.environment || query.status,
+  );
+  const handlePageChange = (nextPage: number, nextPageSize: number) => {
+    setQuery((current) => ({
+      ...current,
+      page: nextPage || 1,
+      pageSize: nextPageSize > 0 ? nextPageSize : current.pageSize || 20,
+    }));
+  };
 
   return (
     <PageContainer>
@@ -413,7 +603,7 @@ export default function BizScopeList() {
             </Space>
           }
           advancedActiveCount={Number(Boolean(query.code)) + Number(Boolean(query.owner))}
-          hasActiveFilters={Boolean(keyword || query.code || query.name || query.owner || query.environment || query.status)}
+          hasActiveFilters={hasActiveFilters}
           onClearAll={() => {
             setKeyword('');
             setSelectedRowKeys([]);
@@ -427,53 +617,24 @@ export default function BizScopeList() {
           clearSuccessText={t('common.clearSelectionSuccess')}
           onClear={() => setSelectedRowKeys([])}
           prefixActions={
-            canCreate || canExport || canImport ? (
-              <ListHeaderActions
-                primary={
-                  canCreate ? (
-                    <Button
-                      type="primary"
-                      icon={<IconPlus />}
-                      onClick={() => {
-                        setEditing(null);
-                        setVisible(true);
-                      }}
-                    >
-                      {t('common.add')}
-                    </Button>
-                  ) : undefined
-                }
-                utility={
-                  canExport || canImport ? (
-                    <>
-                      {canExport && (
-                        <Button icon={<IconDownload />} onClick={handleExport}>
-                          {t('common.export')}
-                        </Button>
-                      )}
-                      {canImport && (
-                        <>
-                          <Button icon={<IconDownload />} onClick={handleDownloadTemplate}>
-                            {t('common.downloadTemplate')}
-                          </Button>
-                          <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
-                            {t('common.import')}
-                          </ImportCsvButton>
-                        </>
-                      )}
-                    </>
-                  ) : undefined
-                }
-              />
-            ) : undefined
+            <BizScopeHeaderActions
+              canCreate={canCreate}
+              canExport={canExport}
+              canImport={canImport}
+              onAdd={() => {
+                setEditing(null);
+                setVisible(true);
+              }}
+              onExport={() => void handleExport()}
+              onDownloadTemplate={() => void handleDownloadTemplate()}
+              onImport={handleImport}
+            />
           }
           actions={
             canDelete ? (
               <Popconfirm
                 title={t('common.deleteConfirm')}
-                onOk={async () => {
-                  await handleBatchDelete();
-                }}
+                onOk={handleBatchDelete}
                 disabled={selectedRowKeys.length === 0 || submitting}
               >
                 <Button
@@ -488,46 +649,19 @@ export default function BizScopeList() {
             ) : undefined
           }
         />
-        <Card className="page-panel system-list__table-card">
-          {loading && data.length === 0 ? <PageLoading /> : null}
-          {error && data.length === 0 ? (
-            <PageError onRetry={() => void loadData(query, keyword)} />
-          ) : null}
-          {!loading && !error && data.length === 0 ? (
-            <PageEmpty description={t('business.bizscope.empty')} />
-          ) : null}
-          {!(error && data.length === 0) && data.length > 0 ? (
-            <AppTable
-              className="system-list__table"
-              rowKey="id"
-              loading={loading}
-              data={data}
-              columns={columns}
-              scroll={{ x: 'max-content' }}
-              rowSelection={{
-                type: 'checkbox',
-                selectedRowKeys,
-                checkCrossPage: true,
-                preserveSelectedRowKeys: true,
-                fixed: true,
-                onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
-              }}
-              pagination={buildStandardPagination(t, {
-                current: query.page || 1,
-                pageSize: query.pageSize || 20,
-                total,
-                onChange: (page, pageSize) => {
-                  setQuery((current) => ({
-                    ...current,
-                    page: page || 1,
-                    pageSize: pageSize && pageSize > 0 ? pageSize : current.pageSize || 20,
-                  }));
-                },
-                pageSizeChangeResetCurrent: true,
-              })}
-            />
-          ) : null}
-        </Card>
+        <BizScopeTableCard
+          loading={loading}
+          error={error}
+          data={data}
+          columns={columns}
+          selectedRowKeys={selectedRowKeys}
+          onSelectionChange={setSelectedRowKeys}
+          page={query.page || 1}
+          pageSize={query.pageSize || 20}
+          total={total}
+          onPageChange={handlePageChange}
+          onRetry={() => void loadData(query, keyword)}
+        />
       </Space>
       <GovernanceInsightDrawer
         visible={governanceRail.expanded}
@@ -540,20 +674,14 @@ export default function BizScopeList() {
         visible={visible}
         footer={null}
         title={editing ? t('business.bizscope.editTitle') : t('business.bizscope.createTitle')}
-        onCancel={() => {
-          setVisible(false);
-          setEditing(null);
-        }}
+        onCancel={closeModal}
       >
         <BizScopeForm
           mode={editing ? 'update' : 'create'}
           initialValues={editing || undefined}
           submitting={submitting}
           onSubmit={handleSubmit}
-          onCancel={() => {
-            setVisible(false);
-            setEditing(null);
-          }}
+          onCancel={closeModal}
         />
       </AppModal>
     </PageContainer>

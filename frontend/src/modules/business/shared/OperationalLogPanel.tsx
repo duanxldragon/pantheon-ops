@@ -16,6 +16,19 @@ export interface OperationalLogPanelProps {
   redactionNotice?: string;
 }
 
+function resolveViewerState(state: OperationalDataState, visibleRowCount: number): OperationalDataState {
+  if (state === 'forbidden') {
+    return 'forbidden';
+  }
+  if (visibleRowCount > 0) {
+    return 'ready';
+  }
+  if (state === 'ready') {
+    return 'empty';
+  }
+  return state;
+}
+
 // Pausing freezes the visible snapshot; the adapter keeps receiving and owns
 // the bounded buffer. Resuming always shows the latest retained window.
 export default function OperationalLogPanel({ title, chunks, state = 'ready', truncated = false, stream, onStreamChange, actions, redactionNotice }: Readonly<OperationalLogPanelProps>) {
@@ -54,9 +67,9 @@ export default function OperationalLogPanel({ title, chunks, state = 'ready', tr
         }}>{t('business.deploy.logs.copy')}</Button>
         {actions}
       </Space>
-      {redactionNotice ? <p role="status">{redactionNotice}</p> : null}
+      {redactionNotice ? <output>{redactionNotice}</output> : null}
       <TaskLogViewer title={title} chunks={visibleRows} labels={labels}
-        state={state === 'forbidden' ? 'forbidden' : visibleRows.length > 0 ? 'ready' : state === 'ready' ? 'empty' : state}
+        state={resolveViewerState(state, visibleRows.length)}
         keyword={keyword} onKeywordChange={setKeyword}
         windowSize={500} paused={snapshot !== null}
         onPausedChange={(paused) => setSnapshot(paused ? [...chunks] : null)}

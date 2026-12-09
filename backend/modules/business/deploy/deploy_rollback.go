@@ -147,36 +147,42 @@ func (s *DeployService) persistDeployTaskSecrets(taskID uint64, secretParams map
 	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		for key, value := range secretParams {
-			if strings.TrimSpace(key) == "" || strings.TrimSpace(value) == "" {
-				return errors.New(errDeployTaskSecretParamInvalid)
-			}
-			encrypted, err := encryptDeployCredential(value)
-			if err != nil {
+			if err := s.upsertDeployTaskSecret(tx, taskID, key, value); err != nil {
 				return err
-			}
-			result := tx.Model(&DeployTaskSecret{}).
-				Where("task_id = ? AND secret_key = ?", taskID, strings.TrimSpace(key)).
-				Update("secret_encrypted", encrypted)
-			if result.Error != nil {
-				return result.Error
-			}
-			if result.RowsAffected == 0 {
-				tenantID := resolveTaskTenantID(tx, taskID)
-				if tenantID == 0 {
-					tenantID = s.TenantOwnerID()
-				}
-				if err := tx.Create(&DeployTaskSecret{
-					TenantID:        tenantID,
-					TaskID:          taskID,
-					SecretKey:       strings.TrimSpace(key),
-					SecretEncrypted: encrypted,
-				}).Error; err != nil {
-					return err
-				}
 			}
 		}
 		return nil
 	})
+}
+
+func (s *DeployService) upsertDeployTaskSecret(tx *gorm.DB, taskID uint64, key, value string) error {
+	trimmedKey := strings.TrimSpace(key)
+	if trimmedKey == "" || strings.TrimSpace(value) == "" {
+		return errors.New(errDeployTaskSecretParamInvalid)
+	}
+	encrypted, err := encryptDeployCredential(value)
+	if err != nil {
+		return err
+	}
+	result := tx.Model(&DeployTaskSecret{}).
+		Where("task_id = ? AND secret_key = ?", taskID, trimmedKey).
+		Update("secret_encrypted", encrypted)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected > 0 {
+		return nil
+	}
+	tenantID := resolveTaskTenantID(tx, taskID)
+	if tenantID == 0 {
+		tenantID = s.TenantOwnerID()
+	}
+	return tx.Create(&DeployTaskSecret{
+		TenantID:        tenantID,
+		TaskID:          taskID,
+		SecretKey:       trimmedKey,
+		SecretEncrypted: encrypted,
+	}).Error
 }
 
 // loadDeployTaskSecrets loads and decrypts the secret params for a task.

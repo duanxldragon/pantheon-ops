@@ -62,7 +62,14 @@ func (s *DistributionService) SetFileDistributionAuthorizer(authorizer FileDistr
 func (s *DistributionService) CreateAuthorizedTask(ctx context.Context, dto DistributionTaskDTO, actorID uint64, createdBy string) (*DistributionTaskResponse, error) {
 	var task DistributionTask
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		targets, scope, err := s.resolveAuthorizedTargets(ctx, tx, actorID, dto.FileID, "create", dto.Selection, dto.ScopeVersion, dto.Targets)
+		targets, scope, err := s.resolveAuthorizedTargets(ctx, tx, authorizedTargetRequest{
+			actorID:   actorID,
+			fileID:    dto.FileID,
+			action:    "create",
+			selection: dto.Selection,
+			version:   dto.ScopeVersion,
+			targets:   dto.Targets,
+		})
 		if err != nil {
 			return err
 		}
@@ -137,26 +144,47 @@ func fileOwnerVisible(file FileRecord, scope *common.DataScopeReq) bool {
 	return false
 }
 
-func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *gorm.DB, actorID, fileID uint64, action string, selection *cmdb.TargetSelection, version string, targets []TargetConfig) ([]TargetConfig, *common.DataScopeReq, error) {
+type authorizedTargetRequest struct {
+	actorID   uint64
+	fileID    uint64
+	action    string
+	selection *cmdb.TargetSelection
+	version   string
+	targets   []TargetConfig
+}
+
+func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *gorm.DB, req authorizedTargetRequest) ([]TargetConfig, *common.DataScopeReq, error) {
 	denied := common.NewForbidden(errPermissionDenied)
-	if ctx == nil || ctx.Err() != nil || tx == nil || actorID == 0 || s.authorizer == nil || s.targetSelection == nil || selection == nil || version == "" || len(targets) == 0 {
+	if ctx == nil || ctx.Err() != nil || tx == nil || req.actorID == 0 || s.authorizer == nil || s.targetSelection == nil || req.selection == nil || req.version == "" || len(req.targets) == 0 {
 		return nil, nil, denied
 	}
-	scope, err := s.authorizer.AuthorizeFileDistribution(ctx, actorID, fileID, action)
-	if err != nil || scope == nil || scope.UserID != actorID {
+	scope, err := s.authorizer.AuthorizeFileDistribution(ctx, req.actorID, req.fileID, req.action)
+	if err != nil || scope == nil || scope.UserID != req.actorID {
 		return nil, nil, denied
 	}
 	var file FileRecord
-	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&file, fileID).Error; err != nil || !fileOwnerVisible(file, scope) {
+	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&file, req.fileID).Error; err != nil || !fileOwnerVisible(file, scope) {
 		return nil, nil, denied
 	}
 	provider := s.targetSelection.WithTargetTransaction(tx)
 	if provider == nil {
 		return nil, nil, denied
 	}
-	resolved, err := provider.ResolveTargetSelection(ctx, *selection, scope, true)
-	if err != nil || resolved == nil || resolved.ScopeVersion != version || resolved.UnavailableCount != 0 || resolved.IneligibleCount != 0 || len(resolved.Hosts) != len(targets) {
-		return nil, nil, cmdb.ErrTargetSelectionConflict
+	endpoints, err := resolveSelectionEndpoints(ctx, provider, req, scope)
+	if err != nil {
+		return nil, nil, err
+	}
+	canonical, err := canonicalizeResolvedTargets(endpoints, req.targets)
+	if err != nil {
+		return nil, nil, err
+	}
+	return canonical, scope, ctx.Err()
+}
+
+func resolveSelectionEndpoints(ctx context.Context, provider cmdb.TargetSelectionCapability, req authorizedTargetRequest, scope *common.DataScopeReq) ([]cmdb.DeployHostTarget, error) {
+	resolved, err := provider.ResolveTargetSelection(ctx, *req.selection, scope, true)
+	if err != nil || resolved == nil || resolved.ScopeVersion != req.version || resolved.UnavailableCount != 0 || resolved.IneligibleCount != 0 || len(resolved.Hosts) != len(req.targets) {
+		return nil, cmdb.ErrTargetSelectionConflict
 	}
 	// The existing provider owns SSH ports as well as addresses. Never query
 	// another module's tables or let the client override the endpoint.
@@ -164,16 +192,20 @@ func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *
 		ResolveDeployTargets(cmdb.DeployHostResolveRequest) ([]cmdb.DeployHostTarget, error)
 	})
 	if !ok {
-		return nil, nil, denied
+		return nil, common.NewForbidden(errPermissionDenied)
 	}
 	ids := make([]uint64, len(resolved.Hosts))
 	for i, host := range resolved.Hosts {
 		ids[i] = host.ID
 	}
-	endpoints, err := endpointReader.ResolveDeployTargets(cmdb.DeployHostResolveRequest{BusinessScopeID: selection.BusinessScopeID, TargetType: "host", TargetIDs: ids, DataScope: scope})
+	endpoints, err := endpointReader.ResolveDeployTargets(cmdb.DeployHostResolveRequest{BusinessScopeID: req.selection.BusinessScopeID, TargetType: "host", TargetIDs: ids, DataScope: scope})
 	if err != nil || len(endpoints) != len(ids) {
-		return nil, nil, cmdb.ErrTargetSelectionConflict
+		return nil, cmdb.ErrTargetSelectionConflict
 	}
+	return endpoints, nil
+}
+
+func canonicalizeResolvedTargets(endpoints []cmdb.DeployHostTarget, targets []TargetConfig) ([]TargetConfig, error) {
 	byID := make(map[uint64]cmdb.DeployHostTarget, len(endpoints))
 	for _, endpoint := range endpoints {
 		byID[endpoint.ID] = endpoint
@@ -186,13 +218,23 @@ func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *
 		if port == 0 {
 			port = 22
 		}
-		if !ok || target.HostID == 0 || seen[target.HostID] || target.StateVersion != host.StateVersion || (target.Host != "" && target.Host != host.IP) || (target.Port != 0 && target.Port != port) || strings.TrimSpace(host.IP) == "" {
-			return nil, nil, cmdb.ErrTargetSelectionConflict
+		if !ok || seen[target.HostID] || !matchesResolvedEndpoint(target, host, port) {
+			return nil, cmdb.ErrTargetSelectionConflict
 		}
 		seen[target.HostID] = true
 		canonical[i].Host, canonical[i].Port = host.IP, port
 	}
-	return canonical, scope, ctx.Err()
+	return canonical, nil
+}
+
+func matchesResolvedEndpoint(target TargetConfig, host cmdb.DeployHostTarget, port int) bool {
+	if target.HostID == 0 || target.StateVersion != host.StateVersion || strings.TrimSpace(host.IP) == "" {
+		return false
+	}
+	if target.Host != "" && target.Host != host.IP {
+		return false
+	}
+	return target.Port == 0 || target.Port == port
 }
 
 func (s *DistributionService) revalidateTask(ctx context.Context, tx *gorm.DB, task DistributionTask, targets []DistributionTarget, action string) error {
@@ -204,7 +246,14 @@ func (s *DistributionService) revalidateTask(ctx context.Context, tx *gorm.DB, t
 	for i, target := range targets {
 		configs[i] = TargetConfig{HostID: target.HostID, StateVersion: target.StateVersion, Host: target.Host, Port: target.Port}
 	}
-	_, _, err := s.resolveAuthorizedTargets(ctx, tx, task.OwnerID, task.FileID, action, &selection, task.ScopeVersion, configs)
+	_, _, err := s.resolveAuthorizedTargets(ctx, tx, authorizedTargetRequest{
+		actorID:   task.OwnerID,
+		fileID:    task.FileID,
+		action:    action,
+		selection: &selection,
+		version:   task.ScopeVersion,
+		targets:   configs,
+	})
 	return err
 }
 

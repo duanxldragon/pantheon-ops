@@ -23,6 +23,11 @@ import (
 	"k8s.io/client-go/kubernetes"
 )
 
+const (
+	bindingKindClusterRoleBinding = "ClusterRoleBinding"
+	bindingKindRoleBinding        = "RoleBinding"
+)
+
 var (
 	// ErrRefusedUnmanagedMutation is returned whenever the reconciler encounters
 	// a RoleBinding or ClusterRoleBinding that does not carry Pantheon Ops's
@@ -248,10 +253,10 @@ func (c *RBACSyncController) reconcileScope(ctx context.Context, tenantID *uint6
 		Where("status IN ? AND expires_at IS NOT NULL AND expires_at <= ?",
 			[]string{GrantStatusActive, GrantStatusDrifted, GrantStatusUpdating}, now)
 	if tenantID != nil {
-		expireQ = expireQ.Where("tenant_id = ?", *tenantID)
+		expireQ = expireQ.Where(rbacWhereTenantID, *tenantID)
 	}
 	if clusterID > 0 {
-		expireQ = expireQ.Where("cluster_id = ?", clusterID)
+		expireQ = expireQ.Where(rbacWhereClusterID, clusterID)
 	}
 	if err := expireQ.Updates(map[string]any{
 		"status":        GrantStatusRevoking,
@@ -266,10 +271,10 @@ func (c *RBACSyncController) reconcileScope(ctx context.Context, tenantID *uint6
 	var revoking []RBACGrant
 	revQ := c.db.WithContext(ctx).Where("status = ?", GrantStatusRevoking)
 	if tenantID != nil {
-		revQ = revQ.Where("tenant_id = ?", *tenantID)
+		revQ = revQ.Where(rbacWhereTenantID, *tenantID)
 	}
 	if clusterID > 0 {
-		revQ = revQ.Where("cluster_id = ?", clusterID)
+		revQ = revQ.Where(rbacWhereClusterID, clusterID)
 	}
 	if err := revQ.Order("updated_at ASC, id ASC").Find(&revoking).Error; err != nil {
 		return err
@@ -293,10 +298,10 @@ func (c *RBACSyncController) reconcileScope(ctx context.Context, tenantID *uint6
 	desQ := c.db.WithContext(ctx).
 		Where("status IN ? AND approval_status = ?", []string{GrantStatusPending, GrantStatusUpdating, GrantStatusDrifted}, ApprovalStatusApproved)
 	if tenantID != nil {
-		desQ = desQ.Where("tenant_id = ?", *tenantID)
+		desQ = desQ.Where(rbacWhereTenantID, *tenantID)
 	}
 	if clusterID > 0 {
-		desQ = desQ.Where("cluster_id = ?", clusterID)
+		desQ = desQ.Where(rbacWhereClusterID, clusterID)
 	}
 	if err := desQ.Order("id ASC").Find(&desired).Error; err != nil {
 		return err
@@ -332,7 +337,7 @@ func (c *RBACSyncController) reconcileRevoking(ctx context.Context, grant *RBACG
 	}
 	now := time.Now().UTC()
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("id = ?", grant.ID).
+		Where(rbacWhereID, grant.ID).
 		Updates(map[string]any{
 			"status":         GrantStatusRevoked,
 			"revoked_at":     &now,
@@ -348,39 +353,45 @@ func (c *RBACSyncController) deleteManagedBinding(ctx context.Context, clientset
 		bindingName = FormatManagedBindingName(grant.ID)
 	}
 	expectedGrantID := strconv.FormatUint(grant.ID, 10)
-
 	if grant.ScopeType == ScopeCluster {
-		existing, err := clientset.RbacV1().ClusterRoleBindings().Get(ctx, bindingName, metav1.GetOptions{})
-		if err != nil {
-			if apierrors.IsNotFound(err) {
-				return nil
-			}
-			return err
-		}
-		if !isManagedForGrant(existing.Labels, expectedGrantID) {
-			c.emitDrift(ctx, RBACDriftEvent{
-				TenantID:    grant.TenantID,
-				ClusterID:   grant.ClusterID,
-				GrantID:     grant.ID,
-				DriftType:   DriftUnmanagedConflict,
-				Severity:    DriftSeverityCritical,
-				BindingKind: "ClusterRoleBinding",
-				BindingName: bindingName,
-				SubjectName: grant.K8sSubjectName,
-				RoleRefName: existing.RoleRef.Name,
-				Details:     "refused to delete unmanaged ClusterRoleBinding without pantheon-ops.io/managed-by label",
-				Status:      DriftStatusOpen,
-				DetectedAt:  time.Now().UTC(),
-			})
-			return fmt.Errorf("%w: ClusterRoleBinding %q lacks managed label", ErrRefusedUnmanagedMutation, bindingName)
-		}
-		err = clientset.RbacV1().ClusterRoleBindings().Delete(ctx, bindingName, metav1.DeleteOptions{})
+		return c.deleteManagedClusterRoleBinding(ctx, clientset, grant, bindingName, expectedGrantID)
+	}
+	return c.deleteManagedRoleBinding(ctx, clientset, grant, bindingName, expectedGrantID)
+}
+
+func (c *RBACSyncController) deleteManagedClusterRoleBinding(ctx context.Context, clientset kubernetes.Interface, grant *RBACGrant, bindingName, expectedGrantID string) error {
+	existing, err := clientset.RbacV1().ClusterRoleBindings().Get(ctx, bindingName, metav1.GetOptions{})
+	if err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil
 		}
 		return err
 	}
+	if !isManagedForGrant(existing.Labels, expectedGrantID) {
+		c.emitDrift(ctx, RBACDriftEvent{
+			TenantID:    grant.TenantID,
+			ClusterID:   grant.ClusterID,
+			GrantID:     grant.ID,
+			DriftType:   DriftUnmanagedConflict,
+			Severity:    DriftSeverityCritical,
+			BindingKind: bindingKindClusterRoleBinding,
+			BindingName: bindingName,
+			SubjectName: grant.K8sSubjectName,
+			RoleRefName: existing.RoleRef.Name,
+			Details:     "refused to delete unmanaged ClusterRoleBinding without pantheon-ops.io/managed-by label",
+			Status:      DriftStatusOpen,
+			DetectedAt:  time.Now().UTC(),
+		})
+		return fmt.Errorf("%w: ClusterRoleBinding %q lacks managed label", ErrRefusedUnmanagedMutation, bindingName)
+	}
+	err = clientset.RbacV1().ClusterRoleBindings().Delete(ctx, bindingName, metav1.DeleteOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
 
+func (c *RBACSyncController) deleteManagedRoleBinding(ctx context.Context, clientset kubernetes.Interface, grant *RBACGrant, bindingName, expectedGrantID string) error {
 	existing, err := clientset.RbacV1().RoleBindings(grant.Namespace).Get(ctx, bindingName, metav1.GetOptions{})
 	if err != nil {
 		if apierrors.IsNotFound(err) {
@@ -395,7 +406,7 @@ func (c *RBACSyncController) deleteManagedBinding(ctx context.Context, clientset
 			GrantID:     grant.ID,
 			DriftType:   DriftUnmanagedConflict,
 			Severity:    DriftSeverityCritical,
-			BindingKind: "RoleBinding",
+			BindingKind: bindingKindRoleBinding,
 			Namespace:   grant.Namespace,
 			BindingName: bindingName,
 			SubjectName: grant.K8sSubjectName,
@@ -433,7 +444,7 @@ func (c *RBACSyncController) reconcileDesired(ctx context.Context, grant *RBACGr
 	}
 	now := time.Now().UTC()
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("id = ?", grant.ID).
+		Where(rbacWhereID, grant.ID).
 		Updates(map[string]any{
 			"status":         GrantStatusActive,
 			"last_synced_at": &now,
@@ -477,104 +488,113 @@ func (c *RBACSyncController) ensurePredefinedClusterRole(ctx context.Context, cl
 	return nil
 }
 
+type desiredManagedBinding struct {
+	name            string
+	expectedGrantID string
+	labels          map[string]string
+	subjects        []rbacv1.Subject
+	roleRef         rbacv1.RoleRef
+}
+
 func (c *RBACSyncController) upsertManagedBinding(ctx context.Context, clientset kubernetes.Interface, grant *RBACGrant) error {
 	bindingName := strings.TrimSpace(grant.K8sBindingName)
 	if bindingName == "" {
 		bindingName = FormatManagedBindingName(grant.ID)
 	}
-	subjectName := k8spkg.FormatImpersonationSubject(grant.TenantID, grant.UserID)
 	roleName := ClusterRoleNameForTemplate(grant.RoleTemplate)
 	if IsNativeClusterAdmin(roleName) {
 		return ErrNativeClusterAdminBlocked
 	}
-	labels := map[string]string{
-		LabelManagedBy:    LabelManagedByValue,
-		LabelGrantID:      strconv.FormatUint(grant.ID, 10),
-		LabelTenantID:     strconv.FormatUint(grant.TenantID, 10),
-		LabelRoleTemplate: grant.RoleTemplate,
-	}
-	subjects := []rbacv1.Subject{
-		{
-			Kind:     rbacv1.UserKind,
-			APIGroup: rbacv1.GroupName,
-			Name:     subjectName,
+	grantIDStr := strconv.FormatUint(grant.ID, 10)
+	desired := desiredManagedBinding{
+		name:            bindingName,
+		expectedGrantID: grantIDStr,
+		labels: map[string]string{
+			LabelManagedBy:    LabelManagedByValue,
+			LabelGrantID:      grantIDStr,
+			LabelTenantID:     strconv.FormatUint(grant.TenantID, 10),
+			LabelRoleTemplate: grant.RoleTemplate,
 		},
-	}
-	roleRef := rbacv1.RoleRef{
-		APIGroup: rbacv1.GroupName,
-		Kind:     "ClusterRole",
-		Name:     roleName,
+		subjects: []rbacv1.Subject{
+			{
+				Kind:     rbacv1.UserKind,
+				APIGroup: rbacv1.GroupName,
+				Name:     k8spkg.FormatImpersonationSubject(grant.TenantID, grant.UserID),
+			},
+		},
+		roleRef: rbacv1.RoleRef{
+			APIGroup: rbacv1.GroupName,
+			Kind:     "ClusterRole",
+			Name:     roleName,
+		},
 	}
 
 	if grant.ScopeType == ScopeCluster {
-		existing, err := clientset.RbacV1().ClusterRoleBindings().Get(ctx, bindingName, metav1.GetOptions{})
-		if err != nil {
-			if apierrors.IsNotFound(err) {
-				crb := &rbacv1.ClusterRoleBinding{
-					ObjectMeta: metav1.ObjectMeta{Name: bindingName, Labels: labels},
-					Subjects:   subjects,
-					RoleRef:    roleRef,
-				}
-				_, createErr := clientset.RbacV1().ClusterRoleBindings().Create(ctx, crb, metav1.CreateOptions{})
-				return createErr
-			}
-			return err
-		}
-		if !isManagedForGrant(existing.Labels, strconv.FormatUint(grant.ID, 10)) {
-			return fmt.Errorf("%w: ClusterRoleBinding %q is unmanaged", ErrRefusedUnmanagedMutation, bindingName)
-		}
-		// RoleRef is immutable in K8s; recreate managed binding if roleRef changed.
-		if existing.RoleRef != roleRef {
-			if err := clientset.RbacV1().ClusterRoleBindings().Delete(ctx, bindingName, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
-				return err
-			}
-			crb := &rbacv1.ClusterRoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: bindingName, Labels: labels},
-				Subjects:   subjects,
-				RoleRef:    roleRef,
-			}
-			_, createErr := clientset.RbacV1().ClusterRoleBindings().Create(ctx, crb, metav1.CreateOptions{})
-			return createErr
-		}
-		updated := existing.DeepCopy()
-		updated.Labels = labels
-		updated.Subjects = subjects
-		_, updateErr := clientset.RbacV1().ClusterRoleBindings().Update(ctx, updated, metav1.UpdateOptions{})
-		return updateErr
+		return upsertManagedClusterRoleBinding(ctx, clientset, desired)
 	}
+	return upsertManagedRoleBinding(ctx, clientset, grant.Namespace, desired)
+}
 
-	existing, err := clientset.RbacV1().RoleBindings(grant.Namespace).Get(ctx, bindingName, metav1.GetOptions{})
+func upsertManagedClusterRoleBinding(ctx context.Context, clientset kubernetes.Interface, desired desiredManagedBinding) error {
+	crb := &rbacv1.ClusterRoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: desired.name, Labels: desired.labels},
+		Subjects:   desired.subjects,
+		RoleRef:    desired.roleRef,
+	}
+	existing, err := clientset.RbacV1().ClusterRoleBindings().Get(ctx, desired.name, metav1.GetOptions{})
 	if err != nil {
 		if apierrors.IsNotFound(err) {
-			rb := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{Name: bindingName, Namespace: grant.Namespace, Labels: labels},
-				Subjects:   subjects,
-				RoleRef:    roleRef,
-			}
-			_, createErr := clientset.RbacV1().RoleBindings(grant.Namespace).Create(ctx, rb, metav1.CreateOptions{})
+			_, createErr := clientset.RbacV1().ClusterRoleBindings().Create(ctx, crb, metav1.CreateOptions{})
 			return createErr
 		}
 		return err
 	}
-	if !isManagedForGrant(existing.Labels, strconv.FormatUint(grant.ID, 10)) {
-		return fmt.Errorf("%w: RoleBinding %s/%s is unmanaged", ErrRefusedUnmanagedMutation, grant.Namespace, bindingName)
+	if !isManagedForGrant(existing.Labels, desired.expectedGrantID) {
+		return fmt.Errorf("%w: ClusterRoleBinding %q is unmanaged", ErrRefusedUnmanagedMutation, desired.name)
 	}
-	if existing.RoleRef != roleRef {
-		if err := clientset.RbacV1().RoleBindings(grant.Namespace).Delete(ctx, bindingName, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+	// RoleRef is immutable in K8s; recreate managed binding if roleRef changed.
+	if existing.RoleRef != desired.roleRef {
+		if err := clientset.RbacV1().ClusterRoleBindings().Delete(ctx, desired.name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
-		rb := &rbacv1.RoleBinding{
-			ObjectMeta: metav1.ObjectMeta{Name: bindingName, Namespace: grant.Namespace, Labels: labels},
-			Subjects:   subjects,
-			RoleRef:    roleRef,
-		}
-		_, createErr := clientset.RbacV1().RoleBindings(grant.Namespace).Create(ctx, rb, metav1.CreateOptions{})
+		_, createErr := clientset.RbacV1().ClusterRoleBindings().Create(ctx, crb, metav1.CreateOptions{})
 		return createErr
 	}
 	updated := existing.DeepCopy()
-	updated.Labels = labels
-	updated.Subjects = subjects
-	_, updateErr := clientset.RbacV1().RoleBindings(grant.Namespace).Update(ctx, updated, metav1.UpdateOptions{})
+	updated.Labels = desired.labels
+	updated.Subjects = desired.subjects
+	_, updateErr := clientset.RbacV1().ClusterRoleBindings().Update(ctx, updated, metav1.UpdateOptions{})
+	return updateErr
+}
+
+func upsertManagedRoleBinding(ctx context.Context, clientset kubernetes.Interface, namespace string, desired desiredManagedBinding) error {
+	rb := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{Name: desired.name, Namespace: namespace, Labels: desired.labels},
+		Subjects:   desired.subjects,
+		RoleRef:    desired.roleRef,
+	}
+	existing, err := clientset.RbacV1().RoleBindings(namespace).Get(ctx, desired.name, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			_, createErr := clientset.RbacV1().RoleBindings(namespace).Create(ctx, rb, metav1.CreateOptions{})
+			return createErr
+		}
+		return err
+	}
+	if !isManagedForGrant(existing.Labels, desired.expectedGrantID) {
+		return fmt.Errorf("%w: RoleBinding %s/%s is unmanaged", ErrRefusedUnmanagedMutation, namespace, desired.name)
+	}
+	if existing.RoleRef != desired.roleRef {
+		if err := clientset.RbacV1().RoleBindings(namespace).Delete(ctx, desired.name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+			return err
+		}
+		_, createErr := clientset.RbacV1().RoleBindings(namespace).Create(ctx, rb, metav1.CreateOptions{})
+		return createErr
+	}
+	updated := existing.DeepCopy()
+	updated.Labels = desired.labels
+	updated.Subjects = desired.subjects
+	_, updateErr := clientset.RbacV1().RoleBindings(namespace).Update(ctx, updated, metav1.UpdateOptions{})
 	return updateErr
 }
 
@@ -590,10 +610,10 @@ func (c *RBACSyncController) detectDriftForScope(ctx context.Context, tenantID *
 		Select("DISTINCT tenant_id, cluster_id").
 		Where("status = ?", GrantStatusActive)
 	if tenantID != nil {
-		q = q.Where("tenant_id = ?", *tenantID)
+		q = q.Where(rbacWhereTenantID, *tenantID)
 	}
 	if clusterID > 0 {
-		q = q.Where("cluster_id = ?", clusterID)
+		q = q.Where(rbacWhereClusterID, clusterID)
 	}
 	var pairs []pair
 	if err := q.Find(&pairs).Error; err != nil {
@@ -644,6 +664,23 @@ func (c *RBACSyncController) DetectAllClustersDriftOnce(ctx context.Context) err
 	return nil
 }
 
+type clusterDriftScanContext struct {
+	tenantID   uint64
+	clusterID  uint64
+	grantByID  map[uint64]RBACGrant
+	seenGrants map[uint64]bool
+	now        time.Time
+}
+
+type grantDriftMark struct {
+	kind       string
+	namespace  string
+	name       string
+	roleRef    string
+	reason     string
+	detectedAt time.Time
+}
+
 // DetectDriftOnce inspects a cluster for:
 //  1. Unmanaged bindings referencing native `cluster-admin` (critical alert).
 //  2. Out-of-band tampering of Pantheon-managed RoleBindings/ClusterRoleBindings.
@@ -662,174 +699,246 @@ func (c *RBACSyncController) DetectDriftOnce(ctx context.Context, tenantID, clus
 		Find(&activeGrants).Error; err != nil {
 		return nil, err
 	}
-	grantByID := make(map[uint64]RBACGrant, len(activeGrants))
-	seenGrants := make(map[uint64]bool, len(activeGrants))
+	scan := &clusterDriftScanContext{
+		tenantID:   tenantID,
+		clusterID:  clusterID,
+		grantByID:  make(map[uint64]RBACGrant, len(activeGrants)),
+		seenGrants: make(map[uint64]bool, len(activeGrants)),
+		now:        time.Now().UTC(),
+	}
 	for _, g := range activeGrants {
-		grantByID[g.ID] = g
+		scan.grantByID[g.ID] = g
 	}
 
-	detected := make([]RBACDriftEvent, 0, len(activeGrants))
-	now := time.Now().UTC()
+	crbDrifts, err := c.inspectClusterRoleBindingsDrift(ctx, clientset, scan)
+	if err != nil {
+		return nil, err
+	}
+	rbDrifts, err := c.inspectRoleBindingsDrift(ctx, clientset, scan)
+	if err != nil {
+		return nil, err
+	}
+	crDrifts := c.inspectManagedClusterRolesDrift(ctx, clientset, scan)
+	missingDrifts := c.detectMissingGrantBindings(ctx, activeGrants, scan)
 
-	// 1. Inspect ClusterRoleBindings.
+	detected := make([]RBACDriftEvent, 0, len(crbDrifts)+len(rbDrifts)+len(crDrifts)+len(missingDrifts))
+	detected = append(detected, crbDrifts...)
+	detected = append(detected, rbDrifts...)
+	detected = append(detected, crDrifts...)
+	detected = append(detected, missingDrifts...)
+	return detected, nil
+}
+
+func (c *RBACSyncController) inspectClusterRoleBindingsDrift(ctx context.Context, clientset kubernetes.Interface, scan *clusterDriftScanContext) ([]RBACDriftEvent, error) {
 	crbs, err := clientset.RbacV1().ClusterRoleBindings().List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
-	for _, crb := range crbs.Items {
-		if isManagedObject(crb.Labels) {
-			gid, _ := strconv.ParseUint(crb.Labels[LabelGrantID], 10, 64)
-			if grant, ok := grantByID[gid]; ok {
-				seenGrants[gid] = true
-				if driftReason := compareManagedBinding(grant, crb.RoleRef, crb.Subjects); driftReason != "" {
-					ev := c.markGrantDrifted(ctx, grant, "ClusterRoleBinding", "", crb.Name, crb.RoleRef.Name, driftReason, now)
-					detected = append(detected, ev)
-				}
-			} else if gid > 0 {
-				ev := RBACDriftEvent{
-					TenantID:    tenantID,
-					ClusterID:   clusterID,
-					GrantID:     gid,
-					DriftType:   DriftManagedTampered,
-					Severity:    DriftSeverityHigh,
-					BindingKind: "ClusterRoleBinding",
-					BindingName: crb.Name,
-					SubjectName: formatSubjectsSummary(crb.Subjects),
-					RoleRefName: crb.RoleRef.Name,
-					Details:     fmt.Sprintf("orphaned managed ClusterRoleBinding %q remains in cluster without an Active grant %d", crb.Name, gid),
-					Status:      DriftStatusOpen,
-					DetectedAt:  now,
-				}
-				c.emitDrift(ctx, ev)
-				detected = append(detected, ev)
-			}
-			continue
-		}
-		if IsNativeClusterAdmin(crb.RoleRef.Name) && !isDefaultSystemMastersBinding(&crb) {
-			ev := RBACDriftEvent{
-				TenantID:    tenantID,
-				ClusterID:   clusterID,
-				DriftType:   DriftExternalClusterAdmin,
-				Severity:    DriftSeverityCritical,
-				BindingKind: "ClusterRoleBinding",
-				BindingName: crb.Name,
-				SubjectName: formatSubjectsSummary(crb.Subjects),
-				RoleRefName: crb.RoleRef.Name,
-				Details:     fmt.Sprintf("unmanaged ClusterRoleBinding %q grants native cluster-admin to %s", crb.Name, formatSubjectsSummary(crb.Subjects)),
-				Status:      DriftStatusOpen,
-				DetectedAt:  now,
-			}
-			c.emitDrift(ctx, ev)
+	var detected []RBACDriftEvent
+	for i := range crbs.Items {
+		if ev, ok := c.inspectSingleClusterRoleBinding(ctx, &crbs.Items[i], scan); ok {
 			detected = append(detected, ev)
 		}
 	}
+	return detected, nil
+}
 
-	// 2. Inspect RoleBindings across all namespaces.
+func (c *RBACSyncController) inspectSingleClusterRoleBinding(ctx context.Context, crb *rbacv1.ClusterRoleBinding, scan *clusterDriftScanContext) (RBACDriftEvent, bool) {
+	if isManagedObject(crb.Labels) {
+		return c.inspectManagedClusterRoleBinding(ctx, crb, scan)
+	}
+	if !IsNativeClusterAdmin(crb.RoleRef.Name) || isDefaultSystemMastersBinding(crb) {
+		return RBACDriftEvent{}, false
+	}
+	ev := RBACDriftEvent{
+		TenantID:    scan.tenantID,
+		ClusterID:   scan.clusterID,
+		DriftType:   DriftExternalClusterAdmin,
+		Severity:    DriftSeverityCritical,
+		BindingKind: bindingKindClusterRoleBinding,
+		BindingName: crb.Name,
+		SubjectName: formatSubjectsSummary(crb.Subjects),
+		RoleRefName: crb.RoleRef.Name,
+		Details:     fmt.Sprintf("unmanaged ClusterRoleBinding %q grants native cluster-admin to %s", crb.Name, formatSubjectsSummary(crb.Subjects)),
+		Status:      DriftStatusOpen,
+		DetectedAt:  scan.now,
+	}
+	c.emitDrift(ctx, ev)
+	return ev, true
+}
+
+func (c *RBACSyncController) inspectManagedClusterRoleBinding(ctx context.Context, crb *rbacv1.ClusterRoleBinding, scan *clusterDriftScanContext) (RBACDriftEvent, bool) {
+	gid, _ := strconv.ParseUint(crb.Labels[LabelGrantID], 10, 64)
+	if grant, ok := scan.grantByID[gid]; ok {
+		scan.seenGrants[gid] = true
+		driftReason := compareManagedBinding(grant, crb.RoleRef, crb.Subjects)
+		if driftReason == "" {
+			return RBACDriftEvent{}, false
+		}
+		ev := c.markGrantDrifted(ctx, grant, grantDriftMark{
+			kind:       bindingKindClusterRoleBinding,
+			name:       crb.Name,
+			roleRef:    crb.RoleRef.Name,
+			reason:     driftReason,
+			detectedAt: scan.now,
+		})
+		return ev, true
+	}
+	if gid == 0 {
+		return RBACDriftEvent{}, false
+	}
+	ev := RBACDriftEvent{
+		TenantID:    scan.tenantID,
+		ClusterID:   scan.clusterID,
+		GrantID:     gid,
+		DriftType:   DriftManagedTampered,
+		Severity:    DriftSeverityHigh,
+		BindingKind: bindingKindClusterRoleBinding,
+		BindingName: crb.Name,
+		SubjectName: formatSubjectsSummary(crb.Subjects),
+		RoleRefName: crb.RoleRef.Name,
+		Details:     fmt.Sprintf("orphaned managed ClusterRoleBinding %q remains in cluster without an Active grant %d", crb.Name, gid),
+		Status:      DriftStatusOpen,
+		DetectedAt:  scan.now,
+	}
+	c.emitDrift(ctx, ev)
+	return ev, true
+}
+
+func (c *RBACSyncController) inspectRoleBindingsDrift(ctx context.Context, clientset kubernetes.Interface, scan *clusterDriftScanContext) ([]RBACDriftEvent, error) {
 	rbs, err := clientset.RbacV1().RoleBindings(metav1.NamespaceAll).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
-	for _, rb := range rbs.Items {
-		if isManagedObject(rb.Labels) {
-			gid, _ := strconv.ParseUint(rb.Labels[LabelGrantID], 10, 64)
-			if grant, ok := grantByID[gid]; ok {
-				if rb.Namespace != grant.Namespace {
-					ev := c.markGrantDrifted(ctx, grant, "RoleBinding", rb.Namespace, rb.Name, rb.RoleRef.Name,
-						fmt.Sprintf("namespace drifted: expected %q, observed %q", grant.Namespace, rb.Namespace), now)
-					detected = append(detected, ev)
-				} else {
-					seenGrants[gid] = true
-					if driftReason := compareManagedBinding(grant, rb.RoleRef, rb.Subjects); driftReason != "" {
-						ev := c.markGrantDrifted(ctx, grant, "RoleBinding", rb.Namespace, rb.Name, rb.RoleRef.Name, driftReason, now)
-						detected = append(detected, ev)
-					}
-				}
-			} else if gid > 0 {
-				ev := RBACDriftEvent{
-					TenantID:    tenantID,
-					ClusterID:   clusterID,
-					GrantID:     gid,
-					DriftType:   DriftManagedTampered,
-					Severity:    DriftSeverityHigh,
-					BindingKind: "RoleBinding",
-					Namespace:   rb.Namespace,
-					BindingName: rb.Name,
-					SubjectName: formatSubjectsSummary(rb.Subjects),
-					RoleRefName: rb.RoleRef.Name,
-					Details:     fmt.Sprintf("orphaned managed RoleBinding %s/%s remains in cluster without an Active grant %d", rb.Namespace, rb.Name, gid),
-					Status:      DriftStatusOpen,
-					DetectedAt:  now,
-				}
-				c.emitDrift(ctx, ev)
-				detected = append(detected, ev)
-			}
+	var detected []RBACDriftEvent
+	for i := range rbs.Items {
+		if ev, ok := c.inspectSingleRoleBinding(ctx, &rbs.Items[i], scan); ok {
+			detected = append(detected, ev)
+		}
+	}
+	return detected, nil
+}
+
+func (c *RBACSyncController) inspectSingleRoleBinding(ctx context.Context, rb *rbacv1.RoleBinding, scan *clusterDriftScanContext) (RBACDriftEvent, bool) {
+	if isManagedObject(rb.Labels) {
+		return c.inspectManagedRoleBinding(ctx, rb, scan)
+	}
+	if !IsNativeClusterAdmin(rb.RoleRef.Name) {
+		return RBACDriftEvent{}, false
+	}
+	ev := RBACDriftEvent{
+		TenantID:    scan.tenantID,
+		ClusterID:   scan.clusterID,
+		DriftType:   DriftExternalClusterAdmin,
+		Severity:    DriftSeverityCritical,
+		BindingKind: bindingKindRoleBinding,
+		Namespace:   rb.Namespace,
+		BindingName: rb.Name,
+		SubjectName: formatSubjectsSummary(rb.Subjects),
+		RoleRefName: rb.RoleRef.Name,
+		Details:     fmt.Sprintf("unmanaged RoleBinding %s/%s binds native cluster-admin to %s", rb.Namespace, rb.Name, formatSubjectsSummary(rb.Subjects)),
+		Status:      DriftStatusOpen,
+		DetectedAt:  scan.now,
+	}
+	c.emitDrift(ctx, ev)
+	return ev, true
+}
+
+func (c *RBACSyncController) inspectManagedRoleBinding(ctx context.Context, rb *rbacv1.RoleBinding, scan *clusterDriftScanContext) (RBACDriftEvent, bool) {
+	gid, _ := strconv.ParseUint(rb.Labels[LabelGrantID], 10, 64)
+	if grant, ok := scan.grantByID[gid]; ok {
+		if rb.Namespace != grant.Namespace {
+			ev := c.markGrantDrifted(ctx, grant, grantDriftMark{
+				kind:       bindingKindRoleBinding,
+				namespace:  rb.Namespace,
+				name:       rb.Name,
+				roleRef:    rb.RoleRef.Name,
+				reason:     fmt.Sprintf("namespace drifted: expected %q, observed %q", grant.Namespace, rb.Namespace),
+				detectedAt: scan.now,
+			})
+			return ev, true
+		}
+		scan.seenGrants[gid] = true
+		driftReason := compareManagedBinding(grant, rb.RoleRef, rb.Subjects)
+		if driftReason == "" {
+			return RBACDriftEvent{}, false
+		}
+		ev := c.markGrantDrifted(ctx, grant, grantDriftMark{
+			kind:       bindingKindRoleBinding,
+			namespace:  rb.Namespace,
+			name:       rb.Name,
+			roleRef:    rb.RoleRef.Name,
+			reason:     driftReason,
+			detectedAt: scan.now,
+		})
+		return ev, true
+	}
+	if gid == 0 {
+		return RBACDriftEvent{}, false
+	}
+	ev := RBACDriftEvent{
+		TenantID:    scan.tenantID,
+		ClusterID:   scan.clusterID,
+		GrantID:     gid,
+		DriftType:   DriftManagedTampered,
+		Severity:    DriftSeverityHigh,
+		BindingKind: bindingKindRoleBinding,
+		Namespace:   rb.Namespace,
+		BindingName: rb.Name,
+		SubjectName: formatSubjectsSummary(rb.Subjects),
+		RoleRefName: rb.RoleRef.Name,
+		Details:     fmt.Sprintf("orphaned managed RoleBinding %s/%s remains in cluster without an Active grant %d", rb.Namespace, rb.Name, gid),
+		Status:      DriftStatusOpen,
+		DetectedAt:  scan.now,
+	}
+	c.emitDrift(ctx, ev)
+	return ev, true
+}
+
+func (c *RBACSyncController) inspectManagedClusterRolesDrift(ctx context.Context, clientset kubernetes.Interface, scan *clusterDriftScanContext) []RBACDriftEvent {
+	crs, err := clientset.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil
+	}
+	var detected []RBACDriftEvent
+	for i := range crs.Items {
+		cr := &crs.Items[i]
+		tpl := strings.TrimSpace(cr.Labels[LabelRoleTemplate])
+		if !isManagedObject(cr.Labels) || tpl == "" {
 			continue
 		}
-		if IsNativeClusterAdmin(rb.RoleRef.Name) {
+		if compErr := AuditClusterRoleCompliance(tpl, cr); compErr != nil {
 			ev := RBACDriftEvent{
-				TenantID:    tenantID,
-				ClusterID:   clusterID,
-				DriftType:   DriftExternalClusterAdmin,
+				TenantID:    scan.tenantID,
+				ClusterID:   scan.clusterID,
+				DriftType:   DriftManagedTampered,
 				Severity:    DriftSeverityCritical,
-				BindingKind: "RoleBinding",
-				Namespace:   rb.Namespace,
-				BindingName: rb.Name,
-				SubjectName: formatSubjectsSummary(rb.Subjects),
-				RoleRefName: rb.RoleRef.Name,
-				Details:     fmt.Sprintf("unmanaged RoleBinding %s/%s binds native cluster-admin to %s", rb.Namespace, rb.Name, formatSubjectsSummary(rb.Subjects)),
+				BindingKind: "ClusterRole",
+				BindingName: cr.Name,
+				RoleRefName: cr.Name,
+				Details:     fmt.Sprintf("managed ClusterRole %q tampered: %v", cr.Name, compErr),
 				Status:      DriftStatusOpen,
-				DetectedAt:  now,
+				DetectedAt:  scan.now,
 			}
 			c.emitDrift(ctx, ev)
 			detected = append(detected, ev)
 		}
 	}
+	return detected
+}
 
-	// 2b. Inspect managed ClusterRoles for out-of-band rule tampering.
-	if crs, crErr := clientset.RbacV1().ClusterRoles().List(ctx, metav1.ListOptions{}); crErr == nil {
-		for i := range crs.Items {
-			cr := &crs.Items[i]
-			if !isManagedObject(cr.Labels) {
-				continue
-			}
-			tpl := strings.TrimSpace(cr.Labels[LabelRoleTemplate])
-			if tpl == "" {
-				continue
-			}
-			if compErr := AuditClusterRoleCompliance(tpl, cr); compErr != nil {
-				ev := RBACDriftEvent{
-					TenantID:    tenantID,
-					ClusterID:   clusterID,
-					DriftType:   DriftManagedTampered,
-					Severity:    DriftSeverityCritical,
-					BindingKind: "ClusterRole",
-					BindingName: cr.Name,
-					RoleRefName: cr.Name,
-					Details:     fmt.Sprintf("managed ClusterRole %q tampered: %v", cr.Name, compErr),
-					Status:      DriftStatusOpen,
-					DetectedAt:  now,
-				}
-				c.emitDrift(ctx, ev)
-				detected = append(detected, ev)
-			}
-		}
-	}
-
-	// 3. Detect Active grants whose managed binding vanished externally.
+func (c *RBACSyncController) detectMissingGrantBindings(ctx context.Context, activeGrants []RBACGrant, scan *clusterDriftScanContext) []RBACDriftEvent {
+	detected := make([]RBACDriftEvent, 0, len(activeGrants))
 	for _, g := range activeGrants {
-		if seenGrants[g.ID] {
+		if scan.seenGrants[g.ID] {
 			continue
 		}
-		bindingKind := "RoleBinding"
-		if g.ScopeType == ScopeCluster {
-			bindingKind = "ClusterRoleBinding"
-		}
 		_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-			Where("id = ?", g.ID).
+			Where(rbacWhereID, g.ID).
 			Updates(map[string]any{
 				"status":     GrantStatusDrifted,
 				"last_error": "managed K8s binding missing in cluster",
-				"updated_at": now,
+				"updated_at": scan.now,
 			}).Error
 		ev := RBACDriftEvent{
 			TenantID:    g.TenantID,
@@ -837,20 +946,19 @@ func (c *RBACSyncController) DetectDriftOnce(ctx context.Context, tenantID, clus
 			GrantID:     g.ID,
 			DriftType:   DriftManagedMissing,
 			Severity:    DriftSeverityHigh,
-			BindingKind: bindingKind,
+			BindingKind: bindingKindForScope(g.ScopeType),
 			Namespace:   g.Namespace,
 			BindingName: g.K8sBindingName,
 			SubjectName: g.K8sSubjectName,
 			RoleRefName: ClusterRoleNameForTemplate(g.RoleTemplate),
 			Details:     fmt.Sprintf("active grant %d binding %q is missing in cluster", g.ID, g.K8sBindingName),
 			Status:      DriftStatusOpen,
-			DetectedAt:  now,
+			DetectedAt:  scan.now,
 		}
 		c.emitDrift(ctx, ev)
 		detected = append(detected, ev)
 	}
-
-	return detected, nil
+	return detected
 }
 
 // ScanOwnerLifecycleOnce scans all users holding non-revoked grants against
@@ -884,34 +992,48 @@ func (c *RBACSyncController) ScanOwnerLifecycleOnce(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if ownerReader != nil {
-			lifecycle, err := ownerReader.ReadOwnerLifecycle(ctx, owner.TenantID, owner.UserID)
-			if err == nil {
-				if !lifecycle.TenantExists {
-					_ = c.svc.RevokeTenantGrants(ctx, owner.TenantID, "tenant_deleted")
-					continue
-				}
-				if !lifecycle.ActorExists {
-					_ = c.svc.RevokeUserGrants(ctx, owner.TenantID, owner.UserID, "user_deleted")
-					continue
-				}
-			}
+		if c.revokeIfOwnerDeleted(ctx, owner.TenantID, owner.UserID, ownerReader) {
+			continue
 		}
-		if activeChecker != nil {
-			tenantActive, userActive, err := activeChecker.IsOwnerActive(ctx, owner.TenantID, owner.UserID)
-			if err == nil {
-				if !tenantActive {
-					_ = c.svc.RevokeTenantGrants(ctx, owner.TenantID, "tenant_suspended")
-					continue
-				}
-				if !userActive {
-					_ = c.svc.RevokeUserGrants(ctx, owner.TenantID, owner.UserID, "user_disabled")
-					continue
-				}
-			}
-		}
+		c.revokeIfOwnerInactive(ctx, owner.TenantID, owner.UserID, activeChecker)
 	}
 	return nil
+}
+
+func (c *RBACSyncController) revokeIfOwnerDeleted(ctx context.Context, tenantID, userID uint64, ownerReader businessauth.OwnerLifecycleReader) bool {
+	if ownerReader == nil {
+		return false
+	}
+	lifecycle, err := ownerReader.ReadOwnerLifecycle(ctx, tenantID, userID)
+	if err != nil {
+		return false
+	}
+	if !lifecycle.TenantExists {
+		_ = c.svc.RevokeTenantGrants(ctx, tenantID, "tenant_deleted")
+		return true
+	}
+	if !lifecycle.ActorExists {
+		_ = c.svc.RevokeUserGrants(ctx, tenantID, userID, "user_deleted")
+		return true
+	}
+	return false
+}
+
+func (c *RBACSyncController) revokeIfOwnerInactive(ctx context.Context, tenantID, userID uint64, activeChecker UserActiveChecker) {
+	if activeChecker == nil {
+		return
+	}
+	tenantActive, userActive, err := activeChecker.IsOwnerActive(ctx, tenantID, userID)
+	if err != nil {
+		return
+	}
+	if !tenantActive {
+		_ = c.svc.RevokeTenantGrants(ctx, tenantID, "tenant_suspended")
+		return
+	}
+	if !userActive {
+		_ = c.svc.RevokeUserGrants(ctx, tenantID, userID, "user_disabled")
+	}
 }
 
 // RevokeUserGrants delegates to K8sRBACService.RevokeUserGrants so callers
@@ -938,13 +1060,13 @@ func (c *RBACSyncController) UserStatusChangeHook() func(ctx context.Context, te
 	}
 }
 
-func (c *RBACSyncController) markGrantDrifted(ctx context.Context, grant RBACGrant, kind, ns, name, roleRef, reason string, now time.Time) RBACDriftEvent {
+func (c *RBACSyncController) markGrantDrifted(ctx context.Context, grant RBACGrant, mark grantDriftMark) RBACDriftEvent {
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("id = ?", grant.ID).
+		Where(rbacWhereID, grant.ID).
 		Updates(map[string]any{
 			"status":     GrantStatusDrifted,
-			"last_error": reason,
-			"updated_at": now,
+			"last_error": mark.reason,
+			"updated_at": mark.detectedAt,
 		}).Error
 	ev := RBACDriftEvent{
 		TenantID:    grant.TenantID,
@@ -952,14 +1074,14 @@ func (c *RBACSyncController) markGrantDrifted(ctx context.Context, grant RBACGra
 		GrantID:     grant.ID,
 		DriftType:   DriftManagedTampered,
 		Severity:    DriftSeverityHigh,
-		BindingKind: kind,
-		Namespace:   ns,
-		BindingName: name,
+		BindingKind: mark.kind,
+		Namespace:   mark.namespace,
+		BindingName: mark.name,
 		SubjectName: grant.K8sSubjectName,
-		RoleRefName: roleRef,
-		Details:     reason,
+		RoleRefName: mark.roleRef,
+		Details:     mark.reason,
 		Status:      DriftStatusOpen,
-		DetectedAt:  now,
+		DetectedAt:  mark.detectedAt,
 	}
 	c.emitDrift(ctx, ev)
 	return ev
@@ -973,7 +1095,7 @@ func (c *RBACSyncController) recordSyncFailure(ctx context.Context, grant *RBACG
 		nextStatus = GrantStatusFailed
 	}
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("id = ?", grant.ID).
+		Where(rbacWhereID, grant.ID).
 		Updates(map[string]any{
 			"status":      nextStatus,
 			"retry_count": nextRetries,
@@ -994,7 +1116,7 @@ func (c *RBACSyncController) recordRevokeFailure(ctx context.Context, grant *RBA
 		nextStatus = GrantStatusFailed
 	}
 	_ = c.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("id = ?", grant.ID).
+		Where(rbacWhereID, grant.ID).
 		Updates(map[string]any{
 			"status":      nextStatus,
 			"retry_count": nextRetries,
@@ -1029,7 +1151,7 @@ func (c *RBACSyncController) emitDrift(ctx context.Context, event RBACDriftEvent
 			First(&existing).Error
 		if err == nil {
 			_ = c.db.WithContext(ctx).Model(&RBACDriftEvent{}).
-				Where("id = ?", existing.ID).
+				Where(rbacWhereID, existing.ID).
 				Updates(map[string]any{
 					"details":       event.Details,
 					"subject_name":  event.SubjectName,
@@ -1097,7 +1219,7 @@ func formatSubjectsSummary(subjects []rbacv1.Subject) string {
 
 func bindingKindForScope(scope string) string {
 	if scope == ScopeCluster {
-		return "ClusterRoleBinding"
+		return bindingKindClusterRoleBinding
 	}
-	return "RoleBinding"
+	return bindingKindRoleBinding
 }

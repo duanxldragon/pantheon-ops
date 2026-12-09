@@ -353,9 +353,15 @@ export const getQueryHistory = (page: number, signal?: AbortSignal) => apiReques
 export const getSavedViews = (page: number, signal?: AbortSignal) => apiRequest<QueryWorkspacePage<SavedViewRow>>({ url: `${workspacePrefix}/saved-views`, method: 'GET', params: { page, pageSize: 20 }, signal, skipErrorMessage: true });
 export const restoreQueryHistory = (id: number, signal?: AbortSignal) => apiRequest<QueryWorkspacePage<QueryHistoryRow>>({ url: `${workspacePrefix}/query-history/${id}/restore`, method: 'POST', data: {}, signal, skipErrorMessage: true });
 export const restoreSavedView = (id: number, signal?: AbortSignal) => apiRequest<QueryWorkspacePage<SavedViewRow>>({ url: `${workspacePrefix}/saved-views/${id}/restore`, method: 'POST', data: {}, signal, skipErrorMessage: true });
-export const deleteQueryHistory = (id?: number, signal?: AbortSignal) => apiRequest<{ deleted: boolean }>({ url: `${workspacePrefix}/query-history${id ? `/${id}` : ''}`, method: 'DELETE', signal, skipErrorMessage: true });
+export const deleteQueryHistory = (id?: number, signal?: AbortSignal) => {
+  const idSuffix = id ? `/${id}` : '';
+  return apiRequest<{ deleted: boolean }>({ url: `${workspacePrefix}/query-history${idSuffix}`, method: 'DELETE', signal, skipErrorMessage: true });
+};
 export const deleteSavedView = (id: number, signal?: AbortSignal) => apiRequest<{ deleted: boolean }>({ url: `${workspacePrefix}/saved-views/${id}`, method: 'DELETE', signal, skipErrorMessage: true });
-export const saveQueryView = (datasourceId: number, recipe: QueryRecipe, signal?: AbortSignal, existing?: Pick<SavedViewRow, 'id' | 'revision'>) => apiRequest<SavedViewRow>({ url: `${workspacePrefix}/saved-views${existing ? `/${existing.id}` : ''}`, method: existing ? 'PUT' : 'POST', data: { datasourceId, recipe, ...(existing ? { expectedRevision: existing.revision } : {}) }, signal, skipErrorMessage: true });
+export const saveQueryView = (datasourceId: number, recipe: QueryRecipe, signal?: AbortSignal, existing?: Pick<SavedViewRow, 'id' | 'revision'>) => {
+  const viewSuffix = existing ? `/${existing.id}` : '';
+  return apiRequest<SavedViewRow>({ url: `${workspacePrefix}/saved-views${viewSuffix}`, method: existing ? 'PUT' : 'POST', data: { datasourceId, recipe, ...(existing ? { expectedRevision: existing.revision } : {}) }, signal, skipErrorMessage: true });
+};
 
 export interface MetricsRangePoint {
   timestamp: number;

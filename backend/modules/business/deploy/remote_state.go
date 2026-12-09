@@ -90,37 +90,58 @@ func (s *DeployService) confirmRemoteStopped(hostID uint64, req MarkHostResultRe
 		if err != nil {
 			return err
 		}
-		inner := s.targetTransactionService(tx, s.cmdbCapability)
-		for _, host := range state.hosts {
-			if host.ID != hostID || host.Status != TaskHostStatusFailed || !state.hasRemoteCommand(host.HostID, req.RemoteAttemptID) {
-				continue
-			}
-			visible, err := inner.visibleTaskHosts([]DeployTaskHost{host}, scope)
-			if err != nil {
-				return err
-			}
-			if len(visible) != 1 {
-				return errDeployTaskForbidden
-			}
-			for _, attempt := range state.attempts {
-				if attempt.ID == req.RemoteAttemptID && attempt.TaskHostID == hostID && attempt.Status == TaskHostStatusFailed {
-					result := tx.Where("host_id = ? AND task_id = ? AND remote_attempt_id = ?", host.HostID, hint.TaskID, req.RemoteAttemptID).Delete(&DeployHostLease{})
-					if result.Error != nil {
-						return result.Error
-					}
-					if result.RowsAffected != 1 {
-						return errExecutionOwnership
-					}
-					response = taskHostToResponse(&host)
-					response.ExecutionVersion = taskExecutionVersion(&state.task)
-					return appendTaskEventTx(tx, taskEventInput{taskID: hint.TaskID, taskHostID: hostID, eventType: "host.remote_stopped_confirmed", actor: actor, reason: truncateDeployLog(req.ErrorMessage, 256)})
-				}
-			}
-		}
-		return errExecutionOwnership
+		response, err = s.confirmLockedRemoteStopped(tx, state, hint.TaskID, hostID, req, actor, scope)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &response, nil
+}
+
+func (s *DeployService) confirmLockedRemoteStopped(tx *gorm.DB, state lockedDeployment, taskID, hostID uint64, req MarkHostResultRequest, actor string, scope *common.DataScopeReq) (TaskHostResponse, error) {
+	host, found := findFailedRemoteTaskHost(state, hostID, req.RemoteAttemptID)
+	if !found {
+		return TaskHostResponse{}, errExecutionOwnership
+	}
+	inner := s.targetTransactionService(tx, s.cmdbCapability)
+	visible, err := inner.visibleTaskHosts([]DeployTaskHost{host}, scope)
+	if err != nil {
+		return TaskHostResponse{}, err
+	}
+	if len(visible) != 1 {
+		return TaskHostResponse{}, errDeployTaskForbidden
+	}
+	if !hasFailedRemoteAttempt(state.attempts, req.RemoteAttemptID, hostID) {
+		return TaskHostResponse{}, errExecutionOwnership
+	}
+	result := tx.Where("host_id = ? AND task_id = ? AND remote_attempt_id = ?", host.HostID, taskID, req.RemoteAttemptID).Delete(&DeployHostLease{})
+	if result.Error != nil {
+		return TaskHostResponse{}, result.Error
+	}
+	if result.RowsAffected != 1 {
+		return TaskHostResponse{}, errExecutionOwnership
+	}
+	response := taskHostToResponse(&host)
+	response.ExecutionVersion = taskExecutionVersion(&state.task)
+	err = appendTaskEventTx(tx, taskEventInput{taskID: taskID, taskHostID: hostID, eventType: "host.remote_stopped_confirmed", actor: actor, reason: truncateDeployLog(req.ErrorMessage, 256)})
+	return response, err
+}
+
+func findFailedRemoteTaskHost(state lockedDeployment, hostID, remoteAttemptID uint64) (DeployTaskHost, bool) {
+	for _, host := range state.hosts {
+		if host.ID == hostID && host.Status == TaskHostStatusFailed && state.hasRemoteCommand(host.HostID, remoteAttemptID) {
+			return host, true
+		}
+	}
+	return DeployTaskHost{}, false
+}
+
+func hasFailedRemoteAttempt(attempts []DeployTaskAttempt, remoteAttemptID, hostID uint64) bool {
+	for _, attempt := range attempts {
+		if attempt.ID == remoteAttemptID && attempt.TaskHostID == hostID && attempt.Status == TaskHostStatusFailed {
+			return true
+		}
+	}
+	return false
 }

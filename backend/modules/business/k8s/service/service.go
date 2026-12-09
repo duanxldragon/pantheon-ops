@@ -279,19 +279,7 @@ func updateWithClientset(ctx context.Context, clientset kubernetes.Interface, na
 		return nil, err
 	}
 	updated := current.DeepCopy()
-	// Names identify named ports; unnamed ports require the same protocol and
-	// port number. Preserve fields outside the editable DTO only for that
-	// logical port. New ports must not inherit another port's opaque metadata.
-	for index := range ports {
-		for _, existing := range updated.Spec.Ports {
-			namedMatch := ports[index].Name != "" && ports[index].Name == existing.Name
-			unnamedMatch := ports[index].Name == "" && existing.Name == "" && ports[index].Protocol == existing.Protocol && ports[index].Port == existing.Port
-			if namedMatch || unnamedMatch {
-				ports[index].AppProtocol = existing.AppProtocol
-				break
-			}
-		}
-	}
+	preserveOpaquePortMetadata(ports, updated.Spec.Ports)
 	updated.Spec.Type, updated.Spec.Selector, updated.Spec.Ports = serviceType, req.Selector, ports
 	result, err := clientset.CoreV1().Services(namespace).Update(ctx, updated, metav1.UpdateOptions{})
 	if err != nil {
@@ -299,6 +287,26 @@ func updateWithClientset(ctx context.Context, clientset kubernetes.Interface, na
 	}
 	item := toItem(result)
 	return &item, nil
+}
+
+// preserveOpaquePortMetadata retains fields outside the editable DTO only for
+// matching logical ports (by name when named, or protocol+port when unnamed).
+func preserveOpaquePortMetadata(ports, existingPorts []corev1.ServicePort) {
+	for index := range ports {
+		for _, existing := range existingPorts {
+			if portsMatchLogicalIdentity(ports[index], existing) {
+				ports[index].AppProtocol = existing.AppProtocol
+				break
+			}
+		}
+	}
+}
+
+func portsMatchLogicalIdentity(candidate, existing corev1.ServicePort) bool {
+	if candidate.Name != "" {
+		return candidate.Name == existing.Name
+	}
+	return existing.Name == "" && candidate.Protocol == existing.Protocol && candidate.Port == existing.Port
 }
 
 // Delete refuses unversioned legacy deletion; callers must supply identity
@@ -405,44 +413,90 @@ func classifyProviderError(err error) error {
 }
 
 func normalizeRouting(serviceType string, ports []ServicePort, selector map[string]string) (corev1.ServiceType, []corev1.ServicePort, error) {
-	if serviceType == "" {
-		serviceType = string(corev1.ServiceTypeClusterIP)
+	resolvedType, err := validateServiceType(serviceType)
+	if err != nil {
+		return "", nil, err
 	}
-	if serviceType != string(corev1.ServiceTypeClusterIP) && serviceType != string(corev1.ServiceTypeNodePort) && serviceType != string(corev1.ServiceTypeLoadBalancer) {
-		return "", nil, common.NewBadRequest(msgParamInvalid)
-	}
-	for key, value := range selector {
-		if len(validation.IsQualifiedName(key)) != 0 || len(validation.IsValidLabelValue(value)) != 0 {
-			return "", nil, common.NewBadRequest(msgParamInvalid)
-		}
+	if err := validateServiceSelector(selector); err != nil {
+		return "", nil, err
 	}
 	if len(ports) == 0 {
 		return "", nil, common.NewBadRequest(msgParamInvalid)
 	}
 	normalized := append([]ServicePort(nil), ports...)
-	names := make(map[string]bool)
+	names := make(map[string]bool, len(normalized))
 	for index := range normalized {
-		port := &normalized[index]
-		if port.Protocol == "" {
-			port.Protocol = string(corev1.ProtocolTCP)
-		}
-		if port.Port < 1 || port.Port > 65535 || port.NodePort < 0 || port.NodePort > 65535 || (port.NodePort != 0 && serviceType == string(corev1.ServiceTypeClusterIP)) || (port.Protocol != string(corev1.ProtocolTCP) && port.Protocol != string(corev1.ProtocolUDP) && port.Protocol != string(corev1.ProtocolSCTP)) {
-			return "", nil, common.NewBadRequest(msgParamInvalid)
-		}
-		if (len(normalized) > 1 && port.Name == "") || (port.Name != "" && (len(validation.IsDNS1123Label(port.Name)) != 0 || names[port.Name])) {
-			return "", nil, common.NewBadRequest(msgParamInvalid)
-		}
-		names[port.Name] = true
-		if port.TargetPort.Type == intstr.Int {
-			if port.TargetPort.IntVal == 0 {
-				port.TargetPort = intstr.FromInt32(port.Port)
-			}
-			if port.TargetPort.IntVal < 1 || port.TargetPort.IntVal > 65535 {
-				return "", nil, common.NewBadRequest(msgParamInvalid)
-			}
-		} else if port.TargetPort.Type != intstr.String || len(validation.IsValidPortName(port.TargetPort.StrVal)) != 0 {
-			return "", nil, common.NewBadRequest(msgParamInvalid)
+		if err := normalizeServicePort(&normalized[index], resolvedType, len(normalized), names); err != nil {
+			return "", nil, err
 		}
 	}
-	return corev1.ServiceType(serviceType), toServicePorts(normalized), nil
+	return corev1.ServiceType(resolvedType), toServicePorts(normalized), nil
+}
+
+func validateServiceType(serviceType string) (string, error) {
+	if serviceType == "" {
+		return string(corev1.ServiceTypeClusterIP), nil
+	}
+	switch serviceType {
+	case string(corev1.ServiceTypeClusterIP), string(corev1.ServiceTypeNodePort), string(corev1.ServiceTypeLoadBalancer):
+		return serviceType, nil
+	default:
+		return "", common.NewBadRequest(msgParamInvalid)
+	}
+}
+
+func validateServiceSelector(selector map[string]string) error {
+	for key, value := range selector {
+		if len(validation.IsQualifiedName(key)) != 0 || len(validation.IsValidLabelValue(value)) != 0 {
+			return common.NewBadRequest(msgParamInvalid)
+		}
+	}
+	return nil
+}
+
+func normalizeServicePort(port *ServicePort, serviceType string, totalPorts int, names map[string]bool) error {
+	if port.Protocol == "" {
+		port.Protocol = string(corev1.ProtocolTCP)
+	}
+	if !isValidPortNumbersAndProtocol(port, serviceType) {
+		return common.NewBadRequest(msgParamInvalid)
+	}
+	if !isValidServicePortName(port.Name, totalPorts, names) {
+		return common.NewBadRequest(msgParamInvalid)
+	}
+	names[port.Name] = true
+	return normalizeServiceTargetPort(port)
+}
+
+func isValidPortNumbersAndProtocol(port *ServicePort, serviceType string) bool {
+	if port.Port < 1 || port.Port > 65535 || port.NodePort < 0 || port.NodePort > 65535 {
+		return false
+	}
+	if port.NodePort != 0 && serviceType == string(corev1.ServiceTypeClusterIP) {
+		return false
+	}
+	return port.Protocol == string(corev1.ProtocolTCP) || port.Protocol == string(corev1.ProtocolUDP) || port.Protocol == string(corev1.ProtocolSCTP)
+}
+
+func isValidServicePortName(name string, totalPorts int, seenNames map[string]bool) bool {
+	if name == "" {
+		return totalPorts <= 1
+	}
+	return len(validation.IsDNS1123Label(name)) == 0 && !seenNames[name]
+}
+
+func normalizeServiceTargetPort(port *ServicePort) error {
+	if port.TargetPort.Type == intstr.Int {
+		if port.TargetPort.IntVal == 0 {
+			port.TargetPort = intstr.FromInt32(port.Port)
+		}
+		if port.TargetPort.IntVal < 1 || port.TargetPort.IntVal > 65535 {
+			return common.NewBadRequest(msgParamInvalid)
+		}
+		return nil
+	}
+	if port.TargetPort.Type != intstr.String || len(validation.IsValidPortName(port.TargetPort.StrVal)) != 0 {
+		return common.NewBadRequest(msgParamInvalid)
+	}
+	return nil
 }

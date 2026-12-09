@@ -16,6 +16,7 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import type { FormInstance } from '@arco-design/web-react/es/Form';
 import { IconDelete, IconDownload, IconEdit, IconEye, IconPlus, IconUpload } from '@arco-design/web-react/icon';
 import { uploadSystemFile } from '../../../../api/upload';
 import { formatDateTime } from '../../../../core/format/dateTime';
@@ -203,6 +204,258 @@ function buildPackageColumns({
   ];
 }
 
+function renderPackagePrefixActions(args: {
+  t: TFunction;
+  canCreate: boolean;
+  canExport: boolean;
+  canImport: boolean;
+  onExport: () => void;
+  onImport: (file: File) => void;
+  onOpenCreate: () => void;
+}) {
+  const hasUtility = args.canExport || args.canImport;
+  if (!args.canCreate && !hasUtility) {
+    return undefined;
+  }
+  const utilityNode = hasUtility ? (
+    <Space>
+      {args.canExport ? (
+        <Button icon={<IconDownload />} onClick={args.onExport}>
+          {args.t('common.export')}
+        </Button>
+      ) : null}
+      {args.canImport ? (
+        <ImportCsvButton onSelect={args.onImport}>{args.t('common.import')}</ImportCsvButton>
+      ) : null}
+    </Space>
+  ) : undefined;
+  const primaryNode = args.canCreate ? (
+    <Button type="primary" icon={<IconPlus />} onClick={args.onOpenCreate}>
+      {args.t('common.add')}
+    </Button>
+  ) : undefined;
+  return <ListHeaderActions utility={utilityNode} primary={primaryNode} />;
+}
+
+function DeployPackageBatchBar({
+  selectedCount,
+  submitting,
+  canCreate,
+  canExport,
+  canImport,
+  canDelete,
+  onClear,
+  onExport,
+  onImport,
+  onOpenCreate,
+  onBatchDelete,
+}: Readonly<{
+  selectedCount: number;
+  submitting: boolean;
+  canCreate: boolean;
+  canExport: boolean;
+  canImport: boolean;
+  canDelete: boolean;
+  onClear: () => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
+  onOpenCreate: () => void;
+  onBatchDelete: () => void;
+}>) {
+  const { t } = useTranslation();
+  const isDeleteDisabled = selectedCount === 0 || submitting;
+
+  return (
+    <TableBatchActionBar
+      selectedCount={selectedCount}
+      selectedText={t('common.selectedCount', { count: selectedCount })}
+      clearText={t('common.clearSelection')}
+      clearSuccessText={t('common.clearSelectionSuccess')}
+      onClear={onClear}
+      prefixActions={renderPackagePrefixActions({
+        t,
+        canCreate,
+        canExport,
+        canImport,
+        onExport,
+        onImport,
+        onOpenCreate,
+      })}
+      actions={
+        canDelete ? (
+          <Popconfirm
+            title={t('common.deleteConfirm')}
+            onOk={onBatchDelete}
+            disabled={isDeleteDisabled}
+          >
+            <Button
+              status="danger"
+              icon={<IconDelete />}
+              disabled={isDeleteDisabled}
+              loading={submitting}
+            >
+              {t('common.deleteSelected')}
+            </Button>
+          </Popconfirm>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function DeployPackageFormModal({
+  visible,
+  editing,
+  form,
+  executionMode,
+  templateCode,
+  uploadingSource,
+  submitting,
+  onExecutionModeChange,
+  onTemplateCodeChange,
+  onUploadSource,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  visible: boolean;
+  editing: DeployPackageRow | null;
+  form: FormInstance;
+  executionMode: 'fixed' | 'orchestrated';
+  templateCode: string;
+  uploadingSource: boolean;
+  submitting: boolean;
+  onExecutionModeChange: (mode: 'fixed' | 'orchestrated') => void;
+  onTemplateCodeChange: (code: string) => void;
+  onUploadSource: (file?: File | null) => Promise<void>;
+  onClose: () => void;
+  onSubmit: () => Promise<void>;
+}>) {
+  const { t } = useTranslation();
+  const currentTemplateEntry = useMemo(
+    () => getDeployFixedTemplateCatalogEntry(templateCode),
+    [templateCode],
+  );
+
+  const handleModeSelect = (value: unknown) => {
+    const nextMode = value as 'fixed' | 'orchestrated';
+    onExecutionModeChange(nextMode);
+    if (nextMode === 'fixed') {
+      const existingCode = (form.getFieldValue('templateCode') as string) || '';
+      onTemplateCodeChange(existingCode);
+      form.setFieldValue('templateCode', existingCode);
+      form.setFieldValue('templateConfig', form.getFieldValue('templateConfig') || {});
+      return;
+    }
+    onTemplateCodeChange('');
+    form.setFieldValue('templateCode', '');
+    form.setFieldValue('templateConfig', {});
+  };
+
+  const triggerSourceFilePicker = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.tar,.tar.gz,.tgz,.zip,.gz';
+    input.onchange = () => {
+      void onUploadSource(input.files?.[0]);
+    };
+    input.click();
+  };
+
+  return (
+    <AppModal
+      title={editing ? t('business.deploy.package.editTitle') : t('business.deploy.package.createTitle')}
+      visible={visible}
+      footer={null}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item field="name" label={t('business.deploy.package.name')} rules={[{ required: true }]}>
+          <Input />
+        </Form.Item>
+        <Form.Item field="version" label={t('business.deploy.package.version')} rules={[{ required: true }]}>
+          <Input />
+        </Form.Item>
+        <Form.Item field="status" label={t('business.deploy.package.status')} initialValue="enabled">
+          <Select>
+            <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
+            <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
+          </Select>
+        </Form.Item>
+        <Form.Item field="executionMode" label={t('business.deploy.package.executionMode')} initialValue="fixed">
+          <Select onChange={handleModeSelect}>
+            <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
+            <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
+          </Select>
+        </Form.Item>
+        {executionMode === 'fixed' ? (
+          <>
+            <Form.Item field="templateCode" label={t('business.deploy.package.templateCode')} rules={[{ required: true }]}>
+              <Select
+                onChange={(value) => {
+                  const nextCode = value as string;
+                  onTemplateCodeChange(nextCode);
+                  form.setFieldValue('templateConfig', buildDefaultTemplateConfig(nextCode));
+                }}
+              >
+                {deployFixedTemplateCatalog.map((item) => (
+                  <Select.Option key={item.code} value={item.code}>
+                    {t(`business.deploy.package.templateCode.${item.code}`)}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+            <Form.Item field="templateConfig" hidden>
+              <Input />
+            </Form.Item>
+            {currentTemplateEntry ? (
+              <Card size="small" className="ops-mb-md">
+                <Space direction="vertical" size={6}>
+                  <span className="ops-text-strong">{t('business.deploy.package.templateSummary')}</span>
+                  <span className="ops-text-caption">{t(currentTemplateEntry.summaryKey)}</span>
+                </Space>
+              </Card>
+            ) : null}
+            <Form.Item field="sourceFileName" label={t('business.deploy.package.sourceFile')}>
+              <Space direction="vertical" size={8} className="ops-full-width">
+                <Input readOnly placeholder={t('business.deploy.package.sourceFilePlaceholder')} />
+                <Space wrap>
+                  <Button
+                    icon={<IconUpload />}
+                    loading={uploadingSource}
+                    onClick={triggerSourceFilePicker}
+                  >
+                    {t('business.deploy.package.uploadSource')}
+                  </Button>
+                  <Typography.Text type="secondary">
+                    {t('business.deploy.package.sourceFileHint')}
+                  </Typography.Text>
+                </Space>
+              </Space>
+            </Form.Item>
+            <Form.Item field="sourceObjectKey" hidden>
+              <Input />
+            </Form.Item>
+            <Form.Item field="sourceUrl" hidden>
+              <Input />
+            </Form.Item>
+          </>
+        ) : (
+          <Form.Item field="installCommand" label={t('business.deploy.package.installCommand')}>
+            <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} />
+          </Form.Item>
+        )}
+        <Form.Item field="uninstallCommand" label={t('business.deploy.package.uninstallCommand')}>
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
+        </Form.Item>
+        <Form.Item field="description" label={t('business.deploy.package.description')}>
+          <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
+        </Form.Item>
+        <SubmitBar loading={submitting} onCancel={onClose} onSubmit={onSubmit} />
+      </Form>
+    </AppModal>
+  );
+}
+
 export default function DeployPackageList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -226,10 +479,6 @@ export default function DeployPackageList() {
   const [uploadingSource, setUploadingSource] = useState(false);
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailRecord, setDetailRecord] = useState<DeployPackageRow | null>(null);
-  const currentTemplateEntry = useMemo(
-    () => getDeployFixedTemplateCatalogEntry(templateCode),
-    [templateCode],
-  );
 
   const canDeployTask = hasPerm('business:deploy:task:create');
   const canCreate = hasPerm('business:deploy:package:create');
@@ -462,57 +711,24 @@ export default function DeployPackageList() {
             setPage(1);
           }}
         />
-        <TableBatchActionBar
+        <DeployPackageBatchBar
           selectedCount={selectedRowKeys.length}
-          selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}
-          clearText={t('common.clearSelection')}
-          clearSuccessText={t('common.clearSelectionSuccess')}
+          submitting={submitting}
+          canCreate={canCreate}
+          canExport={canExport}
+          canImport={canImport}
+          canDelete={canDelete}
           onClear={() => setSelectedRowKeys([])}
-          prefixActions={
-            canCreate || canExport || canImport ? (
-              <ListHeaderActions
-                utility={
-                  canExport || canImport ? (
-                    <Space>
-                      {canExport ? (
-                        <Button icon={<IconDownload />} onClick={() => { void exportDeployPackages({ keyword: queryKeyword, status: queryStatus }); }}>{t('common.export')}</Button>
-                      ) : null}
-                      {canImport ? (
-                        <ImportCsvButton onSelect={(file) => { void handleImport(file); }}>{t('common.import')}</ImportCsvButton>
-                      ) : null}
-                    </Space>
-                  ) : undefined
-                }
-                primary={
-                  canCreate ? (
-                    <Button type="primary" icon={<IconPlus />} onClick={openCreate}>
-                      {t('common.add')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : undefined
-          }
-          actions={
-            canDelete ? (
-              <Popconfirm
-                title={t('common.deleteConfirm')}
-                onOk={() => {
-                  void handleBatchDelete();
-                }}
-                disabled={selectedRowKeys.length === 0 || submitting}
-              >
-                <Button
-                  status="danger"
-                  icon={<IconDelete />}
-                  disabled={selectedRowKeys.length === 0 || submitting}
-                  loading={submitting}
-                >
-                  {t('common.deleteSelected')}
-                </Button>
-              </Popconfirm>
-            ) : undefined
-          }
+          onExport={() => {
+            void exportDeployPackages({ keyword: queryKeyword, status: queryStatus });
+          }}
+          onImport={(file) => {
+            void handleImport(file);
+          }}
+          onOpenCreate={openCreate}
+          onBatchDelete={() => {
+            void handleBatchDelete();
+          }}
         />
         <Card className="page-panel system-list__table-card">
           {data.length === 0 ? (
@@ -572,128 +788,24 @@ export default function DeployPackageList() {
           <PackageDetailContent record={detailRecord} />
         )}
       </AppModal>
-      <AppModal
-        title={editing ? t('business.deploy.package.editTitle') : t('business.deploy.package.createTitle')}
+      <DeployPackageFormModal
         visible={visible}
-        footer={null}
-        onCancel={() => {
+        editing={editing}
+        form={form}
+        executionMode={executionMode}
+        templateCode={templateCode}
+        uploadingSource={uploadingSource}
+        submitting={submitting}
+        onExecutionModeChange={setExecutionMode}
+        onTemplateCodeChange={setTemplateCode}
+        onUploadSource={handleUploadSource}
+        onClose={() => {
           setVisible(false);
           setExecutionMode('orchestrated');
           setTemplateCode('');
         }}
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item field="name" label={t('business.deploy.package.name')} rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="version" label={t('business.deploy.package.version')} rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="status" label={t('business.deploy.package.status')} initialValue="enabled">
-            <Select>
-              <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
-              <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
-            </Select>
-          </Form.Item>
-          <Form.Item field="executionMode" label={t('business.deploy.package.executionMode')} initialValue="fixed">
-            <Select
-              onChange={(value) => {
-                const nextMode = value as 'fixed' | 'orchestrated';
-                setExecutionMode(nextMode);
-                if (value === 'fixed') {
-                  setTemplateCode((form.getFieldValue('templateCode') as string) || '');
-                  form.setFieldValue('templateCode', form.getFieldValue('templateCode') || '');
-                  form.setFieldValue(
-                    'templateConfig',
-                    form.getFieldValue('templateConfig') || {},
-                  );
-                } else {
-                  setTemplateCode('');
-                  form.setFieldValue('templateCode', '');
-                  form.setFieldValue('templateConfig', {});
-                }
-              }}
-            >
-              <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
-              <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
-            </Select>
-          </Form.Item>
-          {executionMode === 'fixed' ? (
-            <>
-              <Form.Item field="templateCode" label={t('business.deploy.package.templateCode')} rules={[{ required: true }]}>
-                <Select
-                  onChange={(value) => {
-                    const nextCode = value as string;
-                    setTemplateCode(nextCode);
-                    form.setFieldValue('templateConfig', buildDefaultTemplateConfig(nextCode));
-                  }}
-                >
-                  {deployFixedTemplateCatalog.map((item) => (
-                    <Select.Option key={item.code} value={item.code}>
-                      {t(`business.deploy.package.templateCode.${item.code}`)}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Form.Item>
-              <Form.Item field="templateConfig" hidden>
-                <Input />
-              </Form.Item>
-              {currentTemplateEntry ? (
-                <Card size="small" className="ops-mb-md">
-                  <Space direction="vertical" size={6}>
-                    <span className="ops-text-strong">{t('business.deploy.package.templateSummary')}</span>
-                    <span className="ops-text-caption">
-                      {t(currentTemplateEntry.summaryKey)}
-                    </span>
-                  </Space>
-                </Card>
-              ) : null}
-              <Form.Item field="sourceFileName" label={t('business.deploy.package.sourceFile')}>
-                <Space direction="vertical" size={8} className="ops-full-width">
-                  <Input readOnly placeholder={t('business.deploy.package.sourceFilePlaceholder')} />
-                  <Space wrap>
-                    <Button
-                      icon={<IconUpload />}
-                      loading={uploadingSource}
-                      onClick={() => {
-                        const input = document.createElement('input');
-                        input.type = 'file';
-                        input.accept = '.tar,.tar.gz,.tgz,.zip,.gz';
-                        input.onchange = () => {
-                          void handleUploadSource(input.files?.[0]);
-                        };
-                        input.click();
-                      }}
-                    >
-                      {t('business.deploy.package.uploadSource')}
-                    </Button>
-                    <Typography.Text type="secondary">
-                      {t('business.deploy.package.sourceFileHint')}
-                    </Typography.Text>
-                  </Space>
-                </Space>
-              </Form.Item>
-              <Form.Item field="sourceObjectKey" hidden>
-                <Input />
-              </Form.Item>
-              <Form.Item field="sourceUrl" hidden>
-                <Input />
-              </Form.Item>
-            </>
-          ) : (
-            <Form.Item field="installCommand" label={t('business.deploy.package.installCommand')}>
-              <Input.TextArea autoSize={{ minRows: 3, maxRows: 6 }} />
-            </Form.Item>
-          )}
-          <Form.Item field="uninstallCommand" label={t('business.deploy.package.uninstallCommand')}>
-            <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
-          </Form.Item>
-          <Form.Item field="description" label={t('business.deploy.package.description')}>
-            <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
-          </Form.Item>
-          <SubmitBar loading={submitting} onCancel={() => setVisible(false)} onSubmit={handleSubmit} />
-        </Form>
-      </AppModal>
+        onSubmit={handleSubmit}
+      />
     </PageContainer>
   );
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +12,11 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/gin-gonic/gin"
 )
+
+type hostPermRouteCase struct {
+	key     string
+	allowed []permissionroutes.Route
+}
 
 func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 	for i := 0; i < 2; i++ {
@@ -29,78 +35,117 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		seedKeys[seed.PagePerm] = true
 		seedKeys[seed.Perms] = true
 	}
-	for _, test := range []struct {
-		key     string
-		allowed []permissionroutes.Route
-	}{
+	for _, tc := range []hostPermRouteCase{
 		{"business:cmdb:host:view", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts"}}},
-		{"business:cmdb:host:detail", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/:id"}}},
+		{"business:cmdb:host:detail", []permissionroutes.Route{{Method: "GET", Path: cmdbHostDetailRoutePath}}},
 		{"business:cmdb:host:create", []permissionroutes.Route{{Method: "POST", Path: "/api/v1/business/cmdb/hosts"}}},
 		{"business:cmdb:host:export", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/export"}}},
 		{"business:cmdb:host:import", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"}}},
 	} {
-		t.Run(test.key, func(t *testing.T) {
-			if !seedKeys[test.key] {
-				t.Fatal("registration invented a permission absent from the current seeds")
-			}
-			policies := permissionroutes.Lookup(test.key)
-			if len(policies) != len(test.allowed) {
-				t.Fatalf("unexpected policy count: %+v", policies)
-			}
-			for _, policy := range policies {
-				if !actualRoutes[policy] || strings.Contains(policy.Path, "*") {
-					t.Fatalf("registered noncanonical or wildcard host route: %+v", policy)
-				}
-			}
-			// Base enforces business routes against the Gin route template, where a
-			// :param policy segment covers only :param route segments.
-			allows := func(request permissionroutes.Route) bool {
-				for _, policy := range policies {
-					if policy.Method == request.Method && permissionroutes.Covers(request.Path, policy.Path) {
-						return true
-					}
-				}
-				return false
-			}
-			for _, request := range test.allowed {
-				if !allows(request) {
-					t.Fatalf("required host action denied: %+v", request)
-				}
-			}
-			for request := range actualRoutes {
-				want := false
-				for _, allowed := range test.allowed {
-					want = want || request == allowed
-				}
-				if allows(request) != want {
-					t.Fatalf("permission crossed action boundary for %+v", request)
-				}
-			}
-			for _, allowed := range test.allowed {
-				for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
-					if method != allowed.Method && allows(permissionroutes.Route{Method: method, Path: allowed.Path}) {
-						t.Fatalf("permission widened HTTP method to %s", method)
-					}
-				}
-				for _, path := range []string{allowed.Path + "-evil", allowed.Path + "/child", strings.Replace(allowed.Path, "/business/cmdb/", "/cmdb/", 1), "/api/v1/business/cmdb/hosts/7", "/api/v1/business/cmdb/groups", "/api/v1/system/user/list"} {
-					if strings.Contains(allowed.Path, ":") && strings.HasPrefix(path, allowed.Path) {
-						continue // ":id-evil" is not a real route template
-					}
-					if allows(permissionroutes.Route{Method: allowed.Method, Path: path}) {
-						t.Fatalf("permission widened path to %s", path)
-					}
-				}
-			}
+		t.Run(tc.key, func(t *testing.T) {
+			verifyHostPermRouteCase(t, tc, seedKeys, actualRoutes)
 		})
 	}
-	// Base's static-route guard: a dynamic detail policy must not authorize the
-	// CSV endpoints, nor an export policy the detail route.
+	assertHostStaticRouteGuard(t)
+}
+
+func verifyHostPermRouteCase(
+	t *testing.T,
+	tc hostPermRouteCase,
+	seedKeys map[string]bool,
+	actualRoutes map[permissionroutes.Route]bool,
+) {
+	t.Helper()
+	if !seedKeys[tc.key] {
+		t.Fatal("registration invented a permission absent from the current seeds")
+	}
+	policies := permissionroutes.Lookup(tc.key)
+	if len(policies) != len(tc.allowed) {
+		t.Fatalf("unexpected policy count: %+v", policies)
+	}
+	assertCanonicalHostPolicies(t, policies, actualRoutes)
+	assertHostAllowedAndBoundary(t, policies, tc.allowed, actualRoutes)
+	for _, allowed := range tc.allowed {
+		assertHostRouteNotWidened(t, policies, allowed)
+	}
+}
+
+func assertCanonicalHostPolicies(t *testing.T, policies []permissionroutes.Route, actualRoutes map[permissionroutes.Route]bool) {
+	t.Helper()
+	for _, policy := range policies {
+		if !actualRoutes[policy] || strings.Contains(policy.Path, "*") {
+			t.Fatalf("registered noncanonical or wildcard host route: %+v", policy)
+		}
+	}
+}
+
+// Base enforces business routes against the Gin route template, where a
+// :param policy segment covers only :param route segments.
+func cmdbPoliciesAllow(policies []permissionroutes.Route, request permissionroutes.Route) bool {
+	for _, policy := range policies {
+		if policy.Method == request.Method && permissionroutes.Covers(request.Path, policy.Path) {
+			return true
+		}
+	}
+	return false
+}
+
+func assertHostAllowedAndBoundary(
+	t *testing.T,
+	policies, allowed []permissionroutes.Route,
+	actualRoutes map[permissionroutes.Route]bool,
+) {
+	t.Helper()
+	for _, request := range allowed {
+		if !cmdbPoliciesAllow(policies, request) {
+			t.Fatalf("required host action denied: %+v", request)
+		}
+	}
+	for request := range actualRoutes {
+		if cmdbPoliciesAllow(policies, request) != slices.Contains(allowed, request) {
+			t.Fatalf("permission crossed action boundary for %+v", request)
+		}
+	}
+}
+
+func assertHostRouteNotWidened(t *testing.T, policies []permissionroutes.Route, allowed permissionroutes.Route) {
+	t.Helper()
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
+		if method != allowed.Method && cmdbPoliciesAllow(policies, permissionroutes.Route{Method: method, Path: allowed.Path}) {
+			t.Fatalf("permission widened HTTP method to %s", method)
+		}
+	}
+	for _, path := range []string{
+		allowed.Path + "-evil",
+		allowed.Path + "/child",
+		strings.Replace(allowed.Path, "/business/cmdb/", "/cmdb/", 1),
+		"/api/v1/business/cmdb/hosts/7",
+		"/api/v1/business/cmdb/groups",
+		"/api/v1/system/user/list",
+	} {
+		if isInvalidParamSuffixTemplate(allowed.Path, path) {
+			continue // ":id-evil" is not a real route template
+		}
+		if cmdbPoliciesAllow(policies, permissionroutes.Route{Method: allowed.Method, Path: path}) {
+			t.Fatalf("permission widened path to %s", path)
+		}
+	}
+}
+
+func isInvalidParamSuffixTemplate(allowedPath, candidatePath string) bool {
+	return strings.Contains(allowedPath, ":") && strings.HasPrefix(candidatePath, allowedPath)
+}
+
+// Base's static-route guard: a dynamic detail policy must not authorize the
+// CSV endpoints, nor an export policy the detail route.
+func assertHostStaticRouteGuard(t *testing.T) {
+	t.Helper()
 	for _, path := range []string{"/api/v1/business/cmdb/hosts/export", "/api/v1/business/cmdb/hosts/import-template"} {
-		if permissionroutes.Covers(path, "/api/v1/business/cmdb/hosts/:id") {
+		if permissionroutes.Covers(path, cmdbHostDetailRoutePath) {
 			t.Fatal("detail policy widened to a static sibling; the Base static-route guard regressed")
 		}
 	}
-	if permissionroutes.Covers("/api/v1/business/cmdb/hosts/:id", "/api/v1/business/cmdb/hosts/export") {
+	if permissionroutes.Covers(cmdbHostDetailRoutePath, "/api/v1/business/cmdb/hosts/export") {
 		t.Fatal("export policy widened to the detail route")
 	}
 }

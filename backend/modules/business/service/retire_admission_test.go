@@ -144,87 +144,76 @@ func (r retireTransactionalProbe) HasExecutingServiceReferences(ctx context.Cont
 	return count != 0, err
 }
 
+var errOuterRetireRollback = errors.New("rollback outer Retire transaction")
+
 func TestServiceRetireUsesCallerTransactionAndRollback(t *testing.T) {
 	for _, active := range []bool{false, true} {
 		t.Run(map[bool]string{false: "outer-rollback", true: "uncommitted-reference"}[active], func(t *testing.T) {
-			m, instance, scope := retireAdmissionFixture(t, ObservedStateStopped)
-			if err := m.db.Exec("CREATE TABLE retire_reference_probe (instance_id BIGINT UNSIGNED PRIMARY KEY)").Error; err != nil {
-				t.Fatal(err)
-			}
-			before := instanceUpdateFacts(t, m, instance.ID)
-			calls := 0
-			rollback := errors.New("rollback outer Retire transaction")
-			err := biztx.ReadCommittedTransaction(context.Background(), m.db, func(tx *gorm.DB) error {
-				if active {
-					if err := tx.Exec("INSERT INTO retire_reference_probe (instance_id) VALUES (?)", instance.ID).Error; err != nil {
-						return err
-					}
-				}
-				m.SetDeploymentReferenceReader(&retireReferenceReader{bind: func(bound *gorm.DB) bizcap.DeploymentReferenceReader {
-					if bound.Statement.ConnPool != tx.Statement.ConnPool {
-						return &retireReferenceReader{err: errors.New("Retire rebound caller transaction")}
-					}
-					return retireTransactionalProbe{tx: bound, instanceID: instance.ID, calls: &calls}
-				}})
-				applyErr := m.WithServiceInstanceStateTransaction(tx).ApplyServiceInstanceState(context.Background(), bizcap.ServiceInstanceStateTransition{
-					InstanceID: instance.ID, Action: TransitionActionRetire, ObservedState: ObservedStateRetired, CorrelationID: "outer-retire",
-				}, "2", scope)
-				if active {
-					if applyErr == nil || applyErr.Error() != "business.service.instance_in_use" {
-						t.Errorf("uncommitted executing reference was ignored: %v", applyErr)
-					}
-				} else if applyErr != nil {
-					t.Errorf("legal bound Retire failed: %v", applyErr)
-				}
-				return rollback
-			}, nil)
-			if !errors.Is(err, rollback) {
-				t.Fatalf("outer rollback lost: %v", err)
-			}
-			if calls != 1 {
-				t.Fatalf("expected one same-transaction reference query, got %d", calls)
-			}
-			if instanceUpdateFacts(t, m, instance.ID) != before {
-				t.Fatal("outer rollback leaked Retire owner changes")
-			}
+			runRetireCallerTransactionCase(t, active)
 		})
 	}
+}
+
+func runRetireCallerTransactionCase(t *testing.T, active bool) {
+	t.Helper()
+	m, instance, scope := retireAdmissionFixture(t, ObservedStateStopped)
+	if err := m.db.Exec("CREATE TABLE retire_reference_probe (instance_id BIGINT UNSIGNED PRIMARY KEY)").Error; err != nil {
+		t.Fatal(err)
+	}
+	before := instanceUpdateFacts(t, m, instance.ID)
+	calls := 0
+	err := biztx.ReadCommittedTransaction(context.Background(), m.db, func(tx *gorm.DB) error {
+		return executeRetireInCallerTransaction(t, tx, m, instance, scope, &calls, active)
+	}, nil)
+	if !errors.Is(err, errOuterRetireRollback) {
+		t.Fatalf("outer rollback lost: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("expected one same-transaction reference query, got %d", calls)
+	}
+	if instanceUpdateFacts(t, m, instance.ID) != before {
+		t.Fatal("outer rollback leaked Retire owner changes")
+	}
+}
+
+func executeRetireInCallerTransaction(
+	t *testing.T,
+	tx *gorm.DB,
+	m *Manager,
+	instance InstanceRef,
+	scope *common.DataScopeReq,
+	calls *int,
+	active bool,
+) error {
+	t.Helper()
+	if active {
+		if err := tx.Exec("INSERT INTO retire_reference_probe (instance_id) VALUES (?)", instance.ID).Error; err != nil {
+			return err
+		}
+	}
+	m.SetDeploymentReferenceReader(&retireReferenceReader{bind: func(bound *gorm.DB) bizcap.DeploymentReferenceReader {
+		if bound.Statement.ConnPool != tx.Statement.ConnPool {
+			return &retireReferenceReader{err: errors.New("Retire rebound caller transaction")}
+		}
+		return retireTransactionalProbe{tx: bound, instanceID: instance.ID, calls: calls}
+	}})
+	applyErr := m.WithServiceInstanceStateTransaction(tx).ApplyServiceInstanceState(context.Background(), bizcap.ServiceInstanceStateTransition{
+		InstanceID: instance.ID, Action: TransitionActionRetire, ObservedState: ObservedStateRetired, CorrelationID: "outer-retire",
+	}, "2", scope)
+	if active {
+		if applyErr == nil || applyErr.Error() != "business.service.instance_in_use" {
+			t.Errorf("uncommitted executing reference was ignored: %v", applyErr)
+		}
+	} else if applyErr != nil {
+		t.Errorf("legal bound Retire failed: %v", applyErr)
+	}
+	return errOuterRetireRollback
 }
 
 func TestServiceRetirePreservesLifecycleReplayAndScope(t *testing.T) {
 	for _, state := range []string{ObservedStateUnknown, ObservedStateStopped, ObservedStateFailed} {
 		t.Run(state, func(t *testing.T) {
-			m, instance, scope := retireAdmissionFixture(t, state)
-			calls := 0
-			m.SetDeploymentReferenceReader(&retireReferenceReader{bind: func(tx *gorm.DB) bizcap.DeploymentReferenceReader {
-				calls++
-				if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
-					return &retireReferenceReader{err: errors.New("ordinary Retire admission has no transaction")}
-				}
-				return &retireReferenceReader{}
-			}})
-			req := retireAdmissionRequest(instance)
-			updated, err := m.TransitionState(context.Background(), req, "2", scope)
-			if err != nil {
-				t.Fatalf("legal %s Retire: %v", state, err)
-			}
-			if calls != 1 {
-				t.Fatalf("ordinary Retire skipped reference gate: %d", calls)
-			}
-			if updated.ObservedState != ObservedStateRetired || updated.DesiredState != DesiredStateRetired || updated.LifecycleVersion != instance.LifecycleVersion+1 {
-				t.Fatalf("Retire lifecycle: %+v", updated)
-			}
-			if updated.CurrentVersion != instance.CurrentVersion || updated.DesiredVersion != instance.DesiredVersion || updated.RollbackVersion != instance.RollbackVersion {
-				t.Fatal("Retire changed software versions")
-			}
-			before := instanceUpdateFacts(t, m, instance.ID)
-			m.SetDeploymentReferenceReader(&retireReferenceReader{active: true})
-			if _, err := m.TransitionState(context.Background(), req, "2", scope); err != nil {
-				t.Fatalf("same Retire replay: %v", err)
-			}
-			if instanceUpdateFacts(t, m, instance.ID) != before {
-				t.Fatal("Retire replay mutated facts")
-			}
+			runRetireValidStateAndReplayCase(t, state)
 		})
 	}
 	for _, tc := range []struct {
@@ -237,19 +226,59 @@ func TestServiceRetirePreservesLifecycleReplayAndScope(t *testing.T) {
 		{"foreign-dept", &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 99}, false, errInstanceNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, instance, _ := retireAdmissionFixture(t, ObservedStateStopped)
-			before := instanceUpdateFacts(t, m, instance.ID)
-			req := retireAdmissionRequest(instance)
-			if tc.stale {
-				req.ExpectedLifecycleVersion = instance.LifecycleVersion + 1
-			}
-			if _, err := m.TransitionState(context.Background(), req, "2", tc.scope); err == nil || err.Error() != tc.key {
-				t.Fatalf("Retire %s: %v", tc.name, err)
-			}
-			if instanceUpdateFacts(t, m, instance.ID) != before {
-				t.Fatal("rejected lifecycle/scope changed facts")
-			}
+			runRetireRejectedScopeOrStaleCase(t, tc.name, tc.scope, tc.stale, tc.key)
 		})
+	}
+}
+
+func runRetireValidStateAndReplayCase(t *testing.T, state string) {
+	t.Helper()
+	m, instance, scope := retireAdmissionFixture(t, state)
+	calls := 0
+	m.SetDeploymentReferenceReader(&retireReferenceReader{bind: func(tx *gorm.DB) bizcap.DeploymentReferenceReader {
+		calls++
+		if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
+			return &retireReferenceReader{err: errors.New("ordinary Retire admission has no transaction")}
+		}
+		return &retireReferenceReader{}
+	}})
+	req := retireAdmissionRequest(instance)
+	updated, err := m.TransitionState(context.Background(), req, "2", scope)
+	if err != nil {
+		t.Fatalf("legal %s Retire: %v", state, err)
+	}
+	if calls != 1 {
+		t.Fatalf("ordinary Retire skipped reference gate: %d", calls)
+	}
+	if updated.ObservedState != ObservedStateRetired || updated.DesiredState != DesiredStateRetired || updated.LifecycleVersion != instance.LifecycleVersion+1 {
+		t.Fatalf("Retire lifecycle: %+v", updated)
+	}
+	if updated.CurrentVersion != instance.CurrentVersion || updated.DesiredVersion != instance.DesiredVersion || updated.RollbackVersion != instance.RollbackVersion {
+		t.Fatal("Retire changed software versions")
+	}
+	before := instanceUpdateFacts(t, m, instance.ID)
+	m.SetDeploymentReferenceReader(&retireReferenceReader{active: true})
+	if _, err := m.TransitionState(context.Background(), req, "2", scope); err != nil {
+		t.Fatalf("same Retire replay: %v", err)
+	}
+	if instanceUpdateFacts(t, m, instance.ID) != before {
+		t.Fatal("Retire replay mutated facts")
+	}
+}
+
+func runRetireRejectedScopeOrStaleCase(t *testing.T, name string, scope *common.DataScopeReq, stale bool, wantKey string) {
+	t.Helper()
+	m, instance, _ := retireAdmissionFixture(t, ObservedStateStopped)
+	before := instanceUpdateFacts(t, m, instance.ID)
+	req := retireAdmissionRequest(instance)
+	if stale {
+		req.ExpectedLifecycleVersion = instance.LifecycleVersion + 1
+	}
+	if _, err := m.TransitionState(context.Background(), req, "2", scope); err == nil || err.Error() != wantKey {
+		t.Fatalf("Retire %s: %v", name, err)
+	}
+	if instanceUpdateFacts(t, m, instance.ID) != before {
+		t.Fatal("rejected lifecycle/scope changed facts")
 	}
 }
 

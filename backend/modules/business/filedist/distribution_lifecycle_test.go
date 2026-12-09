@@ -46,7 +46,7 @@ func TestDistributionActiveCancellationIsParentScoped(t *testing.T) {
 
 func TestDistributionContextReaderStopsAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	reader := &contextReader{ctx: ctx, reader: strings.NewReader("payload")}
+	reader := newContextReader(ctx, strings.NewReader("payload"))
 	buffer := make([]byte, 1)
 	if count, err := reader.Read(buffer); err != nil || count != 1 {
 		t.Fatalf("initial read: %d %v", count, err)

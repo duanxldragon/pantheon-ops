@@ -70,7 +70,7 @@ func lockQueryOwners(tx *gorm.DB, owners []QueryOwner) error {
 	return nil
 }
 func (s *QueryWorkspaceService) source(tx *gorm.DB, id uint64, lock bool) (*PrometheusDatasource, error) {
-	q := tx.Where("tenant_id = ?", s.owner.TenantID).Scopes(database.WithDataScope(s.scope))
+	q := tx.Where(tenantIDWhereClause, s.owner.TenantID).Scopes(database.WithDataScope(s.scope))
 	if lock {
 		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
@@ -95,7 +95,7 @@ func (s *QueryWorkspaceService) ownedTransaction(ctx context.Context, sourceIDs 
 			last = id
 			var source PrometheusDatasource
 			// Deletion of one's own revoked-source metadata needs no source permission.
-			if err := tx.Where("tenant_id = ?", s.owner.TenantID).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, id).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			if err := tx.Where(tenantIDWhereClause, s.owner.TenantID).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, id).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 				return err
 			}
 		}
@@ -211,116 +211,153 @@ type HistoryInput struct {
 	Recipe         *QueryRecipe
 }
 
-// AppendHistory records a workspace query entry after validating its intent.
-func (s *QueryWorkspaceService) AppendHistory(ctx context.Context, input HistoryInput) (*QueryHistory, error) {
+func isValidHistoryMode(mode string, historyID uint64) bool {
+	if mode != historyModeRecord && mode != historyModeCoalesced {
+		return false
+	}
+	return mode != historyModeRecord || historyID == 0
+}
+
+func validateAppendHistoryInput(input *HistoryInput) error {
 	if input.HistoryMode == "" {
 		input.HistoryMode = historyModeRecord
 	}
-	if (input.HistoryMode != historyModeRecord && input.HistoryMode != historyModeCoalesced) || (input.HistoryMode == historyModeRecord && input.HistoryID != 0) {
-		return nil, ErrQueryIntent
+	if !isValidHistoryMode(input.HistoryMode, input.HistoryID) {
+		return ErrQueryIntent
 	}
 	switch input.SourceKind {
 	case sourceKindPrometheus, sourceKindVictoriaMetrics, "loki", sourceKindTempo:
 	default:
-		return nil, ErrQueryIntent
+		return ErrQueryIntent
 	}
-	if input.DurationMS > 30000 {
-		return nil, ErrQueryIntent
+	if input.DurationMS > 30000 || input.ResultMode != resultModeTable || input.Limit <= 0 {
+		return ErrQueryIntent
 	}
 	switch input.Outcome {
 	case queryStatusSuccess, "denied", queryOutcomeInvalid, queryOutcomeUpstream, "storage", queryOutcomeCancelled:
 	default:
+		return ErrQueryIntent
+	}
+	_, _, err := queryTimeBounds(input.Time, time.Now().UTC())
+	return err
+}
+
+func compileHistoryInputRecipe(input HistoryInput, sourceType string) ([]byte, error) {
+	if input.Recipe == nil {
+		return nil, nil
+	}
+	compiled, err := CompileQueryRecipe(*input.Recipe, sourceType, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	if input.Recipe.Time != input.Time || input.Recipe.Limit != input.Limit || input.Recipe.ResultMode != input.ResultMode {
 		return nil, ErrQueryIntent
 	}
-	if input.ResultMode != resultModeTable || input.Limit <= 0 {
-		return nil, ErrQueryIntent
+	return compiled.Canonical, nil
+}
+
+func (s *QueryWorkspaceService) coalesceHistoryTx(tx *gorm.DB, source *PrometheusDatasource, input HistoryInput, canonical []byte, result *QueryHistory) error {
+	var previous QueryHistory
+	if err := ownerPredicate(tx, s.owner).Clauses(clause.Locking{Strength: "UPDATE"}).First(&previous, input.HistoryID).Error; err != nil {
+		return ErrWorkspaceDenied
 	}
-	if _, _, err := queryTimeBounds(input.Time, time.Now().UTC()); err != nil {
+	// Compare catalog intent and safe metadata only; editor expressions
+	// never participate in persistence or session identity.
+	var previousTime QueryTime
+	var previousCanonical []byte
+	if len(previous.Recipe) > 0 {
+		previousRecipe, err := DecodeQueryRecipe(bytes.NewReader(previous.Recipe))
+		if err != nil {
+			return ErrQueryIntent
+		}
+		compiled, err := CompileQueryRecipe(previousRecipe, source.Type, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		previousCanonical = compiled.Canonical
+	}
+	if strictQueryJSON(bytes.NewReader(previous.Time), &previousTime) != nil || previous.DatasourceID != source.ID || previous.SourceKind != source.Type || previousTime != input.Time || previous.Limit != input.Limit || previous.ResultMode != input.ResultMode || !bytes.Equal(previousCanonical, canonical) || !previous.ExpiresAt.After(time.Now().UTC()) {
+		return ErrWorkspaceConflict
+	}
+	result.ID, result.CreatedAt = previous.ID, previous.CreatedAt
+	return ownerPredicate(tx.Model(&QueryHistory{}), s.owner).Where(idWhereClause, previous.ID).Updates(map[string]any{"outcome": input.Outcome, "duration_ms": input.DurationMS, "expires_at": result.ExpiresAt}).Error
+}
+
+func (s *QueryWorkspaceService) insertAndTrimHistoryTx(tx *gorm.DB, result *QueryHistory) error {
+	if err := ownerPredicate(tx, s.owner).Where("expires_at <= ?", time.Now().UTC()).Delete(&QueryHistory{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Create(result).Error; err != nil {
+		return err
+	}
+	var rows []struct {
+		ID    uint64
+		Bytes int64
+	}
+	if err := ownerPredicate(tx.Model(&QueryHistory{}), s.owner).Select("id, COALESCE(OCTET_LENGTH(recipe),0)+OCTET_LENGTH(time_intent) AS bytes").Order("created_at DESC,id DESC").Find(&rows).Error; err != nil {
+		return err
+	}
+	var total int64
+	var remove []uint64
+	for i, row := range rows {
+		total += row.Bytes
+		if i >= 500 || total > 2<<20 {
+			remove = append(remove, row.ID)
+		}
+	}
+	if len(remove) > 0 {
+		return ownerPredicate(tx, s.owner).Where("id IN ?", remove).Delete(&QueryHistory{}).Error
+	}
+	return nil
+}
+
+func (s *QueryWorkspaceService) appendHistoryTx(tx *gorm.DB, input HistoryInput, result *QueryHistory) error {
+	source, err := s.source(tx, input.DatasourceID, false)
+	if err != nil {
+		return err
+	}
+	if source.Revision != input.SourceRevision || source.Type != input.SourceKind {
+		return ErrWorkspaceConflict
+	}
+	maxLimit := maxQueryRecipeLimit(source.Type)
+	if input.Limit > maxLimit {
+		return ErrQueryIntent
+	}
+	canonical, err := compileHistoryInputRecipe(input, source.Type)
+	if err != nil {
+		return err
+	}
+	timeBytes, err := json.Marshal(input.Time)
+	if err != nil {
+		return ErrQueryIntent
+	}
+	*result = QueryHistory{
+		TenantID:     s.owner.TenantID,
+		ActorID:      s.owner.ActorID,
+		DatasourceID: source.ID,
+		SourceKind:   source.Type,
+		Time:         datatypes.JSON(timeBytes),
+		Limit:        input.Limit,
+		ResultMode:   input.ResultMode,
+		Outcome:      input.Outcome,
+		DurationMS:   input.DurationMS,
+		Recipe:       datatypes.JSON(canonical),
+		ExpiresAt:    time.Now().UTC().Add(30 * 24 * time.Hour),
+	}
+	if input.HistoryMode == historyModeCoalesced && input.HistoryID != 0 {
+		return s.coalesceHistoryTx(tx, source, input, canonical, result)
+	}
+	return s.insertAndTrimHistoryTx(tx, result)
+}
+
+// AppendHistory records a workspace query entry after validating its intent.
+func (s *QueryWorkspaceService) AppendHistory(ctx context.Context, input HistoryInput) (*QueryHistory, error) {
+	if err := validateAppendHistoryInput(&input); err != nil {
 		return nil, err
 	}
 	var result QueryHistory
 	err := s.historyTransaction(ctx, input.DatasourceID, func(tx *gorm.DB) error {
-		source, err := s.source(tx, input.DatasourceID, false)
-		if err != nil {
-			return err
-		}
-		if source.Revision != input.SourceRevision || source.Type != input.SourceKind {
-			return ErrWorkspaceConflict
-		}
-		max := 1000
-		if source.Type == "loki" {
-			max = 5000
-		}
-		if input.Limit > max {
-			return ErrQueryIntent
-		}
-		var canonical []byte
-		if input.Recipe != nil {
-			compiled, err := CompileQueryRecipe(*input.Recipe, source.Type, time.Now().UTC())
-			if err != nil {
-				return err
-			}
-			canonical = compiled.Canonical
-			if input.Recipe.Time != input.Time || input.Recipe.Limit != input.Limit || input.Recipe.ResultMode != input.ResultMode {
-				return ErrQueryIntent
-			}
-		}
-		timeBytes, err := json.Marshal(input.Time)
-		if err != nil {
-			return ErrQueryIntent
-		}
-		result = QueryHistory{TenantID: s.owner.TenantID, ActorID: s.owner.ActorID, DatasourceID: source.ID, SourceKind: source.Type, Time: datatypes.JSON(timeBytes), Limit: input.Limit, ResultMode: input.ResultMode, Outcome: input.Outcome, DurationMS: input.DurationMS, Recipe: datatypes.JSON(canonical), ExpiresAt: time.Now().UTC().Add(30 * 24 * time.Hour)}
-		if input.HistoryMode == historyModeCoalesced && input.HistoryID != 0 {
-			var previous QueryHistory
-			if err := ownerPredicate(tx, s.owner).Clauses(clause.Locking{Strength: "UPDATE"}).First(&previous, input.HistoryID).Error; err != nil {
-				return ErrWorkspaceDenied
-			}
-			// Compare catalog intent and safe metadata only; editor expressions
-			// never participate in persistence or session identity.
-			var previousTime QueryTime
-			var previousCanonical []byte
-			if len(previous.Recipe) > 0 {
-				previousRecipe, err := DecodeQueryRecipe(bytes.NewReader(previous.Recipe))
-				if err != nil {
-					return ErrQueryIntent
-				}
-				compiled, err := CompileQueryRecipe(previousRecipe, source.Type, time.Now().UTC())
-				if err != nil {
-					return err
-				}
-				previousCanonical = compiled.Canonical
-			}
-			if strictQueryJSON(bytes.NewReader(previous.Time), &previousTime) != nil || previous.DatasourceID != source.ID || previous.SourceKind != source.Type || previousTime != input.Time || previous.Limit != input.Limit || previous.ResultMode != input.ResultMode || !bytes.Equal(previousCanonical, canonical) || !previous.ExpiresAt.After(time.Now().UTC()) {
-				return ErrWorkspaceConflict
-			}
-			result.ID, result.CreatedAt = previous.ID, previous.CreatedAt
-			return ownerPredicate(tx.Model(&QueryHistory{}), s.owner).Where("id = ?", previous.ID).Updates(map[string]any{"outcome": input.Outcome, "duration_ms": input.DurationMS, "expires_at": result.ExpiresAt}).Error
-		}
-		if err := ownerPredicate(tx, s.owner).Where("expires_at <= ?", time.Now().UTC()).Delete(&QueryHistory{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Create(&result).Error; err != nil {
-			return err
-		}
-		var rows []struct {
-			ID    uint64
-			Bytes int64
-		}
-		if err := ownerPredicate(tx.Model(&QueryHistory{}), s.owner).Select("id, COALESCE(OCTET_LENGTH(recipe),0)+OCTET_LENGTH(time_intent) AS bytes").Order("created_at DESC,id DESC").Find(&rows).Error; err != nil {
-			return err
-		}
-		var total int64
-		var remove []uint64
-		for i, row := range rows {
-			total += row.Bytes
-			if i >= 500 || total > 2<<20 {
-				remove = append(remove, row.ID)
-			}
-		}
-		if len(remove) > 0 {
-			return ownerPredicate(tx, s.owner).Where("id IN ?", remove).Delete(&QueryHistory{}).Error
-		}
-		return nil
+		return s.appendHistoryTx(tx, input, &result)
 	})
 	if err != nil {
 		return nil, err
@@ -329,7 +366,7 @@ func (s *QueryWorkspaceService) AppendHistory(ctx context.Context, input History
 }
 
 func (s *QueryWorkspaceService) visibleSources(tx *gorm.DB) *gorm.DB {
-	return tx.Model(&PrometheusDatasource{}).Where("tenant_id = ?", s.owner.TenantID).Scopes(database.WithDataScope(s.scope)).Select("id")
+	return tx.Model(&PrometheusDatasource{}).Where(tenantIDWhereClause, s.owner.TenantID).Scopes(database.WithDataScope(s.scope)).Select("id")
 }
 func boundedPage(page, size int) (int, int) {
 	if page <= 0 {
@@ -353,7 +390,7 @@ func (s *QueryWorkspaceService) History(ctx context.Context, id uint64, page, si
 	tx := s.db.WithContext(ctx)
 	q := ownerPredicate(tx.Model(&QueryHistory{}), s.owner).Where("datasource_id IN (?) AND expires_at > ?", s.visibleSources(tx), time.Now().UTC())
 	if id != 0 {
-		q = q.Where("id = ?", id)
+		q = q.Where(idWhereClause, id)
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
@@ -416,7 +453,7 @@ func (s *QueryWorkspaceService) Views(ctx context.Context, id uint64, page, size
 	tx := s.db.WithContext(ctx)
 	q := ownerPredicate(tx.Model(&SavedView{}), s.owner).Where("datasource_id IN (?)", s.visibleSources(tx))
 	if id != 0 {
-		q = q.Where("id = ?", id)
+		q = q.Where(idWhereClause, id)
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
@@ -454,7 +491,7 @@ func (s *QueryWorkspaceService) Delete(ctx context.Context, view bool, id uint64
 		var sources []uint64
 		q := ownerPredicate(s.db.WithContext(ctx), s.owner)
 		if id != 0 {
-			q = q.Where("id = ?", id)
+			q = q.Where(idWhereClause, id)
 		}
 		model := any(&QueryHistory{})
 		if view {
@@ -467,7 +504,7 @@ func (s *QueryWorkspaceService) Delete(ctx context.Context, view bool, id uint64
 			var current []uint64
 			q := ownerPredicate(tx, s.owner)
 			if id != 0 {
-				q = q.Where("id = ?", id)
+				q = q.Where(idWhereClause, id)
 			}
 			if err := q.Model(model).Clauses(clause.Locking{Strength: "UPDATE"}).Distinct("datasource_id").Pluck("datasource_id", &current).Error; err != nil {
 				return err

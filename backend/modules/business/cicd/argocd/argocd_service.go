@@ -320,6 +320,44 @@ func (s *ArgoCDService) GetRepository(id uint64) (*RepositoryResponse, error) {
 	return s.toRepositoryResponse(&record), nil
 }
 
+func resolveOrDecryptRepoSecret(override, encryptedFallback string) string {
+	if override != "" || encryptedFallback == "" {
+		return override
+	}
+	if plain, err := DecryptSecret(encryptedFallback); err == nil {
+		return plain
+	}
+	return ""
+}
+
+func buildRepoUpdateFields(req AddRepositoryRequest) (map[string]interface{}, error) {
+	updates := map[string]interface{}{
+		"repo_url": req.RepoURL,
+		"name":     req.Name,
+		"branch":   req.Branch,
+		"type":     req.Type,
+		"status":   ArgoCDStatusConnected,
+	}
+	if req.Username != "" {
+		updates["username"] = req.Username
+	}
+	if req.Password != "" {
+		encrypted, err := EncryptSecret(req.Password)
+		if err != nil {
+			return nil, fmt.Errorf("encryption_failed: %w", err)
+		}
+		updates["password"] = encrypted
+	}
+	if req.SSHKey != "" {
+		encrypted, err := EncryptSecret(req.SSHKey)
+		if err != nil {
+			return nil, fmt.Errorf("encryption_failed: %w", err)
+		}
+		updates["ssh_key"] = encrypted
+	}
+	return updates, nil
+}
+
 // UpdateRepository updates the repository in Argo CD and in the local registry.
 func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) error {
 	var existing ArgoCDRepository
@@ -334,18 +372,8 @@ func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) er
 	if err != nil {
 		return fmt.Errorf("decryption_failed: %w", err)
 	}
-	password := req.Password
-	if password == "" && existing.Password != "" {
-		if plain, decErr := DecryptSecret(existing.Password); decErr == nil {
-			password = plain
-		}
-	}
-	sshKey := req.SSHKey
-	if sshKey == "" && existing.SSHKey != "" {
-		if plain, decErr := DecryptSecret(existing.SSHKey); decErr == nil {
-			sshKey = plain
-		}
-	}
+	password := resolveOrDecryptRepoSecret(req.Password, existing.Password)
+	sshKey := resolveOrDecryptRepoSecret(req.SSHKey, existing.SSHKey)
 	username := req.Username
 	if username == "" {
 		username = existing.Username
@@ -367,29 +395,9 @@ func (s *ArgoCDService) UpdateRepository(id uint64, req AddRepositoryRequest) er
 		return fmt.Errorf("argocd.repo_update_failed: %w", err)
 	}
 
-	updates := map[string]interface{}{
-		"repo_url": req.RepoURL,
-		"name":     req.Name,
-		"branch":   req.Branch,
-		"type":     req.Type,
-		"status":   ArgoCDStatusConnected,
-	}
-	if req.Username != "" {
-		updates["username"] = req.Username
-	}
-	if req.Password != "" {
-		encrypted, err := EncryptSecret(req.Password)
-		if err != nil {
-			return fmt.Errorf("encryption_failed: %w", err)
-		}
-		updates["password"] = encrypted
-	}
-	if req.SSHKey != "" {
-		encrypted, err := EncryptSecret(req.SSHKey)
-		if err != nil {
-			return fmt.Errorf("encryption_failed: %w", err)
-		}
-		updates["ssh_key"] = encrypted
+	updates, err := buildRepoUpdateFields(req)
+	if err != nil {
+		return err
 	}
 	return s.updateOwned(&ArgoCDRepository{}, id, updates)
 }
@@ -705,7 +713,7 @@ func (s *ArgoCDService) SyncApplicationWithOptions(id uint64, opts SyncOptions) 
 
 	// Phase 3: short transaction to persist definitive rejection or uncertain error.
 	if requestErr != nil {
-		persistCtx, persistCancel := withCustomTimeout(context.Background(), 5*time.Second)
+		persistCtx, persistCancel := withCustomTimeout(opCtx, 5*time.Second)
 		defer persistCancel()
 		history.Message = appSyncFailedKey
 		appUpdates := map[string]interface{}{"last_error": history.Message}

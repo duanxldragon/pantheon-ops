@@ -30,16 +30,13 @@ const FormItem = Form.Item;
 
 export function CatalogLookupNotice({ error }: Readonly<{ error: unknown }>) {
   const { t } = useTranslation();
-  return error ? (
-    <Alert
-      type="error"
-      content={t(
-        isForbiddenRequestError(error)
-          ? 'business.service.catalog.optionsForbidden'
-          : 'business.service.catalog.optionsFailed',
-      )}
-    />
-  ) : null;
+  if (!error) {
+    return null;
+  }
+  const messageKey = isForbiddenRequestError(error)
+    ? 'business.service.catalog.optionsForbidden'
+    : 'business.service.catalog.optionsFailed';
+  return <Alert type="error" content={t(messageKey)} />;
 }
 
 export interface CatalogStateNoticesProps {
@@ -301,6 +298,204 @@ export function ServiceFormModal({
   );
 }
 
+export type InstanceTargetType = 'vm' | 'k8s';
+
+interface InstanceEditingSectionProps {
+  readonly editing: ServiceInstanceRow;
+  readonly changingTarget: boolean;
+  readonly onChangingTarget: (enabled: boolean) => void;
+}
+
+function InstanceEditingSection({
+  editing,
+  changingTarget,
+  onChangingTarget,
+}: Readonly<InstanceEditingSectionProps>) {
+  const { t } = useTranslation();
+  const bindingValue =
+    editing.targetType === 'vm'
+      ? t('business.service.catalog.hostBinding', { id: editing.hostId })
+      : `${editing.namespace}/${editing.workloadKind}/${editing.workloadName}`;
+  return (
+    <>
+      <FormItem label={t('business.service.catalog.field.service')}>
+        <Input value={editing.serviceName} readOnly />
+      </FormItem>
+      <FormItem label={t('business.service.catalog.field.binding')}>
+        <Input value={bindingValue} readOnly />
+      </FormItem>
+      <FormItem label={t('business.service.catalog.currentVersion')}>
+        <Input value={editing.currentVersion} readOnly />
+      </FormItem>
+      <FormItem label={t('business.service.catalog.changeTarget')}>
+        <Switch checked={changingTarget} onChange={onChangingTarget} />
+      </FormItem>
+      {changingTarget ? <Alert type="info" content={t('business.service.catalog.targetChangeHint')} /> : null}
+    </>
+  );
+}
+
+interface InstanceCreateServiceSectionProps {
+  readonly services: ServiceRow[];
+  readonly environmentOptions: EnvironmentOption[];
+  readonly environmentDefined: boolean;
+  readonly environmentLoading: boolean;
+  readonly optionsLoading: boolean;
+  readonly onServiceSearch: (keyword: string) => void;
+  readonly onServiceChange: (serviceId: number) => void;
+}
+
+function InstanceCreateServiceSection({
+  services,
+  environmentOptions,
+  environmentDefined,
+  environmentLoading,
+  optionsLoading,
+  onServiceSearch,
+  onServiceChange,
+}: Readonly<InstanceCreateServiceSectionProps>) {
+  const { t } = useTranslation();
+  const resolvedEnvironmentOptions = environmentDefined ? environmentOptions : legacyEnvironmentOptions;
+  return (
+    <>
+      <FormItem field="serviceId" label={t('business.service.catalog.field.service')} rules={[{ required: true }]}>
+        <Select
+          showSearch
+          filterOption={false}
+          onSearch={onServiceSearch}
+          onChange={onServiceChange}
+          loading={optionsLoading}
+        >
+          {services.map((item) => (
+            <Select.Option key={item.id} value={item.id}>
+              {item.applicationName} / {item.name}
+            </Select.Option>
+          ))}
+        </Select>
+      </FormItem>
+      <FormItem field="environment" label={t('business.service.instance.environment')} rules={[{ required: true }]}>
+        <Select loading={environmentLoading}>
+          {resolvedEnvironmentOptions.map((option) => (
+            <Select.Option key={option.value} value={option.value}>
+              {option.label || option.value}
+            </Select.Option>
+          ))}
+        </Select>
+      </FormItem>
+      {environmentDefined && environmentOptions.length === 0 ? (
+        <Alert type="error" content={t('business.service.catalog.environmentUnavailable')} />
+      ) : null}
+    </>
+  );
+}
+
+interface InstanceTargetFieldsSectionProps {
+  readonly allowedTargetTypes: InstanceTargetType[];
+  readonly targetType: InstanceTargetType;
+  readonly hosts: HostRow[];
+  readonly clusters: K8sClusterRow[];
+  readonly namespaces: K8sNamespaceRow[];
+  readonly workloads: K8sWorkloadRow[];
+  readonly clusterId?: number;
+  readonly namespace?: string;
+  readonly workloadKind?: string;
+  readonly optionsLoading: boolean;
+  readonly onTargetTypeChange: (value: InstanceTargetType) => void;
+  readonly onTargetSearch: (keyword: string) => void;
+  readonly onClusterChange: (id: number) => void;
+  readonly onNamespaceChange: (name: string) => void;
+  readonly onWorkloadKindChange: (kind: string) => void;
+}
+
+function InstanceTargetFieldsSection({
+  allowedTargetTypes,
+  targetType,
+  hosts,
+  clusters,
+  namespaces,
+  workloads,
+  clusterId,
+  namespace,
+  workloadKind,
+  optionsLoading,
+  onTargetTypeChange,
+  onTargetSearch,
+  onClusterChange,
+  onNamespaceChange,
+  onWorkloadKindChange,
+}: Readonly<InstanceTargetFieldsSectionProps>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <FormItem field="targetType" label={t('business.service.instance.target')} rules={[{ required: true }]}>
+        <Select onChange={onTargetTypeChange}>
+          {allowedTargetTypes.map((value) => (
+            <Select.Option key={value} value={value}>
+              {t(`business.service.catalog.runtime.${value}`)}
+            </Select.Option>
+          ))}
+        </Select>
+      </FormItem>
+      {targetType === 'vm' ? (
+        <FormItem field="hostId" label={t('business.service.catalog.host')} rules={[{ required: true }]}>
+          <Select showSearch filterOption={false} onSearch={onTargetSearch} loading={optionsLoading}>
+            {hosts.map((item) => (
+              <Select.Option key={item.id} value={item.id}>
+                {item.hostname} ({item.ip})
+              </Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+      ) : (
+        <>
+          <FormItem field="k8sClusterId" label={t('business.service.catalog.field.cluster')} rules={[{ required: true }]}>
+            <Select
+              showSearch
+              filterOption={false}
+              onSearch={onTargetSearch}
+              onChange={onClusterChange}
+              loading={optionsLoading}
+            >
+              {clusters.map((item) => (
+                <Select.Option key={item.id} value={item.id}>
+                  {item.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </FormItem>
+          <FormItem field="namespace" label={t('business.service.catalog.field.namespace')} rules={[{ required: true }]}>
+            <Select disabled={!clusterId} loading={optionsLoading} showSearch onChange={onNamespaceChange}>
+              {namespaces.map((item) => (
+                <Select.Option key={item.name} value={item.name}>
+                  {item.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </FormItem>
+          <FormItem field="workloadKind" label={t('business.service.catalog.field.workloadKind')} rules={[{ required: true }]}>
+            <Select disabled={!namespace} onChange={onWorkloadKindChange}>
+              {['Deployment', 'StatefulSet', 'DaemonSet'].map((kind) => (
+                <Select.Option key={kind} value={kind}>
+                  {kind}
+                </Select.Option>
+              ))}
+            </Select>
+          </FormItem>
+          <FormItem field="workloadName" label={t('business.service.catalog.field.workloadName')} rules={[{ required: true }]}>
+            <Select disabled={!workloadKind} loading={optionsLoading} showSearch>
+              {workloads.map((item) => (
+                <Select.Option key={`${item.kind}/${item.name}`} value={item.name}>
+                  {item.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </FormItem>
+        </>
+      )}
+    </>
+  );
+}
+
 export interface InstanceFormModalProps {
   readonly visible: boolean;
   readonly submitting: boolean;
@@ -326,12 +521,12 @@ export interface InstanceFormModalProps {
   readonly onClusterChange: (id: number) => void;
   readonly onNamespaceChange: (name: string) => void;
   readonly onWorkloadKindChange: (kind: string) => void;
-  readonly allowedTargetTypes: Array<'vm' | 'k8s'>;
-  readonly targetType: 'vm' | 'k8s';
+  readonly allowedTargetTypes: InstanceTargetType[];
+  readonly targetType: InstanceTargetType;
   readonly onOk: () => void;
   readonly onCancel: () => void;
   readonly onServiceChange: (serviceId: number) => void;
-  readonly onTargetTypeChange: (value: 'vm' | 'k8s') => void;
+  readonly onTargetTypeChange: (value: InstanceTargetType) => void;
 }
 
 export function InstanceFormModal({
@@ -367,140 +562,54 @@ export function InstanceFormModal({
   onTargetTypeChange,
 }: Readonly<InstanceFormModalProps>) {
   const { t } = useTranslation();
+  const needsTargetOptions = !editing || changingTarget;
+  const okDisabled = needsTargetOptions && (optionsLoading || Boolean(optionsError));
   return (
     <AppModal
       visible={visible}
       title={t(editing ? 'business.service.catalog.editInstance' : 'business.service.catalog.addInstance')}
       confirmLoading={submitting}
-      okButtonProps={{ disabled: (!editing || changingTarget) && (optionsLoading || Boolean(optionsError)) }}
+      okButtonProps={{ disabled: okDisabled }}
       onOk={onOk}
       onCancel={onCancel}
     >
       <CatalogLookupNotice error={optionsError} />
       <Form form={form} layout="vertical" initialValues={{ environment: 'prod', targetType: 'vm' }}>
         {editing ? (
-          <>
-            <FormItem label={t('business.service.catalog.field.service')}>
-              <Input value={editing.serviceName} readOnly />
-            </FormItem>
-            <FormItem label={t('business.service.catalog.field.binding')}>
-              <Input
-                value={
-                  editing.targetType === 'vm'
-                    ? t('business.service.catalog.hostBinding', { id: editing.hostId })
-                    : `${editing.namespace}/${editing.workloadKind}/${editing.workloadName}`
-                }
-                readOnly
-              />
-            </FormItem>
-            <FormItem label={t('business.service.catalog.currentVersion')}>
-              <Input value={editing.currentVersion} readOnly />
-            </FormItem>
-            <FormItem label={t('business.service.catalog.changeTarget')}>
-              <Switch checked={changingTarget} onChange={onChangingTarget} />
-            </FormItem>
-            {changingTarget ? <Alert type="info" content={t('business.service.catalog.targetChangeHint')} /> : null}
-          </>
-        ) : null}
-        {!editing ? (
-          <>
-            <FormItem field="serviceId" label={t('business.service.catalog.field.service')} rules={[{ required: true }]}>
-              <Select
-                showSearch
-                filterOption={false}
-                onSearch={onServiceSearch}
-                onChange={onServiceChange}
-                loading={optionsLoading}
-              >
-                {services.map((item) => (
-                  <Select.Option key={item.id} value={item.id}>
-                    {item.applicationName} / {item.name}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormItem>
-            <FormItem field="environment" label={t('business.service.instance.environment')} rules={[{ required: true }]}>
-              <Select loading={environmentLoading}>
-                {(environmentDefined ? environmentOptions : legacyEnvironmentOptions).map((option) => (
-                  <Select.Option key={option.value} value={option.value}>
-                    {option.label || option.value}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormItem>
-            {environmentDefined && environmentOptions.length === 0 ? (
-              <Alert type="error" content={t('business.service.catalog.environmentUnavailable')} />
-            ) : null}
-          </>
-        ) : null}
-        {!editing || changingTarget ? (
-          <>
-            <FormItem field="targetType" label={t('business.service.instance.target')} rules={[{ required: true }]}>
-              <Select onChange={onTargetTypeChange}>
-                {allowedTargetTypes.map((value) => (
-                  <Select.Option key={value} value={value}>
-                    {t(`business.service.catalog.runtime.${value}`)}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormItem>
-            {targetType === 'vm' ? (
-              <FormItem field="hostId" label={t('business.service.catalog.host')} rules={[{ required: true }]}>
-                <Select showSearch filterOption={false} onSearch={onTargetSearch} loading={optionsLoading}>
-                  {hosts.map((item) => (
-                    <Select.Option key={item.id} value={item.id}>
-                      {item.hostname} ({item.ip})
-                    </Select.Option>
-                  ))}
-                </Select>
-              </FormItem>
-            ) : (
-              <>
-                <FormItem field="k8sClusterId" label={t('business.service.catalog.field.cluster')} rules={[{ required: true }]}>
-                  <Select
-                    showSearch
-                    filterOption={false}
-                    onSearch={onTargetSearch}
-                    onChange={onClusterChange}
-                    loading={optionsLoading}
-                  >
-                    {clusters.map((item) => (
-                      <Select.Option key={item.id} value={item.id}>
-                        {item.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </FormItem>
-                <FormItem field="namespace" label={t('business.service.catalog.field.namespace')} rules={[{ required: true }]}>
-                  <Select disabled={!clusterId} loading={optionsLoading} showSearch onChange={onNamespaceChange}>
-                    {namespaces.map((item) => (
-                      <Select.Option key={item.name} value={item.name}>
-                        {item.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </FormItem>
-                <FormItem field="workloadKind" label={t('business.service.catalog.field.workloadKind')} rules={[{ required: true }]}>
-                  <Select disabled={!namespace} onChange={onWorkloadKindChange}>
-                    {['Deployment', 'StatefulSet', 'DaemonSet'].map((kind) => (
-                      <Select.Option key={kind} value={kind}>
-                        {kind}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </FormItem>
-                <FormItem field="workloadName" label={t('business.service.catalog.field.workloadName')} rules={[{ required: true }]}>
-                  <Select disabled={!workloadKind} loading={optionsLoading} showSearch>
-                    {workloads.map((item) => (
-                      <Select.Option key={`${item.kind}/${item.name}`} value={item.name}>
-                        {item.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </FormItem>
-              </>
-            )}
-          </>
+          <InstanceEditingSection
+            editing={editing}
+            changingTarget={changingTarget}
+            onChangingTarget={onChangingTarget}
+          />
+        ) : (
+          <InstanceCreateServiceSection
+            services={services}
+            environmentOptions={environmentOptions}
+            environmentDefined={environmentDefined}
+            environmentLoading={environmentLoading}
+            optionsLoading={optionsLoading}
+            onServiceSearch={onServiceSearch}
+            onServiceChange={onServiceChange}
+          />
+        )}
+        {needsTargetOptions ? (
+          <InstanceTargetFieldsSection
+            allowedTargetTypes={allowedTargetTypes}
+            targetType={targetType}
+            hosts={hosts}
+            clusters={clusters}
+            namespaces={namespaces}
+            workloads={workloads}
+            clusterId={clusterId}
+            namespace={namespace}
+            workloadKind={workloadKind}
+            optionsLoading={optionsLoading}
+            onTargetTypeChange={onTargetTypeChange}
+            onTargetSearch={onTargetSearch}
+            onClusterChange={onClusterChange}
+            onNamespaceChange={onNamespaceChange}
+            onWorkloadKindChange={onWorkloadKindChange}
+          />
         ) : null}
         <FormItem field="desiredVersion" label={t('business.service.instance.version')}>
           <Input />

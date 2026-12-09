@@ -19,17 +19,7 @@ func TestFileDistPermissionRoutesCoverEveryRoute(t *testing.T) {
 	module := &FileDistModule{db: &gorm.DB{}, handler: NewFileDistHandler(nil, nil)}
 	module.RegisterRoutes(router.Group("/api/v1"))
 
-	actualCanonical := make(map[permissionroutes.Route]bool)
-	aliasRoutes := 0
-	for _, route := range router.Routes() {
-		item := permissionroutes.Route{Method: route.Method, Path: route.Path}
-		switch {
-		case strings.HasPrefix(route.Path, "/api/v1/filedist"):
-			aliasRoutes++
-		case strings.HasPrefix(route.Path, fileDistAPIPrefix):
-			actualCanonical[item] = true
-		}
-	}
+	actualCanonical, aliasRoutes := collectMountedFileDistRoutes(router.Routes())
 	if aliasRoutes == 0 {
 		t.Fatal("legacy /api/v1/filedist alias routes are not mounted")
 	}
@@ -37,15 +27,7 @@ func TestFileDistPermissionRoutesCoverEveryRoute(t *testing.T) {
 		t.Fatal("no canonical filedist routes were mounted")
 	}
 
-	registered := make(map[permissionroutes.Route]string)
-	for key, routes := range permissionroutes.Snapshot() {
-		if !strings.HasPrefix(key, "business:filedist:") {
-			continue
-		}
-		for _, route := range routes {
-			registered[route] = key
-		}
-	}
+	registered := collectRegisteredFileDistRoutes()
 	for route := range actualCanonical {
 		if _, ok := registered[route]; !ok {
 			t.Fatalf("canonical route %s %s has no registered permission binding", route.Method, route.Path)
@@ -56,4 +38,32 @@ func TestFileDistPermissionRoutesCoverEveryRoute(t *testing.T) {
 			t.Fatalf("permission binding %s %s has no mounted route", route.Method, route.Path)
 		}
 	}
+}
+
+func collectMountedFileDistRoutes(routes gin.RoutesInfo) (map[permissionroutes.Route]bool, int) {
+	actualCanonical := make(map[permissionroutes.Route]bool)
+	aliasRoutes := 0
+	for _, route := range routes {
+		item := permissionroutes.Route{Method: route.Method, Path: route.Path}
+		switch {
+		case strings.HasPrefix(route.Path, "/api/v1/filedist"):
+			aliasRoutes++
+		case strings.HasPrefix(route.Path, fileDistAPIPrefix):
+			actualCanonical[item] = true
+		}
+	}
+	return actualCanonical, aliasRoutes
+}
+
+func collectRegisteredFileDistRoutes() map[permissionroutes.Route]string {
+	registered := make(map[permissionroutes.Route]string)
+	for key, routes := range permissionroutes.Snapshot() {
+		if !strings.HasPrefix(key, "business:filedist:") {
+			continue
+		}
+		for _, route := range routes {
+			registered[route] = key
+		}
+	}
+	return registered
 }

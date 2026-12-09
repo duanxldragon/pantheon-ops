@@ -149,10 +149,13 @@ const (
 )
 
 const (
-	idDescOrder       = "id DESC"
-	taskIDWhereClause = "task_id = ?"
-	idWhereClause     = "id = ?"
-	statusWhereClause = "status = ?"
+	idDescOrder             = "id DESC"
+	idAscOrder              = "id ASC"
+	taskIDWhereClause       = "task_id = ?"
+	idWhereClause           = "id = ?"
+	hostIDWhereClause       = "host_id = ?"
+	taskHostIDInWhereClause = "task_host_id IN ?"
+	statusWhereClause       = "status = ?"
 	// idAndStatusWhereClause and taskIDAndStatusInWhereClause guard the
 	// optimistic state transitions on the task and task-host tables.
 	idAndStatusWhereClause       = "id = ? AND status = ?"
@@ -722,17 +725,58 @@ func (s *DeployService) buildCreateTask(req *CreateTaskRequest, pkg DeployPackag
 }
 
 func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeReq) (*TaskListResponse, error) {
+	query = normalizeTaskQueryPagination(query)
+	db := s.scoped(s.db.Model(&DeployTask{}))
+	db, err := applyTaskTimeRange(db, query)
+	if err != nil {
+		return nil, err
+	}
+	if query.HostID > 0 {
+		hostVisible, err := s.verifyScopedQueryHostVisible(query.HostID, dataScope)
+		if err != nil {
+			return nil, err
+		}
+		if !hostVisible {
+			return &TaskListResponse{Items: []TaskResponse{}, Page: query.Page, PageSize: query.PageSize}, nil
+		}
+	}
+	db = s.applyTaskListFilters(db, query)
+	rows, total, err := s.loadPagedTaskRows(db, query, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.buildTaskListResponses(rows, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	return &TaskListResponse{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}, nil
+}
+
+func normalizeTaskQueryPagination(query TaskQuery) TaskQuery {
 	if query.Page <= 0 {
 		query.Page = 1
 	}
 	if query.PageSize <= 0 || query.PageSize > 100 {
 		query.PageSize = 10
 	}
-	db := s.scoped(s.db.Model(&DeployTask{}))
-	db, err := applyTaskTimeRange(db, query)
-	if err != nil {
-		return nil, err
+	return query
+}
+
+func (s *DeployService) verifyScopedQueryHostVisible(hostID uint64, dataScope *common.DataScopeReq) (bool, error) {
+	if !requiresScopedTaskVisibility(dataScope) {
+		return true, nil
 	}
+	if s.hostReader == nil {
+		return false, errors.New("business.cmdb.readerNotConfigured")
+	}
+	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: []uint64{hostID}, DataScope: dataScope})
+	if err != nil {
+		return false, err
+	}
+	return len(page.Items) == 1 && page.Items[0].ID == hostID, nil
+}
+
+func (s *DeployService) applyTaskListFilters(db *gorm.DB, query TaskQuery) *gorm.DB {
 	if query.BusinessScopeID > 0 {
 		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
 	}
@@ -743,18 +787,6 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 		db = db.Where("service_instance_id = ?", query.ServiceInstanceID)
 	}
 	if query.HostID > 0 {
-		if requiresScopedTaskVisibility(dataScope) {
-			if s.hostReader == nil {
-				return nil, errors.New("business.cmdb.readerNotConfigured")
-			}
-			page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: []uint64{query.HostID}, DataScope: dataScope})
-			if err != nil {
-				return nil, err
-			}
-			if len(page.Items) != 1 || page.Items[0].ID != query.HostID {
-				return &TaskListResponse{Items: []TaskResponse{}, Page: query.Page, PageSize: query.PageSize}, nil
-			}
-		}
 		// Older executions used the default tenant on child rows. The globally
 		// unique task ID still identifies their owning task.
 		frozenHosts := s.db.Model(&DeployTaskHost{}).Select("1").
@@ -772,50 +804,70 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 	if strings.TrimSpace(query.ExecutorType) != "" {
 		db = db.Where("executor_type = ?", strings.TrimSpace(query.ExecutorType))
 	}
+	return db
+}
+
+func (s *DeployService) loadPagedTaskRows(db *gorm.DB, query TaskQuery, dataScope *common.DataScopeReq) ([]DeployTask, int64, error) {
 	pageStart := (query.Page - 1) * query.PageSize
-	var total int64
-	var rows []DeployTask
 	if requiresScopedTaskVisibility(dataScope) {
-		// NEW-01: resolve visible task ids before paging (ids only plus one batched
-		// CMDB scope lookup) instead of loading every task row and paginating in
-		// memory. Total stays exact because it counts the visible id set.
-		// shortcut: scoped visibility depends on the external CMDB host reader, so
-		// candidate ids are still enumerated; upgrade to a joined SQL scope predicate
-		// when the CMDB capability exposes one.
-		var candidateIDs []uint64
-		if err := db.Order(idDescOrder).Pluck("id", &candidateIDs).Error; err != nil {
-			return nil, err
-		}
-		visibleIDs, err := s.filterVisibleTaskIDs(candidateIDs, dataScope)
-		if err != nil {
-			return nil, err
-		}
-		total = int64(len(visibleIDs))
-		if pageStart < len(visibleIDs) {
-			end := pageStart + query.PageSize
-			if end > len(visibleIDs) {
-				end = len(visibleIDs)
-			}
-			if err := s.scoped(s.db).Where("id IN ?", visibleIDs[pageStart:end]).Order(idDescOrder).Find(&rows).Error; err != nil {
-				return nil, err
-			}
-		}
-	} else {
-		// Unscoped callers get a true SQL count plus limit/offset page: no full-table load.
-		if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
-			return nil, err
-		}
-		if pageStart < int(total) {
-			if err := db.Session(&gorm.Session{}).Order(idDescOrder).Limit(query.PageSize).Offset(pageStart).Find(&rows).Error; err != nil {
-				return nil, err
-			}
-		}
+		return s.loadScopedPagedTaskRows(db, pageStart, query.PageSize, dataScope)
 	}
-	hostsByTaskID, err := s.loadTaskHostsByTaskIDs(extractTaskIDs(rows), dataScope)
+	return loadUnscopedPagedTaskRows(db, pageStart, query.PageSize)
+}
+
+func (s *DeployService) loadScopedPagedTaskRows(db *gorm.DB, pageStart, pageSize int, dataScope *common.DataScopeReq) ([]DeployTask, int64, error) {
+	// NEW-01: resolve visible task ids before paging (ids only plus one batched
+	// CMDB scope lookup) instead of loading every task row and paginating in
+	// memory. Total stays exact because it counts the visible id set.
+	// shortcut: scoped visibility depends on the external CMDB host reader, so
+	// candidate ids are still enumerated; upgrade to a joined SQL scope predicate
+	// when the CMDB capability exposes one.
+	var candidateIDs []uint64
+	if err := db.Order(idDescOrder).Pluck("id", &candidateIDs).Error; err != nil {
+		return nil, 0, err
+	}
+	visibleIDs, err := s.filterVisibleTaskIDs(candidateIDs, dataScope)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := int64(len(visibleIDs))
+	if pageStart >= len(visibleIDs) {
+		return nil, total, nil
+	}
+	end := pageStart + pageSize
+	if end > len(visibleIDs) {
+		end = len(visibleIDs)
+	}
+	var rows []DeployTask
+	if err := s.scoped(s.db).Where("id IN ?", visibleIDs[pageStart:end]).Order(idDescOrder).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+func loadUnscopedPagedTaskRows(db *gorm.DB, pageStart, pageSize int) ([]DeployTask, int64, error) {
+	// Unscoped callers get a true SQL count plus limit/offset page: no full-table load.
+	var total int64
+	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if pageStart >= int(total) {
+		return nil, total, nil
+	}
+	var rows []DeployTask
+	if err := db.Session(&gorm.Session{}).Order(idDescOrder).Limit(pageSize).Offset(pageStart).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+func (s *DeployService) buildTaskListResponses(rows []DeployTask, dataScope *common.DataScopeReq) ([]TaskResponse, error) {
+	taskIDs := extractTaskIDs(rows)
+	hostsByTaskID, err := s.loadTaskHostsByTaskIDs(taskIDs, dataScope)
 	if err != nil {
 		return nil, err
 	}
-	sequences, err := s.taskCommandSequences(extractTaskIDs(rows))
+	sequences, err := s.taskCommandSequences(taskIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -825,7 +877,7 @@ func (s *DeployService) ListTasks(query TaskQuery, dataScope *common.DataScopeRe
 		response.StateVersion = taskCommandVersion(&rows[i], sequences[rows[i].ID])
 		items = append(items, response)
 	}
-	return &TaskListResponse{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}, nil
+	return items, nil
 }
 
 func (s *DeployService) GetTask(id uint64, dataScope *common.DataScopeReq) (*TaskResponse, error) {
@@ -834,7 +886,7 @@ func (s *DeployService) GetTask(id uint64, dataScope *common.DataScopeReq) (*Tas
 		return nil, err
 	}
 	var hosts []DeployTaskHost
-	if err := s.db.Where(taskIDWhereClause, id).Order("id ASC").Find(&hosts).Error; err != nil {
+	if err := s.db.Where(taskIDWhereClause, id).Order(idAscOrder).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
 	hosts, err = s.visibleTaskHosts(hosts, dataScope)
@@ -861,7 +913,7 @@ func (s *DeployService) GetTask(id uint64, dataScope *common.DataScopeReq) (*Tas
 		return nil, err
 	}
 	var steps []DeployTaskStep
-	if err := s.db.Where(taskIDWhereClause, id).Where("task_host_id IN ?", visibleHostIDs).Order("task_host_id ASC, step_order ASC, id ASC").Find(&steps).Error; err != nil {
+	if err := s.db.Where(taskIDWhereClause, id).Where(taskHostIDInWhereClause, visibleHostIDs).Order("task_host_id ASC, step_order ASC, id ASC").Find(&steps).Error; err != nil {
 		return nil, err
 	}
 	resp.Steps = make([]TaskStepResponse, 0, len(steps))
@@ -872,7 +924,7 @@ func (s *DeployService) GetTask(id uint64, dataScope *common.DataScopeReq) (*Tas
 			StateVersion: step.StateVersion, StartedAt: step.StartedAt, FinishedAt: step.FinishedAt,
 		})
 	}
-	if err := s.db.Model(&DeployTaskLogChunk{}).Select("task_host_id, attempt_no").Where("task_id = ? AND attempt_no > 0", id).Where("task_host_id IN ?", visibleHostIDs).
+	if err := s.db.Model(&DeployTaskLogChunk{}).Select("task_host_id, attempt_no").Where("task_id = ? AND attempt_no > 0", id).Where(taskHostIDInWhereClause, visibleHostIDs).
 		Group("task_host_id, attempt_no").Order("task_host_id ASC, attempt_no ASC").Scan(&resp.LogAttempts).Error; err != nil {
 		return nil, err
 	}
@@ -912,29 +964,9 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 	if task.Status != TaskStatusPending && task.Status != TaskStatusDraft {
 		return nil, errors.New(errDeployTaskInvalidUpdateState)
 	}
-	// FZ-02: task updates may carry write-only secret params while the task is
-	// still draft/pending; a started task is rejected above. A nil SecretParams
-	// means "keep existing secrets"; only an explicit map replaces supplied keys.
-	var newSecretParams map[string]string
-	if req.SecretParams != nil {
-		if err := validateDeploySecretParams(*req.SecretParams); err != nil {
-			return nil, err
-		}
-		newSecretParams = cloneDeploySecretMap(*req.SecretParams)
-	}
-	if req.TemplateParams != nil {
-		stripped, embedded := splitDeploySecretParams(*req.TemplateParams)
-		req.TemplateParams = &stripped
-		if len(embedded) > 0 {
-			if newSecretParams == nil {
-				newSecretParams = map[string]string{}
-			}
-			for key, value := range embedded {
-				if _, exists := newSecretParams[key]; !exists {
-					newSecretParams[key] = value
-				}
-			}
-		}
+	newSecretParams, err := extractUpdateTaskSecretParams(&req)
+	if err != nil {
+		return nil, err
 	}
 	values, err := s.buildTaskUpdateValues(task, req)
 	if err != nil {
@@ -944,27 +976,10 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 	if err != nil {
 		return nil, err
 	}
-	// Evaluate the final action after template defaults, including indirect
-	// attempts to turn an existing executable task into lifecycle metadata.
-	if normalizeTaskAction(task.Action) == TaskActionRetire || values.action == TaskActionRetire {
-		// Only Create introduces metadata intent. An old executable record cannot
-		// become safe merely by changing its action, executor or references.
-		if normalizeTaskAction(task.Action) != TaskActionRetire || values.action != TaskActionRetire {
-			return nil, errors.New(errDeployTaskTemplateInvalid)
-		}
-		if _, err := s.resolveTaskExecutionPlan(*task); err != nil {
-			return nil, err
-		}
-		if values.executorType != ExecutorTypeManual || values.serviceID == 0 || values.serviceInstanceID == 0 || retireParamsHaveExecution(values.templateParams) {
-			return nil, errors.New(errDeployTaskTemplateInvalid)
-		}
+	if err := s.validateTaskUpdateRetireTransition(task, values); err != nil {
+		return nil, err
 	}
-	var pkg DeployPackage
-	if values.action == TaskActionRetire {
-		pkg, err = s.loadTaskPackageReference(values.packageID)
-	} else {
-		pkg, err = s.loadTaskPackage(values.packageID, template, values.templateParams)
-	}
+	pkg, err := s.loadTaskUpdatePackage(values, template)
 	if err != nil {
 		return nil, err
 	}
@@ -979,11 +994,87 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 	if err := s.validateServiceLink(serviceLinkTask(values.businessScopeID, values.serviceID, values.serviceInstanceID, values.targetType, values.targetIDs), dataScope, nil); err != nil {
 		return nil, err
 	}
-	existingSecrets, _, err := s.loadDeployTaskSecretMaterial(task.ID)
-	if err != nil {
+	if err := s.persistUpdatedTaskAndSecrets(task, &values, pkg, template, scopeName, actor, newSecretParams); err != nil {
 		return nil, err
 	}
-	pendingSecrets := applyDeployTemplateSecretParamSentinels(values.templateParams, existingSecrets, newSecretParams, pkg.TemplateCode)
+	return s.GetTask(id, dataScope)
+}
+
+func (s *DeployService) persistUpdatedTaskAndSecrets(task *DeployTask, values *taskUpdateValues, pkg DeployPackage, template *TemplateResponse, scopeName, actor string, newSecretParams map[string]string) error {
+	pendingSecrets, effectiveSecrets, err := s.mergeTaskUpdateSecrets(task.ID, values.templateParams, newSecretParams, pkg.TemplateCode)
+	if err != nil {
+		return err
+	}
+	if err := s.persistTaskUpdate(task, values, pkg, template, scopeName, actor, effectiveSecrets); err != nil {
+		return err
+	}
+	return s.persistDeployTaskSecrets(task.ID, pendingSecrets)
+}
+
+func extractUpdateTaskSecretParams(req *UpdateTaskRequest) (map[string]string, error) {
+	// FZ-02: task updates may carry write-only secret params while the task is
+	// still draft/pending. A nil SecretParams means "keep existing secrets";
+	// only an explicit map replaces supplied keys.
+	var newSecretParams map[string]string
+	if req.SecretParams != nil {
+		if err := validateDeploySecretParams(*req.SecretParams); err != nil {
+			return nil, err
+		}
+		newSecretParams = cloneDeploySecretMap(*req.SecretParams)
+	}
+	if req.TemplateParams == nil {
+		return newSecretParams, nil
+	}
+	stripped, embedded := splitDeploySecretParams(*req.TemplateParams)
+	req.TemplateParams = &stripped
+	if len(embedded) == 0 {
+		return newSecretParams, nil
+	}
+	if newSecretParams == nil {
+		newSecretParams = map[string]string{}
+	}
+	for key, value := range embedded {
+		if _, exists := newSecretParams[key]; !exists {
+			newSecretParams[key] = value
+		}
+	}
+	return newSecretParams, nil
+}
+
+func (s *DeployService) validateTaskUpdateRetireTransition(task *DeployTask, values taskUpdateValues) error {
+	// Evaluate the final action after template defaults, including indirect
+	// attempts to turn an existing executable task into lifecycle metadata.
+	taskAction := normalizeTaskAction(task.Action)
+	if taskAction != TaskActionRetire && values.action != TaskActionRetire {
+		return nil
+	}
+	// Only Create introduces metadata intent. An old executable record cannot
+	// become safe merely by changing its action, executor or references.
+	if taskAction != TaskActionRetire || values.action != TaskActionRetire {
+		return errors.New(errDeployTaskTemplateInvalid)
+	}
+	if _, err := s.resolveTaskExecutionPlan(*task); err != nil {
+		return err
+	}
+	if values.executorType != ExecutorTypeManual || values.serviceID == 0 || values.serviceInstanceID == 0 || retireParamsHaveExecution(values.templateParams) {
+		return errors.New(errDeployTaskTemplateInvalid)
+	}
+	return nil
+}
+
+func (s *DeployService) loadTaskUpdatePackage(values taskUpdateValues, template *TemplateResponse) (DeployPackage, error) {
+	if values.action == TaskActionRetire {
+		return s.loadTaskPackageReference(values.packageID)
+	}
+	return s.loadTaskPackage(values.packageID, template, values.templateParams)
+}
+
+func (s *DeployService) mergeTaskUpdateSecrets(taskID uint64, templateParams map[string]any, newSecretParams map[string]string, templateCode string) (map[string]string, map[string]string, error) {
+	existingSecrets, _, err := s.loadDeployTaskSecretMaterial(taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pendingSecrets := applyDeployTemplateSecretParamSentinels(templateParams, existingSecrets, newSecretParams, templateCode)
 	effectiveSecrets := cloneDeploySecretMap(existingSecrets)
 	if effectiveSecrets == nil {
 		effectiveSecrets = map[string]string{}
@@ -991,13 +1082,7 @@ func (s *DeployService) updateTask(id uint64, req UpdateTaskRequest, actor strin
 	for key, value := range pendingSecrets {
 		effectiveSecrets[key] = value
 	}
-	if err := s.persistTaskUpdate(task, &values, pkg, template, scopeName, actor, effectiveSecrets); err != nil {
-		return nil, err
-	}
-	if err := s.persistDeployTaskSecrets(task.ID, pendingSecrets); err != nil {
-		return nil, err
-	}
-	return s.GetTask(id, dataScope)
+	return pendingSecrets, effectiveSecrets, nil
 }
 
 func (s *DeployService) buildTaskUpdateValues(task *DeployTask, req UpdateTaskRequest) (taskUpdateValues, error) {
@@ -1264,80 +1349,105 @@ func (s *DeployService) DeleteTask(id uint64, actor string, dataScope *common.Da
 	// Reconcile that orphaned execution before applying the normal delete
 	// guard; otherwise the task can never be cleaned up from the Web UI.
 	if task.Status == TaskStatusRunning && task.UpdatedAt.Before(time.Now().Add(-5*time.Minute)) {
-		if err := s.fencedTransaction(task.ID, func(tx *gorm.DB, state lockedDeployment) error {
-			if state.task.Status != TaskStatusRunning {
-				task.Status = state.task.Status
-				return nil
-			}
-			active, err := s.targetTransactionService(tx, s.cmdbCapability).hasActiveTaskAttempt(task.ID, 0, time.Time{})
-			if err != nil {
-				return err
-			}
-			if active {
-				return nil
-			}
-			now, err := databaseNow(tx)
-			if err != nil {
-				return err
-			}
-			if !state.task.UpdatedAt.Before(now.Add(-5 * time.Minute)) {
-				return nil
-			}
-			for _, lease := range state.leases {
-				if lease.TaskID == task.ID && (lease.RemoteAttemptID != 0 || lease.ExpiresAt.After(now)) {
-					return nil
-				}
-			}
-			for _, attempt := range state.attempts {
-				if attempt.Status == TaskStatusRunning {
-					if err := tx.Model(&DeployTaskAttempt{}).Where("id = ?", attempt.ID).Updates(map[string]any{"status": "retryable", "lease_expires_at": nil, "finished_at": now, "updated_at": now, "error_message": "worker lease expired"}).Error; err != nil {
-						return err
-					}
-				}
-			}
-			if err := tx.Model(&DeployTask{}).Where("id = ?", task.ID).Updates(map[string]any{"status": TaskStatusFailed, "finished_at": now, "updated_by": actor, "updated_at": now}).Error; err != nil {
-				return err
-			}
-			if err := appendTaskEventTx(tx, taskEventInput{taskID: task.ID, eventType: "task.reconciled_stale", fromStatus: TaskStatusRunning, toStatus: TaskStatusFailed, actor: actor, reason: "worker lease expired"}); err != nil {
-				return err
-			}
-			task.Status = TaskStatusFailed
-			return nil
-		}); err != nil {
+		if err := s.reconcileStaleRunningTaskForDelete(task, actor); err != nil {
 			return err
 		}
 	}
 	// A task may be cleaned up after it reaches a terminal state. Running and
 	// transition states remain protected so a worker cannot race a soft delete.
-	if task.Status == TaskStatusRunning || task.Status == TaskStatusPauseRequested ||
-		task.Status == TaskStatusCancelRequested {
+	if isProtectedDeleteTaskStatus(task.Status) {
 		return errors.New(errDeployTaskInvalidDeleteState)
 	}
 	return s.fencedTransaction(task.ID, func(tx *gorm.DB, state lockedDeployment) error {
-		if state.task.Status == TaskStatusRunning || state.task.Status == TaskStatusPauseRequested || state.task.Status == TaskStatusCancelRequested {
-			return errors.New(errDeployTaskInvalidDeleteState)
-		}
+		return deleteLockedTaskTx(tx, task, state, actor)
+	})
+}
 
-		for _, lease := range state.leases {
-			if lease.TaskID == task.ID && lease.RemoteAttemptID != 0 {
-				return errRemoteStateUnknown
-			}
+func isProtectedDeleteTaskStatus(status string) bool {
+	return status == TaskStatusRunning || status == TaskStatusPauseRequested || status == TaskStatusCancelRequested
+}
+
+func (s *DeployService) reconcileStaleRunningTaskForDelete(task *DeployTask, actor string) error {
+	return s.fencedTransaction(task.ID, func(tx *gorm.DB, state lockedDeployment) error {
+		return s.reconcileStaleRunningTaskForDeleteTx(tx, state, task, actor)
+	})
+}
+
+func (s *DeployService) reconcileStaleRunningTaskForDeleteTx(tx *gorm.DB, state lockedDeployment, task *DeployTask, actor string) error {
+	if state.task.Status != TaskStatusRunning {
+		task.Status = state.task.Status
+		return nil
+	}
+	active, err := s.targetTransactionService(tx, s.cmdbCapability).hasActiveTaskAttempt(task.ID, 0, time.Time{})
+	if err != nil || active {
+		return err
+	}
+	now, err := databaseNow(tx)
+	if err != nil {
+		return err
+	}
+	if !state.task.UpdatedAt.Before(now.Add(-5*time.Minute)) || hasBlockingTaskLeaseForDeleteReconcile(state.leases, task.ID, now) {
+		return nil
+	}
+	if err := expireRunningAttemptsForDeleteTx(tx, state.attempts, now); err != nil {
+		return err
+	}
+	if err := tx.Model(&DeployTask{}).Where(idWhereClause, task.ID).Updates(map[string]any{"status": TaskStatusFailed, "finished_at": now, "updated_by": actor, "updated_at": now}).Error; err != nil {
+		return err
+	}
+	if err := appendTaskEventTx(tx, taskEventInput{taskID: task.ID, eventType: "task.reconciled_stale", fromStatus: TaskStatusRunning, toStatus: TaskStatusFailed, actor: actor, reason: "worker lease expired"}); err != nil {
+		return err
+	}
+	task.Status = TaskStatusFailed
+	return nil
+}
+
+func hasBlockingTaskLeaseForDeleteReconcile(leases []DeployHostLease, taskID uint64, now time.Time) bool {
+	for _, lease := range leases {
+		if lease.TaskID == taskID && (lease.RemoteAttemptID != 0 || lease.ExpiresAt.After(now)) {
+			return true
 		}
-		if err := tx.Where(taskIDWhereClause, task.ID).Delete(&DeployTaskHost{}).Error; err != nil {
+	}
+	return false
+}
+
+func expireRunningAttemptsForDeleteTx(tx *gorm.DB, attempts []DeployTaskAttempt, now time.Time) error {
+	for _, attempt := range attempts {
+		if attempt.Status != TaskStatusRunning {
+			continue
+		}
+		if err := tx.Model(&DeployTaskAttempt{}).Where(idWhereClause, attempt.ID).Updates(map[string]any{
+			"status": "retryable", "lease_expires_at": nil, "finished_at": now, "updated_at": now, "error_message": "worker lease expired",
+		}).Error; err != nil {
 			return err
 		}
-		result := tx.Model(task).Updates(map[string]interface{}{
-			"updated_by": actor,
-			"updated_at": time.Now(),
-		}).Delete(task)
-		if result.Error != nil {
-			return result.Error
+	}
+	return nil
+}
+
+func deleteLockedTaskTx(tx *gorm.DB, task *DeployTask, state lockedDeployment, actor string) error {
+	if isProtectedDeleteTaskStatus(state.task.Status) {
+		return errors.New(errDeployTaskInvalidDeleteState)
+	}
+	for _, lease := range state.leases {
+		if lease.TaskID == task.ID && lease.RemoteAttemptID != 0 {
+			return errRemoteStateUnknown
 		}
-		if result.RowsAffected == 0 {
-			return errDeployTaskNotFound
-		}
-		return nil
-	})
+	}
+	if err := tx.Where(taskIDWhereClause, task.ID).Delete(&DeployTaskHost{}).Error; err != nil {
+		return err
+	}
+	result := tx.Model(task).Updates(map[string]interface{}{
+		"updated_by": actor,
+		"updated_at": time.Now(),
+	}).Delete(task)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errDeployTaskNotFound
+	}
+	return nil
 }
 
 func (s *DeployService) StartTask(id uint64, req StartTaskRequest, actor string, dataScope *common.DataScopeReq) (*TaskResponse, error) {
@@ -1475,22 +1585,7 @@ func normalizeDeploySSHHostFingerprint(req StartTaskRequest, hosts []cmdbHostSna
 	if fingerprint == deployAutoPinHostKeySentinel && !req.AutoPinHostKey {
 		return req, errors.New(errDeployTaskSSHHostKeyRequired)
 	}
-	allPinned := len(hosts) > 0
-	var sharedPinned string
-	samePinned := true
-	for index, host := range hosts {
-		fp := strings.TrimSpace(host.SSHHostFingerprint)
-		if fp == "" {
-			allPinned = false
-			samePinned = false
-			continue
-		}
-		if index == 0 {
-			sharedPinned = fp
-		} else if fp != sharedPinned {
-			samePinned = false
-		}
-	}
+	allPinned, samePinned, sharedPinned := summarizePinnedHostFingerprints(hosts)
 	if fingerprint == deployPinnedPerHostSentinel {
 		if !allPinned {
 			return req, errors.New(errDeployTaskSSHHostKeyRequired)
@@ -1516,6 +1611,26 @@ func normalizeDeploySSHHostFingerprint(req StartTaskRequest, hosts []cmdbHostSna
 		return req, nil
 	}
 	return req, errors.New(errDeployTaskSSHHostKeyRequired)
+}
+
+func summarizePinnedHostFingerprints(hosts []cmdbHostSnapshot) (bool, bool, string) {
+	allPinned := len(hosts) > 0
+	samePinned := true
+	var sharedPinned string
+	for index, host := range hosts {
+		fp := strings.TrimSpace(host.SSHHostFingerprint)
+		if fp == "" {
+			allPinned = false
+			samePinned = false
+			continue
+		}
+		if index == 0 {
+			sharedPinned = fp
+		} else if fp != sharedPinned {
+			samePinned = false
+		}
+	}
+	return allPinned, samePinned, sharedPinned
 }
 
 // prepareStartTargets validates the frozen execution snapshot and resolves the
@@ -1830,7 +1945,7 @@ func (s *DeployService) runAsyncTask(taskID uint64, actor string) {
 		return
 	}
 	var hosts []DeployTaskHost
-	if err := s.db.Where(taskIDWhereClause, taskID).Order("id ASC").Find(&hosts).Error; err != nil {
+	if err := s.db.Where(taskIDWhereClause, taskID).Order(idAscOrder).Find(&hosts).Error; err != nil {
 		return
 	}
 
@@ -1879,53 +1994,83 @@ func (s *DeployService) runAsyncTask(taskID uint64, actor string) {
 func (s *DeployService) dispatchPendingTask(taskID uint64, actor string) error {
 	var dispatch bool
 	err := s.fencedTransaction(taskID, func(tx *gorm.DB, state lockedDeployment) error {
-		if state.task.Status != TaskStatusRunning || state.task.ExecutorType != ExecutorTypeSSH {
-			return nil
-		}
-		ids := make([]uint64, 0, len(state.hosts))
-		for _, host := range state.hosts {
-			if host.Status == TaskHostStatusPending || host.Status == TaskHostStatusRunning {
-				ids = append(ids, host.HostID)
-			}
-		}
-		if len(ids) == 0 {
-			return nil
-		}
-		now, err := databaseNow(tx)
+		ready, err := s.shouldDispatchPendingTaskTx(tx, taskID, state)
 		if err != nil {
 			return err
 		}
-		for _, attempt := range state.attempts {
-			if attempt.Status == TaskHostStatusRunning && attempt.LeaseExpiresAt != nil && attempt.LeaseExpiresAt.After(now) {
-				return nil
-			}
-		}
-		for _, lease := range state.leases {
-			if lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != deployHostLeaseOwner(taskID)) {
-				return nil
-			}
-		}
-		if state.task.ServiceID != 0 || state.task.ServiceInstanceID != 0 {
-			owner := s.forTaskTenant(state.task)
-			provider, err := owner.boundCMDB(tx, ids)
-			if err != nil {
-				return err
-			}
-			_, err = owner.targetTransactionService(tx, provider).serviceInstanceForCallback(state.task, true, nil)
-			if errors.Is(err, errServiceExecutionSuperseded) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-		}
-		dispatch = true
+		dispatch = ready
 		return nil
 	})
 	if err == nil && dispatch {
 		go s.runAsyncTask(taskID, actor)
 	}
 	return err
+}
+
+func (s *DeployService) shouldDispatchPendingTaskTx(tx *gorm.DB, taskID uint64, state lockedDeployment) (bool, error) {
+	if state.task.Status != TaskStatusRunning || state.task.ExecutorType != ExecutorTypeSSH {
+		return false, nil
+	}
+	ids := pendingOrRunningPhysicalHostIDs(state.hosts)
+	if len(ids) == 0 {
+		return false, nil
+	}
+	now, err := databaseNow(tx)
+	if err != nil {
+		return false, err
+	}
+	if hasAnyLiveRunningAttempt(state.attempts, now) || hasForeignLiveHostLease(state.leases, taskID, now) {
+		return false, nil
+	}
+	return s.verifyPendingTaskServiceCallbackTx(tx, state.task, ids)
+}
+
+func pendingOrRunningPhysicalHostIDs(hosts []DeployTaskHost) []uint64 {
+	ids := make([]uint64, 0, len(hosts))
+	for _, host := range hosts {
+		if host.Status == TaskHostStatusPending || host.Status == TaskHostStatusRunning {
+			ids = append(ids, host.HostID)
+		}
+	}
+	return ids
+}
+
+func hasAnyLiveRunningAttempt(attempts []DeployTaskAttempt, now time.Time) bool {
+	for _, attempt := range attempts {
+		if isRunningAttemptLeaseLive(attempt, now) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasForeignLiveHostLease(leases []DeployHostLease, taskID uint64, now time.Time) bool {
+	owner := deployHostLeaseOwner(taskID)
+	for _, lease := range leases {
+		if lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != owner) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *DeployService) verifyPendingTaskServiceCallbackTx(tx *gorm.DB, task DeployTask, hostIDs []uint64) (bool, error) {
+	if task.ServiceID == 0 && task.ServiceInstanceID == 0 {
+		return true, nil
+	}
+	owner := s.forTaskTenant(task)
+	provider, err := owner.boundCMDB(tx, hostIDs)
+	if err != nil {
+		return false, err
+	}
+	_, err = owner.targetTransactionService(tx, provider).serviceInstanceForCallback(task, true, nil)
+	if errors.Is(err, errServiceExecutionSuperseded) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *DeployService) runAsyncTaskHost(taskContext context.Context, task DeployTask, host DeployTaskHost, req StartTaskRequest, actor, workerID string) bool {
@@ -2095,7 +2240,7 @@ func (s *DeployService) ReconcileDeployQueue(actor string) (int, error) {
 	var requestedTaskIDs []uint64
 	ctx, cancel := context.WithTimeout(s.requestContext(), s.ownershipTiming().operation)
 	defer cancel()
-	if err := s.db.WithContext(ctx).Model(&DeployTask{}).Where("status IN ?", []string{TaskStatusPauseRequested, TaskStatusCancelRequested}).Order("id ASC").Pluck("id", &requestedTaskIDs).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&DeployTask{}).Where("status IN ?", []string{TaskStatusPauseRequested, TaskStatusCancelRequested}).Order(idAscOrder).Pluck("id", &requestedTaskIDs).Error; err != nil {
 		return 0, err
 	}
 	for _, id := range requestedTaskIDs {
@@ -2372,7 +2517,7 @@ func (s *DeployService) validateRetryAttemptBudget(task *DeployTask) error {
 		return nil
 	}
 	var hosts []DeployTaskHost
-	if err := s.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("task_id = ? AND status <> ?", task.ID, TaskHostStatusSuccess).Order("id ASC").Find(&hosts).Error; err != nil {
+	if err := s.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("task_id = ? AND status <> ?", task.ID, TaskHostStatusSuccess).Order(idAscOrder).Find(&hosts).Error; err != nil {
 		return err
 	}
 	for _, host := range hosts {
@@ -2479,7 +2624,7 @@ func (s *DeployService) appendTaskEvent(event taskEventInput) error {
 		s.ownership.fail(errExecutionOwnership)
 		return errExecutionOwnership
 	}
-	err := s.withTaskSequence(event.taskID, &DeployTaskEvent{}, func(sequence uint64, tenantID uint64, tx *gorm.DB) error {
+	err := s.withTaskSequence(event.taskID, &DeployTaskEvent{}, func(sequence, tenantID uint64, tx *gorm.DB) error {
 		if event.taskHostID > 0 {
 			if err := s.requireHostWriter(tx, event.taskID, event.taskHostID); err != nil {
 				return err
@@ -2514,7 +2659,7 @@ func resolveTaskTenantID(db *gorm.DB, taskID uint64) uint64 {
 		return 0
 	}
 	var tenantID uint64
-	_ = db.Model(&DeployTask{}).Select("tenant_id").Where("id = ?", taskID).Scan(&tenantID).Error
+	_ = db.Model(&DeployTask{}).Select("tenant_id").Where(idWhereClause, taskID).Scan(&tenantID).Error
 	return tenantID
 }
 
@@ -2602,7 +2747,7 @@ func (s *DeployService) appendLogChunk(taskID, taskHostID, taskStepID uint64, at
 	}
 	for len(content) > 0 {
 		segment, remaining := splitLogSegment(content)
-		err := s.withTaskSequence(taskID, &DeployTaskLogChunk{}, func(sequence uint64, tenantID uint64, tx *gorm.DB) error {
+		err := s.withTaskSequence(taskID, &DeployTaskLogChunk{}, func(sequence, tenantID uint64, tx *gorm.DB) error {
 			if err := s.requireHostWriter(tx, taskID, taskHostID); err != nil {
 				return err
 			}
@@ -2650,7 +2795,7 @@ func (s *DeployService) loadLogChunks(taskID, afterSequence uint64, filter taskL
 	var chunks []DeployTaskLogChunk
 	db := s.db.Where(taskIDWhereClause, taskID)
 	if filter.visibleHostIDs != nil {
-		db = db.Where("task_host_id IN ?", filter.visibleHostIDs)
+		db = db.Where(taskHostIDInWhereClause, filter.visibleHostIDs)
 	}
 	if afterSequence > 0 {
 		db = db.Where("sequence > ?", afterSequence)
@@ -2663,7 +2808,7 @@ func (s *DeployService) loadLogChunks(taskID, afterSequence uint64, filter taskL
 		// Correlation also excludes a chunk mislabeled with another host's step.
 		steps = steps.Where("task_host_id = biz_deploy_task_log_chunk.task_host_id")
 		if filter.stepID > 0 {
-			steps = steps.Where("id = ?", filter.stepID)
+			steps = steps.Where(idWhereClause, filter.stepID)
 		}
 		if filter.attemptNo > 0 {
 			db = db.Where("attempt_no = ?", filter.attemptNo)
@@ -2704,140 +2849,183 @@ func (s *DeployService) MarkHostResult(hostID uint64, req MarkHostResultRequest,
 	return s.markHostResultWithSummary(hostID, req, actor, dataScope, deployExecutionSummary{})
 }
 
+type manualHostResultOutcome struct {
+	response *TaskHostResponse
+	finished DeployTask
+	settled  bool
+}
+
 func (s *DeployService) markHostResultWithSummary(hostID uint64, req MarkHostResultRequest, actor string, dataScope *common.DataScopeReq, summary deployExecutionSummary) (*TaskHostResponse, error) {
 	if err := normalizeMarkHostResultRequest(&req); err != nil {
 		return nil, err
 	}
 	if s.ownership != nil {
-		if hostID != s.ownership.taskHostID {
-			return nil, errExecutionOwnership
-		}
-		err := s.fencedTransaction(s.ownership.taskID, func(_ *gorm.DB, state lockedDeployment) error {
-			// Final result and its projection are committed with finish/retry below.
-			s.ownership.mu.Lock()
-			defer s.ownership.mu.Unlock()
-			if s.ownership.result != nil {
-				return errExecutionOwnership
-			}
-			s.ownership.result = &req
-			s.ownership.summary = summary
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-		return &TaskHostResponse{ID: hostID, Status: req.Status}, nil
+		return s.recordOwnedHostResult(hostID, req, summary)
 	}
 	if req.RemoteAttemptID != 0 {
 		return s.confirmRemoteStopped(hostID, req, actor, dataScope)
 	}
-	var response *TaskHostResponse
-	var finished DeployTask
-	var settled bool
+	var outcome manualHostResultOutcome
 	err := s.deploymentTransaction(func(tx *gorm.DB) error {
-		var hint DeployTaskHost
-		if err := s.taskHostHint(tx, hostID, &hint); err != nil {
-			return err
-		}
-		state, err := lockDeployment(tx, hint.TaskID, true)
+		committed, err := s.commitManualHostResultTx(tx, hostID, req, actor, dataScope, summary)
 		if err != nil {
 			return err
 		}
-		if req.Status == TaskHostStatusSuccess {
-			if err := validateRetireTaskIntent(state.task); err != nil {
-				return err
-			}
-			if normalizeTaskAction(state.task.Action) == TaskActionRetire {
-				if err := validateRetireResult(state.task, summary); err != nil {
-					return err
-				}
-			}
-		}
-		if err := s.requireHostWriter(tx, hint.TaskID, hostID); err != nil {
-			return err
-		}
-		leaseNow, err := databaseNow(tx)
-		if err != nil {
-			return err
-		}
-		for _, lease := range state.leases {
-			if lease.HostID == hint.HostID && lease.ExpiresAt.After(leaseNow) && (lease.TaskID != hint.TaskID || lease.Owner != deployHostLeaseOwner(hint.TaskID)) {
-				return errExecutionOwnership
-			}
-		}
-		var host DeployTaskHost
-		for _, h := range state.hosts {
-			if h.ID == hostID {
-				host = h
-			}
-		}
-		provider, err := s.boundCMDB(tx, []uint64{host.HostID})
-		if err != nil {
-			return err
-		}
-		inner := s.targetTransactionService(tx, provider)
-		visible, err := inner.taskVisible(&state.task, dataScope)
-		if err != nil {
-			return err
-		}
-		if !visible {
-			return errDeployTaskForbidden
-		}
-		// Public/manual reports cannot impersonate a durable worker.
-		if state.task.ServiceID != 0 || state.task.ServiceInstanceID != 0 {
-			version := taskExecutionVersion(&state.task)
-			if version == "" || req.ExecutionVersion != version {
-				return errors.New(errDeployTaskHostStaleReport)
-			}
-		}
-		for _, a := range state.attempts {
-			if a.TaskHostID == hostID && a.Status == TaskHostStatusRunning {
-				return errExecutionOwnership
-			}
-		}
-		if isTerminalTaskHostStatus(host.Status) {
-			response, err = s.hostResultReplayOrStale(host, req, strings.TrimSpace(req.ReportKey))
-			if response != nil {
-				response.ExecutionVersion = taskExecutionVersion(&state.task)
-			}
-			return err
-		}
-		now, err := databaseNow(tx)
-		if err != nil {
-			return err
-		}
-		if err := inner.commitHostResult(tx, host, &state.task, req, actor, summary, now); err != nil {
-			return err
-		}
-		if err := inner.recomputeTaskStatusTx(tx, state.task, actor, req); err != nil {
-			return err
-		}
-		var finalTask DeployTask
-		if err := tx.First(&finalTask, state.task.ID).Error; err != nil {
-			return err
-		}
-		finished = finalTask
-		settled = isTerminalTaskStatus(finalTask.Status) && finalTask.Status != state.task.Status
-
-		if err := releaseHostLease(tx, host.HostID, deployHostLeaseOwner(host.TaskID)); err != nil {
-			return err
-		}
-		if err := tx.First(&host, hostID).Error; err != nil {
-			return err
-		}
-		r := taskHostToResponse(&host)
-		r.ExecutionVersion = taskExecutionVersion(&state.task)
-		response = &r
+		outcome = committed
 		return nil
 	})
-	if err == nil && response != nil {
-		h := DeployTaskHost{ID: response.ID, Status: response.Status}
-		recordHostResult(&h, finished.ExecutorType)
-		if settled {
-			s.recordTaskFinishMetrics(finished.ID, finished.Status)
+	if err == nil && outcome.response != nil {
+		h := DeployTaskHost{ID: outcome.response.ID, Status: outcome.response.Status}
+		recordHostResult(&h, outcome.finished.ExecutorType)
+		if outcome.settled {
+			s.recordTaskFinishMetrics(outcome.finished.ID, outcome.finished.Status)
 		}
 	}
+	return outcome.response, err
+}
+
+func (s *DeployService) recordOwnedHostResult(hostID uint64, req MarkHostResultRequest, summary deployExecutionSummary) (*TaskHostResponse, error) {
+	if hostID != s.ownership.taskHostID {
+		return nil, errExecutionOwnership
+	}
+	err := s.fencedTransaction(s.ownership.taskID, func(_ *gorm.DB, _ lockedDeployment) error {
+		// Final result and its projection are committed with finish/retry below.
+		s.ownership.mu.Lock()
+		defer s.ownership.mu.Unlock()
+		if s.ownership.result != nil {
+			return errExecutionOwnership
+		}
+		s.ownership.result = &req
+		s.ownership.summary = summary
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &TaskHostResponse{ID: hostID, Status: req.Status}, nil
+}
+
+func (s *DeployService) commitManualHostResultTx(tx *gorm.DB, hostID uint64, req MarkHostResultRequest, actor string, dataScope *common.DataScopeReq, summary deployExecutionSummary) (manualHostResultOutcome, error) {
+	var hint DeployTaskHost
+	if err := s.taskHostHint(tx, hostID, &hint); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	state, err := lockDeployment(tx, hint.TaskID, true)
+	if err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := validateManualRetireHostResult(state.task, req.Status, summary); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := s.requireHostWriter(tx, hint.TaskID, hostID); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := verifyManualHostLeaseOwnershipTx(tx, state, hint, hostID); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	host, _ := state.findTaskHost(hostID)
+	inner, err := s.authorizeManualHostResultTx(tx, state, host.HostID, req.ExecutionVersion, dataScope)
+	if err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if isTerminalTaskHostStatus(host.Status) {
+		replayed, err := s.replayTerminalManualHostResult(host, &state.task, req)
+		return manualHostResultOutcome{response: replayed}, err
+	}
+	return applyManualHostResultTx(tx, inner, state, host, req, actor, summary)
+}
+
+func validateManualRetireHostResult(task DeployTask, resultStatus string, summary deployExecutionSummary) error {
+	if resultStatus != TaskHostStatusSuccess {
+		return nil
+	}
+	if err := validateRetireTaskIntent(task); err != nil {
+		return err
+	}
+	if normalizeTaskAction(task.Action) == TaskActionRetire {
+		return validateRetireResult(task, summary)
+	}
+	return nil
+}
+
+func verifyManualHostLeaseOwnershipTx(tx *gorm.DB, state lockedDeployment, hint DeployTaskHost, hostID uint64) error {
+	leaseNow, err := databaseNow(tx)
+	if err != nil {
+		return err
+	}
+	owner := deployHostLeaseOwner(hint.TaskID)
+	for _, lease := range state.leases {
+		if lease.HostID == hint.HostID && lease.ExpiresAt.After(leaseNow) && (lease.TaskID != hint.TaskID || lease.Owner != owner) {
+			return errExecutionOwnership
+		}
+	}
+	for _, a := range state.attempts {
+		if a.TaskHostID == hostID && a.Status == TaskHostStatusRunning {
+			return errExecutionOwnership
+		}
+	}
+	return nil
+}
+
+func (s *DeployService) authorizeManualHostResultTx(tx *gorm.DB, state lockedDeployment, physicalHostID uint64, executionVersion string, dataScope *common.DataScopeReq) (*DeployService, error) {
+	provider, err := s.boundCMDB(tx, []uint64{physicalHostID})
+	if err != nil {
+		return nil, err
+	}
+	inner := s.targetTransactionService(tx, provider)
+	visible, err := inner.taskVisible(&state.task, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, errDeployTaskForbidden
+	}
+	// Public/manual reports cannot impersonate a durable worker.
+	if state.task.ServiceID != 0 || state.task.ServiceInstanceID != 0 {
+		version := taskExecutionVersion(&state.task)
+		if version == "" || executionVersion != version {
+			return nil, errors.New(errDeployTaskHostStaleReport)
+		}
+	}
+	return inner, nil
+}
+
+func (s *DeployService) replayTerminalManualHostResult(host DeployTaskHost, task *DeployTask, req MarkHostResultRequest) (*TaskHostResponse, error) {
+	response, err := s.hostResultReplayOrStale(host, req, strings.TrimSpace(req.ReportKey))
+	if response != nil {
+		response.ExecutionVersion = taskExecutionVersion(task)
+	}
 	return response, err
+}
+
+func applyManualHostResultTx(tx *gorm.DB, inner *DeployService, state lockedDeployment, host DeployTaskHost, req MarkHostResultRequest, actor string, summary deployExecutionSummary) (manualHostResultOutcome, error) {
+	now, err := databaseNow(tx)
+	if err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := inner.commitHostResult(tx, host, &state.task, req, actor, summary, now); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := inner.recomputeTaskStatusTx(tx, state.task, actor, req); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	var finalTask DeployTask
+	if err := tx.First(&finalTask, state.task.ID).Error; err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := releaseHostLease(tx, host.HostID, deployHostLeaseOwner(host.TaskID)); err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	if err := tx.First(&host, host.ID).Error; err != nil {
+		return manualHostResultOutcome{}, err
+	}
+	r := taskHostToResponse(&host)
+	r.ExecutionVersion = taskExecutionVersion(&state.task)
+	return manualHostResultOutcome{
+		response: &r,
+		finished: finalTask,
+		settled:  isTerminalTaskStatus(finalTask.Status) && finalTask.Status != state.task.Status,
+	}, nil
 }
 
 // normalizeMarkHostResultRequest rejects unsupported host results, truncates the
@@ -3272,66 +3460,17 @@ func (s *DeployService) filterVisibleTaskIDs(taskIDs []uint64, dataScope *common
 	if len(taskIDs) == 0 {
 		return nil, nil
 	}
-	var taskHosts []DeployTaskHost
-	if err := s.db.Where("task_id IN ?", taskIDs).Find(&taskHosts).Error; err != nil {
+	hostsByTask, hostIDs, err := s.loadTaskPhysicalHostMap(taskIDs)
+	if err != nil {
 		return nil, err
 	}
-	hostsByTask := make(map[uint64][]uint64, len(taskIDs))
-	hostIDs := make([]uint64, 0, len(taskHosts))
-	for _, taskHost := range taskHosts {
-		hostsByTask[taskHost.TaskID] = append(hostsByTask[taskHost.TaskID], taskHost.HostID)
-		hostIDs = append(hostIDs, taskHost.HostID)
+	visibleHosts, err := s.loadVisiblePhysicalHostSet(hostIDs, dataScope)
+	if err != nil {
+		return nil, err
 	}
-	visibleHosts := make(map[uint64]bool, len(hostIDs))
-	if len(hostIDs) > 0 {
-		if s.hostReader == nil {
-			return nil, errors.New("business.cmdb.readerNotConfigured")
-		}
-		page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: dataScope})
-		if err != nil {
-			return nil, err
-		}
-		for _, host := range page.Items {
-			visibleHosts[host.ID] = true
-		}
-	}
-	visible := make(map[uint64]bool, len(taskIDs))
-	var noHostIDs []uint64
-	for _, id := range taskIDs {
-		hostIDs, hasHosts := hostsByTask[id]
-		if !hasHosts {
-			noHostIDs = append(noHostIDs, id)
-			continue
-		}
-		for _, hostID := range hostIDs {
-			if visibleHosts[hostID] {
-				visible[id] = true
-				break
-			}
-		}
-	}
-	if len(noHostIDs) > 0 {
-		var tasks []DeployTask
-		if err := s.scoped(s.db).Where("id IN ?", noHostIDs).Find(&tasks).Error; err != nil {
-			return nil, err
-		}
-		byID := make(map[uint64]*DeployTask, len(tasks))
-		for i := range tasks {
-			byID[tasks[i].ID] = &tasks[i]
-		}
-		for _, id := range noHostIDs {
-			task := byID[id]
-			if task == nil {
-				continue
-			}
-			hosts, err := s.resolveTaskTargets(task, dataScope)
-			if err != nil {
-				return nil, err
-			}
-			if len(hosts) > 0 {
-				visible[id] = true
-			}
-		}
+	visible, noHostIDs := partitionTasksByRecordedHosts(taskIDs, hostsByTask, visibleHosts)
+	if err := s.markVisibleUnrecordedTasks(noHostIDs, dataScope, visible); err != nil {
+		return nil, err
 	}
 	result := make([]uint64, 0, len(taskIDs))
 	for _, id := range taskIDs {
@@ -3340,6 +3479,91 @@ func (s *DeployService) filterVisibleTaskIDs(taskIDs []uint64, dataScope *common
 		}
 	}
 	return result, nil
+}
+
+func (s *DeployService) loadTaskPhysicalHostMap(taskIDs []uint64) (map[uint64][]uint64, []uint64, error) {
+	var taskHosts []DeployTaskHost
+	if err := s.db.Where("task_id IN ?", taskIDs).Find(&taskHosts).Error; err != nil {
+		return nil, nil, err
+	}
+	hostsByTask := make(map[uint64][]uint64, len(taskIDs))
+	hostIDs := make([]uint64, 0, len(taskHosts))
+	for _, taskHost := range taskHosts {
+		hostsByTask[taskHost.TaskID] = append(hostsByTask[taskHost.TaskID], taskHost.HostID)
+		hostIDs = append(hostIDs, taskHost.HostID)
+	}
+	return hostsByTask, hostIDs, nil
+}
+
+func (s *DeployService) loadVisiblePhysicalHostSet(hostIDs []uint64, dataScope *common.DataScopeReq) (map[uint64]bool, error) {
+	visibleHosts := make(map[uint64]bool, len(hostIDs))
+	if len(hostIDs) == 0 {
+		return visibleHosts, nil
+	}
+	if s.hostReader == nil {
+		return nil, errors.New("business.cmdb.readerNotConfigured")
+	}
+	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: dataScope})
+	if err != nil {
+		return nil, err
+	}
+	for _, host := range page.Items {
+		visibleHosts[host.ID] = true
+	}
+	return visibleHosts, nil
+}
+
+func partitionTasksByRecordedHosts(taskIDs []uint64, hostsByTask map[uint64][]uint64, visibleHosts map[uint64]bool) (map[uint64]bool, []uint64) {
+	visible := make(map[uint64]bool, len(taskIDs))
+	var noHostIDs []uint64
+	for _, id := range taskIDs {
+		hostIDs, hasHosts := hostsByTask[id]
+		if !hasHosts {
+			noHostIDs = append(noHostIDs, id)
+			continue
+		}
+		if anyPhysicalHostVisible(hostIDs, visibleHosts) {
+			visible[id] = true
+		}
+	}
+	return visible, noHostIDs
+}
+
+func anyPhysicalHostVisible(hostIDs []uint64, visibleHosts map[uint64]bool) bool {
+	for _, hostID := range hostIDs {
+		if visibleHosts[hostID] {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *DeployService) markVisibleUnrecordedTasks(noHostIDs []uint64, dataScope *common.DataScopeReq, visible map[uint64]bool) error {
+	if len(noHostIDs) == 0 {
+		return nil
+	}
+	var tasks []DeployTask
+	if err := s.scoped(s.db).Where("id IN ?", noHostIDs).Find(&tasks).Error; err != nil {
+		return err
+	}
+	byID := make(map[uint64]*DeployTask, len(tasks))
+	for i := range tasks {
+		byID[tasks[i].ID] = &tasks[i]
+	}
+	for _, id := range noHostIDs {
+		task := byID[id]
+		if task == nil {
+			continue
+		}
+		hosts, err := s.resolveTaskTargets(task, dataScope)
+		if err != nil {
+			return err
+		}
+		if len(hosts) > 0 {
+			visible[id] = true
+		}
+	}
+	return nil
 }
 
 func (s *DeployService) taskVisible(task *DeployTask, dataScope *common.DataScopeReq) (bool, error) {
@@ -3495,9 +3719,9 @@ func (s *DeployService) hasActiveTaskAttempt(taskID, taskHostID uint64, _ time.T
 	return count > 0, err
 }
 
-func (s *DeployService) packageExists(name string, version string, excludeID uint64) bool {
+func (s *DeployService) packageExists(name, version string, excludeID uint64) bool {
 	var count int64
-	db := s.scoped(s.db.Model(&DeployPackage{})).Where("name = ? AND version = ?", name, version)
+	db := s.scoped(s.db.Model(&DeployPackage{})).Where(nameAndVersionWhereClause, name, version)
 	if excludeID > 0 {
 		db = db.Where("id <> ?", excludeID)
 	}
@@ -3647,7 +3871,7 @@ func acquireHostLease(tx *gorm.DB, hostID, taskID uint64, owner string, _ time.T
 		return err
 	}
 	var current DeployHostLease
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("host_id = ?", hostID).First(&current).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(hostIDWhereClause, hostID).First(&current).Error; err != nil {
 		return err
 	}
 	now, err = databaseNow(tx)
@@ -3660,7 +3884,7 @@ func acquireHostLease(tx *gorm.DB, hostID, taskID uint64, owner string, _ time.T
 	if current.ExpiresAt.After(now) && (current.TaskID != taskID || current.Owner != owner) {
 		return errors.New(errDeployTaskLeaseConflict)
 	}
-	return tx.Model(&DeployHostLease{}).Where("host_id = ?", hostID).Updates(map[string]any{"tenant_id": tenantID, "task_id": taskID, "owner": owner, "expires_at": now.Add(defaultHostLeaseDuration), "updated_at": now}).Error
+	return tx.Model(&DeployHostLease{}).Where(hostIDWhereClause, hostID).Updates(map[string]any{"tenant_id": tenantID, "task_id": taskID, "owner": owner, "expires_at": now.Add(defaultHostLeaseDuration), "updated_at": now}).Error
 }
 
 func releaseHostLease(db *gorm.DB, hostID uint64, owner string) error {
@@ -3794,84 +4018,25 @@ func newDeploySSHRunner(ctx context.Context, host cmdbHostSnapshot, req StartTas
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	fingerprint := strings.TrimSpace(req.HostFingerprint)
-	var hostKeyCallback ssh.HostKeyCallback
 	var capturedFingerprint string
-	switch fingerprint {
-	case deployPinnedPerHostSentinel:
-		pinned := strings.TrimSpace(host.SSHHostFingerprint)
-		if pinned == "" {
-			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-		}
-		hostKeyCallback = deployHostKeyCallback(pinned)
-	case deployAutoPinHostKeySentinel:
-		pinned := strings.TrimSpace(host.SSHHostFingerprint)
-		if pinned != "" {
-			hostKeyCallback = deployHostKeyCallback(pinned)
-		} else if req.AutoPinHostKey {
-			hostKeyCallback = deployAutoPinHostKeyCallback(&capturedFingerprint)
-		} else {
-			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-		}
-	default:
-		if fingerprint == "" {
-			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-		}
-		hostKeyCallback = deployHostKeyCallback(fingerprint)
+	hostKeyCallback, err := buildDeploySSHHostKeyCallback(host, req, &capturedFingerprint)
+	if err != nil {
+		return nil, err
 	}
-	user := strings.TrimSpace(req.SSHUser)
-	if user == "" {
-		return nil, errors.New(errDeployTaskSSHUserRequired)
+	config, err := buildDeploySSHClientConfig(req, hostKeyCallback)
+	if err != nil {
+		return nil, err
 	}
-	authMode := strings.TrimSpace(req.AuthMode)
-	if authMode == "" {
-		authMode = "password"
-	}
-	config := &ssh.ClientConfig{
-		User:            user,
-		HostKeyCallback: hostKeyCallback,
-		Timeout:         10 * time.Second,
-	}
-	switch authMode {
-	case "private_key":
-		signer, err := ssh.ParsePrivateKey([]byte(req.SSHPrivateKey))
-		if err != nil {
-			return nil, errors.New(errDeployTaskSSHAuthFailed)
-		}
-		config.Auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
-	default:
-		if strings.TrimSpace(req.SSHPassword) == "" {
-			return nil, errors.New(errDeployTaskSSHPasswordRequired)
-		}
-		config.Auth = []ssh.AuthMethod{ssh.Password(req.SSHPassword)}
-	}
-
 	port := host.SSHPort
 	if port == 0 {
 		port = 22
 	}
+	addr := net.JoinHostPort(host.IP, fmt.Sprint(port))
 	connectCtx, cancel := context.WithTimeout(ctx, config.Timeout)
 	defer cancel()
-	connection, err := (&net.Dialer{}).DialContext(connectCtx, "tcp", net.JoinHostPort(host.IP, fmt.Sprint(port)))
+	runner, err := dialDeploySSHRunner(connectCtx, addr, config, capturedFingerprint)
 	if err == nil {
-		// ssh.NewClientConn has no context parameter. Bound handshake I/O with
-		// the same host context and existing ten-second connection budget.
-		cancelJoined := make(chan struct{})
-		stopCancel := context.AfterFunc(connectCtx, func() { defer close(cancelJoined); _ = connection.Close() })
-		sshConnection, channels, requests, handshakeErr := ssh.NewClientConn(connection, net.JoinHostPort(host.IP, fmt.Sprint(port)), config)
-		err = handshakeErr
-		if !stopCancel() {
-			<-cancelJoined
-			err = connectCtx.Err()
-		}
-		if err == nil {
-			baseClient := &deploySSHClient{client: ssh.NewClient(sshConnection, channels, requests)}
-			if capturedFingerprint != "" {
-				return &deployPinnedSSHClient{deploySSHClient: baseClient, pinnedFingerprint: capturedFingerprint}, nil
-			}
-			return baseClient, nil
-		}
-		_ = connection.Close()
+		return runner, nil
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr
@@ -3880,6 +4045,82 @@ func newDeploySSHRunner(ctx context.Context, host cmdbHostSnapshot, req StartTas
 		return nil, errors.New(errDeployTaskSSHHostKeyMismatch)
 	}
 	return nil, errors.New(errDeployTaskSSHConnectFailed)
+}
+
+func buildDeploySSHHostKeyCallback(host cmdbHostSnapshot, req StartTaskRequest, capturedFingerprint *string) (ssh.HostKeyCallback, error) {
+	fingerprint := strings.TrimSpace(req.HostFingerprint)
+	pinned := strings.TrimSpace(host.SSHHostFingerprint)
+	switch fingerprint {
+	case deployPinnedPerHostSentinel:
+		if pinned == "" {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		return deployHostKeyCallback(pinned), nil
+	case deployAutoPinHostKeySentinel:
+		if pinned != "" {
+			return deployHostKeyCallback(pinned), nil
+		}
+		if req.AutoPinHostKey {
+			return deployAutoPinHostKeyCallback(capturedFingerprint), nil
+		}
+		return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+	default:
+		if fingerprint == "" {
+			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		return deployHostKeyCallback(fingerprint), nil
+	}
+}
+
+func buildDeploySSHClientConfig(req StartTaskRequest, hostKeyCallback ssh.HostKeyCallback) (*ssh.ClientConfig, error) {
+	user := strings.TrimSpace(req.SSHUser)
+	if user == "" {
+		return nil, errors.New(errDeployTaskSSHUserRequired)
+	}
+	config := &ssh.ClientConfig{
+		User:            user,
+		HostKeyCallback: hostKeyCallback,
+		Timeout:         10 * time.Second,
+	}
+	if strings.TrimSpace(req.AuthMode) == "private_key" {
+		signer, err := ssh.ParsePrivateKey([]byte(req.SSHPrivateKey))
+		if err != nil {
+			return nil, errors.New(errDeployTaskSSHAuthFailed)
+		}
+		config.Auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
+		return config, nil
+	}
+	if strings.TrimSpace(req.SSHPassword) == "" {
+		return nil, errors.New(errDeployTaskSSHPasswordRequired)
+	}
+	config.Auth = []ssh.AuthMethod{ssh.Password(req.SSHPassword)}
+	return config, nil
+}
+
+func dialDeploySSHRunner(connectCtx context.Context, addr string, config *ssh.ClientConfig, capturedFingerprint string) (deploySSHRunner, error) {
+	connection, err := (&net.Dialer{}).DialContext(connectCtx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	// ssh.NewClientConn has no context parameter. Bound handshake I/O with
+	// the same host context and existing ten-second connection budget.
+	cancelJoined := make(chan struct{})
+	stopCancel := context.AfterFunc(connectCtx, func() { defer close(cancelJoined); _ = connection.Close() })
+	sshConnection, channels, requests, handshakeErr := ssh.NewClientConn(connection, addr, config)
+	err = handshakeErr
+	if !stopCancel() {
+		<-cancelJoined
+		err = connectCtx.Err()
+	}
+	if err != nil {
+		_ = connection.Close()
+		return nil, err
+	}
+	baseClient := &deploySSHClient{client: ssh.NewClient(sshConnection, channels, requests)}
+	if capturedFingerprint != "" {
+		return &deployPinnedSSHClient{deploySSHClient: baseClient, pinnedFingerprint: capturedFingerprint}, nil
+	}
+	return baseClient, nil
 }
 
 func parseUint64JSON(raw datatypes.JSON) []uint64 {
@@ -4793,45 +5034,83 @@ func validStepFailurePolicy(policy string) bool {
 // stringly-typed dependency would change the execution order, so the template
 // is refused before a snapshot is frozen. Values are never echoed.
 func validateStepConfigTypes(config map[string]any) error {
-	if raw, ok := config["dependencies"]; ok && raw != nil {
-		if values, listOK := raw.([]any); listOK {
-			for _, value := range values {
-				if _, ok := value.(string); !ok {
-					return errors.New("dependencies must be an array of strings")
-				}
-			}
-		} else if _, typedOK := raw.([]string); !typedOK {
+	if err := validateStepDependenciesType(config); err != nil {
+		return err
+	}
+	if err := validateStepConditionType(config); err != nil {
+		return err
+	}
+	if err := validateStepFailurePolicyType(config); err != nil {
+		return err
+	}
+	return validateStepPlatformScriptsType(config)
+}
+
+func validateStepDependenciesType(config map[string]any) error {
+	raw, ok := config["dependencies"]
+	if !ok || raw == nil {
+		return nil
+	}
+	if _, typedOK := raw.([]string); typedOK {
+		return nil
+	}
+	values, listOK := raw.([]any)
+	if !listOK {
+		return errors.New("dependencies must be an array of strings")
+	}
+	for _, value := range values {
+		if _, ok := value.(string); !ok {
 			return errors.New("dependencies must be an array of strings")
 		}
 	}
-	if raw, ok := config["condition"]; ok && raw != nil {
-		condition, objectOK := raw.(map[string]any)
-		if !objectOK {
-			return errors.New("condition must be an object")
-		}
-		if rawType, present := condition["type"]; present && rawType != nil {
-			text, textOK := rawType.(string)
-			if !textOK {
-				return errors.New("condition.type must be a string")
-			}
-			if !validStepCondition(strings.TrimSpace(text)) {
-				return errors.New("condition.type is not supported")
-			}
-		}
+	return nil
+}
+
+func validateStepConditionType(config map[string]any) error {
+	raw, ok := config["condition"]
+	if !ok || raw == nil {
+		return nil
 	}
-	if raw, ok := config["failurePolicy"]; ok && raw != nil {
-		text, textOK := raw.(string)
-		if !textOK {
-			return errors.New("failurePolicy must be a string")
-		}
-		if !validStepFailurePolicy(strings.TrimSpace(text)) {
-			return errors.New("failurePolicy is not supported")
-		}
+	condition, objectOK := raw.(map[string]any)
+	if !objectOK {
+		return errors.New("condition must be an object")
 	}
-	if raw, ok := config["platformScripts"]; ok && raw != nil {
-		if !validPlatformScripts(raw) {
-			return errors.New("platformScripts must be an object mapping OS names to script strings")
-		}
+	rawType, present := condition["type"]
+	if !present || rawType == nil {
+		return nil
+	}
+	text, textOK := rawType.(string)
+	if !textOK {
+		return errors.New("condition.type must be a string")
+	}
+	if !validStepCondition(strings.TrimSpace(text)) {
+		return errors.New("condition.type is not supported")
+	}
+	return nil
+}
+
+func validateStepFailurePolicyType(config map[string]any) error {
+	raw, ok := config["failurePolicy"]
+	if !ok || raw == nil {
+		return nil
+	}
+	text, textOK := raw.(string)
+	if !textOK {
+		return errors.New("failurePolicy must be a string")
+	}
+	if !validStepFailurePolicy(strings.TrimSpace(text)) {
+		return errors.New("failurePolicy is not supported")
+	}
+	return nil
+}
+
+func validateStepPlatformScriptsType(config map[string]any) error {
+	raw, ok := config["platformScripts"]
+	if !ok || raw == nil {
+		return nil
+	}
+	if !validPlatformScripts(raw) {
+		return errors.New("platformScripts must be an object mapping OS names to script strings")
 	}
 	return nil
 }
@@ -4862,7 +5141,7 @@ func validPlatformScripts(raw any) bool {
 	return true
 }
 
-func validPlatformScriptEntry(key string, value string) bool {
+func validPlatformScriptEntry(key, value string) bool {
 	key = strings.TrimSpace(key)
 	return key != "" && key != "_invalid" && strings.TrimSpace(value) != ""
 }
@@ -5201,7 +5480,7 @@ func decorateStepOutput(step deployExecutionStep, content string) string {
 	return fmt.Sprintf("=== %s ===\n%s", buildDeployStepLabel(step), strings.TrimSpace(content))
 }
 
-func decorateStepPhaseOutput(step deployExecutionStep, phase string, content string) string {
+func decorateStepPhaseOutput(step deployExecutionStep, phase, content string) string {
 	phaseLabel := strings.TrimSpace(phase)
 	if phaseLabel == "" {
 		return decorateStepOutput(step, content)
@@ -5240,65 +5519,96 @@ func (s *DeployService) upsertHostInstalledComponent(hostID, taskID uint64, task
 		s.ownership.fail(errExecutionOwnership)
 		return errExecutionOwnership
 	}
-	project := func(tx *gorm.DB) error {
-		provider, err := s.boundCMDB(tx, []uint64{hostID})
-		if err != nil {
-			return err
-		}
-		return provider.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{Tenant: s.TenantCtx, HostID: hostID, Actor: actor, InstalledComponents: []cmdb.InstalledComponentUpsert{{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}}})
-	}
+	upsert := cmdb.InstalledComponentUpsert{Name: pkg.name, Version: pkg.version, DeployedAt: now, DeployTaskID: taskID, DeployTaskName: taskName, ExecutorType: executorType}
 	if s.ownership != nil {
-		return s.fencedTransaction(taskID, func(tx *gorm.DB, _ lockedDeployment) error { return project(tx) })
+		return s.fencedTransaction(taskID, func(tx *gorm.DB, _ lockedDeployment) error {
+			return s.writeInstalledComponentTx(tx, hostID, actor, upsert)
+		})
 	}
 	return s.deploymentTransaction(func(tx *gorm.DB) error {
-		// Retained legacy component reporting may reference a historical task
-		// absent here. Present task rows precede all host/result locks.
-		var tasks []DeployTask
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", taskID).Find(&tasks).Error; err != nil {
-			return err
-		}
-		if len(tasks) > 0 {
-			state, err := lockDeployment(tx, taskID)
-			if err != nil {
-				return err
-			}
-			// Do not acquire a new, potentially lower physical key after the
-			// task's ordered set. Legacy tasks without hosts use the single key.
-			if len(state.hosts) > 0 {
-				found := false
-				for _, h := range state.hosts {
-					found = found || h.HostID == hostID
-				}
-				if !found {
-					return errExecutionOwnership
-				}
-			}
-		}
-		if err := s.requireHostWriter(tx, taskID, 0); err != nil {
-			return err
-		}
-		// Even a missing historical task must serialize with new admissions on
-		// the unique physical key before locking/projecting the CMDB host.
-		now, err := databaseNow(tx)
-		if err != nil {
-			return err
-		}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{TenantID: resolveTaskTenantID(tx, taskID), HostID: hostID, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
-			return err
-		}
-		var lease DeployHostLease
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("host_id = ?", hostID).First(&lease).Error; err != nil {
-			return err
-		}
-		now, err = databaseNow(tx)
-		if err != nil {
-			return err
-		}
-		if lease.RemoteAttemptID != 0 || (lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != deployHostLeaseOwner(taskID))) {
-			return errExecutionOwnership
-		}
-		return project(tx)
+		return s.upsertUnownedInstalledComponentTx(tx, taskID, hostID, actor, upsert)
 	})
+}
+
+func (s *DeployService) writeInstalledComponentTx(tx *gorm.DB, hostID uint64, actor string, upsert cmdb.InstalledComponentUpsert) error {
+	provider, err := s.boundCMDB(tx, []uint64{hostID})
+	if err != nil {
+		return err
+	}
+	return provider.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{
+		Tenant:              s.TenantCtx,
+		HostID:              hostID,
+		Actor:               actor,
+		InstalledComponents: []cmdb.InstalledComponentUpsert{upsert},
+	})
+}
+
+func (s *DeployService) upsertUnownedInstalledComponentTx(tx *gorm.DB, taskID, hostID uint64, actor string, upsert cmdb.InstalledComponentUpsert) error {
+	if err := lockHistoricalTaskForComponentUpsert(tx, taskID, hostID); err != nil {
+		return err
+	}
+	if err := s.requireHostWriter(tx, taskID, 0); err != nil {
+		return err
+	}
+	if err := verifyUnownedHostLeaseForComponentUpsert(tx, taskID, hostID); err != nil {
+		return err
+	}
+	return s.writeInstalledComponentTx(tx, hostID, actor, upsert)
+}
+
+func lockHistoricalTaskForComponentUpsert(tx *gorm.DB, taskID, hostID uint64) error {
+	// Retained legacy component reporting may reference a historical task
+	// absent here. Present task rows precede all host/result locks.
+	var tasks []DeployTask
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(idWhereClause, taskID).Find(&tasks).Error; err != nil {
+		return err
+	}
+	if len(tasks) == 0 {
+		return nil
+	}
+	state, err := lockDeployment(tx, taskID)
+	if err != nil {
+		return err
+	}
+	// Do not acquire a new, potentially lower physical key after the
+	// task's ordered set. Legacy tasks without hosts use the single key.
+	if len(state.hosts) > 0 && !taskHostsContainPhysicalHost(state.hosts, hostID) {
+		return errExecutionOwnership
+	}
+	return nil
+}
+
+func taskHostsContainPhysicalHost(hosts []DeployTaskHost, physicalHostID uint64) bool {
+	for _, h := range hosts {
+		if h.HostID == physicalHostID {
+			return true
+		}
+	}
+	return false
+}
+
+func verifyUnownedHostLeaseForComponentUpsert(tx *gorm.DB, taskID, hostID uint64) error {
+	// Even a missing historical task must serialize with new admissions on
+	// the unique physical key before locking/projecting the CMDB host.
+	now, err := databaseNow(tx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&DeployHostLease{TenantID: resolveTaskTenantID(tx, taskID), HostID: hostID, ExpiresAt: now, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		return err
+	}
+	var lease DeployHostLease
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(hostIDWhereClause, hostID).First(&lease).Error; err != nil {
+		return err
+	}
+	now, err = databaseNow(tx)
+	if err != nil {
+		return err
+	}
+	if lease.RemoteAttemptID != 0 || (lease.ExpiresAt.After(now) && (lease.TaskID != taskID || lease.Owner != deployHostLeaseOwner(taskID))) {
+		return errExecutionOwnership
+	}
+	return nil
 }
 
 type packageDeploymentStat struct {
@@ -5463,7 +5773,7 @@ func decodeJSONMap(raw datatypes.JSON) map[string]any {
 	return result
 }
 
-func validateTemplateDefinition(executionMode string, templateCode string, templateConfig map[string]any) error {
+func validateTemplateDefinition(executionMode, templateCode string, templateConfig map[string]any) error {
 	mode := strings.TrimSpace(executionMode)
 	code := strings.TrimSpace(templateCode)
 	if mode == ExecutionModeOrchestrated {
@@ -5473,38 +5783,52 @@ func validateTemplateDefinition(executionMode string, templateCode string, templ
 	return validateFixedTemplateDefinition(code)
 }
 
-func validateTemplateParams(executionMode string, templateCode string, templateConfigRaw datatypes.JSON, templateParams map[string]any) error {
+func validateTemplateParams(executionMode, templateCode string, templateConfigRaw datatypes.JSON, templateParams map[string]any) error {
 	return validateTemplateParamsForCode(executionMode, templateCode, templateConfigRaw, templateParams)
 }
 
 func (s *DeployService) openHostSSHRunner(ctx context.Context, target cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
-	fp := strings.TrimSpace(req.HostFingerprint)
 	ownerCtx := s.ownerContext(ctx)
-	if fp == deployAutoPinHostKeySentinel || fp == deployPinnedPerHostSentinel {
-		if strings.TrimSpace(target.SSHHostFingerprint) == "" {
-			if s.cmdbCapability == nil || target.ID == 0 {
-				return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-			}
-			page, err := s.cmdbCapability.GetByIDs(ownerCtx, bizcap.HostIDsQuery{HostIDs: []uint64{target.ID}})
-			if err != nil || len(page.Items) == 0 {
-				return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-			}
-			target.SSHHostFingerprint = strings.TrimSpace(page.Items[0].SSHHostFingerprint)
-		}
-		if fp == deployPinnedPerHostSentinel && strings.TrimSpace(target.SSHHostFingerprint) == "" {
-			return nil, errors.New(errDeployTaskSSHHostKeyRequired)
-		}
-	}
-	runner, err := s.sshRunnerFactory(ctx, target, req)
+	resolvedTarget, err := s.ensureTargetSSHHostFingerprint(ownerCtx, target, strings.TrimSpace(req.HostFingerprint))
 	if err != nil {
 		return nil, err
 	}
-	if pinned, ok := runner.(*deployPinnedSSHClient); ok && pinned.pinnedFingerprint != "" && target.ID > 0 {
-		if recorder, ok := s.cmdbCapability.(bizcap.CMDBHostFingerprintRecorder); ok {
-			_ = recorder.RecordSSHHostFingerprint(ownerCtx, target.ID, pinned.pinnedFingerprint)
-		}
+	runner, err := s.sshRunnerFactory(ctx, resolvedTarget, req)
+	if err != nil {
+		return nil, err
 	}
+	s.recordAutoPinnedHostFingerprint(ownerCtx, resolvedTarget.ID, runner)
 	return runner, nil
+}
+
+func (s *DeployService) ensureTargetSSHHostFingerprint(ownerCtx context.Context, target cmdbHostSnapshot, fp string) (cmdbHostSnapshot, error) {
+	if fp != deployAutoPinHostKeySentinel && fp != deployPinnedPerHostSentinel {
+		return target, nil
+	}
+	if strings.TrimSpace(target.SSHHostFingerprint) == "" {
+		if s.cmdbCapability == nil || target.ID == 0 {
+			return target, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		page, err := s.cmdbCapability.GetByIDs(ownerCtx, bizcap.HostIDsQuery{HostIDs: []uint64{target.ID}})
+		if err != nil || len(page.Items) == 0 {
+			return target, errors.New(errDeployTaskSSHHostKeyRequired)
+		}
+		target.SSHHostFingerprint = strings.TrimSpace(page.Items[0].SSHHostFingerprint)
+	}
+	if fp == deployPinnedPerHostSentinel && strings.TrimSpace(target.SSHHostFingerprint) == "" {
+		return target, errors.New(errDeployTaskSSHHostKeyRequired)
+	}
+	return target, nil
+}
+
+func (s *DeployService) recordAutoPinnedHostFingerprint(ownerCtx context.Context, hostID uint64, runner deploySSHRunner) {
+	pinned, ok := runner.(*deployPinnedSSHClient)
+	if !ok || pinned.pinnedFingerprint == "" || hostID == 0 {
+		return
+	}
+	if recorder, ok := s.cmdbCapability.(bizcap.CMDBHostFingerprintRecorder); ok {
+		_ = recorder.RecordSSHHostFingerprint(ownerCtx, hostID, pinned.pinnedFingerprint)
+	}
 }
 
 func validateDeploySSHStartRequest(req StartTaskRequest) error {
@@ -5676,7 +6000,7 @@ rm -rf "$PKG_DIR"
 	return script, nil
 }
 
-func (s *DeployService) appendTaskHostTrace(taskID uint64, taskHostID uint64, steps []map[string]any) error {
+func (s *DeployService) appendTaskHostTrace(taskID, taskHostID uint64, steps []map[string]any) error {
 	if s.ownership != nil && (taskID != s.ownership.taskID || taskHostID != s.ownership.taskHostID) {
 		s.ownership.fail(errExecutionOwnership)
 		return errExecutionOwnership

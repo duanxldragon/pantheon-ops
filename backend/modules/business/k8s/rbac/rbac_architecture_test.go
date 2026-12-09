@@ -94,7 +94,15 @@ func TestPlatformAdminDoesNotAutomaticallyReceiveK8sAccess(t *testing.T) {
 
 	// Even with platform "admin" role key, without an Active RBACGrant the user
 	// has ZERO K8s resource permissions.
-	allowed, _, err := svc.EvaluateEffectiveK8sAccess(context.Background(), 10, 1, 100, "prod", "deployments", "get", []string{"admin"})
+	allowed, _, err := svc.EvaluateEffectiveK8sAccess(context.Background(), EffectiveK8sAccessQuery{
+		TenantID:         10,
+		UserID:           1,
+		ClusterID:        100,
+		Namespace:        "prod",
+		Resource:         "deployments",
+		Verb:             "get",
+		PlatformRoleKeys: []string{"admin"},
+	})
 	if err != nil {
 		t.Fatalf("EvaluateEffectiveK8sAccess: %v", err)
 	}
@@ -145,11 +153,27 @@ func TestPlatformAdminDoesNotAutomaticallyReceiveK8sAccess(t *testing.T) {
 		t.Fatalf("ReconcileOnce: %v", err)
 	}
 
-	allowed, tpl, err := svc.EvaluateEffectiveK8sAccess(context.Background(), 10, 1, 100, "prod", "deployments", "get", []string{"admin"})
+	allowed, tpl, err := svc.EvaluateEffectiveK8sAccess(context.Background(), EffectiveK8sAccessQuery{
+		TenantID:         10,
+		UserID:           1,
+		ClusterID:        100,
+		Namespace:        "prod",
+		Resource:         "deployments",
+		Verb:             "get",
+		PlatformRoleKeys: []string{"admin"},
+	})
 	if err != nil || !allowed || tpl != TemplateViewer {
 		t.Fatalf("expected viewer grant to allow deployments:get, got allowed=%v tpl=%q err=%v", allowed, tpl, err)
 	}
-	secretAllowed, _, err := svc.EvaluateEffectiveK8sAccess(context.Background(), 10, 1, 100, "prod", "secrets", "get", []string{"admin"})
+	secretAllowed, _, err := svc.EvaluateEffectiveK8sAccess(context.Background(), EffectiveK8sAccessQuery{
+		TenantID:         10,
+		UserID:           1,
+		ClusterID:        100,
+		Namespace:        "prod",
+		Resource:         "secrets",
+		Verb:             "get",
+		PlatformRoleKeys: []string{"admin"},
+	})
 	if err != nil || secretAllowed {
 		t.Fatalf("k8s_viewer must NEVER allow reading secrets, got allowed=%v err=%v", secretAllowed, err)
 	}

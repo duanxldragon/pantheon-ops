@@ -12,22 +12,24 @@ import (
 )
 
 const (
-	bizScopeModuleKey          = "business.bizscope"
-	operationsBizScopeMenuKey  = "operations.bizscope.menu"
-	bizScopePermViewKey        = "business.bizscope.permission.view"
-	bizScopePermCreateKey      = "business.bizscope.permission.create"
-	bizScopePermUpdateKey      = "business.bizscope.permission.update"
-	bizScopePermDeleteKey      = "business.bizscope.permission.delete"
-	bizScopePermExportKey      = "business.bizscope.permission.export"
-	bizScopePermImportKey      = "business.bizscope.permission.import"
-	bizScopeEnvMenuKey         = "operations.bizscope.environment.menu"
-	bizScopeHostBindingMenuKey = "operations.bizscope.hostBinding.menu"
-	bizScopeEnvPagePerm        = "business:bizscope:environment"
-	bizScopeEnvPermViewKey     = "business.bizscope.environment.permission.view"
-	bizScopeEnvPermCreateKey   = "business.bizscope.environment.permission.create"
-	bizScopeEnvPermUpdateKey   = "business.bizscope.environment.permission.update"
-	bizScopeEnvPermDeleteKey   = "business.bizscope.environment.permission.delete"
-	menuPathWhereClause        = "path = ?"
+	bizScopeModuleKey           = "business.bizscope"
+	operationsBizScopeMenuKey   = "operations.bizscope.menu"
+	bizScopePermViewKey         = "business.bizscope.permission.view"
+	bizScopePermCreateKey       = "business.bizscope.permission.create"
+	bizScopePermUpdateKey       = "business.bizscope.permission.update"
+	bizScopePermDeleteKey       = "business.bizscope.permission.delete"
+	bizScopePermExportKey       = "business.bizscope.permission.export"
+	bizScopePermImportKey       = "business.bizscope.permission.import"
+	bizScopeEnvMenuKey          = "operations.bizscope.environment.menu"
+	bizScopeHostBindingMenuKey  = "operations.bizscope.hostBinding.menu"
+	bizScopeEnvPagePerm         = "business:bizscope:environment"
+	bizScopeEnvPermViewKey      = "business.bizscope.environment.permission.view"
+	bizScopeEnvPermCreateKey    = "business.bizscope.environment.permission.create"
+	bizScopeEnvPermUpdateKey    = "business.bizscope.environment.permission.update"
+	bizScopeEnvPermDeleteKey    = "business.bizscope.environment.permission.delete"
+	menuPathWhereClause         = "path = ?"
+	bizScopeEnvironmentsSeedKey = "bizscope-environments"
+	bizScopeTitleEN             = "Business Scope"
 )
 
 type menuSeed struct {
@@ -128,7 +130,7 @@ var seeds = []menuSeed{
 		Sort:      7,
 	},
 	{
-		Key:       "bizscope-environments",
+		Key:       bizScopeEnvironmentsSeedKey,
 		ParentKey: "bizscope",
 		TitleKey:  bizScopeEnvMenuKey,
 		Path:      "/business/business-scope/environments",
@@ -136,13 +138,13 @@ var seeds = []menuSeed{
 		PagePerm:  bizScopeEnvPagePerm,
 		Type:      "C",
 		Icon:      "settings",
-		RouteName: "bizscope-environments",
+		RouteName: bizScopeEnvironmentsSeedKey,
 		Module:    bizScopeModuleKey,
 		Sort:      8,
 	},
 	{
 		Key:       "bizscope-env-view",
-		ParentKey: "bizscope-environments",
+		ParentKey: bizScopeEnvironmentsSeedKey,
 		TitleKey:  bizScopeEnvPermViewKey,
 		Perms:     "business:bizscope:environment:view",
 		Type:      "F",
@@ -151,7 +153,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "bizscope-env-create",
-		ParentKey: "bizscope-environments",
+		ParentKey: bizScopeEnvironmentsSeedKey,
 		TitleKey:  bizScopeEnvPermCreateKey,
 		Perms:     "business:bizscope:environment:create",
 		Type:      "F",
@@ -160,7 +162,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "bizscope-env-update",
-		ParentKey: "bizscope-environments",
+		ParentKey: bizScopeEnvironmentsSeedKey,
 		TitleKey:  bizScopeEnvPermUpdateKey,
 		Perms:     "business:bizscope:environment:update",
 		Type:      "F",
@@ -169,7 +171,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "bizscope-env-delete",
-		ParentKey: "bizscope-environments",
+		ParentKey: bizScopeEnvironmentsSeedKey,
 		TitleKey:  bizScopeEnvPermDeleteKey,
 		Perms:     "business:bizscope:environment:delete",
 		Type:      "F",
@@ -188,11 +190,11 @@ type i18nSeed struct {
 
 var i18nSeeds = []i18nSeed{
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "menu", Key: operationsBizScopeMenuKey, Value: "业务域"},
-	{Module: bizScopeModuleKey, Locale: "en-US", Group: "menu", Key: operationsBizScopeMenuKey, Value: "Business Scope"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "menu", Key: operationsBizScopeMenuKey, Value: bizScopeTitleEN},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "operations.bizscope.detail", Value: "业务域详情"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "operations.bizscope.detail", Value: "Business Scope Detail"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.title", Value: "业务域"},
-	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.title", Value: "Business Scope"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.title", Value: bizScopeTitleEN},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hero.eyebrow", Value: "运维平台 / 业务域"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.hero.eyebrow", Value: "Operations / Business Scope"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hero.title", Value: "独立治理业务域，并作为主机分配与部署信任来源"},
@@ -276,7 +278,7 @@ var i18nSeeds = []i18nSeed{
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hostBinding.keywordPlaceholder", Value: "搜索主机名或 IP 地址"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.hostBinding.keywordPlaceholder", Value: "Search hostname or IP address"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hostBinding.field.scope", Value: "业务域"},
-	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.hostBinding.field.scope", Value: "Business Scope"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.hostBinding.field.scope", Value: bizScopeTitleEN},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hostBinding.unbound", Value: "未绑定"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.hostBinding.unbound", Value: "Unbound"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.hostBinding.empty", Value: "没有匹配的主机绑定"},
@@ -288,7 +290,7 @@ var i18nSeeds = []i18nSeed{
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.environment.keywordPlaceholder", Value: "搜索环境编码或名称"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.environment.keywordPlaceholder", Value: "Search environment code or name"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.environment.field.scope", Value: "业务域"},
-	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.environment.field.scope", Value: "Business Scope"},
+	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.environment.field.scope", Value: bizScopeTitleEN},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.environment.field.code", Value: "环境编码"},
 	{Module: bizScopeModuleKey, Locale: "en-US", Group: "page", Key: "business.bizscope.environment.field.code", Value: "Environment Code"},
 	{Module: bizScopeModuleKey, Locale: "zh-CN", Group: "page", Key: "business.bizscope.environment.field.name", Value: "环境名称"},

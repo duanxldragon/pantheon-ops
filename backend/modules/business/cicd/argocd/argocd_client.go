@@ -161,32 +161,46 @@ func (c *ArgoCDClient) GetVersion(ctx context.Context) (string, error) {
 	return result.Version, nil
 }
 
+type applicationHealthStatus struct {
+	Status string `json:"status"`
+}
+
+type applicationSyncStatus struct {
+	Status     string                    `json:"status"`
+	Revision   string                    `json:"revision"`
+	ComparedTo applicationComparedToSpec `json:"comparedTo"`
+}
+
+type applicationComparedToSpec struct {
+	Source applicationComparedSource `json:"source"`
+}
+
+type applicationComparedSource struct {
+	TargetRevision string `json:"targetRevision"`
+}
+
+type applicationOperationState struct {
+	Phase     string                   `json:"phase"`
+	Message   string                   `json:"message"`
+	StartedAt *time.Time               `json:"startedAt"`
+	Operation applicationSyncOperation `json:"operation"`
+}
+
+type applicationSyncOperation struct {
+	Sync applicationOperationSyncSpec `json:"sync"`
+}
+
+type applicationOperationSyncSpec struct {
+	Revision string `json:"revision"`
+}
+
 // ArgoCDApplicationStatus represents the status of an ArgoCD application.
 //
 //nolint:revive // the exported DTO name keeps the Argo CD domain prefix for API clarity.
 type ArgoCDApplicationStatus struct {
-	Health struct {
-		Status string `json:"status"`
-	} `json:"health"`
-	Sync struct {
-		Status     string `json:"status"`
-		Revision   string `json:"revision"`
-		ComparedTo struct {
-			Source struct {
-				TargetRevision string `json:"targetRevision"`
-			} `json:"source"`
-		} `json:"comparedTo"`
-	} `json:"sync"`
-	OperationState *struct {
-		Phase     string     `json:"phase"`
-		Message   string     `json:"message"`
-		StartedAt *time.Time `json:"startedAt"`
-		Operation struct {
-			Sync struct {
-				Revision string `json:"revision"`
-			} `json:"sync"`
-		} `json:"operation"`
-	} `json:"operationState,omitempty"`
+	Health         applicationHealthStatus    `json:"health"`
+	Sync           applicationSyncStatus      `json:"sync"`
+	OperationState *applicationOperationState `json:"operationState,omitempty"`
 }
 
 // GetApplicationStatus retrieves the current status of an application.

@@ -1,6 +1,8 @@
 import DeployTaskPreview from './DeployTaskPreview';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
   buildTaskDetailItems,
   buildTraceRows,
@@ -63,6 +65,7 @@ import {
   type DeployCredentialRow,
   type DeployTaskHostRow,
   type DeployTaskRow,
+  type DeployTaskStepRow,
   type DeployTemplateRow,
   type StartDeployTaskPayload,
 } from '../api';
@@ -87,6 +90,192 @@ import {
 } from '../../observability/api';
 
 export type { TaskMonitoringOutcome } from './DeployTaskDetailPanels';
+
+type MonitoringEnrollArgs = {
+  hostId: number;
+  hostIp: string;
+  hostname: string;
+  businessScopeId: number;
+  port: number;
+  metricsPath: string;
+};
+
+async function findExistingMonitoringTarget(
+  hostId: number,
+  endpoint: string,
+  canViewMonitoring: boolean,
+): Promise<MonitoringTargetRow | undefined> {
+  if (!canViewMonitoring) return undefined;
+  try {
+    const listResp = await getMonitoringTargetList(undefined, true, hostId);
+    return (listResp.items || []).find(
+      (item) => item.hostId === hostId && item.endpoint === endpoint,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+async function runTargetHealthProbe(args: {
+  taskId: number;
+  targetId: number;
+  endpoint: string;
+  hostIp: string;
+  hostname: string;
+}): Promise<TaskMonitoringOutcome & { taskId: number }> {
+  try {
+    const probeResp = await probeMonitoringTarget(args.targetId);
+    const isUp = probeResp.healthStatus === 'up' || probeResp.status === 'online';
+    return {
+      taskId: args.taskId,
+      status: isUp ? 'up' : 'probe-failed',
+      targetId: args.targetId,
+      endpoint: args.endpoint,
+      hostIp: args.hostIp,
+      hostname: args.hostname,
+      error: isUp ? undefined : probeResp.lastError,
+    };
+  } catch (probeErr) {
+    return {
+      taskId: args.taskId,
+      status: 'probe-failed',
+      targetId: args.targetId,
+      endpoint: args.endpoint,
+      hostIp: args.hostIp,
+      hostname: args.hostname,
+      error: probeErr instanceof Error ? probeErr.message : undefined,
+    };
+  }
+}
+
+function computeHostDagStepMaps(
+  activeHostId: number | undefined,
+  steps: DeployTaskStepRow[] | undefined,
+): {
+  stepRuntimeByCode: Record<string, DagStepRuntimeInfo>;
+  stepIdByCode: Record<string, number>;
+} {
+  const stepRuntimeByCode: Record<string, DagStepRuntimeInfo> = {};
+  const stepIdByCode: Record<string, number> = {};
+  if (!activeHostId) {
+    return { stepRuntimeByCode, stepIdByCode };
+  }
+  const hostSteps = (steps ?? []).filter((step) => step.taskHostId === activeHostId);
+  for (const step of hostSteps) {
+    const startMs = step.startedAt ? Date.parse(step.startedAt) : Number.NaN;
+    const endMs = step.finishedAt ? Date.parse(step.finishedAt) : Number.NaN;
+    const durationSec =
+      Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+        ? Math.max(0, Math.round((endMs - startMs) / 1000))
+        : undefined;
+    stepRuntimeByCode[step.stepKey] = {
+      status: step.status,
+      durationSec,
+      attemptNo: step.attemptNo,
+    };
+    stepIdByCode[step.stepKey] = step.id;
+  }
+  return { stepRuntimeByCode, stepIdByCode };
+}
+
+function ExecutionHostTraceDetails({
+  host,
+  t,
+}: Readonly<{
+  host: DeployTaskHostRow;
+  t: TFunction;
+}>) {
+  const traceRows = buildTraceRows(host);
+  const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
+  if (!errText && traceRows.length === 0) return null;
+  return (
+    <Space direction="vertical" size={12} className="ops-full-width">
+      {errText ? <Alert type="error" content={errText} closable={false} /> : null}
+      {traceRows.length > 0 ? (
+        <Timeline>
+          {traceRows.map((tr) => (
+            <Timeline.Item
+              key={tr.traceKey}
+              dotColor="arcoblue"
+              label={tr.at ? formatDateTime(tr.at) : '-'}
+            >
+              <Space size={6} wrap>
+                {tr.phase ? <Tag size="small">{tr.phase}</Tag> : null}
+                <Typography.Text>{resolveDeployMessage(t, tr.message)}</Typography.Text>
+              </Space>
+            </Timeline.Item>
+          ))}
+        </Timeline>
+      ) : null}
+    </Space>
+  );
+}
+
+function TaskHostExecutionTableCard({
+  hosts,
+  hostSummaryItems,
+  columns,
+  onSelectHost,
+  onRetry,
+}: Readonly<{
+  hosts: DeployTaskHostRow[] | undefined;
+  hostSummaryItems: Array<{ key: string; label: string; value: number }>;
+  columns: ColumnProps<DeployTaskHostRow>[];
+  onSelectHost: (hostId: number) => void;
+  onRetry: () => void;
+}>) {
+  const { t } = useTranslation();
+  const hasUnknown = hasRemoteUnknown(
+    'deploy',
+    (hosts || []).map((item) => item.status),
+  );
+  return (
+    <Card className="page-panel system-list__table-card">
+      <Space direction="vertical" size={12} className="ops-full-width">
+        <div className="deploy-page__section-top">
+          <Space direction="vertical" size={2}>
+            <Typography.Text className="ops-text-strong">
+              {t('business.deploy.task.hostExecutionTitle')}
+            </Typography.Text>
+            <Typography.Text type="secondary">
+              {t('business.deploy.task.hostSummaryHint')}
+            </Typography.Text>
+          </Space>
+        </div>
+        {hasUnknown ? (
+          <Alert type="warning" content={t('business.shared.taskStatus.unknownHint')} closable={false} />
+        ) : null}
+        <div className="deploy-page__host-summary">
+          {hostSummaryItems.map((item) => (
+            <div key={item.key} className="deploy-page__host-summary-item">
+              <span className="deploy-page__host-summary-label">{item.label}</span>
+              <span className="deploy-page__host-summary-value">{item.value}</span>
+            </div>
+          ))}
+        </div>
+        <AsyncContentState
+          loading={false}
+          error={null}
+          empty={!hosts?.length}
+          emptyText={t('business.deploy.task.hostEmpty')}
+          failedText={t('common.loadFailedDesc')}
+          onRetry={onRetry}
+        >
+          <AppTable
+            rowKey="id"
+            className="system-list__table"
+            columns={columns}
+            data={hosts}
+            onRow={(record) => ({
+              onClick: () => onSelectHost(record.id),
+            })}
+            pagination={buildStandardPagination(t, { pageSize: 50 })}
+          />
+        </AsyncContentState>
+      </Space>
+    </Card>
+  );
+}
 
 export default function DeployTaskDetail() {
   const { id } = useParams<{ id: string }>();
@@ -222,27 +411,10 @@ export default function DeployTaskDetail() {
       ?? hosts[0];
   }, [detailSearchParams, task?.hosts]);
 
-  const { stepRuntimeByCode, stepIdByCode } = useMemo(() => {
-    const runtime: Record<string, DagStepRuntimeInfo> = {};
-    const ids: Record<string, number> = {};
-    if (!activeHostForDag) return { stepRuntimeByCode: runtime, stepIdByCode: ids };
-    const hostSteps = (task?.steps ?? []).filter((step) => step.taskHostId === activeHostForDag.id);
-    for (const step of hostSteps) {
-      const startMs = step.startedAt ? Date.parse(step.startedAt) : Number.NaN;
-      const endMs = step.finishedAt ? Date.parse(step.finishedAt) : Number.NaN;
-      const durationSec =
-        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
-          ? Math.max(0, Math.round((endMs - startMs) / 1000))
-          : undefined;
-      runtime[step.stepKey] = {
-        status: step.status,
-        durationSec,
-        attemptNo: step.attemptNo,
-      };
-      ids[step.stepKey] = step.id;
-    }
-    return { stepRuntimeByCode: runtime, stepIdByCode: ids };
-  }, [activeHostForDag, task?.steps]);
+  const { stepRuntimeByCode, stepIdByCode } = useMemo(
+    () => computeHostDagStepMaps(activeHostForDag?.id, task?.steps),
+    [activeHostForDag?.id, task?.steps],
+  );
 
   const activeDagStepIndex = useMemo(() => {
     if (!taskDagCheck) return null;
@@ -309,93 +481,45 @@ export default function DeployTaskDetail() {
   const monitoringActionBusy = Boolean(task && monitoringActionBusyTaskId === task.id);
 
   const enrollAndProbeMonitoring = useCallback(
-    async (
-      taskId: number,
-      args: {
-        hostId: number;
-        hostIp: string;
-        hostname: string;
-        businessScopeId: number;
-        port: number;
-        metricsPath: string;
-      },
-    ) => {
+    async (taskId: number, args: MonitoringEnrollArgs) => {
       lastMonitoringArgsRef.current = { taskId, ...args };
       const endpoint = `http://${args.hostIp}:${args.port}`;
       const metricsPath = args.metricsPath || '/metrics';
       setMonitoringActionBusyTaskId(taskId);
       setMonitoringOutcome({ taskId, status: 'enrolling', endpoint });
       try {
-        let target: MonitoringTargetRow | undefined;
-        if (canViewMonitoring) {
-          try {
-            const listResp = await getMonitoringTargetList(undefined, true, args.hostId);
-            target = (listResp.items || []).find(
-              (item) => item.hostId === args.hostId && item.endpoint === endpoint,
-            );
-          } catch {
-            target = undefined;
-          }
-        }
+        let target = await findExistingMonitoringTarget(args.hostId, endpoint, canViewMonitoring);
         if (currentTaskIdRef.current !== taskId) return;
-        if (!target) {
-          target = await createMonitoringTarget({
-            businessScopeId: args.businessScopeId > 0 ? args.businessScopeId : undefined,
-            hostId: args.hostId,
-            targetType: 'host',
-            targetName: args.hostname || args.hostIp,
-            endpoint,
-            metricsPath,
-          });
-        }
+        target ??= await createMonitoringTarget({
+          businessScopeId: args.businessScopeId > 0 ? args.businessScopeId : undefined,
+          hostId: args.hostId,
+          targetType: 'host',
+          targetName: args.hostname || args.hostIp,
+          endpoint,
+          metricsPath,
+        });
         if (currentTaskIdRef.current !== taskId) return;
+        const resolvedEndpoint = target.endpoint || endpoint;
         if (!canProbeMonitoring) {
           setMonitoringOutcome({
             taskId,
             status: 'probe-failed',
             targetId: target.id,
-            endpoint: target.endpoint || endpoint,
+            endpoint: resolvedEndpoint,
             hostIp: args.hostIp,
             hostname: args.hostname,
           });
           return;
         }
-        try {
-          const probeResp = await probeMonitoringTarget(target.id);
-          if (currentTaskIdRef.current !== taskId) return;
-          const isUp = probeResp.healthStatus === 'up' || probeResp.status === 'online';
-          if (isUp) {
-            setMonitoringOutcome({
-              taskId,
-              status: 'up',
-              targetId: target.id,
-              endpoint: target.endpoint || endpoint,
-              hostIp: args.hostIp,
-              hostname: args.hostname,
-            });
-          } else {
-            setMonitoringOutcome({
-              taskId,
-              status: 'probe-failed',
-              targetId: target.id,
-              endpoint: target.endpoint || endpoint,
-              hostIp: args.hostIp,
-              hostname: args.hostname,
-              error: probeResp.lastError,
-            });
-          }
-        } catch (probeErr) {
-          if (currentTaskIdRef.current !== taskId) return;
-          setMonitoringOutcome({
-            taskId,
-            status: 'probe-failed',
-            targetId: target.id,
-            endpoint: target.endpoint || endpoint,
-            hostIp: args.hostIp,
-            hostname: args.hostname,
-            error: probeErr instanceof Error ? probeErr.message : undefined,
-          });
-        }
+        const outcome = await runTargetHealthProbe({
+          taskId,
+          targetId: target.id,
+          endpoint: resolvedEndpoint,
+          hostIp: args.hostIp,
+          hostname: args.hostname,
+        });
+        if (currentTaskIdRef.current !== taskId) return;
+        setMonitoringOutcome(outcome);
       } catch (enrollErr) {
         if (currentTaskIdRef.current !== taskId) return;
         setMonitoringOutcome({
@@ -424,29 +548,15 @@ export default function DeployTaskDetail() {
     const { taskId, targetId, endpoint, hostIp, hostname } = activeMonitoringOutcome;
     setMonitoringActionBusyTaskId(taskId);
     try {
-      const probeResp = await probeMonitoringTarget(targetId);
-      if (currentTaskIdRef.current !== taskId) return;
-      const isUp = probeResp.healthStatus === 'up' || probeResp.status === 'online';
-      setMonitoringOutcome({
+      const outcome = await runTargetHealthProbe({
         taskId,
-        status: isUp ? 'up' : 'probe-failed',
         targetId,
         endpoint,
         hostIp,
         hostname,
-        error: isUp ? undefined : probeResp.lastError,
       });
-    } catch (probeErr) {
       if (currentTaskIdRef.current !== taskId) return;
-      setMonitoringOutcome({
-        taskId,
-        status: 'probe-failed',
-        targetId,
-        endpoint,
-        hostIp,
-        hostname,
-        error: probeErr instanceof Error ? probeErr.message : undefined,
-      });
+      setMonitoringOutcome(outcome);
     } finally {
       setMonitoringActionBusyTaskId((prev) => (prev === taskId ? null : prev));
     }
@@ -456,8 +566,7 @@ export default function DeployTaskDetail() {
     if (!task) return;
     if (
       activeMonitoringOutcome?.status === 'enroll-failed' &&
-      lastMonitoringArgsRef.current &&
-      lastMonitoringArgsRef.current.taskId === task.id
+      lastMonitoringArgsRef.current?.taskId === task.id
     ) {
       const { hostId, hostIp, hostname, businessScopeId, port, metricsPath } = lastMonitoringArgsRef.current;
       void enrollAndProbeMonitoring(task.id, { hostId, hostIp, hostname, businessScopeId, port, metricsPath });
@@ -475,7 +584,7 @@ export default function DeployTaskDetail() {
   }, [activeMonitoringOutcome?.status, enrollAndProbeMonitoring, returnHost, task]);
 
   useEffect(() => {
-    if (!task || task.status !== 'success') return;
+    if (task?.status !== 'success') return;
     if (handledMonitoringTaskRef.current === task.id) return;
     const intent = readPendingMonitoringIntent(task.id);
     if (intent && canCreateMonitoring) {
@@ -513,7 +622,8 @@ export default function DeployTaskDetail() {
 
   // A result is only valid for the task it was loaded for; stale ids disappear
   // when the route changes without an extra state write inside the effect.
-  const rollbackChildId = rollbackChild && rollbackChild.taskId === task?.id ? rollbackChild.id : null;
+  const rollbackChildId =
+    rollbackChild && task && rollbackChild.taskId === task.id ? rollbackChild.id : null;
 
   const handleRollbackTask = async () => {
     if (!task || !canRollback) return;
@@ -639,7 +749,7 @@ export default function DeployTaskDetail() {
   };
 
   const handleStart = useCallback(
-    async (payload?: StartDeployTaskPayload) => {
+    (payload?: StartDeployTaskPayload) => {
       if (!task) {
         return;
       }
@@ -654,7 +764,7 @@ export default function DeployTaskDetail() {
       return;
     }
     if (task.executorType !== 'ssh') {
-      void handleStart();
+      handleStart();
       return;
     }
     startForm.resetFields();
@@ -678,7 +788,7 @@ export default function DeployTaskDetail() {
     };
     setStartSubmitting(true);
     try {
-      await handleStart(payload);
+      handleStart(payload);
     } finally {
       setStartSubmitting(false);
     }
@@ -829,96 +939,34 @@ export default function DeployTaskDetail() {
           </Card>
         ) : null}
         <div ref={workbenchSectionRef}>
-        <Card className="page-panel">
-          <DeployExecutionWorkbench
-            key={task.id}
-            task={task}
-            stale={detailStale || (streamActive && !streamConnected)}
-            renderHost={(host) => {
-              const traceRows = buildTraceRows(host);
-              const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
-              if (!errText && traceRows.length === 0) return null;
-              return (
-                <Space direction="vertical" size={12} className="ops-full-width">
-                  {errText ? <Alert type="error" content={errText} closable={false} /> : null}
-                  {traceRows.length > 0 ? (
-                    <Timeline>
-                      {traceRows.map((tr) => (
-                        <Timeline.Item
-                          key={tr.traceKey}
-                          dotColor="arcoblue"
-                          label={tr.at ? formatDateTime(tr.at) : '-'}
-                        >
-                          <Space size={6} wrap>
-                            {tr.phase ? <Tag size="small">{tr.phase}</Tag> : null}
-                            <Typography.Text>{resolveDeployMessage(t, tr.message)}</Typography.Text>
-                          </Space>
-                        </Timeline.Item>
-                      ))}
-                    </Timeline>
-                  ) : null}
-                </Space>
-              );
-            }}
-          />
-        </Card>
+          <Card className="page-panel">
+            <DeployExecutionWorkbench
+              key={task.id}
+              task={task}
+              stale={detailStale || (streamActive && !streamConnected)}
+              renderHost={(host) => <ExecutionHostTraceDetails host={host} t={t} />}
+            />
+          </Card>
         </div>
-        <Card className="page-panel system-list__table-card">
-          <Space direction="vertical" size={12} className="ops-full-width">
-            <div className="deploy-page__section-top">
-              <Space direction="vertical" size={2}>
-                <Typography.Text className="ops-text-strong">
-                  {t('business.deploy.task.hostExecutionTitle')}
-                </Typography.Text>
-                <Typography.Text type="secondary">
-                  {t('business.deploy.task.hostSummaryHint')}
-                </Typography.Text>
-              </Space>
-            </div>
-            {hasRemoteUnknown('deploy', (task.hosts || []).map((item) => item.status)) ? (
-              <Alert type="warning" content={t('business.shared.taskStatus.unknownHint')} closable={false} />
-            ) : null}
-            <div className="deploy-page__host-summary">
-              {hostSummaryItems.map((item) => (
-                <div key={item.key} className="deploy-page__host-summary-item">
-                  <span className="deploy-page__host-summary-label">{item.label}</span>
-                  <span className="deploy-page__host-summary-value">{item.value}</span>
-                </div>
-              ))}
-            </div>
-            <AsyncContentState
-              loading={false}
-              error={null}
-              empty={!task.hosts?.length}
-              emptyText={t('business.deploy.task.hostEmpty')}
-              failedText={t('common.loadFailedDesc')}
-              onRetry={() => void loadData()}
-            >
-              <AppTable
-                rowKey="id"
-                className="system-list__table"
-                columns={columns}
-                data={task.hosts}
-                onRow={(record) => ({
-                  onClick: () => {
-                    const next = new URLSearchParams(detailSearchParams);
-                    next.set('host', String(record.id));
-                    next.delete('step');
-                    next.delete('firstError');
-                    setDetailSearchParams(next, { replace: true });
-                  },
-                })}
-                pagination={buildStandardPagination(t, { pageSize: 50 })}
-              />
-            </AsyncContentState>
-          </Space>
-        </Card>
+        <TaskHostExecutionTableCard
+          hosts={task.hosts}
+          hostSummaryItems={hostSummaryItems}
+          columns={columns}
+          onSelectHost={(hostId) => {
+            const next = new URLSearchParams(detailSearchParams);
+            next.set('host', String(hostId));
+            next.delete('step');
+            next.delete('firstError');
+            setDetailSearchParams(next, { replace: true });
+          }}
+          onRetry={() => void loadData()}
+        />
         <Card className="page-panel">
           <Descriptions column={2} data={buildTaskDetailItems(task, t, canOpenServiceCatalog, rollbackChildId)} />
         </Card>
         <TemplateParamsCard t={t} items={templateParamItems} />
       </Space>
-      {detailStale ? <p role="status">{t('business.deploy.task.refreshStale')}</p> : null}
+      {detailStale ? <output>{t('business.deploy.task.refreshStale')}</output> : null}
       <MarkResultModal
           confirmRemote={Boolean(selectedHost?.remoteAttemptId)}
         visible={visible}

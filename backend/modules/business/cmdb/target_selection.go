@@ -17,6 +17,7 @@ import (
 	cmdbhost "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -100,12 +101,49 @@ func (c *deployCMDBCapability) ResolveTargetSelection(ctx context.Context, req T
 	req.GroupIDs = normalizeSelectionIDs(req.GroupIDs, &out.DuplicateCount)
 	req.ExcludedIDs = normalizeSelectionIDs(req.ExcludedIDs, nil)
 	out.Selection = req
-	// Explicit IDs only need their scoped rows. Dynamic group/scope selections and
-	// canonical IP ambiguity checks still require the bounded candidate scan.
-	// Every path keeps both DataScope and BizScope predicates before row locking.
-	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).Scopes(cmdbTenantScope, database.WithDataScope(scope)).Where(businessScopeIDWhereClause, req.BusinessScopeID).Order(idAscOrder).Limit(TargetSelectionBudget + 1)
+
+	hosts, err := c.loadSelectionCandidateHosts(ctx, req, scope, lock)
+	if err != nil {
+		return nil, err
+	}
+	// Group metadata remains provider-owned; inherited conditions are included in
+	// the revision, so editing a group after preview cannot silently change targets.
+	groups, groupMap, err := c.selectionGroups(ctx, req.GroupIDs, lock)
+	if err != nil {
+		return nil, err
+	}
+
+	idx := buildSelectionHostIndex(hosts)
+	acc := &selectionAccumulator{selected: make(map[uint64]string), out: out}
+	acc.selectExplicitAndScopeHosts(req, idx)
+	acc.selectGroupHosts(req.GroupIDs, groupMap, hosts)
+	acc.selectManualHosts(req.Manual, idx)
+	acc.finalizeSelectedHosts(req.ExcludedIDs, hosts)
+
+	scopeVersion, err := computeSelectionScopeVersion(req, scopeRef, hosts, groups)
+	if err != nil {
+		return nil, err
+	}
+	out.ScopeVersion = scopeVersion
+	return out, nil
+}
+
+// Explicit IDs only need their scoped rows. Dynamic group/scope selections and
+// canonical IP ambiguity checks still require the bounded candidate scan.
+// Every path keeps both DataScope and BizScope predicates before row locking.
+func (c *deployCMDBCapability) loadSelectionCandidateHosts(
+	ctx context.Context,
+	req TargetSelection,
+	scope *common.DataScopeReq,
+	lock bool,
+) ([]cmdbhost.Host, error) {
+	query := c.db.WithContext(ctx).Model(&cmdbhost.Host{}).
+		Scopes(cmdbTenantScope, database.WithDataScope(scope)).
+		Where(businessScopeIDWhereClause, req.BusinessScopeID).
+		Order(idAscOrder).
+		Limit(TargetSelectionBudget + 1)
 	if ids, bounded := selectionCandidateIDs(req); bounded {
-		query = query.Where("id IN ?", ids)
+		query = query.Where(idInWhereClause, ids)
 	}
 	if lock {
 		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
@@ -117,133 +155,203 @@ func (c *deployCMDBCapability) ResolveTargetSelection(ctx context.Context, req T
 	if len(hosts) > TargetSelectionBudget {
 		return nil, ErrTargetSelectionInvalid
 	}
-	byID := make(map[uint64]cmdbhost.Host, len(hosts))
-	byIP := map[string]cmdbhost.Host{}
-	ambiguousIP := map[string]bool{}
+	return hosts, nil
+}
+
+type selectionHostIndex struct {
+	hosts       []cmdbhost.Host
+	byID        map[uint64]cmdbhost.Host
+	byIP        map[string]cmdbhost.Host
+	ambiguousIP map[string]bool
+}
+
+func buildSelectionHostIndex(hosts []cmdbhost.Host) selectionHostIndex {
+	idx := selectionHostIndex{
+		hosts:       hosts,
+		byID:        make(map[uint64]cmdbhost.Host, len(hosts)),
+		byIP:        make(map[string]cmdbhost.Host),
+		ambiguousIP: make(map[string]bool),
+	}
 	for _, host := range hosts {
-		byID[host.ID] = host
+		idx.byID[host.ID] = host
 		if address, err := netip.ParseAddr(strings.TrimSpace(host.IP)); err == nil {
 			ip := address.Unmap().String()
-			if _, duplicate := byIP[ip]; duplicate {
-				ambiguousIP[ip] = true
+			if _, duplicate := idx.byIP[ip]; duplicate {
+				idx.ambiguousIP[ip] = true
 			}
-			byIP[ip] = host
+			idx.byIP[ip] = host
 		}
 	}
-	selected := map[uint64]string{}
-	add := func(id uint64, source string) {
-		if _, ok := selected[id]; ok {
-			out.DuplicateCount++
-			return
-		}
-		selected[id] = source
+	return idx
+}
+
+type selectionAccumulator struct {
+	selected map[uint64]string
+	out      *TargetSelectionResult
+}
+
+func (a *selectionAccumulator) add(id uint64, source string) {
+	if _, ok := a.selected[id]; ok {
+		a.out.DuplicateCount++
+		return
 	}
+	a.selected[id] = source
+}
+
+func (a *selectionAccumulator) selectExplicitAndScopeHosts(req TargetSelection, idx selectionHostIndex) {
 	for _, id := range req.HostIDs {
-		if _, ok := byID[id]; !ok {
-			out.UnavailableCount++
+		if _, ok := idx.byID[id]; !ok {
+			a.out.UnavailableCount++
 			continue
 		}
-		add(id, "host")
+		a.add(id, "host")
 	}
 	if req.IncludeScope {
-		for _, host := range hosts {
-			add(host.ID, "scope")
+		for _, host := range idx.hosts {
+			a.add(host.ID, "scope")
 		}
 	}
-	// Group metadata remains provider-owned; inherited conditions are included in
-	// the revision, so editing a group after preview cannot silently change targets.
-	groups, groupMap, err := c.selectionGroups(ctx, req.GroupIDs, lock)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range req.GroupIDs {
-		group, ok := groupMap[id]
-		valid := ok
-		visited := map[uint64]bool{}
-		for node := group; valid && node.ID != 0; {
-			if visited[node.ID] {
-				valid = false
-				break
-			}
-			visited[node.ID] = true
-			if node.ParentID == 0 {
-				break
-			}
-			node, valid = groupMap[node.ParentID]
-		}
+}
+
+func (a *selectionAccumulator) selectGroupHosts(groupIDs []uint64, groupMap map[uint64]cmdbgroup.Group, hosts []cmdbhost.Host) {
+	for _, id := range groupIDs {
+		group, valid := isAcyclicSelectionGroup(id, groupMap)
 		if !valid {
-			out.UnavailableCount++
+			a.out.UnavailableCount++
 			continue
 		}
-		chain := conditionChainFromMap(group, groupMap)
-		for _, host := range hosts {
-			if groupConditionChainMatchesHost(chain, host.LabelValues) {
-				add(host.ID, "group")
-			}
+		a.addMatchingGroupHosts(conditionChainFromMap(group, groupMap), hosts)
+	}
+}
+
+func (a *selectionAccumulator) addMatchingGroupHosts(chain []datatypes.JSON, hosts []cmdbhost.Host) {
+	for _, host := range hosts {
+		if groupConditionChainMatchesHost(chain, host.LabelValues) {
+			a.add(host.ID, "group")
 		}
 	}
-	manualSeen := map[string]bool{}
-	for _, raw := range req.Manual {
+}
+
+func isAcyclicSelectionGroup(id uint64, groupMap map[uint64]cmdbgroup.Group) (cmdbgroup.Group, bool) {
+	group, ok := groupMap[id]
+	if !ok {
+		return cmdbgroup.Group{}, false
+	}
+	visited := make(map[uint64]bool)
+	for node := group; node.ID != 0; {
+		if visited[node.ID] {
+			return cmdbgroup.Group{}, false
+		}
+		visited[node.ID] = true
+		if node.ParentID == 0 {
+			return group, true
+		}
+		next, exists := groupMap[node.ParentID]
+		if !exists {
+			return cmdbgroup.Group{}, false
+		}
+		node = next
+	}
+	return group, true
+}
+
+func (a *selectionAccumulator) selectManualHosts(manual []string, idx selectionHostIndex) {
+	manualSeen := make(map[string]bool)
+	for _, raw := range manual {
 		value := strings.TrimSpace(raw)
 		if len(value) > 128 || value == "" {
-			out.UnavailableCount++
+			a.out.UnavailableCount++
 			continue
 		}
 		if manualSeen[value] {
-			out.DuplicateCount++
+			a.out.DuplicateCount++
 			continue
 		}
 		manualSeen[value] = true
-		var host cmdbhost.Host
-		var found bool
-		if addr, err := netip.ParseAddr(value); err == nil {
-			ip := addr.Unmap().String()
-			host, found = byIP[ip]
-			found = found && !ambiguousIP[ip]
-		} else if id, err := strconv.ParseUint(value, 10, 64); err == nil {
-			host, found = byID[id]
-		}
+		host, found := resolveManualSelectionHost(value, idx)
 		if !found {
-			out.UnavailableCount++
+			a.out.UnavailableCount++
 			continue
 		}
-		add(host.ID, "manual")
+		a.add(host.ID, "manual")
 	}
-	exclude := map[uint64]bool{}
-	for _, id := range req.ExcludedIDs {
+}
+
+func resolveManualSelectionHost(value string, idx selectionHostIndex) (cmdbhost.Host, bool) {
+	if addr, err := netip.ParseAddr(value); err == nil {
+		ip := addr.Unmap().String()
+		host, found := idx.byIP[ip]
+		return host, found && !idx.ambiguousIP[ip]
+	}
+	if id, err := strconv.ParseUint(value, 10, 64); err == nil {
+		host, found := idx.byID[id]
+		return host, found
+	}
+	return cmdbhost.Host{}, false
+}
+
+func (a *selectionAccumulator) finalizeSelectedHosts(excludedIDs []uint64, hosts []cmdbhost.Host) {
+	exclude := make(map[uint64]bool, len(excludedIDs))
+	for _, id := range excludedIDs {
 		exclude[id] = true
 	}
 	for _, host := range hosts {
-		source, ok := selected[host.ID]
+		source, ok := a.selected[host.ID]
 		if !ok {
 			continue
 		}
 		if exclude[host.ID] {
-			out.ExcludedCount++
+			a.out.ExcludedCount++
 			continue
 		}
-		if host.Status == "retired" || host.Status == "pending" || host.Status == "unassigned" {
-			out.IneligibleCount++
+		if isIneligibleSelectionHostStatus(host.Status) {
+			a.out.IneligibleCount++
 			continue
 		}
-		out.Hosts = append(out.Hosts, SelectionHost{ID: host.ID, Hostname: host.Hostname, IP: host.IP, Status: host.Status, StateVersion: host.StateVersion, BusinessScopeID: host.BusinessScopeID, Source: source})
-		out.Sources[source]++
+		a.out.Hosts = append(a.out.Hosts, SelectionHost{
+			ID:              host.ID,
+			Hostname:        host.Hostname,
+			IP:              host.IP,
+			Status:          host.Status,
+			StateVersion:    host.StateVersion,
+			BusinessScopeID: host.BusinessScopeID,
+			Source:          source,
+		})
+		a.out.Sources[source]++
 	}
-	// Include full authorized candidate facts, not just stateVersion: existing
-	// metadata edits may legitimately keep a lifecycle version unchanged.
-	material := struct {
-		Selection TargetSelection
-		Scope     bizcap.BizScopeRef
-		Hosts     []cmdbhost.Host
-		Groups    []cmdbgroup.Group
-	}{req, scopeRef, hosts, groups}
+}
+
+func isIneligibleSelectionHostStatus(status string) bool {
+	return status == "retired" || status == "pending" || status == "unassigned"
+}
+
+type targetSelectionScopeMaterial struct {
+	Selection TargetSelection
+	Scope     bizcap.BizScopeRef
+	Hosts     []cmdbhost.Host
+	Groups    []cmdbgroup.Group
+}
+
+// Include full authorized candidate facts, not just stateVersion: existing
+// metadata edits may legitimately keep a lifecycle version unchanged.
+func computeSelectionScopeVersion(
+	req TargetSelection,
+	scopeRef bizcap.BizScopeRef,
+	hosts []cmdbhost.Host,
+	groups []cmdbgroup.Group,
+) (string, error) {
+	material := targetSelectionScopeMaterial{
+		Selection: req,
+		Scope:     scopeRef,
+		Hosts:     hosts,
+		Groups:    groups,
+	}
 	bytes, err := json.Marshal(material)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	digest := sha256.Sum256(bytes)
-	out.ScopeVersion = hex.EncodeToString(digest[:])
-	return out, nil
+	return hex.EncodeToString(digest[:]), nil
 }
 
 // selectionCandidateIDs narrows explicit-ID selections without changing IP
@@ -299,36 +407,58 @@ func (c *deployCMDBCapability) selectionGroups(ctx context.Context, ids []uint64
 		if depth >= 128 {
 			return nil, nil, ErrTargetSelectionInvalid
 		}
-		queryIDs := []uint64{}
-		for _, id := range pending {
-			if id != 0 && !seen[id] {
-				seen[id] = true
-				queryIDs = append(queryIDs, id)
-			}
-		}
+		queryIDs := collectUnseenGroupIDs(pending, seen)
 		if len(queryIDs) == 0 {
 			break
 		}
 		if len(seen) > TargetSelectionBudget {
 			return nil, nil, ErrTargetSelectionInvalid
 		}
-		query := c.db.WithContext(ctx).Scopes(cmdbTenantScope).Where(idInWhereClause, queryIDs).Order(idAscOrder)
-		if lock {
-			query = query.Clauses(clause.Locking{Strength: "UPDATE"})
-		}
-		var rows []cmdbgroup.Group
-		if err := query.Find(&rows).Error; err != nil {
+		rows, err := c.fetchSelectionGroupBatch(ctx, queryIDs, lock)
+		if err != nil {
 			return nil, nil, err
 		}
-		pending = nil
-		for _, group := range rows {
-			byID[group.ID] = group
-			groups = append(groups, group)
-			if group.ParentID != 0 {
-				pending = append(pending, group.ParentID)
-			}
-		}
+		groups, pending = appendLoadedGroupsAndParents(groups, byID, rows)
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].ID < groups[j].ID })
 	return groups, byID, nil
+}
+
+func collectUnseenGroupIDs(pending []uint64, seen map[uint64]bool) []uint64 {
+	queryIDs := make([]uint64, 0, len(pending))
+	for _, id := range pending {
+		if id != 0 && !seen[id] {
+			seen[id] = true
+			queryIDs = append(queryIDs, id)
+		}
+	}
+	return queryIDs
+}
+
+func (c *deployCMDBCapability) fetchSelectionGroupBatch(ctx context.Context, queryIDs []uint64, lock bool) ([]cmdbgroup.Group, error) {
+	query := c.db.WithContext(ctx).Scopes(cmdbTenantScope).Where(idInWhereClause, queryIDs).Order(idAscOrder)
+	if lock {
+		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	var rows []cmdbgroup.Group
+	if err := query.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func appendLoadedGroupsAndParents(
+	groups []cmdbgroup.Group,
+	byID map[uint64]cmdbgroup.Group,
+	rows []cmdbgroup.Group,
+) ([]cmdbgroup.Group, []uint64) {
+	var nextPending []uint64
+	for _, group := range rows {
+		byID[group.ID] = group
+		groups = append(groups, group)
+		if group.ParentID != 0 {
+			nextPending = append(nextPending, group.ParentID)
+		}
+	}
+	return groups, nextPending
 }

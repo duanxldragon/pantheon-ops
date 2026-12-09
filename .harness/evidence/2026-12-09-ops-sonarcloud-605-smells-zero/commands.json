@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-09-ops-sonarcloud-605-smells-zero",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.21.1",
+    "foundationCommit": "f18687a4d91e2d9e59e9e3cc99387a7e3fb8b150",
+    "environment": "Windows host + isolated MySQL 8.0 + Redis (127.0.0.1:6379) + Node v24.14.0 + Go 1.26 + golangci-lint + Vite 8.4.1 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "5863ec59"
+  },
+  "commands": [
+    {
+      "command": "gofmt -l backend/modules/business && cd backend && go vet ./... && golangci-lint run --timeout=10m --new-from-rev=main ./modules/business/...",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "0 unformatted Go files, repo-wide go vet passed across all packages, and golangci-lint reported 0 issues across all refactored business Go code."
+    },
+    {
+      "command": "Isolated MySQL 8.0 + Redis Go unit tests: go test -p 1 -timeout 25m -count=1 ./modules/business/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All 31 backend/modules/business/... packages passed against isolated ephemeral MySQL schemas and local Redis."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run check:business-boundaries && npm run check:business-overlay && npm run check:business-ui-contract && npm run check:duplication && npm run check:gorm-sql-literal && npm run check:generated-modules && npm run check:encoding",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "901 shared files 0 unexpected drift vs pantheon-base-v0.21.1, 54 business overlay paths OK, 140 UI files 0 blocking findings, duplication 0.83% (<= 3.00%), GORM SQL literals/package constants OK, strict UTF-8 encoding 0 findings across 5571 files."
+    },
+    {
+      "command": "npm --prefix frontend run type-check && npm --prefix frontend run lint && npm --prefix frontend run build && cd frontend && node ./node_modules/vitest/vitest.mjs run --no-file-parallelism",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "tsc -b 0 errors, ESLint 0 errors, all 15 prebuild gates (!important 0/0, 56/56 WCAG AA contrast checks, menu/i18n/UI contracts) + Vite production build passed, and Vitest passed 75/75 files (529/529 unit tests)."
+    },
+    {
+      "command": "Isolated real-backend Playwright business smoke: ServiceCatalog.nav.spec.ts, cmdb-pages.spec.ts, deploy-api.spec.ts, observability-filedist-pages.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All refactored business web routes (30-entry navigation walk, CMDB/BizScope UI & mobile viewport, Deploy API lifecycle, Observability & FileDist UI + mobile viewport) passed against isolated MySQL + Go server + production preview."
+    }
+  ],
+  "completedAt": "2026-12-09",
+  "knownGaps": [],
+  "runtimeMetrics": [
+    "SonarCloud baseline Code Smells refactored: 605/605 (Backend Go 346 + Frontend/Test TS/React/CSS 259); Shared drift vs pantheon-base-v0.21.1: 0 across 901 files; Duplication density: 0.83%; golangci-lint issues: 0; Vitest: 75/75 files (529/529 tests) PASS; Login page diff: 0."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/applications",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-04-instance-detail-monitoring-up-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/observability/monitoring",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-06-monitoring-metrics-linked-instance-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-06-monitoring-metrics-linked-instance-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-07-monitoring-targets-linked-instance-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/k8s/workload",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-01-k8s-workload-namespace-abnormal-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-04-k8s-workload-triage-logs-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/k8s/workload",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-02-k8s-workload-namespace-abnormal-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-02-k8s-workload-namespace-abnormal-390-dark.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-08-argocd-list-attention-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-08-argocd-list-attention-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-10-argocd-diff-1440-dark.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cicd/argocd",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/screenshots/s3-12-argocd-feedback-synced-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/",
+    "summaryFile": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/summary.md",
+    ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/commands.json",
+    ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/review.md",
+    ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/pr-body.md"
+  ]
+}

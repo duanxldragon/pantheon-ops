@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Descriptions, List, Message, Space, Tag, Typography } from '@arco-design/web-react';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
@@ -64,6 +65,358 @@ function hasValidBoundTarget(instance: ServiceInstanceDetail): boolean {
   return false;
 }
 
+function isMonitoringHealthy(status?: string): boolean {
+  const normalized = (status || '').toLowerCase();
+  return normalized === 'up' || normalized === 'healthy';
+}
+
+function resolveHealthAlertType(healthState?: string): 'error' | 'success' | 'warning' {
+  if (healthState === 'unhealthy') {
+    return 'error';
+  }
+  if (healthState === 'healthy') {
+    return 'success';
+  }
+  return 'warning';
+}
+
+async function enrollVmMonitoringTarget(
+  instance: ServiceInstanceDetail,
+  canProbeMonitoring: boolean,
+  t: (key: string) => string,
+): Promise<boolean> {
+  try {
+    const created = await createMonitoringTarget({
+      hostId: instance.hostId,
+      businessScopeId: instance.businessScopeId > 0 ? instance.businessScopeId : undefined,
+      targetType: 'host',
+      metricsPath: '/metrics',
+    });
+    if (!canProbeMonitoring || !created?.id) {
+      Message.success(t('business.observability.monitoring.targetCreateSuccess'));
+      return true;
+    }
+    try {
+      const probeRes = await probeMonitoringTarget(created.id);
+      const probeHealth = probeRes.healthStatus || probeRes.status;
+      Message.success(
+        t(
+          isMonitoringHealthy(probeHealth)
+            ? 'business.cmdb.host.monitoringRegisteredUp'
+            : 'business.cmdb.host.monitoringRegisteredProbePending',
+        ),
+      );
+    } catch {
+      Message.info(t('business.cmdb.host.monitoringRegisteredProbePending'));
+    }
+    return true;
+  } catch {
+    Message.error(t('business.observability.monitoring.targetCreateFailed'));
+    return false;
+  }
+}
+
+function resolveVmMonitoringContext(
+  instance: ServiceInstanceDetail,
+  hostInfo: HostRow | null,
+  targets: MonitoringTargetRow[],
+  serviceName: string,
+) {
+  const primaryTarget = targets[0];
+  const resolvedIp =
+    hostInfo?.ip || primaryTarget?.hostIp || extractEndpointHost(primaryTarget?.endpoint) || '';
+  const resolvedHost =
+    hostInfo?.hostname || primaryTarget?.hostName || primaryTarget?.targetName || resolvedIp;
+  const anyTargetUp = targets.some((target) =>
+    isMonitoringHealthy(target.healthStatus || target.status),
+  );
+  const keyword = resolvedIp || resolvedHost;
+
+  const targetsParams = new URLSearchParams({
+    tab: 'targets',
+    hostId: String(instance.hostId),
+    serviceId: String(instance.serviceId),
+    serviceInstanceId: String(instance.id),
+    serviceName,
+    ...(keyword ? { keyword } : {}),
+  });
+  const metricsParams = new URLSearchParams({
+    tab: 'queries',
+    hostId: String(instance.hostId),
+    serviceId: String(instance.serviceId),
+    serviceInstanceId: String(instance.id),
+    serviceName,
+    ...(resolvedIp ? { ip: resolvedIp } : {}),
+    ...(resolvedHost ? { host: resolvedHost } : {}),
+  });
+
+  return {
+    resolvedIp,
+    resolvedHost,
+    anyTargetUp,
+    targetsQuery: targetsParams.toString(),
+    metricsQuery: metricsParams.toString(),
+  };
+}
+
+function useVmMonitoringTargets(hostId: number, enabled: boolean) {
+  const [targets, setTargets] = useState<MonitoringTargetRow[]>();
+  const [targetsError, setTargetsError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!enabled) {
+      queueMicrotask(() => {
+        setTargets(undefined);
+        setTargetsError(undefined);
+      });
+      return;
+    }
+    const controller = new AbortController();
+    void getMonitoringTargetList(controller.signal, true, hostId)
+      .then((resp) => {
+        if (!controller.signal.aborted) {
+          setTargets((resp.items || []).filter((item) => item.hostId === hostId));
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (!controller.signal.aborted) {
+          setTargetsError(requestError);
+        }
+      });
+    return () => controller.abort();
+  }, [attempt, enabled, hostId]);
+
+  const reloadTargets = useCallback(() => {
+    setTargetsError(undefined);
+    setAttempt((prev) => prev + 1);
+  }, []);
+
+  return { targets, targetsError, reloadTargets };
+}
+
+interface MonitoringFallbackActionsProps {
+  readonly fallbackKeyword: string;
+  readonly canViewLogs: boolean;
+  readonly canViewAlerts: boolean;
+}
+
+function MonitoringFallbackActions({
+  fallbackKeyword,
+  canViewLogs,
+  canViewAlerts,
+}: Readonly<MonitoringFallbackActionsProps>) {
+  const { t } = useTranslation();
+  const hasLinks = Boolean(fallbackKeyword) && (canViewLogs || canViewAlerts);
+  let linksNode: ReactNode = null;
+  if (hasLinks) {
+    const encodedKeyword = encodeURIComponent(fallbackKeyword);
+    linksNode = (
+      <Space wrap size={8}>
+        {canViewLogs ? (
+          <Link to={`/business/observability/logs?keyword=${encodedKeyword}`}>
+            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+          </Link>
+        ) : null}
+        {canViewAlerts ? (
+          <Link to={`/business/observability/alerts?keyword=${encodedKeyword}`}>
+            <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
+          </Link>
+        ) : null}
+      </Space>
+    );
+  }
+  return (
+    <Space direction="vertical" size={10} className="ops-full-width">
+      <Alert type="info" content={t('business.service.instance.monitoringNoPermission')} />
+      {linksNode}
+    </Space>
+  );
+}
+
+interface K8sInstanceMonitoringContentProps {
+  readonly instance: ServiceInstanceDetail;
+  readonly serviceName: string;
+  readonly canViewLogs: boolean;
+  readonly canViewAlerts: boolean;
+}
+
+function K8sInstanceMonitoringContent({
+  instance,
+  serviceName,
+  canViewLogs,
+  canViewAlerts,
+}: Readonly<K8sInstanceMonitoringContentProps>) {
+  const { t } = useTranslation();
+  const metricsParams = new URLSearchParams({
+    tab: 'queries',
+    namespace: instance.namespace,
+    workload: instance.workloadName,
+    serviceId: String(instance.serviceId),
+    serviceInstanceId: String(instance.id),
+    serviceName,
+  });
+  return (
+    <Space direction="vertical" size={10} className="ops-full-width">
+      <Space wrap size={8} align="center">
+        <Tag color="purple">{`${instance.namespace}/${instance.workloadKind}/${instance.workloadName}`}</Tag>
+        <Typography.Text type="secondary">
+          {t('business.service.instance.monitoringK8sHint')}
+        </Typography.Text>
+      </Space>
+      <Space wrap size={8}>
+        <Link to={`/business/observability/monitoring?${metricsParams.toString()}`}>
+          <Button size="small" type="primary">
+            {t('business.service.instance.openMetrics')}
+          </Button>
+        </Link>
+        {canViewLogs ? (
+          <Link to={`/business/observability/logs?keyword=${encodeURIComponent(instance.workloadName)}`}>
+            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+          </Link>
+        ) : null}
+        {canViewAlerts ? (
+          <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(instance.workloadName)}`}>
+            <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
+          </Link>
+        ) : null}
+      </Space>
+    </Space>
+  );
+}
+
+interface VmMonitoringTargetItemProps {
+  readonly target: MonitoringTargetRow;
+  readonly canProbe: boolean;
+  readonly probing: boolean;
+  readonly onProbe: (targetId: number) => void;
+}
+
+function VmMonitoringTargetItem({
+  target,
+  canProbe,
+  probing,
+  onProbe,
+}: Readonly<VmMonitoringTargetItemProps>) {
+  const { t } = useTranslation();
+  const health = target.healthStatus || target.status || 'unknown';
+  const healthy = isMonitoringHealthy(health);
+  return (
+    <Space wrap size={8} align="center">
+      <Tag color={healthy ? 'green' : 'orange'}>
+        {`${target.endpoint}${target.metricsPath || '/metrics'} · ${health}`}
+      </Tag>
+      {target.lastProbeAt ? (
+        <Typography.Text type="secondary">
+          {`${t('business.observability.monitoring.lastProbeAt')}: ${formatDateTime(target.lastProbeAt)}`}
+        </Typography.Text>
+      ) : null}
+      {canProbe ? (
+        <Button size="mini" loading={probing} onClick={() => onProbe(target.id)}>
+          {t('business.cmdb.host.monitoringProbeNow')}
+        </Button>
+      ) : null}
+    </Space>
+  );
+}
+
+interface VmInstanceMonitoringTargetsContentProps {
+  readonly instance: ServiceInstanceDetail;
+  readonly hostInfo: HostRow | null;
+  readonly serviceName: string;
+  readonly targets: MonitoringTargetRow[];
+  readonly canCreateMonitoring: boolean;
+  readonly canProbeMonitoring: boolean;
+  readonly canViewLogs: boolean;
+  readonly canViewAlerts: boolean;
+  readonly enrolling: boolean;
+  readonly probingId: number | null;
+  readonly onEnroll: () => void;
+  readonly onProbe: (targetId: number) => void;
+}
+
+function VmInstanceMonitoringTargetsContent({
+  instance,
+  hostInfo,
+  serviceName,
+  targets,
+  canCreateMonitoring,
+  canProbeMonitoring,
+  canViewLogs,
+  canViewAlerts,
+  enrolling,
+  probingId,
+  onEnroll,
+  onProbe,
+}: Readonly<VmInstanceMonitoringTargetsContentProps>) {
+  const { t } = useTranslation();
+  const { resolvedIp, resolvedHost, anyTargetUp, targetsQuery, metricsQuery } =
+    resolveVmMonitoringContext(instance, hostInfo, targets, serviceName);
+
+  if (targets.length === 0) {
+    return (
+      <Space direction="vertical" size={10} className="ops-full-width">
+        <Space wrap size={8} align="center">
+          <Tag color="gray">{t('business.cmdb.host.monitoringNotManaged')}</Tag>
+          <Typography.Text type="secondary">
+            {t('business.service.instance.monitoringNotEnrolledHint')}
+          </Typography.Text>
+        </Space>
+        <Space wrap size={8}>
+          {canCreateMonitoring ? (
+            <Button size="small" type="primary" loading={enrolling} onClick={onEnroll}>
+              {t('business.cmdb.host.monitoringEnrollOneClick')}
+            </Button>
+          ) : null}
+          <Link to={`/business/observability/monitoring?${targetsQuery}`}>
+            <Button size="small">{t('business.service.instance.openTargets')}</Button>
+          </Link>
+        </Space>
+      </Space>
+    );
+  }
+
+  const obsKeyword = resolvedHost || resolvedIp;
+  return (
+    <Space direction="vertical" size={10} className="ops-full-width">
+      <Space direction="vertical" size={6} className="ops-full-width">
+        {targets.map((target) => (
+          <VmMonitoringTargetItem
+            key={target.id}
+            target={target}
+            canProbe={canProbeMonitoring}
+            probing={probingId === target.id}
+            onProbe={onProbe}
+          />
+        ))}
+      </Space>
+      {!anyTargetUp ? (
+        <Alert type="warning" content={t('business.service.instance.monitoringProbePendingHint')} />
+      ) : null}
+      <Space wrap size={8}>
+        <Link to={`/business/observability/monitoring?${metricsQuery}`}>
+          <Button size="small" type="primary">
+            {t('business.service.instance.openMetrics')}
+          </Button>
+        </Link>
+        <Link to={`/business/observability/monitoring?${targetsQuery}`}>
+          <Button size="small">{t('business.service.instance.openTargets')}</Button>
+        </Link>
+        {canViewLogs && obsKeyword ? (
+          <Link to={`/business/observability/logs?host=${encodeURIComponent(obsKeyword)}`}>
+            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+          </Link>
+        ) : null}
+        {canViewAlerts && obsKeyword ? (
+          <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(obsKeyword)}`}>
+            <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
+          </Link>
+        ) : null}
+      </Space>
+    </Space>
+  );
+}
+
 interface InstanceMonitoringSectionProps {
   readonly instance: ServiceInstanceDetail;
   readonly hostInfo: HostRow | null;
@@ -76,7 +429,7 @@ function InstanceMonitoringSection({
   hostInfo,
   hostMissing = false,
   serviceName,
-}: InstanceMonitoringSectionProps) {
+}: Readonly<InstanceMonitoringSectionProps>) {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
   const canViewMonitoring = hasPerm('business:observability:metric_source:view');
@@ -85,78 +438,26 @@ function InstanceMonitoringSection({
   const canViewLogs = hasPerm('business:observability:logs:view');
   const canViewAlerts = hasPerm('business:observability:alert_rule:view');
 
-  const [targets, setTargets] = useState<MonitoringTargetRow[]>();
-  const [targetsError, setTargetsError] = useState<unknown>();
-  const [attempt, setAttempt] = useState(0);
   const [enrolling, setEnrolling] = useState(false);
   const [probingId, setProbingId] = useState<number | null>(null);
 
   const targetBound = hasValidBoundTarget(instance) && !hostMissing;
-  const shouldFetchVmTargets =
-    targetBound && instance.targetType === 'vm' && canViewMonitoring;
-
-  useEffect(() => {
-    if (!shouldFetchVmTargets) {
-      queueMicrotask(() => {
-        setTargets(undefined);
-        setTargetsError(undefined);
-      });
-      return;
-    }
-    const controller = new AbortController();
-    void getMonitoringTargetList(controller.signal, true, instance.hostId)
-      .then((resp) => {
-        if (!controller.signal.aborted) {
-          setTargets((resp.items || []).filter((item) => item.hostId === instance.hostId));
-        }
-      })
-      .catch((requestError: unknown) => {
-        if (!controller.signal.aborted) {
-          setTargetsError(requestError);
-        }
-      });
-    return () => controller.abort();
-  }, [attempt, instance.hostId, shouldFetchVmTargets]);
-
-  const reloadTargets = useCallback(() => {
-    setTargetsError(undefined);
-    setAttempt((prev) => prev + 1);
-  }, []);
+  const shouldFetchVmTargets = targetBound && instance.targetType === 'vm' && canViewMonitoring;
+  const { targets, targetsError, reloadTargets } = useVmMonitoringTargets(
+    instance.hostId,
+    shouldFetchVmTargets,
+  );
 
   const handleOneClickEnroll = useCallback(async () => {
     if (instance.targetType !== 'vm' || !instance.hostId) return;
     setEnrolling(true);
     try {
-      const created = await createMonitoringTarget({
-        hostId: instance.hostId,
-        businessScopeId: instance.businessScopeId > 0 ? instance.businessScopeId : undefined,
-        targetType: 'host',
-        metricsPath: '/metrics',
-      });
-      if (canProbeMonitoring && created?.id) {
-        try {
-          const probeRes = await probeMonitoringTarget(created.id);
-          const probeHealth = probeRes.healthStatus || probeRes.status;
-          Message.success(
-            t(
-              probeHealth === 'up' || probeHealth === 'healthy'
-                ? 'business.cmdb.host.monitoringRegisteredUp'
-                : 'business.cmdb.host.monitoringRegisteredProbePending',
-            ),
-          );
-        } catch {
-          Message.info(t('business.cmdb.host.monitoringRegisteredProbePending'));
-        }
-      } else {
-        Message.success(t('business.observability.monitoring.targetCreateSuccess'));
-      }
-      reloadTargets();
-    } catch {
-      Message.error(t('business.observability.monitoring.targetCreateFailed'));
+      const ok = await enrollVmMonitoringTarget(instance, canProbeMonitoring, t);
+      if (ok) reloadTargets();
     } finally {
       setEnrolling(false);
     }
-  }, [canProbeMonitoring, instance.businessScopeId, instance.hostId, instance.targetType, reloadTargets, t]);
+  }, [canProbeMonitoring, instance, reloadTargets, t]);
 
   const handleProbe = useCallback(
     async (targetId: number) => {
@@ -175,9 +476,11 @@ function InstanceMonitoringSection({
     [reloadTargets, t],
   );
 
+  const sectionTitle = t('business.service.instance.monitoringSectionTitle');
+
   if (!targetBound) {
     return (
-      <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
+      <FormSection title={sectionTitle}>
         <PageEmpty description={t('business.service.instance.monitoringUnbound')} />
       </FormSection>
     );
@@ -189,71 +492,32 @@ function InstanceMonitoringSection({
         ? hostInfo?.hostname || hostInfo?.ip || ''
         : instance.workloadName;
     return (
-      <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
-        <Space direction="vertical" size={10} className="ops-full-width">
-          <Alert type="info" content={t('business.service.instance.monitoringNoPermission')} />
-          {fallbackKeyword && (canViewLogs || canViewAlerts) ? (
-            <Space wrap size={8}>
-              {canViewLogs ? (
-                <Link to={`/business/observability/logs?keyword=${encodeURIComponent(fallbackKeyword)}`}>
-                  <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
-                </Link>
-              ) : null}
-              {canViewAlerts ? (
-                <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(fallbackKeyword)}`}>
-                  <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
-                </Link>
-              ) : null}
-            </Space>
-          ) : null}
-        </Space>
+      <FormSection title={sectionTitle}>
+        <MonitoringFallbackActions
+          fallbackKeyword={fallbackKeyword}
+          canViewLogs={canViewLogs}
+          canViewAlerts={canViewAlerts}
+        />
       </FormSection>
     );
   }
 
   if (instance.targetType === 'k8s') {
-    const metricsParams = new URLSearchParams({
-      tab: 'queries',
-      namespace: instance.namespace,
-      workload: instance.workloadName,
-      serviceId: String(instance.serviceId),
-      serviceInstanceId: String(instance.id),
-      serviceName,
-    });
     return (
-      <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
-        <Space direction="vertical" size={10} className="ops-full-width">
-          <Space wrap size={8} align="center">
-            <Tag color="purple">{`${instance.namespace}/${instance.workloadKind}/${instance.workloadName}`}</Tag>
-            <Typography.Text type="secondary">
-              {t('business.service.instance.monitoringK8sHint')}
-            </Typography.Text>
-          </Space>
-          <Space wrap size={8}>
-            <Link to={`/business/observability/monitoring?${metricsParams.toString()}`}>
-              <Button size="small" type="primary">
-                {t('business.service.instance.openMetrics')}
-              </Button>
-            </Link>
-            {canViewLogs ? (
-              <Link to={`/business/observability/logs?keyword=${encodeURIComponent(instance.workloadName)}`}>
-                <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
-              </Link>
-            ) : null}
-            {canViewAlerts ? (
-              <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(instance.workloadName)}`}>
-                <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
-              </Link>
-            ) : null}
-          </Space>
-        </Space>
+      <FormSection title={sectionTitle}>
+        <K8sInstanceMonitoringContent
+          instance={instance}
+          serviceName={serviceName}
+          canViewLogs={canViewLogs}
+          canViewAlerts={canViewAlerts}
+        />
       </FormSection>
     );
   }
 
   if (targetsError) {
     return (
-      <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
+      <FormSection title={sectionTitle}>
         {isForbiddenRequestError(targetsError) ? (
           <BusinessForbiddenNotice description={t('business.service.instance.monitoringNoPermission')} />
         ) : (
@@ -269,122 +533,28 @@ function InstanceMonitoringSection({
 
   if (targets === undefined) {
     return (
-      <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
+      <FormSection title={sectionTitle}>
         <PageLoading />
       </FormSection>
     );
   }
 
-  const primaryTarget = targets[0];
-  const resolvedIp =
-    hostInfo?.ip || primaryTarget?.hostIp || extractEndpointHost(primaryTarget?.endpoint) || '';
-  const resolvedHost =
-    hostInfo?.hostname || primaryTarget?.hostName || primaryTarget?.targetName || resolvedIp;
-  const anyTargetUp = targets.some((target) => {
-    const health = (target.healthStatus || target.status || '').toLowerCase();
-    return health === 'up' || health === 'healthy';
-  });
-
-  const targetsParams = new URLSearchParams({
-    tab: 'targets',
-    hostId: String(instance.hostId),
-    serviceId: String(instance.serviceId),
-    serviceInstanceId: String(instance.id),
-    serviceName,
-    ...(resolvedIp || resolvedHost ? { keyword: resolvedIp || resolvedHost } : {}),
-  });
-  const metricsParams = new URLSearchParams({
-    tab: 'queries',
-    hostId: String(instance.hostId),
-    serviceId: String(instance.serviceId),
-    serviceInstanceId: String(instance.id),
-    serviceName,
-    ...(resolvedIp ? { ip: resolvedIp } : {}),
-    ...(resolvedHost ? { host: resolvedHost } : {}),
-  });
-
   return (
-    <FormSection title={t('business.service.instance.monitoringSectionTitle')}>
-      <Space direction="vertical" size={10} className="ops-full-width">
-        {targets.length === 0 ? (
-          <>
-            <Space wrap size={8} align="center">
-              <Tag color="gray">{t('business.cmdb.host.monitoringNotManaged')}</Tag>
-              <Typography.Text type="secondary">
-                {t('business.service.instance.monitoringNotEnrolledHint')}
-              </Typography.Text>
-            </Space>
-            <Space wrap size={8}>
-              {canCreateMonitoring ? (
-                <Button
-                  size="small"
-                  type="primary"
-                  loading={enrolling}
-                  onClick={() => void handleOneClickEnroll()}
-                >
-                  {t('business.cmdb.host.monitoringEnrollOneClick')}
-                </Button>
-              ) : null}
-              <Link to={`/business/observability/monitoring?${targetsParams.toString()}`}>
-                <Button size="small">{t('business.service.instance.openTargets')}</Button>
-              </Link>
-            </Space>
-          </>
-        ) : (
-          <>
-            <Space direction="vertical" size={6} className="ops-full-width">
-              {targets.map((target) => {
-                const health = target.healthStatus || target.status || 'unknown';
-                const healthy = health === 'up' || health === 'healthy';
-                return (
-                  <Space key={target.id} wrap size={8} align="center">
-                    <Tag color={healthy ? 'green' : 'orange'}>
-                      {`${target.endpoint}${target.metricsPath || '/metrics'} · ${health}`}
-                    </Tag>
-                    {target.lastProbeAt ? (
-                      <Typography.Text type="secondary">
-                        {`${t('business.observability.monitoring.lastProbeAt')}: ${formatDateTime(target.lastProbeAt)}`}
-                      </Typography.Text>
-                    ) : null}
-                    {canProbeMonitoring ? (
-                      <Button
-                        size="mini"
-                        loading={probingId === target.id}
-                        onClick={() => void handleProbe(target.id)}
-                      >
-                        {t('business.cmdb.host.monitoringProbeNow')}
-                      </Button>
-                    ) : null}
-                  </Space>
-                );
-              })}
-            </Space>
-            {!anyTargetUp ? (
-              <Alert type="warning" content={t('business.service.instance.monitoringProbePendingHint')} />
-            ) : null}
-            <Space wrap size={8}>
-              <Link to={`/business/observability/monitoring?${metricsParams.toString()}`}>
-                <Button size="small" type="primary">
-                  {t('business.service.instance.openMetrics')}
-                </Button>
-              </Link>
-              <Link to={`/business/observability/monitoring?${targetsParams.toString()}`}>
-                <Button size="small">{t('business.service.instance.openTargets')}</Button>
-              </Link>
-              {canViewLogs && (resolvedHost || resolvedIp) ? (
-                <Link to={`/business/observability/logs?host=${encodeURIComponent(resolvedHost || resolvedIp)}`}>
-                  <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
-                </Link>
-              ) : null}
-              {canViewAlerts && (resolvedHost || resolvedIp) ? (
-                <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(resolvedHost || resolvedIp)}`}>
-                  <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
-                </Link>
-              ) : null}
-            </Space>
-          </>
-        )}
-      </Space>
+    <FormSection title={sectionTitle}>
+      <VmInstanceMonitoringTargetsContent
+        instance={instance}
+        hostInfo={hostInfo}
+        serviceName={serviceName}
+        targets={targets}
+        canCreateMonitoring={canCreateMonitoring}
+        canProbeMonitoring={canProbeMonitoring}
+        canViewLogs={canViewLogs}
+        canViewAlerts={canViewAlerts}
+        enrolling={enrolling}
+        probingId={probingId}
+        onEnroll={() => void handleOneClickEnroll()}
+        onProbe={(targetId) => void handleProbe(targetId)}
+      />
     </FormSection>
   );
 }
@@ -398,9 +568,15 @@ function InstanceDeployments({ id, canOpenTask }: Readonly<{ id: number; canOpen
   useEffect(() => {
     let current = true;
     void getDeployTaskList({ serviceInstanceId: id, page: 1, pageSize: 5 })
-      .then(({ items }) => { if (current) setTasks(items); })
-      .catch((requestError: unknown) => { if (current) setError(requestError); });
-    return () => { current = false; };
+      .then(({ items }) => {
+        if (current) setTasks(items);
+      })
+      .catch((requestError: unknown) => {
+        if (current) setError(requestError);
+      });
+    return () => {
+      current = false;
+    };
   }, [attempt, id]);
 
   const retry = () => {
@@ -408,59 +584,91 @@ function InstanceDeployments({ id, canOpenTask }: Readonly<{ id: number; canOpen
     setAttempt((value) => value + 1);
   };
 
-  return (
-    <FormSection title={t('business.cmdb.host.recentDeploys')}>
-      {error ? (
-        isForbiddenRequestError(error)
-          ? <BusinessForbiddenNotice />
-          : <PageRequestError error={error} description={t('business.cmdb.host.recentDeploysFailed')} onRetry={retry} />
-      ) : tasks === undefined ? <PageLoading /> : tasks.length === 0 ? (
-        <PageEmpty description={t('business.cmdb.host.recentDeploysEmpty')} />
-      ) : (
-        <List
-          size="small"
-          dataSource={tasks}
-          render={(task) => (
-            <List.Item key={task.id}>
-              <Space wrap>
-                {canOpenTask ? <Link to={`/business/deploy/task/${task.id}`}>{task.name}</Link> : <span>{task.name}</span>}
-                <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
-                {task.finishedAt && <Typography.Text type="secondary">{formatDateTime(task.finishedAt)}</Typography.Text>}
-              </Space>
-            </List.Item>
-          )}
-        />
-      )}
-    </FormSection>
-  );
+  let content: ReactNode;
+  if (error) {
+    content = isForbiddenRequestError(error) ? (
+      <BusinessForbiddenNotice />
+    ) : (
+      <PageRequestError
+        error={error}
+        description={t('business.cmdb.host.recentDeploysFailed')}
+        onRetry={retry}
+      />
+    );
+  } else if (tasks === undefined) {
+    content = <PageLoading />;
+  } else if (tasks.length === 0) {
+    content = <PageEmpty description={t('business.cmdb.host.recentDeploysEmpty')} />;
+  } else {
+    content = (
+      <List
+        size="small"
+        dataSource={tasks}
+        render={(task) => (
+          <List.Item key={task.id}>
+            <Space wrap>
+              {canOpenTask ? (
+                <Link to={`/business/deploy/task/${task.id}`}>{task.name}</Link>
+              ) : (
+                <span>{task.name}</span>
+              )}
+              <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
+              {task.finishedAt ? (
+                <Typography.Text type="secondary">{formatDateTime(task.finishedAt)}</Typography.Text>
+              ) : null}
+            </Space>
+          </List.Item>
+        )}
+      />
+    );
+  }
+
+  return <FormSection title={t('business.cmdb.host.recentDeploys')}>{content}</FormSection>;
 }
 
-interface ServiceInstanceDetailsProps {
-  readonly id: number;
-  readonly serviceName?: string;
-  readonly onClose: () => void;
+// The instance keeps the stable identifiers for its runtime object. Links are
+// only rendered for a permission that can actually open the target page; a
+// missing target or permission falls back to plain text.
+function renderInstanceTarget(
+  row: ServiceInstanceDetail,
+  options: {
+    hostInfo: HostRow | null;
+    hostMissing: boolean;
+    canOpenHost: boolean;
+    canOpenWorkload: boolean;
+    t: TFunction;
+  },
+): ReactNode {
+  const { hostInfo, hostMissing, canOpenHost, canOpenWorkload, t } = options;
+  if (row.targetType === 'vm') {
+    const label = hostInfo
+      ? `${hostInfo.hostname} (${hostInfo.ip})`
+      : t('business.service.catalog.hostBinding', { id: row.hostId });
+    return !hostMissing && canOpenHost && row.hostId ? (
+      <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link>
+    ) : (
+      label
+    );
+  }
+  const label = `${row.namespace}/${row.workloadKind}/${row.workloadName}`;
+  if (!canOpenWorkload || !row.k8sClusterId || !row.namespace || !row.workloadName) {
+    return label;
+  }
+  const query = new URLSearchParams({
+    clusterId: String(row.k8sClusterId),
+    namespace: row.namespace,
+    kind: row.workloadKind,
+    name: row.workloadName,
+  });
+  return <Link to={`/business/k8s/workload?${query.toString()}`}>{label}</Link>;
 }
 
-export default function ServiceInstanceDetails({ id, serviceName, onClose }: ServiceInstanceDetailsProps) {
-  const { t } = useTranslation();
-  const { hasPerm } = usePermission();
-  const canReadCatalog = hasPerm('business:service:list') || hasPerm('business:service:view');
-  const canOpenWorkload = hasPerm('business:k8s:workload:list');
-  const canOpenHost = hasPerm('business:cmdb:host:detail');
-  const [instance, setInstance] = useState<ServiceInstanceDetail>();
+function useResolvedServiceName(
+  instance: ServiceInstanceDetail | undefined,
+  serviceName: string | undefined,
+  canReadCatalog: boolean,
+): string {
   const [fetchedServiceName, setFetchedServiceName] = useState<string>('');
-  const [hostInfo, setHostInfo] = useState<HostRow | null>(null);
-  const [hostMissing, setHostMissing] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getServiceInstance(id, controller.signal)
-      .then((row) => { if (!controller.signal.aborted) setInstance(row); })
-      .catch((requestError: unknown) => { if (!controller.signal.aborted) setError(requestError); });
-    return () => controller.abort();
-  }, [attempt, id]);
 
   useEffect(() => {
     if (serviceName || !instance?.serviceId || !canReadCatalog) {
@@ -469,13 +677,24 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
     }
     const controller = new AbortController();
     void getService(instance.serviceId, controller.signal)
-      .then((row) => { if (!controller.signal.aborted) setFetchedServiceName(row.name || ''); })
-      .catch(() => { if (!controller.signal.aborted) setFetchedServiceName(''); });
+      .then((row) => {
+        if (!controller.signal.aborted) setFetchedServiceName(row.name || '');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFetchedServiceName('');
+      });
     return () => controller.abort();
   }, [canReadCatalog, instance?.serviceId, serviceName]);
 
+  return serviceName || fetchedServiceName || (instance ? `#${instance.serviceId}` : '');
+}
+
+function useInstanceHostLookup(instance: ServiceInstanceDetail | undefined, canOpenHost: boolean) {
+  const [hostInfo, setHostInfo] = useState<HostRow | null>(null);
+  const [hostMissing, setHostMissing] = useState(false);
+
   useEffect(() => {
-    if (!instance || instance.targetType !== 'vm' || !instance.hostId || !canOpenHost) {
+    if (instance?.targetType !== 'vm' || !instance.hostId || !canOpenHost) {
       queueMicrotask(() => {
         setHostInfo(null);
         setHostMissing(false);
@@ -500,71 +719,123 @@ export default function ServiceInstanceDetails({ id, serviceName, onClose }: Ser
     return () => controller.abort();
   }, [canOpenHost, instance]);
 
+  return { hostInfo, hostMissing };
+}
+
+interface ServiceInstanceDetailsProps {
+  readonly id: number;
+  readonly serviceName?: string;
+  readonly onClose: () => void;
+}
+
+export default function ServiceInstanceDetails({
+  id,
+  serviceName,
+  onClose,
+}: Readonly<ServiceInstanceDetailsProps>) {
+  const { t } = useTranslation();
+  const { hasPerm } = usePermission();
+  const canReadCatalog = hasPerm('business:service:list') || hasPerm('business:service:view');
+  const canOpenWorkload = hasPerm('business:k8s:workload:list');
+  const canOpenHost = hasPerm('business:cmdb:host:detail');
+  const [instance, setInstance] = useState<ServiceInstanceDetail>();
+  const [error, setError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getServiceInstance(id, controller.signal)
+      .then((row) => {
+        if (!controller.signal.aborted) setInstance(row);
+      })
+      .catch((requestError: unknown) => {
+        if (!controller.signal.aborted) setError(requestError);
+      });
+    return () => controller.abort();
+  }, [attempt, id]);
+
+  const resolvedServiceName = useResolvedServiceName(instance, serviceName, canReadCatalog);
+  const { hostInfo, hostMissing } = useInstanceHostLookup(instance, canOpenHost);
+
   const retry = () => {
     setError(undefined);
     setAttempt((value) => value + 1);
   };
 
-  // The instance keeps the stable identifiers for its runtime object. Links are
-  // only rendered for a permission that can actually open the target page; a
-  // missing target or permission falls back to plain text.
-  const renderTarget = (row: ServiceInstanceDetail) => {
-    if (row.targetType === 'vm') {
-      const label = hostInfo
-        ? `${hostInfo.hostname} (${hostInfo.ip})`
-        : t('business.service.catalog.hostBinding', { id: row.hostId });
-      return !hostMissing && canOpenHost && row.hostId
-        ? <Link to={`/business/cmdb/host/${row.hostId}`}>{label}</Link>
-        : label;
-    }
-    const label = `${row.namespace}/${row.workloadKind}/${row.workloadName}`;
-    if (!canOpenWorkload || !row.k8sClusterId || !row.namespace || !row.workloadName) {
-      return label;
-    }
-    const query = new URLSearchParams({
-      clusterId: String(row.k8sClusterId),
-      namespace: row.namespace,
-      kind: row.workloadKind,
-      name: row.workloadName,
-    });
-    return <Link to={`/business/k8s/workload?${query.toString()}`}>{label}</Link>;
-  };
-
-  const resolvedServiceName =
-    serviceName || fetchedServiceName || (instance ? `#${instance.serviceId}` : '');
-
-  return (
-    <AppDrawer visible title={`${t('business.service.instancesTitle')} #${id}`} width="min(720px, 100vw)" footer={null} onCancel={onClose}>
-      {error ? (
-        isForbiddenRequestError(error)
-          ? <PageForbidden />
-          : <PageRequestError error={error} description={t('business.service.instancesLoadFailed')} onRetry={retry} />
-      ) : !instance ? <PageLoading /> : (
-        <Space direction="vertical" size={16} className="ops-full-width">
-          {instance.healthMessage ? (
-            <Alert
-              type={instance.healthState === 'unhealthy' ? 'error' : instance.healthState === 'healthy' ? 'success' : 'warning'}
-              title={t('business.service.instance.healthMessage')}
-              content={instance.healthMessage}
-            />
-          ) : null}
-          <Descriptions column={1} data={[
+  let drawerContent: ReactNode;
+  if (error) {
+    drawerContent = isForbiddenRequestError(error) ? (
+      <PageForbidden />
+    ) : (
+      <PageRequestError
+        error={error}
+        description={t('business.service.instancesLoadFailed')}
+        onRetry={retry}
+      />
+    );
+  } else if (!instance) {
+    drawerContent = <PageLoading />;
+  } else {
+    drawerContent = (
+      <Space direction="vertical" size={16} className="ops-full-width">
+        {instance.healthMessage ? (
+          <Alert
+            type={resolveHealthAlertType(instance.healthState)}
+            title={t('business.service.instance.healthMessage')}
+            content={instance.healthMessage}
+          />
+        ) : null}
+        <Descriptions
+          column={1}
+          data={[
             { label: t('business.service.instance.service'), value: resolvedServiceName },
             { label: t('business.service.instance.environment'), value: instance.environment },
-            { label: t('business.service.instance.target'), value: renderTarget(instance) },
-            { label: t('business.service.instance.currentVersion'), value: instance.currentVersion || '-' },
-            { label: t('business.service.instance.observed'), value: translateObservedState(t, instance.observedState) },
-            { label: t('business.service.instance.health'), value: translateHealthState(t, instance.healthState) },
-          ]} />
-          <InstanceMonitoringSection
-            instance={instance}
-            hostInfo={hostInfo}
-            hostMissing={hostMissing}
-            serviceName={resolvedServiceName}
-          />
-          {hasPerm('business:deploy:task:view') && <InstanceDeployments id={instance.id} canOpenTask={hasPerm('business:deploy:task:detail')} />}
-        </Space>
-      )}
+            {
+              label: t('business.service.instance.target'),
+              value: renderInstanceTarget(instance, {
+                hostInfo,
+                hostMissing,
+                canOpenHost,
+                canOpenWorkload,
+                t,
+              }),
+            },
+            {
+              label: t('business.service.instance.currentVersion'),
+              value: instance.currentVersion || '-',
+            },
+            {
+              label: t('business.service.instance.observed'),
+              value: translateObservedState(t, instance.observedState),
+            },
+            {
+              label: t('business.service.instance.health'),
+              value: translateHealthState(t, instance.healthState),
+            },
+          ]}
+        />
+        <InstanceMonitoringSection
+          instance={instance}
+          hostInfo={hostInfo}
+          hostMissing={hostMissing}
+          serviceName={resolvedServiceName}
+        />
+        {hasPerm('business:deploy:task:view') ? (
+          <InstanceDeployments id={instance.id} canOpenTask={hasPerm('business:deploy:task:detail')} />
+        ) : null}
+      </Space>
+    );
+  }
+
+  return (
+    <AppDrawer
+      visible
+      title={`${t('business.service.instancesTitle')} #${id}`}
+      width="min(720px, 100vw)"
+      footer={null}
+      onCancel={onClose}
+    >
+      {drawerContent}
     </AppDrawer>
   );
 }

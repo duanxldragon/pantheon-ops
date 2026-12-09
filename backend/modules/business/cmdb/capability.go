@@ -24,6 +24,7 @@ import (
 const (
 	idInWhereClause            = "id IN ?"
 	businessScopeIDWhereClause = "business_scope_id = ?"
+	stateVersionIncrementExpr  = "state_version + 1"
 )
 
 type DeployHostTarget struct {
@@ -164,7 +165,7 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 				"updated_at": now,
 			}
 			if hasStateVersion {
-				updates["state_version"] = gorm.Expr("state_version + 1")
+				updates["state_version"] = gorm.Expr(stateVersionIncrementExpr)
 			}
 			if status != "" {
 				updates["status"] = status
@@ -185,7 +186,7 @@ func (c *deployCMDBCapability) WriteDeployHostResult(req DeployHostWritebackRequ
 			"updated_at":           now,
 		}
 		if hasStateVersion {
-			updates["state_version"] = gorm.Expr("state_version + 1")
+			updates["state_version"] = gorm.Expr(stateVersionIncrementExpr)
 		}
 		if status != "" {
 			updates["status"] = status
@@ -292,7 +293,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 			"business_scope_name": strings.TrimSpace(req.BusinessScopeName),
 			"status":              "assigned",
 			"lifecycle_state":     "assigned",
-			"state_version":       gorm.Expr("state_version + 1"),
+			"state_version":       gorm.Expr(stateVersionIncrementExpr),
 			"updated_by":          strings.TrimSpace(req.Actor),
 			"updated_at":          time.Now(),
 		}
@@ -349,7 +350,7 @@ func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwne
 			"default_credential_ref_id": uint64(0),
 			"status":                    gorm.Expr("CASE WHEN status = ? THEN ? ELSE status END", "assigned", "pending"),
 			"lifecycle_state":           gorm.Expr("CASE WHEN lifecycle_state = ? THEN ? ELSE lifecycle_state END", "assigned", "pending"),
-			"state_version":             gorm.Expr("state_version + 1"),
+			"state_version":             gorm.Expr(stateVersionIncrementExpr),
 			"updated_by":                strings.TrimSpace(req.Actor),
 			"updated_at":                time.Now(),
 		}

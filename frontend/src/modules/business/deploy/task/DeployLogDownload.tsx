@@ -23,8 +23,12 @@ export default function DeployLogDownload({ taskId, filter, forbidden }: Readonl
     try {
       const snapshot = await downloadDeployTaskLogs(taskId, controller.signal, filter);
       if (controller.signal.aborted) return;
-      const header = `${t('business.deploy.logs.knownRedaction')}\n${snapshot.truncated ? t('business.deploy.logs.downloadLimited') : ''}`;
-      const text = `${header}\n${snapshot.items.map((row) => `#${row.sequence} ${row.createdAt} [${row.stream}] ${row.content}`).join('\n')}`;
+      const truncatedHeader = snapshot.truncated ? t('business.deploy.logs.downloadLimited') : '';
+      const header = `${t('business.deploy.logs.knownRedaction')}\n${truncatedHeader}`;
+      const lines = snapshot.items
+        .map((row) => `#${row.sequence} ${row.createdAt} [${row.stream}] ${row.content}`)
+        .join('\n');
+      const text = `${header}\n${lines}`;
       const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
       const link = document.createElement('a');
       link.href = url;

@@ -29,7 +29,7 @@ export interface AlertDispositionEntry {
 export type DispositionMap = Record<string, AlertDispositionEntry[]>;
 
 export function loadDispositions(): DispositionMap {
-  if (typeof globalThis.window === 'undefined') return {};
+  if (globalThis.window === undefined) return {};
   try {
     const raw = globalThis.window.sessionStorage.getItem(DISPOSITION_STORAGE_KEY);
     if (!raw) return {};
@@ -43,7 +43,7 @@ export function loadDispositions(): DispositionMap {
 }
 
 export function saveDispositions(map: DispositionMap): void {
-  if (typeof globalThis.window === 'undefined') return;
+  if (globalThis.window === undefined) return;
   try {
     globalThis.window.sessionStorage.setItem(DISPOSITION_STORAGE_KEY, JSON.stringify(map));
   } catch {
@@ -187,9 +187,9 @@ export function buildTroubleshootWindow(event: AlertEventRow): { start: string; 
 
 export function effectiveEventStatus(event: AlertEventRow, dispositions: DispositionMap): string {
   if (event.status === 'resolved') return 'resolved';
-  const entries = dispositions[String(event.id)];
-  if (entries && entries.length > 0) {
-    return entries[entries.length - 1].action;
+  const latestEntry = dispositions[String(event.id)]?.at(-1);
+  if (latestEntry) {
+    return latestEntry.action;
   }
   return event.status;
 }

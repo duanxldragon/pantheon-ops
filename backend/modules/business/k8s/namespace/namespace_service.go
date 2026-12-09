@@ -19,9 +19,11 @@ import (
 	"k8s.io/client-go/kubernetes"
 )
 
-const syncTimeout = 30 * time.Second
-
-const whereClusterAndNamespace = "cluster_id = ? AND namespace = ?"
+const (
+	syncTimeout              = 30 * time.Second
+	whereClusterAndNamespace = "cluster_id = ? AND namespace = ?"
+	msgBindingInvalid        = "k8s.namespace.binding_invalid"
+)
 
 // NamespaceService manages Kubernetes namespaces through client-go.
 //
@@ -111,7 +113,7 @@ func (s *NamespaceService) RequireWriteForClusterWithContext(ctx context.Context
 		return err
 	}
 	if cluster.BusinessScopeID == 0 || binding.BusinessScopeID != cluster.BusinessScopeID || strings.TrimSpace(cluster.Environment) == "" || binding.Environment != cluster.Environment {
-		return common.NewForbidden("k8s.namespace.binding_invalid")
+		return common.NewForbidden(msgBindingInvalid)
 	}
 	return requireBindingAction(binding, action)
 }
@@ -136,7 +138,7 @@ func (s *NamespaceService) WithWriteForClusterWithContext(ctx context.Context, c
 			return err
 		}
 		if item.BusinessScopeID == 0 || binding.BusinessScopeID != item.BusinessScopeID || strings.TrimSpace(item.Environment) == "" || binding.Environment != item.Environment {
-			return common.NewForbidden("k8s.namespace.binding_invalid")
+			return common.NewForbidden(msgBindingInvalid)
 		}
 		if err := requireBindingAction(&binding, action); err != nil {
 			return err
@@ -164,7 +166,7 @@ func (s *NamespaceService) RequireReadForClusterWithContext(ctx context.Context,
 		return err
 	}
 	if cluster.BusinessScopeID == 0 || binding.BusinessScopeID != cluster.BusinessScopeID || strings.TrimSpace(cluster.Environment) == "" || binding.Environment != cluster.Environment {
-		return common.NewForbidden("k8s.namespace.binding_invalid")
+		return common.NewForbidden(msgBindingInvalid)
 	}
 	return nil
 }
@@ -202,7 +204,7 @@ func (s *NamespaceService) ReadableNamespaces(ctx context.Context, clusterID uin
 func requireBindingAction(binding *NamespaceBinding, action string) error {
 	var actions []string
 	if err := json.Unmarshal([]byte(binding.AllowedActions), &actions); err != nil {
-		return errors.New("k8s.namespace.binding_invalid")
+		return errors.New(msgBindingInvalid)
 	}
 	for _, allowed := range actions {
 		if strings.TrimSpace(allowed) == action {
@@ -260,7 +262,7 @@ func (s *NamespaceService) Create(clusterID uint64, req CreateNamespaceRequest, 
 		return nil, err
 	}
 	if cl.BusinessScopeID == 0 || cl.BusinessScopeID != req.BusinessScopeID || strings.TrimSpace(cl.Environment) == "" || cl.Environment != req.Environment {
-		return nil, common.NewForbidden("k8s.namespace.binding_invalid")
+		return nil, common.NewForbidden(msgBindingInvalid)
 	}
 
 	var existingCount int64

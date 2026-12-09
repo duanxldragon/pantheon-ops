@@ -11,11 +11,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const obsPermissionDeniedKey = "permission.denied"
+
 // DashboardSummary projects only stored health metadata for the current tenant and scope.
 func (s *DatasourceService) DashboardSummary(ctx context.Context, limit int, scope *common.DataScopeReq) (*dashboard.Snapshot, error) {
 	limit = dashboard.BoundLimit(limit)
 	if !s.tenantBound || !dashboard.ScopeAllowed(scope) {
-		return nil, common.NewForbidden("permission.denied")
+		return nil, common.NewForbidden(obsPermissionDeniedKey)
 	}
 	if s.db == nil {
 		return nil, common.ErrDatabaseNotInitialized
@@ -36,7 +38,7 @@ func (s *DatasourceService) DashboardSummary(ctx context.Context, limit int, sco
 // sources scoped to the bound tenant and caller DataScope.
 func (s *AlertRuleService) DashboardAlertRules(ctx context.Context, limit int, scope *common.DataScopeReq) (*dashboard.Snapshot, error) {
 	if !dashboard.ScopeAllowed(scope) {
-		return nil, common.NewForbidden("permission.denied")
+		return nil, common.NewForbidden(obsPermissionDeniedKey)
 	}
 	if s.db == nil {
 		return nil, common.ErrDatabaseNotInitialized
@@ -60,7 +62,7 @@ func (s *AlertRuleService) DashboardAlertRules(ctx context.Context, limit int, s
 // and caller DataScope, supporting both compat and multi-tenant modes.
 func (s *AlertRuleService) DashboardAlertEvents(ctx context.Context, limit int, scope *common.DataScopeReq) (*dashboard.Snapshot, error) {
 	if !dashboard.ScopeAllowed(scope) {
-		return nil, common.NewForbidden("permission.denied")
+		return nil, common.NewForbidden(obsPermissionDeniedKey)
 	}
 	if s.db == nil {
 		return nil, common.ErrDatabaseNotInitialized

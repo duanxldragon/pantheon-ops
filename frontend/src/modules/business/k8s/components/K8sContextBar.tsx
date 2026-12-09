@@ -176,7 +176,7 @@ export default function K8sContextBar({
   const activeCluster = clusters.find((item) => item.id === effectiveClusterId);
 
   return (
-    <div className="ops-context-bar" role="region" aria-label={t('business.k8s.contextBar.ariaLabel')}>
+    <section className="ops-context-bar" aria-label={t('business.k8s.contextBar.ariaLabel')}>
       <div className="ops-context-bar__selectors">
         <div className="ops-context-bar__field">
           <span className="ops-context-bar__label">{t('business.k8s.contextBar.cluster')}</span>
@@ -256,6 +256,6 @@ export default function K8sContextBar({
           </Space>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

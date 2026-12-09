@@ -12,6 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const msgPermissionDenied = "k8s.rbac.permission_denied"
+
 // ServiceHandler exposes Kubernetes Service HTTP endpoints.
 //
 //nolint:revive // retained as the public handler name for this package.
@@ -93,7 +95,7 @@ func (h *ServiceHandler) Create(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeService, rbac.ActionCreate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	resp, err := h.service(c).CreateWithContext(c.Request.Context(), clusterID, namespace, req, common.GetDataScope(c))
@@ -119,7 +121,7 @@ func (h *ServiceHandler) Update(c *gin.Context) {
 	}
 	namespace := c.Query("namespace")
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeService, rbac.ActionUpdate) {
-		common.FailWithCode(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.FailWithCode(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	resp, err := h.service(c).UpdateWithContext(c.Request.Context(), clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
@@ -145,7 +147,7 @@ func (h *ServiceHandler) Delete(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeService, rbac.ActionDelete) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := h.service(c).DeleteWithResourceVersionAndContext(c.Request.Context(), clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), c.Query("uid"), common.GetDataScope(c)); err != nil {

@@ -63,129 +63,159 @@ type serviceContractProvider struct {
 	deleteOptions  metav1.DeleteOptions
 }
 
+func writeProviderJSON(w http.ResponseWriter, code int, value any) {
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func (p *serviceContractProvider) writeConflict(w http.ResponseWriter) {
+	p.conflicts++
+	writeProviderJSON(w, http.StatusConflict, metav1.Status{
+		TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
+		Status:   metav1.StatusFailure,
+		Reason:   metav1.StatusReasonConflict,
+		Message:  "service precondition conflict",
+		Code:     http.StatusConflict,
+	})
+}
+
+func decodeProviderObject(w http.ResponseWriter, r *http.Request, object runtime.Object) bool {
+	data, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+	if err == nil {
+		_, _, err = scheme.Codecs.UniversalDeserializer().Decode(data, nil, object)
+	}
+	if err != nil {
+		writeProviderJSON(w, http.StatusBadRequest, metav1.Status{Status: metav1.StatusFailure, Message: "invalid fixture request", Code: http.StatusBadRequest})
+		return false
+	}
+	return true
+}
+
+func (p *serviceContractProvider) waitMutationGate(r *http.Request) bool {
+	if p.mutationGate == nil {
+		return true
+	}
+	close(p.mutationGate.entered)
+	defer close(p.mutationGate.exited)
+	select {
+	case <-r.Context().Done():
+		return false
+	case <-p.mutationGate.release:
+		return true
+	}
+}
+
+func (p *serviceContractProvider) handleGet(w http.ResponseWriter, r *http.Request) {
+	if p.readGate != nil {
+		close(p.readGate.entered)
+		select {
+		case <-r.Context().Done():
+		case <-p.readGate.release:
+		}
+		close(p.readGate.exited)
+		return
+	}
+	if p.readStatus != 0 {
+		reason := metav1.StatusReasonInternalError
+		switch p.readStatus {
+		case http.StatusNotFound:
+			reason = metav1.StatusReasonNotFound
+		case http.StatusForbidden:
+			reason = metav1.StatusReasonForbidden
+		}
+		writeProviderJSON(w, p.readStatus, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure, Reason: reason, Message: "fixture provider failure", Code: int32(p.readStatus)})
+		return
+	}
+	if strings.HasSuffix(r.URL.Path, "/services") {
+		writeProviderJSON(w, http.StatusOK, &corev1.ServiceList{TypeMeta: metav1.TypeMeta{Kind: "ServiceList", APIVersion: "v1"}, Items: []corev1.Service{*p.object.DeepCopy()}})
+		return
+	}
+	writeProviderJSON(w, http.StatusOK, p.object.DeepCopy())
+	if p.reviseAfterGet {
+		// Deterministically emulate kubectl committing after the read,
+		// before this handler releases the provider for the next request.
+		p.object.ResourceVersion = "14"
+		p.object.Spec.Selector = map[string]string{"app": "external"}
+		p.reviseAfterGet = false
+	}
+}
+
+func (p *serviceContractProvider) handlePost(w http.ResponseWriter, r *http.Request) {
+	var object corev1.Service
+	if !decodeProviderObject(w, r, &object) || !p.waitMutationGate(r) {
+		return
+	}
+	object.TypeMeta = metav1.TypeMeta{Kind: "Service", APIVersion: "v1"}
+	object.UID, object.ResourceVersion = types.UID("created-uid"), "1"
+	p.object = object.DeepCopy()
+	p.mutations++
+	writeProviderJSON(w, http.StatusCreated, p.object)
+}
+
+func (p *serviceContractProvider) handlePut(w http.ResponseWriter, r *http.Request) {
+	var object corev1.Service
+	if !decodeProviderObject(w, r, &object) || !p.waitMutationGate(r) {
+		return
+	}
+	if object.ResourceVersion != p.object.ResourceVersion || object.UID != p.object.UID {
+		p.writeConflict(w)
+		return
+	}
+	object.ResourceVersion = "14"
+	p.object = object.DeepCopy()
+	p.mutations++
+	writeProviderJSON(w, http.StatusOK, p.object)
+}
+
+func (p *serviceContractProvider) handleDelete(w http.ResponseWriter, r *http.Request) {
+	var options metav1.DeleteOptions
+	if !decodeProviderObject(w, r, &options) || !p.waitMutationGate(r) {
+		return
+	}
+	p.deleteOptions = options
+	if p.hasDeletePreconditionConflict(options.Preconditions) {
+		p.writeConflict(w)
+		return
+	}
+	p.mutations++
+	writeProviderJSON(w, http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusSuccess, Code: http.StatusOK})
+}
+
+func (p *serviceContractProvider) hasDeletePreconditionConflict(pre *metav1.Preconditions) bool {
+	if pre == nil {
+		return false
+	}
+	if pre.ResourceVersion != nil && *pre.ResourceVersion != p.object.ResourceVersion {
+		return true
+	}
+	return pre.UID != nil && *pre.UID != p.object.UID
+}
+
 func (p *serviceContractProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.requests++
 	w.Header().Set("Content-Type", "application/json")
-	write := func(code int, value any) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(value) }
 	// This proxy is an in-memory API fixture, never a forwarding proxy.
 	if r.Host != "8.8.8.8:6443" {
-		write(http.StatusForbidden, metav1.Status{Code: http.StatusForbidden})
+		writeProviderJSON(w, http.StatusForbidden, metav1.Status{Code: http.StatusForbidden})
 		return
-	}
-	conflict := func() {
-		p.conflicts++
-		write(http.StatusConflict, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure, Reason: metav1.StatusReasonConflict, Message: "service precondition conflict", Code: http.StatusConflict})
-	}
-	decode := func(object runtime.Object) bool {
-		data, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
-		if err == nil {
-			_, _, err = scheme.Codecs.UniversalDeserializer().Decode(data, nil, object)
-		}
-		if err != nil {
-			write(http.StatusBadRequest, metav1.Status{Status: metav1.StatusFailure, Message: "invalid fixture request", Code: http.StatusBadRequest})
-			return false
-		}
-		return true
 	}
 	if !strings.HasPrefix(r.URL.Path, "/api/v1/namespaces/owned/services") {
-		write(http.StatusNotFound, metav1.Status{Code: http.StatusNotFound})
+		writeProviderJSON(w, http.StatusNotFound, metav1.Status{Code: http.StatusNotFound})
 		return
-	}
-	// Consume the bounded body before waiting: net/http starts its background
-	// disconnect reader only after body EOF, which lets request cancellation
-	// reach this fixture while the provider write remains gated.
-	waitMutation := func() bool {
-		if p.mutationGate == nil {
-			return true
-		}
-		close(p.mutationGate.entered)
-		defer close(p.mutationGate.exited)
-		select {
-		case <-r.Context().Done():
-			return false
-		case <-p.mutationGate.release:
-			return true
-		}
 	}
 	switch r.Method {
 	case http.MethodGet:
-		if p.readGate != nil {
-			close(p.readGate.entered)
-			select {
-			case <-r.Context().Done():
-			case <-p.readGate.release:
-			}
-			close(p.readGate.exited)
-			return
-		}
-		if p.readStatus != 0 {
-			reason := metav1.StatusReasonInternalError
-			switch p.readStatus {
-			case http.StatusNotFound:
-				reason = metav1.StatusReasonNotFound
-			case http.StatusForbidden:
-				reason = metav1.StatusReasonForbidden
-			}
-			write(p.readStatus, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusFailure, Reason: reason, Message: "fixture provider failure", Code: int32(p.readStatus)})
-			return
-		}
-		if strings.HasSuffix(r.URL.Path, "/services") {
-			write(http.StatusOK, &corev1.ServiceList{TypeMeta: metav1.TypeMeta{Kind: "ServiceList", APIVersion: "v1"}, Items: []corev1.Service{*p.object.DeepCopy()}})
-		} else {
-			write(http.StatusOK, p.object.DeepCopy())
-			if p.reviseAfterGet {
-				// Deterministically emulate kubectl committing after the read,
-				// before this handler releases the provider for the next request.
-				p.object.ResourceVersion = "14"
-				p.object.Spec.Selector = map[string]string{"app": "external"}
-				p.reviseAfterGet = false
-			}
-		}
+		p.handleGet(w, r)
 	case http.MethodPost:
-		var object corev1.Service
-		if !decode(&object) || !waitMutation() {
-			return
-		}
-		object.TypeMeta = metav1.TypeMeta{Kind: "Service", APIVersion: "v1"}
-		object.UID, object.ResourceVersion = types.UID("created-uid"), "1"
-		p.object = object.DeepCopy()
-		p.mutations++
-		write(http.StatusCreated, p.object)
+		p.handlePost(w, r)
 	case http.MethodPut:
-		var object corev1.Service
-		if !decode(&object) || !waitMutation() {
-			return
-		}
-		if object.ResourceVersion != p.object.ResourceVersion || object.UID != p.object.UID {
-			conflict()
-			return
-		}
-		object.ResourceVersion = "14"
-		p.object = object.DeepCopy()
-		p.mutations++
-		write(http.StatusOK, p.object)
+		p.handlePut(w, r)
 	case http.MethodDelete:
-		var options metav1.DeleteOptions
-		if !decode(&options) || !waitMutation() {
-			return
-		}
-		p.deleteOptions = options
-		if options.Preconditions != nil {
-			if options.Preconditions.ResourceVersion != nil && *options.Preconditions.ResourceVersion != p.object.ResourceVersion {
-				conflict()
-				return
-			}
-			if options.Preconditions.UID != nil && *options.Preconditions.UID != p.object.UID {
-				conflict()
-				return
-			}
-		}
-		p.mutations++
-		write(http.StatusOK, metav1.Status{TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"}, Status: metav1.StatusSuccess, Code: http.StatusOK})
+		p.handleDelete(w, r)
 	default:
-		write(http.StatusMethodNotAllowed, metav1.Status{Code: http.StatusMethodNotAllowed})
+		writeProviderJSON(w, http.StatusMethodNotAllowed, metav1.Status{Code: http.StatusMethodNotAllowed})
 	}
 }
 
@@ -265,35 +295,49 @@ func TestK8sServiceMutationReadPublishesIdentity(t *testing.T) {
 	}
 }
 
+type readProviderErrorCase struct {
+	name       string
+	status     int
+	code       int
+	key        string
+	cause      error
+	isProvider func(error) bool
+}
+
+func verifyReadProviderErrorCase(t *testing.T, tc readProviderErrorCase) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	f.provider.readStatus = tc.status
+	_, err := f.manager.GetWithContext(context.Background(), f.cluster.ID, "owned", "catalog-api", nil)
+	if !tc.isProvider(err) || !matchesExpectedReadCause(err, tc.cause) {
+		t.Fatalf("provider cause changed: %v", err)
+	}
+	response, payload := f.request(t, http.MethodGet, "/catalog-api?namespace=owned", "", nil)
+	if payload["code"] != float64(tc.code) || payload["message"] != tc.key {
+		t.Fatalf("provider failure envelope changed: HTTP %d %s", response.Code, response.Body)
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if f.provider.requests != 2 || f.provider.mutations != 0 {
+		t.Fatalf("provider failure fixture not reached or changed object: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
+	}
+}
+
+func matchesExpectedReadCause(err, expectedCause error) bool {
+	if expectedCause != nil {
+		return errors.Is(err, expectedCause)
+	}
+	return !errors.Is(err, common.ErrNotFound) && !errors.Is(err, common.ErrForbidden)
+}
+
 func TestK8sServiceMutationReadProviderErrorsRemainDistinct(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		status     int
-		code       int
-		key        string
-		cause      error
-		isProvider func(error) bool
-	}{
+	for _, tc := range []readProviderErrorCase{
 		{"not-found", http.StatusNotFound, common.CodeNotFound, "k8s.service.not_found", common.ErrNotFound, apierrors.IsNotFound},
-		{"forbidden", http.StatusForbidden, common.CodeForbidden, "k8s.rbac.permission_denied", common.ErrForbidden, apierrors.IsForbidden},
+		{"forbidden", http.StatusForbidden, common.CodeForbidden, msgPermissionDenied, common.ErrForbidden, apierrors.IsForbidden},
 		{"internal", http.StatusInternalServerError, common.CodeError, "request.failed", nil, apierrors.IsInternalError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			f.provider.readStatus = tc.status
-			_, err := f.manager.GetWithContext(context.Background(), f.cluster.ID, "owned", "catalog-api", nil)
-			if !tc.isProvider(err) || (tc.cause != nil && !errors.Is(err, tc.cause)) || (tc.cause == nil && (errors.Is(err, common.ErrNotFound) || errors.Is(err, common.ErrForbidden))) {
-				t.Fatalf("provider cause changed: %v", err)
-			}
-			response, payload := f.request(t, http.MethodGet, "/catalog-api?namespace=owned", "", nil)
-			if payload["code"] != float64(tc.code) || payload["message"] != tc.key {
-				t.Fatalf("provider failure envelope changed: HTTP %d %s", response.Code, response.Body)
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			if f.provider.requests != 2 || f.provider.mutations != 0 {
-				t.Fatalf("provider failure fixture not reached or changed object: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
-			}
+			verifyReadProviderErrorCase(t, tc)
 		})
 	}
 }
@@ -313,12 +357,51 @@ func TestK8sServiceMutationUpdatePreservesProviderFields(t *testing.T) {
 	}
 }
 
+type opaquePortCase struct {
+	name, currentName, updateName, protocol string
+	port                                    int32
+	preserve                                bool
+}
+
+func verifyOpaquePortCase(t *testing.T, tc opaquePortCase) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	appProtocol := "kubernetes.io/h2c"
+	f.provider.object.Spec.Ports[0].Name = tc.currentName
+	f.provider.object.Spec.Ports[0].AppProtocol = &appProtocol
+	request := UpdateServiceRequest{Type: "ClusterIP", Selector: map[string]string{"app": "new"}, Ports: []ServicePort{{Name: tc.updateName, Port: tc.port, TargetPort: intstr.FromString("web"), Protocol: tc.protocol}}, ResourceVersion: "13", UID: "original-uid"}
+	body, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, payload := f.request(t, http.MethodPut, "/catalog-api?namespace=owned", string(body), nil)
+	if response.Code != http.StatusOK || payload["code"] != float64(common.CodeSuccess) {
+		t.Fatalf("opaque port update: HTTP %d %s", response.Code, response.Body)
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	port := f.provider.object.Spec.Ports[0]
+	if f.provider.requests != 2 || f.provider.mutations != 1 || port.Name != tc.updateName || port.Port != tc.port || string(port.Protocol) != tc.protocol || f.provider.object.Spec.Selector["app"] != "new" {
+		t.Fatalf("provider update control failed: requests=%d mutations=%d port=%+v", f.provider.requests, f.provider.mutations, port)
+	}
+	assertOpaqueAppProtocol(t, port, appProtocol, tc.preserve)
+}
+
+func assertOpaqueAppProtocol(t *testing.T, port corev1.ServicePort, wantProtocol string, preserve bool) {
+	t.Helper()
+	if preserve {
+		if port.AppProtocol == nil || *port.AppProtocol != wantProtocol {
+			t.Fatalf("existing logical port lost opaque appProtocol: %+v", port)
+		}
+		return
+	}
+	if port.AppProtocol != nil {
+		t.Fatalf("new port inherited unrelated opaque appProtocol: %+v", port)
+	}
+}
+
 func TestK8sServiceMutationUpdatePreservesOpaquePortFields(t *testing.T) {
-	for _, tc := range []struct {
-		name, currentName, updateName, protocol string
-		port                                    int32
-		preserve                                bool
-	}{
+	for _, tc := range []opaquePortCase{
 		{"named-selector-only", "http", "http", "TCP", 80, true},
 		{"named-routing-change", "http", "http", "UDP", 8080, true},
 		{"unnamed-unchanged-identity", "", "", "TCP", 80, true},
@@ -326,32 +409,7 @@ func TestK8sServiceMutationUpdatePreservesOpaquePortFields(t *testing.T) {
 		{"unnamed-changed-port-is-new", "", "", "TCP", 8080, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			appProtocol := "kubernetes.io/h2c"
-			f.provider.object.Spec.Ports[0].Name = tc.currentName
-			f.provider.object.Spec.Ports[0].AppProtocol = &appProtocol
-			request := UpdateServiceRequest{Type: "ClusterIP", Selector: map[string]string{"app": "new"}, Ports: []ServicePort{{Name: tc.updateName, Port: tc.port, TargetPort: intstr.FromString("web"), Protocol: tc.protocol}}, ResourceVersion: "13", UID: "original-uid"}
-			body, err := json.Marshal(request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			response, payload := f.request(t, http.MethodPut, "/catalog-api?namespace=owned", string(body), nil)
-			if response.Code != http.StatusOK || payload["code"] != float64(common.CodeSuccess) {
-				t.Fatalf("opaque port update: HTTP %d %s", response.Code, response.Body)
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			port := f.provider.object.Spec.Ports[0]
-			if f.provider.requests != 2 || f.provider.mutations != 1 || port.Name != tc.updateName || port.Port != tc.port || string(port.Protocol) != tc.protocol || f.provider.object.Spec.Selector["app"] != "new" {
-				t.Fatalf("provider update control failed: requests=%d mutations=%d port=%+v", f.provider.requests, f.provider.mutations, port)
-			}
-			if tc.preserve {
-				if port.AppProtocol == nil || *port.AppProtocol != appProtocol {
-					t.Fatalf("existing logical port lost opaque appProtocol: %+v", port)
-				}
-			} else if port.AppProtocol != nil {
-				t.Fatalf("new port inherited unrelated opaque appProtocol: %+v", port)
-			}
+			verifyOpaquePortCase(t, tc)
 		})
 	}
 }
@@ -383,6 +441,35 @@ func TestK8sServiceMutationUpdateRejectsProviderRevisionChange(t *testing.T) {
 	}
 }
 
+func verifyDeleteIdentityPreconditionCase(t *testing.T, version, uid string, wantStatus int) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	response, _ := f.request(t, http.MethodDelete, "/catalog-api?namespace=owned&resourceVersion="+version+"&uid="+uid, "", nil)
+	if response.Code != wantStatus {
+		t.Fatalf("delete identity: HTTP %d want %d %s", response.Code, wantStatus, response.Body)
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if wantStatus == http.StatusOK {
+		assertGuardedDeletePreconditions(t, f.provider, version, uid)
+		return
+	}
+	if f.provider.mutations != 0 {
+		t.Fatal("stale/invalid delete changed object")
+	}
+	if wantStatus == http.StatusBadRequest && f.provider.requests != 0 {
+		t.Fatal("invalid identity reached provider")
+	}
+}
+
+func assertGuardedDeletePreconditions(t *testing.T, provider *serviceContractProvider, version, uid string) {
+	t.Helper()
+	pre := provider.deleteOptions.Preconditions
+	if pre == nil || pre.ResourceVersion == nil || *pre.ResourceVersion != version || pre.UID == nil || string(*pre.UID) != uid || provider.mutations != 1 {
+		t.Fatalf("unguarded delete: %+v", pre)
+	}
+}
+
 func TestK8sServiceMutationDeleteUsesIdentityPreconditions(t *testing.T) {
 	for _, tc := range []struct {
 		name, version, uid string
@@ -395,24 +482,7 @@ func TestK8sServiceMutationDeleteUsesIdentityPreconditions(t *testing.T) {
 		{"missing-uid", "13", "", http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			response, _ := f.request(t, http.MethodDelete, "/catalog-api?namespace=owned&resourceVersion="+tc.version+"&uid="+tc.uid, "", nil)
-			if response.Code != tc.status {
-				t.Fatalf("delete identity: HTTP %d want %d %s", response.Code, tc.status, response.Body)
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			if tc.status == http.StatusOK {
-				pre := f.provider.deleteOptions.Preconditions
-				if pre == nil || pre.ResourceVersion == nil || *pre.ResourceVersion != tc.version || pre.UID == nil || string(*pre.UID) != tc.uid || f.provider.mutations != 1 {
-					t.Fatalf("unguarded delete: %+v", pre)
-				}
-			} else if f.provider.mutations != 0 {
-				t.Fatal("stale/invalid delete changed object")
-			}
-			if tc.status == http.StatusBadRequest && f.provider.requests != 0 {
-				t.Fatal("invalid identity reached provider")
-			}
+			verifyDeleteIdentityPreconditionCase(t, tc.version, tc.uid, tc.status)
 		})
 	}
 }
@@ -452,39 +522,52 @@ func TestK8sServiceMutationAdmissionBeforeProvider(t *testing.T) {
 	}
 }
 
+func runCanceledOperation(ctx context.Context, t *testing.T, f *serviceMutationFixture, operation string) error {
+	t.Helper()
+	ports := []ServicePort{{Port: 80, TargetPort: intstr.FromInt(8080), Protocol: "TCP"}}
+	switch operation {
+	case "list":
+		_, err := f.manager.ListWithContext(ctx, f.cluster.ID, ServiceListQuery{Namespace: "owned"}, nil)
+		return err
+	case "get":
+		_, err := f.manager.GetWithContext(ctx, f.cluster.ID, "owned", "catalog-api", nil)
+		return err
+	case "create":
+		_, err := f.manager.CreateWithContext(ctx, f.cluster.ID, "owned", CreateServiceRequest{Name: "new-api", Ports: ports}, nil)
+		return err
+	case "update":
+		_, err := f.manager.UpdateWithContext(ctx, f.cluster.ID, "owned", "catalog-api", UpdateServiceRequest{Ports: ports, ResourceVersion: "13", UID: "original-uid"}, nil)
+		return err
+	case "delete":
+		return f.manager.DeleteWithResourceVersionAndContext(ctx, f.cluster.ID, "owned", "catalog-api", "13", "original-uid", nil)
+	default:
+		response, payload := f.requestWithContext(ctx, t, http.MethodPut, "/catalog-api?namespace=owned", `{"ports":[{"port":80,"targetPort":8080}],"resourceVersion":"13","uid":"original-uid"}`, nil)
+		if payload["code"] != float64(common.CodeError) {
+			t.Fatalf("canceled HTTP request: HTTP %d %s", response.Code, response.Body)
+		}
+		return context.Canceled
+	}
+}
+
+func verifyCanceledBeforeProviderCase(t *testing.T, operation string) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := runCanceledOperation(ctx, t, f, operation); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation cause lost: %v", err)
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if f.provider.requests != 0 || f.provider.mutations != 0 {
+		t.Fatalf("canceled request reached provider: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
+	}
+}
+
 func TestK8sServiceMutationCanceledBeforeProvider(t *testing.T) {
 	for _, operation := range []string{"list", "get", "create", "update", "delete", "http-update"} {
 		t.Run(operation, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			ctx, cancel := context.WithCancel(context.Background())
-			cancel()
-			var err error
-			ports := []ServicePort{{Port: 80, TargetPort: intstr.FromInt(8080), Protocol: "TCP"}}
-			switch operation {
-			case "list":
-				_, err = f.manager.ListWithContext(ctx, f.cluster.ID, ServiceListQuery{Namespace: "owned"}, nil)
-			case "get":
-				_, err = f.manager.GetWithContext(ctx, f.cluster.ID, "owned", "catalog-api", nil)
-			case "create":
-				_, err = f.manager.CreateWithContext(ctx, f.cluster.ID, "owned", CreateServiceRequest{Name: "new-api", Ports: ports}, nil)
-			case "update":
-				_, err = f.manager.UpdateWithContext(ctx, f.cluster.ID, "owned", "catalog-api", UpdateServiceRequest{Ports: ports, ResourceVersion: "13", UID: "original-uid"}, nil)
-			case "delete":
-				err = f.manager.DeleteWithResourceVersionAndContext(ctx, f.cluster.ID, "owned", "catalog-api", "13", "original-uid", nil)
-			case "http-update":
-				response, payload := f.requestWithContext(ctx, t, http.MethodPut, "/catalog-api?namespace=owned", `{"ports":[{"port":80,"targetPort":8080}],"resourceVersion":"13","uid":"original-uid"}`, nil)
-				if payload["code"] != float64(common.CodeError) {
-					t.Fatalf("canceled HTTP request: HTTP %d %s", response.Code, response.Body)
-				}
-			}
-			if operation != "http-update" && !errors.Is(err, context.Canceled) {
-				t.Fatalf("cancellation cause lost: %v", err)
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			if f.provider.requests != 0 || f.provider.mutations != 0 {
-				t.Fatalf("canceled request reached provider: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
-			}
+			verifyCanceledBeforeProviderCase(t, operation)
 		})
 	}
 }
@@ -508,6 +591,39 @@ func TestK8sServiceMutationRealRBACAllowedCreateControl(t *testing.T) {
 	}
 }
 
+func verifyRealRBACCanceledAdmissionCase(t *testing.T, method, path, body string) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	f.rbacSvc = rbac.NewK8sRBACService(f.db, f.manager.clusterSvc)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var observed []context.Context
+	const callback = "test:c04-service-real-rbac-context"
+	err := f.db.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if tx.Statement.Table == "biz_k8s_namespace_binding" {
+			observed = append(observed, tx.Statement.Context)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.db.Callback().Query().Remove(callback) })
+	response, payload := f.requestWithContext(ctx, t, method, path, body, nil)
+	if payload["code"] != float64(common.CodeForbidden) || payload["message"] != msgPermissionDenied || len(observed) == 0 {
+		t.Fatalf("real RBAC ignored request cancellation: HTTP %d query-observations=%d %s", response.Code, len(observed), response.Body)
+	}
+	for _, queryCtx := range observed {
+		if !errors.Is(queryCtx.Err(), context.Canceled) {
+			t.Fatalf("real RBAC query did not inherit canceled request: %v", queryCtx.Err())
+		}
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if f.provider.requests != 0 || f.provider.mutations != 0 {
+		t.Fatalf("canceled RBAC reached provider: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
+	}
+}
+
 func TestK8sServiceMutationRealRBACCanceledAdmission(t *testing.T) {
 	for _, operation := range []struct{ name, method, path, body string }{
 		{"create", http.MethodPost, "?namespace=owned", `{"name":"new-api","ports":[{"port":80,"targetPort":8080}]}`},
@@ -515,83 +631,64 @@ func TestK8sServiceMutationRealRBACCanceledAdmission(t *testing.T) {
 		{"delete", http.MethodDelete, "/catalog-api?namespace=owned&resourceVersion=13&uid=original-uid", ""},
 	} {
 		t.Run(operation.name, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			f.rbacSvc = rbac.NewK8sRBACService(f.db, f.manager.clusterSvc)
-			ctx, cancel := context.WithCancel(context.Background())
-			cancel()
-			var observed []context.Context
-			const callback = "test:c04-service-real-rbac-context"
-			if err := f.db.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
-				if tx.Statement.Table == "biz_k8s_namespace_binding" {
-					observed = append(observed, tx.Statement.Context)
-				}
-			}); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = f.db.Callback().Query().Remove(callback) })
-			response, payload := f.requestWithContext(ctx, t, operation.method, operation.path, operation.body, nil)
-			if payload["code"] != float64(common.CodeForbidden) || payload["message"] != "k8s.rbac.permission_denied" || len(observed) == 0 {
-				t.Fatalf("real RBAC ignored request cancellation: HTTP %d query-observations=%d %s", response.Code, len(observed), response.Body)
-			}
-			for _, queryCtx := range observed {
-				if !errors.Is(queryCtx.Err(), context.Canceled) {
-					t.Fatalf("real RBAC query did not inherit canceled request: %v", queryCtx.Err())
-				}
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			if f.provider.requests != 0 || f.provider.mutations != 0 {
-				t.Fatalf("canceled RBAC reached provider: requests=%d mutations=%d", f.provider.requests, f.provider.mutations)
-			}
+			verifyRealRBACCanceledAdmissionCase(t, operation.method, operation.path, operation.body)
 		})
+	}
+}
+
+func assertInFlightCancellationResult(t *testing.T, operation string, response *httptest.ResponseRecorder, payload map[string]any, operationError error) {
+	t.Helper()
+	if operation == "http-update" {
+		if payload["code"] != float64(common.CodeError) {
+			t.Fatalf("in-flight HTTP cancellation: HTTP %d %s", response.Code, response.Body)
+		}
+		return
+	}
+	if !errors.Is(operationError, context.Canceled) {
+		t.Fatalf("in-flight Manager cancellation cause lost: %v", operationError)
+	}
+}
+
+func verifyRealRBACInFlightCancellationCase(t *testing.T, operation string) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	f.rbacSvc = rbac.NewK8sRBACService(f.db, f.manager.clusterSvc)
+	gate := &serviceProviderReadGate{entered: make(chan struct{}), exited: make(chan struct{}), release: make(chan struct{})}
+	f.provider.readGate = gate
+	ctx, cancel := context.WithCancel(context.Background())
+	finished := make(chan struct{})
+	var operationError error
+	var response *httptest.ResponseRecorder
+	var payload map[string]any
+	go func() {
+		defer close(finished)
+		if operation == "http-update" {
+			response, payload = f.requestWithContext(ctx, t, http.MethodPut, "/catalog-api?namespace=owned", `{"ports":[{"port":80,"targetPort":8080}],"resourceVersion":"13","uid":"original-uid"}`, nil)
+			return
+		}
+		_, operationError = f.manager.UpdateWithContext(ctx, f.cluster.ID, "owned", "catalog-api", UpdateServiceRequest{Ports: []ServicePort{{Port: 80, TargetPort: intstr.FromInt(8080)}}, ResourceVersion: "13", UID: "original-uid"}, nil)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		gate.releaseOnce.Do(func() { close(gate.release) })
+		waitServiceMutationSignal(t, finished, "Service cancellation worker cleanup")
+	})
+	waitServiceMutationSignal(t, gate.entered, "provider GET entry")
+	cancel()
+	waitServiceMutationSignal(t, finished, "caller cancellation completion")
+	waitServiceMutationSignal(t, gate.exited, "provider GET exit")
+	assertInFlightCancellationResult(t, operation, response, payload, operationError)
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if f.provider.requests != 1 || f.provider.mutations != 0 || f.provider.object.ResourceVersion != "13" {
+		t.Fatalf("canceled provider read continued to a write: requests=%d mutations=%d revision=%s", f.provider.requests, f.provider.mutations, f.provider.object.ResourceVersion)
 	}
 }
 
 func TestK8sServiceMutationRealRBACProviderInFlightCancellation(t *testing.T) {
 	for _, operation := range []string{"http-update", "manager-update-cause"} {
 		t.Run(operation, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			f.rbacSvc = rbac.NewK8sRBACService(f.db, f.manager.clusterSvc)
-			gate := &serviceProviderReadGate{entered: make(chan struct{}), exited: make(chan struct{}), release: make(chan struct{})}
-			f.provider.readGate = gate
-			ctx, cancel := context.WithCancel(context.Background())
-			finished := make(chan struct{})
-			var operationError error
-			var response *httptest.ResponseRecorder
-			var payload map[string]any
-			go func() {
-				defer close(finished)
-				if operation == "http-update" {
-					response, payload = f.requestWithContext(ctx, t, http.MethodPut, "/catalog-api?namespace=owned", `{"ports":[{"port":80,"targetPort":8080}],"resourceVersion":"13","uid":"original-uid"}`, nil)
-					return
-				}
-				_, operationError = f.manager.UpdateWithContext(ctx, f.cluster.ID, "owned", "catalog-api", UpdateServiceRequest{Ports: []ServicePort{{Port: 80, TargetPort: intstr.FromInt(8080)}}, ResourceVersion: "13", UID: "original-uid"}, nil)
-			}()
-			t.Cleanup(func() {
-				cancel()
-				gate.releaseOnce.Do(func() { close(gate.release) })
-				select {
-				case <-finished:
-				case <-time.After(5 * time.Second):
-					t.Error("Service cancellation worker did not finish during cleanup")
-				}
-			})
-			waitServiceMutationSignal(t, gate.entered, "provider GET entry")
-			cancel()
-			waitServiceMutationSignal(t, finished, "caller cancellation completion")
-			waitServiceMutationSignal(t, gate.exited, "provider GET exit")
-			if operation == "http-update" {
-				if payload["code"] != float64(common.CodeError) {
-					t.Fatalf("in-flight HTTP cancellation: HTTP %d %s", response.Code, response.Body)
-				}
-			} else if !errors.Is(operationError, context.Canceled) {
-				t.Fatalf("in-flight Manager cancellation cause lost: %v", operationError)
-			}
-			f.provider.mu.Lock()
-			defer f.provider.mu.Unlock()
-			if f.provider.requests != 1 || f.provider.mutations != 0 || f.provider.object.ResourceVersion != "13" {
-				t.Fatalf("canceled provider read continued to a write: requests=%d mutations=%d revision=%s", f.provider.requests, f.provider.mutations, f.provider.object.ResourceVersion)
-			}
+			verifyRealRBACInFlightCancellationCase(t, operation)
 		})
 	}
 }

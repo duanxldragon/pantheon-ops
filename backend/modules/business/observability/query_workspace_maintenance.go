@@ -182,8 +182,48 @@ func (s *queryWorkspaceSweep) scanTable(ctx context.Context, table int) error {
 func workspaceMaintenanceRemoval(db *gorm.DB, history bool, row workspaceMaintenanceRow) (bool, error) {
 	var count int64
 	err := ownerPredicate(workspaceMaintenanceCandidates(db, history, time.Now().UTC()),
-		QueryOwner{TenantID: row.TenantID, ActorID: row.ActorID}).Where("id = ?", row.ID).Count(&count).Error
+		QueryOwner{TenantID: row.TenantID, ActorID: row.ActorID}).Where(idWhereClause, row.ID).Count(&count).Error
 	return count != 0, err
+}
+
+func hasMaintenancePoolHeadroom(db *gorm.DB) bool {
+	pool, err := workspaceMaintenancePool(db)
+	if err != nil {
+		return false
+	}
+	stats := pool.Stats()
+	return stats.MaxOpenConnections == 0 || stats.MaxOpenConnections-stats.InUse >= 2
+}
+
+func (s *queryWorkspaceSweep) removeCandidateTx(ctx context.Context, tx *gorm.DB, owner QueryOwner, history bool, row workspaceMaintenanceRow) error {
+	var current workspaceMaintenanceRow
+	q := ownerPredicate(tx.Model(workspaceMaintenanceModel(history)), owner).Where(idWhereClause, row.ID)
+	if err := q.Select("id,tenant_id,actor_id,datasource_id").Clauses(clause.Locking{Strength: "UPDATE"}).Take(&current).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return err
+	}
+	if current != row {
+		// A changed source/owner needs a later pass with the correct lock order.
+		return nil
+	}
+	remove, err := workspaceMaintenanceRemoval(tx, history, current)
+	if err != nil {
+		return err
+	}
+	// The spare-capacity observation was not a reservation. This second
+	// public read is fresh after all locks and may time out: rollback keeps
+	// the whole record, even when expired or a source orphan.
+	fresh, err := s.reader.ReadOwnerLifecycle(ctx, row.TenantID, row.ActorID)
+	if err != nil || ctx.Err() != nil {
+		return ErrWorkspaceMaintenance
+	}
+	if fresh.TenantExists && fresh.ActorExists && !remove {
+		return nil
+	}
+	return ownerPredicate(tx.Model(workspaceMaintenanceModel(history)), owner).
+		Where(idWhereClause, row.ID).Delete(workspaceMaintenanceModel(history)).Error
 }
 
 func (s *queryWorkspaceSweep) visit(ctx context.Context, history bool, row workspaceMaintenanceRow) error {
@@ -200,45 +240,13 @@ func (s *queryWorkspaceSweep) visit(ctx context.Context, history bool, row works
 			return nil
 		}
 	}
-	pool, err := workspaceMaintenancePool(s.db)
-	if err != nil {
-		return ErrWorkspaceMaintenance
-	}
-	stats := pool.Stats()
-	if stats.MaxOpenConnections != 0 && stats.MaxOpenConnections-stats.InUse < 2 {
+	if !hasMaintenancePoolHeadroom(s.db) {
 		return ErrWorkspaceMaintenance
 	}
 	owner := QueryOwner{TenantID: row.TenantID, ActorID: row.ActorID}
 	service := &QueryWorkspaceService{db: s.db, owner: owner}
 	err = service.ownedTransaction(ctx, []uint64{row.DatasourceID}, func(tx *gorm.DB) error {
-		var current workspaceMaintenanceRow
-		q := ownerPredicate(tx.Model(workspaceMaintenanceModel(history)), owner).Where("id = ?", row.ID)
-		if err := q.Select("id,tenant_id,actor_id,datasource_id").Clauses(clause.Locking{Strength: "UPDATE"}).Take(&current).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil
-			}
-			return err
-		}
-		if current != row {
-			// A changed source/owner needs a later pass with the correct lock order.
-			return nil
-		}
-		remove, err := workspaceMaintenanceRemoval(tx, history, current)
-		if err != nil {
-			return err
-		}
-		// The spare-capacity observation was not a reservation. This second
-		// public read is fresh after all locks and may time out: rollback keeps
-		// the whole record, even when expired or a source orphan.
-		fresh, err := s.reader.ReadOwnerLifecycle(ctx, row.TenantID, row.ActorID)
-		if err != nil || ctx.Err() != nil {
-			return ErrWorkspaceMaintenance
-		}
-		if fresh.TenantExists && fresh.ActorExists && !remove {
-			return nil
-		}
-		return ownerPredicate(tx.Model(workspaceMaintenanceModel(history)), owner).
-			Where("id = ?", row.ID).Delete(workspaceMaintenanceModel(history)).Error
+		return s.removeCandidateTx(ctx, tx, owner, history, row)
 	})
 	if err != nil {
 		return ErrWorkspaceMaintenance

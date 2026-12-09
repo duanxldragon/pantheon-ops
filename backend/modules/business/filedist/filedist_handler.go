@@ -188,33 +188,9 @@ func (h *FileDistHandler) DeleteStorage(c *gin.Context) {
 
 // UploadFile stores the multipart file in the selected storage and records its metadata.
 func (h *FileDistHandler) UploadFile(c *gin.Context) {
-	var storageID uint64
-	if rawStorageID := strings.TrimSpace(c.PostForm("storageId")); rawStorageID != "" {
-		parsed, err := strconv.ParseUint(rawStorageID, 10, 64)
-		if err != nil || parsed == 0 {
-			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
-			return
-		}
-		storageID = parsed
-	}
-	if storageID == 0 {
-		// The default local storage is used when the UI does not expose storage
-		// selection. This keeps the upload workflow one step while preserving the
-		// explicit storageId contract for API clients.
-		storages, err := h.storageServiceFor(c).ListStorages()
-		if err != nil || len(storages.Items) == 0 {
-			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
-			return
-		}
-		for _, storage := range storages.Items {
-			if storage.IsDefault {
-				storageID = storage.ID
-				break
-			}
-		}
-		if storageID == 0 {
-			storageID = storages.Items[0].ID
-		}
+	storageID, ok := h.resolveUploadStorageID(c)
+	if !ok {
+		return
 	}
 
 	file, header, err := c.Request.FormFile("file")
@@ -236,6 +212,31 @@ func (h *FileDistHandler) UploadFile(c *gin.Context) {
 	}
 
 	common.Success(c, resp)
+}
+
+func (h *FileDistHandler) resolveUploadStorageID(c *gin.Context) (uint64, bool) {
+	if rawStorageID := strings.TrimSpace(c.PostForm("storageId")); rawStorageID != "" {
+		parsed, err := strconv.ParseUint(rawStorageID, 10, 64)
+		if err != nil || parsed == 0 {
+			common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+			return 0, false
+		}
+		return parsed, true
+	}
+	// The default local storage is used when the UI does not expose storage
+	// selection. This keeps the upload workflow one step while preserving the
+	// explicit storageId contract for API clients.
+	storages, err := h.storageServiceFor(c).ListStorages()
+	if err != nil || len(storages.Items) == 0 {
+		common.FailWithCode(c, http.StatusBadRequest, "invalid_request")
+		return 0, false
+	}
+	for _, storage := range storages.Items {
+		if storage.IsDefault {
+			return storage.ID, true
+		}
+	}
+	return storages.Items[0].ID, true
 }
 
 func selectAuthorizedStorageID(items []StorageResponse, requested uint64) (uint64, bool) {

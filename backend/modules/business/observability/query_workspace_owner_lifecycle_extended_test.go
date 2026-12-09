@@ -48,59 +48,65 @@ func lifecycleFixedFailure(t *testing.T, err error) {
 	}
 }
 
+func runHealthyPoolExistenceSubtest(t *testing.T, capacity int) {
+	t.Helper()
+	db := lifecycleMySQL(t)
+	_, reader := actualOwnerLifecycle(t, db)
+	if err := db.Exec("INSERT INTO system_user (id,tenant_id,status,deleted_at) VALUES (10,0,1,NOW(3))").Error; err != nil {
+		t.Fatal(err)
+	}
+	legacy := lifecycleSource(t, db, 0, "legacy-data")
+	if err := db.Model(&legacy).Updates(map[string]any{"password": "synthetic-retained-ciphertext", "bearer_token": "synthetic-retained-token"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var legacyBefore PrometheusDatasource
+	db.First(&legacyBefore, legacy.ID)
+	before := sha256.Sum256([]byte(legacyBefore.Password + "|" + legacyBefore.BearerToken))
+	type pair struct {
+		history QueryHistory
+		view    SavedView
+		keep    bool
+	}
+	owners := []struct {
+		tenant, actor uint64
+		keep          bool
+	}{
+		{0, 7, true}, {11, 8, true}, {11, 9, true}, {12, 7, true}, {13, 7, true},
+		{11, 999, false}, {14, 7, false}, {22, 7, false}, {11, 10, false},
+	}
+	rows := make([]pair, 0, len(owners))
+	for i, owner := range owners {
+		source := lifecycleSource(t, db, owner.tenant, fmt.Sprintf("owner-semantics-%d", i))
+		rows = append(rows, pair{lifecycleHistory(t, db, source, owner.actor), lifecycleView(t, db, source, owner.actor), owner.keep})
+	}
+	pool, _ := db.DB()
+	pool.SetMaxOpenConns(capacity)
+	if err := (&queryWorkspaceSweep{db: db, reader: reader}).run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		expected := int64(0)
+		if row.keep {
+			expected = 1
+		}
+		lifecycleCount(t, db, &QueryHistory{}, row.history.ID, expected)
+		lifecycleCount(t, db, &SavedView{}, row.view.ID, expected)
+	}
+	var guards int64
+	if err := db.Model(&QueryOwnerBudget{}).Count(&guards).Error; err != nil || guards != 4 {
+		t.Fatalf("orphan guards were lost or live owners unnecessarily guarded: %d %v", guards, err)
+	}
+	var legacyAfter PrometheusDatasource
+	if err := db.First(&legacyAfter, legacy.ID).Error; err != nil || !reflect.DeepEqual(legacyBefore, legacyAfter) || before != sha256.Sum256([]byte(legacyAfter.Password+"|"+legacyAfter.BearerToken)) {
+		t.Fatal("legacy datasource/ciphertext changed")
+	}
+	t.Logf("actual configured pool=%d: five live owner pairs retained, four absent owner pairs removed; legacy digest and four guards retained", capacity)
+}
+
 func TestWorkspaceLifecycleActualHealthyPoolAndExistenceSemantics(t *testing.T) {
 	for _, capacity := range []int{2, 0} {
 		t.Run(fmt.Sprintf("pool%d", capacity), func(t *testing.T) {
-			db := lifecycleMySQL(t)
-			_, reader := actualOwnerLifecycle(t, db)
-			if err := db.Exec("INSERT INTO system_user (id,tenant_id,status,deleted_at) VALUES (10,0,1,NOW(3))").Error; err != nil {
-				t.Fatal(err)
-			}
-			legacy := lifecycleSource(t, db, 0, "legacy-data")
-			if err := db.Model(&legacy).Updates(map[string]any{"password": "synthetic-retained-ciphertext", "bearer_token": "synthetic-retained-token"}).Error; err != nil {
-				t.Fatal(err)
-			}
-			var legacyBefore PrometheusDatasource
-			db.First(&legacyBefore, legacy.ID)
-			before := sha256.Sum256([]byte(legacyBefore.Password + "|" + legacyBefore.BearerToken))
-			type pair struct {
-				history QueryHistory
-				view    SavedView
-				keep    bool
-			}
-			var rows []pair
-			for i, owner := range []struct {
-				tenant, actor uint64
-				keep          bool
-			}{
-				{0, 7, true}, {11, 8, true}, {11, 9, true}, {12, 7, true}, {13, 7, true},
-				{11, 999, false}, {14, 7, false}, {22, 7, false}, {11, 10, false},
-			} {
-				source := lifecycleSource(t, db, owner.tenant, fmt.Sprintf("owner-semantics-%d", i))
-				rows = append(rows, pair{lifecycleHistory(t, db, source, owner.actor), lifecycleView(t, db, source, owner.actor), owner.keep})
-			}
-			pool, _ := db.DB()
-			pool.SetMaxOpenConns(capacity)
-			if err := (&queryWorkspaceSweep{db: db, reader: reader}).run(context.Background()); err != nil {
-				t.Fatal(err)
-			}
-			for _, row := range rows {
-				expected := int64(0)
-				if row.keep {
-					expected = 1
-				}
-				lifecycleCount(t, db, &QueryHistory{}, row.history.ID, expected)
-				lifecycleCount(t, db, &SavedView{}, row.view.ID, expected)
-			}
-			var guards int64
-			if err := db.Model(&QueryOwnerBudget{}).Count(&guards).Error; err != nil || guards != 4 {
-				t.Fatalf("orphan guards were lost or live owners unnecessarily guarded: %d %v", guards, err)
-			}
-			var legacyAfter PrometheusDatasource
-			if err := db.First(&legacyAfter, legacy.ID).Error; err != nil || !reflect.DeepEqual(legacyBefore, legacyAfter) || before != sha256.Sum256([]byte(legacyAfter.Password+"|"+legacyAfter.BearerToken)) {
-				t.Fatal("legacy datasource/ciphertext changed")
-			}
-			t.Logf("actual configured pool=%d: five live owner pairs retained, four absent owner pairs removed; legacy digest and four guards retained", capacity)
+			runHealthyPoolExistenceSubtest(t, capacity)
 		})
 	}
 }
@@ -147,36 +153,41 @@ func TestWorkspaceLifecycleUnknownRetainsWholeExpiredAndSourceOrphanRows(t *test
 	lifecycleCount(t, db, &SavedView{}, view.ID, 0)
 }
 
+func runFreshLockedFactsSubtest(t *testing.T, outcome string) {
+	t.Helper()
+	db := lifecycleMySQL(t)
+	source := lifecycleSource(t, db, 11, "fresh-lock-"+outcome)
+	row := lifecycleHistory(t, db, source, 999)
+	_, actual := actualOwnerLifecycle(t, db)
+	calls := 0
+	reader := lifecycleReaderFunc(func(ctx context.Context, tenant, actor uint64) (businessauth.OwnerLifecycle, error) {
+		calls++
+		if calls == 2 {
+			if outcome == "unknown" {
+				return businessauth.OwnerLifecycle{}, businessauth.ErrOwnerLifecycleUnavailable
+			}
+			if err := db.WithContext(ctx).Exec("INSERT INTO system_user (id,tenant_id,status) VALUES (999,0,1)").Error; err != nil {
+				return businessauth.OwnerLifecycle{}, err
+			}
+		}
+		return actual.ReadOwnerLifecycle(ctx, tenant, actor)
+	})
+	err := (&queryWorkspaceSweep{db: db, reader: reader}).run(context.Background())
+	if outcome == "unknown" {
+		lifecycleFixedFailure(t, err)
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("fresh public read missing: %d", calls)
+	}
+	lifecycleCount(t, db, &QueryHistory{}, row.ID, 1)
+}
+
 func TestWorkspaceLifecycleFreshLockedFactsRetainRevivedOrUnknownOwner(t *testing.T) {
 	for _, outcome := range []string{"live", "unknown"} {
 		t.Run(outcome, func(t *testing.T) {
-			db := lifecycleMySQL(t)
-			source := lifecycleSource(t, db, 11, "fresh-lock-"+outcome)
-			row := lifecycleHistory(t, db, source, 999)
-			_, actual := actualOwnerLifecycle(t, db)
-			calls := 0
-			reader := lifecycleReaderFunc(func(ctx context.Context, tenant, actor uint64) (businessauth.OwnerLifecycle, error) {
-				calls++
-				if calls == 2 {
-					if outcome == "unknown" {
-						return businessauth.OwnerLifecycle{}, businessauth.ErrOwnerLifecycleUnavailable
-					}
-					if err := db.WithContext(ctx).Exec("INSERT INTO system_user (id,tenant_id,status) VALUES (999,0,1)").Error; err != nil {
-						return businessauth.OwnerLifecycle{}, err
-					}
-				}
-				return actual.ReadOwnerLifecycle(ctx, tenant, actor)
-			})
-			err := (&queryWorkspaceSweep{db: db, reader: reader}).run(context.Background())
-			if outcome == "unknown" {
-				lifecycleFixedFailure(t, err)
-			} else if err != nil {
-				t.Fatal(err)
-			}
-			if calls != 2 {
-				t.Fatalf("fresh public read missing: %d", calls)
-			}
-			lifecycleCount(t, db, &QueryHistory{}, row.ID, 1)
+			runFreshLockedFactsSubtest(t, outcome)
 		})
 	}
 }
@@ -362,10 +373,9 @@ func TestWorkspaceLifecycleActualRuntimePoolReductionAndRecovery(t *testing.T) {
 	t.Log("actual owned pool2->1 retained rows and wrapped visited tails without self-starvation; pool1->2 recovered both later orphans within two finite passes")
 }
 
-func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *testing.T) {
-	db := lifecycleMySQL(t)
-	source := lifecycleSource(t, db, 11, "finite-cycle")
-	for i := 0; i < 120; i++ {
+func seedAlternatingActorWorkspaceRows(t *testing.T, db *gorm.DB, source PrometheusDatasource, count int) {
+	t.Helper()
+	for i := 0; i < count; i++ {
 		actor := uint64(7)
 		if i%2 == 0 {
 			actor = 8
@@ -373,6 +383,29 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 		lifecycleHistory(t, db, source, actor)
 		lifecycleView(t, db, source, actor)
 	}
+}
+
+func seedOrphanWorkspaceRows(t *testing.T, db *gorm.DB, source PrometheusDatasource, count int) []QueryHistory {
+	t.Helper()
+	later := make([]QueryHistory, 0, count)
+	for i := 0; i < count; i++ {
+		later = append(later, lifecycleHistory(t, db, source, 999))
+		lifecycleView(t, db, source, 999)
+	}
+	return later
+}
+
+func assertHistoryBatchCounts(t *testing.T, db *gorm.DB, rows []QueryHistory, expected int64) {
+	t.Helper()
+	for _, row := range rows {
+		lifecycleCount(t, db, &QueryHistory{}, row.ID, expected)
+	}
+}
+
+func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *testing.T) {
+	db := lifecycleMySQL(t)
+	source := lifecycleSource(t, db, 11, "finite-cycle")
+	seedAlternatingActorWorkspaceRows(t, db, source, 120)
 	orphan := lifecycleHistory(t, db, source, 999)
 	orphanView := lifecycleView(t, db, source, 999)
 	_, actual := actualOwnerLifecycle(t, db)
@@ -388,20 +421,15 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 	if sweep.cursors[0] != (workspaceMaintenanceCursor{100, 121}) || sweep.cursors[1] != (workspaceMaintenanceCursor{100, 121}) || sweep.first != 1 {
 		t.Fatal("100-visit limit/finite ceiling/table rotation missing")
 	}
-	var later []QueryHistory
-	for i := 0; i < 5; i++ {
-		later = append(later, lifecycleHistory(t, db, source, 999))
-		lifecycleView(t, db, source, 999)
-	}
+	later := seedOrphanWorkspaceRows(t, db, source, 5)
 	lifecycleFixedFailure(t, sweep.run(context.Background()))
 	if sweep.cursors != ([2]workspaceMaintenanceCursor{}) {
 		t.Fatal("new inserts postponed wrap beyond captured121 ceiling")
 	}
 	lifecycleCount(t, db, &QueryHistory{}, orphan.ID, 0)
 	lifecycleCount(t, db, &SavedView{}, orphanView.ID, 0)
-	for _, row := range later {
-		lifecycleCount(t, db, &QueryHistory{}, row.ID, 1)
-	}
+	assertHistoryBatchCounts(t, db, later, 1)
+
 	// Sparse/deleted IDs do not stall keyset progress. The new cycle still has
 	// a finite126 ceiling while more inserts arrive during its100-row prefix.
 	if err := db.Where("id = ?", 10).Delete(&QueryHistory{}).Error; err != nil {
@@ -414,9 +442,7 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 	lifecycleHistory(t, db, source, 999)
 	lifecycleView(t, db, source, 999)
 	lifecycleFixedFailure(t, sweep.run(context.Background()))
-	for _, row := range later {
-		lifecycleCount(t, db, &QueryHistory{}, row.ID, 0)
-	}
+	assertHistoryBatchCounts(t, db, later, 0)
 	if sweep.cursors != ([2]workspaceMaintenanceCursor{}) {
 		t.Fatal("continuous insert second cycle did not wrap")
 	}
@@ -483,100 +509,118 @@ func (*lifecycleOldStartupReader) Authorize(context.Context, businessauth.Input)
 	return businessauth.Authorization{}, businessauth.ErrDenied
 }
 
+func configureLifecycleStartupProvider(t *testing.T, db *gorm.DB, mode string) error {
+	t.Helper()
+	switch mode {
+	case "missing":
+		return contracts.ErrBusinessProviders
+	case "incompatible":
+		if err := contracts.RegisterBusinessAuthorizationReader(&lifecycleOldStartupReader{}); err != nil {
+			t.Fatal(err)
+		}
+		return contracts.ErrBusinessProviders
+	case "typednil":
+		var reader *lifecycleOldStartupReader
+		if err := contracts.RegisterBusinessAuthorizationReader(reader); !errors.Is(err, contracts.ErrBusinessProviders) {
+			t.Fatal("typed nil provider accepted")
+		}
+		return contracts.ErrBusinessProviders
+	default:
+		provider, _ := actualOwnerLifecycle(t, db)
+		if err := contracts.RegisterBusinessAuthorizationReader(provider); err != nil {
+			t.Fatal(err)
+		}
+		return ErrWorkspaceMaintenance
+	}
+}
+
+func prepareLifecycleStartupStore(t *testing.T, db *gorm.DB, mode string, expected error) (*gorm.DB, error) {
+	t.Helper()
+	pool, _ := db.DB()
+	store := *db
+	switch mode {
+	case "pool1":
+		pool.SetMaxOpenConns(1)
+	case "closed":
+		if err := pool.Close(); err != nil {
+			t.Fatal(err)
+		}
+	case "nil":
+		return nil, expected
+	case "invalid":
+		store = gorm.DB{Config: &gorm.Config{}, Statement: &gorm.Statement{}}
+	case "pool2":
+		pool.SetMaxOpenConns(2)
+		expected = nil
+	case "pool0":
+		pool.SetMaxOpenConns(0)
+		expected = nil
+	}
+	return &store, expected
+}
+
+func captureInitObservabilityPanic(target *gorm.DB) (any, int) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		InitObservabilityModule(router.Group("/api/v1"), target, nil)
+	}()
+	return recovered, len(router.Routes())
+}
+
+func assertRejectedStartupSideEffects(t *testing.T, db, target *gorm.DB, mode string, expected error) {
+	t.Helper()
+	if mode == "closed" {
+		recovered, routeCount := captureInitObservabilityPanic(target)
+		failure, ok := recovered.(error)
+		if !ok || !errors.Is(failure, expected) || routeCount != 0 {
+			t.Fatal("closed-pool startup did not fail before routes")
+		}
+		return
+	}
+	before, err := db.Migrator().GetTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(before)
+	recovered, routeCount := captureInitObservabilityPanic(target)
+	failure, ok := recovered.(error)
+	if !ok || !errors.Is(failure, expected) {
+		t.Fatalf("module startup did not reject before readiness/seed: %v", recovered)
+	}
+	after, err := db.Migrator().GetTables()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(after)
+	if !reflect.DeepEqual(before, after) || routeCount != 0 {
+		t.Fatal("rejected startup wrote schema/routes")
+	}
+}
+
+func runLifecycleStartupChildCase(t *testing.T, mode string) {
+	t.Helper()
+	db := lifecycleMySQL(t)
+	expected := configureLifecycleStartupProvider(t, db, mode)
+	target, expected := prepareLifecycleStartupStore(t, db, mode, expected)
+	reader, err := QueryWorkspaceMaintenanceReady(target)
+	if expected == nil {
+		if err != nil || reader == nil {
+			t.Fatal("supported pool rejected")
+		}
+		return
+	}
+	if !errors.Is(err, expected) || err.Error() != expected.Error() {
+		t.Fatalf("wrong startup branch: %v", err)
+	}
+	assertRejectedStartupSideEffects(t, db, target, mode, expected)
+}
+
 func TestWorkspaceLifecycleStartupCapabilityAndPoolGuard(t *testing.T) {
 	if mode := os.Getenv("PANTHEON_O4_LIFECYCLE_STARTUP_CASE"); mode != "" {
-		db := lifecycleMySQL(t)
-		pool, _ := db.DB()
-		expected := contracts.ErrBusinessProviders
-		switch mode {
-		case "missing":
-		case "incompatible":
-			if err := contracts.RegisterBusinessAuthorizationReader(&lifecycleOldStartupReader{}); err != nil {
-				t.Fatal(err)
-			}
-		case "typednil":
-			var reader *lifecycleOldStartupReader
-			if err := contracts.RegisterBusinessAuthorizationReader(reader); !errors.Is(err, contracts.ErrBusinessProviders) {
-				t.Fatal("typed nil provider accepted")
-			}
-		default:
-			provider, _ := actualOwnerLifecycle(t, db)
-			if err := contracts.RegisterBusinessAuthorizationReader(provider); err != nil {
-				t.Fatal(err)
-			}
-			expected = ErrWorkspaceMaintenance
-		}
-		var store = *db
-		switch mode {
-		case "pool1":
-			pool.SetMaxOpenConns(1)
-		case "closed":
-			if err := pool.Close(); err != nil {
-				t.Fatal(err)
-			}
-		case "nil":
-			store = gorm.DB{}
-		case "invalid":
-			store = gorm.DB{Config: &gorm.Config{}, Statement: &gorm.Statement{}}
-		case "pool2":
-			pool.SetMaxOpenConns(2)
-			expected = nil
-		case "pool0":
-			pool.SetMaxOpenConns(0)
-			expected = nil
-		}
-		target := &store
-		if mode == "nil" {
-			target = nil
-		}
-		reader, err := QueryWorkspaceMaintenanceReady(target)
-		if expected == nil {
-			if err != nil || reader == nil {
-				t.Fatal("supported pool rejected")
-			}
-			return
-		}
-		if !errors.Is(err, expected) || err.Error() != expected.Error() {
-			t.Fatalf("wrong startup branch: %v", err)
-		}
-		if mode == "closed" {
-			gin.SetMode(gin.TestMode)
-			router := gin.New()
-			var recovered any
-			func() {
-				defer func() { recovered = recover() }()
-				InitObservabilityModule(router.Group("/api/v1"), target, nil)
-			}()
-			failure, ok := recovered.(error)
-			if !ok || !errors.Is(failure, expected) || len(router.Routes()) != 0 {
-				t.Fatal("closed-pool startup did not fail before routes")
-			}
-			return
-		}
-		before, err := db.Migrator().GetTables()
-		if err != nil {
-			t.Fatal(err)
-		}
-		sort.Strings(before)
-		gin.SetMode(gin.TestMode)
-		router := gin.New()
-		var recovered any
-		func() {
-			defer func() { recovered = recover() }()
-			InitObservabilityModule(router.Group("/api/v1"), target, nil)
-		}()
-		failure, ok := recovered.(error)
-		if !ok || !errors.Is(failure, expected) {
-			t.Fatalf("module startup did not reject before readiness/seed: %v", recovered)
-		}
-		after, err := db.Migrator().GetTables()
-		if err != nil {
-			t.Fatal(err)
-		}
-		sort.Strings(after)
-		if !reflect.DeepEqual(before, after) || len(router.Routes()) != 0 {
-			t.Fatal("rejected startup wrote schema/routes")
-		}
+		runLifecycleStartupChildCase(t, mode)
 		return
 	}
 	executable, err := os.Executable()

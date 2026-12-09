@@ -95,43 +95,51 @@ func legacyDatasourceShape() tableShape {
 // Known partial37 states are whole DDL steps, never guessed column repairs.
 func validateO4PartialSchema(db *gorm.DB) error {
 	for table, shape := range queryWorkspaceLegacyNamedShapes() {
-		columns, indexes, err := inspectQueryTable(db, table)
-		if err != nil {
-			return err
-		}
-		if len(columns) == 0 {
-			continue
-		}
-		if table != legacyDatasourceTable {
-			if err := validateQueryTable(db, table, shape, true); err != nil {
-				return err
-			}
-			continue
-		}
-		hasTenant, hasRevision := false, false
-		for _, column := range columns {
-			hasTenant = hasTenant || column.Name == "tenant_id"
-			hasRevision = hasRevision || column.Name == "revision"
-		}
-		if hasRevision && !hasTenant {
-			return ErrQuerySchema
-		}
-		if !hasTenant {
-			delete(shape.Columns, "tenant_id")
-		}
-		if !hasRevision {
-			delete(shape.Columns, "revision")
-		}
-		for _, index := range indexes {
-			if index.Name == "idx_obs_prometheus_datasource_name" {
-				shape.Indexes[index.Name] = expectedIndex{Columns: []string{"name"}, Unique: true}
-			}
-		}
-		if err := validateQueryTable(db, table, shape, true); err != nil {
+		if err := validateSingleO4PartialTable(db, table, shape); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func validateSingleO4PartialTable(db *gorm.DB, table string, shape tableShape) error {
+	columns, indexes, err := inspectQueryTable(db, table)
+	if err != nil {
+		return err
+	}
+	if len(columns) == 0 {
+		return nil
+	}
+	if table == legacyDatasourceTable {
+		shape, err = adjustPartialLegacyDatasourceShape(shape, columns, indexes)
+		if err != nil {
+			return err
+		}
+	}
+	return validateQueryTable(db, table, shape, true)
+}
+
+func adjustPartialLegacyDatasourceShape(shape tableShape, columns []schemaColumn, indexes []schemaIndex) (tableShape, error) {
+	hasTenant, hasRevision := false, false
+	for _, column := range columns {
+		hasTenant = hasTenant || column.Name == "tenant_id"
+		hasRevision = hasRevision || column.Name == "revision"
+	}
+	if hasRevision && !hasTenant {
+		return shape, ErrQuerySchema
+	}
+	if !hasTenant {
+		delete(shape.Columns, "tenant_id")
+	}
+	if !hasRevision {
+		delete(shape.Columns, "revision")
+	}
+	for _, index := range indexes {
+		if index.Name == "idx_obs_prometheus_datasource_name" {
+			shape.Indexes[index.Name] = expectedIndex{Columns: []string{"name"}, Unique: true}
+		}
+	}
+	return shape, nil
 }
 
 // DatasourceRetentionSHA256 hashes legacy data/ciphertext without exposing any
@@ -220,13 +228,85 @@ func replayQueryWorkspaceSQL(ctx context.Context, db *gorm.DB, connection *sql.C
 	return nil
 }
 
+func validO4RecoveryOwnership(db *gorm.DB, ownership O4RecoveryOwnership) bool {
+	return db != nil &&
+		disposableO4Database.MatchString(ownership.Database) &&
+		ownership.ExclusiveWritersStopped &&
+		o4DigestPattern.MatchString(ownership.BeforeDatasourceSHA256) &&
+		o4DigestPattern.MatchString(ownership.QuiescenceReceiptSHA256)
+}
+
+func computeO4ReplayDigest() (string, error) {
+	hash := sha256.New()
+	for _, name := range queryWorkspaceReplayFiles {
+		body, err := o4MigrationFiles.ReadFile(name)
+		if err != nil {
+			return "", ErrQuerySchema
+		}
+		_, _ = hash.Write(body)
+		_, _ = hash.Write([]byte{10})
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func verifyO4PreReplayState(db *gorm.DB, actual string, ownership O4RecoveryOwnership, receipt *O4RecoveryReceipt) (string, error) {
+	var state []struct {
+		Version uint64
+		Dirty   bool
+	}
+	if err := db.Raw("SELECT version,dirty FROM schema_migrations").Scan(&state).Error; err != nil || len(state) != 1 || state[0].Version != 37 || !state[0].Dirty {
+		return "", ErrQuerySchema
+	}
+	*receipt = O4RecoveryReceipt{Database: actual, BeforeVersion: 37, BeforeDirty: true, QuiescenceReceiptSHA256: ownership.QuiescenceReceiptSHA256}
+	before, err := DatasourceRetentionSHA256(db)
+	if err != nil || before != ownership.BeforeDatasourceSHA256 {
+		return "", ErrQuerySchema
+	}
+	// Dirty 37 and a renamed table contradict each other; refuse instead of
+	// replaying 000037 into a half-renamed schema.
+	for table := range queryWorkspaceShapes() {
+		if db.Migrator().HasTable(table) {
+			return "", ErrQuerySchema
+		}
+	}
+	if err := validateO4PartialSchema(db); err != nil {
+		return "", err
+	}
+	return before, nil
+}
+
+func finalizeO4Replay(ctx context.Context, db *gorm.DB, conn *sql.Conn, before string) (string, error) {
+	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
+		return "", err
+	}
+	if err := queryWorkspaceShapeReady(db); err != nil {
+		return "", err
+	}
+	var capability SchemaCapability
+	if err := db.Where("capability = ? AND version=2", QueryWorkspaceCapability).First(&capability).Error; err != nil {
+		return "", ErrQuerySchema
+	}
+	after, err := DatasourceRetentionSHA256(db)
+	if err != nil || after != before {
+		return "", ErrQuerySchema
+	}
+	// Narrow equivalent of Force37, guarded by the exact original dirty state.
+	result := db.WithContext(ctx).Exec("UPDATE schema_migrations SET dirty=false WHERE version=37 AND dirty=true")
+	if result.Error != nil || result.RowsAffected != 1 {
+		return "", ErrQuerySchema
+	}
+	if err := QueryWorkspaceReady(db); err != nil {
+		return "", err
+	}
+	return after, nil
+}
+
 // RecoverO4Migration37 is never called by ordinary startup. It accepts only an
 // explicitly owned disposable fixture, holds cooperative exclusivity, preserves
 // dirty37 on every failure, and marks clean only after full shape/data checks.
 func RecoverO4Migration37(ctx context.Context, db *gorm.DB, ownership O4RecoveryOwnership) (O4RecoveryReceipt, error) {
 	var receipt O4RecoveryReceipt
-	if db == nil || !disposableO4Database.MatchString(ownership.Database) || !ownership.ExclusiveWritersStopped ||
-		!o4DigestPattern.MatchString(ownership.BeforeDatasourceSHA256) || !o4DigestPattern.MatchString(ownership.QuiescenceReceiptSHA256) {
+	if !validO4RecoveryOwnership(db, ownership) {
 		return receipt, ErrQuerySchema
 	}
 	var actual string
@@ -253,58 +333,17 @@ func RecoverO4Migration37(ctx context.Context, db *gorm.DB, ownership O4Recovery
 		defer cancel()
 		_, _ = conn.ExecContext(cleanup, "SELECT RELEASE_LOCK(?)", lockName)
 	}()
-	var state []struct {
-		Version uint64
-		Dirty   bool
-	}
-	if err := db.Raw("SELECT version,dirty FROM schema_migrations").Scan(&state).Error; err != nil || len(state) != 1 || state[0].Version != 37 || !state[0].Dirty {
-		return receipt, ErrQuerySchema
-	}
-	receipt = O4RecoveryReceipt{Database: actual, BeforeVersion: 37, BeforeDirty: true, QuiescenceReceiptSHA256: ownership.QuiescenceReceiptSHA256}
-	before, err := DatasourceRetentionSHA256(db)
-	if err != nil || before != ownership.BeforeDatasourceSHA256 {
-		return receipt, ErrQuerySchema
-	}
-	// Dirty 37 and a renamed table contradict each other; refuse instead of
-	// replaying 000037 into a half-renamed schema.
-	for table := range queryWorkspaceShapes() {
-		if db.Migrator().HasTable(table) {
-			return receipt, ErrQuerySchema
-		}
-	}
-	if err := validateO4PartialSchema(db); err != nil {
+	before, err := verifyO4PreReplayState(db, actual, ownership, &receipt)
+	if err != nil {
 		return receipt, err
 	}
-	hash := sha256.New()
-	for _, name := range queryWorkspaceReplayFiles {
-		body, err := o4MigrationFiles.ReadFile(name)
-		if err != nil {
-			return receipt, ErrQuerySchema
-		}
-		_, _ = hash.Write(body)
-		_, _ = hash.Write([]byte{10})
-	}
-	receipt.MigrationSHA256 = hex.EncodeToString(hash.Sum(nil))
-	if err := replayQueryWorkspaceSQL(ctx, db, conn); err != nil {
+	migrationDigest, err := computeO4ReplayDigest()
+	if err != nil {
 		return receipt, err
 	}
-	if err := queryWorkspaceShapeReady(db); err != nil {
-		return receipt, err
-	}
-	var capability SchemaCapability
-	if err := db.Where("capability = ? AND version=2", QueryWorkspaceCapability).First(&capability).Error; err != nil {
-		return receipt, ErrQuerySchema
-	}
-	after, err := DatasourceRetentionSHA256(db)
-	if err != nil || after != before {
-		return receipt, ErrQuerySchema
-	}
-	// Narrow equivalent of Force37, guarded by the exact original dirty state.
-	result := db.WithContext(ctx).Exec("UPDATE schema_migrations SET dirty=false WHERE version=37 AND dirty=true")
-	if result.Error != nil || result.RowsAffected != 1 {
-		return receipt, ErrQuerySchema
-	}
-	if err := QueryWorkspaceReady(db); err != nil {
+	receipt.MigrationSHA256 = migrationDigest
+	after, err := finalizeO4Replay(ctx, db, conn, before)
+	if err != nil {
 		return receipt, err
 	}
 	receipt.AfterVersion = 37

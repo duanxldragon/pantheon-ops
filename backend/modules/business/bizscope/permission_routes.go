@@ -2,6 +2,11 @@ package bizscope
 
 import "github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 
+const (
+	bizScopeItemRoutePath        = "/api/v1/business/bizscope/:id"
+	bizScopeEnvironmentRoutePath = "/api/v1/business/bizscope/:id/environments/:envId"
+)
+
 // registerBizScopePermissionRoutes binds every business-scope route to a
 // permission. The route group is fail-closed, so an unbound route would be
 // denied to non-admins instead of staying open — this list is part of the
@@ -13,20 +18,20 @@ func registerBizScopePermissionRoutes() error {
 	reads := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/bizscope/list"},
 		{Method: "GET", Path: "/api/v1/business/bizscope/options"},
-		{Method: "GET", Path: "/api/v1/business/bizscope/:id"},
+		{Method: "GET", Path: bizScopeItemRoutePath},
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/hosts"},
 	}
 	creates := []permissionroutes.Route{
 		{Method: "POST", Path: "/api/v1/business/bizscope"},
 	}
 	updates := []permissionroutes.Route{
-		{Method: "PUT", Path: "/api/v1/business/bizscope/:id"},
+		{Method: "PUT", Path: bizScopeItemRoutePath},
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/available-hosts"},
 		{Method: "POST", Path: "/api/v1/business/bizscope/:id/hosts/bind"},
 		{Method: "DELETE", Path: "/api/v1/business/bizscope/:id/hosts/:hostId"},
 	}
 	deletes := []permissionroutes.Route{
-		{Method: "DELETE", Path: "/api/v1/business/bizscope/:id"},
+		{Method: "DELETE", Path: bizScopeItemRoutePath},
 	}
 	exports := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/bizscope/export"},
@@ -38,16 +43,16 @@ func registerBizScopePermissionRoutes() error {
 	envReads := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments"},
 		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments/options"},
-		{Method: "GET", Path: "/api/v1/business/bizscope/:id/environments/:envId"},
+		{Method: "GET", Path: bizScopeEnvironmentRoutePath},
 	}
 	envCreates := []permissionroutes.Route{
 		{Method: "POST", Path: "/api/v1/business/bizscope/:id/environments"},
 	}
 	envUpdates := []permissionroutes.Route{
-		{Method: "PUT", Path: "/api/v1/business/bizscope/:id/environments/:envId"},
+		{Method: "PUT", Path: bizScopeEnvironmentRoutePath},
 	}
 	envDeletes := []permissionroutes.Route{
-		{Method: "DELETE", Path: "/api/v1/business/bizscope/:id/environments/:envId"},
+		{Method: "DELETE", Path: bizScopeEnvironmentRoutePath},
 	}
 	return permissionroutes.Register("business:bizscope", []permissionroutes.Binding{
 		{Permission: "business:bizscope:list", Routes: reads},

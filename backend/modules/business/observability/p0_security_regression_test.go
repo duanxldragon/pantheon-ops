@@ -26,110 +26,123 @@ func localTestNotificationService() *NotificationService {
 	return &NotificationService{ssrfValidator: v}
 }
 
+func verifySlackNativePayload(t *testing.T, svc *NotificationService) {
+	t.Helper()
+	var body map[string]interface{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	err := svc.sendSlack(map[string]interface{}{
+		"webhookUrl": srv.URL,
+		"channel":    "#alerts",
+		"username":   "pantheon-bot",
+	}, "HighCPU", "critical", map[string]interface{}{"value": 95})
+	if err != nil {
+		t.Fatalf("sendSlack failed: %v", err)
+	}
+	if _, wrapped := body["message"]; wrapped {
+		t.Fatalf("Slack payload was double-wrapped by sendWebhook: %+v", body)
+	}
+	if _, ok := body["attachments"]; !ok {
+		t.Fatalf("Slack payload missing top-level attachments: %+v", body)
+	}
+}
+
+func verifyDingTalkNativePayloadAndSign(t *testing.T, svc *NotificationService) {
+	t.Helper()
+	var body map[string]interface{}
+	var rawQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rawQuery = r.URL.RawQuery
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	secret := "SECtestsecret1234567890"
+	err := svc.sendDingTalk(map[string]interface{}{
+		"webhookUrl": srv.URL + "/robot/send?access_token=abc",
+		"secret":     secret,
+	}, "DiskFull", "warning", map[string]interface{}{"value": 91})
+	if err != nil {
+		t.Fatalf("sendDingTalk failed: %v", err)
+	}
+	if _, wrapped := body["message"]; wrapped {
+		t.Fatalf("DingTalk payload was double-wrapped: %+v", body)
+	}
+	if body["msgtype"] != "markdown" {
+		t.Fatalf("DingTalk payload missing top-level msgtype=markdown: %+v", body)
+	}
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		t.Fatalf("parse DingTalk query: %v", err)
+	}
+	ts, err := strconv.ParseInt(values.Get("timestamp"), 10, 64)
+	if err != nil || ts == 0 {
+		t.Fatalf("invalid DingTalk timestamp: %q", rawQuery)
+	}
+	expectedSign := svc.generateDingTalkSign(ts, secret)
+	if values.Get("sign") != expectedSign {
+		t.Fatalf("DingTalk decoded sign = %q, want %q (rawQuery=%q)", values.Get("sign"), expectedSign, rawQuery)
+	}
+	// Ensure '+' or '=' in base64 signature was URL-escaped in raw query.
+	if strings.Contains(expectedSign, "+") && !strings.Contains(rawQuery, "%2B") {
+		t.Fatalf("DingTalk sign '+' not URL-escaped in %q", rawQuery)
+	}
+}
+
+func verifyFeishuNativePayloadAndSign(t *testing.T, svc *NotificationService) {
+	t.Helper()
+	var body map[string]interface{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	secret := "feishu-secret-key"
+	err := svc.sendFeishu(map[string]interface{}{
+		"webhookUrl": srv.URL,
+		"secret":     secret,
+	}, "PodCrash", "critical", map[string]interface{}{"pod": "api-0"})
+	if err != nil {
+		t.Fatalf("sendFeishu failed: %v", err)
+	}
+	if _, wrapped := body["message"]; wrapped {
+		t.Fatalf("Feishu payload was double-wrapped: %+v", body)
+	}
+	if body["msg_type"] != "text" {
+		t.Fatalf("Feishu payload missing top-level msg_type=text: %+v", body)
+	}
+	tsStr, ok := body["timestamp"].(string)
+	if !ok || tsStr == "" {
+		t.Fatalf("Feishu timestamp must be a JSON string, got %T (%v)", body["timestamp"], body["timestamp"])
+	}
+	// Verify Feishu official HMAC-SHA256: key = timestamp + "\n" + secret, message = "".
+	h := hmac.New(sha256.New, []byte(tsStr+"\n"+secret))
+	wantSign := base64.StdEncoding.EncodeToString(h.Sum(nil))
+	if body["sign"] != wantSign {
+		t.Fatalf("Feishu sign = %v, want %q", body["sign"], wantSign)
+	}
+}
+
 func TestNotificationChannelsSendNativePayloadsAndValidSignatures(t *testing.T) {
 	svc := localTestNotificationService()
 
 	t.Run("slack-native-json", func(t *testing.T) {
-		var body map[string]interface{}
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
-			w.WriteHeader(http.StatusOK)
-		}))
-		defer srv.Close()
-
-		err := svc.sendSlack(map[string]interface{}{
-			"webhookUrl": srv.URL,
-			"channel":    "#alerts",
-			"username":   "pantheon-bot",
-		}, "HighCPU", "critical", map[string]interface{}{"value": 95})
-		if err != nil {
-			t.Fatalf("sendSlack failed: %v", err)
-		}
-		if _, wrapped := body["message"]; wrapped {
-			t.Fatalf("Slack payload was double-wrapped by sendWebhook: %+v", body)
-		}
-		if _, ok := body["attachments"]; !ok {
-			t.Fatalf("Slack payload missing top-level attachments: %+v", body)
-		}
+		verifySlackNativePayload(t, svc)
 	})
-
 	t.Run("dingtalk-native-json-and-escaped-sign", func(t *testing.T) {
-		var body map[string]interface{}
-		var rawQuery string
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rawQuery = r.URL.RawQuery
-			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
-			w.WriteHeader(http.StatusOK)
-		}))
-		defer srv.Close()
-
-		secret := "SECtestsecret1234567890"
-		err := svc.sendDingTalk(map[string]interface{}{
-			"webhookUrl": srv.URL + "/robot/send?access_token=abc",
-			"secret":     secret,
-		}, "DiskFull", "warning", map[string]interface{}{"value": 91})
-		if err != nil {
-			t.Fatalf("sendDingTalk failed: %v", err)
-		}
-		if _, wrapped := body["message"]; wrapped {
-			t.Fatalf("DingTalk payload was double-wrapped: %+v", body)
-		}
-		if body["msgtype"] != "markdown" {
-			t.Fatalf("DingTalk payload missing top-level msgtype=markdown: %+v", body)
-		}
-		values, err := url.ParseQuery(rawQuery)
-		if err != nil {
-			t.Fatalf("parse DingTalk query: %v", err)
-		}
-		ts, err := strconv.ParseInt(values.Get("timestamp"), 10, 64)
-		if err != nil || ts == 0 {
-			t.Fatalf("invalid DingTalk timestamp: %q", rawQuery)
-		}
-		expectedSign := svc.generateDingTalkSign(ts, secret)
-		if values.Get("sign") != expectedSign {
-			t.Fatalf("DingTalk decoded sign = %q, want %q (rawQuery=%q)", values.Get("sign"), expectedSign, rawQuery)
-		}
-		// Ensure '+' or '=' in base64 signature was URL-escaped in raw query.
-		if strings.Contains(expectedSign, "+") && !strings.Contains(rawQuery, "%2B") {
-			t.Fatalf("DingTalk sign '+' not URL-escaped in %q", rawQuery)
-		}
+		verifyDingTalkNativePayloadAndSign(t, svc)
 	})
-
 	t.Run("feishu-native-json-string-timestamp-and-hmac", func(t *testing.T) {
-		var body map[string]interface{}
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			raw, _ := io.ReadAll(r.Body)
-			_ = json.Unmarshal(raw, &body)
-			w.WriteHeader(http.StatusOK)
-		}))
-		defer srv.Close()
-
-		secret := "feishu-secret-key"
-		err := svc.sendFeishu(map[string]interface{}{
-			"webhookUrl": srv.URL,
-			"secret":     secret,
-		}, "PodCrash", "critical", map[string]interface{}{"pod": "api-0"})
-		if err != nil {
-			t.Fatalf("sendFeishu failed: %v", err)
-		}
-		if _, wrapped := body["message"]; wrapped {
-			t.Fatalf("Feishu payload was double-wrapped: %+v", body)
-		}
-		if body["msg_type"] != "text" {
-			t.Fatalf("Feishu payload missing top-level msg_type=text: %+v", body)
-		}
-		tsStr, ok := body["timestamp"].(string)
-		if !ok || tsStr == "" {
-			t.Fatalf("Feishu timestamp must be a JSON string, got %T (%v)", body["timestamp"], body["timestamp"])
-		}
-		// Verify Feishu official HMAC-SHA256: key = timestamp + "\n" + secret, message = "".
-		h := hmac.New(sha256.New, []byte(tsStr+"\n"+secret))
-		wantSign := base64.StdEncoding.EncodeToString(h.Sum(nil))
-		if body["sign"] != wantSign {
-			t.Fatalf("Feishu sign = %v, want %q", body["sign"], wantSign)
-		}
+		verifyFeishuNativePayloadAndSign(t, svc)
 	})
 }
 

@@ -61,24 +61,23 @@ func UnbackedFixedTemplates(catalog []FixedTemplateAsset, assetNames []string) [
 		if item.NeedsOwnPackage || len(item.AssetPrefixes) == 0 {
 			continue
 		}
-		backed := false
-		for _, name := range assetNames {
-			for _, prefix := range item.AssetPrefixes {
-				if strings.HasPrefix(name, prefix) {
-					backed = true
-					break
-				}
-			}
-			if backed {
-				break
-			}
-		}
-		if !backed {
+		if !hasMatchingFixedAsset(assetNames, item.AssetPrefixes) {
 			missing = append(missing, item.TemplateCode)
 		}
 	}
 	sort.Strings(missing)
 	return missing
+}
+
+func hasMatchingFixedAsset(assetNames, prefixes []string) bool {
+	for _, name := range assetNames {
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(name, prefix) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func listFixedAssetNames(dir string) ([]string, error) {

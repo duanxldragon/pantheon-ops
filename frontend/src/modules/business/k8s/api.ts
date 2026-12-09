@@ -1361,7 +1361,7 @@ export interface K8sRbacGrantRow {
   scopeType?: string;
   namespace?: string;
   namespaces?: string[];
-  status: K8sRbacGrantStatus | string;
+  status: string;
   approvalStatus?: string;
   approvedBy?: string;
   approvedAt?: string;
@@ -1490,7 +1490,7 @@ export function createK8sRbacGrant(data: {
   clusterId: number;
   userId: number;
   username?: string;
-  scopeType: 'namespace' | 'cluster' | string;
+  scopeType: string;
   namespace?: string;
   roleTemplate: string;
   expiresAt?: string;
@@ -1647,7 +1647,7 @@ export interface K8sSyncResourceRow {
   resourceKind?: string;
   resourceName?: string;
   namespace?: string;
-  lifecycleState: K8sSyncLifecycleState | string;
+  lifecycleState: string;
   businessScopeId?: number;
   businessScopeName?: string;
   owner?: string;

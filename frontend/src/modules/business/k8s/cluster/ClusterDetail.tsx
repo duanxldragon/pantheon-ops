@@ -484,12 +484,205 @@ function ClusterSummaryCard({ detail }: Readonly<{ detail: K8sClusterRow }>) {
   );
 }
 
+type ArcoFormInstance = ReturnType<typeof Form.useForm>[0];
+
+function renderMaskedSecretKeys(keys: string[]) {
+  if (keys.length === 0) {
+    return <Typography.Text type="secondary">-</Typography.Text>;
+  }
+  return keys.map((key) => (
+    <Tag key={key} color="gray">{`${key}: ••••••`}</Tag>
+  ));
+}
+
+function ClusterNamespaceModal({
+  visible,
+  detail,
+  form,
+  submitting,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  visible: boolean;
+  detail: K8sClusterRow;
+  form: ArcoFormInstance;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      footer={null}
+      title={t('business.k8s.namespace.createTitle')}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <FormItem label={t('business.k8s.namespace.ownership')}>
+          {detail.businessScopeId && detail.environment ? (
+            <Space size={8} wrap>
+              <Tag color="arcoblue">{detail.businessScopeName || '-'}</Tag>
+              <Tag>{t(`business.k8s.cluster.environment.${detail.environment}`)}</Tag>
+            </Space>
+          ) : (
+            <Typography.Text type="warning">{t('business.k8s.namespace.ownershipMissing')}</Typography.Text>
+          )}
+        </FormItem>
+        <FormItem field="name" label={t('business.k8s.namespace.name')} rules={[{ required: true, message: t('common.required') }]}>
+          <Input placeholder={t('business.k8s.namespace.namePlaceholder')} />
+        </FormItem>
+        <FormItem
+          field="allowedActions"
+          label={t('business.k8s.namespace.allowedActions')}
+          extra={t('business.k8s.namespace.allowedActionsHint')}
+          rules={[{ required: true, type: 'array', message: t('business.k8s.namespace.allowedActionsRequired') }]}
+        >
+          <Checkbox.Group
+            options={[
+              { label: t('business.k8s.namespace.action.configmap'), value: 'configmap' },
+              { label: t('business.k8s.namespace.action.secret'), value: 'secret' },
+              { label: t('business.k8s.namespace.action.service'), value: 'service' },
+              { label: t('business.k8s.namespace.action.workload'), value: 'workload' },
+            ]}
+          />
+        </FormItem>
+        <Space>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={submitting} onClick={onSubmit}>
+            {t('common.create')}
+          </Button>
+        </Space>
+      </Form>
+    </AppModal>
+  );
+}
+
+function ClusterConfigMapModal({
+  visible,
+  editing,
+  namespaces,
+  form,
+  submitting,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  visible: boolean;
+  editing: boolean;
+  namespaces: K8sNamespaceRow[];
+  form: ArcoFormInstance;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      footer={null}
+      title={editing ? t('business.k8s.configmap.editTitle') : t('business.k8s.configmap.createTitle')}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <FormItem field="namespace" label={t('business.k8s.configmap.namespace')} rules={[{ required: true, message: t('common.required') }]}>
+          <Select showSearch allowCreate disabled={editing} placeholder={t('business.k8s.configmap.namespacePlaceholder')}>
+            {namespaces.map((ns) => (
+              <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+        <FormItem field="name" label={t('business.k8s.configmap.name')} rules={[{ required: true, message: t('common.required') }]}>
+          <Input disabled={editing} placeholder={t('business.k8s.configmap.namePlaceholder')} />
+        </FormItem>
+        <FormItem field="data" label={t('business.k8s.configmap.data')} extra={t('business.k8s.configmap.dataHint')}>
+          <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.configmap.dataPlaceholder')} />
+        </FormItem>
+        <Space>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={submitting} onClick={onSubmit}>
+            {editing ? t('common.save') : t('common.create')}
+          </Button>
+        </Space>
+      </Form>
+    </AppModal>
+  );
+}
+
+function ClusterSecretModal({
+  visible,
+  editingSecret,
+  namespaces,
+  form,
+  submitting,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  visible: boolean;
+  editingSecret: { keys: string[] } | null;
+  namespaces: K8sNamespaceRow[];
+  form: ArcoFormInstance;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}>) {
+  const { t } = useTranslation();
+  const isEditing = Boolean(editingSecret);
+  return (
+    <AppModal
+      visible={visible}
+      footer={null}
+      title={isEditing ? t('business.k8s.secret.editTitle') : t('business.k8s.secret.createTitle')}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <FormItem field="namespace" label={t('business.k8s.secret.namespace')} rules={[{ required: true, message: t('common.required') }]}>
+          <Select showSearch allowCreate disabled={isEditing} placeholder={t('business.k8s.secret.namespacePlaceholder')}>
+            {namespaces.map((ns) => (
+              <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+        <FormItem field="name" label={t('business.k8s.secret.name')} rules={[{ required: true, message: t('common.required') }]}>
+          <Input disabled={isEditing} placeholder={t('business.k8s.secret.namePlaceholder')} />
+        </FormItem>
+        <FormItem field="type" label={t('business.k8s.secret.type')} initialValue="Opaque">
+          <Select disabled={isEditing}>
+            {['Opaque', 'kubernetes.io/tls', 'kubernetes.io/dockerconfigjson'].map((item) => (
+              <Select.Option key={item} value={item}>{item}</Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+        {editingSecret ? (
+          <FormItem label={t('business.k8s.secret.maskedKeys')}>
+            <Space wrap size={6}>
+              {renderMaskedSecretKeys(editingSecret.keys)}
+            </Space>
+          </FormItem>
+        ) : null}
+        <FormItem
+          field="data"
+          label={t('business.k8s.secret.data')}
+          extra={isEditing ? t('business.k8s.secret.editMaskedHint') : t('business.k8s.secret.dataHint')}
+        >
+          <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.secret.dataPlaceholder')} />
+        </FormItem>
+        <Space>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="primary" loading={submitting} onClick={onSubmit}>
+            {isEditing ? t('common.save') : t('common.create')}
+          </Button>
+        </Space>
+      </Form>
+    </AppModal>
+  );
+}
+
 export default function ClusterDetail() {
   const { id } = useParams<{ id: string }>();
   return <ClusterDetailView key={id} clusterId={Number(id)} />;
 }
 
-function ClusterDetailView({ clusterId }: { clusterId: number }) {
+function ClusterDetailView({ clusterId }: Readonly<{ clusterId: number }>) {
   const navigate = useNavigate();
   const { updateContext } = useOpsContext();
   const { t } = useTranslation();
@@ -888,133 +1081,40 @@ function ClusterDetailView({ clusterId }: { clusterId: number }) {
         </Card>
       </Space>
 
-      <AppModal
+      <ClusterNamespaceModal
         visible={namespaceVisible}
-        footer={null}
-        title={t('business.k8s.namespace.createTitle')}
-        onCancel={() => setNamespaceVisible(false)}
-      >
-        <Form form={namespaceForm} layout="vertical">
-          <FormItem label={t('business.k8s.namespace.ownership')}>
-            {detail.businessScopeId && detail.environment ? (
-              <Space size={8} wrap>
-                <Tag color="arcoblue">{detail.businessScopeName || '-'}</Tag>
-                <Tag>{t(`business.k8s.cluster.environment.${detail.environment}`)}</Tag>
-              </Space>
-            ) : (
-              <Typography.Text type="warning">{t('business.k8s.namespace.ownershipMissing')}</Typography.Text>
-            )}
-          </FormItem>
-          <FormItem field="name" label={t('business.k8s.namespace.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder={t('business.k8s.namespace.namePlaceholder')} />
-          </FormItem>
-          <FormItem
-            field="allowedActions"
-            label={t('business.k8s.namespace.allowedActions')}
-            extra={t('business.k8s.namespace.allowedActionsHint')}
-            rules={[{ required: true, type: 'array', message: t('business.k8s.namespace.allowedActionsRequired') }]}
-          >
-            <Checkbox.Group
-              options={[
-                { label: t('business.k8s.namespace.action.configmap'), value: 'configmap' },
-                { label: t('business.k8s.namespace.action.secret'), value: 'secret' },
-                { label: t('business.k8s.namespace.action.service'), value: 'service' },
-                { label: t('business.k8s.namespace.action.workload'), value: 'workload' },
-              ]}
-            />
-          </FormItem>
-          <Space>
-            <Button onClick={() => setNamespaceVisible(false)}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleCreateNamespace()}>
-              {t('common.create')}
-            </Button>
-          </Space>
-        </Form>
-      </AppModal>
+        detail={detail}
+        form={namespaceForm}
+        submitting={submitting}
+        onClose={() => setNamespaceVisible(false)}
+        onSubmit={() => void handleCreateNamespace()}
+      />
 
-      <AppModal
+      <ClusterConfigMapModal
         visible={configMapVisible}
-        footer={null}
-        title={editingConfigMap ? t('business.k8s.configmap.editTitle') : t('business.k8s.configmap.createTitle')}
-        onCancel={() => {
+        editing={Boolean(editingConfigMap)}
+        namespaces={namespaces}
+        form={configMapForm}
+        submitting={submitting}
+        onClose={() => {
           setConfigMapVisible(false);
           setEditingConfigMap(null);
         }}
-      >
-        <Form form={configMapForm} layout="vertical">
-          <FormItem field="namespace" label={t('business.k8s.configmap.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select showSearch allowCreate disabled={Boolean(editingConfigMap)} placeholder={t('business.k8s.configmap.namespacePlaceholder')}>
-              {namespaces.map((ns) => (
-                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
-              ))}
-            </Select>
-          </FormItem>
-          <FormItem field="name" label={t('business.k8s.configmap.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input disabled={Boolean(editingConfigMap)} placeholder={t('business.k8s.configmap.namePlaceholder')} />
-          </FormItem>
-          <FormItem field="data" label={t('business.k8s.configmap.data')} extra={t('business.k8s.configmap.dataHint')}>
-            <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.configmap.dataPlaceholder')} />
-          </FormItem>
-          <Space>
-            <Button onClick={() => { setConfigMapVisible(false); setEditingConfigMap(null); }}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleSaveConfigMap()}>
-              {editingConfigMap ? t('common.save') : t('common.create')}
-            </Button>
-          </Space>
-        </Form>
-      </AppModal>
+        onSubmit={() => void handleSaveConfigMap()}
+      />
 
-      <AppModal
+      <ClusterSecretModal
         visible={secretVisible}
-        footer={null}
-        title={editingSecret ? t('business.k8s.secret.editTitle') : t('business.k8s.secret.createTitle')}
-        onCancel={() => {
+        editingSecret={editingSecret}
+        namespaces={namespaces}
+        form={secretForm}
+        submitting={submitting}
+        onClose={() => {
           setSecretVisible(false);
           setEditingSecret(null);
         }}
-      >
-        <Form form={secretForm} layout="vertical">
-          <FormItem field="namespace" label={t('business.k8s.secret.namespace')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select showSearch allowCreate disabled={Boolean(editingSecret)} placeholder={t('business.k8s.secret.namespacePlaceholder')}>
-              {namespaces.map((ns) => (
-                <Select.Option key={ns.name} value={ns.name}>{ns.name}</Select.Option>
-              ))}
-            </Select>
-          </FormItem>
-          <FormItem field="name" label={t('business.k8s.secret.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input disabled={Boolean(editingSecret)} placeholder={t('business.k8s.secret.namePlaceholder')} />
-          </FormItem>
-          <FormItem field="type" label={t('business.k8s.secret.type')} initialValue="Opaque">
-            <Select disabled={Boolean(editingSecret)}>
-              {['Opaque', 'kubernetes.io/tls', 'kubernetes.io/dockerconfigjson'].map((item) => (
-                <Select.Option key={item} value={item}>{item}</Select.Option>
-              ))}
-            </Select>
-          </FormItem>
-          {editingSecret ? (
-            <FormItem label={t('business.k8s.secret.maskedKeys')}>
-              <Space wrap size={6}>
-                {editingSecret.keys.length > 0 ? editingSecret.keys.map((key) => (
-                  <Tag key={key} color="gray">{`${key}: ••••••`}</Tag>
-                )) : <Typography.Text type="secondary">-</Typography.Text>}
-              </Space>
-            </FormItem>
-          ) : null}
-          <FormItem
-            field="data"
-            label={t('business.k8s.secret.data')}
-            extra={editingSecret ? t('business.k8s.secret.editMaskedHint') : t('business.k8s.secret.dataHint')}
-          >
-            <Input.TextArea autoSize={{ minRows: 4, maxRows: 10 }} placeholder={t('business.k8s.secret.dataPlaceholder')} />
-          </FormItem>
-          <Space>
-            <Button onClick={() => { setSecretVisible(false); setEditingSecret(null); }}>{t('common.cancel')}</Button>
-            <Button type="primary" loading={submitting} onClick={() => void handleSaveSecret()}>
-              {editingSecret ? t('common.save') : t('common.create')}
-            </Button>
-          </Space>
-        </Form>
-      </AppModal>
+        onSubmit={() => void handleSaveSecret()}
+      />
     </PageContainer>
   );
 }

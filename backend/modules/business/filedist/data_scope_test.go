@@ -15,6 +15,7 @@ import (
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func TestFileDistRoutesRejectUnsupportedDataScope(t *testing.T) {
@@ -108,6 +109,112 @@ func TestFileDistScopeGateDoesNotAffectSiblingRoutes(t *testing.T) {
 	}
 }
 
+type scopedHandlerFixture struct {
+	t           *testing.T
+	db          *gorm.DB
+	router      *gin.Engine
+	scope       *common.DataScopeReq
+	storageID   uint64
+	fileID      uint64
+	taskPayload string
+}
+
+func (f *scopedHandlerFixture) request(method, path string, body io.Reader) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, "/business/filedist"+path, body)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	f.router.ServeHTTP(rec, req)
+	return rec
+}
+
+func (f *scopedHandlerFixture) decode(rec *httptest.ResponseRecorder, expected int) json.RawMessage {
+	f.t.Helper()
+	var envelope struct {
+		Code int             `json:"code"`
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil || envelope.Code != expected {
+		f.t.Fatalf("expected code %d, got HTTP %d: %s", expected, rec.Code, rec.Body.String())
+	}
+	return envelope.Data
+}
+
+func (f *scopedHandlerFixture) verifyAdmittedScope(admitted *common.DataScopeReq) {
+	f.t.Helper()
+	f.scope = admitted
+	data := f.decode(f.request(http.MethodPost, "/tasks", strings.NewReader(f.taskPayload)), http.StatusOK)
+	var created DistributionTaskResponse
+	if err := json.Unmarshal(data, &created); err != nil || created.ID == 0 || created.Status != statusPending {
+		f.t.Fatalf("invalid create: %s", data)
+	}
+	id := strconv.FormatUint(created.ID, 10)
+	for _, path := range []string{"/storages", "/files", "/tasks", "/tasks/" + id, "/tasks/" + id + "/targets", "/tasks/" + id + "/hosts", "/tasks/" + id + "/events", "/tasks/" + id + "/progress"} {
+		f.decode(f.request(http.MethodGet, path, nil), http.StatusOK)
+	}
+	f.verifySelfScopeDenials(id)
+	var persisted DistributionTask
+	if err := f.db.First(&persisted, created.ID).Error; err != nil || persisted.Status != statusPending || persisted.StartedAt != nil {
+		f.t.Fatalf("denial changed task: %+v %v", persisted, err)
+	}
+}
+
+func (f *scopedHandlerFixture) verifySelfScopeDenials(taskID string) {
+	f.t.Helper()
+	// A restricted scope may not fall back to the legacy target-blind create
+	// path, and cannot manage storages or files it does not own.
+	f.scope = &common.DataScopeReq{UserID: 7, DeptID: 1, Mode: common.DataScopeModeSelf}
+	f.decode(f.request(http.MethodPost, "/tasks", strings.NewReader(f.taskPayload)), http.StatusForbidden)
+	f.decode(f.request(http.MethodGet, "/storages", nil), http.StatusForbidden)
+	f.decode(f.request(http.MethodDelete, "/storages/"+strconv.FormatUint(f.storageID, 10), nil), http.StatusForbidden)
+
+	fileID := strconv.FormatUint(f.fileID, 10)
+	if recorder := f.request(http.MethodGet, "/files/"+fileID, nil); recorder.Code == http.StatusOK {
+		f.t.Fatalf("self scope read a file it does not own: %s", recorder.Body.String())
+	}
+	if recorder := f.request(http.MethodGet, "/files/"+fileID+"/download", nil); recorder.Code == http.StatusOK {
+		f.t.Fatalf("self scope downloaded a file it does not own")
+	}
+	f.verifyUnavailableTasks(taskID)
+	for _, path := range []string{"/tasks/" + taskID + "/start", "/tasks/" + taskID + "/cancel", "/tasks/" + taskID + "/retry"} {
+		if recorder := f.request(http.MethodPost, path, nil); recorder.Code == http.StatusOK {
+			f.t.Fatalf("self scope mutated a task it does not own: %s", path)
+		}
+	}
+	if recorder := f.request(http.MethodDelete, "/tasks/"+taskID, nil); recorder.Code == http.StatusOK {
+		f.t.Fatalf("self scope deleted a task it does not own")
+	}
+	if recorder := f.request(http.MethodDelete, "/files/"+fileID, nil); recorder.Code == http.StatusOK {
+		f.t.Fatalf("self scope deleted a file it does not own")
+	}
+}
+
+func (f *scopedHandlerFixture) verifyUnavailableTasks(taskID string) {
+	f.t.Helper()
+	for _, unavailableID := range []string{taskID, "999999"} {
+		for _, suffix := range []string{"", "/targets", "/hosts", "/events", "/progress"} {
+			path := "/tasks/" + unavailableID + suffix
+			recorder := f.request(http.MethodGet, path, nil)
+			if recorder.Code != http.StatusNotFound {
+				f.t.Fatalf("GET %s: expected HTTP 404, got %d: %s", path, recorder.Code, recorder.Body.String())
+			}
+			f.decode(recorder, http.StatusNotFound)
+		}
+	}
+}
+
+func assertScopedModelCounts(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	for _, model := range []struct {
+		value    any
+		expected int64
+	}{{&FileStorage{}, 1}, {&FileRecord{}, 1}, {&DistributionTask{}, 2}, {&DistributionTarget{}, 2}} {
+		var count int64
+		if err := db.Model(model.value).Count(&count).Error; err != nil || count != model.expected {
+			t.Fatalf("denial changed rows for %T: count %d err %v", model.value, count, err)
+		}
+	}
+}
+
 // This exercises real Gin handlers and MySQL, with a trusted test context.
 // Production JWT/Casbin/IAM policy resolution remains a separate acceptance gap.
 func TestFileDistScopedHandlerPersistence(t *testing.T) {
@@ -128,94 +235,31 @@ func TestFileDistScopedHandlerPersistence(t *testing.T) {
 	storageService := NewStorageService(db)
 	service := NewDistributionService(db, storageService, NewTransferEngine(db, storageService, 1))
 	handler := NewFileDistHandler(storageService, service)
-	var scope *common.DataScopeReq
-	router := gin.New()
-	router.Use(func(c *gin.Context) {
-		c.Set(common.DataScopeContextKey, scope)
-		c.Set("username", "owner")
-		c.Next()
-	})
-	handler.RegisterRoutes(router.Group("/business/filedist"))
+
 	scheduledAt := time.Now().Add(time.Hour)
 	dto := DistributionTaskDTO{Name: "scheduled-scoped", FileID: file.ID, ScheduledAt: &scheduledAt, Targets: []TargetConfig{{Host: "127.0.0.1", TargetPath: "/tmp/payload.txt", Username: "fixture", HostFingerprint: "SHA256:fixture"}}}
 	raw, err := json.Marshal(dto)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := func(method, path string, body io.Reader) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, "/business/filedist"+path, body)
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-		return rec
+
+	fixture := &scopedHandlerFixture{
+		t:           t,
+		db:          db,
+		router:      gin.New(),
+		storageID:   storage.ID,
+		fileID:      file.ID,
+		taskPayload: string(raw),
 	}
-	decode := func(rec *httptest.ResponseRecorder, expected int) json.RawMessage {
-		t.Helper()
-		var envelope struct {
-			Code int             `json:"code"`
-			Data json.RawMessage `json:"data"`
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil || envelope.Code != expected {
-			t.Fatalf("expected code %d, got HTTP %d: %s", expected, rec.Code, rec.Body.String())
-		}
-		return envelope.Data
-	}
+	fixture.router.Use(func(c *gin.Context) {
+		c.Set(common.DataScopeContextKey, fixture.scope)
+		c.Set("username", "owner")
+		c.Next()
+	})
+	handler.RegisterRoutes(fixture.router.Group("/business/filedist"))
+
 	for _, admitted := range []*common.DataScopeReq{{UserID: 7, Mode: common.DataScopeModeAll}, {UserID: 7, IsAdmin: true, Mode: common.DataScopeModeSelf}} {
-		scope = admitted
-		data := decode(request(http.MethodPost, "/tasks", strings.NewReader(string(raw))), http.StatusOK)
-		var created DistributionTaskResponse
-		if err := json.Unmarshal(data, &created); err != nil || created.ID == 0 || created.Status != statusPending {
-			t.Fatalf("invalid create: %s", data)
-		}
-		id := strconv.FormatUint(created.ID, 10)
-		for _, path := range []string{"/storages", "/files", "/tasks", "/tasks/" + id, "/tasks/" + id + "/targets", "/tasks/" + id + "/hosts", "/tasks/" + id + "/events", "/tasks/" + id + "/progress"} {
-			decode(request(http.MethodGet, path, nil), http.StatusOK)
-		}
-		// A restricted scope may not fall back to the legacy target-blind create
-		// path, and cannot manage storages or files it does not own.
-		scope = &common.DataScopeReq{UserID: 7, DeptID: 1, Mode: common.DataScopeModeSelf}
-		decode(request(http.MethodPost, "/tasks", strings.NewReader(string(raw))), http.StatusForbidden)
-		decode(request(http.MethodGet, "/storages", nil), http.StatusForbidden)
-		decode(request(http.MethodDelete, "/storages/"+strconv.FormatUint(storage.ID, 10), nil), http.StatusForbidden)
-		if recorder := request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10), nil); recorder.Code == http.StatusOK {
-			t.Fatalf("self scope read a file it does not own: %s", recorder.Body.String())
-		}
-		if recorder := request(http.MethodGet, "/files/"+strconv.FormatUint(file.ID, 10)+"/download", nil); recorder.Code == http.StatusOK {
-			t.Fatalf("self scope downloaded a file it does not own")
-		}
-		for _, unavailableID := range []string{id, "999999"} {
-			for _, suffix := range []string{"", "/targets", "/hosts", "/events", "/progress"} {
-				path := "/tasks/" + unavailableID + suffix
-				recorder := request(http.MethodGet, path, nil)
-				if recorder.Code != http.StatusNotFound {
-					t.Fatalf("GET %s: expected HTTP 404, got %d: %s", path, recorder.Code, recorder.Body.String())
-				}
-				decode(recorder, http.StatusNotFound)
-			}
-		}
-		for _, path := range []string{"/tasks/" + id + "/start", "/tasks/" + id + "/cancel", "/tasks/" + id + "/retry"} {
-			if recorder := request(http.MethodPost, path, nil); recorder.Code == http.StatusOK {
-				t.Fatalf("self scope mutated a task it does not own: %s", path)
-			}
-		}
-		if recorder := request(http.MethodDelete, "/tasks/"+id, nil); recorder.Code == http.StatusOK {
-			t.Fatalf("self scope deleted a task it does not own")
-		}
-		if recorder := request(http.MethodDelete, "/files/"+strconv.FormatUint(file.ID, 10), nil); recorder.Code == http.StatusOK {
-			t.Fatalf("self scope deleted a file it does not own")
-		}
-		var persisted DistributionTask
-		if err := db.First(&persisted, created.ID).Error; err != nil || persisted.Status != statusPending || persisted.StartedAt != nil {
-			t.Fatalf("denial changed task: %+v %v", persisted, err)
-		}
+		fixture.verifyAdmittedScope(admitted)
 	}
-	for _, model := range []struct {
-		value    any
-		expected int64
-	}{{&FileStorage{}, 1}, {&FileRecord{}, 1}, {&DistributionTask{}, 2}, {&DistributionTarget{}, 2}} {
-		var count int64
-		if err := db.Model(model.value).Count(&count).Error; err != nil || count != model.expected {
-			t.Fatalf("denial changed rows for %T: count %d err %v", model.value, count, err)
-		}
-	}
+	assertScopedModelCounts(t, db)
 }

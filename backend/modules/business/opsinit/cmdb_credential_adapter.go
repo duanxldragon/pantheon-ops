@@ -21,8 +21,7 @@ func newCMDBCredentialAdapter(deployService *deploy.DeployService) cmdbhost.Cred
 
 func (a *cmdbDeployCredentialAdapter) ResolveHostCredential(
 	ctx context.Context,
-	credentialID uint64,
-	hostBusinessScopeID uint64,
+	credentialID, hostBusinessScopeID uint64,
 	dataScope *common.DataScopeReq,
 ) (cmdbhost.ResolvedSSHCredential, error) {
 	resolved, err := a.deployService.ResolveCredentialForHost(ctx, credentialID, hostBusinessScopeID, dataScope)

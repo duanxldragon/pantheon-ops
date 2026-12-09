@@ -239,53 +239,64 @@ func TestServiceLinkControlResumeRejectsSupersededOwner(t *testing.T) {
 func TestServiceLinkControlSupersededCancellationRemainsLive(t *testing.T) {
 	for _, mode := range []string{"manual", "unclaimed-recovery", "owned"} {
 		t.Run(mode, func(t *testing.T) {
-			db, svc, task, owner, instance := startedServiceLink(t)
-			var worker *DeployService
-			if mode != "manual" {
-				if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).Update("executor_type", ExecutorTypeSSH).Error; err != nil {
-					t.Fatal(err)
-				}
-				if mode == "owned" {
-					var storedTask DeployTask
-					var host DeployTaskHost
-					if err := db.First(&storedTask, task.ID).Error; err != nil {
-						t.Fatal(err)
-					}
-					if err := db.First(&host, task.Hosts[0].ID).Error; err != nil {
-						t.Fatal(err)
-					}
-					worker, _ = ownedClaim(t, svc, storedTask, host, "superseded-cancel")
-				}
-			}
-			version := "new-operator-intent"
-			if _, err := owner.UpdateInstance(instance.ID, serviceowner.UpdateInstanceRequest{DesiredVersion: &version}, "2", nil); err != nil {
-				t.Fatal(err)
-			}
-			ownerBefore := serviceOwnerFacts(t, db)
-			if _, err := svc.CancelTask(task.ID, "1", nil); err != nil {
-				t.Fatal(err)
-			}
-			if worker != nil {
-				if err := worker.completeOwnedAttempt("canceled", nil, "1", false); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if _, err := svc.ReconcileDeployQueue("1"); err != nil {
-				t.Fatal(err)
-			}
-			assertCanceledUnclaimed(t, db, task.ID)
-			if serviceOwnerFacts(t, db) != ownerBefore {
-				t.Fatal("cancellation overwrote superseding owner intent")
-			}
-			beforeReplay := linkedServiceFacts(t, db)
-			if _, err := svc.ReconcileDeployQueue("1"); err != nil {
-				t.Fatal(err)
-			}
-			if linkedServiceFacts(t, db) != beforeReplay {
-				t.Fatal("canceled recovery replay changed facts")
-			}
+			runSupersededCancellationCase(t, mode)
 		})
 	}
+}
+
+func runSupersededCancellationCase(t *testing.T, mode string) {
+	db, svc, task, owner, instance := startedServiceLink(t)
+	worker := prepareSupersededCancellationWorker(t, db, svc, task, mode)
+	version := "new-operator-intent"
+	if _, err := owner.UpdateInstance(instance.ID, serviceowner.UpdateInstanceRequest{DesiredVersion: &version}, "2", nil); err != nil {
+		t.Fatal(err)
+	}
+	ownerBefore := serviceOwnerFacts(t, db)
+	if _, err := svc.CancelTask(task.ID, "1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if worker != nil {
+		if err := worker.completeOwnedAttempt("canceled", nil, "1", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.ReconcileDeployQueue("1"); err != nil {
+		t.Fatal(err)
+	}
+	assertCanceledUnclaimed(t, db, task.ID)
+	if serviceOwnerFacts(t, db) != ownerBefore {
+		t.Fatal("cancellation overwrote superseding owner intent")
+	}
+	beforeReplay := linkedServiceFacts(t, db)
+	if _, err := svc.ReconcileDeployQueue("1"); err != nil {
+		t.Fatal(err)
+	}
+	if linkedServiceFacts(t, db) != beforeReplay {
+		t.Fatal("canceled recovery replay changed facts")
+	}
+}
+
+func prepareSupersededCancellationWorker(t *testing.T, db *gorm.DB, svc *DeployService, task *TaskResponse, mode string) *DeployService {
+	t.Helper()
+	if mode == "manual" {
+		return nil
+	}
+	if err := db.Model(&DeployTask{}).Where(idWhereClause, task.ID).Update("executor_type", ExecutorTypeSSH).Error; err != nil {
+		t.Fatal(err)
+	}
+	if mode != "owned" {
+		return nil
+	}
+	var storedTask DeployTask
+	var host DeployTaskHost
+	if err := db.First(&storedTask, task.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&host, task.Hosts[0].ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	worker, _ := ownedClaim(t, svc, storedTask, host, "superseded-cancel")
+	return worker
 }
 
 func serviceOwnerFacts(t *testing.T, db *gorm.DB) string {
@@ -329,35 +340,39 @@ func TestServiceLinkControlDeletionRefusesUnavailableReferenceOwner(t *testing.T
 	for _, mode := range []string{"missing", "nonbinding", "nil-bound", "typednil-bound", "query-failed"} {
 		for _, resource := range []string{"instance", "service"} {
 			t.Run(mode+"/"+resource, func(t *testing.T) {
-				db, _, _, owner, instance := serviceLinkDraftFixture(t)
-				if resource == "service" {
-					if err := owner.DeleteInstance(instance.ID, nil); err != nil {
-						t.Fatal(err)
-					}
-				}
-				switch mode {
-				case "missing":
-					owner.SetDeploymentReferenceReader(nil)
-				case "nonbinding":
-					owner.SetDeploymentReferenceReader(nonbindingDeploymentReferences{})
-				default:
-					owner.SetDeploymentReferenceReader(&refusedDeploymentReferences{mode: mode})
-				}
-				before := linkedServiceFacts(t, db)
-				var err error
-				if resource == "instance" {
-					err = owner.DeleteInstance(instance.ID, nil)
-				} else {
-					err = owner.DeleteService(instance.ServiceID, nil)
-				}
-				if err == nil {
-					t.Fatal("deletion failed open without a trustworthy reference owner")
-				}
-				if linkedServiceFacts(t, db) != before {
-					t.Fatal("refused deletion changed persisted facts")
-				}
+				verifyDeletionRefusesReferenceOwner(t, mode, resource)
 			})
 		}
+	}
+}
+
+func verifyDeletionRefusesReferenceOwner(t *testing.T, mode, resource string) {
+	db, _, _, owner, instance := serviceLinkDraftFixture(t)
+	if resource == "service" {
+		if err := owner.DeleteInstance(instance.ID, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	switch mode {
+	case "missing":
+		owner.SetDeploymentReferenceReader(nil)
+	case "nonbinding":
+		owner.SetDeploymentReferenceReader(nonbindingDeploymentReferences{})
+	default:
+		owner.SetDeploymentReferenceReader(&refusedDeploymentReferences{mode: mode})
+	}
+	before := linkedServiceFacts(t, db)
+	var err error
+	if resource == "instance" {
+		err = owner.DeleteInstance(instance.ID, nil)
+	} else {
+		err = owner.DeleteService(instance.ServiceID, nil)
+	}
+	if err == nil {
+		t.Fatal("deletion failed open without a trustworthy reference owner")
+	}
+	if linkedServiceFacts(t, db) != before {
+		t.Fatal("refused deletion changed persisted facts")
 	}
 }
 

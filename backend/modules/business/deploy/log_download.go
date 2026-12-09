@@ -47,7 +47,7 @@ func (h *DeployHandler) RegisterLogDownloadRoutes(r gin.IRoutes) {
 func (s *DeployService) safeTaskLogItems(taskID uint64, chunks []DeployTaskLogChunk) ([]TaskLogItem, bool, error) {
 	secrets, complete, err := s.loadDeployTaskSecretMaterial(taskID)
 	if err != nil || !complete {
-		return nil, false, errors.New("deploytask.logs_failed")
+		return nil, false, errors.New(msgTaskLogsFailed)
 	}
 	return redactTaskLogItems(chunks, secrets)
 }
@@ -120,45 +120,9 @@ func (h *DeployHandler) DownloadTaskLogs(c *gin.Context) {
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
 	reads := h.svc(c).targetRequestService(ctx)
-	items := make([]TaskLogItem, 0)
-	bytesUsed, limited := deployLogEnvelopeBytes, false
-	for {
-		scope, authErr := reauthorizeLogDownload(c)
-		if authErr != nil {
-			common.FailWithCode(c, 403, "permission.denied")
-			return
-		}
-		chunks, loadErr := reads.loadScopedLogChunks(id, after, filter, scope)
-		if loadErr != nil {
-			failDeployTaskError(c, loadErr, "deploytask.logs_failed")
-			return
-		}
-		page, clipped, safeErr := reads.safeTaskLogItems(id, chunks)
-		if safeErr != nil {
-			failDeployTaskError(c, safeErr, "deploytask.logs_failed")
-			return
-		}
-		limited = limited || clipped
-		for _, item := range page {
-			encoded, encodeErr := json.Marshal(item)
-			if encodeErr != nil {
-				common.Fail(c, common.CodeError, "deploytask.logs_failed")
-				return
-			}
-			if len(items) == deployLogDownloadRows || bytesUsed+len(encoded)+1 > deployLogDownloadBytes {
-				limited = true
-				break
-			}
-			items = append(items, item)
-			bytesUsed += len(encoded) + 1
-			after = item.Sequence
-		}
-		if len(page) == 0 || len(page) < 500 || filter.firstError || len(items) == deployLogDownloadRows || bytesUsed >= deployLogDownloadBytes || (len(page) > 0 && after != page[len(page)-1].Sequence) {
-			if len(items) == deployLogDownloadRows {
-				limited = true
-			}
-			break
-		}
+	items, limited, ok := collectBoundedTaskLogs(c, reads, id, after, filter)
+	if !ok {
+		return
 	}
 	// A scope change during paging must also remove any earlier collected hosts.
 	scope, err := reauthorizeLogDownload(c)
@@ -168,9 +132,81 @@ func (h *DeployHandler) DownloadTaskLogs(c *gin.Context) {
 	}
 	visible, _, err := reads.taskReadHostIDs(id, scope)
 	if err != nil {
-		failDeployTaskError(c, err, "deploytask.logs_failed")
+		failDeployTaskError(c, err, msgTaskLogsFailed)
 		return
 	}
+	retained := retainVisibleTaskLogs(items, visible)
+	common.SetAuditResult(c, "{\"taskId\":"+strconv.FormatUint(id, 10)+",\"rows\":"+strconv.Itoa(len(retained))+",\"truncated\":"+strconv.FormatBool(limited)+"}")
+	c.Header("Cache-Control", "no-store")
+	common.Success(c, map[string]any{"items": retained, "truncated": limited, "redaction": "known-task-secrets", "rowLimit": deployLogDownloadRows, "byteLimit": deployLogDownloadBytes})
+}
+
+func collectBoundedTaskLogs(c *gin.Context, reads *DeployService, id, after uint64, filter taskLogFilter) ([]TaskLogItem, bool, bool) {
+	items := make([]TaskLogItem, 0)
+	bytesUsed, limited := deployLogEnvelopeBytes, false
+	for {
+		page, clipped, ok := readNextTaskLogDownloadPage(c, reads, id, after, filter)
+		if !ok {
+			return nil, false, false
+		}
+		limited = limited || clipped
+		nextItems, nextAfter, nextBytes, hitCap, encodeErr := appendBoundedTaskLogPage(items, page, after, bytesUsed)
+		if encodeErr != nil {
+			common.Fail(c, common.CodeError, msgTaskLogsFailed)
+			return nil, false, false
+		}
+		items, after, bytesUsed = nextItems, nextAfter, nextBytes
+		limited = limited || hitCap
+		if shouldStopTaskLogDownload(page, len(items), bytesUsed, after, filter.firstError) {
+			limited = limited || len(items) == deployLogDownloadRows
+			return items, limited, true
+		}
+	}
+}
+
+func readNextTaskLogDownloadPage(c *gin.Context, reads *DeployService, id, after uint64, filter taskLogFilter) ([]TaskLogItem, bool, bool) {
+	scope, authErr := reauthorizeLogDownload(c)
+	if authErr != nil {
+		common.FailWithCode(c, 403, "permission.denied")
+		return nil, false, false
+	}
+	chunks, loadErr := reads.loadScopedLogChunks(id, after, filter, scope)
+	if loadErr != nil {
+		failDeployTaskError(c, loadErr, msgTaskLogsFailed)
+		return nil, false, false
+	}
+	page, clipped, safeErr := reads.safeTaskLogItems(id, chunks)
+	if safeErr != nil {
+		failDeployTaskError(c, safeErr, msgTaskLogsFailed)
+		return nil, false, false
+	}
+	return page, clipped, true
+}
+
+func appendBoundedTaskLogPage(items, page []TaskLogItem, after uint64, bytesUsed int) ([]TaskLogItem, uint64, int, bool, error) {
+	for _, item := range page {
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			return nil, after, bytesUsed, false, err
+		}
+		if len(items) == deployLogDownloadRows || bytesUsed+len(encoded)+1 > deployLogDownloadBytes {
+			return items, after, bytesUsed, true, nil
+		}
+		items = append(items, item)
+		bytesUsed += len(encoded) + 1
+		after = item.Sequence
+	}
+	return items, after, bytesUsed, false, nil
+}
+
+func shouldStopTaskLogDownload(page []TaskLogItem, itemCount, bytesUsed int, after uint64, firstError bool) bool {
+	if len(page) < 500 || firstError || itemCount == deployLogDownloadRows || bytesUsed >= deployLogDownloadBytes {
+		return true
+	}
+	return after != page[len(page)-1].Sequence
+}
+
+func retainVisibleTaskLogs(items []TaskLogItem, visible []uint64) []TaskLogItem {
 	allowed := make(map[uint64]bool, len(visible))
 	for _, hostID := range visible {
 		allowed[hostID] = true
@@ -181,7 +217,5 @@ func (h *DeployHandler) DownloadTaskLogs(c *gin.Context) {
 			retained = append(retained, item)
 		}
 	}
-	common.SetAuditResult(c, "{\"taskId\":"+strconv.FormatUint(id, 10)+",\"rows\":"+strconv.Itoa(len(retained))+",\"truncated\":"+strconv.FormatBool(limited)+"}")
-	c.Header("Cache-Control", "no-store")
-	common.Success(c, map[string]any{"items": retained, "truncated": limited, "redaction": "known-task-secrets", "rowLimit": deployLogDownloadRows, "byteLimit": deployLogDownloadBytes})
+	return retained
 }

@@ -24,38 +24,14 @@ func splitStatements(t *testing.T, script string) []string {
 	var current strings.Builder
 	var quote rune
 	depth := 0
-	runes := []rune(script)
-	// Comment lines are dropped before the scan so a "--" inside a comment can
-	// never be mistaken for the start of a quoted region.
-	var body strings.Builder
-	for _, line := range strings.Split(string(runes), "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "--") {
-			continue
-		}
-		body.WriteString(line)
-		body.WriteString("\n")
-	}
-	for _, char := range body.String() {
-		switch {
-		case quote != 0:
-			if char == quote {
-				quote = 0
-			}
-		case char == '\'' || char == '"':
-			quote = char
-		case char == '(':
-			depth++
-		case char == ')':
-			if depth > 0 {
-				depth--
-			}
-		case char == ';' && depth == 0:
+	for _, char := range stripSQLCommentLines(script) {
+		var split bool
+		quote, depth, split = scanSQLMigrationRune(char, quote, depth)
+		if split {
 			// End of statement. The driver executes one statement per call, so a
 			// line holding PREPARE/EXECUTE/DEALLOCATE is split here instead of
 			// being sent as one multi-statement string.
-			statement := strings.TrimSpace(current.String())
-			if statement != "" {
+			if statement := strings.TrimSpace(current.String()); statement != "" {
 				statements = append(statements, statement)
 			}
 			current.Reset()
@@ -67,6 +43,44 @@ func splitStatements(t *testing.T, script string) []string {
 		statements = append(statements, trailing)
 	}
 	return statements
+}
+
+func stripSQLCommentLines(script string) string {
+	// Comment lines are dropped before the scan so a "--" inside a comment can
+	// never be mistaken for the start of a quoted region.
+	var body strings.Builder
+	for _, line := range strings.Split(string([]rune(script)), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "--") {
+			continue
+		}
+		body.WriteString(line)
+		body.WriteString("\n")
+	}
+	return body.String()
+}
+
+func scanSQLMigrationRune(char, quote rune, depth int) (rune, int, bool) {
+	if quote != 0 {
+		if char == quote {
+			return 0, depth, false
+		}
+		return quote, depth, false
+	}
+	switch char {
+	case '\'', '"':
+		return char, depth, false
+	case '(':
+		return 0, depth + 1, false
+	case ')':
+		if depth > 0 {
+			return 0, depth - 1, false
+		}
+		return 0, 0, false
+	case ';':
+		return 0, depth, depth == 0
+	default:
+		return 0, depth, false
+	}
 }
 
 // TestCICDWebhookReceiptMigrationProvisionsAndUpgrades pins both halves of the

@@ -109,7 +109,7 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	}
 	// Wire graceful shutdown via Base v0.20.0 contracts.RegisterShutdownHook so
 	// server SIGTERM/SIGINT drains all Ops background loops before exit.
-	extensionCtx, cancelExtensions := context.WithCancel(context.Background())
+	extensionCtx, cancelExtensions := newCancelableLifecycle(context.Background())
 	stopExtensions, err := startExtensionRuntime(extensionCtx, fileDistModule, argocd.NewReconciler(db, 30*time.Second))
 	if err != nil {
 		cancelExtensions()

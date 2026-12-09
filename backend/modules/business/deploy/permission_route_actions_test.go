@@ -62,13 +62,7 @@ func TestDeployRegisteredActionsDoNotGrantOtherEndpoints(t *testing.T) {
 	if err := registerDeployPermissionRoutes(); err != nil {
 		t.Fatal(err)
 	}
-	router := gin.New()
-	routes := router.Group("/api/v1/business/deploy")
-	NewDeployHandler(nil).RegisterRoutes(routes)
-	actual := make(map[permissionroutes.Route]bool)
-	for _, route := range router.Routes() {
-		actual[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
-	}
+	actual := registeredDeployHandlerRouteSet()
 	registeredKeys := 0
 	for _, key := range deployPermKeys {
 		policies := permissionroutes.Lookup(key)
@@ -77,54 +71,93 @@ func TestDeployRegisteredActionsDoNotGrantOtherEndpoints(t *testing.T) {
 		}
 		registeredKeys++
 		t.Run(key, func(t *testing.T) {
-			m, err := model.NewModelFromString(casbinModel)
-			if err != nil {
-				t.Fatal(err)
-			}
-			enforcer, err := casbin.NewEnforcer(m)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, policy := range policies {
-				if !actual[policy] {
-					t.Fatalf("key maps a route absent from the actual handlers: %+v", policy)
-				}
-				if _, err := enforcer.AddPolicy("scoped-role", policy.Path, policy.Method); err != nil {
-					t.Fatal(err)
-				}
-			}
-			// This key's policy set must grant exactly its own endpoints and no
-			// other registered route. Base enforces against the route template,
-			// where a :param policy segment covers only :param route segments.
-			for route := range actual {
-				want, got := false, false
-				for _, policy := range policies {
-					want = want || route == policy
-					got = got || (policy.Method == route.Method && permissionroutes.Covers(route.Path, policy.Path))
-				}
-				if got != want {
-					t.Fatalf("key %s grants another action for %s %s: allowed=%v want=%v", key, route.Method, route.Path, got, want)
-				}
-			}
-			// Role revocation removes the grant; a pre-existing explicit wildcard
-			// role policy must be untouched.
-			if _, err := enforcer.RemoveFilteredPolicy(0, "scoped-role"); err != nil {
-				t.Fatal(err)
-			}
-			for _, policy := range policies {
-				path := strings.ReplaceAll(policy.Path, ":id", "7")
-				allowed, err := enforcer.Enforce("scoped-role", path, policy.Method)
-				if err != nil || allowed {
-					t.Fatalf("removed role grant still authorizes action: %+v (%v)", policy, err)
-				}
-				if _, err := enforcer.AddPolicy("manual-role", "/api/v1/business/deploy/*", policy.Method); err != nil {
-					t.Fatal(err)
-				}
-			}
+			verifyDeployPermissionKeyIsolation(t, key, policies, actual)
 		})
 	}
 	if registeredKeys != len(deployPermKeys) {
 		t.Fatalf("unexpected deploy key coverage: %d", registeredKeys)
+	}
+}
+
+func registeredDeployHandlerRouteSet() map[permissionroutes.Route]bool {
+	router := gin.New()
+	routes := router.Group("/api/v1/business/deploy")
+	NewDeployHandler(nil).RegisterRoutes(routes)
+	actual := make(map[permissionroutes.Route]bool)
+	for _, route := range router.Routes() {
+		actual[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
+	}
+	return actual
+}
+
+func verifyDeployPermissionKeyIsolation(t *testing.T, key string, policies []permissionroutes.Route, actual map[permissionroutes.Route]bool) {
+	t.Helper()
+	enforcer := buildScopedDeployCasbinEnforcer(t, policies, actual)
+	assertPoliciesGrantOnlyOwnRoutes(t, key, policies, actual)
+	assertRoleRevocationRemovesPermissionGrants(t, enforcer, policies)
+}
+
+func buildScopedDeployCasbinEnforcer(t *testing.T, policies []permissionroutes.Route, actual map[permissionroutes.Route]bool) *casbin.Enforcer {
+	t.Helper()
+	m, err := model.NewModelFromString(casbinModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enforcer, err := casbin.NewEnforcer(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, policy := range policies {
+		if !actual[policy] {
+			t.Fatalf("key maps a route absent from the actual handlers: %+v", policy)
+		}
+		if _, err := enforcer.AddPolicy("scoped-role", policy.Path, policy.Method); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return enforcer
+}
+
+func assertPoliciesGrantOnlyOwnRoutes(t *testing.T, key string, policies []permissionroutes.Route, actual map[permissionroutes.Route]bool) {
+	t.Helper()
+	// This key's policy set must grant exactly its own endpoints and no
+	// other registered route. Base enforces against the route template,
+	// where a :param policy segment covers only :param route segments.
+	for route := range actual {
+		want, got := policyMatchesRoute(policies, route)
+		if got != want {
+			t.Fatalf("key %s grants another action for %s %s: allowed=%v want=%v", key, route.Method, route.Path, got, want)
+		}
+	}
+}
+
+func policyMatchesRoute(policies []permissionroutes.Route, route permissionroutes.Route) (bool, bool) {
+	want, got := false, false
+	for _, policy := range policies {
+		if route == policy {
+			want = true
+		}
+		if policy.Method == route.Method && permissionroutes.Covers(route.Path, policy.Path) {
+			got = true
+		}
+	}
+	return want, got
+}
+
+func assertRoleRevocationRemovesPermissionGrants(t *testing.T, enforcer *casbin.Enforcer, policies []permissionroutes.Route) {
+	t.Helper()
+	if _, err := enforcer.RemoveFilteredPolicy(0, "scoped-role"); err != nil {
+		t.Fatal(err)
+	}
+	for _, policy := range policies {
+		path := strings.ReplaceAll(policy.Path, ":id", "7")
+		allowed, err := enforcer.Enforce("scoped-role", path, policy.Method)
+		if err != nil || allowed {
+			t.Fatalf("removed role grant still authorizes action: %+v (%v)", policy, err)
+		}
+		if _, err := enforcer.AddPolicy("manual-role", "/api/v1/business/deploy/*", policy.Method); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

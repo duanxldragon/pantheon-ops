@@ -25,7 +25,7 @@ const (
 // GetYAML returns the full editable YAML manifest of a Deployment, StatefulSet, or DaemonSet.
 func (s *WorkloadService) GetYAML(clusterID uint64, namespace, kind, name string, dataScope *common.DataScopeReq) (*WorkloadYAMLResponse, error) {
 	if normalizeKind(kind) == "" {
-		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+		return nil, common.NewBadRequest(msgUnsupportedKind)
 	}
 	if s.namespaceSvc == nil {
 		return nil, errors.New("k8s.namespace.binding_required")
@@ -47,7 +47,7 @@ func (s *WorkloadService) GetYAML(clusterID uint64, namespace, kind, name string
 // with namespace ownership validation and optimistic resourceVersion locking.
 func (s *WorkloadService) UpdateYAML(clusterID uint64, namespace, kind, name, yamlText, expectedRV string, dataScope *common.DataScopeReq) (*WorkloadYAMLResponse, error) {
 	if normalizeKind(kind) == "" {
-		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+		return nil, common.NewBadRequest(msgUnsupportedKind)
 	}
 	if strings.TrimSpace(yamlText) == "" {
 		return nil, common.NewBadRequest(msgWorkloadYAMLInvalid)
@@ -98,7 +98,7 @@ func getWorkloadYAML(ctx context.Context, clientset kubernetes.Interface, namesp
 		copyObj.ManagedFields = nil
 		return marshalWorkloadYAML("DaemonSet", copyObj.Namespace, copyObj.Name, copyObj.ResourceVersion, copyObj)
 	default:
-		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+		return nil, common.NewBadRequest(msgUnsupportedKind)
 	}
 }
 
@@ -111,7 +111,7 @@ func updateWorkloadYAML(ctx context.Context, clientset kubernetes.Interface, nam
 	case workloadKindDaemonSet:
 		return updateDaemonSetYAML(ctx, clientset, namespace, name, yamlText, expectedRV)
 	default:
-		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+		return nil, common.NewBadRequest(msgUnsupportedKind)
 	}
 }
 
@@ -266,7 +266,7 @@ func classifyWorkloadError(err error, fallbackKey string) error {
 	case apierrors.IsNotFound(err):
 		return common.NewNotFound(msgWorkloadNotFound)
 	case apierrors.IsForbidden(err):
-		return common.NewForbidden("k8s.rbac.permission_denied")
+		return common.NewForbidden(msgPermissionDenied)
 	case apierrors.IsInvalid(err) || apierrors.IsBadRequest(err):
 		return common.NewBadRequest(msgParamInvalid)
 	default:

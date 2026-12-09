@@ -26,8 +26,15 @@ type ReadCommittedTransactionHooks struct {
 type readCommittedPool struct {
 	gorm.ConnPool
 	commit gorm.TxCommitter
-	ctx    context.Context
+	ctxFn  func() context.Context
 	hooks  ReadCommittedTransactionHooks
+}
+
+func (p *readCommittedPool) context() context.Context {
+	if p == nil || p.ctxFn == nil {
+		return nil
+	}
+	return p.ctxFn()
 }
 
 func (p *readCommittedPool) failed(err error) {
@@ -45,7 +52,9 @@ func (p *readCommittedPool) Commit() error {
 	}
 	err := p.commit.Commit()
 	if err == nil {
-		err = p.ctx.Err()
+		if ctx := p.context(); ctx != nil {
+			err = ctx.Err()
+		}
 	}
 	p.failed(err)
 	return err
@@ -79,7 +88,11 @@ func IsReadCommittedTransaction(tx *gorm.DB) bool {
 		return false
 	}
 	pool, ok := tx.Statement.ConnPool.(*readCommittedPool)
-	if !ok || pool == nil || pool.ctx == nil || pool.ctx.Err() != nil {
+	if !ok || pool == nil {
+		return false
+	}
+	poolCtx := pool.context()
+	if poolCtx == nil || poolCtx.Err() != nil {
 		return false
 	}
 	proof, ok := tx.Statement.Context.Value(readCommittedProofKey{}).(*readCommittedPool)
@@ -142,7 +155,11 @@ func ReadCommittedTransaction(ctx context.Context, db *gorm.DB, write func(*gorm
 		if !ok || nilConnPool(tx.Statement.ConnPool) {
 			return ErrTransactionIsolationUnknown
 		}
-		pool := &readCommittedPool{ConnPool: tx.Statement.ConnPool, commit: committer, ctx: ctx}
+		pool := &readCommittedPool{
+			ConnPool: tx.Statement.ConnPool,
+			commit:   committer,
+			ctxFn:    func() context.Context { return ctx },
+		}
 		if hooks != nil {
 			pool.hooks = *hooks
 		}

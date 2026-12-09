@@ -110,18 +110,18 @@ func TestServiceLinkAdmissionOwnerMismatchAtEveryMutation(t *testing.T) {
 			if _, err := svc.UpdateTask(task.ID, UpdateTaskRequest{ServiceID: &requestedServiceID, ServiceInstanceID: &instance.ID}, "1", scope); err == nil {
 				t.Fatal("invalid update accepted")
 			}
-			if after := linkedServiceFacts(t, db); after != before {
+			if linkedServiceFacts(t, db) != before {
 				t.Fatal("rejected create/update mutated task, secrets, host rows, leases or instance")
 			}
 			// Historical/mutated draft associations must be revalidated on start.
-			if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).Updates(map[string]any{"service_id": requestedServiceID, "service_instance_id": instance.ID}).Error; err != nil {
+			if err := db.Model(&DeployTask{}).Where(idWhereClause, task.ID).Updates(map[string]any{"service_id": requestedServiceID, "service_instance_id": instance.ID}).Error; err != nil {
 				t.Fatal(err)
 			}
 			before = linkedServiceFacts(t, db)
 			if _, err := svc.StartTask(task.ID, StartTaskRequest{}, "1", scope); err == nil {
 				t.Fatal("invalid start accepted")
 			}
-			if after := linkedServiceFacts(t, db); after != before {
+			if linkedServiceFacts(t, db) != before {
 				t.Fatal("rejected start left committed effects")
 			}
 		})
@@ -141,7 +141,7 @@ func TestServiceLinkAdmissionBeginRefusalRollsBackClaim(t *testing.T) {
 	if len(fake.transitions) != 1 {
 		t.Fatal("begin was not attempted")
 	}
-	if after := linkedServiceFacts(t, db); after != before {
+	if linkedServiceFacts(t, db) != before {
 		t.Fatal("begin refusal did not roll back claim/lease/state")
 	}
 }
@@ -149,71 +149,100 @@ func TestServiceLinkAdmissionBeginRefusalRollsBackClaim(t *testing.T) {
 func TestServiceLinkAdmissionCompletionReplayAndReferenceProtection(t *testing.T) {
 	for _, status := range []string{TaskHostStatusSuccess, TaskHostStatusFailed} {
 		t.Run(status, func(t *testing.T) {
-			db, svc, task, owner, instance := serviceLinkDraftFixture(t)
-			other := instance
-			other.ID, other.HostID, other.Environment = 0, instance.HostID+100, "other"
-			if err := db.Create(&other).Error; err != nil {
-				t.Fatal(err)
-			}
-			linkDraft(t, svc, task, instance)
-			started, err := svc.StartTask(task.ID, StartTaskRequest{IdempotencyKey: "linked-start"}, "1", nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			beforeReplay := linkedServiceFacts(t, db)
-			if _, err := svc.StartTask(task.ID, StartTaskRequest{IdempotencyKey: "linked-start"}, "1", nil); err != nil {
-				t.Fatal(err)
-			}
-			if after := linkedServiceFacts(t, db); after != beforeReplay {
-				t.Fatal("start replay changed state")
-			}
-			if err := owner.DeleteInstance(instance.ID, nil); err == nil {
-				t.Fatal("executing instance deletion accepted")
-			}
-			if err := owner.DeleteService(instance.ServiceID, nil); err == nil {
-				t.Fatal("service with instances deletion accepted")
-			}
-			report := MarkHostResultRequest{Status: status, ReportKey: "linked-finish", ErrorMessage: "fixture result", ExecutionVersion: started.Hosts[0].ExecutionVersion}
-			if _, err := svc.MarkHostResult(started.Hosts[0].ID, report, "1", nil); err != nil {
-				t.Fatal(err)
-			}
-			var current, untouched serviceowner.ServiceInstance
-			if err := db.First(&current, instance.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if err := db.First(&untouched, other.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			want := "stopped"
-			if status == TaskHostStatusFailed {
-				want = "failed"
-			}
-			if current.ObservedState != want || current.LifecycleVersion != instance.LifecycleVersion+2 || untouched.LifecycleVersion != other.LifecycleVersion {
-				t.Fatalf("wrong instance projection: current=%+v other=%+v", current, untouched)
-			}
-			beforeReplay = linkedServiceFacts(t, db)
-			if _, err := svc.MarkHostResult(started.Hosts[0].ID, report, "1", nil); err != nil {
-				t.Fatal(err)
-			}
-			late := report
-			late.Status, late.ReportKey = TaskHostStatusFailed, "out-of-order"
-			if _, err := svc.MarkHostResult(started.Hosts[0].ID, late, "1", nil); err == nil {
-				t.Fatal("out-of-order result accepted")
-			}
-			if after := linkedServiceFacts(t, db); after != beforeReplay {
-				t.Fatal("duplicate/out-of-order completion changed history or instance")
-			}
-			if err := owner.DeleteInstance(instance.ID, nil); err != nil {
-				t.Fatal(err)
-			}
-			var stored DeployTask
-			if err := db.First(&stored, task.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if stored.ServiceInstanceID != instance.ID || len(stored.TargetSnapshot) == 0 {
-				t.Fatal("terminal history lost association/snapshot")
-			}
+			runServiceLinkCompletionReplayCase(t, status)
 		})
+	}
+}
+
+func runServiceLinkCompletionReplayCase(t *testing.T, status string) {
+	db, svc, task, owner, instance := serviceLinkDraftFixture(t)
+	other := instance
+	other.ID, other.HostID, other.Environment = 0, instance.HostID+100, "other"
+	if err := db.Create(&other).Error; err != nil {
+		t.Fatal(err)
+	}
+	linkDraft(t, svc, task, instance)
+	started, err := svc.StartTask(task.ID, StartTaskRequest{IdempotencyKey: "linked-start"}, "1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeReplay := linkedServiceFacts(t, db)
+	if _, err := svc.StartTask(task.ID, StartTaskRequest{IdempotencyKey: "linked-start"}, "1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if linkedServiceFacts(t, db) != beforeReplay {
+		t.Fatal("start replay changed state")
+	}
+	if err := owner.DeleteInstance(instance.ID, nil); err == nil {
+		t.Fatal("executing instance deletion accepted")
+	}
+	if err := owner.DeleteService(instance.ServiceID, nil); err == nil {
+		t.Fatal("service with instances deletion accepted")
+	}
+	assertServiceLinkCompletionAndReplay(t, db, svc, owner, serviceLinkCompletionCheck{
+		taskID:      task.ID,
+		startedHost: started.Hosts[0],
+		instance:    instance,
+		other:       other,
+		status:      status,
+	})
+}
+
+type serviceLinkCompletionCheck struct {
+	taskID      uint64
+	startedHost TaskHostResponse
+	instance    serviceowner.ServiceInstance
+	other       serviceowner.ServiceInstance
+	status      string
+}
+
+func assertServiceLinkCompletionAndReplay(t *testing.T, db *gorm.DB, svc *DeployService, owner *serviceowner.Manager, chk serviceLinkCompletionCheck) {
+	t.Helper()
+	report := MarkHostResultRequest{Status: chk.status, ReportKey: "linked-finish", ErrorMessage: "fixture result", ExecutionVersion: chk.startedHost.ExecutionVersion}
+	if _, err := svc.MarkHostResult(chk.startedHost.ID, report, "1", nil); err != nil {
+		t.Fatal(err)
+	}
+	assertProjectedServiceInstanceState(t, db, chk.instance, chk.other, chk.status)
+
+	beforeReplay := linkedServiceFacts(t, db)
+	if _, err := svc.MarkHostResult(chk.startedHost.ID, report, "1", nil); err != nil {
+		t.Fatal(err)
+	}
+	late := report
+	late.Status, late.ReportKey = TaskHostStatusFailed, "out-of-order"
+	if _, err := svc.MarkHostResult(chk.startedHost.ID, late, "1", nil); err == nil {
+		t.Fatal("out-of-order result accepted")
+	}
+	if linkedServiceFacts(t, db) != beforeReplay {
+		t.Fatal("duplicate/out-of-order completion changed history or instance")
+	}
+	if err := owner.DeleteInstance(chk.instance.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	var stored DeployTask
+	if err := db.First(&stored, chk.taskID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.ServiceInstanceID != chk.instance.ID || len(stored.TargetSnapshot) == 0 {
+		t.Fatal("terminal history lost association/snapshot")
+	}
+}
+
+func assertProjectedServiceInstanceState(t *testing.T, db *gorm.DB, instance, other serviceowner.ServiceInstance, status string) {
+	t.Helper()
+	var current, untouched serviceowner.ServiceInstance
+	if err := db.First(&current, instance.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&untouched, other.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	want := "stopped"
+	if status == TaskHostStatusFailed {
+		want = "failed"
+	}
+	if current.ObservedState != want || current.LifecycleVersion != instance.LifecycleVersion+2 || untouched.LifecycleVersion != other.LifecycleVersion {
+		t.Fatalf("wrong instance projection: current=%+v other=%+v", current, untouched)
 	}
 }
 
@@ -409,63 +438,75 @@ func awaitServiceLinkResult(t *testing.T, ch <-chan error) error {
 func TestServiceLinkAdmissionConcurrentDelete(t *testing.T) {
 	for _, winner := range []string{"start", "delete"} {
 		t.Run(winner, func(t *testing.T) {
-			db, svc, task, owner, instance := serviceLinkDraftFixture(t)
-			linkDraft(t, svc, task, instance)
-			gate, release := make(chan struct{}, 1), make(chan struct{})
-			defer func() {
-				select {
-				case <-release:
-				default:
-					close(release)
-				}
-			}()
-			startDone, deleteDone := make(chan error, 1), make(chan error, 1)
-			start := func() { _, err := svc.StartTask(task.ID, StartTaskRequest{}, "1", nil); startDone <- err }
-			remove := func() { deleteDone <- owner.DeleteInstance(instance.ID, nil) }
-			if winner == "start" {
-				svc.serviceReaderTransaction = func(tx *gorm.DB) serviceowner.Reader {
-					return &gatedServiceLinkReader{Reader: owner.WithReaderTransaction(tx), locked: gate, release: release}
-				}
-				go start()
-				awaitServiceLinkGate(t, gate)
-				go remove()
-				close(release)
-				if err := awaitServiceLinkResult(t, startDone); err != nil {
-					t.Fatal(err)
-				}
-				if err := awaitServiceLinkResult(t, deleteDone); err == nil {
-					t.Fatal("delete accepted after admitted start")
-				}
-			} else {
-				owner.SetDeploymentReferenceReader(&gatedDeploymentOwner{DeployService: svc, checked: gate, release: release})
-				go remove()
-				awaitServiceLinkGate(t, gate)
-				go start()
-				close(release)
-				if err := awaitServiceLinkResult(t, deleteDone); err != nil {
-					t.Fatal(err)
-				}
-				if err := awaitServiceLinkResult(t, startDone); err == nil {
-					t.Fatal("start admitted deleted instance")
-				}
-				var current DeployTask
-				if err := db.First(&current, task.ID).Error; err != nil {
-					t.Fatal(err)
-				}
-				for _, model := range []any{&DeployTaskHost{}, &DeployHostLease{}, &DeployTaskEvent{}} {
-					var count int64
-					if err := db.Model(model).Where("task_id = ?", task.ID).Count(&count).Error; err != nil {
-						t.Fatal(err)
-					}
-					if count != 0 {
-						t.Fatalf("rejected start persisted %T rows", model)
-					}
-				}
-				if current.Status != TaskStatusDraft {
-					t.Fatalf("deleted owner left task %s", current.Status)
-				}
-			}
+			runServiceLinkConcurrentDeleteCase(t, winner)
 		})
+	}
+}
+
+func runServiceLinkConcurrentDeleteCase(t *testing.T, winner string) {
+	db, svc, task, owner, instance := serviceLinkDraftFixture(t)
+	linkDraft(t, svc, task, instance)
+	gate, release := make(chan struct{}, 1), make(chan struct{})
+	defer closeChannelIfOpen(release)
+
+	startDone, deleteDone := make(chan error, 1), make(chan error, 1)
+	start := func() { _, err := svc.StartTask(task.ID, StartTaskRequest{}, "1", nil); startDone <- err }
+	remove := func() { deleteDone <- owner.DeleteInstance(instance.ID, nil) }
+	if winner == "start" {
+		svc.serviceReaderTransaction = func(tx *gorm.DB) serviceowner.Reader {
+			return &gatedServiceLinkReader{Reader: owner.WithReaderTransaction(tx), locked: gate, release: release}
+		}
+		go start()
+		awaitServiceLinkGate(t, gate)
+		go remove()
+		close(release)
+		if err := awaitServiceLinkResult(t, startDone); err != nil {
+			t.Fatal(err)
+		}
+		if err := awaitServiceLinkResult(t, deleteDone); err == nil {
+			t.Fatal("delete accepted after admitted start")
+		}
+		return
+	}
+	owner.SetDeploymentReferenceReader(&gatedDeploymentOwner{DeployService: svc, checked: gate, release: release})
+	go remove()
+	awaitServiceLinkGate(t, gate)
+	go start()
+	close(release)
+	if err := awaitServiceLinkResult(t, deleteDone); err != nil {
+		t.Fatal(err)
+	}
+	if err := awaitServiceLinkResult(t, startDone); err == nil {
+		t.Fatal("start admitted deleted instance")
+	}
+	assertRejectedConcurrentStartRolledBack(t, db, task.ID)
+}
+
+func closeChannelIfOpen(ch chan struct{}) {
+	select {
+	case <-ch:
+	default:
+		close(ch)
+	}
+}
+
+func assertRejectedConcurrentStartRolledBack(t *testing.T, db *gorm.DB, taskID uint64) {
+	t.Helper()
+	var current DeployTask
+	if err := db.First(&current, taskID).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []any{&DeployTaskHost{}, &DeployHostLease{}, &DeployTaskEvent{}} {
+		var count int64
+		if err := db.Model(model).Where(taskIDWhereClause, taskID).Count(&count).Error; err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("rejected start persisted %T rows", model)
+		}
+	}
+	if current.Status != TaskStatusDraft {
+		t.Fatalf("deleted owner left task %s", current.Status)
 	}
 }
 

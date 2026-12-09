@@ -162,6 +162,7 @@
   min-width: 0;
 }
 .deploy-execution-workbench > p,
+.deploy-execution-workbench > output,
 .deploy-execution-workbench > [role='status'] {
   overflow-wrap: anywhere;
 }
@@ -381,6 +382,7 @@
 }
 
 .deploy-dag__node {
+  position: relative;
   margin-top: var(--space-sm);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-md);
@@ -390,6 +392,41 @@
   transition:
     border-color var(--motion-duration-fast) var(--motion-ease-standard),
     background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+button.deploy-dag__node {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  appearance: none;
+}
+
+.deploy-dag__node-trigger {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: var(--font-size-body-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.deploy-dag__node-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.deploy-dag__node-action {
+  position: relative;
+  z-index: 1;
 }
 
 .deploy-dag__node.is-active {

@@ -10,9 +10,7 @@ export function logTimestampMilliseconds(value: string) {
   return Number.NaN;
 }
 
-// These are summaries of the bounded returned rows, never an estimate of all matching logs.
-export function summarizeLogRows(rows: LogRow[]) {
-  const times = rows.map((row) => logTimestampMilliseconds(row.timestamp)).filter(Number.isFinite);
+function summarizeLogTrend(times: number[]) {
   const first = times.length ? Math.min(...times) : 0;
   const last = times.length ? Math.max(...times) : 0;
   const bucketWidth = Math.max(60_000, Math.ceil((last - first + 1) / 60 / 60_000) * 60_000);
@@ -21,22 +19,50 @@ export function summarizeLogRows(rows: LogRow[]) {
     const bucket = Math.floor((time - first) / bucketWidth) * bucketWidth + first;
     buckets.set(bucket, (buckets.get(bucket) ?? 0) + 1);
   }
+  return [...buckets]
+    .sort(([a], [b]) => a - b)
+    .map(([time, count]) => ({ time: new Date(time).toISOString(), count }));
+}
+
+function accumulateRowLabels(
+  labels: Record<string, string>,
+  fields: Map<string, { rows: number; values: Set<string> }>,
+): boolean {
+  let limited = false;
+  let seen = 0;
+  for (const [key, value] of Object.entries(labels)) {
+    if (seen >= 100) {
+      limited = true;
+      break;
+    }
+    seen += 1;
+    if (!fields.has(key) && fields.size >= 100) {
+      limited = true;
+      continue;
+    }
+    const field = fields.get(key) ?? { rows: 0, values: new Set<string>() };
+    field.rows += 1;
+    field.values.add(value);
+    fields.set(key, field);
+  }
+  return limited;
+}
+
+// These are summaries of the bounded returned rows, never an estimate of all matching logs.
+export function summarizeLogRows(rows: LogRow[]) {
+  const times = rows.map((row) => logTimestampMilliseconds(row.timestamp)).filter(Number.isFinite);
   const fields = new Map<string, { rows: number; values: Set<string> }>();
   let fieldsLimited = false;
   for (const row of rows) {
-    let seen = 0;
-    for (const key in row.labels) {
-      if (!Object.hasOwn(row.labels, key)) continue;
-      if (seen++ >= 100) { fieldsLimited = true; break; }
-      if (!fields.has(key) && fields.size >= 100) { fieldsLimited = true; continue; }
-      const field = fields.get(key) ?? { rows: 0, values: new Set<string>() };
-      field.rows++; field.values.add(row.labels[key]); fields.set(key, field);
+    if (accumulateRowLabels(row.labels, fields)) {
+      fieldsLimited = true;
     }
   }
   return {
-    trend: [...buckets].sort(([a], [b]) => a - b).map(([time, count]) => ({ time: new Date(time).toISOString(), count })),
+    trend: summarizeLogTrend(times),
     invalidTimes: rows.length - times.length,
-    fields: [...fields].map(([name, field]) => ({ name, rows: field.rows, distinct: field.values.size }))
+    fields: [...fields]
+      .map(([name, field]) => ({ name, rows: field.rows, distinct: field.values.size }))
       .sort((a, b) => b.rows - a.rows || a.name.localeCompare(b.name)),
     fieldsLimited,
   };

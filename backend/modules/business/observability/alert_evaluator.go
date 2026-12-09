@@ -375,6 +375,13 @@ func compareThreshold(value float64, op string, threshold float64) bool {
 	}
 }
 
+func isBetterAlertBreach(value, current float64, op string) bool {
+	if op == "<" || op == "<=" {
+		return value < current
+	}
+	return value > current
+}
+
 // evaluateAlertSeries evaluates every returned PromQL series so a healthy first
 // series never masks a breaching peer (e.g. multi-Pod alerts).
 func evaluateAlertSeries(rule *AlertRule, series []float64) (bool, float64) {
@@ -389,17 +396,12 @@ func evaluateAlertSeries(rule *AlertRule, series []float64) (bool, float64) {
 	fired := false
 	selected := series[0]
 	for _, v := range series {
-		if compareThreshold(v, op, threshold) {
-			if !fired {
-				fired = true
-				selected = v
-				continue
-			}
-			if (op == "<" || op == "<=") && v < selected {
-				selected = v
-			} else if (op != "<" && op != "<=") && v > selected {
-				selected = v
-			}
+		if !compareThreshold(v, op, threshold) {
+			continue
+		}
+		if !fired || isBetterAlertBreach(v, selected, op) {
+			fired = true
+			selected = v
 		}
 	}
 	return fired, selected

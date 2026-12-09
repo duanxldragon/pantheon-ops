@@ -25,42 +25,85 @@ func testPermissiveS3Validator() *ssrf.Validator {
 	return v
 }
 
+type mockSigV4MinioServer struct {
+	mu          sync.Mutex
+	objects     map[string][]byte
+	authHeaders []string
+}
+
+func newMockSigV4MinioServer() (*mockSigV4MinioServer, *httptest.Server) {
+	m := &mockSigV4MinioServer{objects: make(map[string][]byte)}
+	return m, httptest.NewServer(http.HandlerFunc(m.handle))
+}
+
+func (m *mockSigV4MinioServer) handle(w http.ResponseWriter, r *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	auth := r.Header.Get("Authorization")
+	if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=minioadmin/") || r.Header.Get("x-amz-content-sha256") == "" || r.Header.Get("x-amz-date") == "" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	m.authHeaders = append(m.authHeaders, r.Method+" "+r.URL.Path)
+	switch r.Method {
+	case http.MethodPut:
+		body, _ := io.ReadAll(r.Body)
+		m.objects[r.URL.Path] = body
+		w.WriteHeader(http.StatusOK)
+	case http.MethodGet:
+		data, ok := m.objects[r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(data)
+	case http.MethodDelete:
+		delete(m.objects, r.URL.Path)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (m *mockSigV4MinioServer) objectCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.objects)
+}
+
+func assertMinioStreamAndMaterialize(t *testing.T, svc *StorageService, recordID uint64, payload []byte) {
+	t.Helper()
+	// Download object stream via SigV4 GET.
+	stream, err := svc.OpenFileStream(context.Background(), recordID)
+	if err != nil {
+		t.Fatalf("OpenFileStream minio: %v", err)
+	}
+	gotBytes, err := io.ReadAll(stream)
+	_ = stream.Close()
+	if err != nil || !bytes.Equal(gotBytes, payload) {
+		t.Fatalf("downloaded bytes mismatch: %q, err=%v", string(gotBytes), err)
+	}
+
+	// Materialize for transfer creates readable local copy and cleans it up.
+	localPath, cleanup, err := svc.MaterializeFileForTransfer(context.Background(), recordID)
+	if err != nil {
+		t.Fatalf("MaterializeFileForTransfer: %v", err)
+	}
+	matBytes, err := os.ReadFile(localPath)
+	if err != nil || !bytes.Equal(matBytes, payload) {
+		t.Fatalf("materialized bytes mismatch: %q, err=%v", string(matBytes), err)
+	}
+	cleanup()
+	if _, err := os.Stat(localPath); !os.IsNotExist(err) {
+		t.Fatal("expected materialized temp file to be removed on cleanup")
+	}
+}
+
 func TestS3StorageServiceUploadDownloadDeleteWithSigV4(t *testing.T) {
 	t.Setenv("PANTHEON_BUSINESS_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 
-	var mu sync.Mutex
-	objects := make(map[string][]byte)
-	var authHeaders []string
-
-	mockMinio := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		auth := r.Header.Get("Authorization")
-		if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=minioadmin/") || r.Header.Get("x-amz-content-sha256") == "" || r.Header.Get("x-amz-date") == "" {
-			w.WriteHeader(http.StatusForbidden)
-			return
-		}
-		authHeaders = append(authHeaders, r.Method+" "+r.URL.Path)
-		switch r.Method {
-		case http.MethodPut:
-			body, _ := io.ReadAll(r.Body)
-			objects[r.URL.Path] = body
-			w.WriteHeader(http.StatusOK)
-		case http.MethodGet:
-			data, ok := objects[r.URL.Path]
-			if !ok {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(data)
-		case http.MethodDelete:
-			delete(objects, r.URL.Path)
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
-		}
-	}))
+	minioState, mockMinio := newMockSigV4MinioServer()
 	defer mockMinio.Close()
 
 	db := testmysql.Open(t)
@@ -96,39 +139,13 @@ func TestS3StorageServiceUploadDownloadDeleteWithSigV4(t *testing.T) {
 		t.Fatalf("unexpected upload record: %+v", rec)
 	}
 
-	// Download object stream via SigV4 GET.
-	stream, err := svc.OpenFileStream(context.Background(), rec.ID)
-	if err != nil {
-		t.Fatalf("OpenFileStream minio: %v", err)
-	}
-	gotBytes, err := io.ReadAll(stream)
-	_ = stream.Close()
-	if err != nil || !bytes.Equal(gotBytes, payload) {
-		t.Fatalf("downloaded bytes mismatch: %q, err=%v", string(gotBytes), err)
-	}
-
-	// Materialize for transfer creates readable local copy and cleans it up.
-	localPath, cleanup, err := svc.MaterializeFileForTransfer(context.Background(), rec.ID)
-	if err != nil {
-		t.Fatalf("MaterializeFileForTransfer: %v", err)
-	}
-	matBytes, err := os.ReadFile(localPath)
-	if err != nil || !bytes.Equal(matBytes, payload) {
-		t.Fatalf("materialized bytes mismatch: %q, err=%v", string(matBytes), err)
-	}
-	cleanup()
-	if _, err := os.Stat(localPath); !os.IsNotExist(err) {
-		t.Fatal("expected materialized temp file to be removed on cleanup")
-	}
+	assertMinioStreamAndMaterialize(t, svc, rec.ID, payload)
 
 	// Delete object via SigV4 DELETE.
 	if err := svc.DeleteFile(rec.ID); err != nil {
 		t.Fatalf("DeleteFile minio: %v", err)
 	}
-	mu.Lock()
-	remaining := len(objects)
-	mu.Unlock()
-	if remaining != 0 {
+	if remaining := minioState.objectCount(); remaining != 0 {
 		t.Fatalf("expected 0 objects left in bucket, got %d", remaining)
 	}
 

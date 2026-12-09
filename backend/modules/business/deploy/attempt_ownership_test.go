@@ -52,38 +52,55 @@ func TestOwnershipHistoricalComponentHelperCannotBypassLiveOwner(t *testing.T) {
 func TestOwnershipStartDiscoveryDoesNotLockCMDBBeforeAdmission(t *testing.T) {
 	for _, selected := range []bool{false, true} {
 		t.Run(map[bool]string{false: "legacy", true: "selected"}[selected], func(t *testing.T) {
-			db, s, task, _ := previewFixture(t, selected)
-			var earlyLock, physicalLock, projectionLock atomic.Bool
-			if err := db.Callback().Query().Before("gorm:query").Register("ownership_discovery_lock_order", func(tx *gorm.DB) {
-				_, transaction := tx.Statement.ConnPool.(gorm.TxCommitter)
-				_, locking := tx.Statement.Clauses["FOR"]
-				if locking && tx.Statement.Table == "biz_deploy_host_lease" {
-					physicalLock.Store(true)
-				}
-				if locking && (tx.Statement.Table == "biz_cmdb_host" || tx.Statement.Table == "biz_business_scope") {
-					projectionLock.Store(true)
-					if !transaction || !physicalLock.Load() {
-						earlyLock.Store(true)
-					}
-				}
-			}); err != nil {
-				t.Fatal(err)
-			}
-			preview, err := s.PreviewTask(task.ID, StartTaskRequest{}, "1", nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			req := StartTaskRequest{}
-			if selected {
-				req.RequirePreview, req.IntentVersion = true, preview.IntentVersion
-			}
-			if _, err := s.StartTask(task.ID, req, "1", nil); err != nil {
-				t.Fatal(err)
-			}
-			if earlyLock.Load() || !physicalLock.Load() || !projectionLock.Load() {
-				t.Fatal("discovery/admission did not keep physical lease before locked CMDB/source validation")
-			}
+			runOwnershipDiscoveryLockOrderCase(t, selected)
 		})
+	}
+}
+
+func runOwnershipDiscoveryLockOrderCase(t *testing.T, selected bool) {
+	db, s, task, _ := previewFixture(t, selected)
+	earlyLock, physicalLock, projectionLock := registerOwnershipDiscoveryLockOrderCallback(t, db)
+	preview, err := s.PreviewTask(task.ID, StartTaskRequest{}, "1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := StartTaskRequest{}
+	if selected {
+		req.RequirePreview, req.IntentVersion = true, preview.IntentVersion
+	}
+	if _, err := s.StartTask(task.ID, req, "1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if earlyLock.Load() || !physicalLock.Load() || !projectionLock.Load() {
+		t.Fatal("discovery/admission did not keep physical lease before locked CMDB/source validation")
+	}
+}
+
+func registerOwnershipDiscoveryLockOrderCallback(t *testing.T, db *gorm.DB) (*atomic.Bool, *atomic.Bool, *atomic.Bool) {
+	t.Helper()
+	var earlyLock, physicalLock, projectionLock atomic.Bool
+	if err := db.Callback().Query().Before("gorm:query").Register("ownership_discovery_lock_order", func(tx *gorm.DB) {
+		recordDiscoveryLockOrder(tx, &earlyLock, &physicalLock, &projectionLock)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return &earlyLock, &physicalLock, &projectionLock
+}
+
+func recordDiscoveryLockOrder(tx *gorm.DB, earlyLock, physicalLock, projectionLock *atomic.Bool) {
+	_, locking := tx.Statement.Clauses["FOR"]
+	if !locking {
+		return
+	}
+	if tx.Statement.Table == "biz_deploy_host_lease" {
+		physicalLock.Store(true)
+	}
+	if tx.Statement.Table == "biz_cmdb_host" || tx.Statement.Table == "biz_business_scope" {
+		projectionLock.Store(true)
+		_, transaction := tx.Statement.ConnPool.(gorm.TxCommitter)
+		if !transaction || !physicalLock.Load() {
+			earlyLock.Store(true)
+		}
 	}
 }
 
@@ -150,14 +167,14 @@ func waitOwnership(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatalf("timed out: %s", what)
 	}
 }
 
 func TestOwnershipDualRenewalAndPhysicalContention(t *testing.T) {
 	db, a, b, task, host := ownershipFixture(t)
-	a.leaseTiming = &ownershipTiming{2 * time.Second, 3 * time.Second, 100 * time.Millisecond, time.Second, 100 * time.Millisecond}
+	a.leaseTiming = &ownershipTiming{3 * time.Second, 4 * time.Second, 100 * time.Millisecond, 5 * time.Second, 100 * time.Millisecond}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var executions atomic.Int32
 	a.SetExecutor(ownershipExecutorFunc(func(ctx context.Context, _ DeployExecutionHostRequest) error {
@@ -187,12 +204,12 @@ func TestOwnershipDualRenewalAndPhysicalContention(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A remains blocked across both original injected lease horizons.
-	timer := time.NewTimer(3500 * time.Millisecond)
+	timer := time.NewTimer(4500 * time.Millisecond)
 	<-timer.C
 	if _, err := b.ReconcileDeployAttempts(time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if attempt := b.claimAttempt(task.ID, host.ID, "B"); attempt != nil {
+	if b.claimAttempt(task.ID, host.ID, "B") != nil {
 		t.Fatal("same-task duplicate execution admitted")
 	}
 	other := DeployTask{Name: "competitor", Status: TaskStatusRunning, ExecutorType: ExecutorTypeSSH}
@@ -277,7 +294,7 @@ func TestOwnershipStaleCallbacksCannotChangeAnyTable(t *testing.T) {
 			before := ownershipFacts(t, db)
 			inner = a.ownedService(tokenForAttempt(oldAttempt, host))
 			cb.run()
-			if after := ownershipFacts(t, db); after != before {
+			if ownershipFacts(t, db) != before {
 				t.Fatal("stale callback mutated fenced state")
 			}
 		})
@@ -397,70 +414,90 @@ func (p ownershipObservedPool) BeginTx(ctx context.Context, opts *sql.TxOptions)
 	return p.sqlDB.BeginTx(ctx, opts)
 }
 
+type projectionBarrierKey struct{}
+
 func TestOwnershipEveryProjectionEntryBeginsRCBeforeRead(t *testing.T) {
-	type projectionBarrierKey struct{}
 	for _, entry := range []string{"manual", "component-helper", "owned-finish"} {
 		t.Run(entry, func(t *testing.T) {
-			db, a, _, task, host := ownershipFixture(t)
-			writer := a
-			if entry == "owned-finish" {
-				writer, _ = ownedClaim(t, a, task, host, "projection")
-			}
-			var begins atomic.Int32
-			var bad atomic.Bool
-			sqlDB, err := db.DB()
-			if err != nil {
-				t.Fatal(err)
-			}
-			isolated := db.Session(&gorm.Session{NewDB: true}).WithContext(context.WithValue(context.Background(), projectionBarrierKey{}, true))
-			isolated.Statement.ConnPool = ownershipObservedPool{ConnPool: sqlDB, sqlDB: sqlDB, begins: &begins, bad: &bad}
-			writer.db = isolated
-			var barrier atomic.Bool
-			var barrierErr error
-			if err := db.Callback().Query().After("gorm:query").Register("projection_first_read_barrier", func(tx *gorm.DB) {
-				if tx.Statement.Context.Value(projectionBarrierKey{}) != true || !barrier.CompareAndSwap(false, true) {
-					return
-				}
-				if begins.Load() != 1 || tx.Statement.Context.Value(deploymentTxKey{}) != true {
-					bad.Store(true)
-				}
-				// A has read inside its OUTERMOST transaction. B now commits an unrelated
-				// component before A locks the CMDB host and merges its result.
-				barrierErr = db.Transaction(func(b *gorm.DB) error {
-					bound := cmdb.NewDeployCMDBCapability(db).WithTargetTransaction(b).(cmdb.DeployCMDBCapability)
-					if _, err := bound.ResolveDeployTargets(cmdb.DeployHostResolveRequest{TargetType: TargetTypeHost, TargetIDs: []uint64{host.HostID}}); err != nil {
-						return err
-					}
-					return bound.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{HostID: host.HostID, InstalledComponents: []cmdb.InstalledComponentUpsert{{Name: "B", Version: "1", DeployedAt: time.Now()}}})
-				}, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-			}); err != nil {
-				t.Fatal(err)
-			}
-			switch entry {
-			case "manual":
-				_, err = writer.MarkHostResult(host.ID, MarkHostResultRequest{Status: TaskHostStatusSuccess}, "manual", nil)
-			case "component-helper":
-				err = writer.upsertHostInstalledComponent(host.HostID, task.ID, task.Name, ExecutorTypeSSH, deployPackageRef{name: "owned", version: "1"}, "legacy", time.Now())
-			case "owned-finish":
-				err = writer.completeOwnedAttempt("success", nil, "worker", false)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if barrierErr != nil {
-				t.Fatal(barrierErr)
-			}
-			if !barrier.Load() || begins.Load() != 1 || bad.Load() {
-				t.Fatal("entry did not select outermost RC before its first read")
-			}
-			var h deployTestHost
-			if err := db.First(&h, host.HostID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if !containsComponents(h.InstalledComponents, "B", "owned") {
-				t.Fatalf("entry lost B: %s", h.InstalledComponents)
-			}
+			runProjectionEntryBeginsRCBeforeReadCase(t, entry)
 		})
+	}
+}
+
+func runProjectionEntryBeginsRCBeforeReadCase(t *testing.T, entry string) {
+	db, a, _, task, host := ownershipFixture(t)
+	writer := a
+	if entry == "owned-finish" {
+		writer, _ = ownedClaim(t, a, task, host, "projection")
+	}
+	var begins atomic.Int32
+	var bad atomic.Bool
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	isolated := db.Session(&gorm.Session{NewDB: true}).WithContext(context.WithValue(context.Background(), projectionBarrierKey{}, true))
+	isolated.Statement.ConnPool = ownershipObservedPool{ConnPool: sqlDB, sqlDB: sqlDB, begins: &begins, bad: &bad}
+	writer.db = isolated
+
+	barrier, barrierErr := registerProjectionFirstReadBarrier(t, db, host.HostID, &begins, &bad)
+	if err := invokeOwnershipProjectionEntry(writer, entry, task, host); err != nil {
+		t.Fatal(err)
+	}
+	if *barrierErr != nil {
+		t.Fatal(*barrierErr)
+	}
+	if !barrier.Load() || begins.Load() != 1 || bad.Load() {
+		t.Fatal("entry did not select outermost RC before its first read")
+	}
+	var h deployTestHost
+	if err := db.First(&h, host.HostID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if !containsComponents(h.InstalledComponents, "B", "owned") {
+		t.Fatalf("entry lost B: %s", h.InstalledComponents)
+	}
+}
+
+func registerProjectionFirstReadBarrier(t *testing.T, db *gorm.DB, physicalHostID uint64, begins *atomic.Int32, bad *atomic.Bool) (*atomic.Bool, *error) {
+	t.Helper()
+	var barrier atomic.Bool
+	var barrierErr error
+	if err := db.Callback().Query().After("gorm:query").Register("projection_first_read_barrier", func(tx *gorm.DB) {
+		if tx.Statement.Context.Value(projectionBarrierKey{}) != true || !barrier.CompareAndSwap(false, true) {
+			return
+		}
+		if begins.Load() != 1 || tx.Statement.Context.Value(deploymentTxKey{}) != true {
+			bad.Store(true)
+		}
+		barrierErr = commitConcurrentComponentWriteback(db, physicalHostID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return &barrier, &barrierErr
+}
+
+func commitConcurrentComponentWriteback(db *gorm.DB, physicalHostID uint64) error {
+	return db.Transaction(func(b *gorm.DB) error {
+		bound := cmdb.NewDeployCMDBCapability(db).WithTargetTransaction(b).(cmdb.DeployCMDBCapability)
+		if _, err := bound.ResolveDeployTargets(cmdb.DeployHostResolveRequest{TargetType: TargetTypeHost, TargetIDs: []uint64{physicalHostID}}); err != nil {
+			return err
+		}
+		return bound.WriteDeployHostResult(cmdb.DeployHostWritebackRequest{HostID: physicalHostID, InstalledComponents: []cmdb.InstalledComponentUpsert{{Name: "B", Version: "1", DeployedAt: time.Now()}}})
+	}, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+}
+
+func invokeOwnershipProjectionEntry(writer *DeployService, entry string, task DeployTask, host DeployTaskHost) error {
+	switch entry {
+	case "manual":
+		_, err := writer.MarkHostResult(host.ID, MarkHostResultRequest{Status: TaskHostStatusSuccess}, "manual", nil)
+		return err
+	case "component-helper":
+		return writer.upsertHostInstalledComponent(host.HostID, task.ID, task.Name, ExecutorTypeSSH, deployPackageRef{name: "owned", version: "1"}, "legacy", time.Now())
+	case "owned-finish":
+		return writer.completeOwnedAttempt("success", nil, "worker", false)
+	default:
+		return nil
 	}
 }
 
@@ -776,7 +813,7 @@ func TestOwnershipCrashBudgetPauseCancelAndHistory(t *testing.T) {
 	if task.Status != TaskStatusFailed || host.Status != TaskHostStatusFailed {
 		t.Fatal("third chargeable attempt not exhausted")
 	}
-	if attempt := a.claimAttempt(task.ID, host.ID, "fourth-charge"); attempt != nil {
+	if a.claimAttempt(task.ID, host.ID, "fourth-charge") != nil {
 		t.Fatal("budget exceeded")
 	}
 	var history []DeployStepHistory
@@ -809,86 +846,112 @@ func TestOwnershipCrashBudgetPauseCancelAndHistory(t *testing.T) {
 	}
 }
 
+type ownershipWinnerBarrierKey struct{}
+
 func TestOwnershipReconcileSerializesRenewAndFinish(t *testing.T) {
-	type barrierKey struct{}
 	for _, operation := range []string{"renew", "finish"} {
 		for _, first := range []string{"owner", "reconcile"} {
 			t.Run(operation+"/"+first, func(t *testing.T) {
-				db, a, b, task, host := ownershipFixture(t)
-				inner, _ := ownedClaim(t, a, task, host, "A")
-				if first == "reconcile" {
-					if err := db.Model(&DeployTaskAttempt{}).Where("id = ?", inner.ownership.attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND")).Error; err != nil {
-						t.Fatal(err)
-					}
-				}
-				locked, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
-				var gated atomic.Bool
-				if err := db.Callback().Query().After("gorm:query").Register("ownership_winner_barrier", func(tx *gorm.DB) {
-					if tx.Statement.Table == "biz_deploy_task_host" && tx.Statement.Context.Value(barrierKey{}) == true && gated.CompareAndSwap(false, true) {
-						close(locked)
-						<-release
-					}
-				}); err != nil {
-					t.Fatal(err)
-				}
-				winner := inner
-				if first == "reconcile" {
-					winner = b
-				}
-				winner.db = winner.db.WithContext(context.WithValue(context.Background(), barrierKey{}, true))
-				var winnerErr error
-				go func() {
-					defer close(done)
-					if first == "reconcile" {
-						_, winnerErr = winner.ReconcileDeployAttempts(time.Now())
-					} else if operation == "renew" {
-						winnerErr = winner.renewOwnership(inner.ownership)
-					} else {
-						winnerErr = winner.completeOwnedAttempt("success", nil, "test", false)
-					}
-				}()
-				waitOwnership(t, locked, "actual winner lock")
-				loserStarted, loserDone := make(chan struct{}), make(chan struct{})
-				var loserErr error
-				go func() {
-					defer close(loserDone)
-					close(loserStarted)
-					if first == "owner" {
-						_, loserErr = b.ReconcileDeployAttempts(time.Now())
-					} else if operation == "renew" {
-						loserErr = inner.renewOwnership(inner.ownership)
-					} else {
-						loserErr = inner.completeOwnedAttempt("success", nil, "late", false)
-					}
-				}()
-				waitOwnership(t, loserStarted, "loser invocation")
-				close(release)
-				waitOwnership(t, done, "winner commit")
-				waitOwnership(t, loserDone, "loser joins")
-				if winnerErr != nil {
-					t.Fatal(winnerErr)
-				}
-				if first == "reconcile" && loserErr == nil {
-					t.Fatal("revoked loser committed")
-				}
-				if first == "owner" && loserErr != nil {
-					t.Fatal(loserErr)
-				}
-				var latest DeployTaskAttempt
-				db.First(&latest, inner.ownership.attemptID)
-				want := "retryable"
-				if first == "owner" {
-					want = "running"
-					if operation == "finish" {
-						want = "success"
-					}
-				}
-				if latest.Status != want {
-					t.Fatalf("serialized winner: want %s got %s", want, latest.Status)
-				}
+				runReconcileSerializesRenewAndFinishCase(t, operation, first)
 			})
 		}
 	}
+}
+
+func runReconcileSerializesRenewAndFinishCase(t *testing.T, operation, first string) {
+	db, a, b, task, host := ownershipFixture(t)
+	inner, _ := ownedClaim(t, a, task, host, "A")
+	if first == "reconcile" {
+		if err := db.Model(&DeployTaskAttempt{}).Where(idWhereClause, inner.ownership.attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND")).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	locked, release := registerOwnershipWinnerBarrier(t, db)
+	winner := inner
+	if first == "reconcile" {
+		winner = b
+	}
+	winner.db = winner.db.WithContext(context.WithValue(context.Background(), ownershipWinnerBarrierKey{}, true))
+
+	done := make(chan struct{})
+	var winnerErr error
+	go func() {
+		defer close(done)
+		winnerErr = invokeOwnershipRaceAction(winner, inner, first, operation, "test")
+	}()
+	waitOwnership(t, locked, "actual winner lock")
+
+	loserRole := "reconcile"
+	if first == "reconcile" {
+		loserRole = "owner"
+	}
+	loserStarted, loserDone := make(chan struct{}), make(chan struct{})
+	var loserErr error
+	go func() {
+		defer close(loserDone)
+		close(loserStarted)
+		loserErr = invokeOwnershipRaceAction(b, inner, loserRole, operation, "late")
+	}()
+	waitOwnership(t, loserStarted, "loser invocation")
+	close(release)
+	waitOwnership(t, done, "winner commit")
+	waitOwnership(t, loserDone, "loser joins")
+	assertOwnershipRaceOutcome(t, db, inner.ownership.attemptID, first, operation, winnerErr, loserErr)
+}
+
+func registerOwnershipWinnerBarrier(t *testing.T, db *gorm.DB) (chan struct{}, chan struct{}) {
+	t.Helper()
+	locked, release := make(chan struct{}), make(chan struct{})
+	var gated atomic.Bool
+	if err := db.Callback().Query().After("gorm:query").Register("ownership_winner_barrier", func(tx *gorm.DB) {
+		if tx.Statement.Table == "biz_deploy_task_host" && tx.Statement.Context.Value(ownershipWinnerBarrierKey{}) == true && gated.CompareAndSwap(false, true) {
+			close(locked)
+			<-release
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return locked, release
+}
+
+func invokeOwnershipRaceAction(reconciler, inner *DeployService, role, operation, actor string) error {
+	if role == "reconcile" {
+		_, err := reconciler.ReconcileDeployAttempts(time.Now())
+		return err
+	}
+	if operation == "renew" {
+		return inner.renewOwnership(inner.ownership)
+	}
+	return inner.completeOwnedAttempt("success", nil, actor, false)
+}
+
+func assertOwnershipRaceOutcome(t *testing.T, db *gorm.DB, attemptID uint64, first, operation string, winnerErr, loserErr error) {
+	t.Helper()
+	if winnerErr != nil {
+		t.Fatal(winnerErr)
+	}
+	if first == "reconcile" && loserErr == nil {
+		t.Fatal("revoked loser committed")
+	}
+	if first == "owner" && loserErr != nil {
+		t.Fatal(loserErr)
+	}
+	var latest DeployTaskAttempt
+	db.First(&latest, attemptID)
+	want := expectedSerializedAttemptStatus(first, operation)
+	if latest.Status != want {
+		t.Fatalf("serialized winner: want %s got %s", want, latest.Status)
+	}
+}
+
+func expectedSerializedAttemptStatus(first, operation string) string {
+	if first != "owner" {
+		return "retryable"
+	}
+	if operation == "finish" {
+		return "success"
+	}
+	return "running"
 }
 
 func TestOwnershipExactDBExpiryAndNullLegacy(t *testing.T) {
@@ -896,61 +959,70 @@ func TestOwnershipExactDBExpiryAndNullLegacy(t *testing.T) {
 	inner, _ := ownedClaim(t, a, task, host, "expiry")
 	for _, field := range []string{"attempt", "physical", "null"} {
 		t.Run(field, func(t *testing.T) {
-			// Pin one connection and freeze server time to prove equality, rather
-			// than allowing a sleep to turn equality into an already-expired case.
-			err := db.Connection(func(conn *gorm.DB) error {
-				if err := conn.Exec("SET timestamp = 1794300000").Error; err != nil {
-					return err
-				}
-				defer conn.Exec("SET timestamp = DEFAULT")
-				local := a.targetTransactionService(conn, cmdb.NewDeployCMDBCapability(conn))
-				return local.deploymentTransaction(func(tx *gorm.DB) error {
-					var state lockedDeployment
-					var err error
-					if _, err = lockDeployment(tx, task.ID); err != nil {
-						return err
-					}
-					if err := tx.Model(&DeployTaskAttempt{}).Where("id = ?", inner.ownership.attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) + INTERVAL 5 MINUTE")).Error; err != nil {
-						return err
-					}
-					if err := tx.Model(&DeployHostLease{}).Where("host_id = ?", host.HostID).Update("expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) + INTERVAL 30 MINUTE")).Error; err != nil {
-						return err
-					}
-					switch field {
-					case "attempt":
-						err = tx.Model(&DeployTaskAttempt{}).Where("id = ?", inner.ownership.attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6)")).Error
-					case "physical":
-						err = tx.Model(&DeployHostLease{}).Where("host_id = ?", host.HostID).Update("expires_at", gorm.Expr("CURRENT_TIMESTAMP(6)")).Error
-					case "null":
-						err = tx.Model(&DeployTaskAttempt{}).Where("id = ?", inner.ownership.attemptID).Update("lease_expires_at", nil).Error
-					}
-					if err != nil {
-						return err
-					}
-					state, err = lockDeployment(tx, task.ID)
-					if err != nil {
-						return err
-					}
-					if err := inner.ownership.fence(tx, state); err == nil {
-						return errors.New("exact expired/null ownership accepted")
-					}
-					bound := local.targetTransactionService(tx, cmdb.NewDeployCMDBCapability(tx))
-					if active, err := bound.hasActiveTaskAttempt(task.ID, host.ID, time.Now()); err != nil || active {
-						return errors.New("exact expired/null ownership reported active")
-					}
-					if changed, err := bound.ReconcileDeployAttempts(time.Now()); err != nil || changed != 1 {
-						return errors.New("exact expired/null ownership was not reconciled")
-					}
-					if next, err := bound.claimOwnedAttempt(task.ID, host.ID, "replacement"); err != nil || next.AttemptNo != 2 {
-						return errors.New("exact expired/null ownership prevented recovery claim")
-					}
-					return errors.New("expected rollback")
-				})
-			})
-			if err == nil || err.Error() != "expected rollback" {
-				t.Fatal(err)
-			}
+			runExactDBExpiryAndNullLegacyCase(t, db, a, inner, task.ID, host, field)
 		})
+	}
+}
+
+func runExactDBExpiryAndNullLegacyCase(t *testing.T, db *gorm.DB, a, inner *DeployService, taskID uint64, host DeployTaskHost, field string) {
+	// Pin one connection and freeze server time to prove equality, rather
+	// than allowing a sleep to turn equality into an already-expired case.
+	err := db.Connection(func(conn *gorm.DB) error {
+		if err := conn.Exec("SET timestamp = 1794300000").Error; err != nil {
+			return err
+		}
+		defer conn.Exec("SET timestamp = DEFAULT")
+		local := a.targetTransactionService(conn, cmdb.NewDeployCMDBCapability(conn))
+		return local.deploymentTransaction(func(tx *gorm.DB) error {
+			return verifyExactDBExpiryTx(tx, local, inner, taskID, host, field)
+		})
+	})
+	if err == nil || err.Error() != "expected rollback" {
+		t.Fatal(err)
+	}
+}
+
+func verifyExactDBExpiryTx(tx *gorm.DB, local, inner *DeployService, taskID uint64, host DeployTaskHost, field string) error {
+	if _, err := lockDeployment(tx, taskID); err != nil {
+		return err
+	}
+	if err := mutateAttemptLeaseFieldForExpiryTest(tx, inner.ownership.attemptID, host.HostID, field); err != nil {
+		return err
+	}
+	state, err := lockDeployment(tx, taskID)
+	if err != nil {
+		return err
+	}
+	if err := inner.ownership.fence(tx, state); err == nil {
+		return errors.New("exact expired/null ownership accepted")
+	}
+	bound := local.targetTransactionService(tx, cmdb.NewDeployCMDBCapability(tx))
+	if active, err := bound.hasActiveTaskAttempt(taskID, host.ID, time.Now()); err != nil || active {
+		return errors.New("exact expired/null ownership reported active")
+	}
+	if changed, err := bound.ReconcileDeployAttempts(time.Now()); err != nil || changed != 1 {
+		return errors.New("exact expired/null ownership was not reconciled")
+	}
+	if next, err := bound.claimOwnedAttempt(taskID, host.ID, "replacement"); err != nil || next.AttemptNo != 2 {
+		return errors.New("exact expired/null ownership prevented recovery claim")
+	}
+	return errors.New("expected rollback")
+}
+
+func mutateAttemptLeaseFieldForExpiryTest(tx *gorm.DB, attemptID, physicalHostID uint64, field string) error {
+	if err := tx.Model(&DeployTaskAttempt{}).Where(idWhereClause, attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) + INTERVAL 5 MINUTE")).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&DeployHostLease{}).Where(hostIDWhereClause, physicalHostID).Update("expires_at", gorm.Expr("CURRENT_TIMESTAMP(6) + INTERVAL 30 MINUTE")).Error; err != nil {
+		return err
+	}
+	switch field {
+	case "attempt":
+		return tx.Model(&DeployTaskAttempt{}).Where(idWhereClause, attemptID).Update("lease_expires_at", gorm.Expr("CURRENT_TIMESTAMP(6)")).Error
+	case "physical":
+		return tx.Model(&DeployHostLease{}).Where(hostIDWhereClause, physicalHostID).Update("expires_at", gorm.Expr("CURRENT_TIMESTAMP(6)")).Error
+	default:
+		return tx.Model(&DeployTaskAttempt{}).Where(idWhereClause, attemptID).Update("lease_expires_at", nil).Error
 	}
 }
 

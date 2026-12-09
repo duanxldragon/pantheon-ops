@@ -18,6 +18,8 @@ var (
 	ErrLeaseHolderEmpty = errors.New("sync.lease.holder_empty")
 )
 
+const syncLeaseRedisPrefix = "pantheon:sync:lease:"
+
 // LeaseManager provides single-cluster / single-source distributed mutual
 // exclusion backed by MySQL CAS (`biz_sync_lease`) with monotonic fencing
 // tokens and optional Redis fast-path coordination.
@@ -64,22 +66,34 @@ func (m *LeaseManager) Acquire(ctx context.Context, key, holderID string, ttl ti
 		ttl = 60 * time.Second
 	}
 
+	if m.isBlockedByRedisFastPath(ctx, key, holderID, ttl) {
+		return 0, false, nil
+	}
+
 	now := m.now()
 	expiresAt := now.Add(ttl)
 
-	// Optional Redis fast-path guard when configured.
-	if m.rdb != nil {
-		redisKey := "pantheon:sync:lease:" + key
-		ok, err := m.rdb.SetNX(ctx, redisKey, holderID, ttl).Result()
-		if err == nil && !ok {
-			existingHolder, getErr := m.rdb.Get(ctx, redisKey).Result()
-			if getErr == nil && existingHolder != holderID {
-				return 0, false, nil
-			}
-		}
+	token, acquired, err := m.tryTakeoverOrRenew(ctx, key, holderID, now, expiresAt)
+	if err != nil || acquired {
+		return token, acquired, err
 	}
+	return m.tryInsertInitialLease(ctx, key, holderID, now, expiresAt)
+}
 
-	// Step 1: Try atomic CAS takeover of an expired lease or renewal by the same holder.
+func (m *LeaseManager) isBlockedByRedisFastPath(ctx context.Context, key, holderID string, ttl time.Duration) bool {
+	if m.rdb == nil {
+		return false
+	}
+	redisKey := syncLeaseRedisPrefix + key
+	ok, err := m.rdb.SetNX(ctx, redisKey, holderID, ttl).Result()
+	if err != nil || ok {
+		return false
+	}
+	existingHolder, getErr := m.rdb.Get(ctx, redisKey).Result()
+	return getErr == nil && existingHolder != holderID
+}
+
+func (m *LeaseManager) tryTakeoverOrRenew(ctx context.Context, key, holderID string, now, expiresAt time.Time) (uint64, bool, error) {
 	res := m.db.WithContext(ctx).Model(&SyncLease{}).
 		Where("lease_key = ? AND (expires_at < ? OR holder_id = ?)", key, now, holderID).
 		Updates(map[string]any{
@@ -91,15 +105,17 @@ func (m *LeaseManager) Acquire(ctx context.Context, key, holderID string, ttl ti
 	if res.Error != nil {
 		return 0, false, res.Error
 	}
-	if res.RowsAffected == 1 {
-		var row SyncLease
-		if err := m.db.WithContext(ctx).Where("lease_key = ? AND holder_id = ?", key, holderID).First(&row).Error; err != nil {
-			return 0, false, err
-		}
-		return row.FencingToken, true, nil
+	if res.RowsAffected != 1 {
+		return 0, false, nil
 	}
+	var row SyncLease
+	if err := m.db.WithContext(ctx).Where("lease_key = ? AND holder_id = ?", key, holderID).First(&row).Error; err != nil {
+		return 0, false, err
+	}
+	return row.FencingToken, true, nil
+}
 
-	// Step 2: Try atomic insert if no lease row exists yet (ON DUPLICATE KEY DO NOTHING).
+func (m *LeaseManager) tryInsertInitialLease(ctx context.Context, key, holderID string, now, expiresAt time.Time) (uint64, bool, error) {
 	newLease := SyncLease{
 		LeaseKey:     key,
 		HolderID:     holderID,
@@ -116,8 +132,6 @@ func (m *LeaseManager) Acquire(ctx context.Context, key, holderID string, ttl ti
 	if insertRes.RowsAffected == 1 {
 		return newLease.FencingToken, true, nil
 	}
-
-	// Row exists and is currently held by another live replica.
 	return 0, false, nil
 }
 
@@ -140,7 +154,7 @@ func (m *LeaseManager) Renew(ctx context.Context, key, holderID string, fencingT
 		return false, res.Error
 	}
 	if res.RowsAffected == 1 && m.rdb != nil {
-		_ = m.rdb.Expire(ctx, "pantheon:sync:lease:"+key, ttl).Err()
+		_ = m.rdb.Expire(ctx, syncLeaseRedisPrefix+key, ttl).Err()
 	}
 	return res.RowsAffected == 1, nil
 }
@@ -154,7 +168,7 @@ func (m *LeaseManager) Release(ctx context.Context, key, holderID string) error 
 		Where("lease_key = ? AND holder_id = ?", key, holderID).
 		Delete(&SyncLease{}).Error
 	if m.rdb != nil {
-		redisKey := "pantheon:sync:lease:" + key
+		redisKey := syncLeaseRedisPrefix + key
 		if existing, getErr := m.rdb.Get(ctx, redisKey).Result(); getErr == nil && existing == holderID {
 			_ = m.rdb.Del(ctx, redisKey).Err()
 		}

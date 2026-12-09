@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   Button,
   Card,
@@ -117,6 +118,378 @@ function resolveStepTemplateEntry(
     return getDeployFixedTemplateCatalogEntry(stepPackage?.templateCode);
   }
   return null;
+}
+
+type RawTemplateStepRow = NonNullable<DeployTemplateRow['steps']>[number];
+
+function mapTemplateStepToFormValue(
+  step: RawTemplateStepRow,
+  fallbackSchema?: Record<string, unknown>,
+) {
+  const conditionSource = step.condition || step.stepConfig?.condition;
+  return {
+    stepCode: step.stepCode,
+    stepName: step.stepName,
+    stepType: step.stepType || 'package',
+    packageId: step.packageId || undefined,
+    action: step.action,
+    parameterValues: buildInitialTemplateValues(step.templateParams || fallbackSchema || {}),
+    scriptContent: stringifyValue(step.stepConfig?.script, ''),
+    precheckCommand: stringifyValue(step.stepConfig?.precheckCommand, ''),
+    postcheckCommand: stringifyValue(step.stepConfig?.postcheckCommand, ''),
+    dependencies: step.dependencies || stringArrayValue(step.stepConfig?.dependencies),
+    conditionType: stringifyValue(readConfigField(conditionSource, 'type'), 'always'),
+    conditionParamKey: stringifyValue(readConfigField(conditionSource, 'key'), ''),
+    conditionParamValue: stringifyValue(readConfigField(conditionSource, 'value'), ''),
+    failurePolicy: step.failurePolicy || stringifyValue(step.stepConfig?.failurePolicy, 'fail_fast'),
+    continueOnHostFailure: Boolean(step.continueOnHostFailure),
+    platformScripts: extractPlatformScripts(step.stepConfig?.platformScripts),
+  };
+}
+
+function buildEditTemplateFormValues(row: DeployTemplateRow): Partial<TemplateFormValues> {
+  const defaultSingleStep = {
+    stepName: row.name,
+    stepType: 'package' as const,
+    action: row.defaultAction || ('install' as const),
+    packageId: row.packageId || undefined,
+    conditionType: 'always',
+    failurePolicy: 'fail_fast',
+    continueOnHostFailure: false,
+    platformScripts: {},
+  };
+  return {
+    name: row.name,
+    version: row.version,
+    category: row.category,
+    status: (row.status as 'enabled' | 'disabled') || 'enabled',
+    executionMode: row.executionMode || 'fixed',
+    defaultAction: row.defaultAction || 'install',
+    packageId: row.packageId || undefined,
+    description: row.description,
+    parameterValues: buildInitialTemplateValues(row.parameterSchema || {}),
+    variableEntries: toTemplateVariableEntries(row.parameterSchema || {}),
+    steps: row.steps?.length
+      ? row.steps.map((step) => mapTemplateStepToFormValue(step, row.parameterSchema))
+      : [defaultSingleStep],
+  };
+}
+
+function buildTemplatePayloadFromValues(
+  values: TemplateFormValues,
+  packageMap: Map<number, DeployPackageRow>,
+): DeployTemplatePayload {
+  const parameterSchema = {
+    ...serializeTemplateVariableEntries(values.variableEntries),
+    ...buildTemplateDefaultParams(values.parameterValues),
+  };
+  return {
+    name: values.name,
+    version: values.version,
+    category: values.category,
+    status: values.status,
+    executionMode: values.executionMode,
+    defaultAction: values.defaultAction,
+    packageId: values.packageId,
+    description: values.description,
+    parameterSchema,
+    steps: (values.steps || []).map((step, index) => {
+      const stepPackage = packageMap.get(Number(step.packageId || values.packageId || 0));
+      const stepType = step.stepType || 'package';
+      return {
+        stepCode: (step.stepCode || `step_${index + 1}`).trim(),
+        stepName: (step.stepName || stepPackage?.name || `step_${index + 1}`).trim(),
+        stepType,
+        action: step.action || values.defaultAction,
+        packageId: stepType === 'package' ? (step.packageId || values.packageId) : step.packageId,
+        templateParams: buildTemplateStepParams(step, stepPackage, parameterSchema),
+        dependencies: step.dependencies || [],
+        condition: buildTemplateStepCondition(step),
+        failurePolicy: step.failurePolicy || 'fail_fast',
+        continueOnHostFailure: Boolean(step.continueOnHostFailure),
+        stepConfig: buildTemplateStepConfig(step, stepType),
+        sort: index + 1,
+      };
+    }),
+  };
+}
+
+function TemplateStepsColumnCell({
+  row,
+  t,
+}: Readonly<{
+  row: DeployTemplateRow;
+  t: TFunction;
+}>) {
+  const steps = row.steps || [];
+  return (
+    <Space direction="vertical" size={2}>
+      <span>{t('business.deploy.template.stepCountValue', { count: row.stepCount || 0 })}</span>
+      <Space size={6} wrap>
+        {steps.length > 0 ? (
+          steps.map((step) => {
+            const stepType = step.stepType || 'package';
+            const stepLabel = step.stepName || step.packageName || '-';
+            const stepTypeLabel = t(`business.deploy.template.stepType.${stepType}`);
+            return (
+              <Tag
+                key={`${row.id}-${step.id || step.stepCode}`}
+                color={templateStepTypeColorMap[stepType] || 'gray'}
+              >
+                {`${stepLabel} / ${stepTypeLabel}`}
+              </Tag>
+            );
+          })
+        ) : (
+          <Typography.Text type="secondary">-</Typography.Text>
+        )}
+      </Space>
+    </Space>
+  );
+}
+
+function TemplateActionsColumnCell({
+  row,
+  t,
+  canDeployTask,
+  canUpdate,
+  canDelete,
+  openDetail,
+  onDeploy,
+  openEdit,
+  handleDelete,
+}: Readonly<{
+  row: DeployTemplateRow;
+  t: TFunction;
+  canDeployTask: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  openDetail: (row: DeployTemplateRow) => void;
+  onDeploy: (row: DeployTemplateRow) => void;
+  openEdit: (row: DeployTemplateRow) => void;
+  handleDelete: (id: number) => Promise<void>;
+}>) {
+  return (
+    <Space className="system-list__actions">
+      <Button type="text" size="small" icon={<IconEye />} onClick={() => openDetail(row)}>
+        {t('common.detail')}
+      </Button>
+      {canDeployTask && row.status === 'enabled' ? (
+        <Button type="text" size="small" onClick={() => onDeploy(row)}>
+          {t('business.deploy.task.create')}
+        </Button>
+      ) : null}
+      {canUpdate ? (
+        <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
+          {t('common.edit')}
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Popconfirm
+          title={t('business.deploy.template.deleteConfirm')}
+          onOk={() => void handleDelete(row.id)}
+        >
+          <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+            {t('common.delete')}
+          </Button>
+        </Popconfirm>
+      ) : null}
+    </Space>
+  );
+}
+
+function buildDeployTemplateColumns({
+  t,
+  packageMap,
+  canDeployTask,
+  canUpdate,
+  canDelete,
+  openDetail,
+  onDeploy,
+  openEdit,
+  handleDelete,
+}: {
+  t: TFunction;
+  packageMap: Map<number, DeployPackageRow>;
+  canDeployTask: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  openDetail: (row: DeployTemplateRow) => void;
+  onDeploy: (row: DeployTemplateRow) => void;
+  openEdit: (row: DeployTemplateRow) => void;
+  handleDelete: (id: number) => Promise<void>;
+}): ColumnProps<DeployTemplateRow>[] {
+  return [
+    { title: t('business.deploy.template.name'), dataIndex: 'name', width: 180 },
+    { title: t('business.deploy.template.version'), dataIndex: 'version', width: 120 },
+    {
+      title: t('business.deploy.template.category'),
+      dataIndex: 'category',
+      width: 140,
+      render: (_: unknown, row) => row.category || '-',
+    },
+    {
+      title: t('business.deploy.template.mode'),
+      dataIndex: 'executionMode',
+      width: 180,
+      render: (_: unknown, row) => (
+        <Space size={8} wrap>
+          <Tag>{t(`business.deploy.package.executionMode.${row.executionMode}`)}</Tag>
+          <Tag color="arcoblue">{t(`business.deploy.task.action.${row.defaultAction}`)}</Tag>
+        </Space>
+      ),
+    },
+    {
+      title: t('business.deploy.template.steps'),
+      dataIndex: 'stepCount',
+      width: TABLE_COLUMN_WIDTH.treeLabel,
+      render: (_: unknown, row) => <TemplateStepsColumnCell row={row} t={t} />,
+    },
+    {
+      title: t('business.deploy.template.package'),
+      dataIndex: 'packageName',
+      width: 220,
+      render: (_: unknown, row) => {
+        const pkg = row.packageId ? packageMap.get(row.packageId) : undefined;
+        return (
+          <Space direction="vertical" size={2}>
+            <span>{row.packageName ? `${row.packageName} ${row.packageVersion}` : '-'}</span>
+            {pkg?.sourceFileName ? (
+              <Typography.Text type="secondary">{pkg.sourceFileName}</Typography.Text>
+            ) : null}
+          </Space>
+        );
+      },
+    },
+    {
+      title: t('business.deploy.template.status'),
+      dataIndex: 'status',
+      width: 100,
+      render: (_: unknown, row) => (
+        <Tag color={templateStatusColorMap[row.status] || 'gray'}>
+          {t(`business.deploy.package.status.${row.status}`)}
+        </Tag>
+      ),
+    },
+    { title: t('business.deploy.template.description'), dataIndex: 'description', ellipsis: true },
+    {
+      title: t('common.action'),
+      width: TABLE_ACTION_COLUMN_WIDTH.wide,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <TemplateActionsColumnCell
+          row={row}
+          t={t}
+          canDeployTask={canDeployTask}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          openDetail={openDetail}
+          onDeploy={onDeploy}
+          openEdit={openEdit}
+          handleDelete={handleDelete}
+        />
+      ),
+    },
+  ];
+}
+
+function renderTemplatePrefixActions(args: {
+  t: TFunction;
+  canCreate: boolean;
+  canExport: boolean;
+  canImport: boolean;
+  onExport: () => void;
+  onImport: (file: File) => void;
+  onOpenCreate: () => void;
+}) {
+  const hasUtility = args.canExport || args.canImport;
+  if (!args.canCreate && !hasUtility) {
+    return undefined;
+  }
+  const utilityNode = hasUtility ? (
+    <Space>
+      {args.canExport ? (
+        <Button icon={<IconDownload />} onClick={args.onExport}>
+          {args.t('common.export')}
+        </Button>
+      ) : null}
+      {args.canImport ? (
+        <ImportCsvButton onSelect={args.onImport}>{args.t('common.import')}</ImportCsvButton>
+      ) : null}
+    </Space>
+  ) : undefined;
+  const primaryNode = args.canCreate ? (
+    <Button type="primary" icon={<IconPlus />} onClick={args.onOpenCreate}>
+      {args.t('common.add')}
+    </Button>
+  ) : undefined;
+  return <ListHeaderActions utility={utilityNode} primary={primaryNode} />;
+}
+
+function DeployTemplateBatchBar({
+  selectedCount,
+  submitting,
+  canCreate,
+  canExport,
+  canImport,
+  canDelete,
+  onClear,
+  onExport,
+  onImport,
+  onOpenCreate,
+  onBatchDelete,
+}: Readonly<{
+  selectedCount: number;
+  submitting: boolean;
+  canCreate: boolean;
+  canExport: boolean;
+  canImport: boolean;
+  canDelete: boolean;
+  onClear: () => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
+  onOpenCreate: () => void;
+  onBatchDelete: () => void;
+}>) {
+  const { t } = useTranslation();
+  const isDeleteDisabled = selectedCount === 0 || submitting;
+
+  return (
+    <TableBatchActionBar
+      selectedCount={selectedCount}
+      selectedText={t('common.selectedCount', { count: selectedCount })}
+      clearText={t('common.clearSelection')}
+      clearSuccessText={t('common.clearSelectionSuccess')}
+      onClear={onClear}
+      prefixActions={renderTemplatePrefixActions({
+        t,
+        canCreate,
+        canExport,
+        canImport,
+        onExport,
+        onImport,
+        onOpenCreate,
+      })}
+      actions={
+        canDelete ? (
+          <Popconfirm
+            title={t('common.deleteConfirm')}
+            onOk={onBatchDelete}
+            disabled={isDeleteDisabled}
+          >
+            <Button
+              status="danger"
+              icon={<IconDelete />}
+              disabled={isDeleteDisabled}
+              loading={submitting}
+            >
+              {t('common.deleteSelected')}
+            </Button>
+          </Popconfirm>
+        ) : undefined
+      }
+    />
+  );
 }
 
 export default function DeployTemplateList() {
@@ -304,38 +677,7 @@ export default function DeployTemplateList() {
     setActiveStepIndex(null);
     setCollapsedSteps({});
     setSelectedDefaultPackageId(row.packageId || undefined);
-    form.setFieldsValue({
-      name: row.name,
-      version: row.version,
-      category: row.category,
-      status: (row.status as 'enabled' | 'disabled') || 'enabled',
-      executionMode: row.executionMode || 'fixed',
-      defaultAction: row.defaultAction || 'install',
-      packageId: row.packageId || undefined,
-      description: row.description,
-      parameterValues: buildInitialTemplateValues(row.parameterSchema || {}),
-      variableEntries: toTemplateVariableEntries(row.parameterSchema || {}),
-      steps: row.steps?.length
-        ? row.steps.map((step) => ({
-            stepCode: step.stepCode,
-            stepName: step.stepName,
-            stepType: step.stepType || 'package',
-            packageId: step.packageId || undefined,
-            action: step.action,
-            parameterValues: buildInitialTemplateValues(step.templateParams || row.parameterSchema || {}),
-            scriptContent: stringifyValue(step.stepConfig?.script, ''),
-            precheckCommand: stringifyValue(step.stepConfig?.precheckCommand, ''),
-            postcheckCommand: stringifyValue(step.stepConfig?.postcheckCommand, ''),
-            dependencies: step.dependencies || stringArrayValue(step.stepConfig?.dependencies),
-            conditionType: stringifyValue(readConfigField(step.condition || step.stepConfig?.condition, 'type'), 'always'),
-            conditionParamKey: stringifyValue(readConfigField(step.condition || step.stepConfig?.condition, 'key'), ''),
-            conditionParamValue: stringifyValue(readConfigField(step.condition || step.stepConfig?.condition, 'value'), ''),
-            failurePolicy: step.failurePolicy || stringifyValue(step.stepConfig?.failurePolicy, 'fail_fast'),
-            continueOnHostFailure: Boolean(step.continueOnHostFailure),
-            platformScripts: extractPlatformScripts(step.stepConfig?.platformScripts),
-          }))
-        : [{ stepName: row.name, stepType: 'package', action: row.defaultAction || 'install', packageId: row.packageId || undefined, conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} }],
-    });
+    form.setFieldsValue(buildEditTemplateFormValues(row));
     setVisible(true);
   };
 
@@ -354,39 +696,7 @@ export default function DeployTemplateList() {
       focusStep(dag.firstErrorIndex);
       return;
     }
-    const parameterSchema = {
-      ...serializeTemplateVariableEntries(values.variableEntries),
-      ...buildTemplateDefaultParams(values.parameterValues),
-    };
-    const payload: DeployTemplatePayload = {
-      name: values.name,
-      version: values.version,
-      category: values.category,
-      status: values.status,
-      executionMode: values.executionMode,
-      defaultAction: values.defaultAction,
-      packageId: values.packageId,
-      description: values.description,
-      parameterSchema,
-      steps: (values.steps || []).map((step, index) => {
-        const stepPackage = packageMap.get(Number(step.packageId || values.packageId || 0));
-        const stepType = step.stepType || 'package';
-        return {
-          stepCode: (step.stepCode || `step_${index + 1}`).trim(),
-          stepName: (step.stepName || stepPackage?.name || `step_${index + 1}`).trim(),
-          stepType,
-          action: step.action || values.defaultAction,
-          packageId: stepType === 'package' ? (step.packageId || values.packageId) : step.packageId,
-          templateParams: buildTemplateStepParams(step, stepPackage, parameterSchema),
-          dependencies: step.dependencies || [],
-          condition: buildTemplateStepCondition(step),
-          failurePolicy: step.failurePolicy || 'fail_fast',
-          continueOnHostFailure: Boolean(step.continueOnHostFailure),
-          stepConfig: buildTemplateStepConfig(step, stepType),
-          sort: index + 1,
-        };
-      }),
-    };
+    const payload = buildTemplatePayloadFromValues(values, packageMap);
     setSubmitting(true);
     try {
       if (editing) {
@@ -432,107 +742,17 @@ export default function DeployTemplateList() {
     setDetailVisible(true);
   };
 
-  const columns: ColumnProps<DeployTemplateRow>[] = [
-    { title: t('business.deploy.template.name'), dataIndex: 'name', width: 180 },
-    { title: t('business.deploy.template.version'), dataIndex: 'version', width: 120 },
-    {
-      title: t('business.deploy.template.category'),
-      dataIndex: 'category',
-      width: 140,
-      render: (_: unknown, row) => row.category || '-',
-    },
-    {
-      title: t('business.deploy.template.mode'),
-      dataIndex: 'executionMode',
-      width: 180,
-      render: (_: unknown, row) => (
-        <Space size={8} wrap>
-          <Tag>{t(`business.deploy.package.executionMode.${row.executionMode}`)}</Tag>
-          <Tag color="arcoblue">{t(`business.deploy.task.action.${row.defaultAction}`)}</Tag>
-        </Space>
-      ),
-    },
-    {
-      title: t('business.deploy.template.steps'),
-      dataIndex: 'stepCount',
-      width: TABLE_COLUMN_WIDTH.treeLabel,
-      render: (_: unknown, row) => (
-        <Space direction="vertical" size={2}>
-          <span>{t('business.deploy.template.stepCountValue', { count: row.stepCount || 0 })}</span>
-          <Space size={6} wrap>
-            {(row.steps || []).length > 0 ? (
-              row.steps.map((step) => (
-                <Tag
-                  key={`${row.id}-${step.id || step.stepCode}`}
-                  color={templateStepTypeColorMap[step.stepType || 'package'] || 'gray'}
-                >
-                  {(step.stepName || step.packageName || '-') + ' / ' + t(`business.deploy.template.stepType.${step.stepType || 'package'}`)}
-                </Tag>
-              ))
-            ) : (
-              <Typography.Text type="secondary">-</Typography.Text>
-            )}
-          </Space>
-        </Space>
-      ),
-    },
-    {
-      title: t('business.deploy.template.package'),
-      dataIndex: 'packageName',
-      width: 220,
-      render: (_: unknown, row) => {
-        const pkg = row.packageId ? packageMap.get(row.packageId) : undefined;
-        return (
-          <Space direction="vertical" size={2}>
-            <span>{row.packageName ? `${row.packageName} ${row.packageVersion}` : '-'}</span>
-            {pkg?.sourceFileName ? (
-              <Typography.Text type="secondary">{pkg.sourceFileName}</Typography.Text>
-            ) : null}
-          </Space>
-        );
-      },
-    },
-    {
-      title: t('business.deploy.template.status'),
-      dataIndex: 'status',
-      width: 100,
-      render: (_: unknown, row) => (
-        <Tag color={templateStatusColorMap[row.status] || 'gray'}>
-          {t(`business.deploy.package.status.${row.status}`)}
-        </Tag>
-      ),
-    },
-    { title: t('business.deploy.template.description'), dataIndex: 'description', ellipsis: true },
-    {
-      title: t('common.action'),
-      width: TABLE_ACTION_COLUMN_WIDTH.wide,
-      fixed: 'right',
-      render: (_: unknown, row) => (
-        <Space className="system-list__actions">
-          <Button type="text" size="small" icon={<IconEye />} onClick={() => openDetail(row)}>
-            {t('common.detail')}
-          </Button>
-          {canDeployTask && row.status === 'enabled' ? (
-            <Button type="text" size="small" onClick={() => navigate(`/business/deploy/task?templateId=${row.id}`)}>
-              {t('business.deploy.task.create')}
-            </Button>
-          ) : null}
-          {canUpdate ? (
-            <Button type="text" size="small" icon={<IconEdit />} onClick={() => openEdit(row)}>
-              {t('common.edit')}
-            </Button>
-          ) : null}
-          {canDelete ? (
-            <Popconfirm title={t('business.deploy.template.deleteConfirm')} onOk={() => handleDelete(row.id)}>
-              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                {t('common.delete')}
-              </Button>
-            </Popconfirm>
-          ) : null}
-        </Space>
-      ),
-    },
-  ];
+  const columns = buildDeployTemplateColumns({
+    t,
+    packageMap,
+    canDeployTask,
+    canUpdate,
+    canDelete,
+    openDetail,
+    onDeploy: (row) => navigate(`/business/deploy/task?templateId=${row.id}`),
+    openEdit,
+    handleDelete,
+  });
 
   if (loading && data.length === 0) {
     return <PageContainer><PageLoading /></PageContainer>;
@@ -586,57 +806,24 @@ export default function DeployTemplateList() {
             setPage(1);
           }}
         />
-        <TableBatchActionBar
+        <DeployTemplateBatchBar
           selectedCount={selectedRowKeys.length}
-          selectedText={t('common.selectedCount', { count: selectedRowKeys.length })}
-          clearText={t('common.clearSelection')}
-          clearSuccessText={t('common.clearSelectionSuccess')}
+          submitting={submitting}
+          canCreate={canCreate}
+          canExport={canExport}
+          canImport={canImport}
+          canDelete={canDelete}
           onClear={() => setSelectedRowKeys([])}
-          prefixActions={
-            canCreate || canExport || canImport ? (
-              <ListHeaderActions
-                utility={
-                  canExport || canImport ? (
-                    <Space>
-                      {canExport ? (
-                        <Button icon={<IconDownload />} onClick={() => { void exportDeployTemplates({ keyword: queryKeyword, status: queryStatus }); }}>{t('common.export')}</Button>
-                      ) : null}
-                      {canImport ? (
-                        <ImportCsvButton onSelect={(file) => { void handleImport(file); }}>{t('common.import')}</ImportCsvButton>
-                      ) : null}
-                    </Space>
-                  ) : undefined
-                }
-                primary={
-                  canCreate ? (
-                    <Button type="primary" icon={<IconPlus />} onClick={openCreate}>
-                      {t('common.add')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : undefined
-          }
-          actions={
-            canDelete ? (
-              <Popconfirm
-                title={t('common.deleteConfirm')}
-                onOk={() => {
-                  void handleBatchDelete();
-                }}
-                disabled={selectedRowKeys.length === 0 || submitting}
-              >
-                <Button
-                  status="danger"
-                  icon={<IconDelete />}
-                  disabled={selectedRowKeys.length === 0 || submitting}
-                  loading={submitting}
-                >
-                  {t('common.deleteSelected')}
-                </Button>
-              </Popconfirm>
-            ) : undefined
-          }
+          onExport={() => {
+            void exportDeployTemplates({ keyword: queryKeyword, status: queryStatus });
+          }}
+          onImport={(file) => {
+            void handleImport(file);
+          }}
+          onOpenCreate={openCreate}
+          onBatchDelete={() => {
+            void handleBatchDelete();
+          }}
         />
         <Card className="page-panel system-list__table-card">
           {data.length === 0 ? (
@@ -1170,7 +1357,7 @@ function TemplateDetailModal({
           stepName: step.stepName,
           stepType: step.stepType,
           action: step.action || record?.defaultAction,
-          failurePolicy: String(readConfigField(step.stepConfig, 'failurePolicy') || '') || undefined,
+          failurePolicy: stringifyValue(readConfigField(step.stepConfig, 'failurePolicy'), '') || undefined,
           dependencies: stringArrayValue(step.stepConfig?.dependencies),
         })),
       ),

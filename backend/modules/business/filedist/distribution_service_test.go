@@ -55,7 +55,16 @@ func TestCreateTaskPreservesExplicitZeroRetries(t *testing.T) {
 	if err := db.First(&task, created.ID).Error; err != nil {
 		t.Fatalf("load snapshot: %v", err)
 	}
-	if strings.Contains(string(task.Targets), dto.Targets[0].Password) || strings.Contains(string(task.Targets), dto.Targets[0].PrivateKey) {
+	assertSanitizedTaskSnapshot(t, task, dto.Targets[0])
+	assertEncryptedTargetCredentials(t, target, dto.Targets[0])
+	if dto.Targets[0].Password != "fixture-password-never-in-snapshot" || dto.Targets[0].PrivateKey != "fixture-key-never-in-snapshot" {
+		t.Fatal("caller-owned request was mutated")
+	}
+}
+
+func assertSanitizedTaskSnapshot(t *testing.T, task DistributionTask, expected TargetConfig) {
+	t.Helper()
+	if strings.Contains(string(task.Targets), expected.Password) || strings.Contains(string(task.Targets), expected.PrivateKey) {
 		t.Fatal("task snapshot contains plaintext credentials")
 	}
 	var snapshot []map[string]interface{}
@@ -67,17 +76,18 @@ func TestCreateTaskPreservesExplicitZeroRetries(t *testing.T) {
 			t.Fatalf("credential field persisted in snapshot: %s", key)
 		}
 	}
-	if snapshot[0]["host"] != dto.Targets[0].Host || snapshot[0]["targetPath"] != dto.Targets[0].TargetPath {
+	if snapshot[0]["host"] != expected.Host || snapshot[0]["targetPath"] != expected.TargetPath {
 		t.Fatal("nonsecret target facts changed")
 	}
-	for _, pair := range [][2]string{{target.Password, dto.Targets[0].Password}, {target.PrivateKey, dto.Targets[0].PrivateKey}} {
+}
+
+func assertEncryptedTargetCredentials(t *testing.T, target DistributionTarget, expected TargetConfig) {
+	t.Helper()
+	for _, pair := range [][2]string{{target.Password, expected.Password}, {target.PrivateKey, expected.PrivateKey}} {
 		plain, err := secrets.Decrypt(pair[0])
 		if err != nil || plain != pair[1] || pair[0] == pair[1] {
 			t.Fatal("encrypted execution credential was lost or stored in plaintext")
 		}
-	}
-	if dto.Targets[0].Password != "fixture-password-never-in-snapshot" || dto.Targets[0].PrivateKey != "fixture-key-never-in-snapshot" {
-		t.Fatal("caller-owned request was mutated")
 	}
 }
 

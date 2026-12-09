@@ -12,6 +12,51 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func assertCreateIsRegistrationOnly(t *testing.T, submitted string) {
+	t.Helper()
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&HelmRelease{}); err != nil {
+		t.Fatalf("migrate helm release: %v", err)
+	}
+	svc := NewHelmService(db)
+
+	rec, err := svc.Create(CreateHelmReleaseRequest{
+		Name:      "redis",
+		ClusterID: 1,
+		Namespace: "prod",
+		Chart:     "redis",
+		Version:   "1.0.0",
+		Status:    submitted,
+	}, "1")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if rec.Status != registeredStatus {
+		t.Fatalf("returned status = %q; want %q (submitted %q ignored)", rec.Status, registeredStatus, submitted)
+	}
+	if rec.EffectiveStatus != registeredStatus {
+		t.Fatalf("returned effectiveStatus = %q; want %q", rec.EffectiveStatus, registeredStatus)
+	}
+	if rec.StoredStatus != registeredStatus {
+		t.Fatalf("returned storedStatus = %q; want %q", rec.StoredStatus, registeredStatus)
+	}
+
+	var persisted HelmRelease
+	if err := db.First(&persisted, rec.ID).Error; err != nil {
+		t.Fatalf("reload persisted: %v", err)
+	}
+	if persisted.Status != registeredStatus {
+		t.Fatalf("persisted status = %q; want %q (submitted %q must not be recorded)",
+			persisted.Status, registeredStatus, submitted)
+	}
+	if persisted.EffectiveStatus != "" {
+		t.Fatalf("effectiveStatus must be a response-only field, got persisted value %q", persisted.EffectiveStatus)
+	}
+	if persisted.StoredStatus != "" {
+		t.Fatalf("storedStatus must be a response-only field, got persisted value %q", persisted.StoredStatus)
+	}
+}
+
 // TestCreateForcedMisleadingStatusIsRegistrationOnly verifies that a caller
 // cannot make a registration row claim a Helm runtime state through Create:
 // empty, forced "deployed" and arbitrary runtime-looking statuses all persist
@@ -27,48 +72,51 @@ func TestCreateForcedMisleadingStatusIsRegistrationOnly(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			db := testmysql.Open(t)
-			if err := db.AutoMigrate(&HelmRelease{}); err != nil {
-				t.Fatalf("migrate helm release: %v", err)
-			}
-			svc := NewHelmService(db)
-
-			rec, err := svc.Create(CreateHelmReleaseRequest{
-				Name:      "redis",
-				ClusterID: 1,
-				Namespace: "prod",
-				Chart:     "redis",
-				Version:   "1.0.0",
-				Status:    tc.submitted,
-			}, "1")
-			if err != nil {
-				t.Fatalf("create: %v", err)
-			}
-			if rec.Status != registeredStatus {
-				t.Fatalf("returned status = %q; want %q (submitted %q ignored)", rec.Status, registeredStatus, tc.submitted)
-			}
-			if rec.EffectiveStatus != registeredStatus {
-				t.Fatalf("returned effectiveStatus = %q; want %q", rec.EffectiveStatus, registeredStatus)
-			}
-			if rec.StoredStatus != registeredStatus {
-				t.Fatalf("returned storedStatus = %q; want %q", rec.StoredStatus, registeredStatus)
-			}
-
-			var persisted HelmRelease
-			if err := db.First(&persisted, rec.ID).Error; err != nil {
-				t.Fatalf("reload persisted: %v", err)
-			}
-			if persisted.Status != registeredStatus {
-				t.Fatalf("persisted status = %q; want %q (submitted %q must not be recorded)",
-					persisted.Status, registeredStatus, tc.submitted)
-			}
-			if persisted.EffectiveStatus != "" {
-				t.Fatalf("effectiveStatus must be a response-only field, got persisted value %q", persisted.EffectiveStatus)
-			}
-			if persisted.StoredStatus != "" {
-				t.Fatalf("storedStatus must be a response-only field, got persisted value %q", persisted.StoredStatus)
-			}
+			assertCreateIsRegistrationOnly(t, tc.submitted)
 		})
+	}
+}
+
+func assertListedRegistrationsNormalized(t *testing.T, items []HelmRelease) {
+	t.Helper()
+	got := make(map[string]HelmRelease, len(items))
+	for _, item := range items {
+		got[item.Name] = item
+	}
+	for _, name := range []string{"legacy-deployed", "legacy-other", "new"} {
+		item, ok := got[name]
+		if !ok {
+			t.Fatalf("missing %q in list response", name)
+		}
+		if item.EffectiveStatus != registeredStatus || item.Status != registeredStatus {
+			t.Fatalf("%q status/effectiveStatus = %q/%q; want registration-only %q", name, item.Status, item.EffectiveStatus, registeredStatus)
+		}
+	}
+	if got["legacy-deployed"].StoredStatus != "deployed" {
+		t.Fatalf("legacy stored provenance = %q; want preserved %q", got["legacy-deployed"].StoredStatus, "deployed")
+	}
+	if got["legacy-other"].StoredStatus != "failed" {
+		t.Fatalf("legacy stored provenance = %q; want preserved %q", got["legacy-other"].StoredStatus, "failed")
+	}
+	if got["new"].StoredStatus != registeredStatus {
+		t.Fatalf("new stored provenance = %q; want %q", got["new"].StoredStatus, registeredStatus)
+	}
+}
+
+func assertStoredProvenancePreserved(t *testing.T, stored []HelmRelease) {
+	t.Helper()
+	storedBy := make(map[string]string, len(stored))
+	for _, row := range stored {
+		storedBy[row.Name] = row.Status
+	}
+	if storedBy["legacy-deployed"] != "deployed" {
+		t.Fatalf("DB legacy row rewritten to %q; want preserved %q", storedBy["legacy-deployed"], "deployed")
+	}
+	if storedBy["legacy-other"] != "failed" {
+		t.Fatalf("DB legacy row rewritten to %q; want preserved %q", storedBy["legacy-other"], "failed")
+	}
+	if storedBy["new"] != registeredStatus {
+		t.Fatalf("DB new row status = %q; want %q", storedBy["new"], registeredStatus)
 	}
 }
 
@@ -105,51 +153,14 @@ func TestListResponseNormalizesLegacyStoredStatus(t *testing.T) {
 	if resp.Total != 3 {
 		t.Fatalf("total = %d; want 3", resp.Total)
 	}
-	got := make(map[string]HelmRelease, len(resp.Items))
-	for _, item := range resp.Items {
-		got[item.Name] = item
-	}
-
-	for _, name := range []string{"legacy-deployed", "legacy-other", "new"} {
-		item, ok := got[name]
-		if !ok {
-			t.Fatalf("missing %q in list response", name)
-		}
-		if item.EffectiveStatus != registeredStatus {
-			t.Fatalf("%q effectiveStatus = %q; want registration-only %q", name, item.EffectiveStatus, registeredStatus)
-		}
-		if item.Status != registeredStatus {
-			t.Fatalf("%q status = %q; want registration-only %q", name, item.Status, registeredStatus)
-		}
-	}
-	if got["legacy-deployed"].StoredStatus != "deployed" {
-		t.Fatalf("legacy stored provenance = %q; want preserved %q", got["legacy-deployed"].StoredStatus, "deployed")
-	}
-	if got["legacy-other"].StoredStatus != "failed" {
-		t.Fatalf("legacy stored provenance = %q; want preserved %q", got["legacy-other"].StoredStatus, "failed")
-	}
-	if got["new"].StoredStatus != registeredStatus {
-		t.Fatalf("new stored provenance = %q; want %q", got["new"].StoredStatus, registeredStatus)
-	}
+	assertListedRegistrationsNormalized(t, resp.Items)
 
 	// No destructive bulk rewrite in the DB.
 	var stored []HelmRelease
 	if err := db.Order("id ASC").Find(&stored).Error; err != nil {
 		t.Fatalf("reload stored rows: %v", err)
 	}
-	storedBy := make(map[string]string, len(stored))
-	for _, row := range stored {
-		storedBy[row.Name] = row.Status
-	}
-	if storedBy["legacy-deployed"] != "deployed" {
-		t.Fatalf("DB legacy row rewritten to %q; want preserved %q", storedBy["legacy-deployed"], "deployed")
-	}
-	if storedBy["legacy-other"] != "failed" {
-		t.Fatalf("DB legacy row rewritten to %q; want preserved %q", storedBy["legacy-other"], "failed")
-	}
-	if storedBy["new"] != registeredStatus {
-		t.Fatalf("DB new row status = %q; want %q", storedBy["new"], registeredStatus)
-	}
+	assertStoredProvenancePreserved(t, stored)
 }
 
 // TestHelmRegistrationCapabilityBoundaryHTTP drills the HTTP boundary: a
@@ -229,6 +240,59 @@ func TestHelmRegistrationCapabilityBoundaryHTTP(t *testing.T) {
 	}
 }
 
+type helmResponseState struct {
+	Name            string `json:"name"`
+	Status          string `json:"status"`
+	StoredStatus    string `json:"storedStatus"`
+	EffectiveStatus string `json:"effectiveStatus"`
+}
+
+func verifyHelmCreateProjection(t *testing.T, router *gin.Engine) {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/business/k8s/helm/releases", strings.NewReader(`{"name":"new","clusterId":1,"namespace":"prod","status":"deployed"}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	var envelope struct {
+		Code int               `json:"code"`
+		Data helmResponseState `json:"data"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Code != common.CodeSuccess || envelope.Data.Status != registeredStatus || envelope.Data.EffectiveStatus != registeredStatus || envelope.Data.StoredStatus != registeredStatus {
+		t.Fatalf("create registration projection: %+v", envelope)
+	}
+}
+
+func verifyHelmLegacyListProjection(t *testing.T, router *gin.Engine, legacyName string) {
+	t.Helper()
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/business/k8s/helm/releases", nil))
+	var envelope struct {
+		Code int `json:"code"`
+		Data struct {
+			Items []helmResponseState `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if envelope.Code != common.CodeSuccess {
+		t.Fatalf("list failed: code %d", envelope.Code)
+	}
+	for _, item := range envelope.Data.Items {
+		if item.Name != legacyName {
+			continue
+		}
+		if item.Status != registeredStatus || item.EffectiveStatus != registeredStatus || item.StoredStatus != "deployed" {
+			t.Fatalf("legacy registration projection: %+v", item)
+		}
+		return
+	}
+	t.Fatal("legacy registration missing")
+}
+
 func TestHelmResponsesProjectRegistrationStatusAndPreserveStoredStatus(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&HelmRelease{}); err != nil {
@@ -241,52 +305,11 @@ func TestHelmResponsesProjectRegistrationStatusAndPreserveStoredStatus(t *testin
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	NewHelmHandler(NewHelmService(db)).RegisterRoutes(router.Group("/api/v1/business/k8s"))
-	type responseState struct {
-		Name            string `json:"name"`
-		Status          string `json:"status"`
-		StoredStatus    string `json:"storedStatus"`
-		EffectiveStatus string `json:"effectiveStatus"`
-	}
 	t.Run("create", func(t *testing.T) {
-		request := httptest.NewRequest(http.MethodPost, "/api/v1/business/k8s/helm/releases", strings.NewReader(`{"name":"new","clusterId":1,"namespace":"prod","status":"deployed"}`))
-		request.Header.Set("Content-Type", "application/json")
-		response := httptest.NewRecorder()
-		router.ServeHTTP(response, request)
-		var envelope struct {
-			Code int           `json:"code"`
-			Data responseState `json:"data"`
-		}
-		if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
-			t.Fatal(err)
-		}
-		if envelope.Code != common.CodeSuccess || envelope.Data.Status != registeredStatus || envelope.Data.EffectiveStatus != registeredStatus || envelope.Data.StoredStatus != registeredStatus {
-			t.Fatalf("create registration projection: %+v", envelope)
-		}
+		verifyHelmCreateProjection(t, router)
 	})
 	t.Run("legacy-list", func(t *testing.T) {
-		response := httptest.NewRecorder()
-		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/business/k8s/helm/releases", nil))
-		var envelope struct {
-			Code int `json:"code"`
-			Data struct {
-				Items []responseState `json:"items"`
-			} `json:"data"`
-		}
-		if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
-			t.Fatal(err)
-		}
-		if envelope.Code != common.CodeSuccess {
-			t.Fatalf("list failed: code %d", envelope.Code)
-		}
-		for _, item := range envelope.Data.Items {
-			if item.Name == legacy.Name {
-				if item.Status != registeredStatus || item.EffectiveStatus != registeredStatus || item.StoredStatus != "deployed" {
-					t.Fatalf("legacy registration projection: %+v", item)
-				}
-				return
-			}
-		}
-		t.Fatal("legacy registration missing")
+		verifyHelmLegacyListProjection(t, router, legacy.Name)
 	})
 	var persisted HelmRelease
 	if err := db.First(&persisted, legacy.ID).Error; err != nil {

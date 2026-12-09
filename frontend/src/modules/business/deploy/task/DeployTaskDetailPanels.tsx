@@ -37,6 +37,7 @@ import type {
   DeployCredentialRow,
   DeployTaskHostRow,
   DeployTaskRow,
+  DeployTaskStepRow,
   StartDeployTaskPayload,
 } from '../api';
 import {
@@ -316,6 +317,316 @@ export interface TaskExecutionOutcomeCardProps {
   readonly onRetryMonitoringProbe: () => void;
 }
 
+type TaskOutcomeKind =
+  | 'unknown'
+  | 'accepted'
+  | 'running'
+  | 'paused'
+  | 'success'
+  | 'partial-failure'
+  | 'failed'
+  | 'canceled'
+  | 'draft';
+
+const OUTCOME_ALERT_TYPE_MAP: Record<TaskOutcomeKind, 'info' | 'success' | 'warning' | 'error'> = {
+  unknown: 'warning',
+  accepted: 'info',
+  running: 'info',
+  paused: 'warning',
+  success: 'success',
+  'partial-failure': 'error',
+  failed: 'error',
+  canceled: 'warning',
+  draft: 'info',
+};
+
+const OUTCOME_TITLE_KEY_MAP: Record<TaskOutcomeKind, string> = {
+  unknown: 'business.deploy.result.outcome.unknownTitle',
+  accepted: 'business.deploy.result.outcome.acceptedTitle',
+  running: 'business.deploy.result.outcome.runningTitle',
+  paused: 'business.deploy.result.outcome.pausedTitle',
+  success: 'business.deploy.result.outcome.successTitle',
+  'partial-failure': 'business.deploy.result.outcome.partialFailureTitle',
+  failed: 'business.deploy.result.outcome.failedTitle',
+  canceled: 'business.deploy.result.outcome.canceledTitle',
+  draft: 'business.deploy.result.outcome.draftTitle',
+};
+
+const OUTCOME_DESC_KEY_MAP: Record<TaskOutcomeKind, string> = {
+  unknown: 'business.deploy.result.outcome.unknownDesc',
+  accepted: 'business.deploy.result.outcome.acceptedDesc',
+  running: 'business.deploy.result.outcome.runningDesc',
+  paused: 'business.deploy.result.outcome.pausedDesc',
+  success: 'business.deploy.result.outcome.successDesc',
+  'partial-failure': 'business.deploy.result.outcome.partialFailureDesc',
+  failed: 'business.deploy.result.outcome.failedDesc',
+  canceled: 'business.deploy.result.outcome.canceledDesc',
+  draft: 'business.deploy.result.outcome.draftDesc',
+};
+
+function resolveTaskOutcomeKind(
+  task: DeployTaskRow,
+  justAccepted: boolean,
+  succeededCount: number,
+  failedCount: number,
+  unknownRemote: boolean,
+): TaskOutcomeKind {
+  if (unknownRemote) return 'unknown';
+  if (task.status === 'pending' || (justAccepted && task.status === 'draft')) return 'accepted';
+  if (['running', 'pause_requested', 'cancel_requested'].includes(task.status)) return 'running';
+  if (task.status === 'paused') return 'paused';
+  if (task.status === 'success') return 'success';
+  if (task.status === 'failed') {
+    return succeededCount > 0 && failedCount > 0 ? 'partial-failure' : 'failed';
+  }
+  if (task.status === 'canceled') return 'canceled';
+  return 'draft';
+}
+
+function buildFailedStepByHostMap(
+  failedHosts: DeployTaskHostRow[],
+  steps: DeployTaskStepRow[] | undefined,
+): Map<number, { stepKey: string; attemptNo: number }> {
+  const failedStepByHost = new Map<number, { stepKey: string; attemptNo: number }>();
+  const allSteps = steps ?? [];
+  for (const host of failedHosts) {
+    const failedStep = allSteps
+      .filter((step) => step.taskHostId === host.id && step.status === 'failed')
+      .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
+    if (failedStep) {
+      failedStepByHost.set(host.id, {
+        stepKey: failedStep.stepKey,
+        attemptNo: failedStep.attemptNo,
+      });
+    }
+  }
+  return failedStepByHost;
+}
+
+function formatFailedStepBadge(failedStep: { stepKey: string; attemptNo: number }): string {
+  return failedStep.attemptNo > 0
+    ? `${failedStep.stepKey} · #${failedStep.attemptNo}`
+    : failedStep.stepKey;
+}
+
+const MONITORING_STATUS_META: Record<
+  TaskMonitoringOutcome['status'],
+  { color: string; labelKey: string; hintKey?: string }
+> = {
+  enrolling: {
+    color: 'arcoblue',
+    labelKey: 'business.deploy.result.monitoringEnrolling',
+  },
+  up: {
+    color: 'green',
+    labelKey: 'business.deploy.result.monitoringUp',
+  },
+  'probe-failed': {
+    color: 'orange',
+    labelKey: 'business.deploy.result.monitoringProbeFailed',
+    hintKey: 'business.deploy.result.monitoringProbeDecoupledHint',
+  },
+  'enroll-failed': {
+    color: 'orange',
+    labelKey: 'business.deploy.result.monitoringEnrollFailed',
+    hintKey: 'business.deploy.result.monitoringEnrollDecoupledHint',
+  },
+};
+
+function MonitoringActionButtons({
+  t,
+  monitoringOutcome,
+  monitoringActionBusy,
+  canEnrollReturnHost,
+  canViewMonitoring,
+  canCreateMonitoring,
+  canProbeMonitoring,
+  onEnrollMonitoring,
+  onRetryMonitoringProbe,
+}: Readonly<{
+  t: TFunction;
+  monitoringOutcome: TaskMonitoringOutcome | null;
+  monitoringActionBusy: boolean;
+  canEnrollReturnHost: boolean;
+  canViewMonitoring: boolean;
+  canCreateMonitoring: boolean;
+  canProbeMonitoring: boolean;
+  onEnrollMonitoring: () => void;
+  onRetryMonitoringProbe: () => void;
+}>) {
+  const status = monitoringOutcome?.status;
+  const showOpenTarget =
+    canViewMonitoring && monitoringOutcome && (status === 'up' || status === 'probe-failed');
+
+  return (
+    <Space wrap>
+      {canProbeMonitoring && status === 'probe-failed' ? (
+        <Button size="small" loading={monitoringActionBusy} onClick={onRetryMonitoringProbe}>
+          {t('business.deploy.result.monitoringRetryProbe')}
+        </Button>
+      ) : null}
+      {canCreateMonitoring && status === 'enroll-failed' ? (
+        <Button size="small" loading={monitoringActionBusy} onClick={onEnrollMonitoring}>
+          {t('business.deploy.result.monitoringRetryEnroll')}
+        </Button>
+      ) : null}
+      {!monitoringOutcome && canEnrollReturnHost ? (
+        <Button
+          size="small"
+          type="secondary"
+          loading={monitoringActionBusy}
+          onClick={onEnrollMonitoring}
+        >
+          {t('business.deploy.result.monitoringOneClickEnroll')}
+        </Button>
+      ) : null}
+      {showOpenTarget ? (
+        <Link
+          to={`/business/observability/monitoring?host=${encodeURIComponent(monitoringOutcome.hostname || monitoringOutcome.hostIp)}&ip=${encodeURIComponent(monitoringOutcome.hostIp)}`}
+        >
+          <Button size="small" type={status === 'up' ? 'primary' : 'secondary'}>
+            {t('business.deploy.result.openMonitoring')}
+          </Button>
+        </Link>
+      ) : null}
+    </Space>
+  );
+}
+
+function TaskMonitoringBanner({
+  t,
+  monitoringOutcome,
+  monitoringActionBusy,
+  returnHost,
+  canViewMonitoring,
+  canCreateMonitoring,
+  canProbeMonitoring,
+  onEnrollMonitoring,
+  onRetryMonitoringProbe,
+}: Readonly<{
+  t: TFunction;
+  monitoringOutcome: TaskMonitoringOutcome | null;
+  monitoringActionBusy: boolean;
+  returnHost?: DeployTaskHostRow;
+  canViewMonitoring: boolean;
+  canCreateMonitoring: boolean;
+  canProbeMonitoring: boolean;
+  onEnrollMonitoring: () => void;
+  onRetryMonitoringProbe: () => void;
+}>) {
+  const canEnrollReturnHost = Boolean(
+    canCreateMonitoring && returnHost && returnHost.hostId > 0 && returnHost.hostIp,
+  );
+  if (!monitoringOutcome && !canEnrollReturnHost) {
+    return null;
+  }
+  const statusMeta = monitoringOutcome ? MONITORING_STATUS_META[monitoringOutcome.status] : null;
+  const secondaryHintKey = monitoringOutcome
+    ? statusMeta?.hintKey
+    : 'business.deploy.result.monitoringNotEnrolledHint';
+
+  return (
+    <div
+      className="deploy-result-monitoring"
+      aria-label={t('business.deploy.result.monitoringTitle')}
+    >
+      <div className="deploy-result-monitoring__meta">
+        <Space size={8} align="center" wrap>
+          <Typography.Text className="deploy-result-monitoring__title">
+            {t('business.deploy.result.monitoringTitle')}
+          </Typography.Text>
+          {statusMeta ? (
+            <Tag color={statusMeta.color} size="small">
+              {t(statusMeta.labelKey)}
+            </Tag>
+          ) : null}
+          {monitoringOutcome ? (
+            <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
+              {monitoringOutcome.endpoint}
+            </Typography.Text>
+          ) : null}
+        </Space>
+        {secondaryHintKey ? (
+          <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
+            {t(secondaryHintKey)}
+          </Typography.Text>
+        ) : null}
+      </div>
+      <MonitoringActionButtons
+        t={t}
+        monitoringOutcome={monitoringOutcome}
+        monitoringActionBusy={monitoringActionBusy}
+        canEnrollReturnHost={canEnrollReturnHost}
+        canViewMonitoring={canViewMonitoring}
+        canCreateMonitoring={canCreateMonitoring}
+        canProbeMonitoring={canProbeMonitoring}
+        onEnrollMonitoring={onEnrollMonitoring}
+        onRetryMonitoringProbe={onRetryMonitoringProbe}
+      />
+    </div>
+  );
+}
+
+function TaskFailureSummaryPanel({
+  t,
+  failedHosts,
+  steps,
+  onLocateFailedHost,
+}: Readonly<{
+  t: TFunction;
+  failedHosts: DeployTaskHostRow[];
+  steps: DeployTaskStepRow[] | undefined;
+  onLocateFailedHost: (host: DeployTaskHostRow) => void;
+}>) {
+  if (failedHosts.length === 0) {
+    return null;
+  }
+  const failedStepByHost = buildFailedStepByHostMap(failedHosts, steps);
+  return (
+    <div
+      className="deploy-result-failures"
+      aria-label={t('business.deploy.result.failureSummaryTitle')}
+    >
+      <Typography.Text className="deploy-result-failures__title">
+        {t('business.deploy.result.failureSummaryTitle')}
+      </Typography.Text>
+      <div className="deploy-result-failures__list">
+        {failedHosts.slice(0, 5).map((host) => {
+          const failedStep = failedStepByHost.get(host.id);
+          const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
+          return (
+            <div key={host.id} className="deploy-result-failures__item">
+              <div className="deploy-result-failures__meta">
+                <Space size={6} wrap>
+                  <Typography.Text className="deploy-result-failures__host">
+                    {`${host.hostname} (${host.hostIp})`}
+                  </Typography.Text>
+                  {failedStep ? (
+                    <Tag color="red" size="small">
+                      {formatFailedStepBadge(failedStep)}
+                    </Tag>
+                  ) : null}
+                </Space>
+                {errText && errText !== '-' ? (
+                  <Typography.Text
+                    type="secondary"
+                    className="deploy-result-failures__error"
+                  >
+                    {errText}
+                  </Typography.Text>
+                ) : null}
+              </div>
+              <Button size="small" status="danger" onClick={() => onLocateFailedHost(host)}>
+                {t('business.deploy.result.locateFailureLog')}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function TaskExecutionOutcomeCard({
   task,
   t,
@@ -344,87 +655,16 @@ export function TaskExecutionOutcomeCard({
       hosts.map((host) => host.status),
     );
 
-  let outcomeKind:
-    | 'unknown'
-    | 'accepted'
-    | 'running'
-    | 'paused'
-    | 'success'
-    | 'partial-failure'
-    | 'failed'
-    | 'canceled'
-    | 'draft';
-  if (unknownRemote) {
-    outcomeKind = 'unknown';
-  } else if (task.status === 'pending' || (justAccepted && task.status === 'draft')) {
-    outcomeKind = 'accepted';
-  } else if (['running', 'pause_requested', 'cancel_requested'].includes(task.status)) {
-    outcomeKind = 'running';
-  } else if (task.status === 'paused') {
-    outcomeKind = 'paused';
-  } else if (task.status === 'success') {
-    outcomeKind = 'success';
-  } else if (task.status === 'failed' && succeededHosts.length > 0 && failedHosts.length > 0) {
-    outcomeKind = 'partial-failure';
-  } else if (task.status === 'failed') {
-    outcomeKind = 'failed';
-  } else if (task.status === 'canceled') {
-    outcomeKind = 'canceled';
-  } else {
-    outcomeKind = 'draft';
-  }
+  const outcomeKind = resolveTaskOutcomeKind(
+    task,
+    justAccepted,
+    succeededHosts.length,
+    failedHosts.length,
+    unknownRemote,
+  );
 
   if (outcomeKind === 'draft' && !detailStale) {
     return null;
-  }
-
-  const alertTypeMap: Record<typeof outcomeKind, 'info' | 'success' | 'warning' | 'error'> = {
-    unknown: 'warning',
-    accepted: 'info',
-    running: 'info',
-    paused: 'warning',
-    success: 'success',
-    'partial-failure': 'error',
-    failed: 'error',
-    canceled: 'warning',
-    draft: 'info',
-  };
-
-  const titleKeyMap: Record<typeof outcomeKind, string> = {
-    unknown: 'business.deploy.result.outcome.unknownTitle',
-    accepted: 'business.deploy.result.outcome.acceptedTitle',
-    running: 'business.deploy.result.outcome.runningTitle',
-    paused: 'business.deploy.result.outcome.pausedTitle',
-    success: 'business.deploy.result.outcome.successTitle',
-    'partial-failure': 'business.deploy.result.outcome.partialFailureTitle',
-    failed: 'business.deploy.result.outcome.failedTitle',
-    canceled: 'business.deploy.result.outcome.canceledTitle',
-    draft: 'business.deploy.result.outcome.draftTitle',
-  };
-
-  const descKeyMap: Record<typeof outcomeKind, string> = {
-    unknown: 'business.deploy.result.outcome.unknownDesc',
-    accepted: 'business.deploy.result.outcome.acceptedDesc',
-    running: 'business.deploy.result.outcome.runningDesc',
-    paused: 'business.deploy.result.outcome.pausedDesc',
-    success: 'business.deploy.result.outcome.successDesc',
-    'partial-failure': 'business.deploy.result.outcome.partialFailureDesc',
-    failed: 'business.deploy.result.outcome.failedDesc',
-    canceled: 'business.deploy.result.outcome.canceledDesc',
-    draft: 'business.deploy.result.outcome.draftDesc',
-  };
-
-  const failedStepByHost = new Map<number, { stepKey: string; attemptNo: number }>();
-  for (const host of failedHosts) {
-    const failedStep = (task.steps ?? [])
-      .filter((step) => step.taskHostId === host.id && step.status === 'failed')
-      .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
-    if (failedStep) {
-      failedStepByHost.set(host.id, {
-        stepKey: failedStep.stepKey,
-        attemptNo: failedStep.attemptNo,
-      });
-    }
   }
 
   return (
@@ -434,10 +674,10 @@ export function TaskExecutionOutcomeCard({
     >
       <Space direction="vertical" size={12} className="ops-full-width">
         <Alert
-          type={alertTypeMap[outcomeKind]}
+          type={OUTCOME_ALERT_TYPE_MAP[outcomeKind]}
           closable={false}
-          title={t(titleKeyMap[outcomeKind])}
-          content={t(descKeyMap[outcomeKind], {
+          title={t(OUTCOME_TITLE_KEY_MAP[outcomeKind])}
+          content={t(OUTCOME_DESC_KEY_MAP[outcomeKind], {
             success: succeededHosts.length,
             failed: failedHosts.length,
             total: hosts.length || task.hostCount || 0,
@@ -466,145 +706,25 @@ export function TaskExecutionOutcomeCard({
             </Space>
           }
         />
-        {outcomeKind === 'success' &&
-        (monitoringOutcome ||
-          (canCreateMonitoring && returnHost && returnHost.hostId > 0 && returnHost.hostIp)) ? (
-          <div
-            className="deploy-result-monitoring"
-            aria-label={t('business.deploy.result.monitoringTitle')}
-          >
-            <div className="deploy-result-monitoring__meta">
-              <Space size={8} align="center" wrap>
-                <Typography.Text className="deploy-result-monitoring__title">
-                  {t('business.deploy.result.monitoringTitle')}
-                </Typography.Text>
-                {monitoringOutcome?.status === 'enrolling' ? (
-                  <Tag color="arcoblue" size="small">
-                    {t('business.deploy.result.monitoringEnrolling')}
-                  </Tag>
-                ) : null}
-                {monitoringOutcome?.status === 'up' ? (
-                  <Tag color="green" size="small">
-                    {t('business.deploy.result.monitoringUp')}
-                  </Tag>
-                ) : null}
-                {monitoringOutcome?.status === 'probe-failed' ? (
-                  <Tag color="orange" size="small">
-                    {t('business.deploy.result.monitoringProbeFailed')}
-                  </Tag>
-                ) : null}
-                {monitoringOutcome?.status === 'enroll-failed' ? (
-                  <Tag color="orange" size="small">
-                    {t('business.deploy.result.monitoringEnrollFailed')}
-                  </Tag>
-                ) : null}
-                {monitoringOutcome ? (
-                  <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
-                    {monitoringOutcome.endpoint}
-                  </Typography.Text>
-                ) : null}
-              </Space>
-              {monitoringOutcome?.status === 'probe-failed' ? (
-                <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
-                  {t('business.deploy.result.monitoringProbeDecoupledHint')}
-                </Typography.Text>
-              ) : null}
-              {monitoringOutcome?.status === 'enroll-failed' ? (
-                <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
-                  {t('business.deploy.result.monitoringEnrollDecoupledHint')}
-                </Typography.Text>
-              ) : null}
-              {!monitoringOutcome ? (
-                <Typography.Text type="secondary" className="deploy-result-monitoring__hint">
-                  {t('business.deploy.result.monitoringNotEnrolledHint')}
-                </Typography.Text>
-              ) : null}
-            </div>
-            <Space wrap>
-              {canProbeMonitoring && monitoringOutcome?.status === 'probe-failed' ? (
-                <Button size="small" loading={monitoringActionBusy} onClick={onRetryMonitoringProbe}>
-                  {t('business.deploy.result.monitoringRetryProbe')}
-                </Button>
-              ) : null}
-              {monitoringOutcome?.status === 'enroll-failed' && canCreateMonitoring ? (
-                <Button size="small" loading={monitoringActionBusy} onClick={onEnrollMonitoring}>
-                  {t('business.deploy.result.monitoringRetryEnroll')}
-                </Button>
-              ) : null}
-              {!monitoringOutcome &&
-              canCreateMonitoring &&
-              returnHost &&
-              returnHost.hostId > 0 &&
-              returnHost.hostIp ? (
-                <Button
-                  size="small"
-                  type="secondary"
-                  loading={monitoringActionBusy}
-                  onClick={onEnrollMonitoring}
-                >
-                  {t('business.deploy.result.monitoringOneClickEnroll')}
-                </Button>
-              ) : null}
-              {canViewMonitoring &&
-              monitoringOutcome &&
-              (monitoringOutcome.status === 'up' || monitoringOutcome.status === 'probe-failed') ? (
-                <Link
-                  to={`/business/observability/monitoring?host=${encodeURIComponent(monitoringOutcome.hostname || monitoringOutcome.hostIp)}&ip=${encodeURIComponent(monitoringOutcome.hostIp)}`}
-                >
-                  <Button
-                    size="small"
-                    type={monitoringOutcome.status === 'up' ? 'primary' : 'secondary'}
-                  >
-                    {t('business.deploy.result.openMonitoring')}
-                  </Button>
-                </Link>
-              ) : null}
-            </Space>
-          </div>
+        {outcomeKind === 'success' ? (
+          <TaskMonitoringBanner
+            t={t}
+            monitoringOutcome={monitoringOutcome}
+            monitoringActionBusy={monitoringActionBusy}
+            returnHost={returnHost}
+            canViewMonitoring={canViewMonitoring}
+            canCreateMonitoring={canCreateMonitoring}
+            canProbeMonitoring={canProbeMonitoring}
+            onEnrollMonitoring={onEnrollMonitoring}
+            onRetryMonitoringProbe={onRetryMonitoringProbe}
+          />
         ) : null}
-        {failedHosts.length > 0 ? (
-          <div
-            className="deploy-result-failures"
-            aria-label={t('business.deploy.result.failureSummaryTitle')}
-          >
-            <Typography.Text className="deploy-result-failures__title">
-              {t('business.deploy.result.failureSummaryTitle')}
-            </Typography.Text>
-            <div className="deploy-result-failures__list">
-              {failedHosts.slice(0, 5).map((host) => {
-                const failedStep = failedStepByHost.get(host.id);
-                const errText = host.errorMessage ? resolveDeployMessage(t, host.errorMessage) : '';
-                return (
-                  <div key={host.id} className="deploy-result-failures__item">
-                    <div className="deploy-result-failures__meta">
-                      <Space size={6} wrap>
-                        <Typography.Text className="deploy-result-failures__host">
-                          {`${host.hostname} (${host.hostIp})`}
-                        </Typography.Text>
-                        {failedStep ? (
-                          <Tag color="red" size="small">
-                            {`${failedStep.stepKey}${failedStep.attemptNo > 0 ? ` · #${failedStep.attemptNo}` : ''}`}
-                          </Tag>
-                        ) : null}
-                      </Space>
-                      {errText && errText !== '-' ? (
-                        <Typography.Text
-                          type="secondary"
-                          className="deploy-result-failures__error"
-                        >
-                          {errText}
-                        </Typography.Text>
-                      ) : null}
-                    </div>
-                    <Button size="small" status="danger" onClick={() => onLocateFailedHost(host)}>
-                      {t('business.deploy.result.locateFailureLog')}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
+        <TaskFailureSummaryPanel
+          t={t}
+          failedHosts={failedHosts}
+          steps={task.steps}
+          onLocateFailedHost={onLocateFailedHost}
+        />
       </Space>
     </Card>
   );

@@ -135,103 +135,175 @@ func (s *InstallService) resolveClientset(ctx context.Context, tenantCtx *tenant
 	return cSvc.WithTenantContext(tenantCtx).GetClientsetWithContext(ctx, clusterID, dataScope)
 }
 
+type installExecutionState struct {
+	svc       *InstallService
+	tenantCtx *tenant.Context
+	rec       *Install
+	steps     []InstallStep
+	logBuf    strings.Builder
+}
+
+func (st *installExecutionState) startStep(stepIdx int) {
+	st.steps[stepIdx].Status = statusRunning
+	st.steps[stepIdx].StartedAt = time.Now().UTC().Format(time.RFC3339)
+}
+
+func (st *installExecutionState) completeStep(stepIdx, progress int, msg, logLine string) {
+	st.steps[stepIdx].Status = statusSucceeded
+	st.steps[stepIdx].Message = msg
+	st.steps[stepIdx].FinishedAt = time.Now().UTC().Format(time.RFC3339)
+	st.rec.Progress = progress
+	if logLine != "" {
+		appendLog(&st.logBuf, logLine)
+	}
+	st.svc.persistState(st.tenantCtx, st.rec, st.steps, &st.logBuf)
+}
+
+func (st *installExecutionState) failAt(ctx context.Context, stepIdx int, stepErr error) {
+	finish := time.Now().UTC()
+	if errors.Is(ctx.Err(), context.Canceled) {
+		st.steps[stepIdx].Status = statusCancelled
+		st.steps[stepIdx].Message = "cancelled"
+		st.rec.Status = statusCancelled
+		st.rec.Message = "cancelled by operator"
+	} else {
+		st.steps[stepIdx].Status = statusFailed
+		st.steps[stepIdx].Message = stepErr.Error()
+		st.rec.Status = statusFailed
+		st.rec.Message = stepErr.Error()
+	}
+	st.steps[stepIdx].FinishedAt = finish.Format(time.RFC3339)
+	st.rec.FinishedAt = &finish
+	appendLog(&st.logBuf, fmt.Sprintf("step %s failed: %v", st.steps[stepIdx].Name, stepErr))
+	st.svc.persistState(st.tenantCtx, st.rec, st.steps, &st.logBuf)
+}
+
 func (s *InstallService) executeInstall(ctx context.Context, id uint64, tenantCtx *tenant.Context, dataScope *common.DataScopeReq) {
 	rec, err := s.findByID(id, tenantCtx)
 	if err != nil {
 		return
 	}
-	steps := initialSteps()
-	var logBuf strings.Builder
+	st := &installExecutionState{
+		svc:       s,
+		tenantCtx: tenantCtx,
+		rec:       rec,
+		steps:     initialSteps(),
+	}
 	now := time.Now().UTC()
 	rec.Status = statusRunning
 	rec.StartedAt = &now
 	rec.Progress = 5
-	appendLog(&logBuf, fmt.Sprintf("starting %s install for cluster=%s host=%s namespace=%s", rec.InstallType, rec.ClusterCode, rec.HostIP, rec.Namespace))
-	s.persistState(tenantCtx, rec, steps, &logBuf)
-
-	failAt := func(stepIdx int, stepErr error) {
-		finish := time.Now().UTC()
-		if errors.Is(ctx.Err(), context.Canceled) {
-			steps[stepIdx].Status = statusCancelled
-			steps[stepIdx].Message = "cancelled"
-			rec.Status = statusCancelled
-			rec.Message = "cancelled by operator"
-		} else {
-			steps[stepIdx].Status = statusFailed
-			steps[stepIdx].Message = stepErr.Error()
-			rec.Status = statusFailed
-			rec.Message = stepErr.Error()
-		}
-		steps[stepIdx].FinishedAt = finish.Format(time.RFC3339)
-		rec.FinishedAt = &finish
-		appendLog(&logBuf, fmt.Sprintf("step %s failed: %v", steps[stepIdx].Name, stepErr))
-		s.persistState(tenantCtx, rec, steps, &logBuf)
-	}
+	appendLog(&st.logBuf, fmt.Sprintf("starting %s install for cluster=%s host=%s namespace=%s", rec.InstallType, rec.ClusterCode, rec.HostIP, rec.Namespace))
+	s.persistState(tenantCtx, rec, st.steps, &st.logBuf)
 
 	// Step 0: preflight
-	steps[0].Status = statusRunning
-	steps[0].StartedAt = time.Now().UTC().Format(time.RFC3339)
-	clientset, err := s.resolveClientset(ctx, tenantCtx, rec.ClusterID, dataScope)
+	st.startStep(0)
+	clientset, err := s.runPreflightCheck(ctx, tenantCtx, rec.ClusterID, dataScope)
 	if err != nil {
-		failAt(0, err)
+		st.failAt(ctx, 0, err)
 		return
 	}
-	if clientset == nil {
-		failAt(0, errors.New("k8s.install.cluster_client_required"))
-		return
-	}
-	if _, verErr := clientset.Discovery().ServerVersion(); verErr != nil {
-		// Fake clientsets return a version without error; real unreachable clusters fail here.
-		failAt(0, verErr)
-		return
-	}
-	steps[0].Status = statusSucceeded
-	steps[0].Message = "cluster API reachable"
-	steps[0].FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	rec.Progress = 20
-	appendLog(&logBuf, "preflight check succeeded: Kubernetes API server is reachable")
-	s.persistState(tenantCtx, rec, steps, &logBuf)
+	st.completeStep(0, 20, "cluster API reachable", "preflight check succeeded: Kubernetes API server is reachable")
 
 	if ctx.Err() != nil {
-		failAt(1, ctx.Err())
+		st.failAt(ctx, 1, ctx.Err())
 		return
 	}
 
 	// Step 1: namespace ensure
-	steps[1].Status = statusRunning
-	steps[1].StartedAt = time.Now().UTC().Format(time.RFC3339)
-	ns := strings.TrimSpace(rec.Namespace)
-	if ns == "" {
-		ns = "kube-system"
-	}
-	if _, nsErr := clientset.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{}); apierrors.IsNotFound(nsErr) {
-		if _, createErr := clientset.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: ns},
-		}, metav1.CreateOptions{}); createErr != nil && !apierrors.IsAlreadyExists(createErr) {
-			failAt(1, createErr)
-			return
-		}
-		appendLog(&logBuf, fmt.Sprintf("created namespace %s", ns))
-	} else if nsErr != nil {
-		failAt(1, nsErr)
+	st.startStep(1)
+	ns, err := ensureInstallNamespace(ctx, clientset, rec.Namespace, &st.logBuf)
+	if err != nil {
+		st.failAt(ctx, 1, err)
 		return
-	} else {
-		appendLog(&logBuf, fmt.Sprintf("verified existing namespace %s", ns))
 	}
-	steps[1].Status = statusSucceeded
-	steps[1].Message = "namespace ready: " + ns
-	steps[1].FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	rec.Progress = 45
-	s.persistState(tenantCtx, rec, steps, &logBuf)
+	st.completeStep(1, 45, "namespace ready: "+ns, "")
 
 	if ctx.Err() != nil {
-		failAt(2, ctx.Err())
+		st.failAt(ctx, 2, ctx.Err())
 		return
 	}
 
 	// Step 2: bootstrap configmap
-	steps[2].Status = statusRunning
-	steps[2].StartedAt = time.Now().UTC().Format(time.RFC3339)
+	st.startStep(2)
+	cmName, err := applyBootstrapConfigMap(ctx, clientset, ns, rec)
+	if err != nil {
+		st.failAt(ctx, 2, err)
+		return
+	}
+	st.completeStep(2, 65, "bootstrap ConfigMap applied: "+cmName, fmt.Sprintf("applied bootstrap ConfigMap %s/%s", ns, cmName))
+
+	if ctx.Err() != nil {
+		st.failAt(ctx, 3, ctx.Err())
+		return
+	}
+
+	// Step 3: deploy manifests (if supplied)
+	st.startStep(3)
+	appliedCount, err := deployInstallManifestsStep(ctx, clientset, ns, rec.ManifestYAML, &st.logBuf)
+	if err != nil {
+		st.failAt(ctx, 3, err)
+		return
+	}
+	st.completeStep(3, 85, fmt.Sprintf("applied %d object(s)", appliedCount), "")
+
+	// Step 4: verify
+	st.startStep(4)
+	if _, getErr := clientset.CoreV1().ConfigMaps(ns).Get(ctx, cmName, metav1.GetOptions{}); getErr != nil {
+		st.failAt(ctx, 4, getErr)
+		return
+	}
+	doneAt := time.Now().UTC()
+	st.steps[4].Status = statusSucceeded
+	st.steps[4].Message = "verified installation artifacts"
+	st.steps[4].FinishedAt = doneAt.Format(time.RFC3339)
+	rec.Status = statusSucceeded
+	rec.Progress = 100
+	rec.Message = "install completed"
+	rec.FinishedAt = &doneAt
+	appendLog(&st.logBuf, "verification passed: installation completed")
+	s.persistState(tenantCtx, rec, st.steps, &st.logBuf)
+}
+
+func (s *InstallService) runPreflightCheck(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error) {
+	clientset, err := s.resolveClientset(ctx, tenantCtx, clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if clientset == nil {
+		return nil, errors.New("k8s.install.cluster_client_required")
+	}
+	if _, verErr := clientset.Discovery().ServerVersion(); verErr != nil {
+		// Fake clientsets return a version without error; real unreachable clusters fail here.
+		return nil, verErr
+	}
+	return clientset, nil
+}
+
+func ensureInstallNamespace(ctx context.Context, clientset kubernetes.Interface, rawNamespace string, logBuf *strings.Builder) (string, error) {
+	ns := strings.TrimSpace(rawNamespace)
+	if ns == "" {
+		ns = "kube-system"
+	}
+	_, nsErr := clientset.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{})
+	if nsErr == nil {
+		appendLog(logBuf, fmt.Sprintf("verified existing namespace %s", ns))
+		return ns, nil
+	}
+	if !apierrors.IsNotFound(nsErr) {
+		return "", nsErr
+	}
+	_, createErr := clientset.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{Name: ns},
+	}, metav1.CreateOptions{})
+	if createErr != nil && !apierrors.IsAlreadyExists(createErr) {
+		return "", createErr
+	}
+	appendLog(logBuf, fmt.Sprintf("created namespace %s", ns))
+	return ns, nil
+}
+
+func applyBootstrapConfigMap(ctx context.Context, clientset kubernetes.Interface, ns string, rec *Install) (string, error) {
 	cmName := bootstrapConfigMapName(rec.ClusterCode, rec.Component)
 	cm := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
@@ -250,65 +322,27 @@ func (s *InstallService) executeInstall(ctx context.Context, id uint64, tenantCt
 			"version":     rec.Version,
 		},
 	}
-	if _, cmErr := clientset.CoreV1().ConfigMaps(ns).Create(ctx, cm, metav1.CreateOptions{}); apierrors.IsAlreadyExists(cmErr) {
-		if _, updErr := clientset.CoreV1().ConfigMaps(ns).Update(ctx, cm, metav1.UpdateOptions{}); updErr != nil {
-			failAt(2, updErr)
-			return
-		}
-	} else if cmErr != nil {
-		failAt(2, cmErr)
-		return
+	_, cmErr := clientset.CoreV1().ConfigMaps(ns).Create(ctx, cm, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(cmErr) {
+		_, cmErr = clientset.CoreV1().ConfigMaps(ns).Update(ctx, cm, metav1.UpdateOptions{})
 	}
-	steps[2].Status = statusSucceeded
-	steps[2].Message = "bootstrap ConfigMap applied: " + cmName
-	steps[2].FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	rec.Progress = 65
-	appendLog(&logBuf, fmt.Sprintf("applied bootstrap ConfigMap %s/%s", ns, cmName))
-	s.persistState(tenantCtx, rec, steps, &logBuf)
+	if cmErr != nil {
+		return "", cmErr
+	}
+	return cmName, nil
+}
 
-	if ctx.Err() != nil {
-		failAt(3, ctx.Err())
-		return
+func deployInstallManifestsStep(ctx context.Context, clientset kubernetes.Interface, ns, manifestYAML string, logBuf *strings.Builder) (int, error) {
+	if strings.TrimSpace(manifestYAML) == "" {
+		appendLog(logBuf, "no additional component manifest provided; bootstrap config complete")
+		return 0, nil
 	}
-
-	// Step 3: deploy manifests (if supplied)
-	steps[3].Status = statusRunning
-	steps[3].StartedAt = time.Now().UTC().Format(time.RFC3339)
-	appliedCount := 0
-	if strings.TrimSpace(rec.ManifestYAML) != "" {
-		applied, applyErr := applyInstallManifests(ctx, clientset, ns, rec.ManifestYAML)
-		if applyErr != nil {
-			failAt(3, applyErr)
-			return
-		}
-		appliedCount = applied
-		appendLog(&logBuf, fmt.Sprintf("applied %d manifest object(s) in namespace %s", appliedCount, ns))
-	} else {
-		appendLog(&logBuf, "no additional component manifest provided; bootstrap config complete")
+	applied, err := applyInstallManifests(ctx, clientset, ns, manifestYAML)
+	if err != nil {
+		return 0, err
 	}
-	steps[3].Status = statusSucceeded
-	steps[3].Message = fmt.Sprintf("applied %d object(s)", appliedCount)
-	steps[3].FinishedAt = time.Now().UTC().Format(time.RFC3339)
-	rec.Progress = 85
-	s.persistState(tenantCtx, rec, steps, &logBuf)
-
-	// Step 4: verify
-	steps[4].Status = statusRunning
-	steps[4].StartedAt = time.Now().UTC().Format(time.RFC3339)
-	if _, getErr := clientset.CoreV1().ConfigMaps(ns).Get(ctx, cmName, metav1.GetOptions{}); getErr != nil {
-		failAt(4, getErr)
-		return
-	}
-	doneAt := time.Now().UTC()
-	steps[4].Status = statusSucceeded
-	steps[4].Message = "verified installation artifacts"
-	steps[4].FinishedAt = doneAt.Format(time.RFC3339)
-	rec.Status = statusSucceeded
-	rec.Progress = 100
-	rec.Message = "install completed"
-	rec.FinishedAt = &doneAt
-	appendLog(&logBuf, "verification passed: installation completed")
-	s.persistState(tenantCtx, rec, steps, &logBuf)
+	appendLog(logBuf, fmt.Sprintf("applied %d manifest object(s) in namespace %s", applied, ns))
+	return applied, nil
 }
 
 func (s *InstallService) persistState(tenantCtx *tenant.Context, rec *Install, steps []InstallStep, logBuf *strings.Builder) {
@@ -372,51 +406,63 @@ func applyInstallObject(ctx context.Context, clientset kubernetes.Interface, def
 	kind, _ := doc["kind"].(string)
 	switch kind {
 	case "ConfigMap":
-		var obj corev1.ConfigMap
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.CoreV1().ConfigMaps(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.CoreV1().ConfigMaps(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyInstallConfigMap(ctx, clientset, defaultNS, rawJSON)
 	case "Service":
-		var obj corev1.Service
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.CoreV1().Services(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			existing, getErr := clientset.CoreV1().Services(obj.Namespace).Get(ctx, obj.Name, metav1.GetOptions{})
-			if getErr != nil {
-				return getErr
-			}
-			obj.ResourceVersion = existing.ResourceVersion
-			obj.Spec.ClusterIP = existing.Spec.ClusterIP
-			_, err = clientset.CoreV1().Services(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyInstallService(ctx, clientset, defaultNS, rawJSON)
 	case "Deployment":
-		var obj appsv1.Deployment
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.AppsV1().Deployments(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.AppsV1().Deployments(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyInstallDeployment(ctx, clientset, defaultNS, rawJSON)
 	default:
 		return fmt.Errorf("unsupported install manifest kind: %s", kind)
 	}
+}
+
+func applyInstallConfigMap(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj corev1.ConfigMap
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.CoreV1().ConfigMaps(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.CoreV1().ConfigMaps(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyInstallService(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj corev1.Service
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.CoreV1().Services(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		existing, getErr := clientset.CoreV1().Services(obj.Namespace).Get(ctx, obj.Name, metav1.GetOptions{})
+		if getErr != nil {
+			return getErr
+		}
+		obj.ResourceVersion = existing.ResourceVersion
+		obj.Spec.ClusterIP = existing.Spec.ClusterIP
+		_, err = clientset.CoreV1().Services(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyInstallDeployment(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj appsv1.Deployment
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.AppsV1().Deployments(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.AppsV1().Deployments(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
 }

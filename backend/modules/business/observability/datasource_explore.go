@@ -20,6 +20,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	promMatchQueryParam = "match[]"
+	msgQueryUnavailable = "observability.query_unavailable"
+)
+
 // QueryRangeRequest carries parameters for a Prometheus/VictoriaMetrics query_range call.
 type QueryRangeRequest struct {
 	Query string `json:"query" form:"query" binding:"required"`
@@ -350,28 +355,41 @@ func ExtractTempoWaterfallSpans(payload map[string]interface{}) []TraceSpan {
 		if !ok {
 			continue
 		}
-		svcName := extractResourceServiceName(batch["resource"])
-		scopeSpans := toInterfaceSlice(batch["scopeSpans"])
-		if len(scopeSpans) == 0 {
-			scopeSpans = toInterfaceSlice(batch["instrumentationLibrarySpans"])
-		}
-		for _, ss := range scopeSpans {
-			scopeMap, ok := ss.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			for _, sp := range toInterfaceSlice(scopeMap["spans"]) {
-				spanMap, ok := sp.(map[string]interface{})
-				if !ok {
-					continue
-				}
-				spans = append(spans, parseOTLPSpan(spanMap, svcName))
-			}
-		}
+		spans = append(spans, extractBatchWaterfallSpans(batch)...)
 	}
 	sort.Slice(spans, func(i, j int) bool {
 		return spans[i].StartTimeUnixNano < spans[j].StartTimeUnixNano
 	})
+	return spans
+}
+
+func extractBatchWaterfallSpans(batch map[string]interface{}) []TraceSpan {
+	svcName := extractResourceServiceName(batch["resource"])
+	scopeSpans := toInterfaceSlice(batch["scopeSpans"])
+	if len(scopeSpans) == 0 {
+		scopeSpans = toInterfaceSlice(batch["instrumentationLibrarySpans"])
+	}
+	spans := make([]TraceSpan, 0)
+	for _, ss := range scopeSpans {
+		scopeMap, ok := ss.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		spans = append(spans, extractScopeWaterfallSpans(scopeMap, svcName)...)
+	}
+	return spans
+}
+
+func extractScopeWaterfallSpans(scopeMap map[string]interface{}, svcName string) []TraceSpan {
+	rawSpans := toInterfaceSlice(scopeMap["spans"])
+	spans := make([]TraceSpan, 0, len(rawSpans))
+	for _, sp := range rawSpans {
+		spanMap, ok := sp.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		spans = append(spans, parseOTLPSpan(spanMap, svcName))
+	}
 	return spans
 }
 
@@ -414,6 +432,19 @@ func extractResourceServiceName(res any) string {
 	return attrs["service.name"]
 }
 
+func extractOTLPAttributeValue(val any) (string, bool) {
+	valMap, ok := val.(map[string]interface{})
+	if !ok {
+		return "", false
+	}
+	for _, field := range []string{"stringValue", "intValue", "doubleValue", "boolValue"} {
+		if v, exists := valMap[field]; exists && v != nil {
+			return fmt.Sprint(v), true
+		}
+	}
+	return "", false
+}
+
 func extractOTLPAttributes(raw any) map[string]string {
 	list := toInterfaceSlice(raw)
 	if len(list) == 0 {
@@ -429,16 +460,33 @@ func extractOTLPAttributes(raw any) map[string]string {
 		if key == "" {
 			continue
 		}
-		if valMap, ok := m["value"].(map[string]interface{}); ok {
-			for _, field := range []string{"stringValue", "intValue", "doubleValue", "boolValue"} {
-				if v, exists := valMap[field]; exists && v != nil {
-					out[key] = fmt.Sprint(v)
-					break
-				}
-			}
+		if val, ok := extractOTLPAttributeValue(m["value"]); ok {
+			out[key] = val
 		}
 	}
 	return out
+}
+
+func parsePrometheusSeriesEntry(entry map[string]interface{}) TimeSeries {
+	metric := map[string]string{}
+	if m, ok := entry["metric"].(map[string]interface{}); ok {
+		for k, v := range m {
+			metric[k] = fmt.Sprint(v)
+		}
+	}
+	vals, _ := entry["values"].([]interface{})
+	points := make([]TimeSeriesPoint, 0, len(vals))
+	for _, v := range vals {
+		pair, ok := v.([]interface{})
+		if !ok || len(pair) < 2 {
+			continue
+		}
+		points = append(points, TimeSeriesPoint{
+			Timestamp: parseFloat64Any(pair[0]),
+			Value:     parseFloat64Any(pair[1]),
+		})
+	}
+	return TimeSeries{Metric: metric, Points: points}
 }
 
 func extractPrometheusSeries(raw map[string]interface{}) []TimeSeries {
@@ -456,24 +504,7 @@ func extractPrometheusSeries(raw map[string]interface{}) []TimeSeries {
 		if !ok {
 			continue
 		}
-		metric := map[string]string{}
-		if m, ok := entry["metric"].(map[string]interface{}); ok {
-			for k, v := range m {
-				metric[k] = fmt.Sprint(v)
-			}
-		}
-		vals, _ := entry["values"].([]interface{})
-		points := make([]TimeSeriesPoint, 0, len(vals))
-		for _, v := range vals {
-			pair, ok := v.([]interface{})
-			if !ok || len(pair) < 2 {
-				continue
-			}
-			ts := parseFloat64Any(pair[0])
-			val := parseFloat64Any(pair[1])
-			points = append(points, TimeSeriesPoint{Timestamp: ts, Value: val})
-		}
-		series = append(series, TimeSeries{Metric: metric, Points: points})
+		series = append(series, parsePrometheusSeriesEntry(entry))
 	}
 	return series
 }
@@ -529,7 +560,7 @@ func buildDiscoveryValues(start, end string, matches []string) url.Values {
 	}
 	for _, m := range matches {
 		if trimmed := strings.TrimSpace(m); trimmed != "" {
-			values.Add("match[]", trimmed)
+			values.Add(promMatchQueryParam, trimmed)
 		}
 	}
 	return values
@@ -624,7 +655,7 @@ func (h *ObservabilityHandler) QueryRangeDatasource(c *gin.Context) {
 			queryFailure(c, ErrQueryIntent)
 			return
 		}
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if checkErr := state.checkSource(source); checkErr != nil {
@@ -640,9 +671,9 @@ func (h *ObservabilityHandler) DatasourceLabels(c *gin.Context) {
 	if !ok {
 		return
 	}
-	labels, err := state.datasource.ListLabelsContext(c.Request.Context(), id, c.Query("start"), c.Query("end"), c.QueryArray("match[]"), state.workspace.scope)
+	labels, err := state.datasource.ListLabelsContext(c.Request.Context(), id, c.Query("start"), c.Query("end"), c.QueryArray(promMatchQueryParam), state.workspace.scope)
 	if err != nil {
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if checkErr := state.checkSource(source); checkErr != nil {
@@ -666,13 +697,13 @@ func (h *ObservabilityHandler) DatasourceLabelValues(c *gin.Context) {
 		queryFailure(c, ErrQueryIntent)
 		return
 	}
-	values, err := state.datasource.ListLabelValuesContext(c.Request.Context(), id, labelName, c.Query("start"), c.Query("end"), c.QueryArray("match[]"), state.workspace.scope)
+	values, err := state.datasource.ListLabelValuesContext(c.Request.Context(), id, labelName, c.Query("start"), c.Query("end"), c.QueryArray(promMatchQueryParam), state.workspace.scope)
 	if err != nil {
 		if errors.Is(err, errLogQueryInvalid) {
 			queryFailure(c, ErrQueryIntent)
 			return
 		}
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if checkErr := state.checkSource(source); checkErr != nil {
@@ -688,7 +719,7 @@ func (h *ObservabilityHandler) DatasourceSeries(c *gin.Context) {
 	if !ok {
 		return
 	}
-	matches := c.QueryArray("match[]")
+	matches := c.QueryArray(promMatchQueryParam)
 	if len(matches) == 0 {
 		if single := strings.TrimSpace(c.Query("match")); single != "" {
 			matches = []string{single}
@@ -696,7 +727,7 @@ func (h *ObservabilityHandler) DatasourceSeries(c *gin.Context) {
 	}
 	series, err := state.datasource.ListSeriesContext(c.Request.Context(), id, matches, c.Query("start"), c.Query("end"), state.workspace.scope)
 	if err != nil {
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if checkErr := state.checkSource(source); checkErr != nil {
@@ -729,7 +760,7 @@ func (h *ObservabilityHandler) TempoServices(c *gin.Context) {
 	}
 	services, err := state.datasource.ListTempoServicesContext(c.Request.Context(), id, state.workspace.scope)
 	if err != nil {
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if checkErr := state.checkSource(source); checkErr != nil {

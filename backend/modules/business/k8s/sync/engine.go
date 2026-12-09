@@ -37,6 +37,9 @@ const (
 	defaultSyncPageSize = 20
 	maxSyncPageSize     = 100
 	defaultLeaseTTL     = 2 * time.Minute
+	syncWhereID         = "id = ?"
+	syncWhereSourceID   = "source_id = ?"
+	syncWhereStatus     = "status = ?"
 )
 
 // EngineOptions configures SyncEngine background scheduling and lease behavior.
@@ -376,7 +379,7 @@ func (e *SyncEngine) GetSource(ctx context.Context, id uint64) (*SyncSource, err
 		return nil, common.ErrDatabaseNotInitialized
 	}
 	var src SyncSource
-	if err := e.Scoped(e.db.WithContext(ctx)).Where("id = ?", id).First(&src).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx)).Where(syncWhereID, id).First(&src).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrSyncSourceNotFound
 		}
@@ -417,7 +420,7 @@ func (e *SyncEngine) UpdateSource(ctx context.Context, id uint64, req UpsertSync
 		}
 		updates["config_json"] = datatypes.JSON(b)
 	}
-	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where("id = ?", src.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where(syncWhereID, src.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return e.GetSource(ctx, src.ID)
@@ -428,7 +431,7 @@ func (e *SyncEngine) DeleteSource(ctx context.Context, id uint64) error {
 	if e == nil || e.db == nil {
 		return common.ErrDatabaseNotInitialized
 	}
-	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where("id = ?", id).Delete(&SyncSource{})
+	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where(syncWhereID, id).Delete(&SyncSource{})
 	if res.Error != nil {
 		return res.Error
 	}
@@ -526,7 +529,7 @@ func (e *SyncEngine) TriggerSync(ctx context.Context, sourceID uint64, triggerTy
 			}).Error
 
 		_ = e.db.WithContext(ctx).Model(&SyncSource{}).
-			Where("id = ?", src.ID).
+			Where(syncWhereID, src.ID).
 			Updates(map[string]any{
 				"status":       "unreachable",
 				"last_sync_at": &finished,
@@ -535,7 +538,7 @@ func (e *SyncEngine) TriggerSync(ctx context.Context, sourceID uint64, triggerTy
 			}).Error
 
 		_ = e.db.WithContext(ctx).Model(&SyncTask{}).
-			Where("id = ?", task.ID).
+			Where(syncWhereID, task.ID).
 			Updates(map[string]any{
 				"status":        TaskStatusFailed,
 				"finished_at":   &finished,
@@ -555,7 +558,7 @@ func (e *SyncEngine) TriggerSync(ctx context.Context, sourceID uint64, triggerTy
 
 	if persistErr != nil {
 		_ = e.db.WithContext(ctx).Model(&SyncTask{}).
-			Where("id = ?", task.ID).
+			Where(syncWhereID, task.ID).
 			Updates(map[string]any{
 				"status":        TaskStatusFailed,
 				"finished_at":   &finished,
@@ -569,7 +572,7 @@ func (e *SyncEngine) TriggerSync(ctx context.Context, sourceID uint64, triggerTy
 	}
 
 	_ = e.db.WithContext(ctx).Model(&SyncSource{}).
-		Where("id = ?", src.ID).
+		Where(syncWhereID, src.ID).
 		Updates(map[string]any{
 			"status":       "healthy",
 			"last_sync_at": &finished,
@@ -578,7 +581,7 @@ func (e *SyncEngine) TriggerSync(ctx context.Context, sourceID uint64, triggerTy
 		}).Error
 
 	_ = e.db.WithContext(ctx).Model(&SyncTask{}).
-		Where("id = ?", task.ID).
+		Where(syncWhereID, task.ID).
 		Updates(map[string]any{
 			"status":                    TaskStatusSucceeded,
 			"finished_at":               &finished,
@@ -642,45 +645,8 @@ func (e *SyncEngine) PersistDiscoveredResources(
 		}
 		key := resourceIdentityKey(item.Kind, item.Namespace, item.Name)
 		seenKeys[key] = struct{}{}
-		existing := byKey[key]
-		if item.OwnershipMode == "" {
-			item.OwnershipMode = src.OwnershipPolicy
-		}
-
-		merged, drifts, changed := MergeResourceSnapshot(src.TenantID, src.ID, clusterID, existing, item, now)
-		if existing == nil {
-			if err := e.db.WithContext(ctx).Create(&merged).Error; err != nil {
-				return stats, err
-			}
-			stats.discovered++
-			continue
-		}
-		if changed || len(drifts) > 0 {
-			// Explicitly update ONLY external-authoritative & lifecycle columns.
-			// Platform-authoritative columns (business_scope_id, app_name, owner,
-			// labels_json, desired_spec_json) are NEVER included in this update map!
-			if err := e.db.WithContext(ctx).Model(&SyncResourceState{}).
-				Where("id = ?", existing.ID).
-				Updates(map[string]any{
-					"external_uid":       merged.ExternalUID,
-					"resource_version":   merged.ResourceVersion,
-					"lifecycle_state":    merged.LifecycleState,
-					"external_spec_json": merged.ExternalSpecJSON,
-					"checksum":           merged.Checksum,
-					"last_seen_at":       merged.LastSeenAt,
-					"deleted_at_ext":     nil,
-					"updated_at":         now,
-				}).Error; err != nil {
-				return stats, err
-			}
-			stats.updated++
-		}
-		for _, drift := range drifts {
-			drift.ResourceStateID = existing.ID
-			if err := e.db.WithContext(ctx).Create(&drift).Error; err != nil {
-				return stats, err
-			}
-			stats.drifted++
+		if err := e.persistSingleDiscoveredItem(ctx, src, clusterID, byKey[key], item, now, &stats); err != nil {
+			return stats, err
 		}
 	}
 
@@ -690,26 +656,88 @@ func (e *SyncEngine) PersistDiscoveredResources(
 	if len(incoming) > 0 && stats.rejectedHighChurn == len(incoming) {
 		return stats, nil
 	}
-	for key, row := range byKey {
-		if _, present := seenKeys[key]; present {
-			continue
+	deleted, err := e.markAbsentResourcesDeleted(ctx, byKey, seenKeys, now)
+	if err != nil {
+		return stats, err
+	}
+	stats.deleted += deleted
+
+	return stats, nil
+}
+
+func (e *SyncEngine) persistSingleDiscoveredItem(
+	ctx context.Context,
+	src *SyncSource,
+	clusterID uint64,
+	existing *SyncResourceState,
+	item DiscoveredResource,
+	now time.Time,
+	stats *persistStats,
+) error {
+	if item.OwnershipMode == "" {
+		item.OwnershipMode = src.OwnershipPolicy
+	}
+	merged, drifts, changed := MergeResourceSnapshot(src.TenantID, src.ID, clusterID, existing, item, now)
+	if existing == nil {
+		if err := e.db.WithContext(ctx).Create(&merged).Error; err != nil {
+			return err
 		}
-		if row.LifecycleState == LifecycleDeleted {
+		stats.discovered++
+		return nil
+	}
+	if changed || len(drifts) > 0 {
+		// Explicitly update ONLY external-authoritative & lifecycle columns.
+		// Platform-authoritative columns (business_scope_id, app_name, owner,
+		// labels_json, desired_spec_json) are NEVER included in this update map!
+		if err := e.db.WithContext(ctx).Model(&SyncResourceState{}).
+			Where(syncWhereID, existing.ID).
+			Updates(map[string]any{
+				"external_uid":       merged.ExternalUID,
+				"resource_version":   merged.ResourceVersion,
+				"lifecycle_state":    merged.LifecycleState,
+				"external_spec_json": merged.ExternalSpecJSON,
+				"checksum":           merged.Checksum,
+				"last_seen_at":       merged.LastSeenAt,
+				"deleted_at_ext":     nil,
+				"updated_at":         now,
+			}).Error; err != nil {
+			return err
+		}
+		stats.updated++
+	}
+	for _, drift := range drifts {
+		drift.ResourceStateID = existing.ID
+		if err := e.db.WithContext(ctx).Create(&drift).Error; err != nil {
+			return err
+		}
+		stats.drifted++
+	}
+	return nil
+}
+
+func (e *SyncEngine) markAbsentResourcesDeleted(
+	ctx context.Context,
+	byKey map[string]*SyncResourceState,
+	seenKeys map[string]struct{},
+	now time.Time,
+) (int, error) {
+	deleted := 0
+	for key, row := range byKey {
+		if _, present := seenKeys[key]; present || row.LifecycleState == LifecycleDeleted {
 			continue
 		}
 		if err := e.db.WithContext(ctx).Model(&SyncResourceState{}).
-			Where("id = ?", row.ID).
+			Where(syncWhereID, row.ID).
 			Updates(map[string]any{
 				"lifecycle_state": LifecycleDeleted,
 				"deleted_at_ext":  &now,
 				"updated_at":      now,
 			}).Error; err != nil {
-			return stats, err
+			return deleted, err
 		}
-		stats.deleted++
+		deleted++
 	}
-
-	return stats, nil
+	return deleted, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +762,7 @@ func (e *SyncEngine) UpdatePlatformOwnership(ctx context.Context, id uint64, req
 		return nil, common.ErrDatabaseNotInitialized
 	}
 	var row SyncResourceState
-	if err := e.Scoped(e.db.WithContext(ctx)).Where("id = ?", id).First(&row).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx)).Where(syncWhereID, id).First(&row).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrSyncResourceNotFound
 		}
@@ -767,11 +795,11 @@ func (e *SyncEngine) UpdatePlatformOwnership(ctx context.Context, id uint64, req
 	if row.LifecycleState == LifecycleDiscovered {
 		updates["lifecycle_state"] = LifecycleManaged
 	}
-	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncResourceState{})).Where("id = ?", row.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := e.Scoped(e.db.WithContext(ctx).Model(&SyncResourceState{})).Where(syncWhereID, row.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	var updated SyncResourceState
-	if err := e.Scoped(e.db.WithContext(ctx)).Where("id = ?", row.ID).First(&updated).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx)).Where(syncWhereID, row.ID).First(&updated).Error; err != nil {
 		return nil, err
 	}
 	return &updated, nil
@@ -801,7 +829,7 @@ func (e *SyncEngine) ListResources(ctx context.Context, q ResourceQuery) ([]Sync
 	}
 	db := e.Scoped(e.db.WithContext(ctx).Model(&SyncResourceState{}))
 	if q.SourceID > 0 {
-		db = db.Where("source_id = ?", q.SourceID)
+		db = db.Where(syncWhereSourceID, q.SourceID)
 	}
 	if q.ClusterID > 0 {
 		db = db.Where("cluster_id = ?", q.ClusterID)
@@ -841,10 +869,10 @@ func (e *SyncEngine) ListTasks(ctx context.Context, sourceID uint64, status stri
 	}
 	db := e.Scoped(e.db.WithContext(ctx).Model(&SyncTask{}))
 	if sourceID > 0 {
-		db = db.Where("source_id = ?", sourceID)
+		db = db.Where(syncWhereSourceID, sourceID)
 	}
 	if strings.TrimSpace(status) != "" {
-		db = db.Where("status = ?", strings.TrimSpace(status))
+		db = db.Where(syncWhereStatus, strings.TrimSpace(status))
 	}
 	var total int64
 	if err := db.Count(&total).Error; err != nil {
@@ -869,10 +897,10 @@ func (e *SyncEngine) ListDrifts(ctx context.Context, sourceID uint64, status, se
 	}
 	db := e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{}))
 	if sourceID > 0 {
-		db = db.Where("source_id = ?", sourceID)
+		db = db.Where(syncWhereSourceID, sourceID)
 	}
 	if strings.TrimSpace(status) != "" {
-		db = db.Where("status = ?", strings.TrimSpace(status))
+		db = db.Where(syncWhereStatus, strings.TrimSpace(status))
 	}
 	if strings.TrimSpace(severity) != "" {
 		db = db.Where("severity = ?", strings.TrimSpace(severity))
@@ -910,7 +938,7 @@ func (e *SyncEngine) transitionDrift(ctx context.Context, id uint64, nextStatus,
 		"remark":          strings.TrimSpace(remark),
 		"updated_at":      now,
 	}
-	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where("id = ?", id).Updates(driftUpdates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	res := e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where(syncWhereID, id).Updates(driftUpdates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if res.Error != nil {
 		return nil, res.Error
 	}
@@ -918,7 +946,7 @@ func (e *SyncEngine) transitionDrift(ctx context.Context, id uint64, nextStatus,
 		return nil, ErrSyncDriftNotFound
 	}
 	var ev SyncDriftEvent
-	if err := e.Scoped(e.db.WithContext(ctx)).Where("id = ?", id).First(&ev).Error; err != nil {
+	if err := e.Scoped(e.db.WithContext(ctx)).Where(syncWhereID, id).First(&ev).Error; err != nil {
 		return nil, err
 	}
 	return &ev, nil
@@ -951,9 +979,9 @@ func (e *SyncEngine) GetHealthOverview(ctx context.Context) (*HealthOverview, er
 	}
 
 	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Count(&out.TotalSources).Error
-	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where("status = ?", "healthy").Count(&out.HealthySources).Error
-	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where("status = ?", "unreachable").Count(&out.UnreachableSources).Error
-	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where("status = ?", DriftStatusOpen).Count(&out.OpenDrifts).Error
+	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where(syncWhereStatus, "healthy").Count(&out.HealthySources).Error
+	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncSource{})).Where(syncWhereStatus, "unreachable").Count(&out.UnreachableSources).Error
+	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where(syncWhereStatus, DriftStatusOpen).Count(&out.OpenDrifts).Error
 	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncDriftEvent{})).Where("status = ? AND severity = ?", DriftStatusOpen, DriftSeverityCritical).Count(&out.CriticalOpenDrifts).Error
 	_ = e.Scoped(e.db.WithContext(ctx).Model(&SyncTask{})).Where("status = ? AND created_at >= ?", TaskStatusFailed, time.Now().UTC().Add(-24*time.Hour)).Count(&out.RecentFailedTasks).Error
 

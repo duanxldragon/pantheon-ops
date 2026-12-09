@@ -220,78 +220,132 @@ func (r *Reconciler) reconcileApplication(ctx context.Context, client *ArgoCDCli
 	if err != nil {
 		return err
 	}
-	var status *ArgoCDApplicationStatus
-	var observeErr error
-	if client == nil {
-		if history.Status != syncHistoryRunning || history.FinishedAt != nil || time.Since(history.StartedAt) < syncObservationTimeout {
-			return nil
-		}
-	} else {
-		opCtx, cancel := withCustomTimeout(ctx, 10*time.Second)
-		status, observeErr = client.GetApplicationStatus(opCtx, observed.Name)
-		cancel()
-	}
-	missing := errors.Is(observeErr, ErrApplicationNotFound)
-	if observeErr != nil && !missing && (history.Status != syncHistoryRunning || time.Since(history.StartedAt) < syncObservationTimeout) {
-		return observeErr
-	}
-	if missing {
-		status = &ArgoCDApplicationStatus{}
-		status.Health.Status, status.Sync.Status = HealthMissing, AppStatusUnknown
+	status, missing, skip, err := observeReconciledStatus(ctx, client, observed.Name, &history)
+	if err != nil || skip {
+		return err
 	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var current ArgoCDApplication
-		if err := owner.Scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, app.ID).Error; err != nil {
-			return err
-		}
-		latest, err := r.latestHistory(owner.Scoped(tx), app.ID)
-		if err != nil {
-			return err
-		}
-		// An observation obtained for an older request/source cannot overwrite a
-		// newer one. UpdatedAt is intentionally not compared: every status write
-		// bumps it, so concurrent observers of the same source/history would
-		// otherwise discard each other forever and leave the local state stale.
-		if !sameApplicationSource(&current, &observed) || latest.ID != history.ID {
-			return nil
-		}
-		outcome := observedApplicationOutcome(status)
-		now := time.Now().UTC()
-		pending := latest.Status == syncHistoryRunning && latest.FinishedAt == nil
-		message := ""
-		if pending && !missing && !historyMatchesObservation(&latest, status) {
-			outcome = applicationOutcome{status: appStatusProgressing, historyStatus: syncHistoryRunning}
-			status = nil
-		}
-		if pending && !outcome.finished && now.Sub(latest.StartedAt) >= syncObservationTimeout {
-			outcome = applicationOutcome{status: AppStatusUnknown, historyStatus: syncHistoryUnknown, finished: true}
-			message = syncObservationTimeoutKey
-		}
-		if missing {
-			message = "app.not_found"
-		} else if outcome.status == AppStatusError {
-			// Provider messages may contain arbitrary secret-bearing detail; persisted/public messages are keys.
-			message = appSyncFailedKey
-		}
-		updates := map[string]interface{}{"status": outcome.status, "health_status": HealthUnknown, "sync_status": AppStatusUnknown, "last_error": message}
-		if status != nil {
-			if status.Health.Status != "" {
-				updates["health_status"] = status.Health.Status
-			}
-			if status.Sync.Status != "" {
-				updates["sync_status"] = status.Sync.Status
-			}
-		}
-		if outcome.status == AppStatusSynced {
-			updates["last_synced_at"] = now
-		}
-		if pending && outcome.finished {
-			if err := owner.Scoped(tx).Model(&latest).Where("status = ?", syncHistoryRunning).Updates(map[string]interface{}{"status": outcome.historyStatus, "message": message, "finished_at": now}).Error; err != nil {
-				return err
-			}
-		}
-		return owner.Scoped(tx).Model(&current).Updates(updates).Error
+		return r.applyReconciledObservation(tx, owner, &observed, history.ID, status, missing)
 	})
+}
+
+func observeReconciledStatus(
+	ctx context.Context,
+	client *ArgoCDClient,
+	appName string,
+	history *ArgoCDSyncHistory,
+) (*ArgoCDApplicationStatus, bool, bool, error) {
+	if client == nil {
+		if !isExpiredRunningHistory(history) {
+			return nil, false, true, nil
+		}
+		return nil, false, false, nil
+	}
+	opCtx, cancel := withCustomTimeout(ctx, 10*time.Second)
+	defer cancel()
+	status, observeErr := client.GetApplicationStatus(opCtx, appName)
+	if errors.Is(observeErr, ErrApplicationNotFound) {
+		missingStatus := &ArgoCDApplicationStatus{}
+		missingStatus.Health.Status, missingStatus.Sync.Status = HealthMissing, AppStatusUnknown
+		return missingStatus, true, false, nil
+	}
+	if observeErr != nil && !canExpireOnObserveError(history) {
+		return nil, false, false, observeErr
+	}
+	return status, false, false, nil
+}
+
+func isExpiredRunningHistory(history *ArgoCDSyncHistory) bool {
+	return history.Status == syncHistoryRunning && history.FinishedAt == nil && time.Since(history.StartedAt) >= syncObservationTimeout
+}
+
+func canExpireOnObserveError(history *ArgoCDSyncHistory) bool {
+	return history.Status == syncHistoryRunning && time.Since(history.StartedAt) >= syncObservationTimeout
+}
+
+func (r *Reconciler) applyReconciledObservation(
+	tx *gorm.DB,
+	owner tenant.Scoper,
+	observed *ArgoCDApplication,
+	historyID uint64,
+	status *ArgoCDApplicationStatus,
+	missing bool,
+) error {
+	var current ArgoCDApplication
+	if err := owner.Scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, observed.ID).Error; err != nil {
+		return err
+	}
+	latest, err := r.latestHistory(owner.Scoped(tx), observed.ID)
+	if err != nil {
+		return err
+	}
+	// An observation obtained for an older request/source cannot overwrite a
+	// newer one. UpdatedAt is intentionally not compared: every status write
+	// bumps it, so concurrent observers of the same source/history would
+	// otherwise discard each other forever and leave the local state stale.
+	if !sameApplicationSource(&current, observed) || latest.ID != historyID {
+		return nil
+	}
+	now := time.Now().UTC()
+	outcome, effectiveStatus, message, pending := resolveReconcileOutcome(&latest, status, missing, now)
+	updates := buildReconcileAppUpdates(outcome, effectiveStatus, message, now)
+	if pending && outcome.finished {
+		if err := owner.Scoped(tx).Model(&latest).Where("status = ?", syncHistoryRunning).Updates(map[string]interface{}{
+			"status":      outcome.historyStatus,
+			"message":     message,
+			"finished_at": now,
+		}).Error; err != nil {
+			return err
+		}
+	}
+	return owner.Scoped(tx).Model(&current).Updates(updates).Error
+}
+
+func resolveReconcileOutcome(
+	latest *ArgoCDSyncHistory,
+	status *ArgoCDApplicationStatus,
+	missing bool,
+	now time.Time,
+) (applicationOutcome, *ArgoCDApplicationStatus, string, bool) {
+	outcome := observedApplicationOutcome(status)
+	pending := latest.Status == syncHistoryRunning && latest.FinishedAt == nil
+	message := ""
+	if pending && !missing && !historyMatchesObservation(latest, status) {
+		outcome = applicationOutcome{status: appStatusProgressing, historyStatus: syncHistoryRunning}
+		status = nil
+	}
+	if pending && !outcome.finished && now.Sub(latest.StartedAt) >= syncObservationTimeout {
+		outcome = applicationOutcome{status: AppStatusUnknown, historyStatus: syncHistoryUnknown, finished: true}
+		message = syncObservationTimeoutKey
+	}
+	if missing {
+		message = "app.not_found"
+	} else if outcome.status == AppStatusError {
+		// Provider messages may contain arbitrary secret-bearing detail; persisted/public messages are keys.
+		message = appSyncFailedKey
+	}
+	return outcome, status, message, pending
+}
+
+func buildReconcileAppUpdates(outcome applicationOutcome, status *ArgoCDApplicationStatus, message string, now time.Time) map[string]interface{} {
+	updates := map[string]interface{}{
+		"status":        outcome.status,
+		"health_status": HealthUnknown,
+		"sync_status":   AppStatusUnknown,
+		"last_error":    message,
+	}
+	if status != nil {
+		if status.Health.Status != "" {
+			updates["health_status"] = status.Health.Status
+		}
+		if status.Sync.Status != "" {
+			updates["sync_status"] = status.Sync.Status
+		}
+	}
+	if outcome.status == AppStatusSynced {
+		updates["last_synced_at"] = now
+	}
+	return updates
 }
 
 // StartAll starts the application-owned loop. Cancellation of ctx stops its work.

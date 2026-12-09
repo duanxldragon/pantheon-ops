@@ -153,60 +153,13 @@ func (s *DeployService) CreateCredential(req CreateDeployCredentialRequest, acto
 func (s *DeployService) UpdateCredential(id uint64, req UpdateDeployCredentialRequest, actor string, dataScope *common.DataScopeReq) (*DeployCredentialResponse, error) {
 	var response *DeployCredentialResponse
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		query, err := s.credentialVisibleQueryFrom(tx, dataScope)
+		item, err := s.lockVisibleCredentialForUpdate(tx, id, dataScope)
 		if err != nil {
 			return err
 		}
-		var item DeployCredentialRef
-		if err := query.Clauses(clause.Locking{Strength: "UPDATE"}).First(&item, id).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("business.deploy.credential.not_found")
-			}
+		updates, err := s.buildCredentialUpdateMap(item, req, dataScope)
+		if err != nil {
 			return err
-		}
-		scopeChanged := req.BusinessScopeID != nil && *req.BusinessScopeID != item.BusinessScopeID
-		if scopeChanged {
-			if err := s.validateCredentialBusinessScope(*req.BusinessScopeID, dataScope); err != nil {
-				return err
-			}
-		}
-		updates := map[string]any{"updated_at": time.Now()}
-		if req.BusinessScopeID != nil {
-			updates["business_scope_id"] = *req.BusinessScopeID
-		}
-		versionChanged := scopeChanged
-		if req.Name != nil {
-			updates["name"] = strings.TrimSpace(*req.Name)
-		}
-		if req.Username != nil {
-			username := strings.TrimSpace(*req.Username)
-			updates["username"] = username
-			versionChanged = versionChanged || username != item.Username
-		}
-		if req.AuthMode != nil {
-			if *req.AuthMode != deployCredentialAuthModePassword && *req.AuthMode != deployCredentialAuthModePrivateKey {
-				return errors.New("business.deploy.credential.auth_mode_invalid")
-			}
-			updates["auth_mode"] = *req.AuthMode
-			versionChanged = versionChanged || *req.AuthMode != item.AuthMode
-		}
-		if req.Status != nil {
-			if *req.Status != bizScopeStatusActive && *req.Status != deployCredentialStatusDisabled {
-				return errors.New("business.deploy.credential.status_invalid")
-			}
-			updates["status"] = *req.Status
-			versionChanged = versionChanged || *req.Status != item.Status
-		}
-		if req.Secret != nil && strings.TrimSpace(*req.Secret) != "" {
-			encrypted, err := encryptDeployCredential(*req.Secret)
-			if err != nil {
-				return err
-			}
-			updates["secret_encrypted"] = encrypted
-			versionChanged = true
-		}
-		if versionChanged {
-			updates["version"] = gorm.Expr("version + 1")
 		}
 		if err := tx.Model(&item).Updates(updates).Error; err != nil {
 			return err
@@ -222,6 +175,92 @@ func (s *DeployService) UpdateCredential(id uint64, req UpdateDeployCredentialRe
 		return nil, err
 	}
 	return response, nil
+}
+
+func (s *DeployService) lockVisibleCredentialForUpdate(tx *gorm.DB, id uint64, dataScope *common.DataScopeReq) (DeployCredentialRef, error) {
+	query, err := s.credentialVisibleQueryFrom(tx, dataScope)
+	if err != nil {
+		return DeployCredentialRef{}, err
+	}
+	var item DeployCredentialRef
+	if err := query.Clauses(clause.Locking{Strength: "UPDATE"}).First(&item, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return DeployCredentialRef{}, errors.New("business.deploy.credential.not_found")
+		}
+		return DeployCredentialRef{}, err
+	}
+	return item, nil
+}
+
+func (s *DeployService) buildCredentialUpdateMap(item DeployCredentialRef, req UpdateDeployCredentialRequest, dataScope *common.DataScopeReq) (map[string]any, error) {
+	scopeChanged := req.BusinessScopeID != nil && *req.BusinessScopeID != item.BusinessScopeID
+	if scopeChanged {
+		if err := s.validateCredentialBusinessScope(*req.BusinessScopeID, dataScope); err != nil {
+			return nil, err
+		}
+	}
+	updates := map[string]any{"updated_at": time.Now()}
+	identityChanged, err := applyCredentialIdentityUpdates(item, req, updates)
+	if err != nil {
+		return nil, err
+	}
+	lifecycleChanged, err := applyCredentialLifecycleUpdates(item, req, updates)
+	if err != nil {
+		return nil, err
+	}
+	if scopeChanged || identityChanged || lifecycleChanged {
+		updates["version"] = gorm.Expr("version + 1")
+	}
+	return updates, nil
+}
+
+func applyCredentialIdentityUpdates(item DeployCredentialRef, req UpdateDeployCredentialRequest, updates map[string]any) (bool, error) {
+	versionChanged := false
+	if req.BusinessScopeID != nil {
+		updates["business_scope_id"] = *req.BusinessScopeID
+	}
+	if req.Name != nil {
+		updates["name"] = strings.TrimSpace(*req.Name)
+	}
+	if req.Username != nil {
+		username := strings.TrimSpace(*req.Username)
+		updates["username"] = username
+		if username != item.Username {
+			versionChanged = true
+		}
+	}
+	if req.AuthMode != nil {
+		if *req.AuthMode != deployCredentialAuthModePassword && *req.AuthMode != deployCredentialAuthModePrivateKey {
+			return false, errors.New("business.deploy.credential.auth_mode_invalid")
+		}
+		updates["auth_mode"] = *req.AuthMode
+		if *req.AuthMode != item.AuthMode {
+			versionChanged = true
+		}
+	}
+	return versionChanged, nil
+}
+
+func applyCredentialLifecycleUpdates(item DeployCredentialRef, req UpdateDeployCredentialRequest, updates map[string]any) (bool, error) {
+	versionChanged := false
+	if req.Status != nil {
+		if *req.Status != bizScopeStatusActive && *req.Status != deployCredentialStatusDisabled {
+			return false, errors.New("business.deploy.credential.status_invalid")
+		}
+		updates["status"] = *req.Status
+		if *req.Status != item.Status {
+			versionChanged = true
+		}
+	}
+	if req.Secret != nil && strings.TrimSpace(*req.Secret) != "" {
+		encrypted, err := encryptDeployCredential(*req.Secret)
+		if err != nil {
+			return false, err
+		}
+		updates["secret_encrypted"] = encrypted
+		versionChanged = true
+	}
+	return versionChanged, nil
 }
 
 // DeleteCredential removes a deploy credential reference by ID. A credential
@@ -354,7 +393,7 @@ type ResolvedDeployCredential struct {
 
 // ResolveCredentialForHost loads and decrypts an active deploy credential visible
 // in the caller's tenant and DataScope and compatible with hostBusinessScopeID.
-func (s *DeployService) ResolveCredentialForHost(ctx context.Context, credentialID uint64, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedDeployCredential, error) {
+func (s *DeployService) ResolveCredentialForHost(ctx context.Context, credentialID, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedDeployCredential, error) {
 	if s == nil || s.db == nil {
 		return ResolvedDeployCredential{}, errors.New("database.not_initialized")
 	}

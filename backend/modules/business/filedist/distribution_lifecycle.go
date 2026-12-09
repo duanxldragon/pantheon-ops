@@ -29,8 +29,8 @@ func (s *DistributionService) executionContext() context.Context {
 		cancel()
 		return ctx
 	}
-	if s.runtimeCtx != nil {
-		return s.runtimeCtx
+	if s.runtimeCtxFn != nil {
+		return s.runtimeCtxFn()
 	}
 	return context.Background()
 }
@@ -46,8 +46,8 @@ func (s *DistributionService) Start(ctx context.Context) error {
 	if s.runtimeStopped {
 		return errors.New(executionInterruptedKey)
 	}
-	if s.runtimeCtx != nil {
-		return s.runtimeCtx.Err()
+	if s.runtimeCtxFn != nil {
+		return s.runtimeCtxFn().Err()
 	}
 	release, checkLease, err := acquireDistributionLease(ctx, s.db)
 	if err != nil {
@@ -57,13 +57,15 @@ func (s *DistributionService) Start(ctx context.Context) error {
 		release()
 		return err
 	}
-	s.runtimeCtx, s.runtimeCancel = context.WithCancel(ctx)
+	runtimeCtx, runtimeCancel := context.WithCancel(ctx)
+	s.runtimeCtxFn = func() context.Context { return runtimeCtx }
+	s.runtimeCancel = runtimeCancel
 	s.runtimeDone = make(chan struct{})
 	s.runtimeLeaseDone = make(chan struct{})
 	s.releaseLease = release
-	s.transferEngine.Start(s.runtimeCtx)
-	go monitorDistributionLease(s.runtimeCtx, s.runtimeLeaseDone, checkLease, s.runtimeCancel)
-	go s.runDispatcher(s.runtimeCtx, s.runtimeDone)
+	s.transferEngine.Start(runtimeCtx)
+	go monitorDistributionLease(runtimeCtx, s.runtimeLeaseDone, checkLease, s.runtimeCancel)
+	go s.runDispatcher(runtimeCtx, s.runtimeDone)
 	return nil
 }
 
@@ -141,41 +143,49 @@ func (s *DistributionService) recoverInterruptedTasks(ctx context.Context) error
 		}
 		for _, subject := range tasks {
 			after = subject.ID
-			if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-				var task DistributionTask
-				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, subject.ID).Error; err != nil {
-					return err
-				}
-				if task.Status != statusRunning && task.Status != statusCancelled {
-					return nil
-				}
-				status, message := statusFailed, executionInterruptedKey
-				if task.Status == statusCancelled {
-					status, message = statusCancelled, ""
-				}
-				now := time.Now()
-				if err := tx.Model(&DistributionTarget{}).Where("task_id = ? AND status IN ?", task.ID, unfinishedTargetStatuses()).Updates(map[string]interface{}{"status": status, "error": message, "finished_at": now}).Error; err != nil {
-					return err
-				}
-				if task.Status == statusCancelled {
-					return nil
-				}
-				var completed, failed int64
-				if err := tx.Model(&DistributionTarget{}).Where(whereTaskAndStatus, task.ID, statusCompleted).Count(&completed).Error; err != nil {
-					return err
-				}
-				if err := tx.Model(&DistributionTarget{}).Where(whereTaskAndStatus, task.ID, statusFailed).Count(&failed).Error; err != nil {
-					return err
-				}
-				return tx.Model(&task).Updates(map[string]interface{}{
-					"status": statusFailed, "error": message, "finished_at": now,
-					"success_count": completed, "failed_count": failed, "progress": 100,
-				}).Error
-			}); err != nil {
+			if err := s.recoverInterruptedTask(ctx, subject.ID); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+func (s *DistributionService) recoverInterruptedTask(ctx context.Context, taskID uint64) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return reconcileInterruptedTaskTx(tx, taskID)
+	})
+}
+
+func reconcileInterruptedTaskTx(tx *gorm.DB, taskID uint64) error {
+	var task DistributionTask
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, taskID).Error; err != nil {
+		return err
+	}
+	if task.Status != statusRunning && task.Status != statusCancelled {
+		return nil
+	}
+	status, message := statusFailed, executionInterruptedKey
+	if task.Status == statusCancelled {
+		status, message = statusCancelled, ""
+	}
+	now := time.Now()
+	if err := tx.Model(&DistributionTarget{}).Where("task_id = ? AND status IN ?", task.ID, unfinishedTargetStatuses()).Updates(map[string]interface{}{"status": status, "error": message, "finished_at": now}).Error; err != nil {
+		return err
+	}
+	if task.Status == statusCancelled {
+		return nil
+	}
+	var completed, failed int64
+	if err := tx.Model(&DistributionTarget{}).Where(whereTaskAndStatus, task.ID, statusCompleted).Count(&completed).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&DistributionTarget{}).Where(whereTaskAndStatus, task.ID, statusFailed).Count(&failed).Error; err != nil {
+		return err
+	}
+	return tx.Model(&task).Updates(map[string]interface{}{
+		"status": statusFailed, "error": message, "finished_at": now,
+		"success_count": completed, "failed_count": failed, "progress": 100,
+	}).Error
 }
 
 func monitorDistributionLease(ctx context.Context, done chan struct{}, checkLease func(context.Context) error, cancel context.CancelFunc) {

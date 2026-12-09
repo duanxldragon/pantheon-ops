@@ -162,6 +162,10 @@ const QUICK_ROUTES: ReadonlyArray<{
   },
 ];
 
+function formatEntitySubtitle(entityLabel: string, detail?: string): string {
+  return detail ? `${entityLabel} · ${detail}` : entityLabel;
+}
+
 export function buildOpsCommandPaletteItems(ctx: CommandPaletteContext): CommandPaletteItem[] {
   const { query, navigate, t } = ctx;
   const trimmed = query.trim();
@@ -223,7 +227,7 @@ export function buildOpsCommandPaletteItems(ctx: CommandPaletteContext): Command
     items.push({
       key: `ops.entity.argocd.${app.id}`,
       title: app.name,
-      subtitle: `${t('business.commandPalette.entity.argocdApp')}${app.destinationNamespace ? ` · ${app.destinationNamespace}` : ''}`,
+      subtitle: formatEntitySubtitle(t('business.commandPalette.entity.argocdApp'), app.destinationNamespace),
       section: entitySection,
       searchText: `argocd app ${app.name} ${app.destinationNamespace ?? ''}`.toLowerCase(),
       run: () => navigate(`/business/cicd/argocd?keyword=${encodeURIComponent(app.name)}`),
@@ -234,7 +238,7 @@ export function buildOpsCommandPaletteItems(ctx: CommandPaletteContext): Command
     items.push({
       key: `ops.entity.alert.${rule.id}`,
       title: rule.name,
-      subtitle: `${t('business.commandPalette.entity.alertRule')}${rule.severity ? ` · ${rule.severity}` : ''}`,
+      subtitle: formatEntitySubtitle(t('business.commandPalette.entity.alertRule'), rule.severity),
       section: entitySection,
       searchText: `alert rule ${rule.name} ${rule.severity ?? ''}`.toLowerCase(),
       run: () => navigate(`/business/observability/alerts?tab=rules&keyword=${encodeURIComponent(rule.name)}`),

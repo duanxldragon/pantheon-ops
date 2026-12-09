@@ -94,72 +94,65 @@ func validateFixedTemplateValues(templateCode string, templateParams map[string]
 	// JDK's free-text metadata is joined into the ExecStart command line;
 	// keep the existing per-field validators shared so create/preview and
 	// render reject the same inputs (only when the field is provided).
-	switch strings.TrimSpace(templateCode) {
-	case TemplateCodeJDKSystemd:
-		if err := validateFixedJDKParams(
-			templateParamString(templateParams, "installRoot", "/data/jdk"),
-			templateParamString(templateParams, "serviceName", "jdk"),
-			templateParamString(templateParams, "javaOpts", ""),
-			templateParamString(templateParams, "mainClass", ""),
-			templateParamString(templateParams, "appArgs", ""),
-		); err != nil {
+	if strings.TrimSpace(templateCode) == TemplateCodeJDKSystemd {
+		if err := validateFixedJDKTemplateParams(templateParams); err != nil {
 			return err
 		}
 	}
 	// Paths are echoed into mkdir/rm/rsync/tar lines and uninstall rm -rf roots.
-	for _, key := range []string{"installRoot", "dataRoot"} {
-		if value := templateParamString(templateParams, key, ""); value != "" {
-			if err := validateFixedPathValue(value); err != nil {
-				return err
-			}
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedPathValue, "installRoot", "dataRoot"); err != nil {
+		return err
 	}
-	if action := normalizeTaskAction(anyToString(templateParams["action"])); action == TaskActionUninstall {
-		for _, key := range []string{"installRoot", "dataRoot"} {
-			if value := templateParamString(templateParams, key, ""); value != "" {
-				if err := validateFixedUninstallRoot(value); err != nil {
-					return err
-				}
-			}
+	if normalizeTaskAction(anyToString(templateParams["action"])) == TaskActionUninstall {
+		if err := validateFixedParamKeys(templateParams, validateFixedUninstallRoot, "installRoot", "dataRoot"); err != nil {
+			return err
 		}
 	}
 	// systemd identifiers are interpolated into unit file names, systemctl and
 	// heredoc lines; a confined charset plus bounded length keeps them tame.
-	for _, key := range []string{"serviceName", "rootUser"} {
-		if value := templateParamString(templateParams, key, ""); value != "" {
-			if err := validateFixedServiceName(value); err != nil {
-				return err
-			}
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedServiceName, "serviceName", "rootUser"); err != nil {
+		return err
 	}
 	// Ports appear as --address/:, :, and service ExecStart suffixes.
-	for _, key := range []string{"port", "apiPort", "consolePort", "httpPort", "webPort"} {
-		if value := templateParamString(templateParams, key, ""); value != "" {
-			if err := validateFixedPortValue(value); err != nil {
-				return err
-			}
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedPortValue, "port", "apiPort", "consolePort", "httpPort", "webPort"); err != nil {
+		return err
 	}
+	return validateFixedExtraTemplateValues(templateParams)
+}
+
+func validateFixedJDKTemplateParams(templateParams map[string]any) error {
+	return validateFixedJDKParams(
+		templateParamString(templateParams, "installRoot", "/data/jdk"),
+		templateParamString(templateParams, "serviceName", "jdk"),
+		templateParamString(templateParams, "javaOpts", ""),
+		templateParamString(templateParams, "mainClass", ""),
+		templateParamString(templateParams, "appArgs", ""),
+	)
+}
+
+func validateFixedExtraTemplateValues(templateParams map[string]any) error {
 	// Harbor hostname is written into harbor.yml; nginx/redis/mysql versions
 	// build download URLs and script literals.
-	if value := templateParamString(templateParams, "hostname", ""); value != "" {
-		if err := validateFixedHostname(value); err != nil {
-			return err
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedHostname, "hostname"); err != nil {
+		return err
 	}
-	if value := templateParamString(templateParams, "version", ""); value != "" {
-		if err := validateFixedVersionToken(value); err != nil {
-			return err
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedVersionToken, "version"); err != nil {
+		return err
 	}
 	// Prometheus storage retention and scrape config path.
-	if value := templateParamString(templateParams, "scrapeConfigFile", ""); value != "" {
-		if err := validateFixedPathValue(value); err != nil {
-			return err
-		}
+	if err := validateFixedParamKeys(templateParams, validateFixedPathValue, "scrapeConfigFile"); err != nil {
+		return err
 	}
-	if value := templateParamString(templateParams, "storageRetentionPolicy", ""); value != "" {
-		if err := validateFixedTokenList(value); err != nil {
+	return validateFixedParamKeys(templateParams, validateFixedTokenList, "storageRetentionPolicy")
+}
+
+func validateFixedParamKeys(templateParams map[string]any, validator func(string) error, keys ...string) error {
+	for _, key := range keys {
+		value := templateParamString(templateParams, key, "")
+		if value == "" {
+			continue
+		}
+		if err := validator(value); err != nil {
 			return err
 		}
 	}
@@ -649,7 +642,7 @@ echo "Harbor installed at $INSTALL_ROOT"
 `, installRoot, dataRoot, hostname, httpPort, shellQuoteSingle(adminPassword), archiveName, downloadScript, dataRoot, installRoot), nil
 }
 
-func buildSourceFetchScript(pkg DeployPackage, fallbackURL string, targetDirExpr string) (string, string, error) {
+func buildSourceFetchScript(pkg DeployPackage, fallbackURL, targetDirExpr string) (string, string, error) {
 	artifactName := strings.TrimSpace(pkg.SourceFileName)
 	if artifactName == "" {
 		if fallbackURL != "" {
@@ -1048,7 +1041,7 @@ func validateFixedPrometheusParams(installRoot, dataRoot, serviceName, webPort, 
 	return validateFixedTokenList(retention)
 }
 
-func templateParamString(values map[string]any, key string, fallback string) string {
+func templateParamString(values map[string]any, key, fallback string) string {
 	value := strings.TrimSpace(anyToString(values[key]))
 	if value == "" {
 		return fallback
@@ -1056,7 +1049,7 @@ func templateParamString(values map[string]any, key string, fallback string) str
 	return value
 }
 
-func validateTemplateParamsForCode(executionMode string, templateCode string, templateConfigRaw datatypes.JSON, templateParams map[string]any) error {
+func validateTemplateParamsForCode(executionMode, templateCode string, templateConfigRaw datatypes.JSON, templateParams map[string]any) error {
 	mode := strings.TrimSpace(executionMode)
 	code := strings.TrimSpace(templateCode)
 	if mode != ExecutionModeFixed || code == "" {

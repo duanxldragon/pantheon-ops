@@ -16,7 +16,7 @@ export function useDeployTaskSnapshot(id: number | undefined) {
   const generation = useRef<{ id?: number; disposed: boolean; denied: boolean; request: number; running: boolean; pending: boolean } | null>(null);
   const loadData = useCallback(async function loadSnapshot(options?: { silent?: boolean }) {
     const session = generation.current;
-    if (!id || !session || session.id !== id || session.disposed || session.denied) return;
+    if (!id || session?.id !== id || session.disposed || session.denied) return;
     if (session.running) { session.pending = true; return; }
     session.pending = false;
     session.running = true;

@@ -5,6 +5,12 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 )
 
+const (
+	deployPackageIDPermissionPath  = "/api/v1/business/deploy/packages/:id"
+	deployTemplateIDPermissionPath = "/api/v1/business/deploy/templates/:id"
+	deployTaskIDPermissionPath     = "/api/v1/business/deploy/tasks/:id"
+)
+
 // registerDeployPermissionRoutes binds the deploy package/template/task/credential
 // keys that must have API policies for a scoped (non-admin) role to see and drive
 // the deploy pages. Mirror of cmdb's registerHostPermissionRoutes: Base enforces
@@ -21,16 +27,16 @@ func registerDeployPermissionRoutes() error {
 	return permissionroutes.Register("business:deploy", []permissionroutes.Binding{
 		{Permission: "business:deploy:package:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/deploy/packages"},
-			{Method: "GET", Path: "/api/v1/business/deploy/packages/:id"},
+			{Method: "GET", Path: deployPackageIDPermissionPath},
 		}},
 		{Permission: "business:deploy:package:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/packages"},
 		}},
 		{Permission: "business:deploy:package:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/deploy/packages/:id"},
+			{Method: "PUT", Path: deployPackageIDPermissionPath},
 		}},
 		{Permission: "business:deploy:package:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/deploy/packages/:id"},
+			{Method: "DELETE", Path: deployPackageIDPermissionPath},
 		}},
 		{Permission: "business:deploy:package:export", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/deploy/packages/export"},
@@ -40,16 +46,16 @@ func registerDeployPermissionRoutes() error {
 		}},
 		{Permission: "business:deploy:template:list", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/deploy/templates"},
-			{Method: "GET", Path: "/api/v1/business/deploy/templates/:id"},
+			{Method: "GET", Path: deployTemplateIDPermissionPath},
 		}},
 		{Permission: "business:deploy:template:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/templates"},
 		}},
 		{Permission: "business:deploy:template:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/deploy/templates/:id"},
+			{Method: "PUT", Path: deployTemplateIDPermissionPath},
 		}},
 		{Permission: "business:deploy:template:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/deploy/templates/:id"},
+			{Method: "DELETE", Path: deployTemplateIDPermissionPath},
 		}},
 		{Permission: "business:deploy:template:export", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/deploy/templates/export"},
@@ -62,16 +68,16 @@ func registerDeployPermissionRoutes() error {
 			// Resolving targets is an in-scope read used by the target picker.
 			{Method: "POST", Path: "/api/v1/business/deploy/targets/resolve"},
 		}},
-		shared.DetailBinding("business:deploy:task:detail", "/api/v1/business/deploy/tasks/:id", "/api/v1/business/deploy/tasks/:id/events",
+		shared.DetailBinding("business:deploy:task:detail", deployTaskIDPermissionPath, "/api/v1/business/deploy/tasks/:id/events",
 			"/api/v1/business/deploy/tasks/:id/events/history", "/api/v1/business/deploy/tasks/:id/logs", "/api/v1/business/deploy/tasks/:id/rollback"),
 		{Permission: "business:deploy:task:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/tasks"},
 		}},
 		{Permission: "business:deploy:task:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/deploy/tasks/:id"},
+			{Method: "PUT", Path: deployTaskIDPermissionPath},
 		}},
 		{Permission: "business:deploy:task:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/deploy/tasks/:id"},
+			{Method: "DELETE", Path: deployTaskIDPermissionPath},
 		}},
 		{Permission: "business:deploy:task:start", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/deploy/tasks/:id/start"},

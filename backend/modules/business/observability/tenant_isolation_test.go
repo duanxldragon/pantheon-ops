@@ -9,6 +9,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func obsTenant(id uint64) *tenant.Context {
@@ -17,24 +18,29 @@ func obsTenant(id uint64) *tenant.Context {
 
 func obsAdminScope() *common.DataScopeReq { return &common.DataScopeReq{IsAdmin: true} }
 
-// TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents covers T14 group
-// 7: rules, events, channels and targets stay inside the caller's tenant, and
-// the evaluator binds a rule only to its own tenant's datasource.
-func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) {
-	t.Setenv(secrets.BusinessSecretKeyEnv, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
-	db := testmysql.Open(t)
-	if err := db.AutoMigrate(&PrometheusDatasource{}, &AlertRule{}, &AlertEvent{}, &NotificationChannel{}, &NotificationLog{}, &MonitoringTarget{}); err != nil {
-		t.Fatal(err)
+func assertCrossTenantRuleMutationsRejected(t *testing.T, rulesB *AlertRuleService, dsAID, ruleAID uint64) {
+	t.Helper()
+	// A rule can only point at a datasource in its own tenant.
+	if _, err := rulesB.Create(AlertRuleDTO{Name: "hijack", DatasourceID: dsAID, Enabled: true, Query: "up", Interval: 60, Severity: "warning"}, "b", obsAdminScope()); err == nil {
+		t.Fatal("tenant 22 rule accepted tenant 11 datasource")
 	}
-
-	dsA := &PrometheusDatasource{TenantID: 11, Revision: 1, Name: "ds-a", Type: "prometheus", URL: "http://127.0.0.1:9", AccessMode: "proxy", Status: "unknown"}
-	dsB := &PrometheusDatasource{TenantID: 22, Revision: 1, Name: "ds-b", Type: "prometheus", URL: "http://127.0.0.1:9", AccessMode: "proxy", Status: "unknown"}
-	for _, ds := range []*PrometheusDatasource{dsA, dsB} {
-		if err := db.Create(ds).Error; err != nil {
-			t.Fatal(err)
-		}
+	listB, err := rulesB.List(AlertRuleListQuery{}, obsAdminScope())
+	if err != nil || listB.Total != 0 {
+		t.Fatalf("tenant 22 rule list = %+v, %v", listB, err)
 	}
+	if _, err := rulesB.GetByID(ruleAID, obsAdminScope()); err == nil {
+		t.Fatal("tenant 22 read tenant 11 rule")
+	}
+	if err := rulesB.ToggleEnabled(ruleAID, false, obsAdminScope()); err == nil {
+		t.Fatal("tenant 22 toggled tenant 11 rule")
+	}
+	if err := rulesB.Delete(ruleAID, obsAdminScope()); err == nil {
+		t.Fatal("tenant 22 deleted tenant 11 rule")
+	}
+}
 
+func assertTenantRuleIsolation(t *testing.T, db *gorm.DB, dsAID uint64) (*AlertRuleService, *AlertRuleService, uint64) {
+	t.Helper()
 	rulesA, err := NewAlertRuleService(db).WithTenantContext(obsTenant(11))
 	if err != nil {
 		t.Fatal(err)
@@ -43,12 +49,7 @@ func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	channelsB, err := NewNotificationService(db).WithTenantContext(obsTenant(22))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ruleA, err := rulesA.Create(AlertRuleDTO{Name: "cpu", DatasourceID: dsA.ID, Enabled: true, Query: "up", Interval: 60, Severity: "warning"}, "a", obsAdminScope())
+	ruleA, err := rulesA.Create(AlertRuleDTO{Name: "cpu", DatasourceID: dsAID, Enabled: true, Query: "up", Interval: 60, Severity: "warning"}, "a", obsAdminScope())
 	if err != nil {
 		t.Fatalf("tenant 11 rule: %v", err)
 	}
@@ -56,28 +57,16 @@ func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) 
 	if err := db.First(&stored, ruleA.ID).Error; err != nil || stored.TenantID != 11 {
 		t.Fatalf("rule tenant stamp = %d, %v", stored.TenantID, err)
 	}
-	// A rule can only point at a datasource in its own tenant.
-	if _, err := rulesB.Create(AlertRuleDTO{Name: "hijack", DatasourceID: dsA.ID, Enabled: true, Query: "up", Interval: 60, Severity: "warning"}, "b", obsAdminScope()); err == nil {
-		t.Fatal("tenant 22 rule accepted tenant 11 datasource")
-	}
-	listB, err := rulesB.List(AlertRuleListQuery{}, obsAdminScope())
-	if err != nil || listB.Total != 0 {
-		t.Fatalf("tenant 22 rule list = %+v, %v", listB, err)
-	}
-	if _, err := rulesB.GetByID(ruleA.ID, obsAdminScope()); err == nil {
-		t.Fatal("tenant 22 read tenant 11 rule")
-	}
-	if err := rulesB.ToggleEnabled(ruleA.ID, false, obsAdminScope()); err == nil {
-		t.Fatal("tenant 22 toggled tenant 11 rule")
-	}
-	if err := rulesB.Delete(ruleA.ID, obsAdminScope()); err == nil {
-		t.Fatal("tenant 22 deleted tenant 11 rule")
-	}
+	assertCrossTenantRuleMutationsRejected(t, rulesB, dsAID, ruleA.ID)
 	if err := db.First(&stored, ruleA.ID).Error; err != nil || stored.Name != "cpu" || !stored.Enabled {
 		t.Fatalf("tenant 11 rule changed by tenant 22: %+v, %v", stored, err)
 	}
+	return rulesA, rulesB, ruleA.ID
+}
 
-	if err := rulesA.RecordEvent(ruleA.ID, 1, "firing"); err != nil {
+func assertTenantEventIsolation(t *testing.T, db *gorm.DB, rulesA, rulesB *AlertRuleService, ruleAID uint64) {
+	t.Helper()
+	if err := rulesA.RecordEvent(ruleAID, 1, "firing"); err != nil {
 		t.Fatal(err)
 	}
 	eventsB, err := rulesB.ListEvents(AlertEventListQuery{}, obsAdminScope())
@@ -85,14 +74,21 @@ func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) 
 		t.Fatalf("tenant 22 alert events = %+v, %v", eventsB, err)
 	}
 	eventsA, err := rulesA.ListEvents(AlertEventListQuery{}, obsAdminScope())
-	if err != nil || eventsA.Total != 1 || eventsA.Items[0].RuleID != ruleA.ID {
+	if err != nil || eventsA.Total != 1 || eventsA.Items[0].RuleID != ruleAID {
 		t.Fatalf("tenant 11 alert events = %+v, %v", eventsA, err)
 	}
 	var event AlertEvent
-	if err := db.Where("rule_id = ?", ruleA.ID).First(&event).Error; err != nil || event.TenantID != 11 {
+	if err := db.Where("rule_id = ?", ruleAID).First(&event).Error; err != nil || event.TenantID != 11 {
 		t.Fatalf("event tenant stamp = %d, %v", event.TenantID, err)
 	}
+}
 
+func assertTenantChannelIsolation(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	channelsB, err := NewNotificationService(db).WithTenantContext(obsTenant(22))
+	if err != nil {
+		t.Fatal(err)
+	}
 	channelB, err := channelsB.CreateChannel(NotificationChannelDTO{Name: "hook", Type: "webhook", Enabled: true, Config: map[string]interface{}{"url": "https://example.com/hook"}}, "b", obsAdminScope())
 	if err != nil {
 		t.Fatalf("tenant 22 channel: %v", err)
@@ -117,7 +113,10 @@ func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) 
 	if err := channelsA.DeleteChannel(channelB.ID, obsAdminScope()); err == nil {
 		t.Fatal("tenant 11 deleted tenant 22 channel")
 	}
+}
 
+func assertTenantTargetIsolation(t *testing.T, db *gorm.DB) {
+	t.Helper()
 	// Targets are handled by the module itself; its tenant binder must hide the
 	// other tenant's rows and reject a request without a tenant context.
 	gin.SetMode(gin.TestMode)
@@ -144,6 +143,30 @@ func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) 
 	if _, _, err := module.tenantTargetDB(bare); err == nil {
 		t.Fatal("target binder accepted a request without tenant context")
 	}
+}
+
+// TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents covers T14 group
+// 7: rules, events, channels and targets stay inside the caller's tenant, and
+// the evaluator binds a rule only to its own tenant's datasource.
+func TestObservabilityTenantIsolationAcrossRulesChannelsAndEvents(t *testing.T) {
+	t.Setenv(secrets.BusinessSecretKeyEnv, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&PrometheusDatasource{}, &AlertRule{}, &AlertEvent{}, &NotificationChannel{}, &NotificationLog{}, &MonitoringTarget{}); err != nil {
+		t.Fatal(err)
+	}
+
+	dsA := &PrometheusDatasource{TenantID: 11, Revision: 1, Name: "ds-a", Type: "prometheus", URL: "http://127.0.0.1:9", AccessMode: "proxy", Status: "unknown"}
+	dsB := &PrometheusDatasource{TenantID: 22, Revision: 1, Name: "ds-b", Type: "prometheus", URL: "http://127.0.0.1:9", AccessMode: "proxy", Status: "unknown"}
+	for _, ds := range []*PrometheusDatasource{dsA, dsB} {
+		if err := db.Create(ds).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rulesA, rulesB, ruleAID := assertTenantRuleIsolation(t, db, dsA.ID)
+	assertTenantEventIsolation(t, db, rulesA, rulesB, ruleAID)
+	assertTenantChannelIsolation(t, db)
+	assertTenantTargetIsolation(t, db)
 }
 
 // TestAlertEvaluatorBindsRulesToTheirTenant pins that the background evaluator

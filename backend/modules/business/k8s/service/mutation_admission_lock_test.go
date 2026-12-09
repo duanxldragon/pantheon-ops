@@ -127,43 +127,51 @@ func TestK8sServiceMutationAdmissionLocksReleaseOnProviderError(t *testing.T) {
 	}
 }
 
+func findAdmissionOwnerRow(f *serviceMutationFixture, ownerName string) (any, uint64) {
+	for _, owner := range admissionOwnerRows(f) {
+		if owner.name == ownerName {
+			return owner.model, owner.id
+		}
+	}
+	return nil, 0
+}
+
+func verifyAdmissionLockWaitDeadline(t *testing.T, ownerName string) {
+	t.Helper()
+	f := newServiceMutationFixture(t)
+	ownerModel, ownerID := findAdmissionOwnerRow(f, ownerName)
+	holder := f.db.Begin()
+	if holder.Error != nil {
+		t.Fatal(holder.Error)
+	}
+	t.Cleanup(func() { _ = holder.Rollback().Error })
+	if err := holder.Model(ownerModel).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", ownerID).First(ownerModel).Error; err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	err := runAdmissionMutation(ctx, f, "create")
+	if !errors.Is(err, context.DeadlineExceeded) || f.provider.requests != 0 || f.provider.mutations != 0 {
+		t.Fatalf("blocked %s admission ignored deadline: err=%v requests=%d mutations=%d", ownerName, err, f.provider.requests, f.provider.mutations)
+	}
+	if err := holder.Rollback().Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range admissionOwnerRows(f) {
+		waitAdmissionRowUnlock(t, f.db, owner.model, owner.id)
+	}
+	if err := runAdmissionMutation(context.Background(), f, "create"); err != nil {
+		t.Fatalf("new request failed after canceled admission: %v", err)
+	}
+	if f.provider.mutations != 1 {
+		t.Fatalf("post-deadline control mutations=%d", f.provider.mutations)
+	}
+}
+
 func TestK8sServiceMutationAdmissionLockWaitHonorsDeadline(t *testing.T) {
 	for _, ownerName := range []string{"cluster", "binding"} {
 		t.Run(ownerName, func(t *testing.T) {
-			f := newServiceMutationFixture(t)
-			var ownerModel any
-			var ownerID uint64
-			for _, owner := range admissionOwnerRows(f) {
-				if owner.name == ownerName {
-					ownerModel, ownerID = owner.model, owner.id
-				}
-			}
-			holder := f.db.Begin()
-			if holder.Error != nil {
-				t.Fatal(holder.Error)
-			}
-			t.Cleanup(func() { _ = holder.Rollback().Error })
-			if err := holder.Model(ownerModel).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", ownerID).First(ownerModel).Error; err != nil {
-				t.Fatal(err)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-			defer cancel()
-			err := runAdmissionMutation(ctx, f, "create")
-			if !errors.Is(err, context.DeadlineExceeded) || f.provider.requests != 0 || f.provider.mutations != 0 {
-				t.Fatalf("blocked %s admission ignored deadline: err=%v requests=%d mutations=%d", ownerName, err, f.provider.requests, f.provider.mutations)
-			}
-			if err := holder.Rollback().Error; err != nil {
-				t.Fatal(err)
-			}
-			for _, owner := range admissionOwnerRows(f) {
-				waitAdmissionRowUnlock(t, f.db, owner.model, owner.id)
-			}
-			if err := runAdmissionMutation(context.Background(), f, "create"); err != nil {
-				t.Fatalf("new request failed after canceled admission: %v", err)
-			}
-			if f.provider.mutations != 1 {
-				t.Fatalf("post-deadline control mutations=%d", f.provider.mutations)
-			}
+			verifyAdmissionLockWaitDeadline(t, ownerName)
 		})
 	}
 }

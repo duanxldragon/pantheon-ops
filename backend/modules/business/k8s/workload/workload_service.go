@@ -27,6 +27,7 @@ const (
 	workloadKindStatefulSet    = "statefulset"
 	workloadKindDaemonSet      = "daemonset"
 	msgResourceVersionConflict = "k8s.workload.resource_version_conflict"
+	msgUnsupportedKind         = "k8s.workload.unsupported_kind"
 )
 
 // WorkloadService reads and mutates Kubernetes workloads through client-go.
@@ -350,7 +351,7 @@ const maxWorkloadEvents = 200
 func (s *WorkloadService) GetEvents(clusterID uint64, namespace, kind, name string, dataScope *common.DataScopeReq) (*EventListResponse, error) {
 	normalizedKind := normalizeKind(kind)
 	if normalizedKind == "" {
-		return nil, common.NewBadRequest("k8s.workload.unsupported_kind")
+		return nil, common.NewBadRequest(msgUnsupportedKind)
 	}
 	if s.namespaceSvc == nil {
 		return nil, errors.New("k8s.namespace.binding_required")
@@ -484,7 +485,7 @@ func (s *WorkloadService) Scale(clusterID uint64, namespace, kind, name string, 
 // ScaleWithResourceVersion scales a workload when its resource version matches.
 func (s *WorkloadService) ScaleWithResourceVersion(clusterID uint64, namespace, kind, name string, replicas int32, expectedResourceVersion string, dataScope *common.DataScopeReq) error {
 	if normalizeKind(kind) == "" {
-		return common.NewBadRequest("k8s.workload.unsupported_kind")
+		return common.NewBadRequest(msgUnsupportedKind)
 	}
 	if s.namespaceSvc == nil {
 		return errors.New("k8s.namespace.binding_required")
@@ -509,7 +510,7 @@ func (s *WorkloadService) ScaleWithResourceVersion(clusterID uint64, namespace, 
 func scaleWorkload(ctx context.Context, clientset kubernetes.Interface, namespace, kind, name string, replicas int32, expectedResourceVersion string) error {
 	switch normalizeKind(kind) {
 	case workloadKindDaemonSet:
-		return common.NewBadRequest("k8s.workload.unsupported_kind")
+		return common.NewBadRequest(msgUnsupportedKind)
 	case workloadKindStatefulSet:
 		return scaleStatefulSet(ctx, clientset, namespace, name, replicas, expectedResourceVersion)
 	default:
@@ -571,7 +572,7 @@ func (s *WorkloadService) Restart(clusterID uint64, namespace, kind, name string
 // RestartWithResourceVersion restarts a workload when its resource version matches.
 func (s *WorkloadService) RestartWithResourceVersion(clusterID uint64, namespace, kind, name, expectedResourceVersion string, dataScope *common.DataScopeReq) error {
 	if normalizeKind(kind) == "" {
-		return common.NewBadRequest("k8s.workload.unsupported_kind")
+		return common.NewBadRequest(msgUnsupportedKind)
 	}
 	if s.namespaceSvc == nil {
 		return errors.New("k8s.namespace.binding_required")
@@ -594,43 +595,58 @@ func (s *WorkloadService) RestartWithResourceVersion(clusterID uint64, namespace
 // restartWorkload patches the pod template of the named kind only. An unknown
 // kind must never fall through to a same-name Deployment.
 func restartWorkload(ctx context.Context, clientset kubernetes.Interface, namespace, kind, name, expectedResourceVersion, patch string) error {
-	var err error
-	switch normalizeKind(kind) {
-	case workloadKindDaemonSet:
-		ds, getErr := clientset.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
-		if getErr != nil {
-			return errors.New("k8s.workload.not_found")
-		}
-		if expectedResourceVersion != "" && ds.ResourceVersion != expectedResourceVersion {
-			return common.NewConflict(msgResourceVersionConflict)
-		}
-		_, err = clientset.AppsV1().DaemonSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, []byte(patch), metav1.PatchOptions{})
-	case workloadKindStatefulSet:
-		st, getErr := clientset.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
-		if getErr != nil {
-			return errors.New("k8s.workload.not_found")
-		}
-		if expectedResourceVersion != "" && st.ResourceVersion != expectedResourceVersion {
-			return common.NewConflict(msgResourceVersionConflict)
-		}
-		_, err = clientset.AppsV1().StatefulSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, []byte(patch), metav1.PatchOptions{})
-	default:
-		d, getErr := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
-		if getErr != nil {
-			return errors.New("k8s.workload.not_found")
-		}
-		if expectedResourceVersion != "" && d.ResourceVersion != expectedResourceVersion {
-			return common.NewConflict(msgResourceVersionConflict)
-		}
-		_, err = clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, []byte(patch), metav1.PatchOptions{})
+	actualRV, getErr := currentWorkloadResourceVersion(ctx, clientset, namespace, kind, name)
+	if getErr != nil {
+		return errors.New(msgWorkloadNotFound)
 	}
-	if err != nil {
+	if isResourceVersionMismatch(actualRV, expectedResourceVersion) {
+		return common.NewConflict(msgResourceVersionConflict)
+	}
+	if err := patchWorkloadRestart(ctx, clientset, namespace, kind, name, patch); err != nil {
 		if apierrors.IsConflict(err) || apierrors.IsInvalid(err) {
 			return common.NewConflict(msgResourceVersionConflict)
 		}
 		return errors.New("k8s.workload.restart_failed")
 	}
 	return nil
+}
+
+func currentWorkloadResourceVersion(ctx context.Context, clientset kubernetes.Interface, namespace, kind, name string) (string, error) {
+	switch normalizeKind(kind) {
+	case workloadKindDaemonSet:
+		ds, err := clientset.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", err
+		}
+		return ds.ResourceVersion, nil
+	case workloadKindStatefulSet:
+		st, err := clientset.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", err
+		}
+		return st.ResourceVersion, nil
+	default:
+		d, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", err
+		}
+		return d.ResourceVersion, nil
+	}
+}
+
+func patchWorkloadRestart(ctx context.Context, clientset kubernetes.Interface, namespace, kind, name, patch string) error {
+	raw := []byte(patch)
+	switch normalizeKind(kind) {
+	case workloadKindDaemonSet:
+		_, err := clientset.AppsV1().DaemonSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, raw, metav1.PatchOptions{})
+		return err
+	case workloadKindStatefulSet:
+		_, err := clientset.AppsV1().StatefulSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, raw, metav1.PatchOptions{})
+		return err
+	default:
+		_, err := clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, raw, metav1.PatchOptions{})
+		return err
+	}
 }
 
 func (s *WorkloadService) workloadSelector(ctx context.Context, clientset kubernetes.Interface, namespace, kind, name string) (string, error) {

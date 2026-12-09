@@ -8,6 +8,7 @@ import type {
 import {
   createOpsWidgetRenderer,
   firingAlertsDashboardWidget,
+  type OpsWidgetTone,
 } from './OpsHomeWidgets';
 
 interface SummaryRow {
@@ -38,11 +39,97 @@ interface WidgetOptions {
 }
 
 const MAX_ITEMS = 8;
+const KNOWN_OBSERVABILITY_KINDS = new Set(['prometheus', 'victoriametrics', 'loki', 'tempo']);
 const statuses = new Set([
   'draft', 'pending', 'running', 'success', 'failed', 'canceled', 'pause_requested',
   'paused', 'cancel_requested', 'healthy', 'unreachable', 'unknown', 'degraded', 'unhealthy',
   'active', 'error', 'firing', 'resolved',
 ]);
+
+function isValidObservedAt(observedAt: string | undefined, sampledAtMs: number): boolean {
+  if (observedAt == null) {
+    return true;
+  }
+  return isValidDateValue(observedAt) && Date.parse(observedAt) <= sampledAtMs + 60000;
+}
+
+function isValidOptionalScopeId(scopeId: number | undefined): boolean {
+  if (scopeId === undefined) {
+    return true;
+  }
+  return Number.isSafeInteger(scopeId) && scopeId >= 0;
+}
+
+function assertValidSummaryRow(row: SummaryRow, sampledAtMs: number, seenIds: Set<number>): void {
+  const basicValid =
+    Boolean(row) &&
+    Number.isSafeInteger(row.id) &&
+    row.id > 0 &&
+    !seenIds.has(row.id) &&
+    typeof row.name === 'string' &&
+    typeof row.status === 'string';
+  if (!basicValid || !isValidObservedAt(row.observedAt, sampledAtMs) || !isValidOptionalScopeId(row.businessScopeId)) {
+    throw new Error('Invalid business dashboard row');
+  }
+}
+
+function buildSummaryRowQuery(
+  row: SummaryRow,
+  status: string,
+  options: WidgetOptions,
+  snapshot: SummarySnapshot,
+): Record<string, string> | undefined {
+  if (!options.filters) {
+    return undefined;
+  }
+  const query: Record<string, string> = {
+    keyword: row.name.slice(0, 128),
+  };
+  if (status !== 'other') {
+    query.status = status;
+  }
+  if (row.businessScopeId) {
+    query.businessScopeId = String(row.businessScopeId);
+  }
+  if (options.timeRange) {
+    query.createdFrom = snapshot.rangeStart!;
+    query.createdTo = snapshot.rangeEnd!;
+  }
+  return query;
+}
+
+function buildSummaryRowDetail(row: SummaryRow): string {
+  const details: string[] = [];
+  if (row.kind) {
+    const kind = KNOWN_OBSERVABILITY_KINDS.has(row.kind) ? row.kind : 'other';
+    details.push(i18n.t(`business.dashboard.kind.${kind}`));
+  }
+  const observedText = row.observedAt
+    ? i18n.t('business.dashboard.observedAt', { time: formatDateTime(row.observedAt) })
+    : i18n.t('business.dashboard.observationUnavailable');
+  details.push(observedText);
+  return details.join(' · ');
+}
+
+function mapSummaryRow(
+  row: SummaryRow,
+  sampledAtMs: number,
+  seenIds: Set<number>,
+  options: WidgetOptions,
+  snapshot: SummarySnapshot,
+) {
+  assertValidSummaryRow(row, sampledAtMs, seenIds);
+  seenIds.add(row.id);
+  const status = statuses.has(row.status) ? row.status : 'other';
+  const query = buildSummaryRowQuery(row, status, options, snapshot);
+  return {
+    id: String(row.id),
+    label: row.name.trim().slice(0, 160) || i18n.t('business.dashboard.record', { id: row.id }),
+    value: i18n.t(`business.dashboard.status.${status}`),
+    detail: buildSummaryRowDetail(row),
+    ...(query ? { query } : {}),
+  };
+}
 
 function loadSummary(options: WidgetOptions) {
   return async ({ signal, maxItems }: { signal: AbortSignal; maxItems: number }): Promise<DashboardOperationalSnapshot> => {
@@ -57,8 +144,9 @@ function loadSummary(options: WidgetOptions) {
       skipErrorMessage: true,
     });
     signal.throwIfAborted();
+    const sampledAtMs = result ? Date.parse(result.sampledAt) : Number.NaN;
     if (!result || !Array.isArray(result.items) || result.items.length > limit ||
-        !Number.isFinite(Date.parse(result.sampledAt)) || typeof result.partial !== 'boolean') {
+        !Number.isFinite(sampledAtMs) || typeof result.partial !== 'boolean') {
       throw new Error('Invalid business dashboard summary');
     }
     if (options.timeRange && (!isValidDateValue(result.rangeStart) || !isValidDateValue(result.rangeEnd) ||
@@ -66,37 +154,7 @@ function loadSummary(options: WidgetOptions) {
       throw new Error('Invalid business dashboard time range');
     }
     const ids = new Set<number>();
-    const items = result.items.map((row) => {
-      if (!row || !Number.isSafeInteger(row.id) || row.id <= 0 || ids.has(row.id) ||
-          typeof row.name !== 'string' || typeof row.status !== 'string' ||
-          (row.observedAt != null && (!isValidDateValue(row.observedAt) || Date.parse(row.observedAt) > Date.parse(result.sampledAt) + 60000)) ||
-          (row.businessScopeId !== undefined && (!Number.isSafeInteger(row.businessScopeId) || row.businessScopeId < 0))) {
-        throw new Error('Invalid business dashboard row');
-      }
-      ids.add(row.id);
-      const status = statuses.has(row.status) ? row.status : 'other';
-      const query = options.filters ? {
-        keyword: row.name.slice(0, 128),
-        ...(status !== 'other' ? { status } : {}),
-        ...(row.businessScopeId ? { businessScopeId: String(row.businessScopeId) } : {}),
-        ...(options.timeRange ? { createdFrom: result.rangeStart!, createdTo: result.rangeEnd! } : {}),
-      } : undefined;
-      const details = [];
-      if (row.kind) {
-        const kind = ['prometheus', 'victoriametrics', 'loki', 'tempo'].includes(row.kind) ? row.kind : 'other';
-        details.push(i18n.t(`business.dashboard.kind.${kind}`));
-      }
-      details.push(row.observedAt ?
-        i18n.t('business.dashboard.observedAt', { time: formatDateTime(row.observedAt) }) :
-        i18n.t('business.dashboard.observationUnavailable'));
-      return {
-        id: String(row.id),
-        label: row.name.trim().slice(0, 160) || i18n.t('business.dashboard.record', { id: row.id }),
-        value: i18n.t(`business.dashboard.status.${status}`),
-        detail: details.join(' · '),
-        ...(query ? { query } : {}),
-      };
-    });
+    const items = result.items.map((row) => mapSummaryRow(row, sampledAtMs, ids, options, result));
     return {
       updatedAt: result.sampledAt,
       timeRangeLabel: options.timeRange ? i18n.t('business.dashboard.last24Hours', { count: limit }) :
@@ -107,7 +165,7 @@ function loadSummary(options: WidgetOptions) {
   };
 }
 
-function resolveWidgetTone(options: WidgetOptions): 'danger' | 'warning' | 'info' {
+function resolveWidgetTone(options: WidgetOptions): OpsWidgetTone {
   if (options.status === 'failed' || options.status === 'error') {
     return 'danger';
   }

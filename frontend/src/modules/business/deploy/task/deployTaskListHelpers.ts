@@ -79,6 +79,83 @@ export interface BuildTaskPayloadOptions {
   readonly t: TFunction;
 }
 
+function resolveTargetIds(
+  values: TaskFormValues,
+  resolvedTargetType: 'host' | 'group',
+  targetResolution: DeployTargetResolution | null,
+  hostContext: HostDeployContext,
+): number[] {
+  if (Array.isArray(values.targetIds) && values.targetIds.length > 0) {
+    return values.targetIds;
+  }
+  if (resolvedTargetType !== 'host') {
+    return [];
+  }
+  if (targetResolution) {
+    return targetResolution.hosts.map((item) => item.id);
+  }
+  if (
+    hostContext?.status === 'ready' &&
+    typeof hostContext.hostId === 'number' &&
+    hostContext.hostId > 0
+  ) {
+    return [hostContext.hostId];
+  }
+  return [];
+}
+
+function isHostTargetResolutionReady(
+  targetResolution: DeployTargetResolution | null,
+  resolvedBusinessScopeId: number | undefined,
+  resolvedTargetIds: number[],
+): boolean {
+  if (!targetResolution || !resolvedBusinessScopeId) {
+    return false;
+  }
+  if (targetResolution.selection.businessScopeId !== resolvedBusinessScopeId) {
+    return false;
+  }
+  if (targetResolution.unavailableCount > 0 || targetResolution.ineligibleCount > 0) {
+    return false;
+  }
+  return targetResolution.hosts.length > 0 && resolvedTargetIds.length > 0;
+}
+
+function applyTaskRuntimeParameters(
+  payload: DeployTaskPayload,
+  values: TaskFormValues,
+  runtimeParameterSchema: Record<string, unknown>,
+  runtimeSecretFieldMap: Record<string, string>,
+  activeDraft: DeployTaskRow | null,
+): void {
+  if (Object.keys(runtimeParameterSchema).length > 0) {
+    payload.templateParams = {
+      action: values.action || 'install',
+      ...buildTaskTemplateParams(values.templateParams, runtimeParameterSchema),
+    };
+  } else if (activeDraft) {
+    payload.templateParams = {};
+  }
+  if (!payload.templateParams) {
+    return;
+  }
+
+  const secretSubmission = buildTaskSecretSubmission(
+    values.templateParams,
+    runtimeSecretFieldMap,
+    activeDraft,
+  );
+  for (const key of Object.keys(runtimeSecretFieldMap)) {
+    delete payload.templateParams[key];
+  }
+  for (const [key, val] of Object.entries(secretSubmission.templateParams)) {
+    payload.templateParams[key] = val;
+  }
+  if (Object.keys(secretSubmission.secretParams).length > 0) {
+    payload.secretParams = secretSubmission.secretParams;
+  }
+}
+
 export function buildTaskPayloadFromValidatedValues({
   values,
   targetType,
@@ -91,30 +168,19 @@ export function buildTaskPayloadFromValidatedValues({
   t,
 }: BuildTaskPayloadOptions): DeployTaskPayload | null {
   const resolvedTargetType: 'host' | 'group' = values.targetType ?? targetType;
-  const resolvedBusinessScopeId =
-    resolvedTargetType === 'host'
-      ? (values.businessScopeId ?? selectedBusinessScopeId ?? hostContext?.businessScopeId)
-      : undefined;
-  const resolvedTargetIds: number[] =
-    Array.isArray(values.targetIds) && values.targetIds.length > 0
-      ? values.targetIds
-      : resolvedTargetType === 'host'
-        ? (targetResolution?.hosts.map((item) => item.id) ??
-          (hostContext?.status === 'ready' &&
-          typeof hostContext.hostId === 'number' &&
-          hostContext.hostId > 0
-            ? [hostContext.hostId]
-            : []))
-        : [];
+  const isHostTarget = resolvedTargetType === 'host';
+  const resolvedBusinessScopeId = isHostTarget
+    ? (values.businessScopeId ?? selectedBusinessScopeId ?? hostContext?.businessScopeId)
+    : undefined;
+  const resolvedTargetIds = resolveTargetIds(
+    values,
+    resolvedTargetType,
+    targetResolution,
+    hostContext,
+  );
   if (
-    resolvedTargetType === 'host' &&
-    (!targetResolution ||
-      !resolvedBusinessScopeId ||
-      targetResolution.selection.businessScopeId !== resolvedBusinessScopeId ||
-      targetResolution.unavailableCount > 0 ||
-      targetResolution.ineligibleCount > 0 ||
-      targetResolution.hosts.length === 0 ||
-      resolvedTargetIds.length === 0)
+    isHostTarget &&
+    !isHostTargetResolutionReady(targetResolution, resolvedBusinessScopeId, resolvedTargetIds)
   ) {
     Message.warning(t('business.deploy.selection.required'));
     return null;
@@ -125,9 +191,9 @@ export function buildTaskPayloadFromValidatedValues({
     targetType: resolvedTargetType,
     targetIds: resolvedTargetIds,
     executorType: values.executorType,
-    targetSelection: resolvedTargetType === 'host' ? targetResolution?.selection : undefined,
-    scopeVersion: resolvedTargetType === 'host' ? targetResolution?.scopeVersion : undefined,
-    businessScopeId: resolvedTargetType === 'host' ? resolvedBusinessScopeId : undefined,
+    targetSelection: isHostTarget ? targetResolution?.selection : undefined,
+    scopeVersion: isHostTarget ? targetResolution?.scopeVersion : undefined,
+    businessScopeId: isHostTarget ? resolvedBusinessScopeId : undefined,
     remark: values.remark,
   };
   if (values.sourceKind === 'template') {
@@ -135,29 +201,12 @@ export function buildTaskPayloadFromValidatedValues({
   } else {
     payload.packageId = values.packageId as number;
   }
-  if (Object.keys(runtimeParameterSchema).length > 0) {
-    payload.templateParams = {
-      action: values.action || 'install',
-      ...buildTaskTemplateParams(values.templateParams, runtimeParameterSchema),
-    };
-  } else if (activeDraft) {
-    payload.templateParams = {};
-  }
-  if (payload.templateParams) {
-    const secretSubmission = buildTaskSecretSubmission(
-      values.templateParams,
-      runtimeSecretFieldMap,
-      activeDraft,
-    );
-    Object.keys(runtimeSecretFieldMap).forEach((key) => {
-      delete payload.templateParams![key];
-    });
-    Object.keys(secretSubmission.templateParams).forEach((key) => {
-      payload.templateParams![key] = secretSubmission.templateParams[key];
-    });
-    if (Object.keys(secretSubmission.secretParams).length > 0) {
-      payload.secretParams = secretSubmission.secretParams;
-    }
-  }
+  applyTaskRuntimeParameters(
+    payload,
+    values,
+    runtimeParameterSchema,
+    runtimeSecretFieldMap,
+    activeDraft,
+  );
   return payload;
 }

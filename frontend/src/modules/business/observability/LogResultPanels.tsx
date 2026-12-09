@@ -31,7 +31,9 @@ export default function LogResultPanels({ rows, logs }: Readonly<{ rows: LogRow[
     <Tabs.TabPane key="raw" title={t('business.observability.logs.tabs.raw')}>
       <p className="observability-log-results__note">{t('business.observability.logs.rawProjection')}</p>
       {raw.omittedRows ? <Tag>{t('business.observability.logs.rawLimited', { count: raw.omittedRows })}</Tag> : null}
-      <pre className="observability-log-results__raw" role="region" tabIndex={0} aria-label={t('business.observability.logs.tabs.raw')}>{raw.text}</pre>
+      <section aria-label={t('business.observability.logs.tabs.raw')}>
+        <pre className="observability-log-results__raw">{raw.text}</pre>
+      </section>
     </Tabs.TabPane>
   </Tabs>;
 }

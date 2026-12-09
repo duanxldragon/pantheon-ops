@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,7 +40,7 @@ type ResolvedSSHCredential struct {
 // CredentialResolver resolves an optional credential reference by ID within the
 // caller's tenant and DataScope.
 type CredentialResolver interface {
-	ResolveHostCredential(ctx context.Context, credentialID uint64, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedSSHCredential, error)
+	ResolveHostCredential(ctx context.Context, credentialID, hostBusinessScopeID uint64, dataScope *common.DataScopeReq) (ResolvedSSHCredential, error)
 }
 
 func hostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
@@ -202,32 +203,32 @@ func firstHostDataScope(dataScopes []*common.DataScopeReq) *common.DataScopeReq 
 }
 
 func validateHostDept(requested uint64, dataScope *common.DataScopeReq) (uint64, error) {
-	if dataScope == nil || dataScope.IsAdmin || dataScope.Mode == "" || dataScope.Mode == common.DataScopeModeAll {
+	if isUnrestrictedHostDataScope(dataScope) {
 		return requested, nil
 	}
-	allowed := dataScope.DeptIDs
-	if len(allowed) == 0 && dataScope.DeptID > 0 {
-		allowed = []uint64{dataScope.DeptID}
-	}
+	allowed := allowedHostDeptIDs(dataScope)
 	if len(allowed) == 0 {
 		return 0, errors.New("permission.denied")
 	}
-	if requested == 0 {
-		if dataScope.DeptID > 0 {
-			for _, deptID := range allowed {
-				if deptID == dataScope.DeptID {
-					return dataScope.DeptID, nil
-				}
-			}
-		}
-		return 0, errors.New("permission.denied")
+	target := requested
+	if target == 0 {
+		target = dataScope.DeptID
 	}
-	for _, deptID := range allowed {
-		if requested == deptID {
-			return requested, nil
-		}
+	if target > 0 && slices.Contains(allowed, target) {
+		return target, nil
 	}
 	return 0, errors.New("permission.denied")
+}
+
+func isUnrestrictedHostDataScope(dataScope *common.DataScopeReq) bool {
+	return dataScope == nil || dataScope.IsAdmin || dataScope.Mode == "" || dataScope.Mode == common.DataScopeModeAll
+}
+
+func allowedHostDeptIDs(dataScope *common.DataScopeReq) []uint64 {
+	if len(dataScope.DeptIDs) == 0 && dataScope.DeptID > 0 {
+		return []uint64{dataScope.DeptID}
+	}
+	return dataScope.DeptIDs
 }
 
 // Create registers a new CMDB host within the caller's tenant and data scope.

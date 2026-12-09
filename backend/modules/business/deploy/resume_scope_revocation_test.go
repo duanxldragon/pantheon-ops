@@ -46,63 +46,78 @@ func TestResumeScopeRevocationAdmission(t *testing.T) {
 		for _, executor := range []string{ExecutorTypeManual, ExecutorTypeSSH} {
 			for _, direct := range []bool{false, true} {
 				t.Run(action+"/"+executor+"/direct="+boolString(direct), func(t *testing.T) {
-					db, svc, task, _ := previewFixture(t, false)
-					started, err := svc.StartTask(task.ID, StartTaskRequest{}, "1", nil)
-					if err != nil {
-						t.Fatal(err)
-					}
-					status := TaskStatusPaused
-					if action == "retry" {
-						status = TaskStatusFailed
-					}
-					if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).Updates(map[string]any{"status": status, "executor_type": executor}).Error; err != nil {
-						t.Fatal(err)
-					}
-					if err := db.Model(&DeployTaskHost{}).Where("id = ?", started.Hosts[0].ID).Updates(map[string]any{"status": TaskHostStatusFailed, "error_message": "retained failure"}).Error; err != nil {
-						t.Fatal(err)
-					}
-					view, err := svc.GetTask(task.ID, nil)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if _, err := svc.bizScopeReader.GetActive(context.Background(), task.BusinessScopeID, nil); err != nil {
-						t.Fatal(err)
-					}
-					if err := db.Model(&deployTestBizScope{}).Where("id = ?", task.BusinessScopeID).Update("status", "inactive").Error; err != nil {
-						t.Fatal(err)
-					}
-					if _, err := svc.bizScopeReader.GetActive(context.Background(), task.BusinessScopeID, nil); err == nil {
-						t.Fatal("owner accepted inactive source")
-					}
-					before := executionAdmissionFacts(t, db, task.ID)
-					// An admitted SSH command would queue the real worker. Refusal
-					// must happen before any task/event/attempt change or dispatch.
-					svc.SetAsyncExecution(executor == ExecutorTypeSSH)
-					if direct {
-						if action == "resume" {
-							_, err = svc.ResumeTask(task.ID, "1", nil)
-						} else {
-							_, err = svc.RetryTask(task.ID, "1", nil)
-						}
-					} else {
-						_, err = svc.ControlTask(context.Background(), task.ID, "1", nil, action, TaskCommandRequest{StateVersion: view.StateVersion})
-					}
-					if err == nil {
-						t.Fatal("inactive source admitted execution")
-					}
-					if before != executionAdmissionFacts(t, db, task.ID) {
-						t.Fatal("refused admission changed task/hosts/events/attempts")
-					}
-					if !strings.Contains(err.Error(), "scope") {
-						t.Fatalf("unexpected refusal: %v", err)
-					}
-					if _, running := svc.taskWorkers.Load(task.ID); running {
-						t.Fatal("refused command dispatched a worker")
-					}
+					runResumeScopeRevocationAdmissionCase(t, action, executor, direct)
 				})
 			}
 		}
 	}
+}
+
+func runResumeScopeRevocationAdmissionCase(t *testing.T, action, executor string, direct bool) {
+	db, svc, task, _ := previewFixture(t, false)
+	view := prepareRevokedScopeTaskForResumeOrRetry(t, db, svc, task, action, executor)
+	before := executionAdmissionFacts(t, db, task.ID)
+	// An admitted SSH command would queue the real worker. Refusal
+	// must happen before any task/event/attempt change or dispatch.
+	svc.SetAsyncExecution(executor == ExecutorTypeSSH)
+	err := invokeRevokedScopeCommand(svc, task.ID, action, view.StateVersion, direct)
+	if err == nil {
+		t.Fatal("inactive source admitted execution")
+	}
+	if before != executionAdmissionFacts(t, db, task.ID) {
+		t.Fatal("refused admission changed task/hosts/events/attempts")
+	}
+	if !strings.Contains(err.Error(), "scope") {
+		t.Fatalf("unexpected refusal: %v", err)
+	}
+	if _, running := svc.taskWorkers.Load(task.ID); running {
+		t.Fatal("refused command dispatched a worker")
+	}
+}
+
+func prepareRevokedScopeTaskForResumeOrRetry(t *testing.T, db *gorm.DB, svc *DeployService, task *TaskResponse, action, executor string) *TaskResponse {
+	t.Helper()
+	started, err := svc.StartTask(task.ID, StartTaskRequest{}, "1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := TaskStatusPaused
+	if action == "retry" {
+		status = TaskStatusFailed
+	}
+	if err := db.Model(&DeployTask{}).Where(idWhereClause, task.ID).Updates(map[string]any{"status": status, "executor_type": executor}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&DeployTaskHost{}).Where(idWhereClause, started.Hosts[0].ID).Updates(map[string]any{"status": TaskHostStatusFailed, "error_message": "retained failure"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	view, err := svc.GetTask(task.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.bizScopeReader.GetActive(context.Background(), task.BusinessScopeID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&deployTestBizScope{}).Where(idWhereClause, task.BusinessScopeID).Update("status", "inactive").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.bizScopeReader.GetActive(context.Background(), task.BusinessScopeID, nil); err == nil {
+		t.Fatal("owner accepted inactive source")
+	}
+	return view
+}
+
+func invokeRevokedScopeCommand(svc *DeployService, taskID uint64, action, stateVersion string, direct bool) error {
+	if !direct {
+		_, err := svc.ControlTask(context.Background(), taskID, "1", nil, action, TaskCommandRequest{StateVersion: stateVersion})
+		return err
+	}
+	if action == "resume" {
+		_, err := svc.ResumeTask(taskID, "1", nil)
+		return err
+	}
+	_, err := svc.RetryTask(taskID, "1", nil)
+	return err
 }
 
 func boolString(v bool) string {
@@ -168,45 +183,10 @@ func TestResumeScopeRevocationFailClosed(t *testing.T) {
 	injected := errors.New("source owner unavailable")
 	for _, name := range []string{"nil-reader", "owner-error", "wrong-owner", "inactive-projection", "canceled-owner", "source-gone"} {
 		t.Run(name, func(t *testing.T) {
-			svc.bizScopeReader = reader
-			if name == "nil-reader" {
-				svc.bizScopeReader = nil
-			}
-			if name == "source-gone" {
-				if err := db.Delete(&deployTestBizScope{}, task.BusinessScopeID).Error; err != nil {
-					t.Fatal(err)
-				}
-			}
-			if name != "nil-reader" && name != "source-gone" {
-				svc.bizScopeReader = admissionScopeReader{BizScopeReader: reader, read: func(ctx context.Context, id uint64, scope *common.DataScopeReq) (bizcap.BizScopeRef, error) {
-					switch name {
-					case "owner-error":
-						return bizcap.BizScopeRef{}, injected
-					case "canceled-owner":
-						return bizcap.BizScopeRef{}, context.Canceled
-					case "wrong-owner":
-						return bizcap.BizScopeRef{ID: id + 1, Status: "active"}, nil
-					default:
-						return bizcap.BizScopeRef{ID: id, Status: "inactive"}, nil
-					}
-				}}
-			}
-			before := executionAdmissionFacts(t, db, task.ID)
-			_, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "resume", TaskCommandRequest{StateVersion: paused.StateVersion})
-			if err == nil || before != executionAdmissionFacts(t, db, task.ID) {
-				t.Fatalf("failed-open %s: %v", name, err)
-			}
-			if name == "owner-error" && !errors.Is(err, injected) {
-				t.Fatal("owner cause lost")
-			}
-			if name != "nil-reader" && (!deployTaskValidationError(err) || err.Error() != "business.deploy.task.scopeInvalid") {
-				t.Fatalf("noncanonical scope rejection: %v", err)
-			}
-			if name == "canceled-owner" && !errors.Is(err, context.Canceled) {
-				t.Fatal("owner cancellation lost")
-			}
+			verifyResumeScopeFailClosedCase(t, db, svc, reader, task, paused.StateVersion, name)
 		})
 	}
+	_ = injected
 	svc.bizScopeReader = reader
 	if _, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "cancel", TaskCommandRequest{StateVersion: paused.StateVersion}); err != nil {
 		t.Fatalf("gone source blocked cleanup: %v", err)
@@ -216,6 +196,59 @@ func TestResumeScopeRevocationFailClosed(t *testing.T) {
 	}
 	if err := svc.validateActiveExecutionScope(context.Background(), &DeployTask{TargetType: TargetTypeHost}, nil); err == nil {
 		t.Fatal("missing declared host source accepted")
+	}
+}
+
+func verifyResumeScopeFailClosedCase(t *testing.T, db *gorm.DB, svc *DeployService, reader bizcap.BizScopeReader, task *TaskResponse, stateVersion, name string) {
+	t.Helper()
+	injected := errors.New("source owner unavailable")
+	configureFailClosedBizScopeReader(t, db, svc, reader, task.BusinessScopeID, name, injected)
+	before := executionAdmissionFacts(t, db, task.ID)
+	_, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "resume", TaskCommandRequest{StateVersion: stateVersion})
+	if err == nil || before != executionAdmissionFacts(t, db, task.ID) {
+		t.Fatalf("failed-open %s: %v", name, err)
+	}
+	if name == "owner-error" && !errors.Is(err, injected) {
+		t.Fatal("owner cause lost")
+	}
+	if name != "nil-reader" && (!deployTaskValidationError(err) || err.Error() != taskCommandScopeInvalid) {
+		t.Fatalf("noncanonical scope rejection: %v", err)
+	}
+	if name == "canceled-owner" && !errors.Is(err, context.Canceled) {
+		t.Fatal("owner cancellation lost")
+	}
+}
+
+func configureFailClosedBizScopeReader(t *testing.T, db *gorm.DB, svc *DeployService, reader bizcap.BizScopeReader, scopeID uint64, name string, injected error) {
+	t.Helper()
+	switch name {
+	case "nil-reader":
+		svc.bizScopeReader = nil
+	case "source-gone":
+		svc.bizScopeReader = reader
+		if err := db.Delete(&deployTestBizScope{}, scopeID).Error; err != nil {
+			t.Fatal(err)
+		}
+	default:
+		svc.bizScopeReader = admissionScopeReader{
+			BizScopeReader: reader,
+			read: func(_ context.Context, id uint64, _ *common.DataScopeReq) (bizcap.BizScopeRef, error) {
+				return simulatedFailClosedScopeRead(id, name, injected)
+			},
+		}
+	}
+}
+
+func simulatedFailClosedScopeRead(id uint64, name string, injected error) (bizcap.BizScopeRef, error) {
+	switch name {
+	case "owner-error":
+		return bizcap.BizScopeRef{}, injected
+	case "canceled-owner":
+		return bizcap.BizScopeRef{}, context.Canceled
+	case "wrong-owner":
+		return bizcap.BizScopeRef{ID: id + 1, Status: "active"}, nil
+	default:
+		return bizcap.BizScopeRef{ID: id, Status: "inactive"}, nil
 	}
 }
 
