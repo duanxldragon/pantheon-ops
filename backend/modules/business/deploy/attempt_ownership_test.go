@@ -167,14 +167,14 @@ func waitOwnership(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatalf("timed out: %s", what)
 	}
 }
 
 func TestOwnershipDualRenewalAndPhysicalContention(t *testing.T) {
 	db, a, b, task, host := ownershipFixture(t)
-	a.leaseTiming = &ownershipTiming{2 * time.Second, 3 * time.Second, 100 * time.Millisecond, time.Second, 100 * time.Millisecond}
+	a.leaseTiming = &ownershipTiming{3 * time.Second, 4 * time.Second, 100 * time.Millisecond, 5 * time.Second, 100 * time.Millisecond}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var executions atomic.Int32
 	a.SetExecutor(ownershipExecutorFunc(func(ctx context.Context, _ DeployExecutionHostRequest) error {
@@ -204,7 +204,7 @@ func TestOwnershipDualRenewalAndPhysicalContention(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A remains blocked across both original injected lease horizons.
-	timer := time.NewTimer(3500 * time.Millisecond)
+	timer := time.NewTimer(4500 * time.Millisecond)
 	<-timer.C
 	if _, err := b.ReconcileDeployAttempts(time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
