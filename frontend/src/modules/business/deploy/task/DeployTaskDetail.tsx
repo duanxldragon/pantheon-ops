@@ -572,9 +572,10 @@ function resolveTaskDagCheck(
   templateId: number | undefined,
   taskTemplate: DeployTemplateRow | null,
 ) {
-  if (!templateId || !taskTemplate || taskTemplate.id !== templateId) return null;
-  if (!taskTemplate.steps || taskTemplate.steps.length === 0) return null;
-  return analyzeTemplateDag(taskTemplate.steps);
+  if (!templateId || taskTemplate?.id !== templateId) return null;
+  const steps = taskTemplate.steps ?? [];
+  if (steps.length === 0) return null;
+  return analyzeTemplateDag(steps);
 }
 
 function resolveActiveHostForDag(
