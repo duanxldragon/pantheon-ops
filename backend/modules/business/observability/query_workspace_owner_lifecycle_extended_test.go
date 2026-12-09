@@ -373,10 +373,9 @@ func TestWorkspaceLifecycleActualRuntimePoolReductionAndRecovery(t *testing.T) {
 	t.Log("actual owned pool2->1 retained rows and wrapped visited tails without self-starvation; pool1->2 recovered both later orphans within two finite passes")
 }
 
-func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *testing.T) {
-	db := lifecycleMySQL(t)
-	source := lifecycleSource(t, db, 11, "finite-cycle")
-	for i := 0; i < 120; i++ {
+func seedAlternatingActorWorkspaceRows(t *testing.T, db *gorm.DB, source PrometheusDatasource, count int) {
+	t.Helper()
+	for i := 0; i < count; i++ {
 		actor := uint64(7)
 		if i%2 == 0 {
 			actor = 8
@@ -384,6 +383,29 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 		lifecycleHistory(t, db, source, actor)
 		lifecycleView(t, db, source, actor)
 	}
+}
+
+func seedOrphanWorkspaceRows(t *testing.T, db *gorm.DB, source PrometheusDatasource, count int) []QueryHistory {
+	t.Helper()
+	later := make([]QueryHistory, 0, count)
+	for i := 0; i < count; i++ {
+		later = append(later, lifecycleHistory(t, db, source, 999))
+		lifecycleView(t, db, source, 999)
+	}
+	return later
+}
+
+func assertHistoryBatchCounts(t *testing.T, db *gorm.DB, rows []QueryHistory, expected int64) {
+	t.Helper()
+	for _, row := range rows {
+		lifecycleCount(t, db, &QueryHistory{}, row.ID, expected)
+	}
+}
+
+func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *testing.T) {
+	db := lifecycleMySQL(t)
+	source := lifecycleSource(t, db, 11, "finite-cycle")
+	seedAlternatingActorWorkspaceRows(t, db, source, 120)
 	orphan := lifecycleHistory(t, db, source, 999)
 	orphanView := lifecycleView(t, db, source, 999)
 	_, actual := actualOwnerLifecycle(t, db)
@@ -399,20 +421,15 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 	if sweep.cursors[0] != (workspaceMaintenanceCursor{100, 121}) || sweep.cursors[1] != (workspaceMaintenanceCursor{100, 121}) || sweep.first != 1 {
 		t.Fatal("100-visit limit/finite ceiling/table rotation missing")
 	}
-	var later []QueryHistory
-	for i := 0; i < 5; i++ {
-		later = append(later, lifecycleHistory(t, db, source, 999))
-		lifecycleView(t, db, source, 999)
-	}
+	later := seedOrphanWorkspaceRows(t, db, source, 5)
 	lifecycleFixedFailure(t, sweep.run(context.Background()))
 	if sweep.cursors != ([2]workspaceMaintenanceCursor{}) {
 		t.Fatal("new inserts postponed wrap beyond captured121 ceiling")
 	}
 	lifecycleCount(t, db, &QueryHistory{}, orphan.ID, 0)
 	lifecycleCount(t, db, &SavedView{}, orphanView.ID, 0)
-	for _, row := range later {
-		lifecycleCount(t, db, &QueryHistory{}, row.ID, 1)
-	}
+	assertHistoryBatchCounts(t, db, later, 1)
+
 	// Sparse/deleted IDs do not stall keyset progress. The new cycle still has
 	// a finite126 ceiling while more inserts arrive during its100-row prefix.
 	if err := db.Where("id = ?", 10).Delete(&QueryHistory{}).Error; err != nil {
@@ -425,9 +442,7 @@ func TestWorkspaceLifecycleFiniteCeilingUnknownPrefixAndContinuousInserts(t *tes
 	lifecycleHistory(t, db, source, 999)
 	lifecycleView(t, db, source, 999)
 	lifecycleFixedFailure(t, sweep.run(context.Background()))
-	for _, row := range later {
-		lifecycleCount(t, db, &QueryHistory{}, row.ID, 0)
-	}
+	assertHistoryBatchCounts(t, db, later, 0)
 	if sweep.cursors != ([2]workspaceMaintenanceCursor{}) {
 		t.Fatal("continuous insert second cycle did not wrap")
 	}

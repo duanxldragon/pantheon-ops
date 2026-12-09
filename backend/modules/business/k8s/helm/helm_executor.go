@@ -515,6 +515,30 @@ func (s *HelmService) Uninstall(id uint64, dataScope *common.DataScopeReq) (*Hel
 	return record, nil
 }
 
+func collectLatestHelmSecretReleases(secretItems []corev1.Secret) map[string]helmSecretRelease {
+	latestByKey := make(map[string]helmSecretRelease)
+	for i := range secretItems {
+		rel, err := decodeReleaseSecret(&secretItems[i])
+		if err != nil {
+			continue
+		}
+		key := rel.Namespace + "/" + rel.Name
+		if prev, exists := latestByKey[key]; !exists || rel.Version > prev.Version {
+			latestByKey[key] = *rel
+		}
+	}
+	return latestByKey
+}
+
+func sortHelmReleasesByNamespaceName(items []HelmRelease) {
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Namespace != items[j].Namespace {
+			return items[i].Namespace < items[j].Namespace
+		}
+		return items[i].Name < items[j].Name
+	})
+}
+
 // SyncFromCluster discovers real Helm v3 release Secrets (sh.helm.release.v1.*)
 // in the cluster, decodes their gzipped payloads, and upserts latest revisions into DB.
 func (s *HelmService) SyncFromCluster(clusterID uint64, ns string, dataScope *common.DataScopeReq) (*SyncHelmReleasesResponse, error) {
@@ -526,7 +550,8 @@ func (s *HelmService) SyncFromCluster(clusterID uint64, ns string, dataScope *co
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
-	if strings.TrimSpace(ns) != "" {
+	trimmedNS := strings.TrimSpace(ns)
+	if trimmedNS != "" {
 		if err := s.requireNamespaceRead(ctx, clusterID, ns, dataScope); err != nil {
 			return nil, err
 		}
@@ -536,26 +561,14 @@ func (s *HelmService) SyncFromCluster(clusterID uint64, ns string, dataScope *co
 		return nil, err
 	}
 
-	secrets, err := clientset.CoreV1().Secrets(strings.TrimSpace(ns)).List(ctx, metav1.ListOptions{
+	secrets, err := clientset.CoreV1().Secrets(trimmedNS).List(ctx, metav1.ListOptions{
 		LabelSelector: "owner=helm",
 	})
 	if err != nil {
 		return nil, classifyHelmK8sError(err, "k8s.helm.sync_failed")
 	}
 
-	latestByKey := make(map[string]helmSecretRelease)
-	for i := range secrets.Items {
-		sec := &secrets.Items[i]
-		rel, err := decodeReleaseSecret(sec)
-		if err != nil {
-			continue
-		}
-		key := rel.Namespace + "/" + rel.Name
-		if prev, exists := latestByKey[key]; !exists || rel.Version > prev.Version {
-			latestByKey[key] = *rel
-		}
-	}
-
+	latestByKey := collectLatestHelmSecretReleases(secrets.Items)
 	items := make([]HelmRelease, 0, len(latestByKey))
 	for _, rel := range latestByKey {
 		rec, err := s.upsertReleaseRecord(HelmRelease{
@@ -577,12 +590,7 @@ func (s *HelmService) SyncFromCluster(clusterID uint64, ns string, dataScope *co
 		}
 		items = append(items, *rec)
 	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].Namespace != items[j].Namespace {
-			return items[i].Namespace < items[j].Namespace
-		}
-		return items[i].Name < items[j].Name
-	})
+	sortHelmReleasesByNamespaceName(items)
 	return &SyncHelmReleasesResponse{Synced: len(items), Items: items}, nil
 }
 

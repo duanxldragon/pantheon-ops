@@ -187,15 +187,15 @@ function parseMetricVectorSample(item: RawPrometheusVectorSample, id: number): M
     !Number.isFinite(item.value[0]) ||
     typeof item.value[1] !== 'string'
   ) {
-    throw new Error('invalid-result');
+    throw new TypeError('invalid-result');
   }
   const labels = Object.entries(item.metric).slice(0, 16);
   if (labels.some(([, value]) => typeof value !== 'string')) {
-    throw new Error('invalid-result');
+    throw new TypeError('invalid-result');
   }
   const date = new Date(item.value[0] * 1000);
   if (!Number.isFinite(date.getTime())) {
-    throw new Error('invalid-result');
+    throw new TypeError('invalid-result');
   }
   return {
     id,
@@ -210,14 +210,14 @@ function parseMetricQueryResult(
   rowLimit: number,
 ): { values: MetricResultRow[]; warningCount: number } {
   if (payload?.status !== 'success' || payload.data?.resultType !== 'vector' || !Array.isArray(payload.data.result)) {
-    throw new Error('invalid-result');
+    throw new TypeError('invalid-result');
   }
   const warnings = payload.warnings;
   if (
     warnings !== undefined &&
     (!Array.isArray(warnings) || warnings.length > 1000 || warnings.some((value) => typeof value !== 'string'))
   ) {
-    throw new Error('invalid-result');
+    throw new TypeError('invalid-result');
   }
   const values = payload.data.result.slice(0, rowLimit).map((item, id) => parseMetricVectorSample(item, id));
   return { values, warningCount: warnings?.length ?? 0 };

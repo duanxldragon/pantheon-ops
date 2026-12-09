@@ -195,44 +195,60 @@ func (r *blockedCatalogK8sReader) ResolveTarget(ctx context.Context, _ bizcap.K8
 	}
 }
 
+func registerCatalogRuntimeGates(t *testing.T, db *gorm.DB) (<-chan struct{}, func()) {
+	t.Helper()
+	runtimeReady := make(chan struct{})
+	var once sync.Once
+	notifyRuntime := func(tx *gorm.DB) {
+		if tx.Statement.Context.Value(catalogRuntimeContextKey{}) != true || tx.Statement.Table != "biz_service" {
+			return
+		}
+		if lock, ok := tx.Statement.Clauses["FOR"].Expression.(clause.Locking); ok && lock.Strength == "UPDATE" {
+			once.Do(func() { close(runtimeReady) })
+		}
+	}
+	if err := db.Callback().Query().Before("gorm:query").Register("catalog_runtime_lock_wait", notifyRuntime); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Callback().Update().Before("gorm:update").Register("catalog_runtime_write_wait", func(tx *gorm.DB) {
+		if tx.Statement.Context.Value(catalogRuntimeContextKey{}) == true && tx.Statement.Table == "biz_service" {
+			once.Do(func() { close(runtimeReady) })
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cleanup := func() {
+		db.Callback().Query().Remove("catalog_runtime_lock_wait")
+		db.Callback().Update().Remove("catalog_runtime_write_wait")
+	}
+	return runtimeReady, cleanup
+}
+
+func waitCatalogGate(ctx context.Context, t *testing.T, ch <-chan struct{}, msg string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-ctx.Done():
+		t.Fatal(msg)
+	}
+}
+
 func TestServiceCatalogRuntimeEditSerializesWithRebind(t *testing.T) {
 	m, instance, scope := serviceInstanceUpdateFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	targetReader := &blockedCatalogK8sReader{entered: make(chan struct{}), release: make(chan struct{})}
 	m.k8sReader = targetReader
-	runtimeReady := make(chan struct{})
-	var once sync.Once
-	notifyRuntime := func(db *gorm.DB) {
-		if db.Statement.Context.Value(catalogRuntimeContextKey{}) != true || db.Statement.Table != "biz_service" {
-			return
-		}
-		if lock, ok := db.Statement.Clauses["FOR"].Expression.(clause.Locking); ok && lock.Strength == "UPDATE" {
-			once.Do(func() { close(runtimeReady) })
-		}
-	}
-	if err := m.db.Callback().Query().Before("gorm:query").Register("catalog_runtime_lock_wait", notifyRuntime); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.db.Callback().Update().Before("gorm:update").Register("catalog_runtime_write_wait", func(db *gorm.DB) {
-		if db.Statement.Context.Value(catalogRuntimeContextKey{}) == true && db.Statement.Table == "biz_service" {
-			once.Do(func() { close(runtimeReady) })
-		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	defer m.db.Callback().Query().Remove("catalog_runtime_lock_wait")
-	defer m.db.Callback().Update().Remove("catalog_runtime_write_wait")
+	runtimeReady, cleanup := registerCatalogRuntimeGates(t, m.db)
+	defer cleanup()
+
 	rebindDone := make(chan error, 1)
 	go func() {
 		_, err := m.UpdateInstanceWithContext(ctx, instance.ID, decodeCatalogRebind(instance.LifecycleVersion), "2", scope)
 		rebindDone <- err
 	}()
-	select {
-	case <-targetReader.entered:
-	case <-ctx.Done():
-		t.Fatal("target rebind did not reach its owner-read gate")
-	}
+	waitCatalogGate(ctx, t, targetReader.entered, "target rebind did not reach its owner-read gate")
+
 	runtimeOwner := *m
 	runtimeOwner.db = m.db.WithContext(context.WithValue(ctx, catalogRuntimeContextKey{}, true))
 	runtimeDone := make(chan error, 1)
@@ -241,11 +257,8 @@ func TestServiceCatalogRuntimeEditSerializesWithRebind(t *testing.T) {
 		_, err := runtimeOwner.UpdateService(instance.ServiceID, UpdateServiceRequest{RuntimeType: &runtimeType}, "3", scope)
 		runtimeDone <- err
 	}()
-	select {
-	case <-runtimeReady:
-	case <-ctx.Done():
-		t.Fatal("runtime edit did not reach its Service lock/write gate")
-	}
+	waitCatalogGate(ctx, t, runtimeReady, "runtime edit did not reach its Service lock/write gate")
+
 	close(targetReader.release)
 	if err := <-rebindDone; err != nil {
 		t.Fatalf("controlled rebind failed: %v", err)

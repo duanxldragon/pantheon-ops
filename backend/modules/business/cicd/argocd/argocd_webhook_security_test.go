@@ -32,6 +32,51 @@ func webhookTestAuthentication(source, secret, body string) (string, string) {
 	}
 }
 
+func verifyProviderWebhookAuthentication(t *testing.T, source, envName, body string) {
+	t.Helper()
+	handler := &WebhookHandler{}
+	t.Setenv(envName, "current-test-secret")
+	for _, tc := range []struct {
+		name   string
+		secret string
+		valid  bool
+	}{
+		{"valid", "current-test-secret", true},
+		{"wrong", "wrong-test-secret", false},
+		{"rotated", "previous-test-secret", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(body))
+			header, value := webhookTestAuthentication(source, tc.secret, body)
+			req.Header.Set(header, value)
+			err := handler.verifySignature(req, []byte(body), source)
+			if (err == nil) != tc.valid {
+				t.Fatalf("accepted=%v, want %v", err == nil, tc.valid)
+			}
+		})
+	}
+	assertProviderWebhookEdgeRejections(t, handler, source, envName, body)
+}
+
+func assertProviderWebhookEdgeRejections(t *testing.T, handler *WebhookHandler, source, envName, body string) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(body))
+	if err := handler.verifySignature(req, []byte(body), source); err == nil {
+		t.Fatal("missing authentication accepted")
+	}
+	header, value := webhookTestAuthentication(source, "current-test-secret", body)
+	req.Header.Set(header, value)
+	if source == sourceGitHub || source == sourceGitea {
+		if err := handler.verifySignature(req, []byte(body+" "), source); err == nil {
+			t.Fatal("modified signed body accepted")
+		}
+	}
+	t.Setenv(envName, "")
+	if err := handler.verifySignature(req, []byte(body), source); err == nil {
+		t.Fatal("unconfigured verification accepted")
+	}
+}
+
 func TestWebhookAuthenticationFailsClosed(t *testing.T) {
 	const body = `{"ref":"refs/heads/main"}`
 	for _, provider := range []struct {
@@ -44,42 +89,7 @@ func TestWebhookAuthenticationFailsClosed(t *testing.T) {
 		{sourceArgoCD, argocdSignEnv},
 	} {
 		t.Run(provider.source, func(t *testing.T) {
-			handler := &WebhookHandler{}
-			t.Setenv(provider.env, "current-test-secret")
-			for _, tc := range []struct {
-				name   string
-				secret string
-				valid  bool
-			}{
-				{"valid", "current-test-secret", true},
-				{"wrong", "wrong-test-secret", false},
-				{"rotated", "previous-test-secret", false},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					req := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(body))
-					header, value := webhookTestAuthentication(provider.source, tc.secret, body)
-					req.Header.Set(header, value)
-					err := handler.verifySignature(req, []byte(body), provider.source)
-					if (err == nil) != tc.valid {
-						t.Fatalf("accepted=%v, want %v", err == nil, tc.valid)
-					}
-				})
-			}
-			req := httptest.NewRequest(http.MethodPost, "/webhook", strings.NewReader(body))
-			if err := handler.verifySignature(req, []byte(body), provider.source); err == nil {
-				t.Fatal("missing authentication accepted")
-			}
-			header, value := webhookTestAuthentication(provider.source, "current-test-secret", body)
-			req.Header.Set(header, value)
-			if provider.source == sourceGitHub || provider.source == sourceGitea {
-				if err := handler.verifySignature(req, []byte(body+" "), provider.source); err == nil {
-					t.Fatal("modified signed body accepted")
-				}
-			}
-			t.Setenv(provider.env, "")
-			if err := handler.verifySignature(req, []byte(body), provider.source); err == nil {
-				t.Fatal("unconfigured verification accepted")
-			}
+			verifyProviderWebhookAuthentication(t, provider.source, provider.env, body)
 		})
 	}
 	req := httptest.NewRequest(http.MethodPost, "/webhook", nil)

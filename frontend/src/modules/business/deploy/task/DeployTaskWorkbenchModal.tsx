@@ -1422,6 +1422,114 @@ export default function DeployTaskWorkbenchModal(props: Readonly<DeployTaskWorkb
   return <DeployTaskWorkbenchModalInner {...props} />;
 }
 
+function useWorkbenchSshPreviewState(
+  options: Pick<
+    DeployTaskWorkbenchModalProps,
+    't' | 'step' | 'persistedTask' | 'hostContext' | 'credentials' | 'onBackToConfigure'
+  >,
+) {
+  const { t, step, persistedTask, hostContext, credentials, onBackToConfigure } = options;
+  const [sshCredentialRefId, setSshCredentialRefId] = useState<number | undefined>();
+  const [sshHostFingerprint, setSshHostFingerprint] = useState<string | null>(null);
+  const [showManualFingerprint, setShowManualFingerprint] = useState(false);
+  const [sshInputDirty, setSshInputDirty] = useState(false);
+  const [appliedSshPayload, setAppliedSshPayload] = useState<StartDeployTaskPayload | null>(null);
+
+  const primaryHostId = resolvePrimaryHostId(hostContext, persistedTask);
+  const matchingPendingIntent = readMatchingPendingStartIntent(persistedTask, step);
+  const defaultCredId = hostContext.host?.defaultCredentialRefId;
+  const hostDefaultCredentialId =
+    defaultCredId && credentials.some((item) => item.id === defaultCredId)
+      ? defaultCredId
+      : undefined;
+  const singleScopedCredentialId = credentials.length === 1 ? credentials[0].id : undefined;
+  const effectiveSshCredentialRefId =
+    sshCredentialRefId ??
+    matchingPendingIntent?.payload.credentialRefId ??
+    hostDefaultCredentialId ??
+    singleScopedCredentialId;
+  const effectiveSshHostFingerprint = resolveInitialSshFingerprint(
+    sshHostFingerprint,
+    matchingPendingIntent,
+    hostContext,
+    primaryHostId,
+  );
+  const effectiveAppliedSshPayload = resolveEffectiveAppliedSshPayload(
+    appliedSshPayload,
+    sshInputDirty,
+    matchingPendingIntent,
+  );
+
+  const handleBackToConfigure = () => {
+    setAppliedSshPayload(null);
+    setSshCredentialRefId(undefined);
+    setSshHostFingerprint(null);
+    setShowManualFingerprint(false);
+    setSshInputDirty(false);
+    onBackToConfigure();
+  };
+
+  useEffect(() => {
+    const isSshConfirmStep = step === 1 && persistedTask?.executorType === 'ssh';
+    const needsApply = sshInputDirty || !matchingPendingIntent;
+    if (!isSshConfirmStep || !needsApply || !effectiveSshCredentialRefId) {
+      return;
+    }
+    const timer = globalThis.setTimeout(() => {
+      setAppliedSshPayload(
+        buildSshStartPayload(effectiveSshCredentialRefId, effectiveSshHostFingerprint),
+      );
+    }, 350);
+    return () => globalThis.clearTimeout(timer);
+  }, [
+    effectiveSshCredentialRefId,
+    effectiveSshHostFingerprint,
+    matchingPendingIntent,
+    persistedTask,
+    sshInputDirty,
+    step,
+  ]);
+
+  const handleLoadSshPreviewNow = () => {
+    if (!effectiveSshCredentialRefId) {
+      Message.warning(t('business.deploy.task.credentialRefIdRequired'));
+      return;
+    }
+    setAppliedSshPayload(
+      buildSshStartPayload(effectiveSshCredentialRefId, effectiveSshHostFingerprint),
+    );
+  };
+
+  const handleSelectCredential = (credId: number | undefined) => {
+    setSshCredentialRefId(credId);
+    setSshInputDirty(true);
+    setAppliedSshPayload(null);
+  };
+
+  const handleChangeFingerprint = (value: string) => {
+    setSshHostFingerprint(value);
+    setSshInputDirty(true);
+    setAppliedSshPayload(null);
+  };
+
+  const handleToggleManualFingerprint = () => {
+    setShowManualFingerprint((prev) => !prev);
+  };
+
+  return {
+    primaryHostId,
+    effectiveSshCredentialRefId,
+    effectiveSshHostFingerprint,
+    showManualFingerprint,
+    effectiveAppliedSshPayload,
+    handleBackToConfigure,
+    handleLoadSshPreviewNow,
+    handleSelectCredential,
+    handleChangeFingerprint,
+    handleToggleManualFingerprint,
+  };
+}
+
 function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalProps>) {
   const {
     t,
@@ -1484,100 +1592,35 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
   } = props;
 
   const [expandTargetEditor, setExpandTargetEditor] = useState(false);
-  const [sshCredentialRefId, setSshCredentialRefId] = useState<number | undefined>();
-  const [sshHostFingerprint, setSshHostFingerprint] = useState<string | null>(null);
-  const [showManualFingerprint, setShowManualFingerprint] = useState(false);
-  const [sshInputDirty, setSshInputDirty] = useState(false);
-  const [appliedSshPayload, setAppliedSshPayload] = useState<StartDeployTaskPayload | null>(null);
-
-  const primaryHostId = resolvePrimaryHostId(hostContext, persistedTask);
-  const matchingPendingIntent = readMatchingPendingStartIntent(persistedTask, step);
-  const defaultCredId = hostContext.host?.defaultCredentialRefId;
-  const hostDefaultCredentialId =
-    defaultCredId && credentials.some((item) => item.id === defaultCredId)
-      ? defaultCredId
-      : undefined;
-  const singleScopedCredentialId = credentials.length === 1 ? credentials[0].id : undefined;
-  const effectiveSshCredentialRefId =
-    sshCredentialRefId ??
-    matchingPendingIntent?.payload.credentialRefId ??
-    hostDefaultCredentialId ??
-    singleScopedCredentialId;
-  const effectiveSshHostFingerprint = resolveInitialSshFingerprint(
-    sshHostFingerprint,
-    matchingPendingIntent,
-    hostContext,
-    primaryHostId,
-  );
-  const effectiveAppliedSshPayload = resolveEffectiveAppliedSshPayload(
-    appliedSshPayload,
-    sshInputDirty,
-    matchingPendingIntent,
-  );
-
-  const handleBackToConfigure = () => {
-    setAppliedSshPayload(null);
-    setSshCredentialRefId(undefined);
-    setSshHostFingerprint(null);
-    setShowManualFingerprint(false);
-    setSshInputDirty(false);
-    onBackToConfigure();
-  };
-
-  // Debounce applying SSH credential/fingerprint changes so typing doesn't spam preview requests,
-  // while immediately invalidating prior confirmation whenever inputs change.
-  useEffect(() => {
-    const shouldDebounceApply =
-      step === 1 &&
-      persistedTask?.executorType === 'ssh' &&
-      (sshInputDirty || !matchingPendingIntent) &&
-      Boolean(effectiveSshCredentialRefId);
-    if (!shouldDebounceApply || !effectiveSshCredentialRefId) {
-      return;
-    }
-    const timer = globalThis.setTimeout(() => {
-      setAppliedSshPayload(
-        buildSshStartPayload(effectiveSshCredentialRefId, effectiveSshHostFingerprint),
-      );
-    }, 350);
-    return () => globalThis.clearTimeout(timer);
-  }, [
-    effectiveSshCredentialRefId,
-    effectiveSshHostFingerprint,
-    matchingPendingIntent,
-    persistedTask,
-    sshInputDirty,
+  const sshPreview = useWorkbenchSshPreviewState({
+    t,
     step,
-  ]);
-
-  const handleLoadSshPreviewNow = () => {
-    if (!effectiveSshCredentialRefId) {
-      Message.warning(t('business.deploy.task.credentialRefIdRequired'));
-      return;
-    }
-    setAppliedSshPayload(
-      buildSshStartPayload(effectiveSshCredentialRefId, effectiveSshHostFingerprint),
-    );
-  };
+    persistedTask,
+    hostContext,
+    credentials,
+    onBackToConfigure,
+  });
 
   const stepTitles = [
     t('business.deploy.workbench.stepTargetVersion'),
     t('business.deploy.workbench.stepConfirm'),
     t('business.deploy.workbench.stepResult'),
   ];
-  const activeTask = persistedTask || editingTask;
+  const activeTask = persistedTask ?? editingTask;
   const isHostContextBlocked = BLOCKED_HOST_CONTEXT_STATUSES.has(hostContext.status);
   const showVerifiedHostCard = hostContext.status === 'ready' && Boolean(hostContext.host);
   const showManualTargetEditor = !showVerifiedHostCard || expandTargetEditor;
-  const contentSelected = Boolean(
-    sourceKind === 'template' ? selectedTemplate : selectedRuntimePackage,
-  );
-  const parameterEntries = contentSelected ? Object.entries(runtimeParameterSchema) : [];
-  const showPostDeployLinkage = Boolean(
-    postDeployLinkage && onChangePostDeployLinkage && showVerifiedHostCard && !activeTask,
-  );
-  const saveBlocked =
-    isHostContextBlocked || Boolean(saveUnknownState) || Boolean(persistedTask && !canUpdate);
+  const activeRuntimeArtifact =
+    sourceKind === 'template' ? selectedTemplate : selectedRuntimePackage;
+  const parameterEntries = activeRuntimeArtifact ? Object.entries(runtimeParameterSchema) : [];
+  const canRenderPostDeployLinkage =
+    showVerifiedHostCard && !activeTask && Boolean(postDeployLinkage && onChangePostDeployLinkage);
+  const isPersistedReadOnly = Boolean(persistedTask) && !canUpdate;
+  const saveBlocked = isHostContextBlocked || Boolean(saveUnknownState) || isPersistedReadOnly;
+  const defaultServiceName = selectedRuntimePackage?.name ?? selectedTemplate?.name ?? '';
+  const saveDraftLabelKey = activeTask
+    ? 'business.deploy.task.wizard.submitUpdate'
+    : 'business.deploy.workbench.saveDraftOnly';
 
   return (
     <AppModal
@@ -1671,7 +1714,7 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
               taskAction={taskAction}
             />
 
-            {showPostDeployLinkage && postDeployLinkage && onChangePostDeployLinkage ? (
+            {canRenderPostDeployLinkage && postDeployLinkage && onChangePostDeployLinkage ? (
               <WorkbenchPostDeployLinkageSection
                 t={t}
                 postDeployLinkage={postDeployLinkage}
@@ -1682,7 +1725,7 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
                 canCreateService={canCreateService}
                 canCreateMonitoring={canCreateMonitoring}
                 hasExistingServiceLink={Boolean(serviceLink)}
-                defaultServiceName={selectedRuntimePackage?.name || selectedTemplate?.name || ''}
+                defaultServiceName={defaultServiceName}
               />
             ) : null}
           </Space>
@@ -1697,13 +1740,11 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
             </Button>
             <Space wrap>
               <Button
-                type={!canStart ? 'primary' : undefined}
+                type={canStart ? undefined : 'primary'}
                 disabled={submitting || saveBlocked}
                 onClick={() => void onSaveDraftOnly()}
               >
-                {activeTask
-                  ? t('business.deploy.task.wizard.submitUpdate')
-                  : t('business.deploy.workbench.saveDraftOnly')}
+                {t(saveDraftLabelKey)}
               </Button>
               {canStart ? (
                 <Button
@@ -1733,24 +1774,16 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
           canListCredentials={canListCredentials}
           canViewCredentials={canViewCredentials}
           credentials={credentials}
-          primaryHostId={primaryHostId}
-          effectiveSshCredentialRefId={effectiveSshCredentialRefId}
-          effectiveSshHostFingerprint={effectiveSshHostFingerprint}
-          showManualFingerprint={showManualFingerprint}
-          effectiveAppliedSshPayload={effectiveAppliedSshPayload}
-          onSelectCredential={(credId) => {
-            setSshCredentialRefId(credId);
-            setSshInputDirty(true);
-            setAppliedSshPayload(null);
-          }}
-          onToggleManualFingerprint={() => setShowManualFingerprint((prev) => !prev)}
-          onChangeFingerprint={(value) => {
-            setSshHostFingerprint(value);
-            setSshInputDirty(true);
-            setAppliedSshPayload(null);
-          }}
-          onLoadPreviewNow={handleLoadSshPreviewNow}
-          onBackToConfigure={handleBackToConfigure}
+          primaryHostId={sshPreview.primaryHostId}
+          effectiveSshCredentialRefId={sshPreview.effectiveSshCredentialRefId}
+          effectiveSshHostFingerprint={sshPreview.effectiveSshHostFingerprint}
+          showManualFingerprint={sshPreview.showManualFingerprint}
+          effectiveAppliedSshPayload={sshPreview.effectiveAppliedSshPayload}
+          onSelectCredential={sshPreview.handleSelectCredential}
+          onToggleManualFingerprint={sshPreview.handleToggleManualFingerprint}
+          onChangeFingerprint={sshPreview.handleChangeFingerprint}
+          onLoadPreviewNow={sshPreview.handleLoadSshPreviewNow}
+          onBackToConfigure={sshPreview.handleBackToConfigure}
           onClose={onClose}
           onExecutionStarted={onExecutionStarted}
         />

@@ -175,9 +175,9 @@ function buildCollectPayload(options: {
     trustNewHostKey,
     saveDefaultCredential,
   } = options;
-  const manualFingerprint = showManualFingerprint
-    ? String(values.hostFingerprint || '').trim()
-    : '';
+  const rawFingerprint =
+    typeof values.hostFingerprint === 'string' ? values.hostFingerprint.trim() : '';
+  const manualFingerprint = showManualFingerprint ? rawFingerprint : '';
   if (useManagedCredential) {
     return {
       credentialId: collectCredentialId,

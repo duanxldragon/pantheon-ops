@@ -86,17 +86,15 @@ func isTaskCommandStateTransitionAllowed(action, status string) bool {
 		return false
 	}
 }
-func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
-	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-	task := commandFixture(t, db, svc, TaskStatusPaused)
+func runConcurrentTaskResumeRace(t *testing.T, svc *DeployService, taskID uint64, stateVersion string) {
+	t.Helper()
 	results := make(chan error, 2)
 	var wg sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "resume", TaskCommandRequest{StateVersion: task.StateVersion})
+			_, err := svc.ControlTask(context.Background(), taskID, "1", nil, "resume", TaskCommandRequest{StateVersion: stateVersion})
 			results <- err
 		}()
 	}
@@ -104,37 +102,35 @@ func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
 	close(results)
 	successes, conflicts := 0, 0
 	for err := range results {
-		if err == nil {
+		switch {
+		case err == nil:
 			successes++
-		} else if errors.Is(err, ErrTaskCommandConflict) {
+		case errors.Is(err, ErrTaskCommandConflict):
 			conflicts++
-		} else {
+		default:
 			t.Fatal(err)
 		}
 	}
 	if successes != 1 || conflicts != 1 {
 		t.Fatalf("success=%d conflict=%d", successes, conflicts)
 	}
-	// Restore all task facts, even updated_at, to A; the monotonic event survives.
-	if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).UpdateColumns(map[string]any{"status": TaskStatusPaused, "updated_at": task.UpdatedAt, "updated_by": ""}).Error; err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "resume", TaskCommandRequest{StateVersion: task.StateVersion}); !errors.Is(err, ErrTaskCommandConflict) {
-		t.Fatalf("ABA accepted: %v", err)
-	}
-	before, err := svc.GetTask(task.ID, nil)
+}
+
+func assertLogAndSubEventsPreserveStateVersion(t *testing.T, db *gorm.DB, svc *DeployService, taskID uint64) {
+	t.Helper()
+	before, err := svc.GetTask(taskID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []taskEventInput{{taskID: task.ID, taskHostID: 1, eventType: "host.started"}, {taskID: task.ID, taskStepID: 1, eventType: "step.started"}} {
+	for _, event := range []taskEventInput{{taskID: taskID, taskHostID: 1, eventType: "host.started"}, {taskID: taskID, taskStepID: 1, eventType: "step.started"}} {
 		if err := svc.appendTaskEvent(event); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := db.Create(&DeployTaskLogChunk{TaskID: task.ID, Sequence: 1, Content: "new output", Stream: "stdout"}).Error; err != nil {
+	if err := db.Create(&DeployTaskLogChunk{TaskID: taskID, Sequence: 1, Content: "new output", Stream: "stdout"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	after, err := svc.GetTask(task.ID, nil)
+	after, err := svc.GetTask(taskID, nil)
 	if err != nil || before.StateVersion != after.StateVersion {
 		t.Fatalf("log/host/step invalidated commands: %v", err)
 	}
@@ -142,6 +138,22 @@ func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
 	if err != nil || len(list.Items) != 1 || list.Items[0].StateVersion != after.StateVersion {
 		t.Fatalf("list version: %v", err)
 	}
+}
+
+func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	task := commandFixture(t, db, svc, TaskStatusPaused)
+	runConcurrentTaskResumeRace(t, svc, task.ID, task.StateVersion)
+
+	// Restore all task facts, even updated_at, to A; the monotonic event survives.
+	if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).UpdateColumns(map[string]any{"status": TaskStatusPaused, "updated_at": task.UpdatedAt, "updated_by": ""}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "resume", TaskCommandRequest{StateVersion: task.StateVersion}); !errors.Is(err, ErrTaskCommandConflict) {
+		t.Fatalf("ABA accepted: %v", err)
+	}
+	assertLogAndSubEventsPreserveStateVersion(t, db, svc, task.ID)
 }
 func TestTaskCommandScopeAndContext(t *testing.T) {
 	_, svc, task, _ := previewFixture(t, false)

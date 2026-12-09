@@ -173,13 +173,13 @@ func assertOutOfScopeCallerSeesZeroFilterTasks(t *testing.T, svc *DeployService)
 	}
 }
 
-// T21 S1: the CMDB host detail lists the deployments that targeted the host.
-// The filter narrows in SQL but never widens host data-scope visibility.
-func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
-	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-	deptScope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
+type hostFilterFixture struct {
+	hostAID, hostBID, foreignHostID        uint64
+	onlyA, both, onlyB, foreign, groupedID uint64
+}
 
+func seedHostFilterFixture(t *testing.T, db *gorm.DB, svc *DeployService) hostFilterFixture {
+	t.Helper()
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "nginx", Version: "1.26", InstallCommand: "apt-get install -y nginx", Status: "enabled",
 	}, "1")
@@ -202,22 +202,10 @@ func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
 			t.Fatalf("seed host: %v", err)
 		}
 	}
-
-	makeTask := func(name string, scopeID uint64, targetIDs []uint64) uint64 {
-		t.Helper()
-		task, err := svc.CreateTask(CreateTaskRequest{
-			Name: name, PackageID: pkg.ID, BusinessScopeID: scopeID,
-			TargetType: "host", TargetIDs: targetIDs, ExecutorType: "manual",
-		}, "1", nil)
-		if err != nil {
-			t.Fatalf("create task %s: %v", name, err)
-		}
-		return task.ID
-	}
-	onlyA := makeTask("only-a", scope.ID, []uint64{hostA.ID})
-	both := makeTask("a-and-b", scope.ID, []uint64{hostA.ID, hostB.ID})
-	onlyB := makeTask("only-b", scope.ID, []uint64{hostB.ID})
-	foreign := makeTask("foreign", foreignScope.ID, []uint64{foreignHost.ID})
+	onlyA := createHostFilterTask(t, svc, pkg.ID, "only-a", scope.ID, []uint64{hostA.ID})
+	both := createHostFilterTask(t, svc, pkg.ID, "a-and-b", scope.ID, []uint64{hostA.ID, hostB.ID})
+	onlyB := createHostFilterTask(t, svc, pkg.ID, "only-b", scope.ID, []uint64{hostB.ID})
+	foreign := createHostFilterTask(t, svc, pkg.ID, "foreign", foreignScope.ID, []uint64{foreignHost.ID})
 	grouped := DeployTask{Name: "group-history", TargetType: TargetTypeGroup, Status: TaskStatusSuccess,
 		TargetIDs: datatypes.JSON([]byte(fmt.Sprintf("[%d]", hostB.ID)))}
 	if err := db.Create(&grouped).Error; err != nil {
@@ -226,35 +214,63 @@ func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
 	if err := db.Create(&DeployTaskHost{TaskID: grouped.ID, HostID: hostA.ID, Status: TaskHostStatusSuccess}).Error; err != nil {
 		t.Fatal(err)
 	}
-
-	ids := func(resp *TaskListResponse) map[uint64]bool {
-		out := map[uint64]bool{}
-		for _, item := range resp.Items {
-			out[item.ID] = true
-		}
-		return out
+	return hostFilterFixture{
+		hostAID:       hostA.ID,
+		hostBID:       hostB.ID,
+		foreignHostID: foreignHost.ID,
+		onlyA:         onlyA,
+		both:          both,
+		onlyB:         onlyB,
+		foreign:       foreign,
+		groupedID:     grouped.ID,
 	}
-	list := func(hostID uint64, ds *common.DataScopeReq) map[uint64]bool {
-		t.Helper()
-		resp, err := svc.ListTasks(TaskQuery{HostID: hostID, Page: 1, PageSize: 20}, ds)
-		if err != nil {
-			t.Fatalf("list host %d: %v", hostID, err)
-		}
-		return ids(resp)
-	}
+}
 
-	gotA := list(hostA.ID, deptScope)
-	if len(gotA) != 3 || !gotA[onlyA] || !gotA[both] || !gotA[grouped.ID] {
+func createHostFilterTask(t *testing.T, svc *DeployService, pkgID uint64, name string, scopeID uint64, targetIDs []uint64) uint64 {
+	t.Helper()
+	task, err := svc.CreateTask(CreateTaskRequest{
+		Name: name, PackageID: pkgID, BusinessScopeID: scopeID,
+		TargetType: "host", TargetIDs: targetIDs, ExecutorType: "manual",
+	}, "1", nil)
+	if err != nil {
+		t.Fatalf("create task %s: %v", name, err)
+	}
+	return task.ID
+}
+
+func listTaskIDSetForHost(t *testing.T, svc *DeployService, hostID uint64, ds *common.DataScopeReq) map[uint64]bool {
+	t.Helper()
+	resp, err := svc.ListTasks(TaskQuery{HostID: hostID, Page: 1, PageSize: 20}, ds)
+	if err != nil {
+		t.Fatalf("list host %d: %v", hostID, err)
+	}
+	out := make(map[uint64]bool, len(resp.Items))
+	for _, item := range resp.Items {
+		out[item.ID] = true
+	}
+	return out
+}
+
+// T21 S1: the CMDB host detail lists the deployments that targeted the host.
+// The filter narrows in SQL but never widens host data-scope visibility.
+func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	deptScope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
+	fx := seedHostFilterFixture(t, db, svc)
+
+	gotA := listTaskIDSetForHost(t, svc, fx.hostAID, deptScope)
+	if len(gotA) != 3 || !gotA[fx.onlyA] || !gotA[fx.both] || !gotA[fx.groupedID] {
 		t.Fatalf("host A filter returned %v", gotA)
 	}
-	gotB := list(hostB.ID, deptScope)
-	if len(gotB) != 2 || !gotB[onlyB] || !gotB[both] {
+	gotB := listTaskIDSetForHost(t, svc, fx.hostBID, deptScope)
+	if len(gotB) != 2 || !gotB[fx.onlyB] || !gotB[fx.both] {
 		t.Fatalf("host B filter returned %v", gotB)
 	}
-	if got := list(foreignHost.ID, deptScope); len(got) != 0 {
+	if got := listTaskIDSetForHost(t, svc, fx.foreignHostID, deptScope); len(got) != 0 {
 		t.Fatalf("out-of-scope host leaked tasks: %v", got)
 	}
-	if got := list(foreignHost.ID, nil); len(got) != 1 || !got[foreign] {
+	if got := listTaskIDSetForHost(t, svc, fx.foreignHostID, nil); len(got) != 1 || !got[fx.foreign] {
 		t.Fatalf("admin host filter returned %v", got)
 	}
 }

@@ -184,7 +184,9 @@ async function fetchRbacConsoleSnapshot(opts: {
 }
 
 function buildCreateRbacGrantPayload(values: Record<string, unknown>) {
-  const scopeType = String(values.scopeType || 'namespace');
+  const scopeType =
+    typeof values.scopeType === 'string' && values.scopeType ? values.scopeType : 'namespace';
+  const roleTemplate = typeof values.roleTemplate === 'string' ? values.roleTemplate : '';
   const rawUsername = typeof values.username === 'string' ? values.username.trim() : '';
   const rawRemark = typeof values.remark === 'string' ? values.remark.trim() : '';
   const rawNs = typeof values.namespace === 'string' ? values.namespace.trim() : '';
@@ -194,7 +196,7 @@ function buildCreateRbacGrantPayload(values: Record<string, unknown>) {
     username: rawUsername || undefined,
     scopeType,
     namespace: scopeType === 'namespace' ? rawNs : '',
-    roleTemplate: String(values.roleTemplate),
+    roleTemplate,
     remark: rawRemark || undefined,
   };
 }

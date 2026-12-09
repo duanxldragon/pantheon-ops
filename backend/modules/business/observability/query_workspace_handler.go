@@ -193,32 +193,71 @@ func (h *ObservabilityHandler) DeprecatedQuery(c *gin.Context) {
 	common.FailWithCode(c, http.StatusUpgradeRequired, "observability.query_upgrade_required")
 }
 
+func isAllowedQueryPathForSource(fullPath, sourceType string) bool {
+	if strings.HasSuffix(fullPath, "/query") {
+		return sourceType == sourceKindPrometheus || sourceType == sourceKindVictoriaMetrics
+	}
+	if strings.HasSuffix(fullPath, "/logs") {
+		return sourceType == "loki"
+	}
+	if strings.HasSuffix(fullPath, "/traces") {
+		return sourceType == sourceKindTempo
+	}
+	return true
+}
+
+func (h *ObservabilityHandler) bindAndResolveQuerySource(c *gin.Context) (*queryRequestState, uint64, *PrometheusDatasource, error) {
+	state, err := h.bindQueryRequest(c)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	id, err := queryPathID(c)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	source, err := state.source(id)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	// Prevent the metric/log/trace action from executing a different source kind.
+	if !isAllowedQueryPathForSource(c.FullPath(), source.Type) {
+		return nil, 0, nil, ErrQueryIntent
+	}
+	return state, id, source, nil
+}
+
+func classifyRunQueryOutcome(ctx context.Context, started time.Time, err error) (string, uint32) {
+	outcome := queryStatusSuccess
+	if err != nil {
+		outcome = queryOutcomeUpstream
+		if ctx.Err() != nil {
+			outcome = queryOutcomeCancelled
+		}
+	}
+	duration := time.Since(started).Milliseconds()
+	if duration > 30000 {
+		duration = 30000
+	}
+	return outcome, clamped(duration)
+}
+
+func buildRunQueryResponse(result map[string]interface{}, limit int, historyMode string, historyID uint64, storageErr error) gin.H {
+	capQueryRows(result, limit)
+	response := gin.H{"result": result, "historyUnavailable": storageErr != nil}
+	if historyMode == "coalesced" && storageErr == nil {
+		response["historyId"] = historyID
+	}
+	return response
+}
+
 // RunQuery executes a query against a datasource and records its workspace history.
 func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
 	c.Request = c.Request.WithContext(ctx)
-	state, err := h.bindQueryRequest(c)
+	state, id, source, err := h.bindAndResolveQuerySource(c)
 	if err != nil {
 		queryFailure(c, err)
-		return
-	}
-	id, err := queryPathID(c)
-	if err != nil {
-		queryFailure(c, err)
-		return
-	}
-	source, err := state.source(id)
-	if err != nil {
-		queryFailure(c, err)
-		return
-	}
-	// Prevent the metric/log/trace action from executing a different source kind.
-	suffix := c.FullPath()
-	if (strings.HasSuffix(suffix, "/query") && source.Type != sourceKindPrometheus && source.Type != sourceKindVictoriaMetrics) ||
-		(strings.HasSuffix(suffix, "/logs") && source.Type != "loki") ||
-		(strings.HasSuffix(suffix, "/traces") && source.Type != sourceKindTempo) {
-		queryFailure(c, ErrQueryIntent)
 		return
 	}
 	rawBody, readErr := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
@@ -259,18 +298,8 @@ func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 		queryFailure(c, releaseErr)
 		return
 	}
-	outcome := queryStatusSuccess
-	if err != nil {
-		outcome = queryOutcomeUpstream
-		if ctx.Err() != nil {
-			outcome = queryOutcomeCancelled
-		}
-	}
-	duration := time.Since(started).Milliseconds()
-	if duration > 30000 {
-		duration = 30000
-	}
-	history, storageErr := state.workspace.AppendHistory(ctx, HistoryInput{HistoryMode: request.HistoryMode, HistoryID: request.HistoryID, DatasourceID: id, SourceRevision: source.Revision, SourceKind: source.Type, Time: intent, Limit: limit, ResultMode: mode, Outcome: outcome, DurationMS: clamped(duration), Recipe: request.Recipe})
+	outcome, durationMS := classifyRunQueryOutcome(ctx, started, err)
+	history, storageErr := state.workspace.AppendHistory(ctx, HistoryInput{HistoryMode: request.HistoryMode, HistoryID: request.HistoryID, DatasourceID: id, SourceRevision: source.Revision, SourceKind: source.Type, Time: intent, Limit: limit, ResultMode: mode, Outcome: outcome, DurationMS: durationMS, Recipe: request.Recipe})
 	// Every slow storage operation has a fresh response-release checkpoint too.
 	if releaseErr := state.checkSource(source); releaseErr != nil {
 		queryFailure(c, releaseErr)
@@ -281,12 +310,7 @@ func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
-	capQueryRows(result, limit)
-	response := gin.H{"result": result, "historyUnavailable": storageErr != nil}
-	if request.HistoryMode == "coalesced" && storageErr == nil {
-		response["historyId"] = history.ID
-	}
-	common.Success(c, response)
+	common.Success(c, buildRunQueryResponse(result, limit, request.HistoryMode, history.ID, storageErr))
 }
 
 func capStreamValues(row any, left int) int {
