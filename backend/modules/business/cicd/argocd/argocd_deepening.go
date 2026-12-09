@@ -22,6 +22,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	deepeningHeaderContentType = "Content-Type"
+	deepeningContentTypeJSON   = "application/json"
+	deepeningAppNotFoundKey    = "cicd.argocd.app_not_found"
+)
+
 // RepositoryPayload is sent to Argo CD /api/v1/repositories endpoints.
 type RepositoryPayload struct {
 	Repo     string `json:"repo"`
@@ -43,7 +49,7 @@ func (c *ArgoCDClient) CreateRepository(ctx context.Context, payload RepositoryP
 		return err
 	}
 	req.Header.Set("Authorization", authorizationBearerPrefix+c.authToken)
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(deepeningHeaderContentType, deepeningContentTypeJSON)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return err
@@ -68,7 +74,7 @@ func (c *ArgoCDClient) UpdateRepository(ctx context.Context, repoURL string, pay
 		return err
 	}
 	req.Header.Set("Authorization", authorizationBearerPrefix+c.authToken)
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(deepeningHeaderContentType, deepeningContentTypeJSON)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return err
@@ -113,7 +119,7 @@ func (c *ArgoCDClient) UpdateApplication(ctx context.Context, appName string, pa
 		return err
 	}
 	req.Header.Set("Authorization", authorizationBearerPrefix+c.authToken)
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(deepeningHeaderContentType, deepeningContentTypeJSON)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return err
@@ -255,7 +261,7 @@ func (s *ArgoCDService) GetResourceTree(id uint64) (map[string]interface{}, erro
 	defer cancel()
 	tree, err := client.GetResourceTree(ctx, app.Name)
 	if errors.Is(err, ErrApplicationNotFound) {
-		return nil, common.NewNotFound("cicd.argocd.app_not_found")
+		return nil, common.NewNotFound(deepeningAppNotFoundKey)
 	}
 	return tree, err
 }
@@ -270,7 +276,7 @@ func (s *ArgoCDService) GetApplicationDiff(id uint64) (*ApplicationDiffResponse,
 	defer cancel()
 	items, err := client.GetManagedResources(ctx, app.Name)
 	if errors.Is(err, ErrApplicationNotFound) {
-		return nil, common.NewNotFound("cicd.argocd.app_not_found")
+		return nil, common.NewNotFound(deepeningAppNotFoundKey)
 	}
 	if err != nil {
 		return nil, err
@@ -292,7 +298,7 @@ func (s *ArgoCDService) GetSyncStatus(id uint64) (*ApplicationSyncStatusResponse
 	defer cancel()
 	status, err := client.GetApplicationStatus(ctx, app.Name)
 	if errors.Is(err, ErrApplicationNotFound) {
-		return nil, common.NewNotFound("cicd.argocd.app_not_found")
+		return nil, common.NewNotFound(deepeningAppNotFoundKey)
 	}
 	if err != nil {
 		return nil, err

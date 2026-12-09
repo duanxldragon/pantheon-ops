@@ -82,23 +82,28 @@ func capabilityErrorClient(t *testing.T, failure string) (*kubernetes.Clientset,
 	return client, check
 }
 
+func assertTargetReaderPreservesProviderError(t *testing.T, kind, failure string) {
+	t.Helper()
+	client, check := capabilityErrorClient(t, failure)
+	clusters := &capabilityErrorClusters{client: client}
+	reader := &targetReader{clusters: clusters}
+	_, err := reader.ResolveTarget(context.Background(), bizcap.K8sTargetQuery{ClusterID: 99, Namespace: "prod", WorkloadKind: kind, WorkloadName: "api"})
+	if !check(err) {
+		t.Fatalf("%s provider failure lost its cause/classification: %v", failure, err)
+	}
+	if failure != "not-found" && apierrors.IsNotFound(err) {
+		t.Fatalf("%s provider fault became not-found: %v", failure, err)
+	}
+	if clusters.metaReads != 0 {
+		t.Fatal("failed workload lookup continued into target ownership metadata")
+	}
+}
+
 func TestK8sTargetReaderPreservesProviderErrors(t *testing.T) {
 	for _, kind := range []string{"Deployment", "StatefulSet", "DaemonSet"} {
 		for _, failure := range []string{"not-found", "forbidden", "server", "network"} {
 			t.Run(kind+"/"+failure, func(t *testing.T) {
-				client, check := capabilityErrorClient(t, failure)
-				clusters := &capabilityErrorClusters{client: client}
-				reader := &targetReader{clusters: clusters}
-				_, err := reader.ResolveTarget(context.Background(), bizcap.K8sTargetQuery{ClusterID: 99, Namespace: "prod", WorkloadKind: kind, WorkloadName: "api"})
-				if !check(err) {
-					t.Fatalf("%s provider failure lost its cause/classification: %v", failure, err)
-				}
-				if failure != "not-found" && apierrors.IsNotFound(err) {
-					t.Fatalf("%s provider fault became not-found: %v", failure, err)
-				}
-				if clusters.metaReads != 0 {
-					t.Fatal("failed workload lookup continued into target ownership metadata")
-				}
+				assertTargetReaderPreservesProviderError(t, kind, failure)
 			})
 		}
 	}
@@ -154,64 +159,82 @@ func capabilityServiceFacts(t *testing.T, db *gorm.DB, id uint64) string {
 	return string(raw)
 }
 
+func seedServiceFaultFixture(t *testing.T, db *gorm.DB, reader *targetReader) (*serviceowner.Manager, serviceowner.ServiceInstance) {
+	t.Helper()
+	owner := serviceowner.NewManager(db, serviceowner.Dependencies{K8sReader: reader})
+	if err := owner.Migrate(); err != nil {
+		t.Fatal(err)
+	}
+	app := serviceowner.Application{Code: "provider-app", Name: "Provider App", BusinessScopeID: 10, DeptID: 7, Status: serviceowner.StatusActive}
+	if err := db.Create(&app).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := serviceowner.Service{ApplicationID: app.ID, Code: "api", Name: "API", RuntimeType: serviceowner.RuntimeTypeHybrid, Status: serviceowner.StatusActive}
+	if err := db.Create(&svc).Error; err != nil {
+		t.Fatal(err)
+	}
+	instance := serviceowner.ServiceInstance{ServiceID: svc.ID, Environment: "prod", TargetType: serviceowner.TargetTypeVM, HostID: 55, DesiredState: serviceowner.DesiredStateStopped, ObservedState: serviceowner.ObservedStateStopped, Status: serviceowner.InstanceStatusActive}
+	if err := db.Create(&instance).Error; err != nil {
+		t.Fatal(err)
+	}
+	return owner, instance
+}
+
+func expectedServiceFaultCode(t *testing.T, failure string, err error, check func(error) bool) int {
+	t.Helper()
+	if failure == "not-found" {
+		if err == nil || err.Error() != "business.service.target_not_found" {
+			t.Fatalf("real provider 404 did not reach canonical Service refusal: %v", err)
+		}
+		return common.CodeNotFound
+	}
+	if !check(err) {
+		t.Fatalf("real provider %s lost its cause at Service: %v", failure, err)
+	}
+	return common.CodeError
+}
+
+func verifyServiceFaultClassificationCase(t *testing.T, failure string) {
+	t.Helper()
+	client, check := capabilityErrorClient(t, failure)
+	reader := &targetReader{clusters: &capabilityErrorClusters{client: client}}
+	db := testmysql.Open(t)
+	owner, instance := seedServiceFaultFixture(t, db, reader)
+	before := capabilityServiceFacts(t, db, instance.ID)
+	version, desired := uint64(0), "must-not-persist"
+	scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 7}
+	req := serviceowner.UpdateInstanceRequest{ExpectedLifecycleVersion: &version, DesiredVersion: &desired, Target: &serviceowner.InstanceTargetRequest{TargetType: "k8s", K8sClusterID: 99, Namespace: "prod", WorkloadKind: "Deployment", WorkloadName: "api"}}
+	_, err := owner.UpdateInstance(instance.ID, req, "2", scope)
+	code := expectedServiceFaultCode(t, failure, err, check)
+
+	router := gin.New()
+	group := router.Group("/api/v1/business/service")
+	group.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, scope) })
+	serviceowner.NewHandler(owner).RegisterRoutes(group)
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/business/service/instances/%d", instance.ID), strings.NewReader(string(raw)))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	var response common.Response
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != code {
+		t.Fatalf("real provider %s HTTP was misclassified: %+v", failure, response)
+	}
+	if capabilityServiceFacts(t, db, instance.ID) != before {
+		t.Fatal("provider failure committed partial Service intent or target facts")
+	}
+}
+
 func TestK8sTargetReaderServiceFaultClassification(t *testing.T) {
 	for _, failure := range []string{"not-found", "forbidden", "server", "network"} {
 		t.Run(failure, func(t *testing.T) {
-			client, check := capabilityErrorClient(t, failure)
-			reader := &targetReader{clusters: &capabilityErrorClusters{client: client}}
-			db := testmysql.Open(t)
-			owner := serviceowner.NewManager(db, serviceowner.Dependencies{K8sReader: reader})
-			if err := owner.Migrate(); err != nil {
-				t.Fatal(err)
-			}
-			app := serviceowner.Application{Code: "provider-app", Name: "Provider App", BusinessScopeID: 10, DeptID: 7, Status: serviceowner.StatusActive}
-			if err := db.Create(&app).Error; err != nil {
-				t.Fatal(err)
-			}
-			svc := serviceowner.Service{ApplicationID: app.ID, Code: "api", Name: "API", RuntimeType: serviceowner.RuntimeTypeHybrid, Status: serviceowner.StatusActive}
-			if err := db.Create(&svc).Error; err != nil {
-				t.Fatal(err)
-			}
-			instance := serviceowner.ServiceInstance{ServiceID: svc.ID, Environment: "prod", TargetType: serviceowner.TargetTypeVM, HostID: 55, DesiredState: serviceowner.DesiredStateStopped, ObservedState: serviceowner.ObservedStateStopped, Status: serviceowner.InstanceStatusActive}
-			if err := db.Create(&instance).Error; err != nil {
-				t.Fatal(err)
-			}
-			before := capabilityServiceFacts(t, db, instance.ID)
-			version, desired := uint64(0), "must-not-persist"
-			scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 7}
-			req := serviceowner.UpdateInstanceRequest{ExpectedLifecycleVersion: &version, DesiredVersion: &desired, Target: &serviceowner.InstanceTargetRequest{TargetType: "k8s", K8sClusterID: 99, Namespace: "prod", WorkloadKind: "Deployment", WorkloadName: "api"}}
-			_, err := owner.UpdateInstance(instance.ID, req, "2", scope)
-			code := common.CodeError
-			if failure == "not-found" {
-				code = common.CodeNotFound
-				if err == nil || err.Error() != "business.service.target_not_found" {
-					t.Fatalf("real provider 404 did not reach canonical Service refusal: %v", err)
-				}
-			} else if !check(err) {
-				t.Fatalf("real provider %s lost its cause at Service: %v", failure, err)
-			}
-			router := gin.New()
-			group := router.Group("/api/v1/business/service")
-			group.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, scope) })
-			serviceowner.NewHandler(owner).RegisterRoutes(group)
-			raw, err := json.Marshal(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			request := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/business/service/instances/%d", instance.ID), strings.NewReader(string(raw)))
-			request.Header.Set("Content-Type", "application/json")
-			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, request)
-			var response common.Response
-			if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-				t.Fatal(err)
-			}
-			if response.Code != code {
-				t.Fatalf("real provider %s HTTP was misclassified: %+v", failure, response)
-			}
-			if capabilityServiceFacts(t, db, instance.ID) != before {
-				t.Fatal("provider failure committed partial Service intent or target facts")
-			}
+			verifyServiceFaultClassificationCase(t, failure)
 		})
 	}
 }

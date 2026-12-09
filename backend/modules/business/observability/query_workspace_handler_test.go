@@ -83,69 +83,83 @@ func newQueryTestRouter(t *testing.T, db *gorm.DB, service *DatasourceService, o
 	handler.RegisterWorkspaceRoutes(group)
 	return router
 }
+func newBlockingSentinelProvider(t *testing.T) (*httptest.Server, <-chan struct{}, chan struct{}) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.RawQuery != "" {
+			t.Error("raw query generated provider URL")
+		}
+		close(entered)
+		<-release
+		_, _ = w.Write([]byte(`{"status":"success","data":{"result":[{"value":[1,"SECRET_PROVIDER_SENTINEL"]}]}}`))
+	}))
+	return provider, entered, release
+}
+
+func awaitQuerySignalOrFail(t *testing.T, ch <-chan struct{}, onTimeout func(), message string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(3 * time.Second):
+		if onTimeout != nil {
+			onTimeout()
+		}
+		t.Fatal(message)
+	}
+}
+
+func runQueryResponseReleaseSubtest(t *testing.T, condition string) {
+	t.Helper()
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&PrometheusDatasource{}); err != nil {
+		t.Fatal(err)
+	}
+	provider, entered, release := newBlockingSentinelProvider(t)
+	defer provider.Close()
+
+	source := PrometheusDatasource{TenantID: 11, Name: "test-source", Type: "prometheus", URL: provider.URL}
+	if err := db.Create(&source).Error; err != nil {
+		t.Fatal(err)
+	}
+	ds := NewDatasourceService(db)
+	ds.ssrfValidator = testDatasourceValidator()
+	authority := &queryTestAuthority{mode: tenant.ModeMulti}
+	router := newQueryTestRouter(t, db, ds, QueryOwner{TenantID: 11, ActorID: 31}, authority)
+	recorder := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, observabilityAPIPrefix+"/datasources/"+strconv.FormatUint(source.ID, 10)+"/query",
+			strings.NewReader(`{"rawQuery":"SECRET_RAW_SENTINEL","time":{"mode":"relative","duration":"15m"},"limit":100,"resultMode":"table"}`)))
+		close(done)
+	}()
+
+	awaitQuerySignalOrFail(t, entered, func() { close(release) }, "provider never entered")
+	if condition == "current-read-port-denied" {
+		authority.revoke()
+	} else if err := db.Model(&source).Update("revision", source.Revision+1).Error; err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	close(release)
+	awaitQuerySignalOrFail(t, done, nil, "provider result outlived bounded work")
+
+	if recorder.Code == http.StatusOK || strings.Contains(recorder.Body.String(), "SECRET_") {
+		t.Fatal("revoked provider result leaked")
+	}
+	var count int64
+	db.Model(&QueryHistory{}).Count(&count)
+	if count != 0 {
+		t.Fatal("revoked provider result metadata persisted")
+	}
+	if database.RDB.ZCard(context.Background(), "pantheon:o4:permit:{11}:actor:31").Val() != 0 {
+		t.Fatal("stopped worker kept actor permit")
+	}
+}
+
 func TestQueryResponseReleaseRevocationAndSourceRevision(t *testing.T) {
 	for _, condition := range []string{"current-read-port-denied", "source-revision-changed"} {
 		t.Run(condition, func(t *testing.T) {
-			db := testmysql.Open(t)
-			if err := db.AutoMigrate(&PrometheusDatasource{}); err != nil {
-				t.Fatal(err)
-			}
-			entered, release := make(chan struct{}), make(chan struct{})
-			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodPost || r.URL.RawQuery != "" {
-					t.Error("raw query generated provider URL")
-				}
-				close(entered)
-				<-release
-				_, _ = w.Write([]byte(`{"status":"success","data":{"result":[{"value":[1,"SECRET_PROVIDER_SENTINEL"]}]}}`))
-			}))
-			defer provider.Close()
-			source := PrometheusDatasource{TenantID: 11, Name: "test-source", Type: "prometheus", URL: provider.URL}
-			if err := db.Create(&source).Error; err != nil {
-				t.Fatal(err)
-			}
-			ds := NewDatasourceService(db)
-			ds.ssrfValidator = testDatasourceValidator()
-			authority := &queryTestAuthority{mode: tenant.ModeMulti}
-			router := newQueryTestRouter(t, db, ds, QueryOwner{TenantID: 11, ActorID: 31}, authority)
-			recorder := httptest.NewRecorder()
-			done := make(chan struct{})
-			go func() {
-				router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, observabilityAPIPrefix+"/datasources/"+strconv.FormatUint(source.ID, 10)+"/query",
-					strings.NewReader(`{"rawQuery":"SECRET_RAW_SENTINEL","time":{"mode":"relative","duration":"15m"},"limit":100,"resultMode":"table"}`)))
-				close(done)
-			}()
-			select {
-			case <-entered:
-			case <-time.After(3 * time.Second):
-				close(release)
-				t.Fatal("provider never entered")
-			}
-			if condition == "current-read-port-denied" {
-				authority.revoke()
-			} else {
-				if err := db.Model(&source).Update("revision", source.Revision+1).Error; err != nil {
-					close(release)
-					t.Fatal(err)
-				}
-			}
-			close(release)
-			select {
-			case <-done:
-			case <-time.After(3 * time.Second):
-				t.Fatal("provider result outlived bounded work")
-			}
-			if recorder.Code == http.StatusOK || strings.Contains(recorder.Body.String(), "SECRET_") {
-				t.Fatal("revoked provider result leaked")
-			}
-			var count int64
-			db.Model(&QueryHistory{}).Count(&count)
-			if count != 0 {
-				t.Fatal("revoked provider result metadata persisted")
-			}
-			if n := database.RDB.ZCard(context.Background(), "pantheon:o4:permit:{11}:actor:31").Val(); n != 0 {
-				t.Fatal("stopped worker kept actor permit")
-			}
+			runQueryResponseReleaseSubtest(t, condition)
 		})
 	}
 }

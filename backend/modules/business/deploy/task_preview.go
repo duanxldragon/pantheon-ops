@@ -173,32 +173,14 @@ func (s *DeployService) previewTask(id uint64, req StartTaskRequest, actor strin
 	if err := validateRetireTaskIntent(*task); err != nil {
 		return nil, err
 	}
-	credentialVersion := uint64(0)
-	if task.ExecutorType == ExecutorTypeSSH {
-		if err := rejectExternalDeployHostKeySentinels(req); err != nil {
-			return nil, err
-		}
-		resolved, version, err := s.prepareStartCredential(req, *task, scope == nil || scope.IsAdmin)
-		if err != nil {
-			return nil, err
-		}
-		req = resolved
-		credentialVersion = version
-	}
-	hosts, normalizedReq, err := s.prepareStartTargetsWithRequest(task, req, scope)
+	hosts, normalizedReq, credentialVersion, err := s.resolvePreviewStartInputs(task, req, scope)
 	if err != nil {
 		return nil, err
-	}
-	req = normalizedReq
-	for _, host := range hosts {
-		if !hostStatusAllowedForAction(host.Status, task.Action) {
-			return nil, ErrTaskPreviewConflict
-		}
 	}
 	if err := s.validateSelectionForPreview(s.requestContext(), task, scope, false); err != nil {
 		return nil, err
 	}
-	revision, err := taskPreviewRevision(s.db, task, hosts, req, credentialVersion, false)
+	revision, err := taskPreviewRevision(s.db, task, hosts, normalizedReq, credentialVersion, false)
 	if err != nil {
 		return nil, err
 	}
@@ -212,51 +194,101 @@ func (s *DeployService) previewTask(id uint64, req StartTaskRequest, actor strin
 		return nil, err
 	}
 	targetHash := sha256.Sum256(task.ExecutionSnapshot)
-	result := &TaskPreviewResponse{IntentID: fmt.Sprintf("deploy:%d", id), IntentVersion: token, CurrentVersion: revision, TargetVersion: hex.EncodeToString(targetHash[:]), TargetCount: len(hosts), BusinessScopeName: task.BusinessScopeName, Changes: []TaskPreviewChange{}, RiskKeys: []string{"business.deploy.preview.healthUnknown", "business.deploy.preview.rollbackManual"}, RollbackAvailable: false, ExpiresAt: expires}
-	result.Plan = plan
+	result := &TaskPreviewResponse{IntentID: fmt.Sprintf("deploy:%d", id), IntentVersion: token, CurrentVersion: revision, TargetVersion: hex.EncodeToString(targetHash[:]), TargetCount: len(hosts), BusinessScopeName: task.BusinessScopeName, Changes: buildHostPreviewChanges(task, hosts), RiskKeys: buildPreviewRiskKeys(len(hosts), task.Action), RollbackAvailable: false, ExpiresAt: expires, Plan: plan}
+	return result, nil
+}
+
+func (s *DeployService) resolvePreviewStartInputs(task *DeployTask, req StartTaskRequest, scope *common.DataScopeReq) ([]cmdbHostSnapshot, StartTaskRequest, uint64, error) {
+	credentialVersion := uint64(0)
+	if task.ExecutorType == ExecutorTypeSSH {
+		if err := rejectExternalDeployHostKeySentinels(req); err != nil {
+			return nil, req, 0, err
+		}
+		resolved, version, err := s.prepareStartCredential(req, *task, scope == nil || scope.IsAdmin)
+		if err != nil {
+			return nil, req, 0, err
+		}
+		req = resolved
+		credentialVersion = version
+	}
+	hosts, normalizedReq, err := s.prepareStartTargetsWithRequest(task, req, scope)
+	if err != nil {
+		return nil, req, 0, err
+	}
 	for _, host := range hosts {
-		current := ""
-		known := true
-		var installed []struct {
-			Name    string `json:"name"`
-			Version string `json:"version"`
+		if !hostStatusAllowedForAction(host.Status, task.Action) {
+			return nil, normalizedReq, 0, ErrTaskPreviewConflict
 		}
-		if len(host.InstalledComponents) > 0 && json.Unmarshal(host.InstalledComponents, &installed) != nil {
-			known = false
-		}
-		for _, component := range installed {
-			if component.Name == task.PackageName {
-				current = component.Version
-			}
-		}
-		kind := "modified"
-		target := task.PackageVersion
-		if !known {
-			kind = "conflict"
-		} else if current == "" {
-			kind = "added"
-		} else if current == target {
+	}
+	return hosts, normalizedReq, credentialVersion, nil
+}
+
+func buildHostPreviewChanges(task *DeployTask, hosts []cmdbHostSnapshot) []TaskPreviewChange {
+	changes := make([]TaskPreviewChange, 0, len(hosts))
+	for _, host := range hosts {
+		changes = append(changes, buildHostPreviewChange(task, host))
+	}
+	return changes
+}
+
+const previewChangeKindRemoved = "removed"
+
+func buildHostPreviewChange(task *DeployTask, host cmdbHostSnapshot) TaskPreviewChange {
+	current, known := parseInstalledComponentVersion(host.InstalledComponents, task.PackageName)
+	kind := classifyPreviewChangeKind(known, current, task.PackageVersion)
+	target := task.PackageVersion
+	switch task.Action {
+	case TaskActionUninstall:
+		kind = previewChangeKindRemoved
+		target = ""
+	case TaskActionRetire:
+		if known {
 			kind = "unchanged"
 		}
-		switch task.Action {
-		case TaskActionUninstall:
-			kind = "removed"
-			target = ""
-		case TaskActionRetire:
-			if known {
-				kind = "unchanged"
-			}
-			target = current
+		target = current
+	}
+	return TaskPreviewChange{ID: fmt.Sprintf("host:%d", host.ID), Field: host.Hostname + " / " + task.PackageName, Kind: kind, Before: current, After: target}
+}
+
+func parseInstalledComponentVersion(raw []byte, packageName string) (string, bool) {
+	var installed []struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if len(raw) > 0 && json.Unmarshal(raw, &installed) != nil {
+		return "", false
+	}
+	current := ""
+	for _, component := range installed {
+		if component.Name == packageName {
+			current = component.Version
 		}
-		result.Changes = append(result.Changes, TaskPreviewChange{ID: fmt.Sprintf("host:%d", host.ID), Field: host.Hostname + " / " + task.PackageName, Kind: kind, Before: current, After: target})
 	}
-	if len(hosts) > 100 {
-		result.RiskKeys = append(result.RiskKeys, "business.deploy.preview.largeScope")
+	return current, true
+}
+
+func classifyPreviewChangeKind(known bool, current, target string) string {
+	if !known {
+		return "conflict"
 	}
-	if task.Action == TaskActionUninstall || task.Action == TaskActionRetire || task.Action == TaskActionStop {
-		result.RiskKeys = append(result.RiskKeys, "business.deploy.preview.disruptive")
+	if current == "" {
+		return "added"
 	}
-	return result, nil
+	if current == target {
+		return "unchanged"
+	}
+	return "modified"
+}
+
+func buildPreviewRiskKeys(hostCount int, action string) []string {
+	riskKeys := []string{"business.deploy.preview.healthUnknown", "business.deploy.preview.rollbackManual"}
+	if hostCount > 100 {
+		riskKeys = append(riskKeys, "business.deploy.preview.largeScope")
+	}
+	if action == TaskActionUninstall || action == TaskActionRetire || action == TaskActionStop {
+		riskKeys = append(riskKeys, "business.deploy.preview.disruptive")
+	}
+	return riskKeys
 }
 func (s *DeployService) validateSelectionForPreview(ctx context.Context, task *DeployTask, scope *common.DataScopeReq, lock bool) error {
 	var snapshot deployTargetSnapshot
@@ -283,36 +315,14 @@ func (s *DeployService) validateSelectionForPreview(ctx context.Context, task *D
 	return nil
 }
 func (c *startTaskClaim) validatePreview(tx *gorm.DB) error {
-	var selection deployTargetSnapshot
-	if len(c.task.TargetSnapshot) > 0 && json.Unmarshal(c.task.TargetSnapshot, &selection) != nil {
-		return ErrTaskPreviewConflict
+	ticket, reviewed, err := c.resolveReviewedPreviewTicket()
+	if err != nil {
+		return err
 	}
-	reviewed := c.req.RequirePreview || c.req.IntentVersion != "" || selection.Selection != nil
-	var ticket taskPreviewTicket
-	if reviewed {
-		if c.req.IntentVersion == "" {
-			return ErrTaskPreviewRequired
-		}
-		var err error
-		ticket, err = parsePreviewTicket(c.req.IntentVersion)
-		if err != nil {
-			return err
-		}
-		if ticket.TaskID != c.task.ID || ticket.Actor != c.actor {
-			return ErrTaskPreviewConflict
-		}
+	inner, err := c.previewTransactionService(tx)
+	if err != nil {
+		return err
 	}
-	provider := c.service.cmdbCapability
-	owner, ok := provider.(cmdb.TargetSelectionCapability)
-	if !ok {
-		return cmdb.ErrTargetSelectionInvalid
-	}
-	bound, valid := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability)
-	if !valid {
-		return cmdb.ErrTargetSelectionInvalid
-	}
-	provider = bound
-	inner := c.service.targetTransactionService(tx, provider)
 	if err := inner.validateSelectionForPreview(tx.Statement.Context, c.task, c.dataScope, true); err != nil {
 		return err
 	}
@@ -321,31 +331,11 @@ func (c *startTaskClaim) validatePreview(tx *gorm.DB) error {
 		return err
 	}
 	// Final locked discovery cannot silently grow/shrink the admitted footprint.
-	candidate := make(map[uint64]bool, len(c.hosts))
-	for _, h := range c.hosts {
-		candidate[h.ID] = true
-	}
-	if len(hosts) != len(candidate) {
+	if !sameAdmittedHostFootprint(c.hosts, hosts) {
 		return ErrTaskPreviewConflict
 	}
-	for _, h := range hosts {
-		if !candidate[h.ID] {
-			return ErrTaskPreviewConflict
-		}
-	}
-	if c.task.ExecutorType == ExecutorTypeSSH {
-		var credential DeployCredentialRef
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&credential, c.req.CredentialRefID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return ErrTaskPreviewConflict
-			}
-			return err
-		}
-		if credential.Version != c.credentialVersion ||
-			credential.Status != bizScopeStatusActive ||
-			!credentialMatchesTaskScope(credential, *c.task, c.dataScope == nil || c.dataScope.IsAdmin) {
-			return ErrTaskPreviewConflict
-		}
+	if err := c.validateLockedStartCredential(tx); err != nil {
+		return err
 	}
 	if reviewed {
 		revision, err := taskPreviewRevision(tx, c.task, hosts, c.req, c.credentialVersion, true)
@@ -357,5 +347,74 @@ func (c *startTaskClaim) validatePreview(tx *gorm.DB) error {
 		}
 	}
 	c.hosts = hosts
+	return nil
+}
+
+func (c *startTaskClaim) resolveReviewedPreviewTicket() (taskPreviewTicket, bool, error) {
+	var selection deployTargetSnapshot
+	if len(c.task.TargetSnapshot) > 0 && json.Unmarshal(c.task.TargetSnapshot, &selection) != nil {
+		return taskPreviewTicket{}, false, ErrTaskPreviewConflict
+	}
+	reviewed := c.req.RequirePreview || c.req.IntentVersion != "" || selection.Selection != nil
+	if !reviewed {
+		return taskPreviewTicket{}, false, nil
+	}
+	if c.req.IntentVersion == "" {
+		return taskPreviewTicket{}, true, ErrTaskPreviewRequired
+	}
+	ticket, err := parsePreviewTicket(c.req.IntentVersion)
+	if err != nil {
+		return taskPreviewTicket{}, true, err
+	}
+	if ticket.TaskID != c.task.ID || ticket.Actor != c.actor {
+		return taskPreviewTicket{}, true, ErrTaskPreviewConflict
+	}
+	return ticket, true, nil
+}
+
+func (c *startTaskClaim) previewTransactionService(tx *gorm.DB) (*DeployService, error) {
+	owner, ok := c.service.cmdbCapability.(cmdb.TargetSelectionCapability)
+	if !ok {
+		return nil, cmdb.ErrTargetSelectionInvalid
+	}
+	bound, valid := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability)
+	if !valid {
+		return nil, cmdb.ErrTargetSelectionInvalid
+	}
+	return c.service.targetTransactionService(tx, bound), nil
+}
+
+func sameAdmittedHostFootprint(admitted, locked []cmdbHostSnapshot) bool {
+	candidate := make(map[uint64]bool, len(admitted))
+	for _, h := range admitted {
+		candidate[h.ID] = true
+	}
+	if len(locked) != len(candidate) {
+		return false
+	}
+	for _, h := range locked {
+		if !candidate[h.ID] {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *startTaskClaim) validateLockedStartCredential(tx *gorm.DB) error {
+	if c.task.ExecutorType != ExecutorTypeSSH {
+		return nil
+	}
+	var credential DeployCredentialRef
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&credential, c.req.CredentialRefID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrTaskPreviewConflict
+		}
+		return err
+	}
+	if credential.Version != c.credentialVersion ||
+		credential.Status != bizScopeStatusActive ||
+		!credentialMatchesTaskScope(credential, *c.task, c.dataScope == nil || c.dataScope.IsAdmin) {
+		return ErrTaskPreviewConflict
+	}
 	return nil
 }

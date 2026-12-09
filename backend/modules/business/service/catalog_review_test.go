@@ -22,47 +22,54 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+type catalogDetailScopeCase struct {
+	name  string
+	scope *common.DataScopeReq
+	code  int
+}
+
 func TestServiceCatalogDetailRegisteredAndScoped(t *testing.T) {
 	m, instance, scope := serviceInstanceUpdateFixture(t)
-	for _, tc := range []struct {
-		name  string
-		scope *common.DataScopeReq
-		code  int
-	}{
+	for _, tc := range []catalogDetailScopeCase{
 		{"allowed", scope, common.CodeSuccess},
 		{"other-department", &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 8}, common.CodeNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			router := gin.New()
-			group := router.Group("/api/v1/business/service")
-			group.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, tc.scope) })
-			NewHandler(m).RegisterRoutes(group)
-			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/business/service/services/%d", instance.ServiceID), nil))
-			if recorder.Code != http.StatusOK {
-				t.Fatalf("service detail route is unavailable: HTTP %d, %s", recorder.Code, recorder.Body.String())
-			}
-			var response common.Response
-			if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-				t.Fatal(err)
-			}
-			if response.Code != tc.code {
-				t.Fatalf("service detail scoped response: %+v", response)
-			}
-			if tc.code != common.CodeSuccess {
-				if response.Data != nil {
-					t.Fatalf("out-of-scope service detail leaked data: %+v", response)
-				}
-				return
-			}
-			data, ok := response.Data.(map[string]any)
-			if !ok || data["runtimeType"] != RuntimeTypeHybrid || data["businessScopeId"] != float64(10) || data["instanceCount"] != float64(1) || data["applicationId"] != float64(instance.ApplicationID) {
-				t.Fatalf("service detail does not expose the catalog DTO: %+v", response)
-			}
-			if _, rawModel := data["RuntimeType"]; rawModel {
-				t.Fatal("service detail exposed a Go model instead of camelCase response fields")
-			}
+			assertCatalogDetailScoped(t, m, instance, tc)
 		})
+	}
+}
+
+func assertCatalogDetailScoped(t *testing.T, m *Manager, instance InstanceRef, tc catalogDetailScopeCase) {
+	t.Helper()
+	router := gin.New()
+	group := router.Group("/api/v1/business/service")
+	group.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, tc.scope) })
+	NewHandler(m).RegisterRoutes(group)
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/business/service/services/%d", instance.ServiceID), nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("service detail route is unavailable: HTTP %d, %s", recorder.Code, recorder.Body.String())
+	}
+	var response common.Response
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != tc.code {
+		t.Fatalf("service detail scoped response: %+v", response)
+	}
+	if tc.code != common.CodeSuccess {
+		if response.Data != nil {
+			t.Fatalf("out-of-scope service detail leaked data: %+v", response)
+		}
+		return
+	}
+	data, ok := response.Data.(map[string]any)
+	if !ok || data["runtimeType"] != RuntimeTypeHybrid || data["businessScopeId"] != float64(10) || data["instanceCount"] != float64(1) || data["applicationId"] != float64(instance.ApplicationID) {
+		t.Fatalf("service detail does not expose the catalog DTO: %+v", response)
+	}
+	if _, rawModel := data["RuntimeType"]; rawModel {
+		t.Fatal("service detail exposed a Go model instead of camelCase response fields")
 	}
 }
 
@@ -87,65 +94,86 @@ func TestServiceCatalogReadGrantOnlyActualGETRoutes(t *testing.T) {
 	}
 	for _, permission := range []string{"business:service:list", "business:service:view"} {
 		t.Run(permission, func(t *testing.T) {
-			policies := permissionroutes.Lookup(permission)
-			if len(policies) == 0 {
-				t.Fatalf("service read permission has no owner route bindings: %s", permission)
-			}
-			definition, err := model.NewModelFromString(serviceCatalogReadCasbinModel)
-			if err != nil {
-				t.Fatal(err)
-			}
-			enforcer, err := casbin.NewEnforcer(definition)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, policy := range policies {
-				if policy.Method != http.MethodGet || !actual[policy] {
-					t.Fatalf("read grant maps a mutation or nonexistent handler: %+v", policy)
-				}
-				if _, err := enforcer.AddPolicy("catalog-reader", policy.Path, policy.Method); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for route := range actual {
-				path := strings.ReplaceAll(route.Path, ":id", "7")
-				allowed, err := enforcer.Enforce("catalog-reader", path, route.Method)
-				if err != nil || allowed != (route.Method == http.MethodGet) {
-					t.Fatalf("read grant mismatch for %s %s: allowed=%v, error=%v", route.Method, path, allowed, err)
-				}
-			}
-			router := gin.New()
-			group := router.Group("/api/v1/business/service")
-			group.Use(func(c *gin.Context) {
-				allowed, err := enforcer.Enforce("catalog-reader", c.Request.URL.Path, c.Request.Method)
-				if err != nil || !allowed {
-					common.Fail(c, common.CodeForbidden, "permission.denied")
-					c.Abort()
-					return
-				}
-				c.Set(common.DataScopeContextKey, scope)
-			})
-			NewHandler(m).RegisterRoutes(group)
-			before := instanceUpdateFacts(t, m, instance.ID)
-			for _, method := range []string{http.MethodGet, http.MethodPut} {
-				recorder := httptest.NewRecorder()
-				router.ServeHTTP(recorder, httptest.NewRequest(method, fmt.Sprintf("/api/v1/business/service/services/%d", instance.ServiceID), nil))
-				var response common.Response
-				if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
-					t.Fatal(err)
-				}
-				want := common.CodeSuccess
-				if method == http.MethodPut {
-					want = common.CodeForbidden
-				}
-				if response.Code != want {
-					t.Fatalf("read role HTTP %s returned %+v", method, response)
-				}
-			}
-			if instanceUpdateFacts(t, m, instance.ID) != before {
-				t.Fatal("read role request changed instance facts")
-			}
+			enforcer := buildCatalogReadEnforcer(t, permission, actual)
+			assertCatalogEnforcerGETOnly(t, enforcer, actual)
+			router := newCatalogReaderRouter(m, enforcer, scope)
+			assertCatalogReaderHTTPMethods(t, router, m, instance)
 		})
+	}
+}
+
+func buildCatalogReadEnforcer(t *testing.T, permission string, actual map[permissionroutes.Route]bool) *casbin.Enforcer {
+	t.Helper()
+	policies := permissionroutes.Lookup(permission)
+	if len(policies) == 0 {
+		t.Fatalf("service read permission has no owner route bindings: %s", permission)
+	}
+	definition, err := model.NewModelFromString(serviceCatalogReadCasbinModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enforcer, err := casbin.NewEnforcer(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, policy := range policies {
+		if policy.Method != http.MethodGet || !actual[policy] {
+			t.Fatalf("read grant maps a mutation or nonexistent handler: %+v", policy)
+		}
+		if _, err := enforcer.AddPolicy("catalog-reader", policy.Path, policy.Method); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return enforcer
+}
+
+func assertCatalogEnforcerGETOnly(t *testing.T, enforcer *casbin.Enforcer, actual map[permissionroutes.Route]bool) {
+	t.Helper()
+	for route := range actual {
+		path := strings.ReplaceAll(route.Path, ":id", "7")
+		allowed, err := enforcer.Enforce("catalog-reader", path, route.Method)
+		if err != nil || allowed != (route.Method == http.MethodGet) {
+			t.Fatalf("read grant mismatch for %s %s: allowed=%v, error=%v", route.Method, path, allowed, err)
+		}
+	}
+}
+
+func newCatalogReaderRouter(m *Manager, enforcer *casbin.Enforcer, scope *common.DataScopeReq) *gin.Engine {
+	router := gin.New()
+	group := router.Group("/api/v1/business/service")
+	group.Use(func(c *gin.Context) {
+		allowed, err := enforcer.Enforce("catalog-reader", c.Request.URL.Path, c.Request.Method)
+		if err != nil || !allowed {
+			common.Fail(c, common.CodeForbidden, "permission.denied")
+			c.Abort()
+			return
+		}
+		c.Set(common.DataScopeContextKey, scope)
+	})
+	NewHandler(m).RegisterRoutes(group)
+	return router
+}
+
+func assertCatalogReaderHTTPMethods(t *testing.T, router *gin.Engine, m *Manager, instance InstanceRef) {
+	t.Helper()
+	before := instanceUpdateFacts(t, m, instance.ID)
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(method, fmt.Sprintf("/api/v1/business/service/services/%d", instance.ServiceID), nil))
+		var response common.Response
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		want := common.CodeSuccess
+		if method == http.MethodPut {
+			want = common.CodeForbidden
+		}
+		if response.Code != want {
+			t.Fatalf("read role HTTP %s returned %+v", method, response)
+		}
+	}
+	if instanceUpdateFacts(t, m, instance.ID) != before {
+		t.Fatal("read role request changed instance facts")
 	}
 }
 
@@ -250,27 +278,32 @@ func TestServiceCatalogK8sKnownNotFoundAndFaultCause(t *testing.T) {
 		{"owner-fault", fmt.Errorf("owner lookup failed: %w", fault), common.CodeError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, instance, scope := serviceInstanceUpdateFixture(t)
-			m.k8sReader = instanceUpdateK8sReader{err: tc.err}
-			before := instanceUpdateFacts(t, m, instance.ID)
-			_, err := m.UpdateInstance(instance.ID, decodeCatalogRebind(0), "2", scope)
-			if tc.code == common.CodeNotFound {
-				if err == nil || err.Error() != errTargetNotFound {
-					t.Fatalf("known K8s not-found did not become canonical target refusal: %v", err)
-				}
-			} else if !errors.Is(err, fault) {
-				t.Fatalf("unexpected K8s owner failure lost its cause: %v", err)
-			}
-			response := serviceInstanceUpdateHTTP(context.Background(), t, m, instance.ID, map[string]any{
-				"expectedLifecycleVersion": 0, "desiredVersion": "must-not-persist",
-				"target": map[string]any{"targetType": TargetTypeK8s, "k8sClusterId": 99, "namespace": "prod", "workloadKind": "Deployment", "workloadName": "api"},
-			})
-			if response.Code != tc.code {
-				t.Fatalf("K8s owner HTTP refusal was misclassified: %+v", response)
-			}
-			if instanceUpdateFacts(t, m, instance.ID) != before {
-				t.Fatal("K8s owner refusal changed persisted facts")
-			}
+			runCatalogK8sFaultCase(t, tc.err, fault, tc.code)
 		})
+	}
+}
+
+func runCatalogK8sFaultCase(t *testing.T, injectedErr, fault error, code int) {
+	t.Helper()
+	m, instance, scope := serviceInstanceUpdateFixture(t)
+	m.k8sReader = instanceUpdateK8sReader{err: injectedErr}
+	before := instanceUpdateFacts(t, m, instance.ID)
+	_, err := m.UpdateInstance(instance.ID, decodeCatalogRebind(0), "2", scope)
+	if code == common.CodeNotFound {
+		if err == nil || err.Error() != errTargetNotFound {
+			t.Fatalf("known K8s not-found did not become canonical target refusal: %v", err)
+		}
+	} else if !errors.Is(err, fault) {
+		t.Fatalf("unexpected K8s owner failure lost its cause: %v", err)
+	}
+	response := serviceInstanceUpdateHTTP(context.Background(), t, m, instance.ID, map[string]any{
+		"expectedLifecycleVersion": 0, "desiredVersion": "must-not-persist",
+		"target": map[string]any{"targetType": TargetTypeK8s, "k8sClusterId": 99, "namespace": "prod", "workloadKind": "Deployment", "workloadName": "api"},
+	})
+	if response.Code != code {
+		t.Fatalf("K8s owner HTTP refusal was misclassified: %+v", response)
+	}
+	if instanceUpdateFacts(t, m, instance.ID) != before {
+		t.Fatal("K8s owner refusal changed persisted facts")
 	}
 }

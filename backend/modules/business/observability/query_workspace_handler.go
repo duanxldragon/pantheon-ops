@@ -278,7 +278,7 @@ func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 	}
 	if err != nil {
 		auditpolicy.SetOutcome(c, auditpolicy.OutcomeUpstream)
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	capQueryRows(result, limit)
@@ -288,28 +288,45 @@ func (h *ObservabilityHandler) RunQuery(c *gin.Context) {
 	}
 	common.Success(c, response)
 }
-func capQueryRows(result map[string]interface{}, limit int) {
-	if data, ok := result["data"].(map[string]interface{}); ok {
-		if rows, ok := data["result"].([]interface{}); ok {
-			if len(rows) > limit {
-				rows = rows[:limit]
-				data["result"] = rows
-			}
-			left := limit
-			for _, row := range rows {
-				if stream, ok := row.(map[string]interface{}); ok {
-					if values, ok := stream["values"].([]interface{}); ok {
-						n := len(values)
-						if n > left {
-							n = left
-						}
-						stream["values"] = values[:n]
-						left -= n
-					}
-				}
-			}
-		}
+
+func capStreamValues(row any, left int) int {
+	stream, ok := row.(map[string]interface{})
+	if !ok {
+		return left
 	}
+	values, ok := stream["values"].([]interface{})
+	if !ok {
+		return left
+	}
+	n := len(values)
+	if n > left {
+		n = left
+	}
+	stream["values"] = values[:n]
+	return left - n
+}
+
+func capDataResultRows(result map[string]interface{}, limit int) {
+	data, ok := result["data"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	rows, ok := data["result"].([]interface{})
+	if !ok {
+		return
+	}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		data["result"] = rows
+	}
+	left := limit
+	for _, row := range rows {
+		left = capStreamValues(row, left)
+	}
+}
+
+func capQueryRows(result map[string]interface{}, limit int) {
+	capDataResultRows(result, limit)
 	if rows, ok := result["traces"].([]interface{}); ok && len(rows) > limit {
 		result["traces"] = rows[:limit]
 	}
@@ -344,7 +361,7 @@ func (h *ObservabilityHandler) runDirectTempoSearch(ctx context.Context, c *gin.
 			return
 		}
 		auditpolicy.SetOutcome(c, auditpolicy.OutcomeUpstream)
-		common.FailWithCode(c, http.StatusBadGateway, "observability.query_unavailable")
+		common.FailWithCode(c, http.StatusBadGateway, msgQueryUnavailable)
 		return
 	}
 	if releaseErr := state.checkSource(source); releaseErr != nil {
@@ -359,6 +376,106 @@ func (h *ObservabilityHandler) QueryHistory(c *gin.Context) { h.readWorkspace(c,
 
 // SavedViews reads the saved-view workspace list.
 func (h *ObservabilityHandler) SavedViews(c *gin.Context) { h.readWorkspace(c, true) }
+func optionalQueryPathID(c *gin.Context) (uint64, error) {
+	if c.Param("id") == "" {
+		return 0, nil
+	}
+	return queryPathID(c)
+}
+
+func decodeAndCompileStoredRecipe(raw []byte, sourceType string) (QueryRecipe, error) {
+	recipe, err := DecodeQueryRecipe(bytes.NewReader(raw))
+	if err != nil {
+		return QueryRecipe{}, err
+	}
+	if _, err := CompileQueryRecipe(recipe, sourceType, time.Now().UTC()); err != nil {
+		return QueryRecipe{}, err
+	}
+	return recipe, nil
+}
+
+func readWorkspaceViews(ctx context.Context, state *queryRequestState, id uint64, page, size int, sources map[uint64]*PrometheusDatasource) ([]SavedViewDTO, int64, error) {
+	rows, total, err := state.workspace.Views(ctx, id, page, size)
+	if err != nil {
+		return []SavedViewDTO{}, total, err
+	}
+	dtos := make([]SavedViewDTO, 0, len(rows))
+	for _, row := range rows {
+		source, err := state.source(row.DatasourceID)
+		if err != nil {
+			return nil, 0, err
+		}
+		sources[source.ID] = source
+		recipe, err := decodeAndCompileStoredRecipe(row.Recipe, source.Type)
+		if err != nil {
+			return nil, 0, err
+		}
+		dtos = append(dtos, SavedViewDTO{ID: row.ID, DatasourceID: row.DatasourceID, Revision: row.Revision, Recipe: recipe, UpdatedAt: row.UpdatedAt})
+	}
+	return dtos, total, nil
+}
+
+func buildHistoryDTO(row QueryHistory, sourceType string) (HistoryDTO, error) {
+	dto := HistoryDTO{
+		ID:                    row.ID,
+		DatasourceID:          row.DatasourceID,
+		SourceKind:            row.SourceKind,
+		Limit:                 row.Limit,
+		ResultMode:            row.ResultMode,
+		Outcome:               row.Outcome,
+		DurationMS:            row.DurationMS,
+		CreatedAt:             row.CreatedAt,
+		ExpressionUnavailable: len(row.Recipe) == 0,
+	}
+	if json.Unmarshal(row.Time, &dto.Time) != nil {
+		return HistoryDTO{}, ErrQueryIntent
+	}
+	if _, _, err := queryTimeBounds(dto.Time, time.Now().UTC()); err != nil {
+		return HistoryDTO{}, err
+	}
+	if len(row.Recipe) > 0 {
+		recipe, err := decodeAndCompileStoredRecipe(row.Recipe, sourceType)
+		if err != nil {
+			return HistoryDTO{}, err
+		}
+		dto.Recipe = &recipe
+	}
+	return dto, nil
+}
+
+func readWorkspaceHistory(ctx context.Context, state *queryRequestState, id uint64, page, size int, sources map[uint64]*PrometheusDatasource) ([]HistoryDTO, int64, error) {
+	rows, total, err := state.workspace.History(ctx, id, page, size)
+	if err != nil {
+		return []HistoryDTO{}, total, err
+	}
+	dtos := make([]HistoryDTO, 0, len(rows))
+	for _, row := range rows {
+		source, err := state.source(row.DatasourceID)
+		if err != nil {
+			return nil, 0, err
+		}
+		sources[source.ID] = source
+		dto, err := buildHistoryDTO(row, source.Type)
+		if err != nil {
+			return nil, 0, err
+		}
+		dtos = append(dtos, dto)
+	}
+	return dtos, total, nil
+}
+
+func verifyWorkspaceSources(state *queryRequestState, sources map[uint64]*PrometheusDatasource) error {
+	if err := state.refresh(); err != nil {
+		return err
+	}
+	for _, source := range sources {
+		if err := state.checkSource(source); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (h *ObservabilityHandler) readWorkspace(c *gin.Context, view bool) {
 	state, err := h.bindQueryRequest(c)
 	if err != nil {
@@ -372,13 +489,10 @@ func (h *ObservabilityHandler) readWorkspace(c *gin.Context, view bool) {
 			return
 		}
 	}
-	var id uint64
-	if c.Param("id") != "" {
-		id, err = queryPathID(c)
-		if err != nil {
-			queryFailure(c, err)
-			return
-		}
+	id, err := optionalQueryPathID(c)
+	if err != nil {
+		queryFailure(c, err)
+		return
 	}
 	page, _ := strconv.Atoi(c.Query("page"))
 	size, _ := strconv.Atoi(c.Query("pageSize"))
@@ -386,75 +500,12 @@ func (h *ObservabilityHandler) readWorkspace(c *gin.Context, view bool) {
 	var total int64
 	sources := map[uint64]*PrometheusDatasource{}
 	if view {
-		var rows []SavedView
-		rows, total, err = state.workspace.Views(c.Request.Context(), id, page, size)
-		dtos := make([]SavedViewDTO, 0, len(rows))
-		if err == nil {
-			for _, row := range rows {
-				source, sourceErr := state.source(row.DatasourceID)
-				if sourceErr != nil {
-					err = sourceErr
-					break
-				}
-				sources[source.ID] = source
-				recipe, decodeErr := DecodeQueryRecipe(bytes.NewReader(row.Recipe))
-				if decodeErr == nil {
-					_, decodeErr = CompileQueryRecipe(recipe, source.Type, time.Now().UTC())
-				}
-				if decodeErr != nil {
-					err = decodeErr
-					break
-				}
-				dtos = append(dtos, SavedViewDTO{ID: row.ID, DatasourceID: row.DatasourceID, Revision: row.Revision, Recipe: recipe, UpdatedAt: row.UpdatedAt})
-			}
-		}
-		items = dtos
+		items, total, err = readWorkspaceViews(c.Request.Context(), state, id, page, size, sources)
 	} else {
-		var rows []QueryHistory
-		rows, total, err = state.workspace.History(c.Request.Context(), id, page, size)
-		dtos := make([]HistoryDTO, 0, len(rows))
-		if err == nil {
-			for _, row := range rows {
-				source, sourceErr := state.source(row.DatasourceID)
-				if sourceErr != nil {
-					err = sourceErr
-					break
-				}
-				sources[source.ID] = source
-				dto := HistoryDTO{ID: row.ID, DatasourceID: row.DatasourceID, SourceKind: row.SourceKind, Limit: row.Limit, ResultMode: row.ResultMode, Outcome: row.Outcome, DurationMS: row.DurationMS, CreatedAt: row.CreatedAt, ExpressionUnavailable: len(row.Recipe) == 0}
-				if json.Unmarshal(row.Time, &dto.Time) != nil {
-					err = ErrQueryIntent
-					break
-				}
-				if _, _, timeErr := queryTimeBounds(dto.Time, time.Now().UTC()); timeErr != nil {
-					err = timeErr
-					break
-				}
-				if len(row.Recipe) > 0 {
-					recipe, decodeErr := DecodeQueryRecipe(bytes.NewReader(row.Recipe))
-					if decodeErr == nil {
-						_, decodeErr = CompileQueryRecipe(recipe, source.Type, time.Now().UTC())
-					}
-					if decodeErr != nil {
-						err = decodeErr
-						break
-					}
-					dto.Recipe = &recipe
-				}
-				dtos = append(dtos, dto)
-			}
-		}
-		items = dtos
+		items, total, err = readWorkspaceHistory(c.Request.Context(), state, id, page, size, sources)
 	}
 	if err == nil {
-		err = state.refresh()
-	}
-	if err == nil {
-		for _, source := range sources {
-			if err = state.checkSource(source); err != nil {
-				break
-			}
-		}
+		err = verifyWorkspaceSources(state, sources)
 	}
 	if err != nil {
 		queryFailure(c, err)

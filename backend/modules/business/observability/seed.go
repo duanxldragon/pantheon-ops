@@ -7,8 +7,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// Seed and request values reach this statement only through its bind parameter.
-const idWhereClause = "id = ?"
+// Seed and request values reach these statements only through their bind parameters.
+const (
+	idWhereClause       = "id = ?"
+	tenantIDWhereClause = "tenant_id = ?"
+)
 
 const (
 	observabilityModuleKey = "business.observability"
@@ -29,14 +32,22 @@ const (
 
 	// Permission title keys of the button-level menu rows, shared with the i18n seed for the
 	// same reason.
-	metricSourceCreatePermTitle = "business.observability.permission.metricSourceCreate"
-	metricSourceUpdatePermTitle = "business.observability.permission.metricSourceUpdate"
-	metricSourceDeletePermTitle = "business.observability.permission.metricSourceDelete"
-	alertRuleCreatePermTitle    = "business.observability.permission.alertRuleCreate"
-	alertRuleUpdatePermTitle    = "business.observability.permission.alertRuleUpdate"
-	alertRuleDeletePermTitle    = "business.observability.permission.alertRuleDelete"
-	notificationUpdatePermTitle = "business.observability.permission.notificationUpdate"
-	alertRecordViewPermTitle    = "business.observability.permission.alertRecordView"
+	metricSourceCreatePermTitle  = "business.observability.permission.metricSourceCreate"
+	metricSourceUpdatePermTitle  = "business.observability.permission.metricSourceUpdate"
+	metricSourceDeletePermTitle  = "business.observability.permission.metricSourceDelete"
+	alertRuleCreatePermTitle     = "business.observability.permission.alertRuleCreate"
+	alertRuleUpdatePermTitle     = "business.observability.permission.alertRuleUpdate"
+	alertRuleDeletePermTitle     = "business.observability.permission.alertRuleDelete"
+	notificationUpdatePermTitle  = "business.observability.permission.notificationUpdate"
+	alertRecordViewPermTitle     = "business.observability.permission.alertRecordView"
+	queryHistoryViewPermTitle    = "business.observability.permission.queryHistoryView"
+	queryHistoryDeletePermTitle  = "business.observability.permission.queryHistoryDelete"
+	queryHistoryRestorePermTitle = "business.observability.permission.queryHistoryRestore"
+	savedViewViewPermTitle       = "business.observability.permission.savedViewView"
+	savedViewCreatePermTitle     = "business.observability.permission.savedViewCreate"
+	savedViewUpdatePermTitle     = "business.observability.permission.savedViewUpdate"
+	savedViewDeletePermTitle     = "business.observability.permission.savedViewDelete"
+	savedViewRestorePermTitle    = "business.observability.permission.savedViewRestore"
 
 	// Fixed SQL text of the menu lookups; seed data only ever enters through bind parameters.
 	menuPathWhereClause  = "path = ?"
@@ -76,14 +87,14 @@ var obsMenuSeeds = []obsMenuSeed{
 	{Key: "observability-alert-delete", ParentPath: alertCenterMenuPath, TitleKey: alertRuleDeletePermTitle, Perms: "business:observability:alert_rule:delete", Type: "F", Module: observabilityModuleKey, Sort: 3},
 	{Key: "observability-notification-update", ParentPath: alertCenterMenuPath, TitleKey: notificationUpdatePermTitle, Perms: "business:observability:notification:update", Type: "F", Module: observabilityModuleKey, Sort: 4},
 	{Key: "observability-alert-record-view", ParentPath: alertCenterMenuPath, TitleKey: alertRecordViewPermTitle, Perms: "business:observability:alert_record:view", Type: "F", Module: observabilityModuleKey, Sort: 5},
-	{Key: "observability-history-view", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryView", Perms: "business:observability:query-history:view", Type: "F", Module: observabilityModuleKey, Sort: 10},
-	{Key: "observability-history-delete", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryDelete", Perms: "business:observability:query-history:delete", Type: "F", Module: observabilityModuleKey, Sort: 11},
-	{Key: "observability-history-restore", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.queryHistoryRestore", Perms: "business:observability:query-history:restore", Type: "F", Module: observabilityModuleKey, Sort: 12},
-	{Key: "observability-view-view", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.savedViewView", Perms: "business:observability:saved-view:view", Type: "F", Module: observabilityModuleKey, Sort: 13},
-	{Key: "observability-view-create", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.savedViewCreate", Perms: "business:observability:saved-view:create", Type: "F", Module: observabilityModuleKey, Sort: 14},
-	{Key: "observability-view-update", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.savedViewUpdate", Perms: "business:observability:saved-view:update", Type: "F", Module: observabilityModuleKey, Sort: 15},
-	{Key: "observability-view-delete", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.savedViewDelete", Perms: "business:observability:saved-view:delete", Type: "F", Module: observabilityModuleKey, Sort: 16},
-	{Key: "observability-view-restore", ParentPath: monitoringMenuPath, TitleKey: "business.observability.permission.savedViewRestore", Perms: "business:observability:saved-view:restore", Type: "F", Module: observabilityModuleKey, Sort: 17},
+	{Key: "observability-history-view", ParentPath: monitoringMenuPath, TitleKey: queryHistoryViewPermTitle, Perms: "business:observability:query-history:view", Type: "F", Module: observabilityModuleKey, Sort: 10},
+	{Key: "observability-history-delete", ParentPath: monitoringMenuPath, TitleKey: queryHistoryDeletePermTitle, Perms: "business:observability:query-history:delete", Type: "F", Module: observabilityModuleKey, Sort: 11},
+	{Key: "observability-history-restore", ParentPath: monitoringMenuPath, TitleKey: queryHistoryRestorePermTitle, Perms: "business:observability:query-history:restore", Type: "F", Module: observabilityModuleKey, Sort: 12},
+	{Key: "observability-view-view", ParentPath: monitoringMenuPath, TitleKey: savedViewViewPermTitle, Perms: "business:observability:saved-view:view", Type: "F", Module: observabilityModuleKey, Sort: 13},
+	{Key: "observability-view-create", ParentPath: monitoringMenuPath, TitleKey: savedViewCreatePermTitle, Perms: "business:observability:saved-view:create", Type: "F", Module: observabilityModuleKey, Sort: 14},
+	{Key: "observability-view-update", ParentPath: monitoringMenuPath, TitleKey: savedViewUpdatePermTitle, Perms: "business:observability:saved-view:update", Type: "F", Module: observabilityModuleKey, Sort: 15},
+	{Key: "observability-view-delete", ParentPath: monitoringMenuPath, TitleKey: savedViewDeletePermTitle, Perms: "business:observability:saved-view:delete", Type: "F", Module: observabilityModuleKey, Sort: 16},
+	{Key: "observability-view-restore", ParentPath: monitoringMenuPath, TitleKey: savedViewRestorePermTitle, Perms: "business:observability:saved-view:restore", Type: "F", Module: observabilityModuleKey, Sort: 17},
 }
 
 // SeedMenus aligns the backend menu tree with the frontend ObservabilityModule
@@ -237,22 +248,22 @@ func seedObservabilityI18n(db *gorm.DB) error {
 		{Locale: "en-US", Group: "workspace", Key: "observability.query_busy", Value: "Query concurrency limit reached"},
 		{Locale: "zh-CN", Group: "workspace", Key: "business.observability.workspace.savedViewLabel", Value: "保存的视图 {{id}}"},
 		{Locale: "en-US", Group: "workspace", Key: "business.observability.workspace.savedViewLabel", Value: "Saved view {{id}}"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.queryHistoryView", Value: "查看自己的查询历史"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.queryHistoryView", Value: "View own query history"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.queryHistoryDelete", Value: "删除自己的查询历史"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.queryHistoryDelete", Value: "Delete own query history"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.queryHistoryRestore", Value: "恢复自己的查询条件"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.queryHistoryRestore", Value: "Restore own query intent"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.savedViewView", Value: "查看自己的保存视图"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.savedViewView", Value: "View own saved views"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.savedViewCreate", Value: "创建自己的保存视图"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.savedViewCreate", Value: "Create own saved views"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.savedViewUpdate", Value: "更新自己的保存视图"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.savedViewUpdate", Value: "Update own saved views"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.savedViewDelete", Value: "删除自己的保存视图"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.savedViewDelete", Value: "Delete own saved views"},
-		{Locale: "zh-CN", Group: "permission", Key: "business.observability.permission.savedViewRestore", Value: "恢复自己的保存视图"},
-		{Locale: "en-US", Group: "permission", Key: "business.observability.permission.savedViewRestore", Value: "Restore own saved views"},
+		{Locale: "zh-CN", Group: "permission", Key: queryHistoryViewPermTitle, Value: "查看自己的查询历史"},
+		{Locale: "en-US", Group: "permission", Key: queryHistoryViewPermTitle, Value: "View own query history"},
+		{Locale: "zh-CN", Group: "permission", Key: queryHistoryDeletePermTitle, Value: "删除自己的查询历史"},
+		{Locale: "en-US", Group: "permission", Key: queryHistoryDeletePermTitle, Value: "Delete own query history"},
+		{Locale: "zh-CN", Group: "permission", Key: queryHistoryRestorePermTitle, Value: "恢复自己的查询条件"},
+		{Locale: "en-US", Group: "permission", Key: queryHistoryRestorePermTitle, Value: "Restore own query intent"},
+		{Locale: "zh-CN", Group: "permission", Key: savedViewViewPermTitle, Value: "查看自己的保存视图"},
+		{Locale: "en-US", Group: "permission", Key: savedViewViewPermTitle, Value: "View own saved views"},
+		{Locale: "zh-CN", Group: "permission", Key: savedViewCreatePermTitle, Value: "创建自己的保存视图"},
+		{Locale: "en-US", Group: "permission", Key: savedViewCreatePermTitle, Value: "Create own saved views"},
+		{Locale: "zh-CN", Group: "permission", Key: savedViewUpdatePermTitle, Value: "更新自己的保存视图"},
+		{Locale: "en-US", Group: "permission", Key: savedViewUpdatePermTitle, Value: "Update own saved views"},
+		{Locale: "zh-CN", Group: "permission", Key: savedViewDeletePermTitle, Value: "删除自己的保存视图"},
+		{Locale: "en-US", Group: "permission", Key: savedViewDeletePermTitle, Value: "Delete own saved views"},
+		{Locale: "zh-CN", Group: "permission", Key: savedViewRestorePermTitle, Value: "恢复自己的保存视图"},
+		{Locale: "en-US", Group: "permission", Key: savedViewRestorePermTitle, Value: "Restore own saved views"},
 		{Locale: "zh-CN", Group: "logs", Key: "business.observability.logs.startUTC", Value: "开始时间（UTC）"},
 		{Locale: "en-US", Group: "logs", Key: "business.observability.logs.startUTC", Value: "Start time (UTC)"},
 		{Locale: "zh-CN", Group: "logs", Key: "business.observability.logs.endUTC", Value: "结束时间（UTC）"},

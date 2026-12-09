@@ -235,69 +235,97 @@ func (s *DeployService) ControlTask(ctx context.Context, id uint64, actor string
 	var response *TaskResponse
 	var workerCancel context.CancelFunc
 	err := s.targetRequestService(ctx).deploymentTransaction(func(tx *gorm.DB) error {
-		var task DeployTask
-		if err := s.scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errDeployTaskNotFound
-			}
-			return err
-		}
-		if _, err := lockDeployment(tx, id); err != nil {
-			return err
-		}
-
-		provider := s.cmdbCapability
-		if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
-			if bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability); ok {
-				provider = bound
-			}
-		}
-		inner := s.targetTransactionService(tx, provider)
-		visible, err := inner.taskVisible(&task, scope)
+		inner, task, err := s.lockVisibleTaskForControl(tx, id, scope)
 		if err != nil {
 			return err
 		}
-		if !visible {
-			return errDeployTaskForbidden
-		}
-		if len(req.StateVersion) != 64 || req.StateVersion != strings.ToLower(req.StateVersion) {
-			return ErrTaskCommandVersionRequired
-		}
-		if _, err := hex.DecodeString(req.StateVersion); err != nil {
-			return ErrTaskCommandVersionRequired
-		}
-		sequences, err := inner.taskCommandSequences([]uint64{id})
-		if err != nil {
+		if err := validateControlStateVersion(inner, &task, req.StateVersion); err != nil {
 			return err
 		}
-		if req.StateVersion != taskCommandVersion(&task, sequences[id]) {
-			return ErrTaskCommandConflict
-		}
-		if action == TaskActionPause || action == TaskActionCancel {
-			cancels, _ := s.taskMaps()
-			if cancel, ok := cancels.Load(id); ok {
-				workerCancel, _ = cancel.(context.CancelFunc)
-			}
-		}
-		// inner has no worker maps or async execution, so these calls cannot cancel
-		// or dispatch a worker before the transaction has committed.
-		switch action {
-		case TaskActionPause:
-			response, err = inner.PauseTask(id, actor, scope)
-		case TaskActionResume:
-			response, err = inner.ResumeTask(id, actor, scope)
-		case TaskActionRetry:
-			response, err = inner.RetryTask(id, actor, scope)
-		case TaskActionCancel:
-			response, err = inner.CancelTask(id, actor, scope)
-		default:
-			return errors.New(msgParamInvalid)
-		}
+		response, workerCancel, err = s.dispatchControlledTaskAction(inner, id, actor, scope, action)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.applyPostCommitControlEffects(id, actor, action, workerCancel, response)
+	return response, nil
+}
+
+func (s *DeployService) lockVisibleTaskForControl(tx *gorm.DB, id uint64, scope *common.DataScopeReq) (*DeployService, DeployTask, error) {
+	var task DeployTask
+	if err := s.scoped(tx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&task, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, DeployTask{}, errDeployTaskNotFound
+		}
+		return nil, DeployTask{}, err
+	}
+	if _, err := lockDeployment(tx, id); err != nil {
+		return nil, DeployTask{}, err
+	}
+	provider := s.cmdbCapability
+	if owner, ok := provider.(cmdb.TargetSelectionCapability); ok {
+		if bound, ok := owner.WithTargetTransaction(tx).(cmdb.DeployCMDBCapability); ok {
+			provider = bound
+		}
+	}
+	inner := s.targetTransactionService(tx, provider)
+	visible, err := inner.taskVisible(&task, scope)
+	if err != nil {
+		return nil, DeployTask{}, err
+	}
+	if !visible {
+		return nil, DeployTask{}, errDeployTaskForbidden
+	}
+	return inner, task, nil
+}
+
+func validateControlStateVersion(inner *DeployService, task *DeployTask, stateVersion string) error {
+	if len(stateVersion) != 64 || stateVersion != strings.ToLower(stateVersion) {
+		return ErrTaskCommandVersionRequired
+	}
+	if _, err := hex.DecodeString(stateVersion); err != nil {
+		return ErrTaskCommandVersionRequired
+	}
+	sequences, err := inner.taskCommandSequences([]uint64{task.ID})
+	if err != nil {
+		return err
+	}
+	if stateVersion != taskCommandVersion(task, sequences[task.ID]) {
+		return ErrTaskCommandConflict
+	}
+	return nil
+}
+
+func (s *DeployService) dispatchControlledTaskAction(inner *DeployService, id uint64, actor string, scope *common.DataScopeReq, action string) (*TaskResponse, context.CancelFunc, error) {
+	var workerCancel context.CancelFunc
+	if action == TaskActionPause || action == TaskActionCancel {
+		cancels, _ := s.taskMaps()
+		if cancel, ok := cancels.Load(id); ok {
+			workerCancel, _ = cancel.(context.CancelFunc)
+		}
+	}
+	// inner has no worker maps or async execution, so these calls cannot cancel
+	// or dispatch a worker before the transaction has committed.
+	switch action {
+	case TaskActionPause:
+		resp, err := inner.PauseTask(id, actor, scope)
+		return resp, workerCancel, err
+	case TaskActionResume:
+		resp, err := inner.ResumeTask(id, actor, scope)
+		return resp, workerCancel, err
+	case TaskActionRetry:
+		resp, err := inner.RetryTask(id, actor, scope)
+		return resp, workerCancel, err
+	case TaskActionCancel:
+		resp, err := inner.CancelTask(id, actor, scope)
+		return resp, workerCancel, err
+	default:
+		return nil, nil, errors.New(msgParamInvalid)
+	}
+}
+
+func (s *DeployService) applyPostCommitControlEffects(id uint64, actor, action string, workerCancel context.CancelFunc, response *TaskResponse) {
 	switch action {
 	case TaskActionPause, TaskActionCancel:
 		if workerCancel != nil {
@@ -308,5 +336,4 @@ func (s *DeployService) ControlTask(ctx context.Context, id uint64, actor string
 			go s.runAsyncTask(id, actor)
 		}
 	}
-	return response, nil
 }

@@ -85,33 +85,47 @@ func (c *transferClaimFailureConn) QueryContext(_ context.Context, query string,
 	return &transferClaimFailureRows{}, nil
 }
 
+func extractTargetUpdateStatus(args []driver.NamedValue) string {
+	for _, arg := range args {
+		if value, ok := arg.Value.(string); ok && (value == statusTransferring || value == statusFailed) {
+			return value
+		}
+	}
+	return ""
+}
+
+func isTerminalTargetStatus(status string) bool {
+	return status == statusCancelled || status == statusCompleted || status == statusFailed
+}
+
+func (c *transferClaimFailureConn) recordFailedAttemptLocked() error {
+	c.state.terminalAttempts++
+	if c.state.terminalAttempts == 1 && c.state.terminalNotice != nil {
+		close(c.state.terminalNotice)
+	}
+	if c.state.terminalFailures > 0 {
+		c.state.terminalFailures--
+		return errors.New("injected terminal-write failure")
+	}
+	return nil
+}
+
 func (c *transferClaimFailureConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	c.state.mu.Lock()
 	defer c.state.mu.Unlock()
 	if !strings.Contains(query, "filedist_target") || !strings.HasPrefix(query, "UPDATE") {
 		return nil, errors.New("unexpected statement outside target update")
 	}
-	var status string
-	for _, arg := range args {
-		if value, ok := arg.Value.(string); ok && (value == statusTransferring || value == statusFailed) {
-			status = value
-			break
-		}
-	}
+	status := extractTargetUpdateStatus(args)
 	if status == statusTransferring && c.state.stage == "target-update" && !c.state.injected {
 		return nil, c.failClaim()
 	}
 	if status == statusFailed {
-		c.state.terminalAttempts++
-		if c.state.terminalAttempts == 1 && c.state.terminalNotice != nil {
-			close(c.state.terminalNotice)
-		}
-		if c.state.terminalFailures > 0 {
-			c.state.terminalFailures--
-			return nil, errors.New("injected terminal-write failure")
+		if err := c.recordFailedAttemptLocked(); err != nil {
+			return nil, err
 		}
 	}
-	if c.state.targetStatus == statusCancelled || c.state.targetStatus == statusCompleted || c.state.targetStatus == statusFailed {
+	if isTerminalTargetStatus(c.state.targetStatus) {
 		return driver.RowsAffected(0), nil
 	}
 	if c.tx == nil {
@@ -283,6 +297,29 @@ func (h *distributionLogCapture) Handle(_ context.Context, record slog.Record) e
 func (h *distributionLogCapture) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *distributionLogCapture) WithGroup(string) slog.Handler      { return h }
 
+func assertDiscoveryLogRecord(t *testing.T, record slog.Record, wanted slog.Level) {
+	t.Helper()
+	if record.Level != wanted {
+		t.Fatalf("missing failure/recovery transition: level=%v", record.Level)
+	}
+	var subsystem, errorType string
+	record.Attrs(func(attr slog.Attr) bool {
+		if strings.Contains(attr.Value.String(), "private") || strings.Contains(attr.Value.String(), "diagnostic") {
+			t.Fatal("discovery log leaked raw SQL error")
+		}
+		if attr.Key == "subsystem" {
+			subsystem = attr.Value.String()
+		}
+		if attr.Key == "error_type" {
+			errorType = attr.Value.String()
+		}
+		return true
+	})
+	if subsystem != "business.filedist.scheduler" || (wanted == slog.LevelError && errorType == "") {
+		t.Fatal("discovery log lacked subsystem or sanitized error class")
+	}
+}
+
 func TestDistributionDispatcherReportsDiscoveryFailureAndRecovery(t *testing.T) {
 	state := &transferClaimFailureState{targetStatus: statusPending, discoveryFailures: 1}
 	engine := newTransferClaimFailureEngine(t, state)
@@ -302,25 +339,7 @@ func TestDistributionDispatcherReportsDiscoveryFailureAndRecovery(t *testing.T) 
 	for _, wanted := range []slog.Level{slog.LevelError, slog.LevelInfo} {
 		select {
 		case record := <-logs.records:
-			if record.Level != wanted {
-				t.Fatalf("missing failure/recovery transition: level=%v", record.Level)
-			}
-			var subsystem, errorType string
-			record.Attrs(func(attr slog.Attr) bool {
-				if strings.Contains(attr.Value.String(), "private") || strings.Contains(attr.Value.String(), "diagnostic") {
-					t.Fatal("discovery log leaked raw SQL error")
-				}
-				if attr.Key == "subsystem" {
-					subsystem = attr.Value.String()
-				}
-				if attr.Key == "error_type" {
-					errorType = attr.Value.String()
-				}
-				return true
-			})
-			if subsystem != "business.filedist.scheduler" || (wanted == slog.LevelError && errorType == "") {
-				t.Fatal("discovery log lacked subsystem or sanitized error class")
-			}
+			assertDiscoveryLogRecord(t, record, wanted)
 		case <-time.After(2 * time.Second):
 			t.Fatal("discovery failure/recovery was silent")
 		}

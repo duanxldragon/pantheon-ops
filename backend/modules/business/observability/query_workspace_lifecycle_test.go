@@ -79,87 +79,113 @@ func TestWorkspaceResponseRechecksDatasourceAction(t *testing.T) {
 	}
 }
 
+func newCancelableProbeProvider(canceled bool, calls *atomic.Int64) (*httptest.Server, <-chan struct{}, <-chan struct{}) {
+	entered, stopped := make(chan struct{}), make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if canceled {
+			close(entered)
+			<-r.Context().Done()
+			close(stopped)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"success"}`))
+	}))
+	return provider, entered, stopped
+}
+
+func cancelInFlightProbe(t *testing.T, cancel context.CancelFunc, entered, stopped <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("explicit provider not entered")
+	}
+	cancel()
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("provider not canceled")
+	}
+}
+
+func assertExplicitProbeError(t *testing.T, canceled bool, result <-chan error) {
+	t.Helper()
+	select {
+	case err := <-result:
+		if canceled && !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancellation lost: %v", err)
+		}
+		if !canceled && err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("probe outlived bounded request")
+	}
+}
+
+func assertExplicitProbeStoredState(t *testing.T, db *gorm.DB, sourceID uint64, canceled bool, checkpoints int64) {
+	t.Helper()
+	var current PrometheusDatasource
+	if err := db.First(&current, sourceID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if canceled && (current.LastChecked != nil || current.Status != "unknown") {
+		t.Fatal("canceled probe changed status")
+	}
+	if !canceled && (checkpoints < 3 || current.Status != "healthy") {
+		t.Fatal("probe omitted a source checkpoint")
+	}
+}
+
+func runExplicitProbeSubtest(t *testing.T, canceled bool) {
+	t.Helper()
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&PrometheusDatasource{}, &QueryOwnerBudget{}); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int64
+	provider, entered, stopped := newCancelableProbeProvider(canceled, &calls)
+	defer provider.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	service := NewDatasourceService(db.WithContext(ctx))
+	service.ssrfValidator = testDatasourceValidator()
+	service, _ = service.WithTenantContext(&tenant.Context{TenantID: 11, Mode: tenant.ModeMulti})
+	scope := &common.DataScopeReq{IsAdmin: true}
+	dto := DatasourceDTO{Name: "explicit-test", Type: "prometheus", URL: provider.URL}
+	row, err := service.Create(dto, "31", scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Update(row.ID, dto, scope); err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 0 {
+		t.Fatal("CRUD consumed provider credentials")
+	}
+	var checkpoints atomic.Int64
+	service.checkpoint = func(*PrometheusDatasource) error { checkpoints.Add(1); return nil }
+	result := make(chan error, 1)
+	go func() {
+		healthy, err := service.TestConnection(row.ID, scope)
+		if !canceled && !healthy && err == nil {
+			err = errors.New("probe false")
+		}
+		result <- err
+	}()
+	if canceled {
+		cancelInFlightProbe(t, cancel, entered, stopped)
+	}
+	assertExplicitProbeError(t, canceled, result)
+	assertExplicitProbeStoredState(t, db, row.ID, canceled, checkpoints.Load())
+}
+
 func TestTenantDatasourceExplicitProbeAndCanceledStatus(t *testing.T) {
 	for _, canceled := range []bool{false, true} {
 		t.Run(strconv.FormatBool(canceled), func(t *testing.T) {
-			db := testmysql.Open(t)
-			if err := db.AutoMigrate(&PrometheusDatasource{}, &QueryOwnerBudget{}); err != nil {
-				t.Fatal(err)
-			}
-			var calls atomic.Int64
-			entered, stopped := make(chan struct{}), make(chan struct{})
-			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls.Add(1)
-				if canceled {
-					close(entered)
-					<-r.Context().Done()
-					close(stopped)
-					return
-				}
-				_, _ = w.Write([]byte(`{"status":"success"}`))
-			}))
-			defer provider.Close()
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			service := NewDatasourceService(db.WithContext(ctx))
-			service.ssrfValidator = testDatasourceValidator()
-			service, _ = service.WithTenantContext(&tenant.Context{TenantID: 11, Mode: tenant.ModeMulti})
-			scope := &common.DataScopeReq{IsAdmin: true}
-			dto := DatasourceDTO{Name: "explicit-test", Type: "prometheus", URL: provider.URL}
-			row, err := service.Create(dto, "31", scope)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := service.Update(row.ID, dto, scope); err != nil {
-				t.Fatal(err)
-			}
-			if calls.Load() != 0 {
-				t.Fatal("CRUD consumed provider credentials")
-			}
-			var checkpoints atomic.Int64
-			service.checkpoint = func(*PrometheusDatasource) error { checkpoints.Add(1); return nil }
-			result := make(chan error, 1)
-			go func() {
-				healthy, err := service.TestConnection(row.ID, scope)
-				if !canceled && !healthy && err == nil {
-					err = errors.New("probe false")
-				}
-				result <- err
-			}()
-			if canceled {
-				select {
-				case <-entered:
-				case <-time.After(time.Second):
-					t.Fatal("explicit provider not entered")
-				}
-				cancel()
-				select {
-				case <-stopped:
-				case <-time.After(time.Second):
-					t.Fatal("provider not canceled")
-				}
-			}
-			select {
-			case err := <-result:
-				if canceled && !errors.Is(err, context.Canceled) {
-					t.Fatalf("cancellation lost: %v", err)
-				}
-				if !canceled && err != nil {
-					t.Fatal(err)
-				}
-			case <-time.After(2 * time.Second):
-				t.Fatal("probe outlived bounded request")
-			}
-			var current PrometheusDatasource
-			if err := db.First(&current, row.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if canceled && (current.LastChecked != nil || current.Status != "unknown") {
-				t.Fatal("canceled probe changed status")
-			}
-			if !canceled && (checkpoints.Load() < 3 || current.Status != "healthy") {
-				t.Fatal("probe omitted a source checkpoint")
-			}
+			runExplicitProbeSubtest(t, canceled)
 		})
 	}
 }

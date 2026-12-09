@@ -60,6 +60,8 @@ func NewSFTPClient(config SFTPConfig) *SFTPClient {
 	}
 }
 
+const transferVerifyFailedKey = "business.filedist.task.verifyFailed"
+
 // transferFailureKey maps an upload failure to a user-safe i18n key. Raw
 // errors can carry endpoint and path details, so only known failure classes
 // are surfaced; everything else stays generic.
@@ -80,9 +82,9 @@ func transferFailureKey(err error) string {
 		{"create_remote_dir_failed", "business.filedist.task.remotePathFailed"},
 		{"create_remote_file_failed", "business.filedist.task.remoteFileFailed"},
 		{"copy_failed", "business.filedist.task.copyFailed"},
-		{"verify_remote_file_failed", "business.filedist.task.verifyFailed"},
-		{"verify_remote_size_mismatch", "business.filedist.task.verifyFailed"},
-		{"verify_remote_hash_mismatch", "business.filedist.task.verifyFailed"},
+		{"verify_remote_file_failed", transferVerifyFailedKey},
+		{"verify_remote_size_mismatch", transferVerifyFailedKey},
+		{"verify_remote_hash_mismatch", transferVerifyFailedKey},
 		{"rename_remote_file_failed", "business.filedist.task.remoteFileFailed"},
 		{"open_local_file_failed", "business.filedist.task.localFileFailed"},
 		{"stat_local_file_failed", "business.filedist.task.localFileFailed"},
@@ -321,7 +323,7 @@ func atomicUploadToRemote(ctx context.Context, ops remoteFileOps, localPath, rem
 	}
 
 	localHash := sha256.New()
-	reader := io.TeeReader(&contextReader{ctx: ctx, reader: localFile}, localHash)
+	reader := io.TeeReader(newContextReader(ctx, localFile), localHash)
 	copyBuf := make([]byte, 256*1024)
 	if _, err := io.CopyBuffer(remoteFile, reader, copyBuf); err != nil {
 		_ = remoteFile.Close()
@@ -348,7 +350,7 @@ func atomicUploadToRemote(ctx context.Context, ops remoteFileOps, localPath, rem
 			return fmt.Errorf("verify_remote_file_failed: %w", openErr)
 		}
 		remoteHash := sha256.New()
-		_, copyErr := io.Copy(remoteHash, &contextReader{ctx: ctx, reader: rc})
+		_, copyErr := io.Copy(remoteHash, newContextReader(ctx, rc))
 		_ = rc.Close()
 		if copyErr != nil {
 			_ = ops.Remove(tmpPath)
@@ -375,13 +377,22 @@ func atomicUploadToRemote(ctx context.Context, ops remoteFileOps, localPath, rem
 }
 
 type contextReader struct {
-	ctx    context.Context
+	errFn  func() error
 	reader io.Reader
 }
 
+func newContextReader(ctx context.Context, reader io.Reader) *contextReader {
+	return &contextReader{
+		errFn:  ctx.Err,
+		reader: reader,
+	}
+}
+
 func (r *contextReader) Read(buffer []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
+	if r.errFn != nil {
+		if err := r.errFn(); err != nil {
+			return 0, err
+		}
 	}
 	return r.reader.Read(buffer)
 }

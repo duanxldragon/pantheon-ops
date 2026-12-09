@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -40,16 +41,66 @@ import {
   deleteK8sService,
   getK8sServiceList,
   updateK8sService,
+  type K8sServicePort,
   type K8sServiceRow,
 } from '../api';
 import K8sContextBar from '../components/K8sContextBar';
 import '../../../../assets/list-page.css';
 import ServiceEditor from './ServiceEditor';
-import { createServiceDraft, serviceDraftPayload } from './serviceDraft';
+import { createServiceDraft, serviceDraftPayload, type ServiceDraft } from './serviceDraft';
 
 function formatSelector(selector: Record<string, string> | null) {
   const entries = Object.entries(selector ?? {});
   return entries.length > 0 ? entries.map(([key, value]) => `${key}=${value}`).join(', ') : '-';
+}
+
+async function persistServiceDraft(
+  editor: { clusterId: number; row: K8sServiceRow | null },
+  draft: ServiceDraft,
+  payload: { selector: Record<string, string>; ports: K8sServicePort[] },
+): Promise<void> {
+  if (editor.row) {
+    await updateK8sService(
+      editor.clusterId,
+      editor.row.namespace,
+      editor.row.name,
+      {
+        ...payload,
+        type: draft.type,
+        uid: editor.row.uid,
+        resourceVersion: editor.row.resourceVersion,
+      },
+      { skipErrorMessage: true },
+    );
+    return;
+  }
+  await createK8sService(
+    editor.clusterId,
+    draft.namespace.trim(),
+    {
+      ...payload,
+      name: draft.name.trim(),
+      type: draft.type,
+    },
+    { skipErrorMessage: true },
+  );
+}
+
+function resolveServiceWriteErrorMessage(
+  requestError: unknown,
+  isUpdating: boolean,
+  t: TFunction,
+): string {
+  const defaultKey = isUpdating
+    ? 'business.k8s.service.updateFailed'
+    : 'business.k8s.service.createFailed';
+  if (!isRequestError(requestError)) {
+    return t(defaultKey);
+  }
+  const fallback = resolveFallbackMessageKey(requestError.kind);
+  return requestError.messageKey
+    ? t(requestError.messageKey, { defaultValue: t(fallback) })
+    : t(fallback);
 }
 
 interface ServiceFeedbackHandle {
@@ -140,7 +191,8 @@ export default function ServiceList() {
   );
 
   const handleSave = useCallback(async () => {
-    if (!editor || submitting || !(editor.row ? canUpdate : canCreate)) return;
+    const canSave = editor?.row ? canUpdate : canCreate;
+    if (!editor || submitting || !canSave) return;
     const payload = serviceDraftPayload(draft);
     if (typeof payload === 'string') {
       setValidation(payload);
@@ -149,31 +201,7 @@ export default function ServiceList() {
     setValidation(null);
     setSubmitting(true);
     try {
-      if (editor.row) {
-        await updateK8sService(
-          editor.clusterId,
-          editor.row.namespace,
-          editor.row.name,
-          {
-            ...payload,
-            type: draft.type,
-            uid: editor.row.uid,
-            resourceVersion: editor.row.resourceVersion,
-          },
-          { skipErrorMessage: true },
-        );
-      } else {
-        await createK8sService(
-          editor.clusterId,
-          draft.namespace.trim(),
-          {
-            ...payload,
-            name: draft.name.trim(),
-            type: draft.type,
-          },
-          { skipErrorMessage: true },
-        );
-      }
+      await persistServiceDraft(editor, draft, payload);
       Message.success(
         t(editor.row ? 'business.k8s.service.updateSuccess' : 'business.k8s.service.createSuccess'),
       );
@@ -182,13 +210,7 @@ export default function ServiceList() {
     } catch (requestError) {
       // This form owns its error feedback inside the existing modal layer.
       // Preserve the draft and original identity; never fetch a fresh token.
-      const fallback = isRequestError(requestError)
-        ? resolveFallbackMessageKey(requestError.kind)
-        : editor.row
-          ? 'business.k8s.service.updateFailed'
-          : 'business.k8s.service.createFailed';
-      const key = isRequestError(requestError) ? requestError.messageKey : undefined;
-      feedback.current?.error(key ? t(key, { defaultValue: t(fallback) }) : t(fallback));
+      feedback.current?.error(resolveServiceWriteErrorMessage(requestError, Boolean(editor.row), t));
     } finally {
       setSubmitting(false);
     }

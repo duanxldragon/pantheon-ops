@@ -2,7 +2,10 @@ package filedist
 
 import "github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 
-const fileDistAPIPrefix = "/api/v1/business/filedist"
+const (
+	fileDistAPIPrefix          = "/api/v1/business/filedist"
+	fileDistStorageByIDSubpath = "/storages/:id"
+)
 
 // registerFileDistPermissionRoutes binds every canonical route to the four keys
 // the page already declares. The tenant route group is fail-closed, so an
@@ -14,7 +17,7 @@ func registerFileDistPermissionRoutes() error {
 	return permissionroutes.Register("business:filedist", []permissionroutes.Binding{
 		{Permission: "business:filedist:list", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: fileDistAPIPrefix + "/storages"},
-			{Method: "GET", Path: fileDistAPIPrefix + "/storages/:id"},
+			{Method: "GET", Path: fileDistAPIPrefix + fileDistStorageByIDSubpath},
 			{Method: "GET", Path: fileDistAPIPrefix + "/files"},
 			{Method: "GET", Path: fileDistAPIPrefix + "/files/:id"},
 			{Method: "GET", Path: fileDistAPIPrefix + "/files/:id/download"},
@@ -34,13 +37,13 @@ func registerFileDistPermissionRoutes() error {
 			{Method: "POST", Path: fileDistAPIPrefix + "/tasks"},
 		}},
 		{Permission: "business:filedist:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: fileDistAPIPrefix + "/storages/:id"},
+			{Method: "PUT", Path: fileDistAPIPrefix + fileDistStorageByIDSubpath},
 			{Method: "POST", Path: fileDistAPIPrefix + "/tasks/:id/start"},
 			{Method: "POST", Path: fileDistAPIPrefix + "/tasks/:id/cancel"},
 			{Method: "POST", Path: fileDistAPIPrefix + "/tasks/:id/retry"},
 		}},
 		{Permission: "business:filedist:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: fileDistAPIPrefix + "/storages/:id"},
+			{Method: "DELETE", Path: fileDistAPIPrefix + fileDistStorageByIDSubpath},
 			{Method: "DELETE", Path: fileDistAPIPrefix + "/files/:id"},
 			{Method: "DELETE", Path: fileDistAPIPrefix + "/tasks/:id"},
 		}},

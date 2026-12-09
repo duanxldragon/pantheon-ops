@@ -705,7 +705,7 @@ func (s *ArgoCDService) SyncApplicationWithOptions(id uint64, opts SyncOptions) 
 
 	// Phase 3: short transaction to persist definitive rejection or uncertain error.
 	if requestErr != nil {
-		persistCtx, persistCancel := withCustomTimeout(context.Background(), 5*time.Second)
+		persistCtx, persistCancel := withCustomTimeout(opCtx, 5*time.Second)
 		defer persistCancel()
 		history.Message = appSyncFailedKey
 		appUpdates := map[string]interface{}{"last_error": history.Message}

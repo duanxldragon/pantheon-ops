@@ -64,6 +64,147 @@ function traceDuration(row: TempoTraceSummary) {
   return '-';
 }
 
+interface CompletedTraceRun {
+  key: string;
+  datasourceId: number;
+  start: string;
+  end: string;
+}
+
+interface TraceResultsCardProps {
+  completedRun: CompletedTraceRun | null;
+  activeInputKey: string;
+  tempoSources: DatasourceRow[];
+  traces: TempoTraceSummary[];
+  traceColumns: ColumnProps<TempoTraceSummary>[];
+  isRunning: boolean;
+  isStopped: boolean;
+  isForbidden: boolean;
+  queryError: unknown;
+  didQuery: boolean;
+  onRetrySearch: () => void;
+}
+
+function renderTraceTableBody(
+  props: TraceResultsCardProps,
+  t: ReturnType<typeof useTranslation>['t'],
+) {
+  if (props.queryError) {
+    return !props.isForbidden && props.traces.length === 0 ? <PageError onRetry={props.onRetrySearch} /> : null;
+  }
+  if (props.traces.length > 0) {
+    return (
+      <AppTable
+        rowKey="traceID"
+        columns={props.traceColumns}
+        data={props.traces}
+        pagination={buildStandardPagination(t, { pageSize: 20, total: props.traces.length })}
+        scroll={{ x: 'max-content' }}
+      />
+    );
+  }
+  if (props.isRunning) return <PageLoading />;
+  if (props.tempoSources.length === 0) {
+    return <PageEmpty description={t('business.observability.traces.noDatasource')} />;
+  }
+  if (props.didQuery && !props.isStopped) {
+    return <PageEmpty description={t('business.observability.traces.empty')} />;
+  }
+  return null;
+}
+
+function TraceResultsCard(props: Readonly<TraceResultsCardProps>) {
+  const { t } = useTranslation();
+  const { completedRun, activeInputKey, tempoSources, isRunning, isStopped, isForbidden } = props;
+  const datasourceLabel = completedRun
+    ? (tempoSources.find((source) => source.id === completedRun.datasourceId)?.name ?? completedRun.datasourceId)
+    : '';
+  return (
+    <Card className="page-panel system-list__table-card">
+      {completedRun && (
+        <div className="observability-log-results__note">
+          {t('business.observability.traces.resultContext', {
+            datasource: datasourceLabel,
+            start: completedRun.start,
+            end: completedRun.end,
+          })}
+        </div>
+      )}
+      {completedRun && completedRun.key !== activeInputKey && (
+        <Alert type="warning" content={t('business.observability.traces.inputsChanged')} />
+      )}
+      {isRunning && <Tag>{t('business.observability.traces.running')}</Tag>}
+      {isStopped && <Tag>{t('business.observability.traces.stopped')}</Tag>}
+      {isForbidden && <BusinessForbiddenNotice description={t('business.observability.traces.forbidden')} />}
+      {renderTraceTableBody(props, t)}
+    </Card>
+  );
+}
+
+interface TraceDetailDrawerProps {
+  detailTraceId: string;
+  detailLoading: boolean;
+  detailError: boolean;
+  detail: Record<string, unknown> | null;
+  inRouter: boolean;
+  onClose: () => void;
+  onRetry: (traceId: string) => void;
+}
+
+function TraceDetailDrawer({
+  detailTraceId,
+  detailLoading,
+  detailError,
+  detail,
+  inRouter,
+  onClose,
+  onRetry,
+}: Readonly<TraceDetailDrawerProps>) {
+  const { t } = useTranslation();
+  const logsHref = `/business/observability/logs?keyword=${encodeURIComponent(detailTraceId)}`;
+  return (
+    <AppDrawer
+      visible={Boolean(detailTraceId)}
+      title={t('business.observability.traces.detailTitle', { traceId: detailTraceId })}
+      size="xl"
+      footer={null}
+      onCancel={onClose}
+    >
+      {detailLoading ? <PageLoading /> : null}
+      {detailError && <PageError onRetry={() => onRetry(detailTraceId)} />}
+      {!detailLoading && detail ? (
+        <Space direction="vertical" size={16} className="ops-full-width">
+          <Space wrap>
+            {inRouter ? (
+              <Link to={logsHref}>
+                <Button size="small" type="outline">
+                  {t('business.observability.alertCenter.eventDetail.openLogs')}
+                </Button>
+              </Link>
+            ) : (
+              <a href={logsHref}>
+                <Button size="small" type="outline">
+                  {t('business.observability.alertCenter.eventDetail.openLogs')}
+                </Button>
+              </a>
+            )}
+          </Space>
+          <TraceWaterfall detail={detail} />
+          <details open>
+            <summary className="ops-text-strong">{t('business.observability.traces.rawJsonTab')}</summary>
+            <section aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })}>
+              <pre className="ops-log-row-detail">{JSON.stringify(detail, null, 2)}</pre>
+            </section>
+          </details>
+        </Space>
+      ) : null}
+      {!detailLoading && !detail && !detailError ? (
+        <PageEmpty description={t('business.observability.traces.detailEmpty')} />
+      ) : null}
+    </AppDrawer>
+  );
+}
+
 export default function TraceExplorer() {
   const { t } = useTranslation();
   const inRouter = useInRouterContext();
@@ -98,7 +239,7 @@ export default function TraceExplorer() {
   const [stopped, setStopped] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [detailError, setDetailError] = useState(false);
-  const [completed, setCompleted] = useState<{ key: string; datasourceId: number; start: string; end: string } | null>(null);
+  const [completed, setCompleted] = useState<CompletedTraceRun | null>(null);
   const request = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
 
@@ -113,7 +254,7 @@ export default function TraceExplorer() {
   const clearWorkspace = useCallback(() => {
     clearResults(); setError(null); setHasQueried(false); setStopped(false); setRestored(false); setHistoryUnavailable(false);
   }, [clearResults]);
-  const { epoch: epoch, snapshot, isCurrent } = useQueryWorkspaceIdentity(useCallback(() => {
+  const { epoch, snapshot, isCurrent } = useQueryWorkspaceIdentity(useCallback(() => {
     clearWorkspace(); setDatasources([]); setDatasourceId(undefined); setRecipe(initialQueryRecipe('tempo')); setForbidden(false);
   }, [clearWorkspace]));
   const denyWorkspace = useCallback(() => { clearWorkspace(); setForbidden(true); }, [clearWorkspace]);
@@ -321,54 +462,29 @@ export default function TraceExplorer() {
           </details>
           <span>{t('business.observability.traces.budget')}</span>
         </div>
-        <Card className="page-panel system-list__table-card">
-          {completed && <div className="observability-log-results__note">{t('business.observability.traces.resultContext', { datasource: datasources.find((source) => source.id === completed.datasourceId)?.name ?? completed.datasourceId, start: completed.start, end: completed.end })}</div>}
-          {completed && completed.key !== JSON.stringify([datasourceId, recipe, start, end]) && <Alert type="warning" content={t('business.observability.traces.inputsChanged')} />}
-          {loading && <Tag>{t('business.observability.traces.running')}</Tag>}
-          {stopped && <Tag>{t('business.observability.traces.stopped')}</Tag>}
-          {forbidden && <BusinessForbiddenNotice description={t('business.observability.traces.forbidden')} />}
-          {loading && items.length === 0 ? <PageLoading /> : null}
-          {error && !forbidden && items.length === 0 ? <PageError onRetry={() => void executeQuery()} /> : null}
-          {!loading && !error && datasources.length === 0 ? <PageEmpty description={t('business.observability.traces.noDatasource')} /> : null}
-          {!loading && !error && datasources.length > 0 && hasQueried && !stopped && items.length === 0 ? <PageEmpty description={t('business.observability.traces.empty')} /> : null}
-          {!error && items.length > 0 ? <AppTable rowKey="traceID" columns={columns} data={items} pagination={buildStandardPagination(t, { pageSize: 20, total: items.length })} scroll={{ x: 'max-content' }} /> : null}
-        </Card>
+        <TraceResultsCard
+          completedRun={completed}
+          activeInputKey={JSON.stringify([datasourceId, recipe, start, end])}
+          tempoSources={datasources}
+          traces={items}
+          traceColumns={columns}
+          isRunning={loading}
+          isStopped={stopped}
+          isForbidden={forbidden}
+          queryError={error}
+          didQuery={hasQueried}
+          onRetrySearch={() => void executeQuery()}
+        />
       </Space>
-      <AppDrawer
-        visible={Boolean(detailTraceId)}
-        title={t('business.observability.traces.detailTitle', { traceId: detailTraceId })}
-        size="xl"
-        footer={null}
-        onCancel={closeDetail}
-      >
-        {detailLoading ? <PageLoading /> : null}
-        {detailError && <PageError onRetry={() => void openDetail(detailTraceId)} />}
-        {!detailLoading && detail ? (
-          <Space direction="vertical" size={16} className="ops-full-width">
-            <Space wrap>
-              {inRouter ? (
-                <Link to={`/business/observability/logs?keyword=${encodeURIComponent(detailTraceId)}`}>
-                  <Button size="small" type="outline">
-                    {t('business.observability.alertCenter.eventDetail.openLogs')}
-                  </Button>
-                </Link>
-              ) : (
-                <a href={`/business/observability/logs?keyword=${encodeURIComponent(detailTraceId)}`}>
-                  <Button size="small" type="outline">
-                    {t('business.observability.alertCenter.eventDetail.openLogs')}
-                  </Button>
-                </a>
-              )}
-            </Space>
-            <TraceWaterfall detail={detail} />
-            <details open>
-              <summary className="ops-text-strong">{t('business.observability.traces.rawJsonTab')}</summary>
-              <pre tabIndex={0} role="region" aria-label={t('business.observability.traces.detailTitle', { traceId: detailTraceId })} className="ops-log-row-detail">{JSON.stringify(detail, null, 2)}</pre>
-            </details>
-          </Space>
-        ) : null}
-        {!detailLoading && !detail && !detailError ? <PageEmpty description={t('business.observability.traces.detailEmpty')} /> : null}
-      </AppDrawer>
+      <TraceDetailDrawer
+        detailTraceId={detailTraceId}
+        detailLoading={detailLoading}
+        detailError={detailError}
+        detail={detail}
+        inRouter={inRouter}
+        onClose={closeDetail}
+        onRetry={(traceId) => void openDetail(traceId)}
+      />
     </PageContainer>
   );
 }

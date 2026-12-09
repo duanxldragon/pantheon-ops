@@ -276,8 +276,7 @@ function DeployTaskReview({
 
   const canReplayUnknown = Boolean(
     canStart &&
-    pendingIntent &&
-    pendingIntent.requestKey &&
+    pendingIntent?.requestKey &&
     pendingIntent.intentVersion &&
     pendingIntent.expiresAt &&
     !pendingExpired,

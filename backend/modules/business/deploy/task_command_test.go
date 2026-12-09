@@ -41,31 +41,49 @@ func TestTaskCommandStateMatrix(t *testing.T) {
 	for _, action := range []string{"pause", "resume", "retry", "cancel"} {
 		for _, status := range states {
 			t.Run(action+"/"+status, func(t *testing.T) {
-				task := commandFixture(t, db, svc, status)
-				valid := action == "pause" && status == TaskStatusRunning || action == "resume" && status == TaskStatusPaused || action == "retry" && status == TaskStatusFailed || action == "cancel" && (status == TaskStatusPending || status == TaskStatusRunning || status == TaskStatusPauseRequested || status == TaskStatusPaused || status == TaskStatusCancelRequested)
-				resp, err := svc.ControlTask(context.Background(), task.ID, "1", &common.DataScopeReq{IsAdmin: true}, action, TaskCommandRequest{StateVersion: task.StateVersion})
-				if valid {
-					if err != nil {
-						t.Fatal(err)
-					}
-					if resp.StateVersion == task.StateVersion || resp.StateVersion == "" {
-						t.Fatal("version did not advance")
-					}
-					if _, err = svc.ControlTask(context.Background(), task.ID, "1", nil, action, TaskCommandRequest{StateVersion: task.StateVersion}); !errors.Is(err, ErrTaskCommandConflict) {
-						t.Fatalf("stale replay: %v", err)
-					}
-				} else {
-					if err == nil || !deployTaskConflictError(err) {
-						t.Fatalf("invalid state: %v", err)
-					}
-					var stored DeployTask
-					db.First(&stored, task.ID)
-					if stored.Status != status {
-						t.Fatal("invalid command mutated task")
-					}
-				}
+				runTaskCommandStateMatrixCase(t, db, svc, action, status)
 			})
 		}
+	}
+}
+
+func runTaskCommandStateMatrixCase(t *testing.T, db *gorm.DB, svc *DeployService, action, status string) {
+	task := commandFixture(t, db, svc, status)
+	resp, err := svc.ControlTask(context.Background(), task.ID, "1", &common.DataScopeReq{IsAdmin: true}, action, TaskCommandRequest{StateVersion: task.StateVersion})
+	if isTaskCommandStateTransitionAllowed(action, status) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StateVersion == task.StateVersion || resp.StateVersion == "" {
+			t.Fatal("version did not advance")
+		}
+		if _, err = svc.ControlTask(context.Background(), task.ID, "1", nil, action, TaskCommandRequest{StateVersion: task.StateVersion}); !errors.Is(err, ErrTaskCommandConflict) {
+			t.Fatalf("stale replay: %v", err)
+		}
+		return
+	}
+	if err == nil || !deployTaskConflictError(err) {
+		t.Fatalf("invalid state: %v", err)
+	}
+	var stored DeployTask
+	db.First(&stored, task.ID)
+	if stored.Status != status {
+		t.Fatal("invalid command mutated task")
+	}
+}
+
+func isTaskCommandStateTransitionAllowed(action, status string) bool {
+	switch action {
+	case "pause":
+		return status == TaskStatusRunning
+	case "resume":
+		return status == TaskStatusPaused
+	case "retry":
+		return status == TaskStatusFailed
+	case "cancel":
+		return status == TaskStatusPending || status == TaskStatusRunning || status == TaskStatusPauseRequested || status == TaskStatusPaused || status == TaskStatusCancelRequested
+	default:
+		return false
 	}
 }
 func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
@@ -145,61 +163,94 @@ func TestTaskCommandScopeAndContext(t *testing.T) {
 func TestTaskCommandFailureRollbackAndPostCommitCancel(t *testing.T) {
 	for _, failure := range []string{"event", "host", "after-event", "none"} {
 		t.Run(failure, func(t *testing.T) {
-			db := setupDeployTestDB(t)
-			svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-			task := commandFixture(t, db, svc, TaskStatusRunning)
-			if err := db.Model(&DeployTaskHost{}).Where("task_id = ?", task.ID).Update("status", TaskHostStatusRunning).Error; err != nil {
-				t.Fatal(err)
-			}
-			var canceled atomic.Int32
-			var observed atomic.Bool
-			svc.taskCancels.Store(task.ID, context.CancelFunc(func() {
-				canceled.Add(1)
-				var stored DeployTask
-				if err := db.First(&stored, task.ID).Error; err == nil && stored.Status == TaskStatusCanceled {
-					observed.Store(true)
-				}
-			}))
-			injected := errors.New("injected " + failure)
-			name := "command-failure-" + failure
-			if failure == "event" || failure == "after-event" {
-				position := "gorm:create"
-				callback := db.Callback().Create().Before(position)
-				if failure == "after-event" {
-					callback = db.Callback().Create().After(position)
-				}
-				callback.Register(name, func(tx *gorm.DB) {
-					if tx.Statement.Table == (DeployTaskEvent{}).TableName() {
-						tx.AddError(injected)
-					}
-				})
-				defer db.Callback().Create().Remove(name)
-			}
-			if failure == "host" {
-				db.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
-					if tx.Statement.Table == (DeployTaskHost{}).TableName() {
-						tx.AddError(injected)
-					}
-				})
-				defer db.Callback().Update().Remove(name)
-			}
-			_, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "cancel", TaskCommandRequest{StateVersion: task.StateVersion})
-			var stored DeployTask
-			db.First(&stored, task.ID)
-			var host DeployTaskHost
-			db.Where("task_id = ?", task.ID).First(&host)
-			var count int64
-			db.Model(&DeployTaskEvent{}).Where("task_id = ?", task.ID).Count(&count)
-			if failure != "none" {
-				if !errors.Is(err, injected) || stored.Status != TaskStatusRunning || host.Status != TaskHostStatusRunning || count != 0 || canceled.Load() != 0 {
-					t.Fatalf("failed transaction escaped: %v %s %s events%d canceled%d", err, stored.Status, host.Status, count, canceled.Load())
-				}
-			} else {
-				if err != nil || count != 1 || canceled.Load() != 1 || !observed.Load() {
-					t.Fatalf("cancel before commit or omitted: %v", err)
-				}
+			runTaskCommandFailureRollbackCase(t, failure)
+		})
+	}
+}
+
+func runTaskCommandFailureRollbackCase(t *testing.T, failure string) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	task := commandFixture(t, db, svc, TaskStatusRunning)
+	if err := db.Model(&DeployTaskHost{}).Where(taskIDWhereClause, task.ID).Update("status", TaskHostStatusRunning).Error; err != nil {
+		t.Fatal(err)
+	}
+	var canceled atomic.Int32
+	var observed atomic.Bool
+	svc.taskCancels.Store(task.ID, context.CancelFunc(func() {
+		canceled.Add(1)
+		var stored DeployTask
+		if err := db.First(&stored, task.ID).Error; err == nil && stored.Status == TaskStatusCanceled {
+			observed.Store(true)
+		}
+	}))
+	injected := errors.New("injected " + failure)
+	cleanup := registerTaskCommandFailureCallback(db, failure, injected)
+	defer cleanup()
+
+	_, err := svc.ControlTask(context.Background(), task.ID, "1", nil, "cancel", TaskCommandRequest{StateVersion: task.StateVersion})
+	assertTaskCommandFailureRollbackOutcome(t, db, task.ID, taskCommandFailureOutcome{
+		failure:  failure,
+		injected: injected,
+		err:      err,
+		canceled: canceled.Load(),
+		observed: observed.Load(),
+	})
+}
+
+type taskCommandFailureOutcome struct {
+	failure  string
+	injected error
+	err      error
+	canceled int32
+	observed bool
+}
+
+func registerTaskCommandFailureCallback(db *gorm.DB, failure string, injected error) func() {
+	name := "command-failure-" + failure
+	switch failure {
+	case "event", "after-event":
+		position := "gorm:create"
+		callback := db.Callback().Create().Before(position)
+		if failure == "after-event" {
+			callback = db.Callback().Create().After(position)
+		}
+		_ = callback.Register(name, func(tx *gorm.DB) {
+			if tx.Statement.Table == (DeployTaskEvent{}).TableName() {
+				tx.AddError(injected)
 			}
 		})
+		return func() { _ = db.Callback().Create().Remove(name) }
+	case "host":
+		_ = db.Callback().Update().Before("gorm:update").Register(name, func(tx *gorm.DB) {
+			if tx.Statement.Table == (DeployTaskHost{}).TableName() {
+				tx.AddError(injected)
+			}
+		})
+		return func() { _ = db.Callback().Update().Remove(name) }
+	default:
+		return func() {
+			// Intentionally no-op for the "none" fault case.
+		}
+	}
+}
+
+func assertTaskCommandFailureRollbackOutcome(t *testing.T, db *gorm.DB, taskID uint64, out taskCommandFailureOutcome) {
+	t.Helper()
+	var stored DeployTask
+	db.First(&stored, taskID)
+	var host DeployTaskHost
+	db.Where(taskIDWhereClause, taskID).First(&host)
+	var count int64
+	db.Model(&DeployTaskEvent{}).Where(taskIDWhereClause, taskID).Count(&count)
+	if out.failure != "none" {
+		if !errors.Is(out.err, out.injected) || stored.Status != TaskStatusRunning || host.Status != TaskHostStatusRunning || count != 0 || out.canceled != 0 {
+			t.Fatalf("failed transaction escaped: %v %s %s events%d canceled%d", out.err, stored.Status, host.Status, count, out.canceled)
+		}
+		return
+	}
+	if out.err != nil || count != 1 || out.canceled != 1 || !out.observed {
+		t.Fatalf("cancel before commit or omitted: %v", out.err)
 	}
 }
 func TestTaskCommandRetryHostFailureRollsBack(t *testing.T) {

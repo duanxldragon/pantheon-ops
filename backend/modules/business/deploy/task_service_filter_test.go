@@ -7,6 +7,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 // T20 S1: the instance detail page needs "recent deployments of this instance".
@@ -18,6 +19,13 @@ func TestListTasksFiltersByServiceAndInstanceWithinDataScope(t *testing.T) {
 	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
 	deptScope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
 
+	a1, a2, b1, c1 := seedServiceFilterTasksFixture(t, db, svc, deptScope)
+	verifyServiceFilterQueryCases(t, svc, deptScope, a1, a2, b1, c1)
+	verifyServiceFilterScopePagingAndExport(t, svc, deptScope)
+}
+
+func seedServiceFilterTasksFixture(t *testing.T, db *gorm.DB, svc *DeployService, deptScope *common.DataScopeReq) (uint64, uint64, uint64, uint64) {
+	t.Helper()
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "nginx", Version: "1.26", InstallCommand: "apt-get install -y nginx", Status: "enabled",
 	}, "1")
@@ -35,47 +43,53 @@ func TestListTasksFiltersByServiceAndInstanceWithinDataScope(t *testing.T) {
 	if err := db.Create(&host).Error; err != nil {
 		t.Fatalf("seed host: %v", err)
 	}
+	seed := serviceFilterTaskSeed{db: db, svc: svc, deptScope: deptScope, pkgID: pkg.ID, scopeID: scope.ID, hostID: host.ID}
+	a1 := createServiceLinkedFilterTask(t, seed, "a1", 11, 501)
+	a2 := createServiceLinkedFilterTask(t, seed, "a2", 11, 501)
+	b1 := createServiceLinkedFilterTask(t, seed, "b1", 11, 502)
+	c1 := createServiceLinkedFilterTask(t, seed, "c1", 12, 601)
+	createServiceLinkedFilterTask(t, seed, "unlinked", 0, 0)
+	return a1, a2, b1, c1
+}
 
-	makeTask := func(name string, serviceID, instanceID uint64) uint64 {
-		t.Helper()
-		task, err := svc.CreateTask(CreateTaskRequest{
-			Name: name, PackageID: pkg.ID, BusinessScopeID: scope.ID,
-			TargetType: "host", TargetIDs: []uint64{host.ID}, ExecutorType: "manual",
-		}, "1", deptScope)
-		if err != nil {
-			t.Fatalf("create task %s: %v", name, err)
-		}
-		// Link columns are written directly: admission of real service links is
-		// covered by service_link_*_test.go, not by this list-filter test.
-		if err := db.Model(&DeployTask{}).Where("id = ?", task.ID).
-			Updates(map[string]any{"service_id": serviceID, "service_instance_id": instanceID}).Error; err != nil {
-			t.Fatalf("link task %s: %v", name, err)
-		}
-		return task.ID
-	}
-	a1 := makeTask("a1", 11, 501)
-	a2 := makeTask("a2", 11, 501)
-	b1 := makeTask("b1", 11, 502)
-	c1 := makeTask("c1", 12, 601)
-	makeTask("unlinked", 0, 0)
+type serviceFilterTaskSeed struct {
+	db                     *gorm.DB
+	svc                    *DeployService
+	deptScope              *common.DataScopeReq
+	pkgID, scopeID, hostID uint64
+}
 
-	ids := func(resp *TaskListResponse) map[uint64]bool {
-		out := map[uint64]bool{}
-		for _, item := range resp.Items {
-			out[item.ID] = true
-		}
-		return out
+func createServiceLinkedFilterTask(t *testing.T, seed serviceFilterTaskSeed, name string, serviceID, instanceID uint64) uint64 {
+	t.Helper()
+	task, err := seed.svc.CreateTask(CreateTaskRequest{
+		Name: name, PackageID: seed.pkgID, BusinessScopeID: seed.scopeID,
+		TargetType: "host", TargetIDs: []uint64{seed.hostID}, ExecutorType: "manual",
+	}, "1", seed.deptScope)
+	if err != nil {
+		t.Fatalf("create task %s: %v", name, err)
 	}
-	list := func(q TaskQuery, ds *common.DataScopeReq) *TaskListResponse {
-		t.Helper()
-		q.Page, q.PageSize = 1, 20
-		resp, err := svc.ListTasks(q, ds)
-		if err != nil {
-			t.Fatalf("list %+v: %v", q, err)
-		}
-		return resp
+	if err := seed.db.Model(&DeployTask{}).Where(idWhereClause, task.ID).
+		Updates(map[string]any{"service_id": serviceID, "service_instance_id": instanceID}).Error; err != nil {
+		t.Fatalf("link task %s: %v", name, err)
 	}
+	return task.ID
+}
 
+func listFilterTaskPage(t *testing.T, svc *DeployService, q TaskQuery, ds *common.DataScopeReq) (*TaskListResponse, map[uint64]bool) {
+	t.Helper()
+	q.Page, q.PageSize = 1, 20
+	resp, err := svc.ListTasks(q, ds)
+	if err != nil {
+		t.Fatalf("list %+v: %v", q, err)
+	}
+	out := make(map[uint64]bool, len(resp.Items))
+	for _, item := range resp.Items {
+		out[item.ID] = true
+	}
+	return resp, out
+}
+
+func verifyServiceFilterQueryCases(t *testing.T, svc *DeployService, deptScope *common.DataScopeReq, a1, a2, b1, c1 uint64) {
 	cases := []struct {
 		name  string
 		query TaskQuery
@@ -91,40 +105,40 @@ func TestListTasksFiltersByServiceAndInstanceWithinDataScope(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			resp := list(tc.query, deptScope)
-			got := ids(resp)
-			if int(resp.Total) != len(tc.want) || len(got) != len(tc.want) {
-				t.Fatalf("total=%d items=%v, want %v", resp.Total, got, tc.want)
-			}
-			for _, id := range tc.want {
-				if !got[id] {
-					t.Fatalf("missing task %d in %v", id, got)
-				}
-			}
+			assertServiceFilterQueryMatch(t, svc, deptScope, tc.query, tc.want)
 		})
 	}
+}
 
+func assertServiceFilterQueryMatch(t *testing.T, svc *DeployService, deptScope *common.DataScopeReq, query TaskQuery, want []uint64) {
+	t.Helper()
+	resp, got := listFilterTaskPage(t, svc, query, deptScope)
+	if int(resp.Total) != len(want) || len(got) != len(want) {
+		t.Fatalf("total=%d items=%v, want %v", resp.Total, got, want)
+	}
+	for _, id := range want {
+		if !got[id] {
+			t.Fatalf("missing task %d in %v", id, got)
+		}
+	}
+}
+
+func verifyServiceFilterScopePagingAndExport(t *testing.T, svc *DeployService, deptScope *common.DataScopeReq) {
 	t.Run("no filter keeps every visible task", func(t *testing.T) {
-		if resp := list(TaskQuery{}, deptScope); resp.Total != 5 {
+		if resp, _ := listFilterTaskPage(t, svc, TaskQuery{}, deptScope); resp.Total != 5 {
 			t.Fatalf("expected 5 visible tasks without a filter, got %d", resp.Total)
 		}
 	})
 
 	t.Run("unscoped caller filters in SQL with exact total", func(t *testing.T) {
-		resp := list(TaskQuery{ServiceInstanceID: 501}, nil)
+		resp, _ := listFilterTaskPage(t, svc, TaskQuery{ServiceInstanceID: 501}, nil)
 		if resp.Total != 2 || len(resp.Items) != 2 {
 			t.Fatalf("expected 2 tasks for instance 501, got total=%d items=%d", resp.Total, len(resp.Items))
 		}
 	})
 
 	t.Run("out-of-scope caller learns nothing about the instance", func(t *testing.T) {
-		hidden := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 10}
-		for _, q := range []TaskQuery{{ServiceInstanceID: 501}, {ServiceID: 11}, {ServiceInstanceID: 999}} {
-			resp := list(q, hidden)
-			if resp.Total != 0 || len(resp.Items) != 0 {
-				t.Fatalf("query %+v leaked %d tasks to an out-of-scope caller", q, resp.Total)
-			}
-		}
+		assertOutOfScopeCallerSeesZeroFilterTasks(t, svc)
 	})
 
 	t.Run("paging respects the filter total", func(t *testing.T) {
@@ -146,6 +160,17 @@ func TestListTasksFiltersByServiceAndInstanceWithinDataScope(t *testing.T) {
 			t.Fatalf("expected 1 exported row for instance 502, got %d", len(file.Rows))
 		}
 	})
+}
+
+func assertOutOfScopeCallerSeesZeroFilterTasks(t *testing.T, svc *DeployService) {
+	t.Helper()
+	hidden := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 10}
+	for _, q := range []TaskQuery{{ServiceInstanceID: 501}, {ServiceID: 11}, {ServiceInstanceID: 999}} {
+		resp, _ := listFilterTaskPage(t, svc, q, hidden)
+		if resp.Total != 0 || len(resp.Items) != 0 {
+			t.Fatalf("query %+v leaked %d tasks to an out-of-scope caller", q, resp.Total)
+		}
+	}
 }
 
 // T21 S1: the CMDB host detail lists the deployments that targeted the host.

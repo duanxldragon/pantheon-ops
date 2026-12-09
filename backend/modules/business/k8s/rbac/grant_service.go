@@ -30,8 +30,12 @@ var (
 )
 
 const (
-	defaultRBACPageSize = 20
-	maxRBACPageSize     = 100
+	defaultRBACPageSize       = 20
+	maxRBACPageSize           = 100
+	rbacWhereID               = "id = ?"
+	rbacWhereTenantID         = "tenant_id = ?"
+	rbacWhereClusterID        = "cluster_id = ?"
+	rbacWhereTenantAndCluster = "tenant_id = ? AND cluster_id = ?"
 )
 
 // FormatManagedBindingName produces the deterministic, DNS-1123 compliant K8s
@@ -70,7 +74,7 @@ func (s *K8sRBACService) UpsertTenantClusterGrant(ctx context.Context, req Upser
 
 	var existing TenantClusterGrant
 	err = s.db.WithContext(ctx).
-		Where("tenant_id = ? AND cluster_id = ?", tenantID, req.ClusterID).
+		Where(rbacWhereTenantAndCluster, tenantID, req.ClusterID).
 		First(&existing).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
@@ -106,7 +110,7 @@ func (s *K8sRBACService) UpsertTenantClusterGrant(ctx context.Context, req Upser
 		"updated_by":         strings.TrimSpace(actor),
 		"updated_at":         now,
 	}
-	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).Where("id = ?", existing.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).Where(rbacWhereID, existing.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	if err := s.db.WithContext(ctx).First(&existing, existing.ID).Error; err != nil {
@@ -129,7 +133,7 @@ func (s *K8sRBACService) ListTenantClusterGrants(ctx context.Context, q TenantCl
 
 	db := s.Scoped(s.db.WithContext(ctx).Model(&TenantClusterGrant{}))
 	if q.ClusterID > 0 {
-		db = db.Where("cluster_id = ?", q.ClusterID)
+		db = db.Where(rbacWhereClusterID, q.ClusterID)
 	}
 	if q.Enabled != nil {
 		db = db.Where("enabled = ?", *q.Enabled)
@@ -160,7 +164,7 @@ func (s *K8sRBACService) DeleteTenantClusterGrant(ctx context.Context, id uint64
 	if s == nil || s.db == nil {
 		return common.ErrDatabaseNotInitialized
 	}
-	res := s.Scoped(s.db.WithContext(ctx).Model(&TenantClusterGrant{})).Where("id = ?", id).Delete(&TenantClusterGrant{})
+	res := s.Scoped(s.db.WithContext(ctx).Model(&TenantClusterGrant{})).Where(rbacWhereID, id).Delete(&TenantClusterGrant{})
 	if res.Error != nil {
 		return res.Error
 	}
@@ -178,7 +182,7 @@ func (s *K8sRBACService) ValidateTenantClusterAccess(ctx context.Context, tenant
 	}
 	var tcg TenantClusterGrant
 	err := s.db.WithContext(ctx).
-		Where("tenant_id = ? AND cluster_id = ?", tenantID, clusterID).
+		Where(rbacWhereTenantAndCluster, tenantID, clusterID).
 		First(&tcg).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -266,7 +270,7 @@ func (s *K8sRBACService) CreateGrant(ctx context.Context, req CreateRBACGrantReq
 		}
 		bindingName := FormatManagedBindingName(grant.ID)
 		if err := tx.Model(&RBACGrant{}).
-			Where("id = ?", grant.ID).
+			Where(rbacWhereID, grant.ID).
 			Updates(map[string]any{"k8s_binding_name": bindingName}).Error; err != nil {
 			return err
 		}
@@ -291,7 +295,7 @@ func (s *K8sRBACService) ListGrants(ctx context.Context, q RBACGrantQuery) (*RBA
 
 	db := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{}))
 	if q.ClusterID > 0 {
-		db = db.Where("cluster_id = ?", q.ClusterID)
+		db = db.Where(rbacWhereClusterID, q.ClusterID)
 	}
 	if q.UserID > 0 {
 		db = db.Where("user_id = ?", q.UserID)
@@ -331,7 +335,7 @@ func (s *K8sRBACService) GetGrant(ctx context.Context, id uint64) (*RBACGrant, e
 		return nil, common.ErrDatabaseNotInitialized
 	}
 	var grant RBACGrant
-	if err := s.Scoped(s.db.WithContext(ctx)).Where("id = ?", id).First(&grant).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx)).Where(rbacWhereID, id).First(&grant).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrRBACGrantNotFound
 		}
@@ -396,7 +400,7 @@ func (s *K8sRBACService) UpdateGrant(ctx context.Context, id uint64, req UpdateR
 	if req.Remark != "" {
 		updates["remark"] = strings.TrimSpace(req.Remark)
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where(rbacWhereID, grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -432,7 +436,7 @@ func (s *K8sRBACService) ApproveGrant(ctx context.Context, id uint64, approver s
 		"last_error":      "",
 		"updated_at":      now,
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where(rbacWhereID, grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -456,7 +460,7 @@ func (s *K8sRBACService) RevokeGrant(ctx context.Context, id uint64, actor, reas
 		"last_error":    "",
 		"updated_at":    now,
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where(rbacWhereID, grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -483,7 +487,7 @@ func (s *K8sRBACService) RetryGrant(ctx context.Context, id uint64) (*RBACGrant,
 		"retry_count": 0,
 		"updated_at":  time.Now().UTC(),
 	}
-	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where("id = ?", grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.Scoped(s.db.WithContext(ctx).Model(&RBACGrant{})).Where(rbacWhereID, grant.ID).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return s.GetGrant(ctx, grant.ID)
@@ -529,6 +533,18 @@ func (s *K8sRBACService) RevokeTenantGrants(ctx context.Context, tenantID uint64
 		Updates(updates).Error
 }
 
+// EffectiveK8sAccessQuery groups the identity, target scope, and requested K8s
+// resource/verb evaluated by EvaluateEffectiveK8sAccess.
+type EffectiveK8sAccessQuery struct {
+	TenantID         uint64
+	UserID           uint64
+	ClusterID        uint64
+	Namespace        string
+	Resource         string
+	Verb             string
+	PlatformRoleKeys []string
+}
+
 // EvaluateEffectiveK8sAccess enforces strict separation of duties between
 // platform administration and Kubernetes resource operations:
 //   - A platform `admin` role NEVER automatically grants Kubernetes
@@ -536,18 +552,18 @@ func (s *K8sRBACService) RevokeTenantGrants(ctx context.Context, tenantID uint64
 //   - Access is granted ONLY if the user holds an `Active`, approved,
 //     non-expired `RBACGrant` for the cluster (and namespace when scoped)
 //     whose predefined role template explicitly allows (resource, verb).
-func (s *K8sRBACService) EvaluateEffectiveK8sAccess(ctx context.Context, tenantID, userID, clusterID uint64, namespace, resource, verb string, platformRoleKeys []string) (bool, string, error) {
+func (s *K8sRBACService) EvaluateEffectiveK8sAccess(ctx context.Context, q EffectiveK8sAccessQuery) (bool, string, error) {
 	if s == nil || s.db == nil {
 		return false, "", common.ErrDatabaseNotInitialized
 	}
-	if userID == 0 || clusterID == 0 {
+	if q.UserID == 0 || q.ClusterID == 0 {
 		return false, "", nil
 	}
 	now := time.Now().UTC()
 	var grants []RBACGrant
 	err := s.db.WithContext(ctx).
 		Where("tenant_id = ? AND user_id = ? AND cluster_id = ? AND status = ? AND approval_status = ?",
-			tenantID, userID, clusterID, GrantStatusActive, ApprovalStatusApproved).
+			q.TenantID, q.UserID, q.ClusterID, GrantStatusActive, ApprovalStatusApproved).
 		Find(&grants).Error
 	if err != nil {
 		return false, "", err
@@ -556,16 +572,16 @@ func (s *K8sRBACService) EvaluateEffectiveK8sAccess(ctx context.Context, tenantI
 		if g.ExpiresAt != nil && !g.ExpiresAt.After(now) {
 			continue
 		}
-		if g.ScopeType == ScopeNamespace && !strings.EqualFold(strings.TrimSpace(g.Namespace), strings.TrimSpace(namespace)) {
+		if g.ScopeType == ScopeNamespace && !strings.EqualFold(strings.TrimSpace(g.Namespace), strings.TrimSpace(q.Namespace)) {
 			continue
 		}
-		if templateAllows(g.RoleTemplate, resource, verb) {
+		if templateAllows(g.RoleTemplate, q.Resource, q.Verb) {
 			return true, g.RoleTemplate, nil
 		}
 	}
-	// Deliberately ignore platformRoleKeys (including "admin"): platform admins
+	// Deliberately ignore PlatformRoleKeys (including "admin"): platform admins
 	// must obtain an explicit K8s grant rather than inheriting cluster-admin.
-	_ = platformRoleKeys
+	_ = q.PlatformRoleKeys
 	return false, "", nil
 }
 
@@ -597,7 +613,7 @@ func (s *K8sRBACService) ListDriftEvents(ctx context.Context, q RBACDriftQuery) 
 
 	db := s.Scoped(s.db.WithContext(ctx).Model(&RBACDriftEvent{}))
 	if q.ClusterID > 0 {
-		db = db.Where("cluster_id = ?", q.ClusterID)
+		db = db.Where(rbacWhereClusterID, q.ClusterID)
 	}
 	if strings.TrimSpace(q.Status) != "" {
 		db = db.Where("status = ?", strings.TrimSpace(q.Status))
@@ -629,7 +645,7 @@ func (s *K8sRBACService) AcknowledgeDriftEvent(ctx context.Context, id uint64, a
 	}
 	now := time.Now().UTC()
 	res := s.Scoped(s.db.WithContext(ctx).Model(&RBACDriftEvent{})).
-		Where("id = ?", id).
+		Where(rbacWhereID, id).
 		Updates(map[string]any{
 			"status":          DriftStatusAcknowledged,
 			"acknowledged_by": strings.TrimSpace(actor),
@@ -643,7 +659,7 @@ func (s *K8sRBACService) AcknowledgeDriftEvent(ctx context.Context, id uint64, a
 		return nil, ErrRBACDriftNotFound
 	}
 	var event RBACDriftEvent
-	if err := s.Scoped(s.db.WithContext(ctx)).Where("id = ?", id).First(&event).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx)).Where(rbacWhereID, id).First(&event).Error; err != nil {
 		return nil, err
 	}
 	return &event, nil
@@ -687,7 +703,7 @@ func (s *K8sRBACService) UpsertOIDCConfig(ctx context.Context, req UpsertOIDCCon
 
 	var existing OIDCConfigModel
 	err = s.db.WithContext(ctx).
-		Where("tenant_id = ? AND cluster_id = ?", tenantID, req.ClusterID).
+		Where(rbacWhereTenantAndCluster, tenantID, req.ClusterID).
 		First(&existing).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
@@ -726,7 +742,7 @@ func (s *K8sRBACService) UpsertOIDCConfig(ctx context.Context, req UpsertOIDCCon
 		"updated_by":          strings.TrimSpace(actor),
 		"updated_at":          now,
 	}
-	if err := s.db.WithContext(ctx).Model(&OIDCConfigModel{}).Where("id = ?", existing.ID).Updates(oidcUpdates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	if err := s.db.WithContext(ctx).Model(&OIDCConfigModel{}).Where(rbacWhereID, existing.ID).Updates(oidcUpdates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 		return nil, err
 	}
 	return &cfg, nil
@@ -738,7 +754,7 @@ func (s *K8sRBACService) GetOIDCConfig(ctx context.Context, clusterID uint64) (*
 		return nil, common.ErrDatabaseNotInitialized
 	}
 	var model OIDCConfigModel
-	if err := s.Scoped(s.db.WithContext(ctx)).Where("cluster_id = ?", clusterID).First(&model).Error; err != nil {
+	if err := s.Scoped(s.db.WithContext(ctx)).Where(rbacWhereClusterID, clusterID).First(&model).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, k8spkg.ErrOIDCConfigInvalid
 		}

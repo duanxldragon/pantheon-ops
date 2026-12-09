@@ -5,6 +5,11 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 )
 
+const (
+	cmdbHostDetailRoutePath  = "/api/v1/business/cmdb/hosts/:id"
+	cmdbGroupDetailRoutePath = "/api/v1/business/cmdb/groups/:id"
+)
+
 // Register the existing CMDB keys. Base enforces business routes against the
 // Gin route template and permissionroutes.Covers lets a :param policy segment
 // cover only :param route segments, so a detail grant (GET /hosts/:id) never
@@ -15,15 +20,15 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:host:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/hosts"},
 		}},
-		shared.DetailBinding("business:cmdb:host:detail", "/api/v1/business/cmdb/hosts/:id"),
+		shared.DetailBinding("business:cmdb:host:detail", cmdbHostDetailRoutePath),
 		{Permission: "business:cmdb:host:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts"},
 		}},
 		{Permission: "business:cmdb:host:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/cmdb/hosts/:id"},
+			{Method: "PUT", Path: cmdbHostDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:host:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/cmdb/hosts/:id"},
+			{Method: "DELETE", Path: cmdbHostDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:host:collect", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts/:id/collect"},
@@ -42,15 +47,15 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:group:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/groups"},
 		}},
-		shared.DetailBinding("business:cmdb:group:detail", "/api/v1/business/cmdb/groups/:id", "/api/v1/business/cmdb/groups/:id/members"),
+		shared.DetailBinding("business:cmdb:group:detail", cmdbGroupDetailRoutePath, "/api/v1/business/cmdb/groups/:id/members"),
 		{Permission: "business:cmdb:group:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/cmdb/groups"},
 		}},
 		{Permission: "business:cmdb:group:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/cmdb/groups/:id"},
+			{Method: "PUT", Path: cmdbGroupDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:group:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/cmdb/groups/:id"},
+			{Method: "DELETE", Path: cmdbGroupDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:group:export", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/groups/export"},

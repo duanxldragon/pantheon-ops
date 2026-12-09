@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm"
 )
 
+const opsAlertsRoutePath = "/business/observability/alerts"
+
 type opsDashboardProvider struct {
 	db *gorm.DB
 }
@@ -45,12 +47,12 @@ func (p *opsDashboardProvider) LoadDashboardSections(ctx context.Context, req co
 			Domain:    "ops",
 			Slot:      "primary",
 			TitleKey:  "ops.dashboard.posture.title",
-			Path:      "/business/observability/alerts",
+			Path:      opsAlertsRoutePath,
 			Count:     firingAlerts + unhealthyClusters + failedDeploys + failedFiledist + degradedArgo,
 			Severity:  opsSeverity(firingAlerts + unhealthyClusters + failedDeploys),
 			SampledAt: now,
 			Items: []contracts.DashboardSectionItem{
-				{ID: "firing_alerts", Label: "Firing Alerts", Value: fmt.Sprintf("%d", firingAlerts), Severity: opsSeverity(firingAlerts), RoutePath: "/business/observability/alerts"},
+				{ID: "firing_alerts", Label: "Firing Alerts", Value: fmt.Sprintf("%d", firingAlerts), Severity: opsSeverity(firingAlerts), RoutePath: opsAlertsRoutePath},
 				{ID: "k8s_clusters", Label: "Unhealthy Clusters", Value: fmt.Sprintf("%d", unhealthyClusters), Severity: opsSeverity(unhealthyClusters), RoutePath: "/business/k8s/cluster"},
 				{ID: "failed_deploys", Label: "Failed Deploys", Value: fmt.Sprintf("%d", failedDeploys), Severity: opsSeverity(failedDeploys), RoutePath: "/business/deploy/task"},
 				{ID: "failed_filedist", Label: "Failed File Distributions", Value: fmt.Sprintf("%d", failedFiledist), Severity: opsSeverity(failedFiledist), RoutePath: "/business/filedist"},
@@ -67,7 +69,7 @@ func (p *opsDashboardProvider) LoadDashboardSections(ctx context.Context, req co
 			Severity:      "high",
 			TitleKey:      "ops.dashboard.todo.firingAlerts",
 			ResourceLabel: fmt.Sprintf("%d firing", firingAlerts),
-			RoutePath:     "/business/observability/alerts",
+			RoutePath:     opsAlertsRoutePath,
 		})
 	}
 	if unhealthyClusters > 0 {

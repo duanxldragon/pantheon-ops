@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import type { TFunction } from 'i18next';
 import {
   Alert,
   Form,
@@ -67,6 +68,79 @@ import {
   type DispositionMap,
   type RuleFormValues,
 } from './alertCenterColumns';
+
+function deriveSelectedEventContext(
+  selectedEvent: AlertEventRow | null,
+  ruleById: Map<number, AlertRuleRow>,
+  dispositions: DispositionMap,
+) {
+  if (!selectedEvent) {
+    return { labels: {}, query: '', status: '', history: [] as AlertDispositionEntry[] };
+  }
+  return {
+    labels: extractEventLabels(selectedEvent, ruleById),
+    query: selectedEvent.query || ruleById.get(selectedEvent.ruleId)?.query || '',
+    status: effectiveEventStatus(selectedEvent, dispositions),
+    history: dispositions[String(selectedEvent.id)] ?? [],
+  };
+}
+
+function buildAlertSummaryMetrics(
+  t: TFunction,
+  counts: {
+    events: AlertEventRow[];
+    eventTotal: number;
+    rules: AlertRuleRow[];
+    ruleTotal: number;
+    channelCount: number;
+  },
+) {
+  const { events, eventTotal, rules, ruleTotal, channelCount } = counts;
+  const firingSuffix = events.length < eventTotal ? t('business.observability.alertCenter.hero.onPageSuffix') : '';
+  const activeSuffix = rules.length < ruleTotal ? t('business.observability.alertCenter.hero.onPageSuffix') : '';
+  return [
+    {
+      key: 'firing',
+      label: `${t('business.observability.alertCenter.hero.firing')}${firingSuffix}`,
+      value: events.filter((item) => item.status === 'firing').length,
+    },
+    { key: 'rules', label: t('business.observability.alertCenter.hero.rules'), value: ruleTotal },
+    {
+      key: 'active',
+      label: `${t('business.observability.alertCenter.hero.active')}${activeSuffix}`,
+      value: rules.filter((item) => item.enabled).length,
+    },
+    { key: 'channels', label: t('business.observability.alertCenter.hero.channels'), value: channelCount },
+  ];
+}
+
+function AlertFilterBanner({
+  statusFilter,
+  keywordFilter,
+  searchParams,
+  onClear,
+}: Readonly<{
+  statusFilter: string | undefined;
+  keywordFilter: string | undefined;
+  searchParams: URLSearchParams;
+  onClear: (next: URLSearchParams) => void;
+}>) {
+  const { t } = useTranslation();
+  if (!statusFilter && !keywordFilter) return null;
+  return (
+    <Alert
+      type="info"
+      content={t('business.dashboard.alertFilter', { name: keywordFilter ?? '' })}
+      closable
+      onClose={() => {
+        const next = new URLSearchParams(searchParams);
+        next.delete('status');
+        next.delete('keyword');
+        onClear(next);
+      }}
+    />
+  );
+}
 
 export default function AlertCenter() {
   const { t } = useTranslation();
@@ -201,7 +275,7 @@ export default function AlertCenter() {
     setEventDetailLoading(true);
     void getAlertEventDetail(row.id)
       .then((detail) => {
-        setSelectedEvent((current) => (current && current.id === row.id ? { ...current, ...detail } : current));
+        setSelectedEvent((current) => (current?.id === row.id ? { ...current, ...detail } : current));
       })
       .catch(() => {
         // Fallback to list row data if detail endpoint is unavailable.
@@ -240,7 +314,7 @@ export default function AlertCenter() {
           return next;
         });
         if (updated) {
-          setSelectedEvent((current) => (current && current.id === selectedEvent.id ? { ...current, ...updated } : current));
+          setSelectedEvent((current) => (current?.id === selectedEvent.id ? { ...current, ...updated } : current));
         }
         setDispositionNote('');
         Message.success(
@@ -320,8 +394,9 @@ export default function AlertCenter() {
       const windowBounds = buildTroubleshootWindow(event);
       const params = new URLSearchParams();
       if (service) {
+        const escapedService = service.replaceAll('"', String.raw`\"`);
         params.set('service', service);
-        params.set('query', `{service="${service.replaceAll('"', '\\"')}"}`);
+        params.set('query', `{service="${escapedService}"}`);
       }
       params.set('start', windowBounds.start);
       params.set('end', windowBounds.end);
@@ -478,10 +553,16 @@ export default function AlertCenter() {
     [canManageChannels, load, t, openEditChannel, testingId, testChannel],
   );
 
-  const selectedLabels = selectedEvent ? extractEventLabels(selectedEvent, ruleById) : {};
-  const selectedQuery = selectedEvent ? selectedEvent.query || ruleById.get(selectedEvent.ruleId)?.query || '' : '';
-  const selectedStatus = selectedEvent ? effectiveEventStatus(selectedEvent, dispositions) : '';
-  const selectedDispositions = selectedEvent ? dispositions[String(selectedEvent.id)] ?? [] : [];
+  const selectedContext = deriveSelectedEventContext(selectedEvent, ruleById, dispositions);
+  const summaryMetrics = buildAlertSummaryMetrics(t, {
+    events,
+    eventTotal,
+    rules,
+    ruleTotal,
+    channelCount: channels.length,
+  });
+  const isInitialEmpty = rules.length === 0 && events.length === 0;
+  const displayedEventTotal = eventKeyword.trim() ? filteredEvents.length : eventTotal;
 
   return (
     <PageContainer>
@@ -489,36 +570,16 @@ export default function AlertCenter() {
         <GovernanceSummaryBar
           title={t('operations.observability.alertCenter.menu')}
           description={t('business.observability.alertCenter.hero.title')}
-          metrics={[
-            {
-              key: 'firing',
-              label: `${t('business.observability.alertCenter.hero.firing')}${events.length < eventTotal ? t('business.observability.alertCenter.hero.onPageSuffix') : ''}`,
-              value: events.filter((item) => item.status === 'firing').length,
-            },
-            { key: 'rules', label: t('business.observability.alertCenter.hero.rules'), value: ruleTotal },
-            {
-              key: 'active',
-              label: `${t('business.observability.alertCenter.hero.active')}${rules.length < ruleTotal ? t('business.observability.alertCenter.hero.onPageSuffix') : ''}`,
-              value: rules.filter((item) => item.enabled).length,
-            },
-            { key: 'channels', label: t('business.observability.alertCenter.hero.channels'), value: channels.length },
-          ]}
+          metrics={summaryMetrics}
         />
-        {statusFilter || keywordFilter ? (
-          <Alert
-            type="info"
-            content={t('business.dashboard.alertFilter', { name: keywordFilter ?? '' })}
-            closable
-            onClose={() => {
-              const next = new URLSearchParams(searchParams);
-              next.delete('status');
-              next.delete('keyword');
-              setSearchParams(next);
-            }}
-          />
-        ) : null}
-        {loading && rules.length === 0 && events.length === 0 ? <PageLoading /> : null}
-        {error && rules.length === 0 && events.length === 0 ? <PageError onRetry={() => void load()} /> : null}
+        <AlertFilterBanner
+          statusFilter={statusFilter}
+          keywordFilter={keywordFilter}
+          searchParams={searchParams}
+          onClear={setSearchParams}
+        />
+        {loading && isInitialEmpty ? <PageLoading /> : null}
+        {Boolean(error) && isInitialEmpty ? <PageError onRetry={() => void load()} /> : null}
         {!error ? (
           <AlertTabs
             t={t}
@@ -539,7 +600,7 @@ export default function AlertCenter() {
             rulePage={rulePage}
             ruleTotal={ruleTotal}
             eventPage={eventPage}
-            eventTotal={eventKeyword.trim() ? filteredEvents.length : eventTotal}
+            eventTotal={displayedEventTotal}
             eventKeyword={eventKeyword}
             eventStatusFilter={eventStatusFilter}
             eventSeverityFilter={eventSeverityFilter}
@@ -560,10 +621,10 @@ export default function AlertCenter() {
       <AlertEventDetailDrawer
         t={t}
         selectedEvent={selectedEvent}
-        selectedStatus={selectedStatus}
-        selectedQuery={selectedQuery}
-        selectedLabels={selectedLabels}
-        selectedDispositions={selectedDispositions}
+        selectedStatus={selectedContext.status}
+        selectedQuery={selectedContext.query}
+        selectedLabels={selectedContext.labels}
+        selectedDispositions={selectedContext.history}
         eventDetailLoading={eventDetailLoading}
         canViewDatasources={canViewDatasources}
         canViewLogs={canViewLogs}

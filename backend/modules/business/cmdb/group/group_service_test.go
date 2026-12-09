@@ -23,7 +23,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func seedTestHost(t *testing.T, db *gorm.DB, ip string, labelsJSON string) {
+func seedTestHost(t *testing.T, db *gorm.DB, ip, labelsJSON string) {
 	t.Helper()
 	// Columns must match the package-local Host model (no created_at/updated_at).
 	if err := db.Exec("INSERT INTO biz_cmdb_host (hostname, ip, os, label_values, status) VALUES (?, ?, 'linux', ?, 'online')", "host-"+ip, ip, labelsJSON).Error; err != nil {

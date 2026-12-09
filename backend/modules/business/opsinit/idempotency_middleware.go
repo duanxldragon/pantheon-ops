@@ -59,44 +59,64 @@ func buildIdempotencyKey(c *gin.Context, key string) string {
 // tenant_id, user_id, method, path, and client key. Failed or aborted requests
 // release the Redis lock so the caller can safely retry.
 func (m *IdempotencyMiddleware) Handle() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead || c.Request.Method == http.MethodOptions {
-			c.Next()
-			return
-		}
-		key := strings.TrimSpace(c.GetHeader(idempotencyHeader))
-		if key == "" || m.redis == nil {
-			c.Next()
-			return
-		}
-		redisKey := buildIdempotencyKey(c, key)
-		ok, err := m.redis.SetNX(c.Request.Context(), redisKey, "1", idempotencyTTL).Result()
-		if err != nil {
-			// Redis failure: fail closed so duplicates are never double-applied.
-			common.FailWithCode(c, http.StatusServiceUnavailable, "common.idempotency_unavailable")
-			c.Abort()
-			return
-		}
-		if !ok {
-			common.FailWithCode(c, http.StatusConflict, "common.idempotency_conflict")
-			c.Abort()
-			return
-		}
+	return m.handleRequest
+}
 
-		release := true
-		defer func() {
-			if !release {
-				return
-			}
-			releaseCtx, cancel := context.WithTimeout(context.Background(), idempotencyReleaseTimeout)
-			defer cancel()
-			_ = m.redis.Del(releaseCtx, redisKey).Err()
-		}()
-
+func (m *IdempotencyMiddleware) handleRequest(c *gin.Context) {
+	if isIdempotencyBypassMethod(c.Request.Method) {
 		c.Next()
-
-		if !c.IsAborted() && c.Writer.Status() < http.StatusBadRequest && len(c.Errors) == 0 {
-			release = false
-		}
+		return
 	}
+	key := strings.TrimSpace(c.GetHeader(idempotencyHeader))
+	if key == "" || m.redis == nil {
+		c.Next()
+		return
+	}
+	redisKey := buildIdempotencyKey(c, key)
+	if !m.acquireIdempotencyLock(c, redisKey) {
+		return
+	}
+
+	release := true
+	defer func() {
+		if release {
+			m.releaseIdempotencyLock(redisKey)
+		}
+	}()
+
+	c.Next()
+
+	if isIdempotentSuccess(c) {
+		release = false
+	}
+}
+
+func isIdempotencyBypassMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+}
+
+func (m *IdempotencyMiddleware) acquireIdempotencyLock(c *gin.Context, redisKey string) bool {
+	ok, err := m.redis.SetNX(c.Request.Context(), redisKey, "1", idempotencyTTL).Result()
+	if err != nil {
+		// Redis failure: fail closed so duplicates are never double-applied.
+		common.FailWithCode(c, http.StatusServiceUnavailable, "common.idempotency_unavailable")
+		c.Abort()
+		return false
+	}
+	if !ok {
+		common.FailWithCode(c, http.StatusConflict, "common.idempotency_conflict")
+		c.Abort()
+		return false
+	}
+	return true
+}
+
+func (m *IdempotencyMiddleware) releaseIdempotencyLock(redisKey string) {
+	releaseCtx, cancel := context.WithTimeout(context.Background(), idempotencyReleaseTimeout)
+	defer cancel()
+	_ = m.redis.Del(releaseCtx, redisKey).Err()
+}
+
+func isIdempotentSuccess(c *gin.Context) bool {
+	return !c.IsAborted() && c.Writer.Status() < http.StatusBadRequest && len(c.Errors) == 0
 }

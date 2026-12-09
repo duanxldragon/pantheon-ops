@@ -29,6 +29,8 @@ const (
 	fileDistPermCreate    = "business:filedist:create"
 	fileDistPermUpdate    = "business:filedist:update"
 	fileDistPermDelete    = "business:filedist:delete"
+
+	fileDistWherePath = "path = ?"
 )
 
 type fileDistI18nSeed struct {
@@ -174,114 +176,143 @@ func seedFileDistMenusAndI18n(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable("system_menu") {
 		return nil
 	}
-	if err := db.Transaction(func(tx *gorm.DB) error {
-		for _, seed := range fileDistMenuSeeds {
-			var menuID uint64
-			if seed.Path != "" {
-				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
-					return err
-				}
-			} else if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
-				return err
-			}
-			var parentID uint64
-			if seed.ParentPath != "" {
-				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.ParentPath).Limit(1).Pluck("id", &parentID).Error; err != nil {
-					return err
-				}
-			}
-			payload := map[string]any{
-				"parent_id":  parentID,
-				"title_key":  seed.TitleKey,
-				"path":       seed.Path,
-				"component":  seed.Component,
-				"page_perm":  seed.PagePerm,
-				"perms":      seed.Perms,
-				"type":       seed.Type,
-				"icon":       seed.Icon,
-				"route_name": seed.RouteName,
-				"module":     seed.Module,
-				"sort":       seed.Sort,
-				"is_visible": 1,
-				"is_cache":   0,
-				"updated_at": time.Now(),
-			}
-			if menuID == 0 {
-				payload["created_at"] = time.Now()
-				if err := tx.Table("system_menu").Create(payload).Error; err != nil {
-					return err
-				}
-				if seed.Path != "" {
-					if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
-						return err
-					}
-				} else if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
-					return err
-				}
-			} else if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
-				return err
-			}
-			permission := seed.PagePerm
-			if permission == "" {
-				permission = seed.Perms
-			}
-			if err := ensureFileDistAdminBinding(tx, menuID, seed.Type, permission); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
+	if err := db.Transaction(seedFileDistMenus); err != nil {
 		return err
 	}
 	if !db.Migrator().HasTable("system_i18n") {
 		return nil
 	}
-	return db.Transaction(func(tx *gorm.DB) error {
-		for _, item := range append([]fileDistI18nSeed{
-			{Locale: "zh-CN", Group: "menu", Key: fileDistMenuTitleKey, Value: "文件分发"},
-			{Locale: "en-US", Group: "menu", Key: fileDistMenuTitleKey, Value: "File Distribution"},
-			{Locale: "zh-CN", Group: "menu", Key: fileDistFilesTitleKey, Value: "文件库"},
-			{Locale: "en-US", Group: "menu", Key: fileDistFilesTitleKey, Value: "File Library"},
-			{Locale: "zh-CN", Group: "menu", Key: fileDistTasksTitleKey, Value: "分发任务"},
-			{Locale: "en-US", Group: "menu", Key: fileDistTasksTitleKey, Value: "Distribution Tasks"},
-			{Locale: "zh-CN", Group: "page", Key: fileDistTaskDetailKey, Value: "分发任务详情"},
-			{Locale: "en-US", Group: "page", Key: fileDistTaskDetailKey, Value: "Distribution Task Detail"},
-			{Locale: "zh-CN", Group: "permission", Key: fileDistPermListKey, Value: "查看文件分发"},
-			{Locale: "en-US", Group: "permission", Key: fileDistPermListKey, Value: "View file distribution"},
-			{Locale: "zh-CN", Group: "permission", Key: fileDistPermCreateKey, Value: "创建存储/上传/任务"},
-			{Locale: "en-US", Group: "permission", Key: fileDistPermCreateKey, Value: "Create storage, upload and tasks"},
-			{Locale: "zh-CN", Group: "permission", Key: fileDistPermUpdateKey, Value: "执行或取消任务"},
-			{Locale: "en-US", Group: "permission", Key: fileDistPermUpdateKey, Value: "Run or cancel tasks"},
-			{Locale: "zh-CN", Group: "permission", Key: fileDistPermDeleteKey, Value: "删除存储/文件/任务"},
-			{Locale: "en-US", Group: "permission", Key: fileDistPermDeleteKey, Value: "Delete storage, files and tasks"},
-		}, fileDistRuntimeI18nSeeds...) {
-			payload := map[string]any{
-				"module":           fileDistModuleKey,
-				"locale":           item.Locale,
-				"group_name":       item.Group,
-				"key":              item.Key,
-				"value":            item.Value,
-				"lifecycle_status": "active",
-				"updated_at":       time.Now(),
-			}
-			var count int64
-			if err := tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", fileDistModuleKey, item.Locale, item.Key).Count(&count).Error; err != nil {
-				return err
-			}
-			if count == 0 {
-				payload["created_at"] = time.Now()
-				if err := tx.Table("system_i18n").Create(payload).Error; err != nil {
-					return err
-				}
-			} else if err := tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", fileDistModuleKey, item.Locale, item.Key).Updates(payload).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return db.Transaction(seedFileDistI18n)
 }
 
-func ensureFileDistAdminBinding(db *gorm.DB, menuID uint64, menuType string, pagePermission string) error {
+func seedFileDistMenus(tx *gorm.DB) error {
+	for _, seed := range fileDistMenuSeeds {
+		if err := upsertFileDistMenu(tx, seed); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func lookupFileDistMenuID(tx *gorm.DB, seed fileDistMenuSeed) (uint64, error) {
+	var menuID uint64
+	if seed.Path != "" {
+		err := tx.Table("system_menu").Select("id").Where(fileDistWherePath, seed.Path).Limit(1).Pluck("id", &menuID).Error
+		return menuID, err
+	}
+	err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error
+	return menuID, err
+}
+
+func lookupFileDistParentID(tx *gorm.DB, parentPath string) (uint64, error) {
+	if parentPath == "" {
+		return 0, nil
+	}
+	var parentID uint64
+	err := tx.Table("system_menu").Select("id").Where(fileDistWherePath, parentPath).Limit(1).Pluck("id", &parentID).Error
+	return parentID, err
+}
+
+func fileDistMenuPayload(seed fileDistMenuSeed, parentID uint64) map[string]any {
+	return map[string]any{
+		"parent_id":  parentID,
+		"title_key":  seed.TitleKey,
+		"path":       seed.Path,
+		"component":  seed.Component,
+		"page_perm":  seed.PagePerm,
+		"perms":      seed.Perms,
+		"type":       seed.Type,
+		"icon":       seed.Icon,
+		"route_name": seed.RouteName,
+		"module":     seed.Module,
+		"sort":       seed.Sort,
+		"is_visible": 1,
+		"is_cache":   0,
+		"updated_at": time.Now(),
+	}
+}
+
+func upsertFileDistMenu(tx *gorm.DB, seed fileDistMenuSeed) error {
+	menuID, err := lookupFileDistMenuID(tx, seed)
+	if err != nil {
+		return err
+	}
+	parentID, err := lookupFileDistParentID(tx, seed.ParentPath)
+	if err != nil {
+		return err
+	}
+	payload := fileDistMenuPayload(seed, parentID)
+	if menuID == 0 {
+		payload["created_at"] = time.Now()
+		if err := tx.Table("system_menu").Create(payload).Error; err != nil {
+			return err
+		}
+		menuID, err = lookupFileDistMenuID(tx, seed)
+		if err != nil {
+			return err
+		}
+	} else if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
+		return err
+	}
+	permission := seed.PagePerm
+	if permission == "" {
+		permission = seed.Perms
+	}
+	return ensureFileDistAdminBinding(tx, menuID, seed.Type, permission)
+}
+
+func allFileDistI18nSeeds() []fileDistI18nSeed {
+	return append([]fileDistI18nSeed{
+		{Locale: "zh-CN", Group: "menu", Key: fileDistMenuTitleKey, Value: "文件分发"},
+		{Locale: "en-US", Group: "menu", Key: fileDistMenuTitleKey, Value: "File Distribution"},
+		{Locale: "zh-CN", Group: "menu", Key: fileDistFilesTitleKey, Value: "文件库"},
+		{Locale: "en-US", Group: "menu", Key: fileDistFilesTitleKey, Value: "File Library"},
+		{Locale: "zh-CN", Group: "menu", Key: fileDistTasksTitleKey, Value: "分发任务"},
+		{Locale: "en-US", Group: "menu", Key: fileDistTasksTitleKey, Value: "Distribution Tasks"},
+		{Locale: "zh-CN", Group: "page", Key: fileDistTaskDetailKey, Value: "分发任务详情"},
+		{Locale: "en-US", Group: "page", Key: fileDistTaskDetailKey, Value: "Distribution Task Detail"},
+		{Locale: "zh-CN", Group: "permission", Key: fileDistPermListKey, Value: "查看文件分发"},
+		{Locale: "en-US", Group: "permission", Key: fileDistPermListKey, Value: "View file distribution"},
+		{Locale: "zh-CN", Group: "permission", Key: fileDistPermCreateKey, Value: "创建存储/上传/任务"},
+		{Locale: "en-US", Group: "permission", Key: fileDistPermCreateKey, Value: "Create storage, upload and tasks"},
+		{Locale: "zh-CN", Group: "permission", Key: fileDistPermUpdateKey, Value: "执行或取消任务"},
+		{Locale: "en-US", Group: "permission", Key: fileDistPermUpdateKey, Value: "Run or cancel tasks"},
+		{Locale: "zh-CN", Group: "permission", Key: fileDistPermDeleteKey, Value: "删除存储/文件/任务"},
+		{Locale: "en-US", Group: "permission", Key: fileDistPermDeleteKey, Value: "Delete storage, files and tasks"},
+	}, fileDistRuntimeI18nSeeds...)
+}
+
+func seedFileDistI18n(tx *gorm.DB) error {
+	for _, item := range allFileDistI18nSeeds() {
+		if err := upsertFileDistI18nItem(tx, item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func upsertFileDistI18nItem(tx *gorm.DB, item fileDistI18nSeed) error {
+	payload := map[string]any{
+		"module":           fileDistModuleKey,
+		"locale":           item.Locale,
+		"group_name":       item.Group,
+		"key":              item.Key,
+		"value":            item.Value,
+		"lifecycle_status": "active",
+		"updated_at":       time.Now(),
+	}
+	var count int64
+	if err := tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", fileDistModuleKey, item.Locale, item.Key).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		payload["created_at"] = time.Now()
+		return tx.Table("system_i18n").Create(payload).Error
+	}
+	return tx.Table("system_i18n").Where("module = ? AND locale = ? AND `key` = ?", fileDistModuleKey, item.Locale, item.Key).Updates(payload).Error
+}
+
+func ensureFileDistAdminBinding(db *gorm.DB, menuID uint64, menuType, pagePermission string) error {
 	if menuID == 0 || !db.Migrator().HasTable("system_role") {
 		return nil
 	}

@@ -33,16 +33,17 @@ const (
 	menuTitleKeyServiceApplication = "operations.service.application.menu"
 	menuTitleKeyServiceService     = "operations.service.service.menu"
 	menuTitleKeyServiceInstance    = "operations.service.instance.menu"
+	serviceCatalogComponent        = "business/service/ServiceCatalog"
 )
 
 var menuSeeds = []menuSeed{
-	{Key: "service", ParentPath: "", TitleKey: menuTitleKeyService, Path: "/business/service-catalog", Component: "business/service/ServiceCatalog", PagePerm: "business:service:list", Type: "C", Icon: "apps", RouteName: "service-list", Module: serviceModuleKey, Sort: 3},
+	{Key: "service", ParentPath: "", TitleKey: menuTitleKeyService, Path: "/business/service-catalog", Component: serviceCatalogComponent, PagePerm: "business:service:list", Type: "C", Icon: "apps", RouteName: "service-list", Module: serviceModuleKey, Sort: 3},
 	// Children are tab anchors for the single ServiceCatalog page; only the
 	// parent owns the page permission so the RBAC permission tree keeps one
 	// pagePerm per C-node (see RoleList pagePermissionTree keying).
-	{Key: "service-applications", ParentKey: "service", TitleKey: menuTitleKeyServiceApplication, Path: "/business/service-catalog/applications", Component: "business/service/ServiceCatalog", Type: "C", Icon: "apps", RouteName: "service-applications", Module: serviceModuleKey, Sort: 3},
-	{Key: "service-services", ParentKey: "service", TitleKey: menuTitleKeyServiceService, Path: "/business/service-catalog/services", Component: "business/service/ServiceCatalog", Type: "C", Icon: "apps", RouteName: "service-services", Module: serviceModuleKey, Sort: 4},
-	{Key: "service-instances", ParentKey: "service", TitleKey: menuTitleKeyServiceInstance, Path: "/business/service-catalog/instances", Component: "business/service/ServiceCatalog", Type: "C", Icon: "apps", RouteName: "service-instances", Module: serviceModuleKey, Sort: 5},
+	{Key: "service-applications", ParentKey: "service", TitleKey: menuTitleKeyServiceApplication, Path: "/business/service-catalog/applications", Component: serviceCatalogComponent, Type: "C", Icon: "apps", RouteName: "service-applications", Module: serviceModuleKey, Sort: 3},
+	{Key: "service-services", ParentKey: "service", TitleKey: menuTitleKeyServiceService, Path: "/business/service-catalog/services", Component: serviceCatalogComponent, Type: "C", Icon: "apps", RouteName: "service-services", Module: serviceModuleKey, Sort: 4},
+	{Key: "service-instances", ParentKey: "service", TitleKey: menuTitleKeyServiceInstance, Path: "/business/service-catalog/instances", Component: serviceCatalogComponent, Type: "C", Icon: "apps", RouteName: "service-instances", Module: serviceModuleKey, Sort: 5},
 	{Key: "service-view", ParentKey: "service", TitleKey: permKeyServiceView, Perms: "business:service:view", Type: "F", Module: serviceModuleKey, Sort: 1},
 	{Key: "service-create", ParentKey: "service", TitleKey: permKeyServiceCreate, Perms: "business:service:create", Type: "F", Module: serviceModuleKey, Sort: 2},
 	{Key: "service-update", ParentKey: "service", TitleKey: permKeyServiceUpdate, Perms: "business:service:update", Type: "F", Module: serviceModuleKey, Sort: 3},
@@ -151,7 +152,7 @@ func seedMenuParentID(tx *gorm.DB, seed menuSeed, ids map[string]uint64) uint64 
 	return parentID
 }
 
-func upsertSeedMenu(tx *gorm.DB, seed menuSeed, parentID uint64, id uint64) (uint64, error) {
+func upsertSeedMenu(tx *gorm.DB, seed menuSeed, parentID, id uint64) (uint64, error) {
 	moduleKey := seed.Module
 	if moduleKey == "" {
 		moduleKey = serviceModuleKey

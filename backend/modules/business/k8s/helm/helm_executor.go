@@ -276,59 +276,18 @@ func (s *HelmService) Upgrade(req UpgradeHelmReleaseRequest, dataScope *common.D
 		return nil, err
 	}
 
-	rendered := strings.TrimSpace(req.ManifestsYAML)
-	mode := execModeK8sAPI
-	runner := s.cliRunner
-	if runner == nil {
-		runner = osHelmCLIRunner{}
-	}
-	if rendered == "" && strings.TrimSpace(req.Chart) != "" && runner.Available() {
-		args := []string{"template", name, strings.TrimSpace(req.Chart), "--namespace", ns}
-		if v := strings.TrimSpace(req.Version); v != "" {
-			args = append(args, "--version", v)
-		}
-		if out, runErr := runner.Run(ctx, args...); runErr == nil && strings.TrimSpace(out) != "" {
-			rendered = out
-			mode = execModeHelmCLI
-		}
-	}
-	if rendered == "" {
-		rendered = defaultReleaseManifest(name, ns, req.Chart, req.Version, req.ValuesYAML)
-	}
-
-	// Ensure target namespace exists.
-	if _, err := clientset.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{}); apierrors.IsNotFound(err) {
-		_, _ = clientset.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}, metav1.CreateOptions{})
-	}
-
-	prevRevisions, _ := listReleaseSecrets(ctx, clientset, ns, name)
-	nextRev := 1
-	for _, r := range prevRevisions {
-		if r.Version >= nextRev {
-			nextRev = r.Version + 1
-		}
-	}
+	rendered, mode := s.renderUpgradeManifest(ctx, name, ns, req)
+	ensureHelmTargetNamespace(ctx, clientset, ns)
+	nextRev := nextReleaseRevision(ctx, clientset, ns, name)
 
 	applyErr := applyManifests(ctx, clientset, ns, rendered)
-	status := helmStatusDeployed
-	desc := "Upgrade complete"
-	if nextRev == 1 {
-		desc = "Install complete"
-	}
-	if applyErr != nil {
-		status = helmStatusFailed
-		desc = applyErr.Error()
-	}
+	status, desc := resolveUpgradeOutcome(nextRev, applyErr)
 
 	// Mark prior deployed revision secrets as superseded on success.
 	if applyErr == nil {
 		markPreviousRevisionsSuperseded(ctx, clientset, ns, name, nextRev)
 	}
 
-	var cfg map[string]any
-	if strings.TrimSpace(req.ValuesYAML) != "" {
-		_ = yaml.Unmarshal([]byte(req.ValuesYAML), &cfg)
-	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	relPayload := helmSecretRelease{
 		Name:      name,
@@ -347,7 +306,7 @@ func (s *HelmService) Upgrade(req UpgradeHelmReleaseRequest, dataScope *common.D
 				AppVersion: req.AppVersion,
 			},
 		},
-		Config:   cfg,
+		Config:   parseHelmValuesConfig(req.ValuesYAML),
 		Manifest: rendered,
 	}
 	if err := writeReleaseSecret(ctx, clientset, relPayload); err != nil {
@@ -376,6 +335,64 @@ func (s *HelmService) Upgrade(req UpgradeHelmReleaseRequest, dataScope *common.D
 		return record, common.NewBadRequest("k8s.helm.apply_failed")
 	}
 	return record, nil
+}
+
+func (s *HelmService) renderUpgradeManifest(ctx context.Context, name, ns string, req UpgradeHelmReleaseRequest) (string, string) {
+	rendered := strings.TrimSpace(req.ManifestsYAML)
+	mode := execModeK8sAPI
+	runner := s.cliRunner
+	if runner == nil {
+		runner = osHelmCLIRunner{}
+	}
+	if rendered == "" && strings.TrimSpace(req.Chart) != "" && runner.Available() {
+		args := []string{"template", name, strings.TrimSpace(req.Chart), "--namespace", ns}
+		if v := strings.TrimSpace(req.Version); v != "" {
+			args = append(args, "--version", v)
+		}
+		if out, runErr := runner.Run(ctx, args...); runErr == nil && strings.TrimSpace(out) != "" {
+			rendered = out
+			mode = execModeHelmCLI
+		}
+	}
+	if rendered == "" {
+		rendered = defaultReleaseManifest(name, ns, req.Chart, req.Version, req.ValuesYAML)
+	}
+	return rendered, mode
+}
+
+func ensureHelmTargetNamespace(ctx context.Context, clientset kubernetes.Interface, ns string) {
+	if _, err := clientset.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{}); apierrors.IsNotFound(err) {
+		_, _ = clientset.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}, metav1.CreateOptions{})
+	}
+}
+
+func nextReleaseRevision(ctx context.Context, clientset kubernetes.Interface, ns, name string) int {
+	prevRevisions, _ := listReleaseSecrets(ctx, clientset, ns, name)
+	nextRev := 1
+	for _, r := range prevRevisions {
+		if r.Version >= nextRev {
+			nextRev = r.Version + 1
+		}
+	}
+	return nextRev
+}
+
+func resolveUpgradeOutcome(nextRev int, applyErr error) (string, string) {
+	if applyErr != nil {
+		return helmStatusFailed, applyErr.Error()
+	}
+	if nextRev == 1 {
+		return helmStatusDeployed, "Install complete"
+	}
+	return helmStatusDeployed, "Upgrade complete"
+}
+
+func parseHelmValuesConfig(valuesYAML string) map[string]any {
+	var cfg map[string]any
+	if strings.TrimSpace(valuesYAML) != "" {
+		_ = yaml.Unmarshal([]byte(valuesYAML), &cfg)
+	}
+	return cfg
 }
 
 // Rollback restores a Helm release to an earlier revision stored in the cluster's
@@ -888,92 +905,116 @@ func applyOneDocument(ctx context.Context, clientset kubernetes.Interface, defau
 	kind, _ := doc["kind"].(string)
 	switch kind {
 	case kindConfigMap:
-		var obj corev1.ConfigMap
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.CoreV1().ConfigMaps(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.CoreV1().ConfigMaps(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmConfigMapDoc(ctx, clientset, defaultNS, rawJSON)
 	case "Secret":
-		var obj corev1.Secret
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.CoreV1().Secrets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.CoreV1().Secrets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmSecretDoc(ctx, clientset, defaultNS, rawJSON)
 	case "Service":
-		var obj corev1.Service
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.CoreV1().Services(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			existing, getErr := clientset.CoreV1().Services(obj.Namespace).Get(ctx, obj.Name, metav1.GetOptions{})
-			if getErr != nil {
-				return getErr
-			}
-			obj.ResourceVersion = existing.ResourceVersion
-			obj.Spec.ClusterIP = existing.Spec.ClusterIP
-			_, err = clientset.CoreV1().Services(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmServiceDoc(ctx, clientset, defaultNS, rawJSON)
 	case "Deployment":
-		var obj appsv1.Deployment
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.AppsV1().Deployments(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.AppsV1().Deployments(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmDeploymentDoc(ctx, clientset, defaultNS, rawJSON)
 	case "StatefulSet":
-		var obj appsv1.StatefulSet
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.AppsV1().StatefulSets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.AppsV1().StatefulSets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmStatefulSetDoc(ctx, clientset, defaultNS, rawJSON)
 	case "DaemonSet":
-		var obj appsv1.DaemonSet
-		if err := json.Unmarshal(rawJSON, &obj); err != nil {
-			return err
-		}
-		if obj.Namespace == "" {
-			obj.Namespace = defaultNS
-		}
-		_, err := clientset.AppsV1().DaemonSets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
-		if apierrors.IsAlreadyExists(err) {
-			_, err = clientset.AppsV1().DaemonSets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
-		}
-		return err
+		return applyHelmDaemonSetDoc(ctx, clientset, defaultNS, rawJSON)
 	default:
 		return nil
 	}
+}
+
+func applyHelmConfigMapDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj corev1.ConfigMap
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.CoreV1().ConfigMaps(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.CoreV1().ConfigMaps(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyHelmSecretDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj corev1.Secret
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.CoreV1().Secrets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.CoreV1().Secrets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyHelmServiceDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj corev1.Service
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.CoreV1().Services(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		existing, getErr := clientset.CoreV1().Services(obj.Namespace).Get(ctx, obj.Name, metav1.GetOptions{})
+		if getErr != nil {
+			return getErr
+		}
+		obj.ResourceVersion = existing.ResourceVersion
+		obj.Spec.ClusterIP = existing.Spec.ClusterIP
+		_, err = clientset.CoreV1().Services(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyHelmDeploymentDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj appsv1.Deployment
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.AppsV1().Deployments(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.AppsV1().Deployments(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyHelmStatefulSetDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj appsv1.StatefulSet
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.AppsV1().StatefulSets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.AppsV1().StatefulSets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
+}
+
+func applyHelmDaemonSetDoc(ctx context.Context, clientset kubernetes.Interface, defaultNS string, rawJSON []byte) error {
+	var obj appsv1.DaemonSet
+	if err := json.Unmarshal(rawJSON, &obj); err != nil {
+		return err
+	}
+	if obj.Namespace == "" {
+		obj.Namespace = defaultNS
+	}
+	_, err := clientset.AppsV1().DaemonSets(obj.Namespace).Create(ctx, &obj, metav1.CreateOptions{})
+	if apierrors.IsAlreadyExists(err) {
+		_, err = clientset.AppsV1().DaemonSets(obj.Namespace).Update(ctx, &obj, metav1.UpdateOptions{})
+	}
+	return err
 }
 
 func deleteManifests(ctx context.Context, clientset kubernetes.Interface, defaultNS, manifest string) {

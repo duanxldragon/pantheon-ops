@@ -4,13 +4,47 @@ function escapePromQLRegexLiteral(value: string): string {
   const singleLine = value.replaceAll(/[\r\n]+/g, ' ').trim();
   return singleLine.replaceAll(/[.*+?^${}()|[\]\\"]/g, (ch) => {
     if (ch === '\\') return '\\\\\\\\';
-    if (ch === '"') return '\\"';
+    if (ch === '"') return String.raw`\"`;
     return `\\\\${ch}`;
   });
 }
 
 function escapeLogQLQuoted(value: string): string {
-  return value.replaceAll(/[\r\n]+/g, ' ').trim().replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return value.replaceAll(/[\r\n]+/g, ' ').trim().replaceAll('\\', '\\\\').replaceAll('"', String.raw`\"`);
+}
+
+function parsePositiveIntParam(params: URLSearchParams, name: string): number | undefined {
+  const parsed = Number(params.get(name) ?? '');
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function buildWorkloadPromQL(rawNamespace: string, rawWorkload: string): string {
+  if (!rawNamespace) return '';
+  const escapedNamespace = escapeLogQLQuoted(rawNamespace);
+  if (rawWorkload) {
+    return `up{namespace="${escapedNamespace}",pod=~"${escapePromQLRegexLiteral(rawWorkload)}.*"}`;
+  }
+  return `up{namespace="${escapedNamespace}"}`;
+}
+
+function resolveMetricsTab(rawTab: string | null, query: string): 'queries' | 'datasources' | 'targets' {
+  if (rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets') {
+    return rawTab;
+  }
+  return query ? 'queries' : 'targets';
+}
+
+function parseQueryTimeParams(params: URLSearchParams): QueryTime {
+  const startMs = Date.parse(params.get('start') ?? '');
+  const endMs = Date.parse(params.get('end') ?? '');
+  if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+    return {
+      mode: 'absolute',
+      start: new Date(startMs).toISOString(),
+      end: new Date(endMs).toISOString(),
+    };
+  }
+  return { mode: 'relative', duration: '15m' as QueryDuration };
 }
 
 export function parseMetricsDeepLink(search: string) {
@@ -22,45 +56,19 @@ export function parseMetricsDeepLink(search: string) {
     .slice(0, 128);
   const rawNamespace = (params.get('namespace') ?? '').trim().slice(0, 128);
   const rawWorkload = (params.get('workload') ?? '').trim().slice(0, 128);
-  const rawHostId = Number(params.get('hostId') ?? '');
-  const hostId = Number.isSafeInteger(rawHostId) && rawHostId > 0 ? rawHostId : undefined;
-  const rawServiceInstanceId = Number(params.get('serviceInstanceId') ?? '');
-  const serviceInstanceId =
-    Number.isSafeInteger(rawServiceInstanceId) && rawServiceInstanceId > 0
-      ? rawServiceInstanceId
-      : undefined;
-  const rawServiceId = Number(params.get('serviceId') ?? '');
-  const serviceId =
-    Number.isSafeInteger(rawServiceId) && rawServiceId > 0 ? rawServiceId : undefined;
+  const hostId = parsePositiveIntParam(params, 'hostId');
+  const serviceInstanceId = parsePositiveIntParam(params, 'serviceInstanceId');
+  const serviceId = parsePositiveIntParam(params, 'serviceId');
   const serviceName = (params.get('serviceName') ?? '').trim().slice(0, 128);
   const targetKeyword = (params.get('keyword') ?? '').trim().slice(0, 128);
 
-  const workloadQuery = rawNamespace
-    ? rawWorkload
-      ? `up{namespace="${escapeLogQLQuoted(rawNamespace)}",pod=~"${escapePromQLRegexLiteral(rawWorkload)}.*"}`
-      : `up{namespace="${escapeLogQLQuoted(rawNamespace)}"}`
-    : '';
+  const hintQuery = rawHint ? `up{instance=~"${escapePromQLRegexLiteral(rawHint)}.*"}` : '';
+  const workloadQuery = buildWorkloadPromQL(rawNamespace, rawWorkload);
   const hostIdQuery =
     !rawHint && !workloadQuery && hostId && rawTab === 'queries' ? `up{host_id="${hostId}"}` : '';
-  const query =
-    rawQuery ||
-    (rawHint ? `up{instance=~"${escapePromQLRegexLiteral(rawHint)}.*"}` : '') ||
-    workloadQuery ||
-    hostIdQuery;
-  const tab =
-    rawTab === 'queries' || rawTab === 'datasources' || rawTab === 'targets'
-      ? rawTab
-      : query
-        ? 'queries'
-        : 'targets';
-  const start = params.get('start') ?? '';
-  const end = params.get('end') ?? '';
-  const startMs = Date.parse(start);
-  const endMs = Date.parse(end);
-  const time: QueryTime =
-    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
-      ? { mode: 'absolute', start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString() }
-      : { mode: 'relative', duration: '15m' as QueryDuration };
+  const query = rawQuery || hintQuery || workloadQuery || hostIdQuery;
+  const tab = resolveMetricsTab(rawTab, query);
+  const time = parseQueryTimeParams(params);
   return {
     tab,
     query,
@@ -73,6 +81,13 @@ export function parseMetricsDeepLink(search: string) {
   };
 }
 
+function buildLogsDeepLinkQuery(rawQuery: string, service: string, keyword: string): string {
+  if (rawQuery) return rawQuery;
+  if (service) return `{service="${service}"}`;
+  if (keyword) return `{app=~".+"} |= "${keyword}"`;
+  return '{app=~".+"}';
+}
+
 export function parseLogsDeepLink(search: string, nowMs = Date.now()) {
   const defaultStart = new Date(nowMs - 15 * 60_000).toISOString().slice(0, 16);
   const defaultEnd = new Date(nowMs).toISOString().slice(0, 16);
@@ -82,9 +97,7 @@ export function parseLogsDeepLink(search: string, nowMs = Date.now()) {
   const keyword = escapeLogQLQuoted(
     (params.get('keyword') ?? params.get('host') ?? '').trim().slice(0, 128),
   );
-  const query =
-    rawQuery ||
-    (service ? `{service="${service}"}` : keyword ? `{app=~".+"} |= "${keyword}"` : '{app=~".+"}');
+  const query = buildLogsDeepLinkQuery(rawQuery, service, keyword);
   const startParam = params.get('start') ?? '';
   const endParam = params.get('end') ?? '';
   const startMs = Date.parse(startParam);

@@ -176,14 +176,9 @@ export function resolveOpsContext(
 ): OpsContextState {
   const queryOverride = parseOpsContextFromQuery(search);
   return {
-    businessScopeId:
-      queryOverride.businessScopeId !== undefined
-        ? queryOverride.businessScopeId
-        : stored.businessScopeId,
-    clusterId:
-      queryOverride.clusterId !== undefined ? queryOverride.clusterId : stored.clusterId,
-    namespace:
-      queryOverride.namespace !== undefined ? queryOverride.namespace : stored.namespace,
+    businessScopeId: queryOverride.businessScopeId ?? stored.businessScopeId,
+    clusterId: queryOverride.clusterId ?? stored.clusterId,
+    namespace: queryOverride.namespace ?? stored.namespace,
   };
 }
 

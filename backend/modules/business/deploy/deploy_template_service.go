@@ -618,7 +618,7 @@ func validTemplateStatus(status string) bool {
 	return status == TemplateStatusEnabled || status == TemplateStatusDisabled
 }
 
-func (s *DeployService) templateExists(name string, version string, excludeID uint64) bool {
+func (s *DeployService) templateExists(name, version string, excludeID uint64) bool {
 	var count int64
 	db := s.scoped(s.db.Model(&DeployTemplate{})).Where("name = ? AND version = ?", name, version)
 	if excludeID > 0 {

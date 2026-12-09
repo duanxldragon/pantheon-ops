@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Space, Tag, Typography } from '@arco-design/web-react';
 import { IconClose } from '@arco-design/web-react/icon';
-import type { TemplateDagCheck, TemplateDagIssue } from './dag';
+import type { TemplateDagCheck, TemplateDagIssue, TemplateDagNode } from './dag';
 
 interface EdgeCurve {
   key: string;
@@ -37,6 +37,371 @@ const RUNTIME_STATUS_COLOR: Record<string, string> = {
   canceled: 'gray',
 };
 
+function resolveDagEdgeClassName(curve: EdgeCurve): string {
+  if (curve.isCycle) return 'deploy-dag__edge is-cycle';
+  if (curve.isActive) return 'deploy-dag__edge is-active';
+  return 'deploy-dag__edge';
+}
+
+function resolveDagEdgeMarker(curve: EdgeCurve): string {
+  if (curve.isCycle) return 'url(#deploy-dag-arrow-cycle)';
+  if (curve.isActive) return 'url(#deploy-dag-arrow-active)';
+  return 'url(#deploy-dag-arrow)';
+}
+
+function buildDagLayerKey(layer: TemplateDagNode[]): string {
+  return layer.map((node) => `${node.index}:${node.code || ''}`).join('|');
+}
+
+function buildDagNodeClassName(
+  isError: boolean,
+  isActive: boolean,
+  runtimeStatus?: string,
+): string {
+  return [
+    'deploy-dag__node',
+    isError ? 'is-error' : '',
+    isActive ? 'is-active' : '',
+    runtimeStatus ? `is-status-${runtimeStatus}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function DagValidationTags({
+  issueCount,
+  nodeCount,
+  isolatedCount,
+}: Readonly<{
+  issueCount: number;
+  nodeCount: number;
+  isolatedCount: number;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <Space size={6} wrap>
+      {issueCount > 0 ? (
+        <Tag color="red">{t('business.deploy.template.dag.issueCount', { count: issueCount })}</Tag>
+      ) : null}
+      {issueCount === 0 && nodeCount > 0 ? (
+        <Tag color="green">{t('business.deploy.template.dag.valid')}</Tag>
+      ) : null}
+      {isolatedCount > 0 ? (
+        <Tag color="orange">{`${t('business.deploy.template.dag.noDependencies')}: ${isolatedCount}`}</Tag>
+      ) : null}
+    </Space>
+  );
+}
+
+function DagEdgeSvg({
+  curves,
+  canvasSize,
+}: Readonly<{
+  curves: EdgeCurve[];
+  canvasSize: { width: number; height: number };
+}>) {
+  if (curves.length === 0 || canvasSize.width <= 0) {
+    return null;
+  }
+  return (
+    <svg
+      className="deploy-dag__svg"
+      width={canvasSize.width}
+      height={canvasSize.height}
+      aria-hidden="true"
+    >
+      <defs>
+        <marker
+          id="deploy-dag-arrow"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-default" />
+        </marker>
+        <marker
+          id="deploy-dag-arrow-active"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-active" />
+        </marker>
+        <marker
+          id="deploy-dag-arrow-cycle"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-cycle" />
+        </marker>
+      </defs>
+      {curves.map((curve) => (
+        <path
+          key={curve.key}
+          d={curve.path}
+          className={resolveDagEdgeClassName(curve)}
+          markerEnd={resolveDagEdgeMarker(curve)}
+        />
+      ))}
+    </svg>
+  );
+}
+
+function DagNodeHeader({
+  nodeIndex,
+  label,
+  runtime,
+  canLocate,
+  useStretchedTrigger,
+  onActivate,
+  onFocusStep,
+}: Readonly<{
+  nodeIndex: number;
+  label: string;
+  runtime?: DagStepRuntimeInfo;
+  canLocate: boolean;
+  useStretchedTrigger: boolean;
+  onActivate: () => void;
+  onFocusStep?: (index: number) => void;
+}>) {
+  const { t } = useTranslation();
+  const titleText = `${nodeIndex + 1}. ${label}`;
+  return (
+    <div className="deploy-dag__node-head">
+      {useStretchedTrigger ? (
+        <button type="button" className="deploy-dag__node-trigger" onClick={onActivate}>
+          {titleText}
+        </button>
+      ) : (
+        <Typography.Text className="deploy-dag__node-title">{titleText}</Typography.Text>
+      )}
+      {runtime ? (
+        <Tag size="small" color={RUNTIME_STATUS_COLOR[runtime.status] || 'gray'}>
+          {t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}
+          {runtime.durationSec === undefined ? '' : ` · ${runtime.durationSec}s`}
+        </Tag>
+      ) : null}
+      {canLocate && onFocusStep ? (
+        <Button
+          size="mini"
+          type="text"
+          className="deploy-dag__node-action"
+          aria-label={t('business.deploy.template.dag.locateNode', { index: nodeIndex + 1 })}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFocusStep(nodeIndex);
+          }}
+        >
+          {t('business.deploy.template.dag.locate')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function DagNodeBody({
+  node,
+  runtime,
+  canLocate,
+  canRemoveDep,
+  useStretchedTrigger,
+  formatIssue,
+  onActivate,
+  onFocusStep,
+  onRemoveDependency,
+}: Readonly<{
+  node: TemplateDagNode;
+  runtime?: DagStepRuntimeInfo;
+  canLocate: boolean;
+  canRemoveDep: boolean;
+  useStretchedTrigger: boolean;
+  formatIssue?: (issue: TemplateDagIssue) => string;
+  onActivate: () => void;
+  onFocusStep?: (index: number) => void;
+  onRemoveDependency?: (stepIndex: number, dependency: string) => void;
+}>) {
+  const showNonDefaultPolicy = Boolean(node.failurePolicy && node.failurePolicy !== 'fail_fast');
+
+  return (
+    <>
+      <DagNodeHeader
+        nodeIndex={node.index}
+        label={node.label}
+        runtime={runtime}
+        canLocate={canLocate}
+        useStretchedTrigger={useStretchedTrigger}
+        onActivate={onActivate}
+        onFocusStep={onFocusStep}
+      />
+      <Typography.Text type="secondary" className="deploy-dag__node-code">
+        {node.code || '-'}
+      </Typography.Text>
+      <Space wrap size={4} className="deploy-dag__node-meta">
+        {node.stepType ? (
+          <Tag size="small" color="arcoblue">
+            {node.stepType}
+          </Tag>
+        ) : null}
+        {node.action ? <Tag size="small">{node.action}</Tag> : null}
+        {showNonDefaultPolicy ? (
+          <Tag size="small" color="orange">
+            {node.failurePolicy}
+          </Tag>
+        ) : null}
+      </Space>
+      <DagNodeDependencies
+        nodeIndex={node.index}
+        dependencies={node.dependencies}
+        canRemoveDep={canRemoveDep}
+        onRemoveDependency={onRemoveDependency}
+      />
+      {formatIssue
+        ? node.issues.map((issue, issueIndex) => (
+            <Typography.Text
+              key={`dag-node-issue-${node.index}-${issue.kind}-${issueIndex}`}
+              type="error"
+              className="deploy-dag__node-error"
+            >
+              {formatIssue(issue)}
+            </Typography.Text>
+          ))
+        : null}
+    </>
+  );
+}
+
+function DagNodeDependencies({
+  nodeIndex,
+  dependencies,
+  canRemoveDep,
+  onRemoveDependency,
+}: Readonly<{
+  nodeIndex: number;
+  dependencies: string[];
+  canRemoveDep: boolean;
+  onRemoveDependency?: (stepIndex: number, dependency: string) => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <Space wrap size={4} className="deploy-dag__node-deps">
+      {dependencies.length > 0 ? (
+        dependencies.map((dependency) => (
+          <span key={`dag-dep-${nodeIndex}-${dependency}`} className="deploy-dag__dep-chip">
+            {dependency}
+            {canRemoveDep && onRemoveDependency ? (
+              <Button
+                size="mini"
+                type="text"
+                className="deploy-dag__node-action"
+                aria-label={t('business.deploy.template.dag.removeDependency', { dependency })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemoveDependency(nodeIndex, dependency);
+                }}
+              >
+                <IconClose />
+              </Button>
+            ) : null}
+          </span>
+        ))
+      ) : (
+        <Typography.Text type="secondary" className="ops-text-caption">
+          {t('business.deploy.template.dag.noDependencies')}
+        </Typography.Text>
+      )}
+    </Space>
+  );
+}
+
+function DagNodeCard({
+  node,
+  activeStepIndex,
+  readOnly,
+  runtime,
+  formatIssue,
+  onFocusStep,
+  onSelectStepCode,
+  onRemoveDependency,
+  registerNodeRef,
+}: Readonly<{
+  node: TemplateDagNode;
+  activeStepIndex: number | null;
+  readOnly: boolean;
+  runtime?: DagStepRuntimeInfo;
+  formatIssue?: (issue: TemplateDagIssue) => string;
+  onFocusStep?: (index: number) => void;
+  onSelectStepCode?: (stepCode: string) => void;
+  onRemoveDependency?: (stepIndex: number, dependency: string) => void;
+  registerNodeRef: (index: number, element: HTMLElement | null) => void;
+}>) {
+  const canLocate = Boolean(!readOnly && onFocusStep);
+  const canRemoveDep = Boolean(!readOnly && onRemoveDependency && node.dependencies.length > 0);
+  const hasInnerButtons = canLocate || canRemoveDep;
+  const isInteractive = Boolean(canLocate || (onSelectStepCode && node.code));
+  const nodeClasses = buildDagNodeClassName(
+    node.issues.length > 0,
+    activeStepIndex === node.index,
+    runtime?.status,
+  );
+
+  const activateNode = () => {
+    if (!readOnly && onFocusStep) onFocusStep(node.index);
+    if (onSelectStepCode && node.code) onSelectStepCode(node.code);
+  };
+
+  if (isInteractive && !hasInnerButtons) {
+    return (
+      <button
+        type="button"
+        ref={(el) => registerNodeRef(node.index, el)}
+        data-dag-node-index={node.index}
+        className={nodeClasses}
+        onClick={activateNode}
+      >
+        <DagNodeBody
+          node={node}
+          runtime={runtime}
+          canLocate={false}
+          canRemoveDep={false}
+          useStretchedTrigger={false}
+          formatIssue={formatIssue}
+          onActivate={activateNode}
+        />
+      </button>
+    );
+  }
+
+  return (
+    <div
+      ref={(el) => registerNodeRef(node.index, el)}
+      data-dag-node-index={node.index}
+      className={nodeClasses}
+    >
+      <DagNodeBody
+        node={node}
+        runtime={runtime}
+        canLocate={canLocate}
+        canRemoveDep={canRemoveDep}
+        useStretchedTrigger={isInteractive}
+        formatIssue={formatIssue}
+        onActivate={activateNode}
+        onFocusStep={onFocusStep}
+        onRemoveDependency={onRemoveDependency}
+      />
+    </div>
+  );
+}
+
 export default function TemplateDagCanvas({
   dagCheck,
   activeStepIndex = null,
@@ -49,9 +414,13 @@ export default function TemplateDagCanvas({
 }: TemplateDagCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const nodeRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
+  const nodeRefs = useRef<Map<number, HTMLElement | null>>(new Map());
   const [curves, setCurves] = useState<EdgeCurve[]>([]);
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+
+  const registerNodeRef = useCallback((index: number, element: HTMLElement | null) => {
+    nodeRefs.current.set(index, element);
+  }, []);
 
   const recomputeEdges = useCallback(() => {
     const container = containerRef.current;
@@ -102,20 +471,11 @@ export default function TemplateDagCanvas({
         <Typography.Text className="ops-text-strong">
           {t('business.deploy.template.dag.title')}
         </Typography.Text>
-        <Space size={6} wrap>
-          {dagCheck.issues.length > 0 ? (
-            <Tag color="red">
-              {t('business.deploy.template.dag.issueCount', { count: dagCheck.issues.length })}
-            </Tag>
-          ) : dagCheck.nodes.length > 0 ? (
-            <Tag color="green">{t('business.deploy.template.dag.valid')}</Tag>
-          ) : null}
-          {dagCheck.isolatedNodeIndexes.length > 0 ? (
-            <Tag color="orange">
-              {`${t('business.deploy.template.dag.noDependencies')}: ${dagCheck.isolatedNodeIndexes.length}`}
-            </Tag>
-          ) : null}
-        </Space>
+        <DagValidationTags
+          issueCount={dagCheck.issues.length}
+          nodeCount={dagCheck.nodes.length}
+          isolatedCount={dagCheck.isolatedNodeIndexes.length}
+        />
       </div>
 
       {!readOnly ? (
@@ -143,186 +503,29 @@ export default function TemplateDagCanvas({
 
       {dagCheck.nodes.length > 0 ? (
         <div ref={containerRef} className="deploy-dag__canvas">
-          {curves.length > 0 && canvasSize.width > 0 ? (
-            <svg
-              className="deploy-dag__svg"
-              width={canvasSize.width}
-              height={canvasSize.height}
-              aria-hidden="true"
-            >
-              <defs>
-                <marker
-                  id="deploy-dag-arrow"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-default" />
-                </marker>
-                <marker
-                  id="deploy-dag-arrow-active"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-active" />
-                </marker>
-                <marker
-                  id="deploy-dag-arrow-cycle"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 10 5 L 0 9 z" className="deploy-dag__arrow-cycle" />
-                </marker>
-              </defs>
-              {curves.map((curve) => (
-                <path
-                  key={curve.key}
-                  d={curve.path}
-                  className={`deploy-dag__edge${curve.isCycle ? ' is-cycle' : curve.isActive ? ' is-active' : ''}`}
-                  markerEnd={
-                    curve.isCycle
-                      ? 'url(#deploy-dag-arrow-cycle)'
-                      : curve.isActive
-                        ? 'url(#deploy-dag-arrow-active)'
-                        : 'url(#deploy-dag-arrow)'
-                  }
-                />
-              ))}
-            </svg>
-          ) : null}
+          <DagEdgeSvg curves={curves} canvasSize={canvasSize} />
 
           <div className="deploy-dag__layers">
             {dagCheck.layers.map((layer, depth) =>
               layer.length === 0 ? null : (
-                <div key={`dag-layer-${depth}`} className="deploy-dag__layer">
+                <div key={`dag-layer-${buildDagLayerKey(layer)}`} className="deploy-dag__layer">
                   <Typography.Text type="secondary" className="ops-text-caption">
                     {t('business.deploy.template.dag.layer', { depth: depth + 1 })}
                   </Typography.Text>
-                  {layer.map((node) => {
-                    const isError = node.issues.length > 0;
-                    const isActive = activeStepIndex === node.index;
-                    const runtime = node.code ? stepRuntimeByCode?.[node.code] : undefined;
-                    const runtimeClass = runtime?.status ? `is-status-${runtime.status}` : '';
-                    const isInteractive = Boolean((!readOnly && onFocusStep) || (onSelectStepCode && node.code));
-                    const nodeClasses = [
-                      'deploy-dag__node',
-                      isError ? 'is-error' : '',
-                      isActive ? 'is-active' : '',
-                      runtimeClass,
-                    ]
-                      .filter(Boolean)
-                      .join(' ');
-                    const activateNode = () => {
-                      if (!readOnly && onFocusStep) onFocusStep(node.index);
-                      if (onSelectStepCode && node.code) onSelectStepCode(node.code);
-                    };
-                    return (
-                      <div
-                        key={`dag-node-${node.index}`}
-                        ref={(el) => {
-                          nodeRefs.current.set(node.index, el);
-                        }}
-                        data-dag-node-index={node.index}
-                        className={nodeClasses}
-                        role={isInteractive ? 'button' : undefined}
-                        tabIndex={isInteractive ? 0 : undefined}
-                        onClick={activateNode}
-                        onKeyDown={(e) => {
-                          if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault();
-                            activateNode();
-                          }
-                        }}
-                      >
-                        <div className="deploy-dag__node-head">
-                          <Typography.Text className="deploy-dag__node-title">
-                            {node.index + 1}. {node.label}
-                          </Typography.Text>
-                          {runtime ? (
-                            <Tag size="small" color={RUNTIME_STATUS_COLOR[runtime.status] || 'gray'}>
-                              {t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}
-                              {runtime.durationSec !== undefined ? ` · ${runtime.durationSec}s` : ''}
-                            </Tag>
-                          ) : null}
-                          {!readOnly && onFocusStep ? (
-                            <Button
-                              size="mini"
-                              type="text"
-                              aria-label={t('business.deploy.template.dag.locateNode', {
-                                index: node.index + 1,
-                              })}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onFocusStep(node.index);
-                              }}
-                            >
-                              {t('business.deploy.template.dag.locate')}
-                            </Button>
-                          ) : null}
-                        </div>
-                        <Typography.Text type="secondary" className="deploy-dag__node-code">
-                          {node.code || '-'}
-                        </Typography.Text>
-                        <Space wrap size={4} className="deploy-dag__node-meta">
-                          {node.stepType ? <Tag size="small" color="arcoblue">{node.stepType}</Tag> : null}
-                          {node.action ? <Tag size="small">{node.action}</Tag> : null}
-                          {node.failurePolicy && node.failurePolicy !== 'fail_fast' ? (
-                            <Tag size="small" color="orange">{node.failurePolicy}</Tag>
-                          ) : null}
-                        </Space>
-                        <Space wrap size={4} className="deploy-dag__node-deps">
-                          {node.dependencies.length > 0 ? (
-                            node.dependencies.map((dependency) => (
-                              <span key={`dag-dep-${node.index}-${dependency}`} className="deploy-dag__dep-chip">
-                                {dependency}
-                                {!readOnly && onRemoveDependency ? (
-                                  <Button
-                                    size="mini"
-                                    type="text"
-                                    aria-label={t('business.deploy.template.dag.removeDependency', {
-                                      dependency,
-                                    })}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onRemoveDependency(node.index, dependency);
-                                    }}
-                                  >
-                                    <IconClose />
-                                  </Button>
-                                ) : null}
-                              </span>
-                            ))
-                          ) : (
-                            <Typography.Text type="secondary" className="ops-text-caption">
-                              {t('business.deploy.template.dag.noDependencies')}
-                            </Typography.Text>
-                          )}
-                        </Space>
-                        {formatIssue
-                          ? node.issues.map((issue, issueIndex) => (
-                              <Typography.Text
-                                key={`dag-node-issue-${node.index}-${issue.kind}-${issueIndex}`}
-                                type="error"
-                                className="deploy-dag__node-error"
-                              >
-                                {formatIssue(issue)}
-                              </Typography.Text>
-                            ))
-                          : null}
-                      </div>
-                    );
-                  })}
+                  {layer.map((node) => (
+                    <DagNodeCard
+                      key={`dag-node-${node.index}`}
+                      node={node}
+                      activeStepIndex={activeStepIndex}
+                      readOnly={readOnly}
+                      runtime={node.code ? stepRuntimeByCode?.[node.code] : undefined}
+                      formatIssue={formatIssue}
+                      onFocusStep={onFocusStep}
+                      onSelectStepCode={onSelectStepCode}
+                      onRemoveDependency={onRemoveDependency}
+                      registerNodeRef={registerNodeRef}
+                    />
+                  ))}
                 </div>
               ),
             )}

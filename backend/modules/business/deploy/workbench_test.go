@@ -13,6 +13,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/gin-gonic/gin"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 func TestExecutionWorkbenchMetadataAndLogPagination(t *testing.T) {
@@ -74,53 +75,75 @@ func TestExecutionWorkbenchMetadataAndLogPagination(t *testing.T) {
 func TestManualTaskCancellationFinishesWithoutWorker(t *testing.T) {
 	for _, status := range []string{TaskStatusRunning, TaskStatusCancelRequested} {
 		t.Run(status, func(t *testing.T) {
-			db := setupDeployTestDB(t)
-			svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-			task := DeployTask{Name: "manual-cancel", Status: status, ExecutorType: ExecutorTypeManual, CreatedBy: "1"}
-			if err := db.Create(&task).Error; err != nil {
-				t.Fatal(err)
-			}
-			pending := DeployTaskHost{TaskID: task.ID, HostID: 21, Status: TaskHostStatusRunning}
-			done := DeployTaskHost{TaskID: task.ID, HostID: 22, Status: TaskHostStatusSuccess}
-			if err := db.Create(&pending).Error; err != nil {
-				t.Fatal(err)
-			}
-			if err := db.Create(&done).Error; err != nil {
-				t.Fatal(err)
-			}
-			response, err := svc.CancelTask(task.ID, "1", &common.DataScopeReq{IsAdmin: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if response.Status != TaskStatusCanceled || response.FinishedAt == nil {
-				t.Fatalf("manual task never reached terminal state: %+v", response)
-			}
-			if err := db.First(&pending, pending.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if err := db.First(&done, done.ID).Error; err != nil {
-				t.Fatal(err)
-			}
-			if pending.Status != TaskHostStatusSkipped || pending.FinishedAt == nil || done.Status != TaskHostStatusSuccess {
-				t.Fatal("cancel did not stop unfinished hosts or changed successful hosts")
-			}
-			var events []DeployTaskEvent
-			if err := db.Where("task_id = ? AND event_type = ?", task.ID, "task.canceled").Find(&events).Error; err != nil {
-				t.Fatal(err)
-			}
-			if len(events) != 1 {
-				t.Fatalf("terminal event count: %d", len(events))
-			}
-			if _, err := svc.CancelTask(task.ID, "1", nil); err == nil || err.Error() != errDeployTaskInvalidCancelState {
-				t.Fatalf("second cancel bypassed state guard: %v", err)
-			}
+			verifyManualTaskCancellationFinishes(t, status)
 		})
+	}
+}
+
+func verifyManualTaskCancellationFinishes(t *testing.T, status string) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	task := DeployTask{Name: "manual-cancel", Status: status, ExecutorType: ExecutorTypeManual, CreatedBy: "1"}
+	if err := db.Create(&task).Error; err != nil {
+		t.Fatal(err)
+	}
+	pending := DeployTaskHost{TaskID: task.ID, HostID: 21, Status: TaskHostStatusRunning}
+	done := DeployTaskHost{TaskID: task.ID, HostID: 22, Status: TaskHostStatusSuccess}
+	if err := db.Create(&pending).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&done).Error; err != nil {
+		t.Fatal(err)
+	}
+	response, err := svc.CancelTask(task.ID, "1", &common.DataScopeReq{IsAdmin: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != TaskStatusCanceled || response.FinishedAt == nil {
+		t.Fatalf("manual task never reached terminal state: %+v", response)
+	}
+	assertCanceledManualTaskHostsAndEvents(t, db, svc, task.ID, pending.ID, done.ID)
+}
+
+func assertCanceledManualTaskHostsAndEvents(t *testing.T, db *gorm.DB, svc *DeployService, taskID, pendingHostID, doneHostID uint64) {
+	t.Helper()
+	var pending, done DeployTaskHost
+	if err := db.First(&pending, pendingHostID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&done, doneHostID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if pending.Status != TaskHostStatusSkipped || pending.FinishedAt == nil || done.Status != TaskHostStatusSuccess {
+		t.Fatal("cancel did not stop unfinished hosts or changed successful hosts")
+	}
+	var events []DeployTaskEvent
+	if err := db.Where("task_id = ? AND event_type = ?", taskID, "task.canceled").Find(&events).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("terminal event count: %d", len(events))
+	}
+	if _, err := svc.CancelTask(taskID, "1", nil); err == nil || err.Error() != errDeployTaskInvalidCancelState {
+		t.Fatalf("second cancel bypassed state guard: %v", err)
 	}
 }
 
 func TestWorkbenchLogSourceIsolationAndFirstError(t *testing.T) {
 	db := setupDeployTestDB(t)
 	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	task, hosts, steps := seedWorkbenchLogIsolationFixture(t, db)
+	gin.SetMode(gin.TestMode)
+	handler := NewDeployHandler(svc)
+	admin := &common.DataScopeReq{IsAdmin: true}
+	source := fmt.Sprintf("hostId=%d&attemptNo=2", hosts[0].ID)
+
+	verifyWorkbenchValidLogQueries(t, handler, task.ID, source, steps, admin)
+	verifyWorkbenchInvalidAndScopedLogQueries(t, handler, task.ID, source, admin)
+}
+
+func seedWorkbenchLogIsolationFixture(t *testing.T, db *gorm.DB) (DeployTask, []DeployTaskHost, []DeployTaskStep) {
+	t.Helper()
 	task := DeployTask{Name: "filtered-workbench", Status: TaskStatusFailed, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)
@@ -151,79 +174,84 @@ func TestWorkbenchLogSourceIsolationAndFirstError(t *testing.T) {
 	if err := db.CreateInBatches(&logs, 200).Error; err != nil {
 		t.Fatal(err)
 	}
-	gin.SetMode(gin.TestMode)
-	handler := NewDeployHandler(svc)
-	call := func(query string, scope *common.DataScopeReq, canceled bool) (int, []TaskLogItem) {
-		router := gin.New()
-		router.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, scope) })
-		router.GET("/tasks/:id/logs", handler.ListTaskLogs)
-		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/tasks/%d/logs?%s", task.ID, query), nil)
-		if canceled {
-			ctx, cancel := context.WithCancel(req.Context())
-			cancel()
-			req = req.WithContext(ctx)
-		}
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
-		var payload struct {
-			Code int `json:"code"`
-			Data struct {
-				Items []TaskLogItem `json:"items"`
-			} `json:"data"`
-		}
-		if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
-			t.Fatal(err)
-		}
-		return payload.Code, payload.Data.Items
+	return task, hosts, steps
+}
+
+func requestWorkbenchTaskLogs(t *testing.T, handler *DeployHandler, taskID uint64, query string, scope *common.DataScopeReq, canceled bool) (int, []TaskLogItem) {
+	t.Helper()
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set(common.DataScopeContextKey, scope) })
+	router.GET("/tasks/:id/logs", handler.ListTaskLogs)
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/tasks/%d/logs?%s", taskID, query), nil)
+	if canceled {
+		ctx, cancel := context.WithCancel(req.Context())
+		cancel()
+		req = req.WithContext(ctx)
 	}
-	admin := &common.DataScopeReq{IsAdmin: true}
-	source := fmt.Sprintf("hostId=%d&attemptNo=2", hosts[0].ID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	var payload struct {
+		Code int `json:"code"`
+		Data struct {
+			Items []TaskLogItem `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	return payload.Code, payload.Data.Items
+}
+
+func verifyWorkbenchValidLogQueries(t *testing.T, handler *DeployHandler, taskID uint64, source string, steps []DeployTaskStep, admin *common.DataScopeReq) {
 	t.Run("host-attempt", func(t *testing.T) {
-		code, items := call(source, admin, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source, admin, false)
 		if code != 200 || len(items) != 2 || items[0].Sequence != 2 || items[1].Sequence != 1105 {
 			t.Fatalf("mixed or lost source: %d %+v", code, items)
 		}
 	})
 	t.Run("first-error-outside-tail", func(t *testing.T) {
-		code, items := call(source+fmt.Sprintf("&stepId=%d&firstError=1", steps[1].ID), admin, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source+fmt.Sprintf("&stepId=%d&firstError=1", steps[1].ID), admin, false)
 		if code != 200 || len(items) != 1 || items[0].Content != "first current error" {
 			t.Fatalf("wrong first error: %d %+v", code, items)
 		}
 	})
 	t.Run("sparse-cursor", func(t *testing.T) {
-		code, items := call(source+"&after=2", admin, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source+"&after=2", admin, false)
 		if code != 200 || len(items) != 1 || items[0].Sequence != 1105 {
 			t.Fatalf("wrong cursor: %d %+v", code, items)
 		}
 	})
 	t.Run("foreign-step", func(t *testing.T) {
-		code, items := call(source+fmt.Sprintf("&stepId=%d", steps[3].ID), admin, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source+fmt.Sprintf("&stepId=%d", steps[3].ID), admin, false)
 		if code != 200 || len(items) != 0 {
 			t.Fatalf("foreign source leaked: %d %+v", code, items)
 		}
 	})
 	t.Run("mismatched-host-step", func(t *testing.T) {
-		code, items := call(source+fmt.Sprintf("&stepId=%d", steps[2].ID), admin, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source+fmt.Sprintf("&stepId=%d", steps[2].ID), admin, false)
 		if code != 200 || len(items) != 0 {
 			t.Fatalf("wrong source leaked: %d %+v", code, items)
 		}
 	})
+}
+
+func verifyWorkbenchInvalidAndScopedLogQueries(t *testing.T, handler *DeployHandler, taskID uint64, source string, admin *common.DataScopeReq) {
 	for _, query := range []string{"hostId=0", "stepId=-1", "attemptNo=0", "attemptNo=2147483648", "firstError=true", "after=bad", "hostId=1&hostId=2", "firstError=1&after=2"} {
 		t.Run("invalid-"+query, func(t *testing.T) {
-			code, _ := call(query, admin, false)
+			code, _ := requestWorkbenchTaskLogs(t, handler, taskID, query, admin, false)
 			if code != common.CodeParamInvalid {
 				t.Fatalf("query accepted: %d", code)
 			}
 		})
 	}
 	t.Run("visibility-before-validation", func(t *testing.T) {
-		code, items := call("hostId=bad", &common.DataScopeReq{Mode: "dept", DeptID: 99}, false)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, "hostId=bad", &common.DataScopeReq{Mode: "dept", DeptID: 99}, false)
 		if code != 403 || len(items) != 0 {
 			t.Fatalf("visibility bypassed: %d %+v", code, items)
 		}
 	})
 	t.Run("request-cancellation", func(t *testing.T) {
-		code, items := call(source, admin, true)
+		code, items := requestWorkbenchTaskLogs(t, handler, taskID, source, admin, true)
 		if code == 200 || len(items) != 0 {
 			t.Fatalf("canceled read returned logs: %d %+v", code, items)
 		}

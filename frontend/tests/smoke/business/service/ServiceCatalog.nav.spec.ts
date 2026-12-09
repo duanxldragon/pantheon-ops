@@ -163,9 +163,11 @@ async function walkEntry(
   await page.getByText('高频管理入口', { exact: true }).waitFor({ timeout: 20000 });
 
   // Expand each ancestor level-0 group first.
-  for (const parent of ancestors) {
+  for (let index = 0; index < ancestors.length; index += 1) {
+    const parent = ancestors[index];
+    const nextNode = ancestors[index + 1] ?? node;
     await (await rootLocator(page, parent, roots)).click({ timeout: 8000 });
-    await page.waitForTimeout(150);
+    await expect((await childLocator(page, nextNode)).first()).toBeVisible({ timeout: 8000 });
   }
 
   // Click the target: a root navigates directly; a leaf expands via its parent above.

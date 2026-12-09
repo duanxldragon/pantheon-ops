@@ -88,58 +88,67 @@ func TestWebhookAuthenticationFailsClosed(t *testing.T) {
 	}
 }
 
+type webhookProviderRejectSetup struct {
+	name, env, source, header string
+	handle                    http.HandlerFunc
+}
+
+type webhookRejectTestCase struct {
+	name, method, body, auth string
+	status                   int
+}
+
 func TestWebhookHandlersRejectBeforeDatabaseAccess(t *testing.T) {
 	// The legacy-receipt gate in front of these handlers is covered by
 	// TestArgoCDTenantWebhookProcessing; admit compat here so the request
 	// reaches the signature and body layers this test is about. No database is
 	// attached on purpose: every case below must be refused before one is needed.
 	handler := &WebhookHandler{modeReader: argoCDTestMode{mode: tenant.ModeCompat}}
-	for _, provider := range []struct {
-		name   string
-		env    string
-		source string
-		header string
-		handle http.HandlerFunc
-	}{
+	cases := []webhookRejectTestCase{
+		{"method", http.MethodGet, `{}`, "", http.StatusMethodNotAllowed},
+		{"unsigned", http.MethodPost, `{}`, "", http.StatusUnauthorized},
+		{"wrong", http.MethodPost, `{}`, "wrong-test-secret", http.StatusUnauthorized},
+		{"old-token", http.MethodPost, `{}`, "previous-test-secret", http.StatusUnauthorized},
+		{"oversized", http.MethodPost, strings.Repeat("x", maxWebhookBodyBytes+1), "handler-test-secret", http.StatusRequestEntityTooLarge},
+		{"malformed", http.MethodPost, `{`, "handler-test-secret", http.StatusBadRequest},
+	}
+	for _, provider := range []webhookProviderRejectSetup{
 		{"github", githubSignEnv, sourceGitHub, "X-GitHub-Event", handler.HandleGitWebhook},
 		{"gitlab", gitlabSignEnv, sourceGitLab, "X-Gitlab-Event", handler.HandleGitWebhook},
 		{"gitea", giteaSignEnv, sourceGitea, "X-Gitea-Event", handler.HandleGitWebhook},
 		{"argocd", argocdSignEnv, sourceArgoCD, "", handler.HandleArgoCDWebhook},
 	} {
 		t.Run(provider.name, func(t *testing.T) {
-			t.Setenv(provider.env, "handler-test-secret")
-			for _, tc := range []struct {
-				name   string
-				method string
-				body   string
-				auth   string
-				status int
-			}{
-				{"method", http.MethodGet, `{}`, "", http.StatusMethodNotAllowed},
-				{"unsigned", http.MethodPost, `{}`, "", http.StatusUnauthorized},
-				{"wrong", http.MethodPost, `{}`, "wrong-test-secret", http.StatusUnauthorized},
-				{"old-token", http.MethodPost, `{}`, "previous-test-secret", http.StatusUnauthorized},
-				{"oversized", http.MethodPost, strings.Repeat("x", maxWebhookBodyBytes+1), "handler-test-secret", http.StatusRequestEntityTooLarge},
-				{"malformed", http.MethodPost, `{`, "handler-test-secret", http.StatusBadRequest},
-			} {
-				t.Run(tc.name, func(t *testing.T) {
-					req := httptest.NewRequest(tc.method, "/webhook", strings.NewReader(tc.body))
-					req.ContentLength = -1
-					if provider.header != "" {
-						req.Header.Set(provider.header, "push")
-					}
-					if tc.auth != "" {
-						header, value := webhookTestAuthentication(provider.source, tc.auth, tc.body)
-						req.Header.Set(header, value)
-					}
-					response := httptest.NewRecorder()
-					provider.handle(response, req)
-					if response.Code != tc.status {
-						t.Fatalf("status=%d, want %d", response.Code, tc.status)
-					}
-				})
-			}
+			assertWebhookProviderRejections(t, provider, cases)
 		})
+	}
+}
+
+func assertWebhookProviderRejections(t *testing.T, provider webhookProviderRejectSetup, cases []webhookRejectTestCase) {
+	t.Helper()
+	t.Setenv(provider.env, "handler-test-secret")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assertSingleWebhookRejection(t, provider, tc)
+		})
+	}
+}
+
+func assertSingleWebhookRejection(t *testing.T, provider webhookProviderRejectSetup, tc webhookRejectTestCase) {
+	t.Helper()
+	req := httptest.NewRequest(tc.method, "/webhook", strings.NewReader(tc.body))
+	req.ContentLength = -1
+	if provider.header != "" {
+		req.Header.Set(provider.header, "push")
+	}
+	if tc.auth != "" {
+		header, value := webhookTestAuthentication(provider.source, tc.auth, tc.body)
+		req.Header.Set(header, value)
+	}
+	response := httptest.NewRecorder()
+	provider.handle(response, req)
+	if response.Code != tc.status {
+		t.Fatalf("status=%d, want %d", response.Code, tc.status)
 	}
 }
 

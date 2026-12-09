@@ -27,12 +27,13 @@ import (
 )
 
 const (
-	msgParamInvalid    = "common.param_invalid"
-	msgStorageNotFound = "k8s.storage.not_found"
-	msgStorageConflict = "k8s.storage.resource_version_conflict"
-	codeConflict       = 409
-	opTimeout          = 30 * time.Second
-	defaultClassKey    = "storageclass.kubernetes.io/is-default-class"
+	msgParamInvalid     = "common.param_invalid"
+	msgStorageNotFound  = "k8s.storage.not_found"
+	msgStorageConflict  = "k8s.storage.resource_version_conflict"
+	msgPermissionDenied = "k8s.rbac.permission_denied"
+	codeConflict        = 409
+	opTimeout           = 30 * time.Second
+	defaultClassKey     = "storageclass.kubernetes.io/is-default-class"
 	// SQL fragments shared by the snapshot list queries below.
 	whereName     = "name = ?"
 	orderByIdDesc = "id DESC"
@@ -555,7 +556,7 @@ func (h *StorageHandler) sync(c *gin.Context, auditTitle string, fn func(uint64,
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, req.ClusterID, "", rbac.ResourceTypeStorage, rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	rows, err := fn(req.ClusterID, common.GetDataScope(c))
@@ -581,7 +582,7 @@ func (h *StorageHandler) DeletePVC(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeStorage, rbac.ActionDelete) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := h.service(c).DeletePVCWithResourceVersion(id, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
@@ -605,7 +606,7 @@ func (h *StorageHandler) delete(c *gin.Context, auditTitle string, fn func(uint6
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeStorage, rbac.ActionDelete) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := fn(id, common.GetDataScope(c)); err != nil {

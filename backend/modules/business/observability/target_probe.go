@@ -36,7 +36,10 @@ type TargetProbeResult struct {
 	LastError    string     `json:"lastError,omitempty"`
 }
 
-const targetStatusActive = "active"
+const (
+	targetStatusActive    = "active"
+	targetStatusUnhealthy = "unhealthy"
+)
 
 func defaultTargetProbeValidator() *ssrf.Validator {
 	v := ssrf.DefaultValidator()
@@ -173,6 +176,32 @@ func (m *ObservabilityModule) ProbeTarget(c *gin.Context) {
 	common.Success(c, res)
 }
 
+func executeTargetHTTPProbe(ctx context.Context, probeURL string, urlErr error, validator *ssrf.Validator) (healthStatus, status, lastErr string) {
+	if urlErr != nil {
+		return "down", targetStatusUnhealthy, urlErr.Error()
+	}
+	if valErr := validator.ValidateURL(probeURL); valErr != nil {
+		return "down", targetStatusUnhealthy, "ssrf_blocked: " + valErr.Error()
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	client := validator.CreateHTTPClient(5 * time.Second)
+	req, reqErr := http.NewRequestWithContext(probeCtx, http.MethodGet, probeURL, nil)
+	if reqErr != nil {
+		return "down", targetStatusUnhealthy, reqErr.Error()
+	}
+	resp, doErr := client.Do(req)
+	if doErr != nil {
+		return "down", targetStatusUnhealthy, doErr.Error()
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusBadRequest {
+		return "up", targetStatusActive, ""
+	}
+	return "down", targetStatusUnhealthy, fmt.Sprintf("http status %d", resp.StatusCode)
+}
+
 // ProbeTargetRecord probes one target using the given SSRF validator and persists its health fields.
 func (m *ObservabilityModule) ProbeTargetRecord(ctx context.Context, target *MonitoringTarget, validator *ssrf.Validator) (*TargetProbeResult, error) {
 	if target == nil {
@@ -184,37 +213,7 @@ func (m *ObservabilityModule) ProbeTargetRecord(ctx context.Context, target *Mon
 	probeURL, err := buildTargetProbeURL(target.Endpoint, target.MetricsPath)
 	now := time.Now().UTC()
 	started := time.Now()
-	healthStatus := "down"
-	status := "unhealthy"
-	lastErr := ""
-
-	if err != nil {
-		lastErr = err.Error()
-	} else if valErr := validator.ValidateURL(probeURL); valErr != nil {
-		lastErr = "ssrf_blocked: " + valErr.Error()
-	} else {
-		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		client := validator.CreateHTTPClient(5 * time.Second)
-		req, reqErr := http.NewRequestWithContext(probeCtx, http.MethodGet, probeURL, nil)
-		if reqErr != nil {
-			lastErr = reqErr.Error()
-		} else {
-			resp, doErr := client.Do(req)
-			if doErr != nil {
-				lastErr = doErr.Error()
-			} else {
-				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-				_ = resp.Body.Close()
-				if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusBadRequest {
-					healthStatus = "up"
-					status = targetStatusActive
-				} else {
-					lastErr = fmt.Sprintf("http status %d", resp.StatusCode)
-				}
-			}
-		}
-	}
+	healthStatus, status, lastErr := executeTargetHTTPProbe(ctx, probeURL, err, validator)
 
 	latency := time.Since(started).Milliseconds()
 	target.HealthStatus = healthStatus

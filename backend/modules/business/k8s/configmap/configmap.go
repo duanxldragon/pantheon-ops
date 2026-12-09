@@ -23,12 +23,13 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
-	msgConflict     = "k8s.configmap.resource_version_conflict"
-	msgNotFound     = "k8s.configmap.not_found"
-	msgUpdateFailed = "k8s.configmap.update_failed"
-	codeConflict    = 409
-	opTimeout       = 30 * time.Second
+	msgParamInvalid     = "common.param_invalid"
+	msgConflict         = "k8s.configmap.resource_version_conflict"
+	msgNotFound         = "k8s.configmap.not_found"
+	msgUpdateFailed     = "k8s.configmap.update_failed"
+	msgPermissionDenied = "k8s.rbac.permission_denied"
+	codeConflict        = 409
+	opTimeout           = 30 * time.Second
 )
 
 // ConfigMapItem summarizes a Kubernetes ConfigMap.
@@ -272,7 +273,7 @@ func classifyK8sError(err error, fallbackKey string) error {
 	case apierrors.IsNotFound(err):
 		return common.NewNotFound(msgNotFound)
 	case apierrors.IsForbidden(err):
-		return common.NewForbidden("k8s.rbac.permission_denied")
+		return common.NewForbidden(msgPermissionDenied)
 	case apierrors.IsInvalid(err) || apierrors.IsBadRequest(err):
 		return common.NewBadRequest(msgParamInvalid)
 	default:
@@ -376,7 +377,7 @@ func (h *ConfigMapHandler) Create(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeConfigMap, rbac.ActionCreate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	resp, err := h.service(c).Create(clusterID, namespace, req, common.GetDataScope(c))
@@ -407,7 +408,7 @@ func (h *ConfigMapHandler) Update(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeConfigMap, rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	resp, err := h.service(c).Update(clusterID, namespace, c.Param("name"), req, common.GetDataScope(c))
@@ -433,7 +434,7 @@ func (h *ConfigMapHandler) Delete(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeConfigMap, rbac.ActionDelete) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := h.service(c).DeleteWithResourceVersion(clusterID, namespace, c.Param("name"), c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {

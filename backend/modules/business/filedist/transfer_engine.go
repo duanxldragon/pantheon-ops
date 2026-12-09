@@ -22,7 +22,7 @@ type TransferEngine struct {
 	wg             sync.WaitGroup
 	stopOnce       sync.Once
 	startOnce      sync.Once
-	ctx            context.Context
+	ctxFn          func() context.Context
 	cancel         context.CancelFunc
 	activeMu       sync.Mutex
 	active         map[uint64]*activeTransfer
@@ -71,19 +71,27 @@ func NewTransferEngine(db *gorm.DB, storageService *StorageService, workers int)
 		workers:        workers,
 		taskQueue:      make(chan *TransferTask, 100),
 		stopCh:         make(chan struct{}),
-		ctx:            ctx,
+		ctxFn:          func() context.Context { return ctx },
 		cancel:         cancel,
 		active:         make(map[uint64]*activeTransfer),
 		upload:         uploadSFTP,
 	}
 }
 
+func (e *TransferEngine) engineContext() context.Context {
+	if e.ctxFn != nil {
+		return e.ctxFn()
+	}
+	return context.Background()
+}
+
 // Start begins processing transfer tasks.
 func (e *TransferEngine) Start(ctx context.Context) {
 	e.startOnce.Do(func() {
+		engineCtx := e.engineContext()
 		for i := 0; i < e.workers; i++ {
 			e.wg.Add(1)
-			go e.worker(e.ctx, i)
+			go e.worker(engineCtx, i)
 		}
 		go func() {
 			select {
@@ -109,7 +117,8 @@ func (e *TransferEngine) SubmitTask(task *TransferTask) error {
 	if task == nil {
 		return fmt.Errorf("invalid_task")
 	}
-	if e.ctx.Err() != nil {
+	engineCtx := e.engineContext()
+	if engineCtx.Err() != nil {
 		return fmt.Errorf("engine_stopped")
 	}
 	// Block instead of rejecting when the buffer is momentarily full: a task
@@ -120,7 +129,7 @@ func (e *TransferEngine) SubmitTask(task *TransferTask) error {
 		return nil
 	case <-e.stopCh:
 		return fmt.Errorf("engine_stopped")
-	case <-e.ctx.Done():
+	case <-engineCtx.Done():
 		return fmt.Errorf("engine_stopped")
 	}
 }
@@ -239,7 +248,7 @@ func uploadSFTP(ctx context.Context, config SFTPConfig, localPath, remotePath st
 // operation or wins the persistent parent/target claim before IO can start.
 func (e *TransferEngine) beginTransfer(ctx context.Context, task *TransferTask) (context.Context, func(), bool) {
 	ctx, cancel := context.WithCancel(ctx)
-	stop := context.AfterFunc(e.ctx, cancel)
+	stop := context.AfterFunc(e.engineContext(), cancel)
 	operation := &activeTransfer{taskID: task.TaskID, cancel: cancel}
 	e.activeMu.Lock()
 	if _, exists := e.active[task.ID]; exists {
@@ -324,7 +333,8 @@ func (e *TransferEngine) handleTransferError(task *TransferTask, errorMsg string
 }
 
 func (e *TransferEngine) handleTransferErrorContext(ctx context.Context, task *TransferTask, errorMsg string, release func()) {
-	if ctx.Err() != nil || e.ctx.Err() != nil {
+	engineCtx := e.engineContext()
+	if ctx.Err() != nil || engineCtx.Err() != nil {
 		e.finishTarget(task.ID, statusFailed, 0, executionInterruptedKey)
 		return
 	}
@@ -346,7 +356,7 @@ func (e *TransferEngine) handleTransferErrorContext(ctx context.Context, task *T
 		case <-ctx.Done():
 			e.finishTarget(task.ID, statusFailed, 0, executionInterruptedKey)
 			return
-		case <-e.ctx.Done():
+		case <-engineCtx.Done():
 			e.finishTarget(task.ID, statusFailed, 0, executionInterruptedKey)
 			return
 		}

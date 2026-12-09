@@ -114,55 +114,61 @@ func TestServiceLinkHTTPResultHonorsCanceledRequest(t *testing.T) {
 }
 
 func TestServiceLinkHTTPClassifiesDomainAndInfrastructureFailures(t *testing.T) {
-	t.Run("invalid-association", func(t *testing.T) {
-		db, svc, task, _, instance := serviceLinkDraftFixture(t)
-		before := linkedServiceFacts(t, db)
-		response := serviceLinkHTTP(t, svc, http.MethodPut, fmt.Sprintf("/tasks/%d", task.ID), map[string]any{"serviceId": instance.ServiceID})
-		if response.Code != common.CodeParamInvalid || response.Message != errDeployServiceLinkInvalid {
-			t.Fatalf("invalid association response: %+v", response)
-		}
-		if linkedServiceFacts(t, db) != before {
-			t.Fatal("invalid HTTP association changed facts")
-		}
-	})
-	t.Run("stale-owner-result-and-resume", func(t *testing.T) {
-		db, svc, task, owner, instance := startedServiceLink(t)
-		version := "new-operator-version"
-		if _, err := owner.UpdateInstance(instance.ID, serviceowner.UpdateInstanceRequest{DesiredVersion: &version}, "2", nil); err != nil {
-			t.Fatal(err)
-		}
-		before := linkedServiceFacts(t, db)
-		response := serviceLinkHTTP(t, svc, http.MethodPost, fmt.Sprintf("/task-hosts/%d/result", task.Hosts[0].ID), MarkHostResultRequest{Status: TaskHostStatusSuccess, ExecutionVersion: task.Hosts[0].ExecutionVersion})
-		if response.Code != 409 || response.Message != stateStaleKey {
-			t.Fatalf("stale owner response: %+v", response)
-		}
-		if linkedServiceFacts(t, db) != before {
-			t.Fatal("stale HTTP result changed facts")
-		}
-		paused, err := svc.PauseTask(task.ID, "1", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		before = linkedServiceFacts(t, db)
-		response = serviceLinkHTTP(t, svc, http.MethodPost, fmt.Sprintf("/tasks/%d/resume", task.ID), TaskCommandRequest{StateVersion: paused.StateVersion})
-		if response.Code != 409 || response.Message != stateStaleKey {
-			t.Fatalf("stale owner resume response: %+v", response)
-		}
-		if linkedServiceFacts(t, db) != before {
-			t.Fatal("stale HTTP resume changed facts")
-		}
-	})
-	t.Run("infrastructure", func(t *testing.T) {
-		db, svc, task, owner, instance := serviceLinkDraftFixture(t)
-		linkDraft(t, svc, task, instance)
-		svc.SetServiceReader(&failingLinkReader{Reader: owner, owner: owner, kind: "service", failure: errors.New("injected owner connection failure")})
-		before := linkedServiceFacts(t, db)
-		response := serviceLinkHTTP(t, svc, http.MethodPut, fmt.Sprintf("/tasks/%d", task.ID), map[string]any{"serviceId": instance.ServiceID, "serviceInstanceId": instance.ID})
-		if response.Code != common.CodeError {
-			t.Fatalf("infrastructure misclassified: %+v", response)
-		}
-		if linkedServiceFacts(t, db) != before {
-			t.Fatal("failed HTTP infrastructure request changed facts")
-		}
-	})
+	t.Run("invalid-association", testServiceLinkHTTPInvalidAssociation)
+	t.Run("stale-owner-result-and-resume", testServiceLinkHTTPStaleOwnerResultAndResume)
+	t.Run("infrastructure", testServiceLinkHTTPInfrastructureFailure)
+}
+
+func testServiceLinkHTTPInvalidAssociation(t *testing.T) {
+	db, svc, task, _, instance := serviceLinkDraftFixture(t)
+	before := linkedServiceFacts(t, db)
+	response := serviceLinkHTTP(t, svc, http.MethodPut, fmt.Sprintf("/tasks/%d", task.ID), map[string]any{"serviceId": instance.ServiceID})
+	if response.Code != common.CodeParamInvalid || response.Message != errDeployServiceLinkInvalid {
+		t.Fatalf("invalid association response: %+v", response)
+	}
+	if linkedServiceFacts(t, db) != before {
+		t.Fatal("invalid HTTP association changed facts")
+	}
+}
+
+func testServiceLinkHTTPStaleOwnerResultAndResume(t *testing.T) {
+	db, svc, task, owner, instance := startedServiceLink(t)
+	version := "new-operator-version"
+	if _, err := owner.UpdateInstance(instance.ID, serviceowner.UpdateInstanceRequest{DesiredVersion: &version}, "2", nil); err != nil {
+		t.Fatal(err)
+	}
+	before := linkedServiceFacts(t, db)
+	response := serviceLinkHTTP(t, svc, http.MethodPost, fmt.Sprintf("/task-hosts/%d/result", task.Hosts[0].ID), MarkHostResultRequest{Status: TaskHostStatusSuccess, ExecutionVersion: task.Hosts[0].ExecutionVersion})
+	if response.Code != 409 || response.Message != stateStaleKey {
+		t.Fatalf("stale owner response: %+v", response)
+	}
+	if linkedServiceFacts(t, db) != before {
+		t.Fatal("stale HTTP result changed facts")
+	}
+	paused, err := svc.PauseTask(task.ID, "1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before = linkedServiceFacts(t, db)
+	response = serviceLinkHTTP(t, svc, http.MethodPost, fmt.Sprintf("/tasks/%d/resume", task.ID), TaskCommandRequest{StateVersion: paused.StateVersion})
+	if response.Code != 409 || response.Message != stateStaleKey {
+		t.Fatalf("stale owner resume response: %+v", response)
+	}
+	if linkedServiceFacts(t, db) != before {
+		t.Fatal("stale HTTP resume changed facts")
+	}
+}
+
+func testServiceLinkHTTPInfrastructureFailure(t *testing.T) {
+	db, svc, task, owner, instance := serviceLinkDraftFixture(t)
+	linkDraft(t, svc, task, instance)
+	svc.SetServiceReader(&failingLinkReader{Reader: owner, owner: owner, kind: "service", failure: errors.New("injected owner connection failure")})
+	before := linkedServiceFacts(t, db)
+	response := serviceLinkHTTP(t, svc, http.MethodPut, fmt.Sprintf("/tasks/%d", task.ID), map[string]any{"serviceId": instance.ServiceID, "serviceInstanceId": instance.ID})
+	if response.Code != common.CodeError {
+		t.Fatalf("infrastructure misclassified: %+v", response)
+	}
+	if linkedServiceFacts(t, db) != before {
+		t.Fatal("failed HTTP infrastructure request changed facts")
+	}
 }

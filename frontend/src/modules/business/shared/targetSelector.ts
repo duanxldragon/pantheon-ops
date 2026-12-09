@@ -43,8 +43,11 @@ export function hostToTargetOption(host: HostRow): ContextSelectorOption {
   return { id: String(host.id), source: 'host', label: `${host.hostname} · ${host.ip}`, disabled: !['assigned', 'online'].includes(host.status) };
 }
 
+export type TargetFailureKind = 'error' | 'forbidden';
+export type TargetFailureState = TargetFailureKind | null;
+
 /** Classify a lookup/resolve failure into a displayable state. */
-export function classifyTargetFailure(error: unknown): 'error' | 'forbidden' {
+export function classifyTargetFailure(error: unknown): TargetFailureKind {
   return isForbiddenRequestError(error) ? 'forbidden' : 'error';
 }
 
@@ -83,10 +86,10 @@ export interface UseBusinessTargetSelector {
   page: number;
   keyword: string;
   loading: boolean;
-  lookupFailed: 'error' | 'forbidden' | null;
+  lookupFailed: TargetFailureState;
   resolving: boolean;
   resolution: DeployTargetResolution | null;
-  failure: 'error' | 'forbidden' | null;
+  failure: TargetFailureState;
   onSearch: (keyword: string) => void;
   onPage: (page: number) => void;
   reload: () => void;
@@ -115,14 +118,14 @@ export function useBusinessTargetSelector({ scopeId, initial, initialHostIds, on
   });
   const [hosts, setHosts] = useState<HostRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPageState] = useState(1);
-  const [keyword, setKeywordState] = useState('');
+  const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(true);
-  const [lookupFailed, setLookupFailed] = useState<'error' | 'forbidden' | null>(null);
+  const [lookupFailed, setLookupFailed] = useState<TargetFailureState>(null);
   const [retry, setRetry] = useState(0);
   const [resolving, setResolving] = useState(false);
   const [resolution, setResolution] = useState<DeployTargetResolution | null>(null);
-  const [failure, setFailure] = useState<'error' | 'forbidden' | null>(null);
+  const [failure, setFailure] = useState<TargetFailureState>(null);
   const generation = useRef(0);
   const resolver = useRef<AbortController | null>(null);
 
@@ -174,13 +177,13 @@ export function useBusinessTargetSelector({ scopeId, initial, initialHostIds, on
   const onSearch = (value: string) => {
     setHosts([]);
     setLoading(true);
-    setKeywordState(value);
-    setPageState(1);
+    setKeyword(value);
+    setPage(1);
   };
   const onPage = (value: number) => {
     setHosts([]);
     setLoading(true);
-    setPageState(value);
+    setPage(value);
   };
   const reload = () => setRetry((value) => value + 1);
 

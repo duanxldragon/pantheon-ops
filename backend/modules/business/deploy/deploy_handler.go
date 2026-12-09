@@ -26,6 +26,7 @@ const (
 	errDeployPackageNotFound  = "deploypackage.not_found"
 	// msgTaskEventsFailed is the visible error key for event-log retrieval.
 	msgTaskEventsFailed = "deploytask.events_failed"
+	msgTaskLogsFailed   = "deploytask.logs_failed"
 	packageIDRoute      = "/packages/:id"
 	templateIDRoute     = "/templates/:id"
 	taskIDRoute         = "/tasks/:id"
@@ -825,7 +826,7 @@ func (h *DeployHandler) ListTaskLogs(c *gin.Context) {
 	}
 	reads := h.svc(c).targetRequestService(c.Request.Context())
 	if _, err := reads.loadVisibleTask(id, common.GetDataScope(c)); err != nil {
-		failDeployTaskError(c, err, "deploytask.logs_failed")
+		failDeployTaskError(c, err, msgTaskLogsFailed)
 		return
 	}
 	after, filter, err := parseTaskLogQuery(c)
@@ -835,12 +836,12 @@ func (h *DeployHandler) ListTaskLogs(c *gin.Context) {
 	}
 	chunks, err := reads.loadScopedLogChunks(id, after, filter, common.GetDataScope(c))
 	if err != nil {
-		failDeployTaskError(c, err, "deploytask.logs_failed")
+		failDeployTaskError(c, err, msgTaskLogsFailed)
 		return
 	}
 	items, clipped, err := reads.safeTaskLogItems(id, chunks)
 	if err != nil {
-		failDeployTaskError(c, err, "deploytask.logs_failed")
+		failDeployTaskError(c, err, msgTaskLogsFailed)
 		return
 	}
 	c.Header("Cache-Control", "no-store")

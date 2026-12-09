@@ -13,27 +13,55 @@ const fields: Record<QuerySourceKind, { field: string; op: string; values?: stri
 export function validQueryTime(value: QueryTime): boolean {
   if (!value || typeof value !== 'object') return false;
   if (value.mode === 'relative') return durations.includes(value.duration) && Object.keys(value).every((key) => key === 'mode' || key === 'duration');
-  if (value.mode !== 'absolute' || typeof value.start !== 'string' || typeof value.end !== 'string' || !/Z$/.test(value.start) || !/Z$/.test(value.end)) return false;
+  if (value.mode !== 'absolute' || typeof value.start !== 'string' || typeof value.end !== 'string' || !value.start.endsWith('Z') || !value.end.endsWith('Z')) return false;
   const start = Date.parse(value.start), end = Date.parse(value.end);
   return Number.isFinite(start) && Number.isFinite(end) && end > start && end - start <= 86400000 && Object.keys(value).every((key) => ['mode', 'start', 'end'].includes(key));
 }
 
+const RECIPE_KEYS = new Set(['version', 'sourceKind', 'rules', 'time', 'limit', 'resultMode']);
+const RULE_KEYS = new Set(['field', 'op', 'value']);
+
+function copySingleRecipeRule(
+  rule: QueryRecipe['rules'][number],
+  kind: QuerySourceKind,
+): QueryRecipe['rules'][number] | null {
+  if (!rule || typeof rule !== 'object' || Object.keys(rule).some((key) => !RULE_KEYS.has(key))) {
+    return null;
+  }
+  const field = fields[kind].find((item) => item.field === rule.field && item.op === rule.op);
+  if (!field) return null;
+  if (field.values) {
+    if (!field.values.includes(rule.value ?? '')) return null;
+    return { field: field.field, op: field.op, value: rule.value };
+  }
+  if (rule.value !== undefined && rule.value !== '') return null;
+  return { field: field.field, op: field.op };
+}
+
+function hasValidRecipeEnvelope(value: QueryRecipe, kind: QuerySourceKind): boolean {
+  if (value?.version !== 1 || value.sourceKind !== kind || !Object.hasOwn(fields, kind)) return false;
+  if (value.resultMode !== 'table' || !validQueryTime(value.time)) return false;
+  const max = kind === 'loki' ? 5000 : 1000;
+  if (!Number.isInteger(value.limit) || value.limit < 1 || value.limit > max) return false;
+  if (!Array.isArray(value.rules) || value.rules.length < 1 || value.rules.length > 16) return false;
+  return Object.keys(value).every((key) => RECIPE_KEYS.has(key));
+}
+
+function hasValidCopiedRuleSet(rules: QueryRecipe['rules'], kind: QuerySourceKind): boolean {
+  if (kind !== 'loki') return rules.length === 1;
+  return rules.length <= 2 && rules.some((rule) => rule.field === 'stream');
+}
+
 // This is a defensive DTO whitelist, not a query compiler or an authorization oracle.
 export function copyQueryRecipe(value: QueryRecipe, kind: QuerySourceKind): QueryRecipe | null {
-  if (!value || value.version !== 1 || value.sourceKind !== kind || !Object.hasOwn(fields, kind) || value.resultMode !== 'table' || !validQueryTime(value.time)) return null;
-  const max = kind === 'loki' ? 5000 : 1000;
-  if (!Number.isInteger(value.limit) || value.limit < 1 || value.limit > max || !Array.isArray(value.rules) || value.rules.length < 1 || value.rules.length > 16) return null;
-  if (Object.keys(value).some((key) => !['version', 'sourceKind', 'rules', 'time', 'limit', 'resultMode'].includes(key))) return null;
+  if (!hasValidRecipeEnvelope(value, kind)) return null;
   const rules: QueryRecipe['rules'] = [];
   for (const rule of value.rules) {
-    if (!rule || Object.keys(rule).some((key) => !['field', 'op', 'value'].includes(key))) return null;
-    const field = fields[kind].find((item) => item.field === rule.field && item.op === rule.op);
-    if (!field || (field.values ? !field.values.includes(rule.value ?? '') : rule.value !== undefined && rule.value !== '')) return null;
-    if (rules.some((item) => item.field === rule.field)) return null;
-    rules.push({ field: field.field, op: field.op, ...(field.values ? { value: rule.value } : {}) });
+    const copied = copySingleRecipeRule(rule, kind);
+    if (!copied || rules.some((item) => item.field === copied.field)) return null;
+    rules.push(copied);
   }
-  if (kind !== 'loki' && rules.length !== 1) return null;
-  if (kind === 'loki' && (rules.length > 2 || !rules.some((rule) => rule.field === 'stream'))) return null;
+  if (!hasValidCopiedRuleSet(rules, kind)) return null;
   return { version: 1, sourceKind: kind, rules, time: { ...value.time }, limit: value.limit, resultMode: 'table' };
 }
 
@@ -67,7 +95,7 @@ export function copyWorkspaceRow(value: QueryHistoryRow | SavedViewRow, tab: 'hi
 }
 
 export function supportedQueryCatalog(catalog: QueryCatalog, kind: QuerySourceKind): boolean {
-  return Boolean(catalog && catalog.version === 1 && catalog.sourceKind === kind && fields[kind] && Array.isArray(catalog.fields)
+  return Boolean(catalog?.version === 1 && catalog.sourceKind === kind && fields[kind] && Array.isArray(catalog.fields)
     && catalog.fields.length === fields[kind].length && fields[kind].every((item) => catalog.fields.some((candidate) => candidate.field === item.field
       && Array.isArray(candidate.ops) && candidate.ops.length === 1 && candidate.ops[0] === item.op
       && (item.values ? candidate.values?.length === item.values.length && item.values.every((value) => candidate.values?.includes(value)) : !candidate.values?.length)))

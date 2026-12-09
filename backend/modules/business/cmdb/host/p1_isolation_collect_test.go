@@ -53,8 +53,7 @@ type recordingCredentialResolver struct {
 
 func (r *recordingCredentialResolver) ResolveHostCredential(
 	ctx context.Context,
-	credentialID uint64,
-	hostBusinessScopeID uint64,
+	credentialID, hostBusinessScopeID uint64,
 	dataScope *common.DataScopeReq,
 ) (ResolvedSSHCredential, error) {
 	r.gotTenant = tenantcontext.From(ctx)

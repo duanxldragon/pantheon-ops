@@ -15,7 +15,10 @@ const (
 	argocdPagePermission = "business:cicd:argocd:list"
 	// i18nRowWhere locates one i18n entry. The column names are fixed SQL text, the
 	// values reach the statement only through bind parameters.
-	i18nRowWhere = "module = ? AND locale = ? AND `key` = ?"
+	i18nRowWhere          = "module = ? AND locale = ? AND `key` = ?"
+	menuPathWhereClause   = "path = ?"
+	argocdActionCreateKey = "operations.cicd.argocd.action.create"
+	argocdActionDeleteKey = "operations.cicd.argocd.action.delete"
 )
 
 type argocdI18nSeed struct {
@@ -50,7 +53,7 @@ func SeedMenus(db *gorm.DB) error {
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range argocdMenuSeeds {
 			var menuID uint64
-			if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+			if err := tx.Table("system_menu").Select("id").Where(menuPathWhereClause, seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
 				return err
 			}
 			payload := map[string]any{
@@ -74,7 +77,7 @@ func SeedMenus(db *gorm.DB) error {
 				if err := tx.Table("system_menu").Create(payload).Error; err != nil {
 					return err
 				}
-				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+				if err := tx.Table("system_menu").Select("id").Where(menuPathWhereClause, seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
 					return err
 				}
 			} else if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
@@ -100,7 +103,7 @@ func SeedMenus(db *gorm.DB) error {
 // assignable to a non-admin role.
 func seedArgocdActionMenus(tx *gorm.DB) error {
 	var parentID uint64
-	if err := tx.Table("system_menu").Select("id").Where("path = ?", argocdMenuPath).Limit(1).Pluck("id", &parentID).Error; err != nil {
+	if err := tx.Table("system_menu").Select("id").Where(menuPathWhereClause, argocdMenuPath).Limit(1).Pluck("id", &parentID).Error; err != nil {
 		return err
 	}
 	if parentID == 0 {
@@ -111,8 +114,8 @@ func seedArgocdActionMenus(tx *gorm.DB) error {
 		perm     string
 		sort     int
 	}{
-		{"operations.cicd.argocd.action.create", "business:cicd:argocd:create", 1},
-		{"operations.cicd.argocd.action.delete", "business:cicd:argocd:delete", 2},
+		{argocdActionCreateKey, "business:cicd:argocd:create", 1},
+		{argocdActionDeleteKey, "business:cicd:argocd:delete", 2},
 	}
 	for _, action := range actions {
 		var actionID uint64
@@ -160,10 +163,10 @@ func seedArgocdI18n(db *gorm.DB) error {
 	seeds := []argocdI18nSeed{
 		{Locale: "zh-CN", Group: "menu", Key: argocdMenuTitleKey, Value: "ArgoCD 应用交付"},
 		{Locale: "en-US", Group: "menu", Key: argocdMenuTitleKey, Value: "ArgoCD App Delivery"},
-		{Locale: "zh-CN", Group: "menu", Key: "operations.cicd.argocd.action.create", Value: "创建/同步应用"},
-		{Locale: "en-US", Group: "menu", Key: "operations.cicd.argocd.action.create", Value: "Create / Sync Application"},
-		{Locale: "zh-CN", Group: "menu", Key: "operations.cicd.argocd.action.delete", Value: "删除应用"},
-		{Locale: "en-US", Group: "menu", Key: "operations.cicd.argocd.action.delete", Value: "Delete Application"},
+		{Locale: "zh-CN", Group: "menu", Key: argocdActionCreateKey, Value: "创建/同步应用"},
+		{Locale: "en-US", Group: "menu", Key: argocdActionCreateKey, Value: "Create / Sync Application"},
+		{Locale: "zh-CN", Group: "menu", Key: argocdActionDeleteKey, Value: "删除应用"},
+		{Locale: "en-US", Group: "menu", Key: argocdActionDeleteKey, Value: "Delete Application"},
 		{Locale: "zh-CN", Group: "error", Key: "business.cicd.application.syncInProgress", Value: "应用正在同步，请等待当前操作完成"},
 		{Locale: "en-US", Group: "error", Key: "business.cicd.application.syncInProgress", Value: "The application is syncing. Wait for the current operation to finish."},
 		{Locale: "zh-CN", Group: "error", Key: "business.cicd.application.syncObservationTimeout", Value: "同步结果观察超时；结果未知，请核对 ArgoCD 实际状态"},

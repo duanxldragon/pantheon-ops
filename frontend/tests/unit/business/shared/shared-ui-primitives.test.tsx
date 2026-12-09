@@ -143,7 +143,7 @@ describe('business shared UI primitives', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(sockets.length).toBe(1);
+    expect(sockets).toHaveLength(1);
 
     // Browser fires onerror followed immediately by onclose: viewer must stay in error state, not empty.
     act(() => {
@@ -157,12 +157,12 @@ describe('business shared UI primitives', () => {
     fireEvent.change(input, { target: { value: 'a' } });
     fireEvent.change(input, { target: { value: 'ap' } });
     fireEvent.change(input, { target: { value: 'app' } });
-    expect(sockets.length).toBe(1);
+    expect(sockets).toHaveLength(1);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(450);
     });
-    expect(sockets.length).toBe(2);
+    expect(sockets).toHaveLength(2);
     expect(sockets[1].url).toContain('container=app');
   });
 });

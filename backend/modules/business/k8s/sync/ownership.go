@@ -50,20 +50,20 @@ func CanonicalSpecChecksum(spec map[string]any) (string, datatypes.JSON) {
 //     the external observation.
 //  3. Controlled-Collab resources compare `desired_spec_json` vs observed
 //     `external_spec_json` and emit drift events when diverged.
+type snapshotDriftScope struct {
+	tenantID  uint64
+	sourceID  uint64
+	clusterID uint64
+	now       time.Time
+}
+
 func MergeResourceSnapshot(
 	tenantID, sourceID, clusterID uint64,
 	existing *SyncResourceState,
 	incoming DiscoveredResource,
 	now time.Time,
 ) (SyncResourceState, []SyncDriftEvent, bool) {
-	specCopy := make(map[string]any, len(incoming.Spec)+1)
-	for k, v := range incoming.Spec {
-		specCopy[k] = v
-	}
-	if len(incoming.ExternalLabels) > 0 {
-		specCopy["externalLabels"] = incoming.ExternalLabels
-	}
-	checksum, specJSON := CanonicalSpecChecksum(specCopy)
+	specCopy, checksum, specJSON := prepareIncomingSpec(incoming)
 	ownership := strings.TrimSpace(incoming.OwnershipMode)
 	if ownership == "" {
 		ownership = OwnershipExternalAuthoritative
@@ -98,33 +98,64 @@ func MergeResourceSnapshot(
 	merged.ExternalUID = strings.TrimSpace(incoming.ExternalUID)
 	merged.ResourceVersion = strings.TrimSpace(incoming.ResourceVersion)
 	merged.ExternalSpecJSON = specJSON
+	merged.Checksum = checksum
 	merged.LastSeenAt = now
 	merged.DeletedAtExt = nil
 	merged.UpdatedAt = now
 
-	var drifts []SyncDriftEvent
-	changed := existing.Checksum != checksum ||
+	changed := hasObservationChanged(existing, &merged)
+	recoverLifecycleIfReappeared(&merged)
+	drifts := collectSnapshotDrifts(snapshotDriftScope{
+		tenantID:  tenantID,
+		sourceID:  sourceID,
+		clusterID: clusterID,
+		now:       now,
+	}, existing, &merged, specCopy)
+	if len(drifts) > 0 {
+		merged.LifecycleState = LifecycleDrifted
+	}
+
+	return merged, drifts, changed
+}
+
+func prepareIncomingSpec(incoming DiscoveredResource) (map[string]any, string, datatypes.JSON) {
+	specCopy := make(map[string]any, len(incoming.Spec)+1)
+	for k, v := range incoming.Spec {
+		specCopy[k] = v
+	}
+	if len(incoming.ExternalLabels) > 0 {
+		specCopy["externalLabels"] = incoming.ExternalLabels
+	}
+	checksum, specJSON := CanonicalSpecChecksum(specCopy)
+	return specCopy, checksum, specJSON
+}
+
+func hasObservationChanged(existing, merged *SyncResourceState) bool {
+	return existing.Checksum != merged.Checksum ||
 		existing.ExternalUID != merged.ExternalUID ||
 		existing.ResourceVersion != merged.ResourceVersion ||
 		existing.LifecycleState == LifecycleUnreachable ||
 		existing.LifecycleState == LifecycleDeleted
+}
 
-	// Recover from Unreachable or Deleted when the resource reappears.
-	if merged.LifecycleState == LifecycleUnreachable || merged.LifecycleState == LifecycleDeleted {
-		if merged.BusinessScopeID > 0 || merged.Owner != "" || merged.AppName != "" {
-			merged.LifecycleState = LifecycleManaged
-		} else {
-			merged.LifecycleState = LifecycleDiscovered
-		}
+func recoverLifecycleIfReappeared(merged *SyncResourceState) {
+	if merged.LifecycleState != LifecycleUnreachable && merged.LifecycleState != LifecycleDeleted {
+		return
 	}
+	if merged.BusinessScopeID > 0 || merged.Owner != "" || merged.AppName != "" {
+		merged.LifecycleState = LifecycleManaged
+		return
+	}
+	merged.LifecycleState = LifecycleDiscovered
+}
 
-	// Detect UID replacement (recreated out-of-band resource with same name).
-	if existing.ExternalUID != "" && merged.ExternalUID != "" && existing.ExternalUID != merged.ExternalUID {
-		merged.LifecycleState = LifecycleDrifted
+func collectSnapshotDrifts(scope snapshotDriftScope, existing, merged *SyncResourceState, specCopy map[string]any) []SyncDriftEvent {
+	var drifts []SyncDriftEvent
+	if hasExternalUIDReplaced(existing, merged) {
 		drifts = append(drifts, SyncDriftEvent{
-			TenantID:        tenantID,
-			SourceID:        sourceID,
-			ClusterID:       clusterID,
+			TenantID:        scope.tenantID,
+			SourceID:        scope.sourceID,
+			ClusterID:       scope.clusterID,
 			ResourceStateID: existing.ID,
 			ResourceKind:    merged.ResourceKind,
 			Namespace:       merged.Namespace,
@@ -135,26 +166,20 @@ func MergeResourceSnapshot(
 			ExpectedValue:   existing.ExternalUID,
 			ObservedValue:   merged.ExternalUID,
 			Status:          DriftStatusOpen,
-			DetectedAt:      now,
+			DetectedAt:      scope.now,
 		})
 	}
-
-	// Controlled-collab drift check: desired_spec_json vs observed external_spec_json.
 	if merged.OwnershipMode == OwnershipControlledCollab && len(existing.DesiredSpecJSON) > 0 {
-		if drift := detectDesiredSpecDrift(tenantID, sourceID, clusterID, existing, specCopy, now); drift != nil {
-			merged.LifecycleState = LifecycleDrifted
+		if drift := detectDesiredSpecDrift(scope.tenantID, scope.sourceID, scope.clusterID, existing, specCopy, scope.now); drift != nil {
 			drifts = append(drifts, *drift)
 		}
 	}
-
-	// Managed external-authoritative resource: detect high-signal runtime topology/version drift.
-	if merged.OwnershipMode == OwnershipExternalAuthoritative && existing.LifecycleState == LifecycleManaged && existing.Checksum != "" && existing.Checksum != checksum {
+	if shouldInspectManagedExternalDrift(existing, merged) {
 		if field, oldVal, newVal, drifted := detectSignificantFieldChange(existing.ExternalSpecJSON, specCopy); drifted {
-			merged.LifecycleState = LifecycleDrifted
 			drifts = append(drifts, SyncDriftEvent{
-				TenantID:        tenantID,
-				SourceID:        sourceID,
-				ClusterID:       clusterID,
+				TenantID:        scope.tenantID,
+				SourceID:        scope.sourceID,
+				ClusterID:       scope.clusterID,
 				ResourceStateID: existing.ID,
 				ResourceKind:    merged.ResourceKind,
 				Namespace:       merged.Namespace,
@@ -165,13 +190,22 @@ func MergeResourceSnapshot(
 				ExpectedValue:   oldVal,
 				ObservedValue:   newVal,
 				Status:          DriftStatusOpen,
-				DetectedAt:      now,
+				DetectedAt:      scope.now,
 			})
 		}
 	}
+	return drifts
+}
 
-	merged.Checksum = checksum
-	return merged, drifts, changed
+func hasExternalUIDReplaced(existing, merged *SyncResourceState) bool {
+	return existing.ExternalUID != "" && merged.ExternalUID != "" && existing.ExternalUID != merged.ExternalUID
+}
+
+func shouldInspectManagedExternalDrift(existing, merged *SyncResourceState) bool {
+	return merged.OwnershipMode == OwnershipExternalAuthoritative &&
+		existing.LifecycleState == LifecycleManaged &&
+		existing.Checksum != "" &&
+		existing.Checksum != merged.Checksum
 }
 
 func detectDesiredSpecDrift(tenantID, sourceID, clusterID uint64, existing *SyncResourceState, observed map[string]any, now time.Time) *SyncDriftEvent {

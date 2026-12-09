@@ -4,12 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { isForbiddenRequestError } from '../../../api/request';
 
 interface BusinessDetailErrorProps {
-  error: unknown;
-  missing: boolean;
-  missingText?: string;
-  listPath: string;
-  listLabel?: string;
-  onRetry: () => void;
+  readonly error: unknown;
+  readonly missing: boolean;
+  readonly missingText?: string;
+  readonly listPath: string;
+  readonly listLabel?: string;
+  readonly onRetry: () => void;
 }
 
 export default function BusinessDetailError({
@@ -19,20 +19,31 @@ export default function BusinessDetailError({
   listPath,
   listLabel,
   onRetry,
-}: BusinessDetailErrorProps) {
+}: Readonly<BusinessDetailErrorProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const forbidden = isForbiddenRequestError(error);
-  const title = missingText ? '404' : t('common.notFound');
+
+  let status: '403' | '404' | 'error' = 'error';
+  let resultTitle = t('common.loadFailed');
+  let subTitle: string | undefined = t('common.loadFailedDesc');
+
+  if (forbidden) {
+    status = '403';
+    resultTitle = '403';
+    subTitle = t('common.forbidden');
+  } else if (missing) {
+    status = '404';
+    resultTitle = missingText ? '404' : t('common.notFound');
+    subTitle = missingText;
+  }
 
   return (
     <Result
       className="page-result"
-      status={forbidden ? '403' : missing ? '404' : 'error'}
-      title={forbidden ? '403' : missing ? title : t('common.loadFailed')}
-      subTitle={
-        forbidden ? t('common.forbidden') : missing ? missingText : t('common.loadFailedDesc')
-      }
+      status={status}
+      title={resultTitle}
+      subTitle={subTitle}
       extra={
         <Space wrap>
           <Button type="primary" onClick={() => navigate(listPath)}>

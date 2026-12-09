@@ -12,7 +12,9 @@ import (
 	k8spkg "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/pkg"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/kubernetes"
@@ -98,17 +100,40 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 		return nil, err
 	}
 
+	clusterVersion, clusterRes := discoverClusterSkeleton(clientset, source)
 	result := &DiscoveryResult{
-		Resources: make([]DiscoveredResource, 0, 32),
+		Resources:      make([]DiscoveredResource, 0, 32),
+		ClusterVersion: clusterVersion,
 	}
+	result.Resources = append(result.Resources, clusterRes)
 
-	// 1. Cluster metadata skeleton
+	coreRes, err := a.discoverCoreClusterResources(ctx, clientset, source.TargetRefID)
+	if err != nil {
+		return nil, err
+	}
+	result.Resources = append(result.Resources, coreRes...)
+
+	workloadRes, err := a.discoverWorkloadResources(ctx, clientset, source.TargetRefID)
+	if err != nil {
+		return nil, err
+	}
+	result.Resources = append(result.Resources, workloadRes...)
+
+	netAndClaimRes, err := a.discoverNetworkAndClaimResources(ctx, clientset, source.TargetRefID)
+	if err != nil {
+		return nil, err
+	}
+	result.Resources = append(result.Resources, netAndClaimRes...)
+
+	return result, nil
+}
+
+func discoverClusterSkeleton(clientset kubernetes.Interface, source *SyncSource) (string, DiscoveredResource) {
 	clusterVersion := "unknown"
 	if sv, err := clientset.Discovery().ServerVersion(); err == nil && sv != nil && strings.TrimSpace(sv.GitVersion) != "" {
 		clusterVersion = sv.GitVersion
 	}
-	result.ClusterVersion = clusterVersion
-	result.Resources = append(result.Resources, DiscoveredResource{
+	return clusterVersion, DiscoveredResource{
 		Kind:          KindCluster,
 		Name:          source.Name,
 		ExternalUID:   fmt.Sprintf("cluster-%d", source.TargetRefID),
@@ -118,18 +143,21 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 			"serverVersion": clusterVersion,
 			"endpoint":      source.Endpoint,
 		},
-	})
+	}
+}
 
+func (a *K8sDiscoveryAdapter) discoverCoreClusterResources(ctx context.Context, clientset kubernetes.Interface, clusterID uint64) ([]DiscoveredResource, error) {
 	listOpts := metav1.ListOptions{}
 
-	// 2. Nodes
 	nodes, err := clientset.CoreV1().Nodes().List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list nodes: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindNode, nodes.ResourceVersion)
-	for _, n := range nodes.Items {
-		result.Resources = append(result.Resources, DiscoveredResource{
+	a.recordRV(clusterID, KindNode, nodes.ResourceVersion)
+	out := make([]DiscoveredResource, 0, len(nodes.Items))
+	for i := range nodes.Items {
+		n := &nodes.Items[i]
+		out = append(out, DiscoveredResource{
 			Kind:            KindNode,
 			Name:            n.Name,
 			ExternalUID:     string(n.UID),
@@ -137,25 +165,25 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 			OwnershipMode:   OwnershipExternalAuthoritative,
 			ExternalLabels:  n.Labels,
 			Spec: map[string]any{
-				"internalIp":     extractNodeInternalIP(&n),
-				"hostname":       extractNodeHostname(&n),
+				"internalIp":     extractNodeInternalIP(n),
+				"hostname":       extractNodeHostname(n),
 				"osImage":        n.Status.NodeInfo.OSImage,
 				"kubeletVersion": n.Status.NodeInfo.KubeletVersion,
 				"cpuCapacity":    n.Status.Capacity.Cpu().String(),
 				"memoryCapacity": n.Status.Capacity.Memory().String(),
-				"ready":          isNodeReadyCondition(&n),
+				"ready":          isNodeReadyCondition(n),
 			},
 		})
 	}
 
-	// 3. Namespaces
 	namespaces, err := clientset.CoreV1().Namespaces().List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindNamespace, namespaces.ResourceVersion)
-	for _, ns := range namespaces.Items {
-		result.Resources = append(result.Resources, DiscoveredResource{
+	a.recordRV(clusterID, KindNamespace, namespaces.ResourceVersion)
+	for i := range namespaces.Items {
+		ns := &namespaces.Items[i]
+		out = append(out, DiscoveredResource{
 			Kind:            KindNamespace,
 			Name:            ns.Name,
 			ExternalUID:     string(ns.UID),
@@ -168,74 +196,60 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 		})
 	}
 
-	// 4. Deployments
+	pvs, err := clientset.CoreV1().PersistentVolumes().List(ctx, listOpts)
+	if err != nil {
+		return nil, fmt.Errorf("list persistentvolumes: %w", err)
+	}
+	a.recordRV(clusterID, KindPV, pvs.ResourceVersion)
+	for i := range pvs.Items {
+		pv := &pvs.Items[i]
+		out = append(out, DiscoveredResource{
+			Kind:            KindPV,
+			Name:            pv.Name,
+			ExternalUID:     string(pv.UID),
+			ResourceVersion: pv.ResourceVersion,
+			OwnershipMode:   OwnershipExternalAuthoritative,
+			ExternalLabels:  pv.Labels,
+			Spec: map[string]any{
+				"phase":        string(pv.Status.Phase),
+				"storageClass": pv.Spec.StorageClassName,
+				"capacity":     pv.Spec.Capacity.Storage().String(),
+			},
+		})
+	}
+	return out, nil
+}
+
+func (a *K8sDiscoveryAdapter) discoverWorkloadResources(ctx context.Context, clientset kubernetes.Interface, clusterID uint64) ([]DiscoveredResource, error) {
+	listOpts := metav1.ListOptions{}
+
 	deployments, err := clientset.AppsV1().Deployments(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list deployments: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindDeployment, deployments.ResourceVersion)
-	for _, d := range deployments.Items {
-		replicas := int32(1)
-		if d.Spec.Replicas != nil {
-			replicas = *d.Spec.Replicas
-		}
-		images := make([]string, 0, len(d.Spec.Template.Spec.Containers))
-		for _, ctr := range d.Spec.Template.Spec.Containers {
-			images = append(images, ctr.Image)
-		}
-		result.Resources = append(result.Resources, DiscoveredResource{
-			Kind:            KindDeployment,
-			Namespace:       d.Namespace,
-			Name:            d.Name,
-			ExternalUID:     string(d.UID),
-			ResourceVersion: d.ResourceVersion,
-			OwnershipMode:   OwnershipExternalAuthoritative,
-			ExternalLabels:  d.Labels,
-			Spec: map[string]any{
-				"replicas":          replicas,
-				"readyReplicas":     d.Status.ReadyReplicas,
-				"availableReplicas": d.Status.AvailableReplicas,
-				"images":            images,
-				"nodeSelector":      d.Spec.Template.Spec.NodeSelector,
-			},
-		})
+	a.recordRV(clusterID, KindDeployment, deployments.ResourceVersion)
+	out := make([]DiscoveredResource, 0, len(deployments.Items))
+	for i := range deployments.Items {
+		out = append(out, mapDeploymentResource(&deployments.Items[i]))
 	}
 
-	// 5. StatefulSets
 	statefulSets, err := clientset.AppsV1().StatefulSets(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list statefulsets: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindStatefulSet, statefulSets.ResourceVersion)
-	for _, s := range statefulSets.Items {
-		replicas := int32(1)
-		if s.Spec.Replicas != nil {
-			replicas = *s.Spec.Replicas
-		}
-		result.Resources = append(result.Resources, DiscoveredResource{
-			Kind:            KindStatefulSet,
-			Namespace:       s.Namespace,
-			Name:            s.Name,
-			ExternalUID:     string(s.UID),
-			ResourceVersion: s.ResourceVersion,
-			OwnershipMode:   OwnershipExternalAuthoritative,
-			ExternalLabels:  s.Labels,
-			Spec: map[string]any{
-				"replicas":      replicas,
-				"readyReplicas": s.Status.ReadyReplicas,
-				"serviceName":   s.Spec.ServiceName,
-			},
-		})
+	a.recordRV(clusterID, KindStatefulSet, statefulSets.ResourceVersion)
+	for i := range statefulSets.Items {
+		out = append(out, mapStatefulSetResource(&statefulSets.Items[i]))
 	}
 
-	// 6. DaemonSets
 	daemonSets, err := clientset.AppsV1().DaemonSets(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list daemonsets: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindDaemonSet, daemonSets.ResourceVersion)
-	for _, ds := range daemonSets.Items {
-		result.Resources = append(result.Resources, DiscoveredResource{
+	a.recordRV(clusterID, KindDaemonSet, daemonSets.ResourceVersion)
+	for i := range daemonSets.Items {
+		ds := &daemonSets.Items[i]
+		out = append(out, DiscoveredResource{
 			Kind:            KindDaemonSet,
 			Namespace:       ds.Namespace,
 			Name:            ds.Name,
@@ -249,15 +263,69 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 			},
 		})
 	}
+	return out, nil
+}
 
-	// 7. Services
+func mapDeploymentResource(d *appsv1.Deployment) DiscoveredResource {
+	replicas := int32(1)
+	if d.Spec.Replicas != nil {
+		replicas = *d.Spec.Replicas
+	}
+	images := make([]string, 0, len(d.Spec.Template.Spec.Containers))
+	for _, ctr := range d.Spec.Template.Spec.Containers {
+		images = append(images, ctr.Image)
+	}
+	return DiscoveredResource{
+		Kind:            KindDeployment,
+		Namespace:       d.Namespace,
+		Name:            d.Name,
+		ExternalUID:     string(d.UID),
+		ResourceVersion: d.ResourceVersion,
+		OwnershipMode:   OwnershipExternalAuthoritative,
+		ExternalLabels:  d.Labels,
+		Spec: map[string]any{
+			"replicas":          replicas,
+			"readyReplicas":     d.Status.ReadyReplicas,
+			"availableReplicas": d.Status.AvailableReplicas,
+			"images":            images,
+			"nodeSelector":      d.Spec.Template.Spec.NodeSelector,
+		},
+	}
+}
+
+func mapStatefulSetResource(s *appsv1.StatefulSet) DiscoveredResource {
+	replicas := int32(1)
+	if s.Spec.Replicas != nil {
+		replicas = *s.Spec.Replicas
+	}
+	return DiscoveredResource{
+		Kind:            KindStatefulSet,
+		Namespace:       s.Namespace,
+		Name:            s.Name,
+		ExternalUID:     string(s.UID),
+		ResourceVersion: s.ResourceVersion,
+		OwnershipMode:   OwnershipExternalAuthoritative,
+		ExternalLabels:  s.Labels,
+		Spec: map[string]any{
+			"replicas":      replicas,
+			"readyReplicas": s.Status.ReadyReplicas,
+			"serviceName":   s.Spec.ServiceName,
+		},
+	}
+}
+
+func (a *K8sDiscoveryAdapter) discoverNetworkAndClaimResources(ctx context.Context, clientset kubernetes.Interface, clusterID uint64) ([]DiscoveredResource, error) {
+	listOpts := metav1.ListOptions{}
+
 	services, err := clientset.CoreV1().Services(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list services: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindService, services.ResourceVersion)
-	for _, svc := range services.Items {
-		result.Resources = append(result.Resources, DiscoveredResource{
+	a.recordRV(clusterID, KindService, services.ResourceVersion)
+	out := make([]DiscoveredResource, 0, len(services.Items))
+	for i := range services.Items {
+		svc := &services.Items[i]
+		out = append(out, DiscoveredResource{
 			Kind:            KindService,
 			Namespace:       svc.Namespace,
 			Name:            svc.Name,
@@ -272,83 +340,66 @@ func (a *K8sDiscoveryAdapter) Discover(ctx context.Context, source *SyncSource) 
 		})
 	}
 
-	// 8. Ingresses
 	ingresses, err := clientset.NetworkingV1().Ingresses(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list ingresses: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindIngress, ingresses.ResourceVersion)
-	for _, ing := range ingresses.Items {
-		hosts := make([]string, 0, len(ing.Spec.Rules))
-		for _, r := range ing.Spec.Rules {
-			if r.Host != "" {
-				hosts = append(hosts, r.Host)
-			}
-		}
-		result.Resources = append(result.Resources, DiscoveredResource{
-			Kind:            KindIngress,
-			Namespace:       ing.Namespace,
-			Name:            ing.Name,
-			ExternalUID:     string(ing.UID),
-			ResourceVersion: ing.ResourceVersion,
-			OwnershipMode:   OwnershipExternalAuthoritative,
-			ExternalLabels:  ing.Labels,
-			Spec: map[string]any{
-				"hosts": hosts,
-			},
-		})
+	a.recordRV(clusterID, KindIngress, ingresses.ResourceVersion)
+	for i := range ingresses.Items {
+		out = append(out, mapIngressResource(&ingresses.Items[i]))
 	}
 
-	// 9. PersistentVolumes
-	pvs, err := clientset.CoreV1().PersistentVolumes().List(ctx, listOpts)
-	if err != nil {
-		return nil, fmt.Errorf("list persistentvolumes: %w", err)
-	}
-	a.recordRV(source.TargetRefID, KindPV, pvs.ResourceVersion)
-	for _, pv := range pvs.Items {
-		result.Resources = append(result.Resources, DiscoveredResource{
-			Kind:            KindPV,
-			Name:            pv.Name,
-			ExternalUID:     string(pv.UID),
-			ResourceVersion: pv.ResourceVersion,
-			OwnershipMode:   OwnershipExternalAuthoritative,
-			ExternalLabels:  pv.Labels,
-			Spec: map[string]any{
-				"phase":        string(pv.Status.Phase),
-				"storageClass": pv.Spec.StorageClassName,
-				"capacity":     pv.Spec.Capacity.Storage().String(),
-			},
-		})
-	}
-
-	// 10. PersistentVolumeClaims
 	pvcs, err := clientset.CoreV1().PersistentVolumeClaims(metav1.NamespaceAll).List(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("list persistentvolumeclaims: %w", err)
 	}
-	a.recordRV(source.TargetRefID, KindPVC, pvcs.ResourceVersion)
-	for _, pvc := range pvcs.Items {
-		storageClass := ""
-		if pvc.Spec.StorageClassName != nil {
-			storageClass = *pvc.Spec.StorageClassName
-		}
-		result.Resources = append(result.Resources, DiscoveredResource{
-			Kind:            KindPVC,
-			Namespace:       pvc.Namespace,
-			Name:            pvc.Name,
-			ExternalUID:     string(pvc.UID),
-			ResourceVersion: pvc.ResourceVersion,
-			OwnershipMode:   OwnershipExternalAuthoritative,
-			ExternalLabels:  pvc.Labels,
-			Spec: map[string]any{
-				"phase":        string(pvc.Status.Phase),
-				"storageClass": storageClass,
-				"volumeName":   pvc.Spec.VolumeName,
-			},
-		})
+	a.recordRV(clusterID, KindPVC, pvcs.ResourceVersion)
+	for i := range pvcs.Items {
+		out = append(out, mapPVCResource(&pvcs.Items[i]))
 	}
+	return out, nil
+}
 
-	return result, nil
+func mapIngressResource(ing *networkingv1.Ingress) DiscoveredResource {
+	hosts := make([]string, 0, len(ing.Spec.Rules))
+	for _, r := range ing.Spec.Rules {
+		if r.Host != "" {
+			hosts = append(hosts, r.Host)
+		}
+	}
+	return DiscoveredResource{
+		Kind:            KindIngress,
+		Namespace:       ing.Namespace,
+		Name:            ing.Name,
+		ExternalUID:     string(ing.UID),
+		ResourceVersion: ing.ResourceVersion,
+		OwnershipMode:   OwnershipExternalAuthoritative,
+		ExternalLabels:  ing.Labels,
+		Spec: map[string]any{
+			"hosts": hosts,
+		},
+	}
+}
+
+func mapPVCResource(pvc *corev1.PersistentVolumeClaim) DiscoveredResource {
+	storageClass := ""
+	if pvc.Spec.StorageClassName != nil {
+		storageClass = *pvc.Spec.StorageClassName
+	}
+	return DiscoveredResource{
+		Kind:            KindPVC,
+		Namespace:       pvc.Namespace,
+		Name:            pvc.Name,
+		ExternalUID:     string(pvc.UID),
+		ResourceVersion: pvc.ResourceVersion,
+		OwnershipMode:   OwnershipExternalAuthoritative,
+		ExternalLabels:  pvc.Labels,
+		Spec: map[string]any{
+			"phase":        string(pvc.Status.Phase),
+			"storageClass": storageClass,
+			"volumeName":   pvc.Spec.VolumeName,
+		},
+	}
 }
 
 // WatchSkeletonLowFreq optionally starts a debounced, low-frequency Watch on
@@ -372,24 +423,40 @@ func (a *K8sDiscoveryAdapter) WatchSkeletonLowFreq(ctx context.Context, source *
 	}
 	defer w.Stop()
 
+	drainSkeletonWatchEvents(ctx, w.ResultChan(), debounceInterval, onEvent)
+	return nil
+}
+
+func drainSkeletonWatchEvents(ctx context.Context, ch <-chan watch.Event, debounceInterval time.Duration, onEvent func(ctx context.Context)) {
 	var lastTrigger time.Time
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
-		case ev, ok := <-w.ResultChan():
+			return
+		case ev, ok := <-ch:
 			if !ok {
-				return nil
+				return
 			}
-			if ev.Type == watch.Added || ev.Type == watch.Modified || ev.Type == watch.Deleted {
-				if time.Since(lastTrigger) >= debounceInterval {
-					lastTrigger = time.Now()
-					if onEvent != nil {
-						onEvent(ctx)
-					}
-				}
+			if shouldTriggerSkeletonWatch(ev, lastTrigger, debounceInterval) {
+				lastTrigger = time.Now()
+				invokeWatchCallback(ctx, onEvent)
 			}
 		}
+	}
+}
+
+func shouldTriggerSkeletonWatch(ev watch.Event, lastTrigger time.Time, debounceInterval time.Duration) bool {
+	switch ev.Type {
+	case watch.Added, watch.Modified, watch.Deleted:
+		return time.Since(lastTrigger) >= debounceInterval
+	default:
+		return false
+	}
+}
+
+func invokeWatchCallback(ctx context.Context, onEvent func(ctx context.Context)) {
+	if onEvent != nil {
+		onEvent(ctx)
 	}
 }
 

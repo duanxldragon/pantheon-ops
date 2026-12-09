@@ -191,96 +191,126 @@ func TestReviewEventReplayFiltersBeforeBound(t *testing.T) {
 func TestReviewRetryExhaustedPreservesAllFacts(t *testing.T) {
 	for _, versioned := range []bool{false, true} {
 		t.Run(fmt.Sprint(versioned), func(t *testing.T) {
-			db := setupDeployTestDB(t)
-			svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-			view := commandFixture(t, db, svc, TaskStatusFailed)
-			// Budget is an SSH worker contract; this fixture has a valid execution scope.
-			if err := db.Model(&DeployTask{}).Where("id = ?", view.ID).Update("executor_type", ExecutorTypeSSH).Error; err != nil {
-				t.Fatal(err)
-			}
-			step := DeployTaskStep{TaskID: view.ID, TaskHostID: view.Hosts[0].ID, StepKey: "failed-checkpoint", AttemptNo: 3, Status: StepStatusFailed, StateVersion: 9}
-			if err := db.Create(&step).Error; err != nil {
-				t.Fatal(err)
-			}
-			if err := appendStepCheckpointHistory(db, step); err != nil {
-				t.Fatal(err)
-			}
-			view, err := svc.GetTask(view.ID, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			hostID := view.Hosts[0].ID
-			for i := 1; i <= 3; i++ {
-				if err := db.Create(&DeployTaskAttempt{TaskID: view.ID, TaskHostID: hostID, AttemptNo: i, Status: "failed"}).Error; err != nil {
-					t.Fatal(err)
-				}
-			}
-			before, _ := json.Marshal(view)
-			invoke := func() error {
-				if versioned {
-					_, err := svc.ControlTask(context.Background(), view.ID, "1", nil, "retry", TaskCommandRequest{StateVersion: view.StateVersion})
-					return err
-				}
-				_, err := svc.RetryTask(view.ID, "1", nil)
-				return err
-			}
-			for i := 0; i < 2; i++ {
-				err := invoke()
-				if err == nil || err.Error() != "business.deploy.attempt.exhausted" {
-					t.Fatalf("exhausted retry admitted: %v", err)
-				}
-			}
-			var wg sync.WaitGroup
-			failures := make(chan error, 2)
-			for i := 0; i < 2; i++ {
-				wg.Add(1)
-				go func() { defer wg.Done(); failures <- invoke() }()
-			}
-			wg.Wait()
-			close(failures)
-			for err := range failures {
-				if err == nil || err.Error() != "business.deploy.attempt.exhausted" {
-					t.Fatalf("concurrent exhaustion: %v", err)
-				}
-			}
-			var attempts []DeployTaskAttempt
-			if err := db.Where("task_host_id = ?", hostID).Order("attempt_no").Find(&attempts).Error; err != nil {
-				t.Fatal(err)
-			}
-			if len(attempts) != 3 {
-				t.Fatal("denial changed attempt history")
-			}
-			for i, attempt := range attempts {
-				if attempt.AttemptNo != i+1 || attempt.Status != "failed" {
-					t.Fatal("denial changed attempt facts")
-				}
-			}
-			after, err := svc.GetTask(view.ID, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			encoded, _ := json.Marshal(after)
-			if string(before) != string(encoded) {
-				t.Fatal("budget denial changed task/host/version/history")
-			}
-			var count int64
-			db.Model(&DeployTaskEvent{}).Where("task_id = ?", view.ID).Count(&count)
-			if count != 0 {
-				t.Fatalf("denial appended event: %d", count)
-			}
-			// A paused claim does not consume one of the three attempts.
-			if err := db.Model(&DeployTaskAttempt{}).Where("task_host_id = ? AND attempt_no = 3", hostID).Update("status", TaskStatusPaused).Error; err != nil {
-				t.Fatal(err)
-			}
-			if err := invoke(); err != nil {
-				t.Fatalf("paused attempt incorrectly charged: %v", err)
-			}
-			if attempt := svc.claimAttempt(view.ID, hostID, "review-worker"); attempt == nil || attempt.AttemptNo != 4 {
-				t.Fatalf("history reset or no executable attempt: %+v", attempt)
-			}
+			runRetryExhaustedPreservesFactsCase(t, versioned)
 		})
 	}
 	if !deployTaskConflictError(errors.New("business.deploy.attempt.exhausted")) {
 		t.Fatal("exhaustion lacks public conflict mapping")
+	}
+}
+
+func runRetryExhaustedPreservesFactsCase(t *testing.T, versioned bool) {
+	db := setupDeployTestDB(t)
+	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	view, hostID := seedExhaustedRetryTaskFixture(t, db, svc)
+	before, _ := json.Marshal(view)
+
+	invoke := func() error {
+		return invokeRetryExhaustedCommand(svc, view.ID, view.StateVersion, versioned)
+	}
+	assertSequentialAndConcurrentRetryExhausted(t, invoke)
+	assertExhaustedRetryLeftFactsUntouched(t, db, svc, view.ID, hostID, before)
+	assertPausedAttemptDoesNotConsumeRetryBudget(t, db, svc, view.ID, hostID, invoke)
+}
+
+func seedExhaustedRetryTaskFixture(t *testing.T, db *gorm.DB, svc *DeployService) (*TaskResponse, uint64) {
+	t.Helper()
+	view := commandFixture(t, db, svc, TaskStatusFailed)
+	// Budget is an SSH worker contract; this fixture has a valid execution scope.
+	if err := db.Model(&DeployTask{}).Where(idWhereClause, view.ID).Update("executor_type", ExecutorTypeSSH).Error; err != nil {
+		t.Fatal(err)
+	}
+	step := DeployTaskStep{TaskID: view.ID, TaskHostID: view.Hosts[0].ID, StepKey: "failed-checkpoint", AttemptNo: 3, Status: StepStatusFailed, StateVersion: 9}
+	if err := db.Create(&step).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := appendStepCheckpointHistory(db, step); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := svc.GetTask(view.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostID := reloaded.Hosts[0].ID
+	for i := 1; i <= 3; i++ {
+		if err := db.Create(&DeployTaskAttempt{TaskID: reloaded.ID, TaskHostID: hostID, AttemptNo: i, Status: "failed"}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	return reloaded, hostID
+}
+
+func invokeRetryExhaustedCommand(svc *DeployService, taskID uint64, stateVersion string, versioned bool) error {
+	if versioned {
+		_, err := svc.ControlTask(context.Background(), taskID, "1", nil, "retry", TaskCommandRequest{StateVersion: stateVersion})
+		return err
+	}
+	_, err := svc.RetryTask(taskID, "1", nil)
+	return err
+}
+
+func assertSequentialAndConcurrentRetryExhausted(t *testing.T, invoke func() error) {
+	t.Helper()
+	for i := 0; i < 2; i++ {
+		err := invoke()
+		if err == nil || err.Error() != msgDeployAttemptExhausted {
+			t.Fatalf("exhausted retry admitted: %v", err)
+		}
+	}
+	var wg sync.WaitGroup
+	failures := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); failures <- invoke() }()
+	}
+	wg.Wait()
+	close(failures)
+	for err := range failures {
+		if err == nil || err.Error() != msgDeployAttemptExhausted {
+			t.Fatalf("concurrent exhaustion: %v", err)
+		}
+	}
+}
+
+func assertExhaustedRetryLeftFactsUntouched(t *testing.T, db *gorm.DB, svc *DeployService, taskID, hostID uint64, before []byte) {
+	t.Helper()
+	var attempts []DeployTaskAttempt
+	if err := db.Where("task_host_id = ?", hostID).Order("attempt_no").Find(&attempts).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(attempts) != 3 {
+		t.Fatal("denial changed attempt history")
+	}
+	for i, attempt := range attempts {
+		if attempt.AttemptNo != i+1 || attempt.Status != "failed" {
+			t.Fatal("denial changed attempt facts")
+		}
+	}
+	after, err := svc.GetTask(taskID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, _ := json.Marshal(after)
+	if string(before) != string(encoded) {
+		t.Fatal("budget denial changed task/host/version/history")
+	}
+	var count int64
+	db.Model(&DeployTaskEvent{}).Where(taskIDWhereClause, taskID).Count(&count)
+	if count != 0 {
+		t.Fatalf("denial appended event: %d", count)
+	}
+}
+
+func assertPausedAttemptDoesNotConsumeRetryBudget(t *testing.T, db *gorm.DB, svc *DeployService, taskID, hostID uint64, invoke func() error) {
+	t.Helper()
+	if err := db.Model(&DeployTaskAttempt{}).Where("task_host_id = ? AND attempt_no = 3", hostID).Update("status", TaskStatusPaused).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke(); err != nil {
+		t.Fatalf("paused attempt incorrectly charged: %v", err)
+	}
+	attempt := svc.claimAttempt(taskID, hostID, "review-worker")
+	if attempt == nil || attempt.AttemptNo != 4 {
+		t.Fatalf("history reset or no executable attempt: %+v", attempt)
 	}
 }

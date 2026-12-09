@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -103,6 +104,9 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+type ArcoFormInstance = ReturnType<typeof Form.useForm>[0];
+type TranslateFn = TFunction;
+
 const TASK_STATUS_TONES: Record<string, StatusTone> = {
   completed: 'success',
   success: 'success',
@@ -110,6 +114,466 @@ const TASK_STATUS_TONES: Record<string, StatusTone> = {
   pending: 'warning',
   failed: 'danger',
 };
+
+function resolveSyncSourceTone(status: string): StatusTone {
+  if (status === 'healthy') return 'success';
+  if (status === 'unreachable') return 'danger';
+  return 'warning';
+}
+
+function resolveLineageNodeSize(kind?: string): number {
+  if (kind === 'Node') return 38;
+  if (kind === 'App') return 32;
+  return 26;
+}
+
+function buildLineageChartOption(lineage: K8sSyncLineageResp): EChartsCoreOption | null {
+  if (lineage.nodes.length === 0) return null;
+  const nodeColors = readLifecycleNodeColors();
+  const kinds = Array.from(new Set(lineage.nodes.map((n) => n.kind || 'Resource')));
+  return {
+    tooltip: {
+      trigger: 'item',
+    },
+    legend: {
+      data: kinds,
+      top: 4,
+    },
+    series: [
+      {
+        type: 'graph',
+        layout: 'force',
+        roam: true,
+        draggable: true,
+        edgeSymbol: ['none', 'arrow'],
+        edgeSymbolSize: [4, 8],
+        force: {
+          repulsion: 420,
+          edgeLength: [95, 180],
+          gravity: 0.08,
+          layoutAnimation: !prefersReducedMotion(),
+        },
+        emphasis: {
+          focus: 'adjacency',
+          edgeLabel: {
+            show: true,
+            fontSize: 12,
+          },
+          lineStyle: {
+            width: 2.5,
+          },
+        },
+        categories: kinds.map((k) => ({ name: k })),
+        data: lineage.nodes.map((n) => ({
+          id: n.id,
+          name: `${n.kind}: ${n.name}`,
+          category: kinds.indexOf(n.kind || 'Resource'),
+          symbolSize: resolveLineageNodeSize(n.kind),
+          itemStyle: {
+            color: nodeColors[n.lifecycleState || ''] || nodeColors.fallback,
+          },
+          label: {
+            show: true,
+            position: 'bottom',
+            fontSize: 12,
+            formatter: n.name.length > 22 ? `${n.name.slice(0, 20)}…` : n.name,
+          },
+          rawNode: n,
+        })),
+        links: lineage.edges.map((e) => ({
+          source: e.from,
+          target: e.to,
+          value: e.relation || '',
+          label: {
+            show: false,
+            formatter: e.relation || '',
+            fontSize: 10,
+          },
+          lineStyle: { curveness: 0.14, opacity: 0.65 },
+        })),
+      },
+    ],
+  };
+}
+
+function formatSyncDriftSummary(row: K8sSyncDriftRow): string {
+  if (row.diffSummary) return row.diffSummary;
+  if (!row.fieldPath) return '-';
+  return `${row.fieldPath}: ${row.expectedValue ?? '-'} → ${row.observedValue ?? '-'}`;
+}
+
+function buildSyncSourceColumns(opts: {
+  t: TranslateFn;
+  canTriggerSync: boolean;
+  canDeleteSource: boolean;
+  triggeringId: number | null;
+  onTrigger: (sourceId: number) => void;
+  onDelete: (sourceId: number) => Promise<void>;
+}): ColumnProps<K8sSyncSourceRow>[] {
+  const { t, canTriggerSync, canDeleteSource, triggeringId, onTrigger, onDelete } = opts;
+  return [
+    { title: t('business.k8s.sync.field.name'), dataIndex: 'name', width: 180 },
+    { title: t('business.k8s.sync.field.sourceType'), dataIndex: 'sourceType', width: 130, render: (v: string) => <Tag color="arcoblue">{v}</Tag> },
+    { title: t('business.k8s.rbac.field.cluster'), dataIndex: 'targetRefId', width: 120, render: (_: unknown, row) => row.targetRefId || row.clusterId || '-' },
+    {
+      title: t('business.k8s.sync.field.health'),
+      dataIndex: 'status',
+      width: 120,
+      render: (_: unknown, row) => {
+        const val = row.status || row.healthStatus || 'unknown';
+        return <StatusBadge tone={resolveSyncSourceTone(val)} label={val} />;
+      },
+    },
+    {
+      title: t('business.k8s.sync.field.lastSyncedAt'),
+      dataIndex: 'lastSyncAt',
+      width: 170,
+      render: (_: unknown, row) => {
+        const ts = row.lastSyncAt || row.lastSyncedAt;
+        return ts ? formatDateTime(ts) : '-';
+      },
+    },
+    {
+      title: t('common.action'),
+      width: 200,
+      fixed: 'right',
+      render: (_: unknown, row) => (
+        <Space className="system-list__actions">
+          {canTriggerSync ? (
+            <Button
+              type="text"
+              size="small"
+              icon={<IconPlayArrow />}
+              loading={triggeringId === row.id}
+              onClick={() => onTrigger(row.id)}
+            >
+              {t('business.k8s.sync.triggerNow')}
+            </Button>
+          ) : null}
+          {canDeleteSource ? (
+            <Popconfirm
+              title={t('business.k8s.sync.deleteSourceConfirm')}
+              onOk={() => onDelete(row.id)}
+            >
+              <Button type="text" size="small" status="danger" icon={<IconDelete />}>
+                {t('common.delete')}
+              </Button>
+            </Popconfirm>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+}
+
+function buildSyncResourceColumns(opts: {
+  t: TranslateFn;
+  canUpdateSync: boolean;
+  onEditOwnership: (row: K8sSyncResourceRow) => void;
+}): ColumnProps<K8sSyncResourceRow>[] {
+  const { t, canUpdateSync, onEditOwnership } = opts;
+  return [
+    {
+      title: t('business.k8s.sync.field.kind'),
+      dataIndex: 'kind',
+      width: 130,
+      render: (_: unknown, row) => <Tag color="arcoblue">{row.kind || row.resourceKind || '-'}</Tag>,
+    },
+    {
+      title: t('business.k8s.sync.field.name'),
+      dataIndex: 'name',
+      width: 200,
+      render: (_: unknown, row) => row.name || row.resourceName || '-',
+    },
+    { title: t('business.k8s.sync.field.namespace'), dataIndex: 'namespace', width: 140, render: (v?: string) => v || '-' },
+    {
+      title: t('business.k8s.sync.field.lifecycle'),
+      dataIndex: 'lifecycleState',
+      width: 130,
+      render: (state: string) => (
+        <StatusBadge
+          tone={LIFECYCLE_TONES[state] || 'neutral'}
+          label={t(`business.k8s.sync.lifecycle.${state}`, { defaultValue: state })}
+        />
+      ),
+    },
+    { title: t('business.k8s.sync.field.appName'), dataIndex: 'appName', width: 140, render: (v?: string) => v || '-' },
+    {
+      title: t('business.k8s.sync.field.ownerTeam'),
+      dataIndex: 'owner',
+      width: 140,
+      render: (_: unknown, row) => row.owner || row.ownerTeam || '-',
+    },
+    {
+      title: t('common.action'),
+      width: 120,
+      fixed: 'right',
+      render: (_: unknown, row) =>
+        canUpdateSync ? (
+          <Button
+            type="text"
+            size="small"
+            icon={<IconEdit />}
+            onClick={() => onEditOwnership(row)}
+          >
+            {t('business.k8s.sync.editOwnership')}
+          </Button>
+        ) : null,
+    },
+  ];
+}
+
+function buildSyncTaskColumns(t: TranslateFn): ColumnProps<K8sSyncTaskRow>[] {
+  return [
+    { title: t('business.k8s.sync.field.id'), dataIndex: 'id', width: 80 },
+    { title: t('business.k8s.sync.field.source'), dataIndex: 'sourceName', width: 160, render: (_: unknown, row) => row.sourceName || `#${row.sourceId}` },
+    {
+      title: t('business.k8s.sync.field.status'),
+      dataIndex: 'status',
+      width: 120,
+      render: (val: string) => <StatusBadge tone={TASK_STATUS_TONES[val.toLowerCase()] || 'neutral'} label={val} />,
+    },
+    { title: t('business.k8s.sync.field.discovered'), dataIndex: 'discoveredCount', width: 100 },
+    { title: t('business.k8s.sync.field.drifted'), dataIndex: 'driftedCount', width: 100 },
+    {
+      title: t('business.k8s.sync.field.startedAt'),
+      dataIndex: 'startedAt',
+      width: 170,
+      render: (val?: string) => (val ? formatDateTime(val) : '-'),
+    },
+    { title: t('business.k8s.sync.field.error'), dataIndex: 'errorMessage', render: (val?: string) => val || '-' },
+  ];
+}
+
+function buildSyncDriftColumns(opts: {
+  t: TranslateFn;
+  canUpdateSync: boolean;
+  onAcknowledge: (driftId: number) => Promise<void>;
+  onResolve: (driftId: number) => Promise<void>;
+}): ColumnProps<K8sSyncDriftRow>[] {
+  const { t, canUpdateSync, onAcknowledge, onResolve } = opts;
+  return [
+    { title: t('business.k8s.sync.field.kind'), dataIndex: 'resourceKind', width: 120, render: (v?: string) => v || '-' },
+    { title: t('business.k8s.sync.field.name'), dataIndex: 'resourceName', width: 180, render: (v?: string) => v || '-' },
+    {
+      title: t('business.k8s.sync.field.severity'),
+      dataIndex: 'severity',
+      width: 100,
+      render: (v?: string) => <StatusBadge tone={v === 'critical' ? 'danger' : 'warning'} label={v || 'info'} />,
+    },
+    { title: t('business.k8s.sync.field.status'), dataIndex: 'status', width: 120, render: (v: string) => <Tag>{v}</Tag> },
+    {
+      title: t('business.k8s.sync.field.diffSummary'),
+      dataIndex: 'fieldPath',
+      render: (_: unknown, row) => formatSyncDriftSummary(row),
+    },
+    {
+      title: t('common.action'),
+      width: 200,
+      fixed: 'right',
+      render: (_: unknown, row) =>
+        canUpdateSync ? (
+          <Space className="system-list__actions">
+            {row.status === 'open' ? (
+              <Button
+                type="text"
+                size="small"
+                icon={<IconCheck />}
+                onClick={() => void onAcknowledge(row.id)}
+              >
+                {t('business.k8s.rbac.acknowledge')}
+              </Button>
+            ) : null}
+            {row.status !== 'resolved' ? (
+              <Button
+                type="text"
+                size="small"
+                onClick={() => void onResolve(row.id)}
+              >
+                {t('business.k8s.sync.resolve')}
+              </Button>
+            ) : null}
+          </Space>
+        ) : null,
+    },
+  ];
+}
+
+function SyncEntityTablePanel<T extends { id: number }>({
+  loading,
+  emptyDescription,
+  columns,
+  data,
+}: Readonly<{
+  loading: boolean;
+  emptyDescription: string;
+  columns: ColumnProps<T>[];
+  data: T[];
+}>) {
+  if (loading) {
+    return <PageLoading />;
+  }
+  if (data.length === 0) {
+    return <PageEmpty description={emptyDescription} />;
+  }
+  return (
+    <AppTable
+      className="system-list__table"
+      rowKey="id"
+      columns={columns}
+      data={data}
+      pagination={false}
+      scroll={{ x: 'max-content' }}
+    />
+  );
+}
+
+function SyncLineageTabPanel({
+  lineage,
+  lineageChartOption,
+  selectedLineageNode,
+  onSelectNode,
+}: Readonly<{
+  lineage: K8sSyncLineageResp;
+  lineageChartOption: EChartsCoreOption | null;
+  selectedLineageNode: K8sSyncLineageNode | null;
+  onSelectNode: (node: K8sSyncLineageNode) => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <Space direction="vertical" size={12} className="system-page-template">
+      <Alert type="info" content={t('business.k8s.sync.lineageHint')} />
+      <ChartBox
+        option={lineageChartOption}
+        empty={lineage.nodes.length === 0}
+        emptyDescription={t('business.k8s.sync.emptyLineage')}
+        height={380}
+        ariaLabel={t('business.k8s.sync.tab.lineage')}
+        summary={`${lineage.nodes.length} nodes, ${lineage.edges.length} edges`}
+        onNodeClick={(params) => {
+          const p = params as { data?: { rawNode?: K8sSyncLineageNode } };
+          if (p?.data?.rawNode) {
+            onSelectNode(p.data.rawNode);
+          }
+        }}
+      />
+      {selectedLineageNode ? (
+        <Card size="small" title={`${selectedLineageNode.kind} / ${selectedLineageNode.name}`}>
+          <Descriptions
+            column={3}
+            data={[
+              { label: 'ID', value: selectedLineageNode.id },
+              { label: t('business.k8s.sync.field.namespace'), value: selectedLineageNode.namespace || '-' },
+              { label: t('business.k8s.sync.field.lifecycle'), value: selectedLineageNode.lifecycleState || '-' },
+            ]}
+          />
+        </Card>
+      ) : null}
+    </Space>
+  );
+}
+
+function SyncSourceCreateModal({
+  visible,
+  clusters,
+  form,
+  submitting,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  visible: boolean;
+  clusters: K8sClusterRow[];
+  form: ArcoFormInstance;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      footer={null}
+      title={t('business.k8s.sync.createSourceTitle')}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item field="name" label={t('business.k8s.sync.field.name')} rules={[{ required: true, message: t('common.required') }]}>
+          <Input placeholder="prod-k8s-sync" />
+        </Form.Item>
+        <Form.Item field="sourceType" label={t('business.k8s.sync.field.sourceType')} rules={[{ required: true, message: t('common.required') }]}>
+          <Select>
+            <Select.Option value="k8s_cluster">Kubernetes Cluster</Select.Option>
+            <Select.Option value="vm_host">VM Host</Select.Option>
+            <Select.Option value="mysql">MySQL</Select.Option>
+            <Select.Option value="redis">Redis</Select.Option>
+          </Select>
+        </Form.Item>
+        <Form.Item field="targetRefId" label={t('business.k8s.rbac.field.cluster')}>
+          <Select allowClear>
+            {clusters.map((cluster) => (
+              <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+        <Form.Item field="syncIntervalSec" label={t('business.k8s.sync.field.intervalSeconds')}>
+          <InputNumber min={30} max={86400} className="ops-full-width" />
+        </Form.Item>
+        <Form.Item field="enabled" label={t('common.enabled')} triggerPropName="checked">
+          <Switch />
+        </Form.Item>
+        <SubmitBar
+          onCancel={onClose}
+          onSubmit={onSubmit}
+          submitText={t('common.create')}
+          loading={submitting}
+        />
+      </Form>
+    </AppModal>
+  );
+}
+
+function SyncOwnershipModal({
+  ownershipTarget,
+  form,
+  submitting,
+  onClose,
+  onSubmit,
+}: Readonly<{
+  ownershipTarget: K8sSyncResourceRow | null;
+  form: ArcoFormInstance;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+}>) {
+  const { t } = useTranslation();
+  const targetName = ownershipTarget?.name || ownershipTarget?.resourceName || '';
+  return (
+    <AppModal
+      visible={Boolean(ownershipTarget)}
+      footer={null}
+      title={t('business.k8s.sync.editOwnershipTitle', { name: targetName })}
+      onCancel={onClose}
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item field="businessScopeId" label={t('business.k8s.rbac.field.businessScopeId')}>
+          <InputNumber min={0} className="ops-full-width" />
+        </Form.Item>
+        <Form.Item field="appName" label={t('business.k8s.sync.field.appName')}>
+          <Input />
+        </Form.Item>
+        <Form.Item field="owner" label={t('business.k8s.sync.field.ownerTeam')}>
+          <Input />
+        </Form.Item>
+        <SubmitBar
+          onCancel={onClose}
+          onSubmit={onSubmit}
+          submitText={t('common.save')}
+          loading={submitting}
+        />
+      </Form>
+    </AppModal>
+  );
+}
 
 export default function K8sSyncCenter({ clusters: propClusters, canManage: propCanManage }: K8sSyncCenterProps) {
   const { t } = useTranslation();
@@ -244,279 +708,66 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
     }
   }, [loadData, ownershipForm, ownershipTarget, t]);
 
-  const lineageChartOption = useMemo<EChartsCoreOption | null>(() => {
-    if (lineage.nodes.length === 0) return null;
-    const nodeColors = readLifecycleNodeColors();
-    const kinds = Array.from(new Set(lineage.nodes.map((n) => n.kind || 'Resource')));
-    return {
-      tooltip: {
-        trigger: 'item',
-      },
-      legend: {
-        data: kinds,
-        top: 4,
-      },
-      series: [
-        {
-          type: 'graph',
-          layout: 'force',
-          roam: true,
-          draggable: true,
-          edgeSymbol: ['none', 'arrow'],
-          edgeSymbolSize: [4, 8],
-          force: {
-            repulsion: 420,
-            edgeLength: [95, 180],
-            gravity: 0.08,
-            layoutAnimation: !prefersReducedMotion(),
-          },
-          emphasis: {
-            focus: 'adjacency',
-            edgeLabel: {
-              show: true,
-              fontSize: 12,
-            },
-            lineStyle: {
-              width: 2.5,
-            },
-          },
-          categories: kinds.map((k) => ({ name: k })),
-          data: lineage.nodes.map((n) => {
-            let symbolSize = 26;
-            if (n.kind === 'Node') symbolSize = 38;
-            else if (n.kind === 'App') symbolSize = 32;
-            return {
-              id: n.id,
-              name: `${n.kind}: ${n.name}`,
-              category: kinds.indexOf(n.kind || 'Resource'),
-              symbolSize,
-              itemStyle: {
-                color: nodeColors[n.lifecycleState || ''] || nodeColors.fallback,
-              },
-              label: {
-                show: true,
-                position: 'bottom',
-                fontSize: 12,
-                formatter: n.name.length > 22 ? `${n.name.slice(0, 20)}…` : n.name,
-              },
-              rawNode: n,
-            };
-          }),
-          links: lineage.edges.map((e) => ({
-            source: e.from,
-            target: e.to,
-            value: e.relation || '',
-            label: {
-              show: false,
-              formatter: e.relation || '',
-              fontSize: 10,
-            },
-            lineStyle: { curveness: 0.14, opacity: 0.65 },
-          })),
-        },
-      ],
-    };
-  }, [lineage]);
+  const lineageChartOption = useMemo<EChartsCoreOption | null>(
+    () => buildLineageChartOption(lineage),
+    [lineage],
+  );
 
   const sourceColumns = useMemo<ColumnProps<K8sSyncSourceRow>[]>(
-    () => [
-      { title: t('business.k8s.sync.field.name'), dataIndex: 'name', width: 180 },
-      { title: t('business.k8s.sync.field.sourceType'), dataIndex: 'sourceType', width: 130, render: (v: string) => <Tag color="arcoblue">{v}</Tag> },
-      { title: t('business.k8s.rbac.field.cluster'), dataIndex: 'targetRefId', width: 120, render: (_: unknown, row) => row.targetRefId || row.clusterId || '-' },
-      {
-        title: t('business.k8s.sync.field.health'),
-        dataIndex: 'status',
-        width: 120,
-        render: (_: unknown, row) => {
-          const val = row.status || row.healthStatus || 'unknown';
-          return <StatusBadge tone={val === 'healthy' ? 'success' : val === 'unreachable' ? 'danger' : 'warning'} label={val} />;
+    () =>
+      buildSyncSourceColumns({
+        t,
+        canTriggerSync,
+        canDeleteSource,
+        triggeringId,
+        onTrigger: (sourceId) => void handleTrigger(sourceId),
+        onDelete: async (sourceId) => {
+          await deleteK8sSyncSource(sourceId);
+          Message.success(t('common.deleteSuccess'));
+          await loadData();
         },
-      },
-      {
-        title: t('business.k8s.sync.field.lastSyncedAt'),
-        dataIndex: 'lastSyncAt',
-        width: 170,
-        render: (_: unknown, row) => {
-          const ts = row.lastSyncAt || row.lastSyncedAt;
-          return ts ? formatDateTime(ts) : '-';
-        },
-      },
-      {
-        title: t('common.action'),
-        width: 200,
-        fixed: 'right',
-        render: (_: unknown, row) => (
-          <Space className="system-list__actions">
-            {canTriggerSync ? (
-              <Button
-                type="text"
-                size="small"
-                icon={<IconPlayArrow />}
-                loading={triggeringId === row.id}
-                onClick={() => void handleTrigger(row.id)}
-              >
-                {t('business.k8s.sync.triggerNow')}
-              </Button>
-            ) : null}
-            {canDeleteSource ? (
-              <Popconfirm
-                title={t('business.k8s.sync.deleteSourceConfirm')}
-                onOk={async () => {
-                  await deleteK8sSyncSource(row.id);
-                  Message.success(t('common.deleteSuccess'));
-                  await loadData();
-                }}
-              >
-                <Button type="text" size="small" status="danger" icon={<IconDelete />}>
-                  {t('common.delete')}
-                </Button>
-              </Popconfirm>
-            ) : null}
-          </Space>
-        ),
-      },
-    ],
+      }),
     [canDeleteSource, canTriggerSync, handleTrigger, loadData, t, triggeringId],
   );
 
   const resourceColumns = useMemo<ColumnProps<K8sSyncResourceRow>[]>(
-    () => [
-      {
-        title: t('business.k8s.sync.field.kind'),
-        dataIndex: 'kind',
-        width: 130,
-        render: (_: unknown, row) => <Tag color="arcoblue">{row.kind || row.resourceKind || '-'}</Tag>,
-      },
-      {
-        title: t('business.k8s.sync.field.name'),
-        dataIndex: 'name',
-        width: 200,
-        render: (_: unknown, row) => row.name || row.resourceName || '-',
-      },
-      { title: t('business.k8s.sync.field.namespace'), dataIndex: 'namespace', width: 140, render: (v?: string) => v || '-' },
-      {
-        title: t('business.k8s.sync.field.lifecycle'),
-        dataIndex: 'lifecycleState',
-        width: 130,
-        render: (state: string) => (
-          <StatusBadge
-            tone={LIFECYCLE_TONES[state] || 'neutral'}
-            label={t(`business.k8s.sync.lifecycle.${state}`, { defaultValue: state })}
-          />
-        ),
-      },
-      { title: t('business.k8s.sync.field.appName'), dataIndex: 'appName', width: 140, render: (v?: string) => v || '-' },
-      {
-        title: t('business.k8s.sync.field.ownerTeam'),
-        dataIndex: 'owner',
-        width: 140,
-        render: (_: unknown, row) => row.owner || row.ownerTeam || '-',
-      },
-      {
-        title: t('common.action'),
-        width: 120,
-        fixed: 'right',
-        render: (_: unknown, row) =>
-          canUpdateSync ? (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEdit />}
-              onClick={() => {
-                setOwnershipTarget(row);
-                ownershipForm.setFieldsValue({
-                  businessScopeId: row.businessScopeId,
-                  owner: row.owner || row.ownerTeam || '',
-                  appName: row.appName || '',
-                });
-              }}
-            >
-              {t('business.k8s.sync.editOwnership')}
-            </Button>
-          ) : null,
-      },
-    ],
+    () =>
+      buildSyncResourceColumns({
+        t,
+        canUpdateSync,
+        onEditOwnership: (row) => {
+          setOwnershipTarget(row);
+          ownershipForm.setFieldsValue({
+            businessScopeId: row.businessScopeId,
+            owner: row.owner || row.ownerTeam || '',
+            appName: row.appName || '',
+          });
+        },
+      }),
     [canUpdateSync, ownershipForm, t],
   );
 
   const taskColumns = useMemo<ColumnProps<K8sSyncTaskRow>[]>(
-    () => [
-      { title: t('business.k8s.sync.field.id'), dataIndex: 'id', width: 80 },
-      { title: t('business.k8s.sync.field.source'), dataIndex: 'sourceName', width: 160, render: (_: unknown, row) => row.sourceName || `#${row.sourceId}` },
-      {
-        title: t('business.k8s.sync.field.status'),
-        dataIndex: 'status',
-        width: 120,
-        render: (val: string) => <StatusBadge tone={TASK_STATUS_TONES[val.toLowerCase()] || 'neutral'} label={val} />,
-      },
-      { title: t('business.k8s.sync.field.discovered'), dataIndex: 'discoveredCount', width: 100 },
-      { title: t('business.k8s.sync.field.drifted'), dataIndex: 'driftedCount', width: 100 },
-      {
-        title: t('business.k8s.sync.field.startedAt'),
-        dataIndex: 'startedAt',
-        width: 170,
-        render: (val?: string) => (val ? formatDateTime(val) : '-'),
-      },
-      { title: t('business.k8s.sync.field.error'), dataIndex: 'errorMessage', render: (val?: string) => val || '-' },
-    ],
+    () => buildSyncTaskColumns(t),
     [t],
   );
 
   const driftColumns = useMemo<ColumnProps<K8sSyncDriftRow>[]>(
-    () => [
-      { title: t('business.k8s.sync.field.kind'), dataIndex: 'resourceKind', width: 120, render: (v?: string) => v || '-' },
-      { title: t('business.k8s.sync.field.name'), dataIndex: 'resourceName', width: 180, render: (v?: string) => v || '-' },
-      {
-        title: t('business.k8s.sync.field.severity'),
-        dataIndex: 'severity',
-        width: 100,
-        render: (v?: string) => <StatusBadge tone={v === 'critical' ? 'danger' : 'warning'} label={v || 'info'} />,
-      },
-      { title: t('business.k8s.sync.field.status'), dataIndex: 'status', width: 120, render: (v: string) => <Tag>{v}</Tag> },
-      {
-        title: t('business.k8s.sync.field.diffSummary'),
-        dataIndex: 'fieldPath',
-        render: (_: unknown, row) =>
-          row.diffSummary || (row.fieldPath ? `${row.fieldPath}: ${row.expectedValue ?? '-'} → ${row.observedValue ?? '-'}` : '-'),
-      },
-      {
-        title: t('common.action'),
-        width: 200,
-        fixed: 'right',
-        render: (_: unknown, row) =>
-          canUpdateSync ? (
-            <Space className="system-list__actions">
-              {row.status === 'open' ? (
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconCheck />}
-                  onClick={async () => {
-                    await acknowledgeK8sSyncDrift(row.id);
-                    Message.success(t('business.k8s.sync.driftAckSuccess'));
-                    await loadData();
-                  }}
-                >
-                  {t('business.k8s.rbac.acknowledge')}
-                </Button>
-              ) : null}
-              {row.status !== 'resolved' ? (
-                <Button
-                  type="text"
-                  size="small"
-                  onClick={async () => {
-                    await resolveK8sSyncDrift(row.id);
-                    Message.success(t('business.k8s.sync.driftResolveSuccess'));
-                    await loadData();
-                  }}
-                >
-                  {t('business.k8s.sync.resolve')}
-                </Button>
-              ) : null}
-            </Space>
-          ) : null,
-      },
-    ],
+    () =>
+      buildSyncDriftColumns({
+        t,
+        canUpdateSync,
+        onAcknowledge: async (driftId) => {
+          await acknowledgeK8sSyncDrift(driftId);
+          Message.success(t('business.k8s.sync.driftAckSuccess'));
+          await loadData();
+        },
+        onResolve: async (driftId) => {
+          await resolveK8sSyncDrift(driftId);
+          Message.success(t('business.k8s.sync.driftResolveSuccess'));
+          await loadData();
+        },
+      }),
     [canUpdateSync, loadData, t],
   );
 
@@ -600,132 +851,65 @@ export default function K8sSyncCenter({ clusters: propClusters, canManage: propC
         <Card className="page-panel system-list__table-card">
           <Tabs activeTab={subTab} onChange={(key) => setSubTab(key as typeof subTab)}>
             <Tabs.TabPane key="sources" title={`${t('business.k8s.sync.tab.sources')} (${sources.length})`}>
-              {loading ? <PageLoading /> : null}
-              {!loading && sources.length === 0 ? <PageEmpty description={t('business.k8s.sync.emptySources')} /> : null}
-              {!loading && sources.length > 0 ? (
-                <AppTable className="system-list__table" rowKey="id" columns={sourceColumns} data={sources} pagination={false} scroll={{ x: 'max-content' }} />
-              ) : null}
+              <SyncEntityTablePanel
+                loading={loading}
+                emptyDescription={t('business.k8s.sync.emptySources')}
+                columns={sourceColumns}
+                data={sources}
+              />
             </Tabs.TabPane>
             <Tabs.TabPane key="resources" title={`${t('business.k8s.sync.tab.resources')} (${resources.length})`}>
-              {loading ? <PageLoading /> : null}
-              {!loading && resources.length === 0 ? <PageEmpty description={t('business.k8s.sync.emptyResources')} /> : null}
-              {!loading && resources.length > 0 ? (
-                <AppTable className="system-list__table" rowKey="id" columns={resourceColumns} data={resources} pagination={false} scroll={{ x: 'max-content' }} />
-              ) : null}
+              <SyncEntityTablePanel
+                loading={loading}
+                emptyDescription={t('business.k8s.sync.emptyResources')}
+                columns={resourceColumns}
+                data={resources}
+              />
             </Tabs.TabPane>
             <Tabs.TabPane key="tasks" title={`${t('business.k8s.sync.tab.tasks')} (${tasks.length})`}>
-              {loading ? <PageLoading /> : null}
-              {!loading && tasks.length === 0 ? <PageEmpty description={t('business.k8s.sync.emptyTasks')} /> : null}
-              {!loading && tasks.length > 0 ? (
-                <AppTable className="system-list__table" rowKey="id" columns={taskColumns} data={tasks} pagination={false} scroll={{ x: 'max-content' }} />
-              ) : null}
+              <SyncEntityTablePanel
+                loading={loading}
+                emptyDescription={t('business.k8s.sync.emptyTasks')}
+                columns={taskColumns}
+                data={tasks}
+              />
             </Tabs.TabPane>
             <Tabs.TabPane key="drifts" title={`${t('business.k8s.sync.tab.drifts')} (${drifts.length})`}>
-              {loading ? <PageLoading /> : null}
-              {!loading && drifts.length === 0 ? <PageEmpty description={t('business.k8s.sync.emptyDrifts')} /> : null}
-              {!loading && drifts.length > 0 ? (
-                <AppTable className="system-list__table" rowKey="id" columns={driftColumns} data={drifts} pagination={false} scroll={{ x: 'max-content' }} />
-              ) : null}
+              <SyncEntityTablePanel
+                loading={loading}
+                emptyDescription={t('business.k8s.sync.emptyDrifts')}
+                columns={driftColumns}
+                data={drifts}
+              />
             </Tabs.TabPane>
             <Tabs.TabPane key="lineage" title={`${t('business.k8s.sync.tab.lineage')} (${lineage.nodes.length})`}>
-              <Space direction="vertical" size={12} className="system-page-template">
-                <Alert type="info" content={t('business.k8s.sync.lineageHint')} />
-                <ChartBox
-                  option={lineageChartOption}
-                  empty={lineage.nodes.length === 0}
-                  emptyDescription={t('business.k8s.sync.emptyLineage')}
-                  height={380}
-                  ariaLabel={t('business.k8s.sync.tab.lineage')}
-                  summary={`${lineage.nodes.length} nodes, ${lineage.edges.length} edges`}
-                  onNodeClick={(params) => {
-                    const p = params as { data?: { rawNode?: K8sSyncLineageNode } };
-                    if (p?.data?.rawNode) {
-                      setSelectedLineageNode(p.data.rawNode);
-                    }
-                  }}
-                />
-                {selectedLineageNode ? (
-                  <Card size="small" title={`${selectedLineageNode.kind} / ${selectedLineageNode.name}`}>
-                    <Descriptions
-                      column={3}
-                      data={[
-                        { label: 'ID', value: selectedLineageNode.id },
-                        { label: t('business.k8s.sync.field.namespace'), value: selectedLineageNode.namespace || '-' },
-                        { label: t('business.k8s.sync.field.lifecycle'), value: selectedLineageNode.lifecycleState || '-' },
-                      ]}
-                    />
-                  </Card>
-                ) : null}
-              </Space>
+              <SyncLineageTabPanel
+                lineage={lineage}
+                lineageChartOption={lineageChartOption}
+                selectedLineageNode={selectedLineageNode}
+                onSelectNode={setSelectedLineageNode}
+              />
             </Tabs.TabPane>
           </Tabs>
         </Card>
       )}
 
-      <AppModal
+      <SyncSourceCreateModal
         visible={sourceModalOpen}
-        footer={null}
-        title={t('business.k8s.sync.createSourceTitle')}
-        onCancel={() => setSourceModalOpen(false)}
-      >
-        <Form form={sourceForm} layout="vertical">
-          <Form.Item field="name" label={t('business.k8s.sync.field.name')} rules={[{ required: true, message: t('common.required') }]}>
-            <Input placeholder="prod-k8s-sync" />
-          </Form.Item>
-          <Form.Item field="sourceType" label={t('business.k8s.sync.field.sourceType')} rules={[{ required: true, message: t('common.required') }]}>
-            <Select>
-              <Select.Option value="k8s_cluster">Kubernetes Cluster</Select.Option>
-              <Select.Option value="vm_host">VM Host</Select.Option>
-              <Select.Option value="mysql">MySQL</Select.Option>
-              <Select.Option value="redis">Redis</Select.Option>
-            </Select>
-          </Form.Item>
-          <Form.Item field="targetRefId" label={t('business.k8s.rbac.field.cluster')}>
-            <Select allowClear>
-              {clusters.map((cluster) => (
-                <Select.Option key={cluster.id} value={cluster.id}>{cluster.name}</Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          <Form.Item field="syncIntervalSec" label={t('business.k8s.sync.field.intervalSeconds')}>
-            <InputNumber min={30} max={86400} className="ops-full-width" />
-          </Form.Item>
-          <Form.Item field="enabled" label={t('common.enabled')} triggerPropName="checked">
-            <Switch />
-          </Form.Item>
-          <SubmitBar
-            onCancel={() => setSourceModalOpen(false)}
-            onSubmit={() => void handleCreateSource()}
-            submitText={t('common.create')}
-            loading={submitting}
-          />
-        </Form>
-      </AppModal>
+        clusters={clusters}
+        form={sourceForm}
+        submitting={submitting}
+        onClose={() => setSourceModalOpen(false)}
+        onSubmit={() => void handleCreateSource()}
+      />
 
-      <AppModal
-        visible={Boolean(ownershipTarget)}
-        footer={null}
-        title={t('business.k8s.sync.editOwnershipTitle', { name: ownershipTarget?.name || ownershipTarget?.resourceName || '' })}
-        onCancel={() => setOwnershipTarget(null)}
-      >
-        <Form form={ownershipForm} layout="vertical">
-          <Form.Item field="businessScopeId" label={t('business.k8s.rbac.field.businessScopeId')}>
-            <InputNumber min={0} className="ops-full-width" />
-          </Form.Item>
-          <Form.Item field="appName" label={t('business.k8s.sync.field.appName')}>
-            <Input />
-          </Form.Item>
-          <Form.Item field="owner" label={t('business.k8s.sync.field.ownerTeam')}>
-            <Input />
-          </Form.Item>
-          <SubmitBar
-            onCancel={() => setOwnershipTarget(null)}
-            onSubmit={() => void handleSaveOwnership()}
-            submitText={t('common.save')}
-            loading={submitting}
-          />
-        </Form>
-      </AppModal>
+      <SyncOwnershipModal
+        ownershipTarget={ownershipTarget}
+        form={ownershipForm}
+        submitting={submitting}
+        onClose={() => setOwnershipTarget(null)}
+        onSubmit={() => void handleSaveOwnership()}
+      />
     </Space>
   );
 }

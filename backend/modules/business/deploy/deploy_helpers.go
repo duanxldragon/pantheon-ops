@@ -57,7 +57,7 @@ func fixedTemplateSecretParamKeys(templateCode string) []string {
 // password params to sentinels and returns the values that must be encrypted.
 // Known secrets only preserve a blank field; plaintext in the request becomes a
 // pending write unless the caller already supplied an explicit value.
-func applyDeployTemplateSecretParamSentinels(params map[string]any, known map[string]string, pending map[string]string, templateCode string) map[string]string {
+func applyDeployTemplateSecretParamSentinels(params map[string]any, known, pending map[string]string, templateCode string) map[string]string {
 	if pending == nil {
 		pending = map[string]string{}
 	}

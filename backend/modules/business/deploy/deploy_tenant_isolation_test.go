@@ -34,7 +34,14 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 	tenantOne := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(11))
 	tenantTwo := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(22))
 
-	// Packages: tenant-local name/version, invisible to the other tenant.
+	pkgA, pkgB := verifyDeployPackageTenantIsolation(t, db, tenantOne, tenantTwo)
+	verifyDeployTemplateTenantIsolation(t, db, tenantOne, tenantTwo, pkgA.ID, pkgB.ID)
+	verifyDeployCredentialTenantIsolation(t, db, tenantOne, tenantTwo)
+	verifyDeployTaskTenantIsolation(t, db, tenantOne, tenantTwo, pkgA.ID, pkgB.ID)
+}
+
+func verifyDeployPackageTenantIsolation(t *testing.T, db *gorm.DB, tenantOne, tenantTwo *DeployService) (*PackageResponse, *PackageResponse) {
+	t.Helper()
 	pkgA, err := tenantOne.CreatePackage(CreatePackageRequest{Name: "shared-pkg", Version: "1.0.0", InstallCommand: "true", Status: PackageStatusEnabled}, "1")
 	if err != nil {
 		t.Fatalf("tenant one package: %v", err)
@@ -55,20 +62,23 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 			t.Fatal("package list leaked tenant one row")
 		}
 	}
+	name := "hijacked"
 	if _, err := tenantTwo.GetPackage(pkgA.ID); err == nil {
 		t.Fatal("cross-tenant package read was allowed")
 	}
-	name := "hijacked"
 	if _, err := tenantTwo.UpdatePackage(pkgA.ID, UpdatePackageRequest{Name: &name}, "2"); err == nil {
 		t.Fatal("cross-tenant package update was allowed")
 	}
 	if err := tenantTwo.DeletePackage(pkgA.ID); err == nil {
 		t.Fatal("cross-tenant package delete was allowed")
 	}
+	return pkgA, pkgB
+}
 
-	// Templates: same tenant-local key semantics as packages.
+func verifyDeployTemplateTenantIsolation(t *testing.T, db *gorm.DB, tenantOne, tenantTwo *DeployService, pkgOneID, pkgTwoID uint64) {
+	t.Helper()
 	tplA, err := tenantOne.CreateTemplate(CreateTemplateRequest{
-		Name: "shared-tpl", Version: "1.0.0", PackageID: pkgA.ID, DefaultAction: TaskActionInstall, Status: TemplateStatusEnabled,
+		Name: "shared-tpl", Version: "1.0.0", PackageID: pkgOneID, DefaultAction: TaskActionInstall, Status: TemplateStatusEnabled,
 	}, "1")
 	if err != nil {
 		t.Fatalf("tenant one template: %v", err)
@@ -77,7 +87,7 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 		t.Fatalf("template ownership: %d", got)
 	}
 	if _, err := tenantTwo.CreateTemplate(CreateTemplateRequest{
-		Name: "shared-tpl", Version: "1.0.0", PackageID: pkgB.ID, DefaultAction: TaskActionInstall, Status: TemplateStatusEnabled,
+		Name: "shared-tpl", Version: "1.0.0", PackageID: pkgTwoID, DefaultAction: TaskActionInstall, Status: TemplateStatusEnabled,
 	}, "2"); err != nil {
 		t.Fatalf("tenant two reuse of the same template name/version: %v", err)
 	}
@@ -90,6 +100,7 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 			t.Fatal("template list leaked tenant one row")
 		}
 	}
+	name := "hijacked"
 	if _, err := tenantTwo.GetTemplate(tplA.ID); err == nil {
 		t.Fatal("cross-tenant template read was allowed")
 	}
@@ -99,8 +110,10 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 	if err := tenantTwo.DeleteTemplate(tplA.ID); err == nil {
 		t.Fatal("cross-tenant template delete was allowed")
 	}
+}
 
-	// Credentials: metadata is invisible and the same name is tenant-local.
+func verifyDeployCredentialTenantIsolation(t *testing.T, db *gorm.DB, tenantOne, tenantTwo *DeployService) {
+	t.Helper()
 	credA, err := tenantOne.CreateCredential(CreateDeployCredentialRequest{
 		Name: "shared-cred", Username: "root", AuthMode: deployCredentialAuthModePassword, Secret: "secret-a",
 	}, "1", nil)
@@ -124,27 +137,29 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 			t.Fatal("credential list leaked tenant one row")
 		}
 	}
+	name := "hijacked"
 	if _, err := tenantTwo.UpdateCredential(credA.ID, UpdateDeployCredentialRequest{Name: &name}, "2", nil); err == nil {
 		t.Fatal("cross-tenant credential update was allowed")
 	}
 	if err := tenantTwo.DeleteCredential(credA.ID, nil); err == nil {
 		t.Fatal("cross-tenant credential delete was allowed")
 	}
+}
 
-	// Tasks: the root row carries the tenant; every child access is reached
-	// through the task id, so list/detail/control refuse the foreign root.
+func verifyDeployTaskTenantIsolation(t *testing.T, db *gorm.DB, tenantOne, tenantTwo *DeployService, pkgOneID, pkgTwoID uint64) {
+	t.Helper()
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "tenant-isolation-host", "10.40.0.211")
 	scopeTwoID, hostTwoID := seedDeployReliabilityFixture(t, db, "tenant-isolation-host-two", "10.40.0.212")
 	setDeployFixtureTenant(t, db, scopeID, hostID, 11)
 	setDeployFixtureTenant(t, db, scopeTwoID, hostTwoID, 22)
 	if _, err := tenantTwo.CreateTask(CreateTaskRequest{
-		Name: "foreign-target", PackageID: pkgB.ID, BusinessScopeID: scopeTwoID,
+		Name: "foreign-target", PackageID: pkgTwoID, BusinessScopeID: scopeTwoID,
 		TargetType: TargetTypeHost, TargetIDs: []uint64{hostID}, ExecutorType: ExecutorTypeManual,
 	}, "2", nil); err == nil {
 		t.Fatal("tenant two targeted a host owned by tenant one")
 	}
 	taskA, err := tenantOne.CreateTask(CreateTaskRequest{
-		Name: "shared-task", PackageID: pkgA.ID, BusinessScopeID: scopeID,
+		Name: "shared-task", PackageID: pkgOneID, BusinessScopeID: scopeID,
 		TargetType: TargetTypeHost, TargetIDs: []uint64{hostID}, ExecutorType: ExecutorTypeManual,
 	}, "1", nil)
 	if err != nil {
@@ -153,29 +168,9 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 	if got := deployTenantRowTenantID(t, db, &DeployTask{}, taskA.ID); got != 11 {
 		t.Fatalf("task ownership: %d", got)
 	}
-	taskList, err := tenantTwo.ListTasks(TaskQuery{}, nil)
-	if err != nil {
-		t.Fatalf("tenant two task list: %v", err)
-	}
-	for _, item := range taskList.Items {
-		if item.ID == taskA.ID {
-			t.Fatal("task list leaked tenant one row")
-		}
-	}
-	if _, err := tenantTwo.GetTask(taskA.ID, nil); err == nil {
-		t.Fatal("cross-tenant task read was allowed")
-	}
-	if _, err := tenantTwo.UpdateTask(taskA.ID, UpdateTaskRequest{Name: &name}, "2", nil); err == nil {
-		t.Fatal("cross-tenant task update was allowed")
-	}
-	if _, err := tenantTwo.CancelTask(taskA.ID, "2", nil); err == nil {
-		t.Fatal("cross-tenant task cancel was allowed")
-	}
-	if err := tenantTwo.DeleteTask(taskA.ID, "2", nil); err == nil {
-		t.Fatal("cross-tenant task delete was allowed")
-	}
+	assertCrossTenantTaskDenied(t, tenantTwo, taskA.ID)
 	taskB, err := tenantTwo.CreateTask(CreateTaskRequest{
-		Name: "shared-task", PackageID: pkgB.ID, BusinessScopeID: scopeTwoID,
+		Name: "shared-task", PackageID: pkgTwoID, BusinessScopeID: scopeTwoID,
 		TargetType: TargetTypeHost, TargetIDs: []uint64{hostTwoID}, ExecutorType: ExecutorTypeManual,
 	}, "2", nil)
 	if err != nil {
@@ -184,13 +179,38 @@ func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *test
 	if got := deployTenantRowTenantID(t, db, &DeployTask{}, taskB.ID); got != 22 {
 		t.Fatalf("second task ownership: %d", got)
 	}
-	// The refused cross-tenant writes left tenant one's task untouched.
 	var taskRow DeployTask
 	if err := db.First(&taskRow, taskA.ID).Error; err != nil {
 		t.Fatalf("reload tenant one task: %v", err)
 	}
 	if taskRow.Name != "shared-task" || taskRow.Status != TaskStatusDraft {
 		t.Fatalf("tenant one task changed after foreign writes: %+v", taskRow)
+	}
+}
+
+func assertCrossTenantTaskDenied(t *testing.T, tenantTwo *DeployService, taskOneID uint64) {
+	t.Helper()
+	taskList, err := tenantTwo.ListTasks(TaskQuery{}, nil)
+	if err != nil {
+		t.Fatalf("tenant two task list: %v", err)
+	}
+	for _, item := range taskList.Items {
+		if item.ID == taskOneID {
+			t.Fatal("task list leaked tenant one row")
+		}
+	}
+	name := "hijacked"
+	if _, err := tenantTwo.GetTask(taskOneID, nil); err == nil {
+		t.Fatal("cross-tenant task read was allowed")
+	}
+	if _, err := tenantTwo.UpdateTask(taskOneID, UpdateTaskRequest{Name: &name}, "2", nil); err == nil {
+		t.Fatal("cross-tenant task update was allowed")
+	}
+	if _, err := tenantTwo.CancelTask(taskOneID, "2", nil); err == nil {
+		t.Fatal("cross-tenant task cancel was allowed")
+	}
+	if err := tenantTwo.DeleteTask(taskOneID, "2", nil); err == nil {
+		t.Fatal("cross-tenant task delete was allowed")
 	}
 }
 

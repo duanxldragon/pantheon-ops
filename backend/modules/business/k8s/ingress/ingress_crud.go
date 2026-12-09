@@ -292,7 +292,7 @@ func classifyIngressK8sError(err error, fallbackKey string) error {
 	case apierrors.IsNotFound(err):
 		return common.NewNotFound(msgIngressNotFound)
 	case apierrors.IsForbidden(err):
-		return common.NewForbidden("k8s.rbac.permission_denied")
+		return common.NewForbidden(msgPermissionDenied)
 	case apierrors.IsInvalid(err) || apierrors.IsBadRequest(err):
 		return common.NewBadRequest(msgParamInvalid)
 	default:
@@ -325,7 +325,7 @@ func (h *IngressHandler) Create(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, req.ClusterID, req.Namespace, rbac.ResourceTypeIngress, rbac.ActionCreate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	createdBy := c.GetString("username")
@@ -352,7 +352,7 @@ func (h *IngressHandler) Update(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, 0, "", rbac.ResourceTypeIngress, rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	detail, err := h.service(c).Update(id, req, common.GetDataScope(c))

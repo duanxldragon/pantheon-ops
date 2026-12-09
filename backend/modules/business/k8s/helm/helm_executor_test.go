@@ -24,6 +24,88 @@ func (s stubCLIRunner) Run(_ context.Context, _ ...string) (string, error) {
 	return s.output, s.err
 }
 
+func assertHelmConfigMapMaxMemory(t *testing.T, clientset kubernetes.Interface, want string) {
+	t.Helper()
+	cm, err := clientset.CoreV1().ConfigMaps("prod").Get(context.Background(), "redis-cfg", metav1.GetOptions{})
+	if err != nil || cm.Data["maxmemory"] != want {
+		t.Fatalf("expected configmap maxmemory=%q, got %+v, err=%v", want, cm, err)
+	}
+}
+
+func verifyHelmDryRunAndUpgrades(t *testing.T, svc *HelmService, clientset kubernetes.Interface, manifestV1, manifestV2 string) uint64 {
+	t.Helper()
+	dry, err := svc.DryRun(DryRunHelmReleaseRequest{
+		ClusterID:     1,
+		Namespace:     "prod",
+		Name:          "redis",
+		Chart:         "bitnami/redis",
+		Version:       "18.0.0",
+		ManifestsYAML: manifestV1,
+	}, nil)
+	if err != nil {
+		t.Fatalf("dry-run failed: %v", err)
+	}
+	if !dry.Valid || len(dry.Resources) != 1 || dry.Resources[0].Kind != "ConfigMap" || dry.Resources[0].Name != "redis-cfg" {
+		t.Fatalf("unexpected dry-run result: %+v", dry)
+	}
+
+	r1, err := svc.Upgrade(UpgradeHelmReleaseRequest{
+		ClusterID:     1,
+		Namespace:     "prod",
+		Name:          "redis",
+		Chart:         "bitnami/redis",
+		Version:       "18.0.0",
+		AppVersion:    "7.2.0",
+		ManifestsYAML: manifestV1,
+	}, nil)
+	if err != nil {
+		t.Fatalf("upgrade v1 failed: %v", err)
+	}
+	if r1.Status != helmStatusDeployed || r1.EffectiveStatus != helmStatusDeployed || r1.Revision != 1 {
+		t.Fatalf("unexpected v1 release: %+v", r1)
+	}
+	assertHelmConfigMapMaxMemory(t, clientset, "256mb")
+
+	r2, err := svc.Upgrade(UpgradeHelmReleaseRequest{
+		ClusterID:     1,
+		Namespace:     "prod",
+		Name:          "redis",
+		Chart:         "bitnami/redis",
+		Version:       "18.1.0",
+		AppVersion:    "7.2.4",
+		ManifestsYAML: manifestV2,
+	}, nil)
+	if err != nil {
+		t.Fatalf("upgrade v2 failed: %v", err)
+	}
+	if r2.Revision != 2 || r2.Status != helmStatusDeployed {
+		t.Fatalf("unexpected v2 release: %+v", r2)
+	}
+	assertHelmConfigMapMaxMemory(t, clientset, "512mb")
+	return r2.ID
+}
+
+func verifyHelmHistoryAndRollback(t *testing.T, svc *HelmService, clientset kubernetes.Interface, releaseID uint64) uint64 {
+	t.Helper()
+	hist, err := svc.History(releaseID, nil)
+	if err != nil {
+		t.Fatalf("history failed: %v", err)
+	}
+	if len(hist) != 2 || hist[0].Status != helmStatusSuperseded || hist[1].Status != helmStatusDeployed {
+		t.Fatalf("unexpected history: %+v", hist)
+	}
+
+	r3, err := svc.Rollback(releaseID, 1, nil)
+	if err != nil {
+		t.Fatalf("rollback failed: %v", err)
+	}
+	if r3.Revision != 3 || r3.Status != helmStatusDeployed || !strings.Contains(r3.Notes, "Rollback to 1") {
+		t.Fatalf("unexpected rollback release: %+v", r3)
+	}
+	assertHelmConfigMapMaxMemory(t, clientset, "256mb")
+	return r3.ID
+}
+
 func TestHelmRealLifecycleDryRunUpgradeRollbackSyncUninstall(t *testing.T) {
 	db := testmysql.Open(t)
 	if err := db.AutoMigrate(&HelmRelease{}); err != nil {
@@ -53,88 +135,11 @@ data:
   maxmemory: "512mb"
 `
 
-	// 1. DryRun parses manifest without touching cluster.
-	dry, err := svc.DryRun(DryRunHelmReleaseRequest{
-		ClusterID:     1,
-		Namespace:     "prod",
-		Name:          "redis",
-		Chart:         "bitnami/redis",
-		Version:       "18.0.0",
-		ManifestsYAML: manifestV1,
-	}, nil)
-	if err != nil {
-		t.Fatalf("dry-run failed: %v", err)
-	}
-	if !dry.Valid || len(dry.Resources) != 1 || dry.Resources[0].Kind != "ConfigMap" || dry.Resources[0].Name != "redis-cfg" {
-		t.Fatalf("unexpected dry-run result: %+v", dry)
-	}
+	rev2ID := verifyHelmDryRunAndUpgrades(t, svc, clientset, manifestV1, manifestV2)
+	rev3ID := verifyHelmHistoryAndRollback(t, svc, clientset, rev2ID)
 
-	// 2. Install (Upgrade rev 1) applies ConfigMap and writes sh.helm.release.v1.redis.v1 Secret.
-	r1, err := svc.Upgrade(UpgradeHelmReleaseRequest{
-		ClusterID:     1,
-		Namespace:     "prod",
-		Name:          "redis",
-		Chart:         "bitnami/redis",
-		Version:       "18.0.0",
-		AppVersion:    "7.2.0",
-		ManifestsYAML: manifestV1,
-	}, nil)
-	if err != nil {
-		t.Fatalf("upgrade v1 failed: %v", err)
-	}
-	if r1.Status != helmStatusDeployed || r1.EffectiveStatus != helmStatusDeployed || r1.Revision != 1 {
-		t.Fatalf("unexpected v1 release: %+v", r1)
-	}
-	cm, err := clientset.CoreV1().ConfigMaps("prod").Get(context.Background(), "redis-cfg", metav1.GetOptions{})
-	if err != nil || cm.Data["maxmemory"] != "256mb" {
-		t.Fatalf("v1 configmap not applied: %+v, err=%v", cm, err)
-	}
-
-	// 3. Upgrade rev 2 updates ConfigMap and marks rev 1 superseded.
-	r2, err := svc.Upgrade(UpgradeHelmReleaseRequest{
-		ClusterID:     1,
-		Namespace:     "prod",
-		Name:          "redis",
-		Chart:         "bitnami/redis",
-		Version:       "18.1.0",
-		AppVersion:    "7.2.4",
-		ManifestsYAML: manifestV2,
-	}, nil)
-	if err != nil {
-		t.Fatalf("upgrade v2 failed: %v", err)
-	}
-	if r2.Revision != 2 || r2.Status != helmStatusDeployed {
-		t.Fatalf("unexpected v2 release: %+v", r2)
-	}
-	cm, _ = clientset.CoreV1().ConfigMaps("prod").Get(context.Background(), "redis-cfg", metav1.GetOptions{})
-	if cm.Data["maxmemory"] != "512mb" {
-		t.Fatalf("v2 configmap not updated: %+v", cm.Data)
-	}
-
-	// 4. History returns both revisions with rev 1 superseded and rev 2 deployed.
-	hist, err := svc.History(r2.ID, nil)
-	if err != nil {
-		t.Fatalf("history failed: %v", err)
-	}
-	if len(hist) != 2 || hist[0].Status != helmStatusSuperseded || hist[1].Status != helmStatusDeployed {
-		t.Fatalf("unexpected history: %+v", hist)
-	}
-
-	// 5. Rollback to rev 1 restores 256mb and writes rev 3.
-	r3, err := svc.Rollback(r2.ID, 1, nil)
-	if err != nil {
-		t.Fatalf("rollback failed: %v", err)
-	}
-	if r3.Revision != 3 || r3.Status != helmStatusDeployed || !strings.Contains(r3.Notes, "Rollback to 1") {
-		t.Fatalf("unexpected rollback release: %+v", r3)
-	}
-	cm, _ = clientset.CoreV1().ConfigMaps("prod").Get(context.Background(), "redis-cfg", metav1.GetOptions{})
-	if cm.Data["maxmemory"] != "256mb" {
-		t.Fatalf("rollback configmap not restored: %+v", cm.Data)
-	}
-
-	// 6. SyncFromCluster discovers real Helm release Secrets even after DB row deletion.
-	if err := db.Delete(&HelmRelease{}, r3.ID).Error; err != nil {
+	// SyncFromCluster discovers real Helm release Secrets even after DB row deletion.
+	if err := db.Delete(&HelmRelease{}, rev3ID).Error; err != nil {
 		t.Fatalf("delete row: %v", err)
 	}
 	synced, err := svc.SyncFromCluster(1, "prod", nil)
@@ -145,7 +150,7 @@ data:
 		t.Fatalf("unexpected sync result: %+v", synced)
 	}
 
-	// 7. Uninstall deletes cluster resources + secrets and marks DB row uninstalled.
+	// Uninstall deletes cluster resources + secrets and marks DB row uninstalled.
 	uninstalled, err := svc.Uninstall(synced.Items[0].ID, nil)
 	if err != nil {
 		t.Fatalf("uninstall failed: %v", err)

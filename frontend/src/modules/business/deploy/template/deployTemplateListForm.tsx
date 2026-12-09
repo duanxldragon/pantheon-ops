@@ -82,7 +82,10 @@ export type TemplateJsonObjectResult =
   | { ok: false; error: string };
 
 export function parseTemplateJsonObject(value: unknown, allowEmpty: boolean): TemplateJsonObjectResult {
-  const raw = String(value ?? '').trim();
+  if (value != null && typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
+    return { ok: false, error: 'must be a JSON object' };
+  }
+  const raw = (value == null ? '' : String(value)).trim();
   if (!raw) {
     return allowEmpty ? { ok: true, value: {} } : { ok: false, error: 'JSON is required' };
   }

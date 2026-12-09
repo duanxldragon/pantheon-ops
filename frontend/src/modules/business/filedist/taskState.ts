@@ -35,7 +35,7 @@ export function canRetryTask(task: DistributionTaskRow): boolean {
 export function normalizeScheduledAt(value: unknown): string | undefined {
   if (value === null || value === undefined || value === '') return undefined;
   if (typeof value !== 'string' && typeof value !== 'number' && !(value instanceof Date)) {
-    throw new Error('business.filedist.create.invalidSchedule');
+    throw new TypeError('business.filedist.create.invalidSchedule');
   }
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error('business.filedist.create.invalidSchedule');

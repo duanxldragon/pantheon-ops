@@ -104,25 +104,35 @@ func inspectQueryTable(db *gorm.DB, table string) ([]schemaColumn, []schemaIndex
 	}
 	return columns, indexes, nil
 }
-func validateQueryTable(db *gorm.DB, table string, shape tableShape, partial bool) error {
-	columns, indexes, err := inspectQueryTable(db, table)
-	if err != nil {
-		return err
+func columnMatchesExpected(column schemaColumn, expected expectedColumn) bool {
+	if normalizedColumnType(column.Type) != expected.Type || (column.Nullable == "YES") != expected.Nullable {
+		return false
 	}
-	if partial && len(columns) == 0 {
-		return nil
+	if column.Default.String != expected.Default || (expected.Default == "" && column.Default.Valid) || (expected.Default != "" && !column.Default.Valid) {
+		return false
 	}
-	if len(columns) != len(shape.Columns) {
+	extra := strings.TrimSpace(strings.ReplaceAll(column.Extra, "DEFAULT_GENERATED", ""))
+	wantExtra := ""
+	if expected.Auto {
+		wantExtra = "auto_increment"
+	}
+	return extra == wantExtra
+}
+
+func validateTableColumns(columns []schemaColumn, expectedCols map[string]expectedColumn) error {
+	if len(columns) != len(expectedCols) {
 		return ErrQuerySchema
 	}
 	for _, column := range columns {
-		expected, exists := shape.Columns[column.Name]
-		extra := strings.TrimSpace(strings.ReplaceAll(column.Extra, "DEFAULT_GENERATED", ""))
-		if !exists || normalizedColumnType(column.Type) != expected.Type || (column.Nullable == "YES") != expected.Nullable || column.Default.String != expected.Default ||
-			(expected.Default == "" && column.Default.Valid) || (expected.Default != "" && !column.Default.Valid) || extra != map[bool]string{true: "auto_increment", false: ""}[expected.Auto] {
+		expected, exists := expectedCols[column.Name]
+		if !exists || !columnMatchesExpected(column, expected) {
 			return ErrQuerySchema
 		}
 	}
+	return nil
+}
+
+func validateTableIndexes(indexes []schemaIndex, expectedIndexes map[string]expectedIndex, partial bool) error {
 	actual := map[string]expectedIndex{}
 	for _, index := range indexes {
 		if index.Prefix.Valid {
@@ -136,19 +146,30 @@ func validateQueryTable(db *gorm.DB, table string, shape tableShape, partial boo
 		entry.Columns = append(entry.Columns, index.Column)
 		actual[index.Name] = entry
 	}
-	if !partial && len(actual) != len(shape.Indexes) {
+	if !partial && len(actual) != len(expectedIndexes) {
 		return ErrQuerySchema
 	}
 	for name, entry := range actual {
-		expected, exists := shape.Indexes[name]
+		expected, exists := expectedIndexes[name]
 		if !exists || entry.Unique != expected.Unique || strings.Join(entry.Columns, ",") != strings.Join(expected.Columns, ",") {
 			return ErrQuerySchema
 		}
 	}
-	if !partial && len(actual) != len(shape.Indexes) {
-		return ErrQuerySchema
-	}
 	return nil
+}
+
+func validateQueryTable(db *gorm.DB, table string, shape tableShape, partial bool) error {
+	columns, indexes, err := inspectQueryTable(db, table)
+	if err != nil {
+		return err
+	}
+	if partial && len(columns) == 0 {
+		return nil
+	}
+	if err := validateTableColumns(columns, shape.Columns); err != nil {
+		return err
+	}
+	return validateTableIndexes(indexes, shape.Indexes, partial)
 }
 func queryWorkspaceShapeReady(db *gorm.DB) error {
 	if db == nil || db.Name() != "mysql" {

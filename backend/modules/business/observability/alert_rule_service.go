@@ -44,7 +44,7 @@ func (s *AlertRuleService) WithTenantContext(tc *tenant.Context) (*AlertRuleServ
 	return &copied, nil
 }
 
-func (s *AlertRuleService) tenantDB() *gorm.DB { return s.db.Where("tenant_id = ?", s.tenantID) }
+func (s *AlertRuleService) tenantDB() *gorm.DB { return s.db.Where(tenantIDWhereClause, s.tenantID) }
 
 // Migrate creates or updates database schema.
 func (s *AlertRuleService) Migrate() error {
@@ -498,7 +498,7 @@ func (s *AlertRuleService) Create(dto AlertRuleDTO, createdBy string, scopes ...
 	var result *AlertRuleResponse
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		var source PrometheusDatasource
-		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
+		if err := tx.Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
 			return ErrWorkspaceDenied
 		}
 		var err error
@@ -514,7 +514,7 @@ func (s *AlertRuleService) Create(dto AlertRuleDTO, createdBy string, scopes ...
 func (s *AlertRuleService) Update(id uint64, dto AlertRuleDTO, scopes ...*common.DataScopeReq) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var source PrometheusDatasource
-		if err := tx.Where("tenant_id = ?", s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
+		if err := tx.Where(tenantIDWhereClause, s.tenantID).Scopes(database.WithDataScope(firstDataScope(scopes))).Clauses(clause.Locking{Strength: "UPDATE"}).First(&source, dto.DatasourceID).Error; err != nil {
 			return ErrWorkspaceDenied
 		}
 		copied := *s

@@ -172,52 +172,79 @@ func (s *K8sRBACService) CheckHandlerPermission(c *gin.Context, clusterID uint64
 	if s == nil {
 		return true
 	}
-	ctx := context.Background()
-	if c != nil && c.Request != nil {
-		ctx = c.Request.Context()
-	}
+	ctx, userID := extractHandlerRequestIdentity(c)
 	tenantCtx := tenant.FromGin(c)
 	tenantID := s.WithTenantContext(tenantCtx).TenantOwnerID()
-	userID := uint64(0)
-	if c != nil {
-		userID = common.GetUserID(c)
-	}
 
 	// Real-time disabled user / suspended tenant guard.
-	if s.controller != nil && userID > 0 {
-		s.controller.mu.Lock()
-		activeChecker := s.controller.userActiveChecker
-		s.controller.mu.Unlock()
-		if activeChecker != nil {
-			tenantActive, userActive, err := activeChecker.IsOwnerActive(ctx, tenantID, userID)
-			if err == nil && (!tenantActive || !userActive) {
-				return false
-			}
-		}
+	if !s.isCallerOwnerActive(ctx, tenantID, userID) {
+		return false
 	}
 
 	roleKeys := common.GetRoleKeys(c)
 
 	// When RBAC governance is enabled for this tenant+cluster, EvaluateEffectiveK8sAccess
 	// is authoritative (no automatic platform admin cluster-admin bypass).
-	if s.db != nil && clusterID > 0 && userID > 0 && s.hasClusterRBACGovernance(ctx, tenantID, clusterID) {
-		k8sRes := mapResourceTypeToK8sResource(resourceType)
-		k8sVerb := mapActionToK8sVerb(action)
-		allowed, _, err := s.EvaluateEffectiveK8sAccess(ctx, tenantID, userID, clusterID, namespaceName, k8sRes, k8sVerb, roleKeys)
-		if err != nil {
-			return false
-		}
-		return allowed
+	if s.shouldEnforceClusterGovernance(ctx, tenantID, clusterID, userID) {
+		allowed, _, err := s.EvaluateEffectiveK8sAccess(ctx, EffectiveK8sAccessQuery{
+			TenantID:         tenantID,
+			UserID:           userID,
+			ClusterID:        clusterID,
+			Namespace:        namespaceName,
+			Resource:         mapResourceTypeToK8sResource(resourceType),
+			Verb:             mapActionToK8sVerb(action),
+			PlatformRoleKeys: roleKeys,
+		})
+		return err == nil && allowed
 	}
 
+	if hasAdminPlatformRole(roleKeys) {
+		return true
+	}
+	// Platform-level permission is enforced by the Casbin middleware; here we
+	// verify the namespace-scoped allow list for legacy ungoverned clusters.
+	return s.namespaceAllowsWithTenantContext(ctx, tenantCtx, clusterID, namespaceName, resourceType, action)
+}
+
+func extractHandlerRequestIdentity(c *gin.Context) (context.Context, uint64) {
+	if c == nil {
+		return context.Background(), 0
+	}
+	ctx := context.Background()
+	if c.Request != nil {
+		ctx = c.Request.Context()
+	}
+	return ctx, common.GetUserID(c)
+}
+
+func (s *K8sRBACService) isCallerOwnerActive(ctx context.Context, tenantID, userID uint64) bool {
+	if s.controller == nil || userID == 0 {
+		return true
+	}
+	s.controller.mu.Lock()
+	activeChecker := s.controller.userActiveChecker
+	s.controller.mu.Unlock()
+	if activeChecker == nil {
+		return true
+	}
+	tenantActive, userActive, err := activeChecker.IsOwnerActive(ctx, tenantID, userID)
+	if err != nil {
+		return true
+	}
+	return tenantActive && userActive
+}
+
+func (s *K8sRBACService) shouldEnforceClusterGovernance(ctx context.Context, tenantID, clusterID, userID uint64) bool {
+	return s.db != nil && clusterID > 0 && userID > 0 && s.hasClusterRBACGovernance(ctx, tenantID, clusterID)
+}
+
+func hasAdminPlatformRole(roleKeys []string) bool {
 	for _, role := range roleKeys {
 		if strings.EqualFold(strings.TrimSpace(role), "admin") {
 			return true
 		}
 	}
-	// Platform-level permission is enforced by the Casbin middleware; here we
-	// verify the namespace-scoped allow list for legacy ungoverned clusters.
-	return s.namespaceAllowsWithTenantContext(ctx, tenantCtx, clusterID, namespaceName, resourceType, action)
+	return false
 }
 
 func (s *K8sRBACService) hasClusterRBACGovernance(ctx context.Context, tenantID, clusterID uint64) bool {
@@ -226,12 +253,12 @@ func (s *K8sRBACService) hasClusterRBACGovernance(ctx context.Context, tenantID,
 	}
 	var count int64
 	if err := s.db.WithContext(ctx).Model(&TenantClusterGrant{}).
-		Where("tenant_id = ? AND cluster_id = ?", tenantID, clusterID).
+		Where(rbacWhereTenantAndCluster, tenantID, clusterID).
 		Count(&count).Error; err == nil && count > 0 {
 		return true
 	}
 	if err := s.db.WithContext(ctx).Model(&RBACGrant{}).
-		Where("tenant_id = ? AND cluster_id = ?", tenantID, clusterID).
+		Where(rbacWhereTenantAndCluster, tenantID, clusterID).
 		Count(&count).Error; err == nil && count > 0 {
 		return true
 	}

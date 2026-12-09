@@ -16,6 +16,7 @@ const (
 	menuKeyRelease  = "k8s-release"
 	menuKeyIngress  = "k8s-ingress"
 	menuKeyStorage  = "k8s-storage"
+	menuKeyBackup   = "k8s-backup"
 
 	// Display texts reused across several k8s page groups.
 	placeholderNamespaceZh = "输入命名空间"
@@ -291,7 +292,7 @@ var seeds = []menuSeed{
 		Sort:      4,
 	},
 	{
-		Key:       "k8s-backup",
+		Key:       menuKeyBackup,
 		ParentKey: "k8s",
 		TitleKey:  operationsK8sBackupMenu,
 		Path:      "/business/k8s/backup",
@@ -305,7 +306,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-backup-view",
-		ParentKey: "k8s-backup",
+		ParentKey: menuKeyBackup,
 		TitleKey:  k8sBackupPermViewKey,
 		Perms:     "business:k8s:backup:view",
 		Type:      "F",
@@ -314,7 +315,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-backup-create",
-		ParentKey: "k8s-backup",
+		ParentKey: menuKeyBackup,
 		TitleKey:  k8sBackupPermCreateKey,
 		Perms:     "business:k8s:backup:create",
 		Type:      "F",
@@ -323,7 +324,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-backup-update",
-		ParentKey: "k8s-backup",
+		ParentKey: menuKeyBackup,
 		TitleKey:  k8sBackupPermUpdateKey,
 		Perms:     "business:k8s:backup:update",
 		Type:      "F",
@@ -332,7 +333,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-backup-delete",
-		ParentKey: "k8s-backup",
+		ParentKey: menuKeyBackup,
 		TitleKey:  k8sBackupPermDeleteKey,
 		Perms:     "business:k8s:backup:delete",
 		Type:      "F",
@@ -507,7 +508,7 @@ var seeds = []menuSeed{
 	// Previously bound-but-unseeded action permissions
 	{
 		Key:       "k8s-workload-update",
-		ParentKey: "k8s-workload",
+		ParentKey: menuKeyWorkload,
 		TitleKey:  k8sWorkloadPermUpdateKey,
 		Perms:     "business:k8s:workload:update",
 		Type:      "F",
@@ -516,7 +517,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-configmap-update",
-		ParentKey: "k8s-cluster",
+		ParentKey: menuKeyCluster,
 		TitleKey:  k8sConfigMapPermUpdateKey,
 		Perms:     "business:k8s:configmap:update",
 		Type:      "F",
@@ -525,7 +526,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-secret-update",
-		ParentKey: "k8s-cluster",
+		ParentKey: menuKeyCluster,
 		TitleKey:  k8sSecretPermUpdateKey,
 		Perms:     "business:k8s:secret:update",
 		Type:      "F",
@@ -534,7 +535,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-ingress-create",
-		ParentKey: "k8s-ingress",
+		ParentKey: menuKeyIngress,
 		TitleKey:  k8sIngressPermCreateKey,
 		Perms:     "business:k8s:ingress:create",
 		Type:      "F",
@@ -543,7 +544,7 @@ var seeds = []menuSeed{
 	},
 	{
 		Key:       "k8s-storage-create",
-		ParentKey: "k8s-storage",
+		ParentKey: menuKeyStorage,
 		TitleKey:  k8sStoragePermCreateKey,
 		Perms:     "business:k8s:storage:create",
 		Type:      "F",

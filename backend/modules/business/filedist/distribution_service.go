@@ -34,7 +34,7 @@ type DistributionService struct {
 	targetSelection  cmdb.TargetSelectionCapability
 	authorizer       FileDistributionAuthorizer
 	runtimeMu        sync.Mutex
-	runtimeCtx       context.Context
+	runtimeCtxFn     func() context.Context
 	runtimeCancel    context.CancelFunc
 	runtimeDone      chan struct{}
 	runtimeLeaseDone chan struct{}
@@ -49,7 +49,7 @@ func (s *DistributionService) WithTenantContext(ctx *tenant.Context) *Distributi
 	// Lock runtimeMu while reading lifecycle fields so request cloning cannot
 	// race with Start()/Stop() mutations on the root service instance.
 	s.runtimeMu.Lock()
-	runtimeCtx := s.runtimeCtx
+	runtimeCtxFn := s.runtimeCtxFn
 	runtimeCancel := s.runtimeCancel
 	runtimeDone := s.runtimeDone
 	runtimeLeaseDone := s.runtimeLeaseDone
@@ -68,7 +68,7 @@ func (s *DistributionService) WithTenantContext(ctx *tenant.Context) *Distributi
 		transferEngine:   s.transferEngine,
 		targetSelection:  s.targetSelection,
 		authorizer:       s.authorizer,
-		runtimeCtx:       runtimeCtx,
+		runtimeCtxFn:     runtimeCtxFn,
 		runtimeCancel:    runtimeCancel,
 		runtimeDone:      runtimeDone,
 		runtimeLeaseDone: runtimeLeaseDone,
@@ -602,75 +602,74 @@ func (s *DistributionService) monitorTaskProgressContext(ctx context.Context, ta
 		case <-ctx.Done():
 			return
 		}
-
-		// Check if task is still running. Use a fresh session: the shared DB
-		// carries no task_id clause, but a chained statement from another
-		// goroutine must not leak into this monitor.
-		var task DistributionTask
-		taskDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
-		if err := s.tenantScoped(taskDB).First(&task, taskID).Error; err != nil {
+		if s.pollRunningTaskProgress(ctx, taskID) {
 			return
 		}
-
-		if task.Status != statusRunning {
-			return
-		}
-
-		// Count target statuses
-		var stats struct {
-			Total     int64
-			Completed int64
-			Failed    int64
-		}
-
-		db := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
-		db = s.tenantScoped(db)
-		for _, query := range []*gorm.DB{
-			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskByID, taskID).Count(&stats.Total),
-			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusCompleted).Count(&stats.Completed),
-			db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusFailed).Count(&stats.Failed),
-		} {
-			if query.Error != nil {
-				return
-			}
-		}
-
-		// Calculate progress
-		progress := 0
-		if stats.Total > 0 {
-			progress = int((stats.Completed + stats.Failed) * 100 / stats.Total)
-		}
-
-		// Update task
-		updates := map[string]interface{}{
-			"progress":      progress,
-			"success_count": stats.Completed,
-			"failed_count":  stats.Failed,
-		}
-
-		// Check if all targets are done
-		if stats.Completed+stats.Failed >= stats.Total {
-			now := time.Now()
-			updates["finished_at"] = now
-
-			if stats.Failed == 0 {
-				updates["status"] = statusCompleted
-			} else if stats.Completed == 0 {
-				updates["status"] = statusFailed
-			} else {
-				updates["status"] = "partial"
-			}
-
-			taskUpdateDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
-			taskUpdateDB = s.tenantScoped(taskUpdateDB)
-			_ = taskUpdateDB.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
-			return
-		}
-
-		taskUpdateDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
-		taskUpdateDB = s.tenantScoped(taskUpdateDB)
-		_ = taskUpdateDB.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
 	}
+}
+
+func (s *DistributionService) pollRunningTaskProgress(ctx context.Context, taskID uint64) bool {
+	// Check if task is still running. Use a fresh session: the shared DB
+	// carries no task_id clause, but a chained statement from another
+	// goroutine must not leak into this monitor.
+	var task DistributionTask
+	taskDB := s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx)
+	if err := s.tenantScoped(taskDB).First(&task, taskID).Error; err != nil {
+		return true
+	}
+	if task.Status != statusRunning {
+		return true
+	}
+
+	db := s.tenantScoped(s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx))
+	total, completed, failed, ok := countTaskTargetStats(db, taskID)
+	if !ok {
+		return true
+	}
+
+	progress := 0
+	if total > 0 {
+		progress = int((completed + failed) * 100 / total)
+	}
+
+	updates := map[string]interface{}{
+		"progress":      progress,
+		"success_count": completed,
+		"failed_count":  failed,
+	}
+
+	done := completed+failed >= total
+	if done {
+		updates["finished_at"] = time.Now()
+		updates["status"] = resolveFinishedTaskStatus(completed, failed)
+	}
+
+	taskUpdateDB := s.tenantScoped(s.db.Session(&gorm.Session{NewDB: true}).WithContext(ctx))
+	_ = taskUpdateDB.Model(&DistributionTask{}).Where("id = ? AND status = ?", taskID, statusRunning).Updates(updates).Error
+	return done
+}
+
+func countTaskTargetStats(db *gorm.DB, taskID uint64) (total, completed, failed int64, ok bool) {
+	for _, query := range []*gorm.DB{
+		db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskByID, taskID).Count(&total),
+		db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusCompleted).Count(&completed),
+		db.Session(&gorm.Session{NewDB: true}).Model(&DistributionTarget{}).Where(whereTaskAndStatus, taskID, statusFailed).Count(&failed),
+	} {
+		if query.Error != nil {
+			return 0, 0, 0, false
+		}
+	}
+	return total, completed, failed, true
+}
+
+func resolveFinishedTaskStatus(completed, failed int64) string {
+	if failed == 0 {
+		return statusCompleted
+	}
+	if completed == 0 {
+		return statusFailed
+	}
+	return "partial"
 }
 
 func (s *DistributionService) markTaskFailed(taskID uint64, errorMsg string) {

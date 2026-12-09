@@ -54,7 +54,7 @@ func (s *Service) Export(query BizScopeListQuery, dataScope *common.DataScopeReq
 		db = db.Where("environment = ?", query.Environment)
 	}
 	if query.Status != "" {
-		db = db.Where("status = ?", query.Status)
+		db = db.Where(bizScopeStatusWhereClause, query.Status)
 	}
 	if query.DeptID > 0 {
 		db = db.Where("dept_id = ?", query.DeptID)
@@ -121,15 +121,7 @@ func (s *Service) Import(records [][]string, createdBy string, dataScopes ...*co
 		return result, nil
 	}
 
-	headerIndex := make(map[string]int, len(records[0]))
-	for index, header := range records[0] {
-		headerIndex[strings.TrimSpace(header)] = index
-	}
-	for _, header := range []string{"code", "name", "environment"} {
-		if _, ok := headerIndex[header]; !ok {
-			impexp.AppendImportError(result, 0, header, "import.header.missing")
-		}
-	}
+	headerIndex := buildBizscopeImportHeaders(records[0], result)
 	if result.Failed > 0 {
 		return result, nil
 	}
@@ -142,31 +134,7 @@ func (s *Service) Import(records [][]string, createdBy string, dataScopes ...*co
 		return nil, err
 	}
 
-	rows := make([]bizscopeImportRow, 0, len(records)-1)
-	seenCode := make(map[string]int, len(records)-1)
-	for rowIndex := 1; rowIndex < len(records); rowIndex++ {
-		record := records[rowIndex]
-		if impexp.IsCSVRecordEmpty(record) {
-			continue
-		}
-		rowNumber := rowIndex + 1
-		row := parseBizscopeImportRow(record, headerIndex, rowNumber, result)
-		if firstRow, ok := seenCode[row.Code]; ok && row.Code != "" {
-			impexp.AppendImportError(result, rowNumber, "code", fmt.Sprintf("import.duplicate.row.%d", firstRow))
-		} else if row.Code != "" {
-			seenCode[row.Code] = rowNumber
-		}
-		row.Existing = existingByCode[row.Code]
-		if row.Existing != nil {
-			if !bizScopeVisibleInDataScope(row.Existing, dataScope) {
-				impexp.AppendImportError(result, rowNumber, "code", "permission.denied")
-			}
-		} else if deptErr != nil {
-			impexp.AppendImportError(result, rowNumber, "deptId", deptErr.Error())
-		}
-		rows = append(rows, row)
-	}
-
+	rows := collectBizscopeImportRows(records, headerIndex, existingByCode, dataScope, deptErr, result)
 	if result.Failed > 0 {
 		return result, nil
 	}
@@ -176,6 +144,73 @@ func (s *Service) Import(records [][]string, createdBy string, dataScopes ...*co
 
 	result.Applied = true
 	return result, nil
+}
+
+func buildBizscopeImportHeaders(firstRow []string, result *impexp.ImportResult) map[string]int {
+	headerIndex := make(map[string]int, len(firstRow))
+	for index, header := range firstRow {
+		headerIndex[strings.TrimSpace(header)] = index
+	}
+	for _, header := range []string{"code", "name", "environment"} {
+		if _, ok := headerIndex[header]; !ok {
+			impexp.AppendImportError(result, 0, header, "import.header.missing")
+		}
+	}
+	return headerIndex
+}
+
+func collectBizscopeImportRows(
+	records [][]string,
+	headerIndex map[string]int,
+	existingByCode map[string]*BizScope,
+	dataScope *common.DataScopeReq,
+	deptErr error,
+	result *impexp.ImportResult,
+) []bizscopeImportRow {
+	rows := make([]bizscopeImportRow, 0, len(records)-1)
+	seenCode := make(map[string]int, len(records)-1)
+	for rowIndex := 1; rowIndex < len(records); rowIndex++ {
+		record := records[rowIndex]
+		if impexp.IsCSVRecordEmpty(record) {
+			continue
+		}
+		rowNumber := rowIndex + 1
+		row := parseBizscopeImportRow(record, headerIndex, rowNumber, result)
+		recordBizscopeImportCode(row.Code, rowNumber, seenCode, result)
+		row.Existing = existingByCode[row.Code]
+		validateBizscopeImportOwnership(&row, rowNumber, dataScope, deptErr, result)
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+func recordBizscopeImportCode(code string, rowNumber int, seenCode map[string]int, result *impexp.ImportResult) {
+	if code == "" {
+		return
+	}
+	if firstRow, ok := seenCode[code]; ok {
+		impexp.AppendImportError(result, rowNumber, "code", fmt.Sprintf("import.duplicate.row.%d", firstRow))
+		return
+	}
+	seenCode[code] = rowNumber
+}
+
+func validateBizscopeImportOwnership(
+	row *bizscopeImportRow,
+	rowNumber int,
+	dataScope *common.DataScopeReq,
+	deptErr error,
+	result *impexp.ImportResult,
+) {
+	if row.Existing != nil {
+		if !bizScopeVisibleInDataScope(row.Existing, dataScope) {
+			impexp.AppendImportError(result, rowNumber, "code", "permission.denied")
+		}
+		return
+	}
+	if deptErr != nil {
+		impexp.AppendImportError(result, rowNumber, "deptId", deptErr.Error())
+	}
 }
 
 func resolveImportDeptID(dataScope *common.DataScopeReq) (uint64, error) {

@@ -185,9 +185,7 @@ export default function PodLogViewer({
           content,
         });
       }
-      if (flushTimer === null) {
-        flushTimer = setTimeout(flushPending, LOG_FLUSH_INTERVAL_MS);
-      }
+      flushTimer ??= setTimeout(flushPending, LOG_FLUSH_INTERVAL_MS);
     };
     ws.onerror = () => {
       hadError = true;
@@ -262,6 +260,8 @@ export default function PodLogViewer({
     [t],
   );
 
+  const containerSuffix = selectedContainer ? ` (${selectedContainer})` : '';
+
   return (
     <Space direction="vertical" size={12} className="ops-full-width">
       <Space wrap size={12}>
@@ -320,7 +320,7 @@ export default function PodLogViewer({
       </Space>
 
       <TaskLogViewer
-        title={`${namespace}/${podName}${selectedContainer ? ` (${selectedContainer})` : ''}`}
+        title={`${namespace}/${podName}${containerSuffix}`}
         chunks={chunks}
         labels={labels}
         state={viewerState}

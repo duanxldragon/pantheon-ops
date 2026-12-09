@@ -11,13 +11,13 @@ export default function ServiceEditor({
   editing,
   disabled,
   validation,
-}: {
+}: Readonly<{
   draft: ServiceDraft;
   onChange: (draft: ServiceDraft) => void;
   editing: K8sServiceRow | null;
   disabled: boolean;
   validation: string | null;
-}) {
+}>) {
   const { t } = useTranslation();
   const updatePort = (index: number, patch: Partial<ServiceDraft['ports'][number]>) =>
     onChange({
@@ -84,7 +84,11 @@ export default function ServiceEditor({
           {t('business.k8s.service.portsHint')}
         </Typography.Paragraph>
         {draft.ports.map((port, index) => (
-          <fieldset key={index} className="k8s-service-editor__port" disabled={disabled}>
+          <fieldset
+            key={port.id ?? `${port.protocol}-${port.port}-${port.targetPort}-${port.name}`}
+            className="k8s-service-editor__port"
+            disabled={disabled}
+          >
             <legend>{t('business.k8s.service.portNumber', { number: index + 1 })}</legend>
             <div className="k8s-service-editor__grid">
               <div className="k8s-service-editor__field">

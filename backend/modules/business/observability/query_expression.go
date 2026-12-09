@@ -70,6 +70,66 @@ type CompiledQuery struct {
 	Canonical  []byte    `json:"-"`
 }
 
+func visitStrictJSONObject(d *json.Decoder, depth int) error {
+	seen := map[string]bool{}
+	for d.More() {
+		key, err := d.Token()
+		name, ok := key.(string)
+		if err != nil || !ok || seen[name] {
+			return ErrQueryIntent
+		}
+		seen[name] = true
+		if err := visitStrictJSONValue(d, depth+1); err != nil {
+			return err
+		}
+	}
+	closingToken, err := d.Token()
+	if err != nil || closingToken != json.Delim('}') {
+		return ErrQueryIntent
+	}
+	return nil
+}
+
+func visitStrictJSONArray(d *json.Decoder, depth int) error {
+	count := 0
+	for d.More() {
+		count++
+		if count > 16 {
+			return ErrQueryIntent
+		}
+		if err := visitStrictJSONValue(d, depth+1); err != nil {
+			return err
+		}
+	}
+	closingToken, err := d.Token()
+	if err != nil || closingToken != json.Delim(']') {
+		return ErrQueryIntent
+	}
+	return nil
+}
+
+func visitStrictJSONValue(d *json.Decoder, depth int) error {
+	if depth > 5 {
+		return ErrQueryIntent
+	}
+	token, err := d.Token()
+	if err != nil {
+		return ErrQueryIntent
+	}
+	delim, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delim {
+	case '{':
+		return visitStrictJSONObject(d, depth)
+	case '[':
+		return visitStrictJSONArray(d, depth)
+	default:
+		return ErrQueryIntent
+	}
+}
+
 // strictQueryJSON rejects duplicate keys before typed decoding. DisallowUnknownFields
 // alone would silently accept duplicate security-relevant fields.
 func strictQueryJSON(reader io.Reader, target any) error {
@@ -79,58 +139,7 @@ func strictQueryJSON(reader io.Reader, target any) error {
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
-	var visit func(int) error
-	visit = func(depth int) error {
-		if depth > 5 {
-			return ErrQueryIntent
-		}
-		token, err := d.Token()
-		if err != nil {
-			return ErrQueryIntent
-		}
-		delim, ok := token.(json.Delim)
-		if !ok {
-			return nil
-		}
-		switch delim {
-		case '{':
-			seen := map[string]bool{}
-			for d.More() {
-				key, err := d.Token()
-				name, ok := key.(string)
-				if err != nil || !ok || seen[name] {
-					return ErrQueryIntent
-				}
-				seen[name] = true
-				if err := visit(depth + 1); err != nil {
-					return err
-				}
-			}
-			close, err := d.Token()
-			if err != nil || close != json.Delim('}') {
-				return ErrQueryIntent
-			}
-		case '[':
-			count := 0
-			for d.More() {
-				count++
-				if count > 16 {
-					return ErrQueryIntent
-				}
-				if err := visit(depth + 1); err != nil {
-					return err
-				}
-			}
-			close, err := d.Token()
-			if err != nil || close != json.Delim(']') {
-				return ErrQueryIntent
-			}
-		default:
-			return ErrQueryIntent
-		}
-		return nil
-	}
-	if err := visit(0); err != nil {
+	if err := visitStrictJSONValue(d, 0); err != nil {
 		return ErrQueryIntent
 	}
 	if _, err := d.Token(); err != io.EOF {
@@ -180,18 +189,69 @@ func queryTimeBounds(intent QueryTime, now time.Time) (time.Time, time.Time, err
 	}
 }
 
+func maxQueryRecipeLimit(sourceKind string) int {
+	if sourceKind == "loki" {
+		return 5000
+	}
+	return 1000
+}
+
+func validateQueryRecipeHeader(recipe QueryRecipe, sourceKind string) error {
+	if recipe.Version != QueryCatalogVersion || recipe.SourceKind != sourceKind || len(recipe.Rules) == 0 || len(recipe.Rules) > 16 || recipe.ResultMode != resultModeTable || recipe.Limit <= 0 {
+		return ErrQueryIntent
+	}
+	if recipe.Limit > maxQueryRecipeLimit(sourceKind) {
+		return ErrQueryIntent
+	}
+	return nil
+}
+
+func compileLokiExpression(rules []QueryRule, seen map[string]bool) (string, error) {
+	if len(rules) > 2 || !seen["stream"] {
+		return "", ErrQueryIntent
+	}
+	expr := `{service_name=~".+"}`
+	for _, rule := range rules {
+		if rule.Field == "stream" && rule == (QueryRule{Field: "stream", Op: "exists"}) {
+			continue
+		}
+		if rule.Field != "severity" || rule.Op != "equals" {
+			return "", ErrQueryIntent
+		}
+		values := map[string]string{"info": "info", "warning": "warn", "error": "error"}
+		value, ok := values[rule.Value]
+		if !ok {
+			return "", ErrQueryIntent
+		}
+		expr = `{service_name=~".+",level="` + value + `"}`
+	}
+	return expr, nil
+}
+
+func compileSourceExpression(sourceKind string, rules []QueryRule, seen map[string]bool) (string, error) {
+	switch sourceKind {
+	case sourceKindPrometheus, sourceKindVictoriaMetrics:
+		if len(rules) != 1 || rules[0] != (QueryRule{Field: "availability", Op: "instant"}) {
+			return "", ErrQueryIntent
+		}
+		return "up", nil
+	case "loki":
+		return compileLokiExpression(rules, seen)
+	case sourceKindTempo:
+		if len(rules) != 1 || rules[0] != (QueryRule{Field: "service", Op: "exists"}) {
+			return "", ErrQueryIntent
+		}
+		return "{ resource.service.name != nil }", nil
+	default:
+		return "", ErrQueryIntent
+	}
+}
+
 // CompileQueryRecipe validates a recipe and builds its executable CompiledQuery.
 func CompileQueryRecipe(recipe QueryRecipe, sourceKind string, now time.Time) (CompiledQuery, error) {
 	var result CompiledQuery
-	if recipe.Version != QueryCatalogVersion || recipe.SourceKind != sourceKind || len(recipe.Rules) == 0 || len(recipe.Rules) > 16 || recipe.ResultMode != resultModeTable || recipe.Limit <= 0 {
-		return result, ErrQueryIntent
-	}
-	maxLimit := 1000
-	if sourceKind == "loki" {
-		maxLimit = 5000
-	}
-	if recipe.Limit > maxLimit {
-		return result, ErrQueryIntent
+	if err := validateQueryRecipeHeader(recipe, sourceKind); err != nil {
+		return result, err
 	}
 	start, end, err := queryTimeBounds(recipe.Time, now)
 	if err != nil {
@@ -206,39 +266,11 @@ func CompileQueryRecipe(recipe QueryRecipe, sourceKind string, now time.Time) (C
 	}
 	rules := append([]QueryRule(nil), recipe.Rules...)
 	sort.Slice(rules, func(i, j int) bool { return rules[i].Field < rules[j].Field })
-	switch sourceKind {
-	case sourceKindPrometheus, sourceKindVictoriaMetrics:
-		if len(rules) != 1 || rules[0] != (QueryRule{Field: "availability", Op: "instant"}) {
-			return result, ErrQueryIntent
-		}
-		result.Expression = "up"
-	case "loki":
-		if len(rules) > 2 || !seen["stream"] {
-			return result, ErrQueryIntent
-		}
-		result.Expression = `{service_name=~".+"}`
-		for _, rule := range rules {
-			if rule.Field == "stream" && rule == (QueryRule{Field: "stream", Op: "exists"}) {
-				continue
-			}
-			if rule.Field != "severity" || rule.Op != "equals" {
-				return result, ErrQueryIntent
-			}
-			values := map[string]string{"info": "info", "warning": "warn", "error": "error"}
-			value, ok := values[rule.Value]
-			if !ok {
-				return result, ErrQueryIntent
-			}
-			result.Expression = `{service_name=~".+",level="` + value + `"}`
-		}
-	case sourceKindTempo:
-		if len(rules) != 1 || rules[0] != (QueryRule{Field: "service", Op: "exists"}) {
-			return result, ErrQueryIntent
-		}
-		result.Expression = "{ resource.service.name != nil }"
-	default:
-		return result, ErrQueryIntent
+	expr, err := compileSourceExpression(sourceKind, rules, seen)
+	if err != nil {
+		return result, err
 	}
+	result.Expression = expr
 	recipe.Rules = rules
 	if recipe.Time.Mode == "absolute" {
 		recipe.Time.Start = start.Format(time.RFC3339Nano)

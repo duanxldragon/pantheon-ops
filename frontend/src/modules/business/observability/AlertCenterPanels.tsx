@@ -81,6 +81,317 @@ export interface AlertEventDetailDrawerProps {
   readonly onOpenArgoCD: (event: AlertEventRow) => void;
 }
 
+function AlertEventMetadataSection({
+  t,
+  selectedEvent,
+  selectedStatus,
+  selectedQuery,
+  selectedLabels,
+}: Readonly<{
+  t: TFunction;
+  selectedEvent: AlertEventRow;
+  selectedStatus: string;
+  selectedQuery: string;
+  selectedLabels: Record<string, string>;
+}>) {
+  const labelEntries = Object.entries(selectedLabels);
+  const annotationEntries = Object.entries(selectedEvent.annotations ?? {});
+  return (
+    <>
+      <Descriptions
+        column={2}
+        border
+        size="small"
+        data={[
+          { label: t('observability.alert_record.rule_name'), value: selectedEvent.ruleName },
+          {
+            label: t('observability.alert_record.severity'),
+            value: (
+              <Tag color={severityTagColor(selectedEvent.severity)}>
+                {t(`business.observability.alertCenter.severity.${selectedEvent.severity}`, {
+                  defaultValue: selectedEvent.severity,
+                })}
+              </Tag>
+            ),
+          },
+          {
+            label: t('observability.alert_record.status'),
+            value: (
+              <Tag color={eventStatusTagColor(selectedStatus)}>
+                {t(`business.observability.alertCenter.eventStatus.${selectedStatus}`, {
+                  defaultValue: selectedStatus,
+                })}
+              </Tag>
+            ),
+          },
+          {
+            label: t('business.observability.alertCenter.field.value'),
+            value: formatTriggerValue(selectedEvent.value),
+          },
+          {
+            label: t('observability.alert_record.fired_at'),
+            value: formatDateTime(selectedEvent.firedAt),
+          },
+          {
+            label: t('observability.alert_record.resolved_at'),
+            value: selectedEvent.resolvedAt ? formatDateTime(selectedEvent.resolvedAt) : '-',
+          },
+        ]}
+      />
+
+      {selectedQuery ? (
+        <div>
+          <Typography.Text type="secondary">
+            {t('business.observability.alertCenter.field.query')}
+          </Typography.Text>
+          <div className="ops-mt-md">
+            <Typography.Text code copyable>
+              {selectedQuery}
+            </Typography.Text>
+          </div>
+        </div>
+      ) : null}
+
+      <div>
+        <Typography.Text type="secondary">
+          {t('business.observability.alertCenter.field.labels')}
+        </Typography.Text>
+        <div className="ops-mt-md">
+          {labelEntries.length > 0 ? (
+            <Space wrap size={6}>
+              {labelEntries.map(([k, v]) => (
+                <Tag key={k} color="gray">{`${k}=${v}`}</Tag>
+              ))}
+            </Space>
+          ) : (
+            <Typography.Text type="secondary">
+              {t('business.observability.alertCenter.eventDetail.noLabels')}
+            </Typography.Text>
+          )}
+        </div>
+      </div>
+
+      {annotationEntries.length > 0 ? (
+        <Descriptions
+          column={1}
+          border
+          size="small"
+          title={t('business.observability.alertCenter.field.annotations')}
+          data={annotationEntries.map(([k, v]) => ({
+            label: k,
+            value: v,
+          }))}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function AlertEventTroubleshootSection({
+  t,
+  selectedEvent,
+  canViewDatasources,
+  canViewLogs,
+  canViewTraces,
+  canViewK8s,
+  canViewArgoCD,
+  onOpenMonitoring,
+  onOpenLogs,
+  onOpenTraces,
+  onOpenK8s,
+  onOpenArgoCD,
+}: Readonly<{
+  t: TFunction;
+  selectedEvent: AlertEventRow;
+  canViewDatasources: boolean;
+  canViewLogs: boolean;
+  canViewTraces: boolean;
+  canViewK8s: boolean;
+  canViewArgoCD: boolean;
+  onOpenMonitoring: (event: AlertEventRow) => void;
+  onOpenLogs: (event: AlertEventRow) => void;
+  onOpenTraces: (event: AlertEventRow) => void;
+  onOpenK8s: (event: AlertEventRow) => void;
+  onOpenArgoCD: (event: AlertEventRow) => void;
+}>) {
+  return (
+    <div>
+      <Typography.Title heading={6}>
+        {t('business.observability.alertCenter.eventDetail.troubleshootTitle')}
+      </Typography.Title>
+      <Space wrap>
+        {canViewDatasources ? (
+          <Button
+            type="primary"
+            icon={<IconLaunch />}
+            onClick={() => onOpenMonitoring(selectedEvent)}
+          >
+            {t('business.observability.alertCenter.eventDetail.openMonitoring')}
+          </Button>
+        ) : null}
+        {canViewLogs ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenLogs(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openLogs')}
+          </Button>
+        ) : null}
+        {canViewTraces ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenTraces(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openTraces')}
+          </Button>
+        ) : null}
+        {canViewK8s ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenK8s(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openK8s')}
+          </Button>
+        ) : null}
+        {canViewArgoCD ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenArgoCD(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openArgoCD')}
+          </Button>
+        ) : null}
+      </Space>
+    </div>
+  );
+}
+
+function AlertEventDispositionSection({
+  t,
+  dispositionNote,
+  onChangeDispositionNote,
+  silenceMinutes,
+  onChangeSilenceMinutes,
+  dispositionSubmitting,
+  onRecordDisposition,
+}: Readonly<{
+  t: TFunction;
+  dispositionNote: string;
+  onChangeDispositionNote: (value: string) => void;
+  silenceMinutes: number;
+  onChangeSilenceMinutes: (value: number) => void;
+  dispositionSubmitting: boolean;
+  onRecordDisposition: (action: AlertDispositionAction) => void;
+}>) {
+  return (
+    <>
+      <Divider />
+      <div>
+        <Typography.Title heading={6}>
+          {t('business.observability.alertCenter.eventDetail.dispositionTitle')}
+        </Typography.Title>
+        <Alert
+          type="info"
+          className="ops-mb-md"
+          content={t(
+            'business.observability.alertCenter.eventDetail.dispositionPersistedHint',
+          )}
+        />
+        <Space direction="vertical" size={8} className="ops-full-width">
+          <Input
+            value={dispositionNote}
+            onChange={onChangeDispositionNote}
+            placeholder={t(
+              'business.observability.alertCenter.eventDetail.dispositionNotePlaceholder',
+            )}
+          />
+          <Space wrap>
+            <Select
+              size="small"
+              value={silenceMinutes}
+              onChange={(val) => onChangeSilenceMinutes(Number(val) || 60)}
+              className="ops-select-sm"
+            >
+              <Select.Option value={30}>30m</Select.Option>
+              <Select.Option value={60}>1h</Select.Option>
+              <Select.Option value={240}>4h</Select.Option>
+              <Select.Option value={1440}>24h</Select.Option>
+            </Select>
+            <Button
+              type="outline"
+              loading={dispositionSubmitting}
+              onClick={() => onRecordDisposition('acknowledged')}
+            >
+              {t('business.observability.alertCenter.eventDetail.actionAck')}
+            </Button>
+            <Button
+              type="outline"
+              status="warning"
+              loading={dispositionSubmitting}
+              onClick={() => onRecordDisposition('silenced')}
+            >
+              {t('business.observability.alertCenter.eventDetail.actionSilence')}
+            </Button>
+            <Button
+              type="primary"
+              status="success"
+              loading={dispositionSubmitting}
+              onClick={() => onRecordDisposition('handled')}
+            >
+              {t('business.observability.alertCenter.eventDetail.actionHandled')}
+            </Button>
+          </Space>
+        </Space>
+      </div>
+    </>
+  );
+}
+
+function AlertEventTimelineSection({
+  t,
+  selectedEvent,
+  selectedDispositions,
+  eventDetailLoading,
+}: Readonly<{
+  t: TFunction;
+  selectedEvent: AlertEventRow;
+  selectedDispositions: AlertDispositionEntry[];
+  eventDetailLoading: boolean;
+}>) {
+  return (
+    <div>
+      <Typography.Title heading={6}>
+        {t('business.observability.alertCenter.eventDetail.timelineTitle')}
+      </Typography.Title>
+      {eventDetailLoading ? <PageLoading /> : null}
+      <Timeline>
+        <Timeline.Item
+          label={formatDateTime(selectedEvent.firedAt)}
+          dotColor="var(--color-error)"
+        >
+          {t('business.observability.alertCenter.eventDetail.timelineFired', {
+            value: formatTriggerValue(selectedEvent.value),
+          })}
+        </Timeline.Item>
+        {selectedDispositions.map((entry, idx) => (
+          <Timeline.Item
+            key={`${entry.action}-${entry.at}-${idx}`}
+            label={formatDateTime(entry.at)}
+            dotColor={
+              entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'
+            }
+          >
+            <Space direction="vertical" size={2}>
+              <Tag color={eventStatusTagColor(entry.action)}>
+                {t(`business.observability.alertCenter.eventStatus.${entry.action}`)}
+              </Tag>
+              {entry.note ? (
+                <Typography.Text type="secondary">{entry.note}</Typography.Text>
+              ) : null}
+            </Space>
+          </Timeline.Item>
+        ))}
+        {selectedEvent.resolvedAt ? (
+          <Timeline.Item
+            label={formatDateTime(selectedEvent.resolvedAt)}
+            dotColor="var(--color-success)"
+          >
+            {t('business.observability.alertCenter.eventDetail.timelineResolved')}
+          </Timeline.Item>
+        ) : null}
+      </Timeline>
+    </div>
+  );
+}
+
 export function AlertEventDetailDrawer({
   t,
   selectedEvent,
@@ -118,238 +429,46 @@ export function AlertEventDetailDrawer({
     >
       {selectedEvent ? (
         <Space direction="vertical" size={16} className="ops-full-width">
-          <Descriptions
-            column={2}
-            border
-            size="small"
-            data={[
-              { label: t('observability.alert_record.rule_name'), value: selectedEvent.ruleName },
-              {
-                label: t('observability.alert_record.severity'),
-                value: (
-                  <Tag color={severityTagColor(selectedEvent.severity)}>
-                    {t(`business.observability.alertCenter.severity.${selectedEvent.severity}`, {
-                      defaultValue: selectedEvent.severity,
-                    })}
-                  </Tag>
-                ),
-              },
-              {
-                label: t('observability.alert_record.status'),
-                value: (
-                  <Tag color={eventStatusTagColor(selectedStatus)}>
-                    {t(`business.observability.alertCenter.eventStatus.${selectedStatus}`, {
-                      defaultValue: selectedStatus,
-                    })}
-                  </Tag>
-                ),
-              },
-              {
-                label: t('business.observability.alertCenter.field.value'),
-                value: formatTriggerValue(selectedEvent.value),
-              },
-              {
-                label: t('observability.alert_record.fired_at'),
-                value: formatDateTime(selectedEvent.firedAt),
-              },
-              {
-                label: t('observability.alert_record.resolved_at'),
-                value: selectedEvent.resolvedAt ? formatDateTime(selectedEvent.resolvedAt) : '-',
-              },
-            ]}
+          <AlertEventMetadataSection
+            t={t}
+            selectedEvent={selectedEvent}
+            selectedStatus={selectedStatus}
+            selectedQuery={selectedQuery}
+            selectedLabels={selectedLabels}
           />
-
-          {selectedQuery ? (
-            <div>
-              <Typography.Text type="secondary">
-                {t('business.observability.alertCenter.field.query')}
-              </Typography.Text>
-              <div className="ops-mt-md">
-                <Typography.Text code copyable>
-                  {selectedQuery}
-                </Typography.Text>
-              </div>
-            </div>
-          ) : null}
-
-          <div>
-            <Typography.Text type="secondary">
-              {t('business.observability.alertCenter.field.labels')}
-            </Typography.Text>
-            <div className="ops-mt-md">
-              {Object.keys(selectedLabels).length > 0 ? (
-                <Space wrap size={6}>
-                  {Object.entries(selectedLabels).map(([k, v]) => (
-                    <Tag key={k} color="gray">{`${k}=${v}`}</Tag>
-                  ))}
-                </Space>
-              ) : (
-                <Typography.Text type="secondary">
-                  {t('business.observability.alertCenter.eventDetail.noLabels')}
-                </Typography.Text>
-              )}
-            </div>
-          </div>
-
-          {selectedEvent.annotations && Object.keys(selectedEvent.annotations).length > 0 ? (
-            <Descriptions
-              column={1}
-              border
-              size="small"
-              title={t('business.observability.alertCenter.field.annotations')}
-              data={Object.entries(selectedEvent.annotations).map(([k, v]) => ({
-                label: k,
-                value: v,
-              }))}
+          <Divider />
+          <AlertEventTroubleshootSection
+            t={t}
+            selectedEvent={selectedEvent}
+            canViewDatasources={canViewDatasources}
+            canViewLogs={canViewLogs}
+            canViewTraces={canViewTraces}
+            canViewK8s={canViewK8s}
+            canViewArgoCD={canViewArgoCD}
+            onOpenMonitoring={onOpenMonitoring}
+            onOpenLogs={onOpenLogs}
+            onOpenTraces={onOpenTraces}
+            onOpenK8s={onOpenK8s}
+            onOpenArgoCD={onOpenArgoCD}
+          />
+          {canUpdateRule ? (
+            <AlertEventDispositionSection
+              t={t}
+              dispositionNote={dispositionNote}
+              onChangeDispositionNote={onChangeDispositionNote}
+              silenceMinutes={silenceMinutes}
+              onChangeSilenceMinutes={onChangeSilenceMinutes}
+              dispositionSubmitting={dispositionSubmitting}
+              onRecordDisposition={onRecordDisposition}
             />
           ) : null}
-
           <Divider />
-
-          <div>
-            <Typography.Title heading={6}>
-              {t('business.observability.alertCenter.eventDetail.troubleshootTitle')}
-            </Typography.Title>
-            <Space wrap>
-              {canViewDatasources ? (
-                <Button
-                  type="primary"
-                  icon={<IconLaunch />}
-                  onClick={() => onOpenMonitoring(selectedEvent)}
-                >
-                  {t('business.observability.alertCenter.eventDetail.openMonitoring')}
-                </Button>
-              ) : null}
-              {canViewLogs ? (
-                <Button icon={<IconLaunch />} onClick={() => onOpenLogs(selectedEvent)}>
-                  {t('business.observability.alertCenter.eventDetail.openLogs')}
-                </Button>
-              ) : null}
-              {canViewTraces ? (
-                <Button icon={<IconLaunch />} onClick={() => onOpenTraces(selectedEvent)}>
-                  {t('business.observability.alertCenter.eventDetail.openTraces')}
-                </Button>
-              ) : null}
-              {canViewK8s ? (
-                <Button icon={<IconLaunch />} onClick={() => onOpenK8s(selectedEvent)}>
-                  {t('business.observability.alertCenter.eventDetail.openK8s')}
-                </Button>
-              ) : null}
-              {canViewArgoCD ? (
-                <Button icon={<IconLaunch />} onClick={() => onOpenArgoCD(selectedEvent)}>
-                  {t('business.observability.alertCenter.eventDetail.openArgoCD')}
-                </Button>
-              ) : null}
-            </Space>
-          </div>
-
-          {canUpdateRule ? (
-            <>
-              <Divider />
-              <div>
-                <Typography.Title heading={6}>
-                  {t('business.observability.alertCenter.eventDetail.dispositionTitle')}
-                </Typography.Title>
-                <Alert
-                  type="info"
-                  className="ops-mb-md"
-                  content={t(
-                    'business.observability.alertCenter.eventDetail.dispositionPersistedHint',
-                  )}
-                />
-                <Space direction="vertical" size={8} className="ops-full-width">
-                  <Input
-                    value={dispositionNote}
-                    onChange={onChangeDispositionNote}
-                    placeholder={t(
-                      'business.observability.alertCenter.eventDetail.dispositionNotePlaceholder',
-                    )}
-                  />
-                  <Space wrap>
-                    <Select
-                      size="small"
-                      value={silenceMinutes}
-                      onChange={(val) => onChangeSilenceMinutes(Number(val) || 60)}
-                      className="ops-select-sm"
-                    >
-                      <Select.Option value={30}>30m</Select.Option>
-                      <Select.Option value={60}>1h</Select.Option>
-                      <Select.Option value={240}>4h</Select.Option>
-                      <Select.Option value={1440}>24h</Select.Option>
-                    </Select>
-                    <Button
-                      type="outline"
-                      loading={dispositionSubmitting}
-                      onClick={() => onRecordDisposition('acknowledged')}
-                    >
-                      {t('business.observability.alertCenter.eventDetail.actionAck')}
-                    </Button>
-                    <Button
-                      type="outline"
-                      status="warning"
-                      loading={dispositionSubmitting}
-                      onClick={() => onRecordDisposition('silenced')}
-                    >
-                      {t('business.observability.alertCenter.eventDetail.actionSilence')}
-                    </Button>
-                    <Button
-                      type="primary"
-                      status="success"
-                      loading={dispositionSubmitting}
-                      onClick={() => onRecordDisposition('handled')}
-                    >
-                      {t('business.observability.alertCenter.eventDetail.actionHandled')}
-                    </Button>
-                  </Space>
-                </Space>
-              </div>
-            </>
-          ) : null}
-
-          <Divider />
-
-          <div>
-            <Typography.Title heading={6}>
-              {t('business.observability.alertCenter.eventDetail.timelineTitle')}
-            </Typography.Title>
-            {eventDetailLoading ? <PageLoading /> : null}
-            <Timeline>
-              <Timeline.Item
-                label={formatDateTime(selectedEvent.firedAt)}
-                dotColor="var(--color-error)"
-              >
-                {t('business.observability.alertCenter.eventDetail.timelineFired', {
-                  value: formatTriggerValue(selectedEvent.value),
-                })}
-              </Timeline.Item>
-              {selectedDispositions.map((entry, idx) => (
-                <Timeline.Item
-                  key={`${entry.action}-${entry.at}-${idx}`}
-                  label={formatDateTime(entry.at)}
-                  dotColor={
-                    entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'
-                  }
-                >
-                  <Space direction="vertical" size={2}>
-                    <Tag color={eventStatusTagColor(entry.action)}>
-                      {t(`business.observability.alertCenter.eventStatus.${entry.action}`)}
-                    </Tag>
-                    {entry.note ? (
-                      <Typography.Text type="secondary">{entry.note}</Typography.Text>
-                    ) : null}
-                  </Space>
-                </Timeline.Item>
-              ))}
-              {selectedEvent.resolvedAt ? (
-                <Timeline.Item
-                  label={formatDateTime(selectedEvent.resolvedAt)}
-                  dotColor="var(--color-success)"
-                >
-                  {t('business.observability.alertCenter.eventDetail.timelineResolved')}
-                </Timeline.Item>
-              ) : null}
-            </Timeline>
-          </div>
+          <AlertEventTimelineSection
+            t={t}
+            selectedEvent={selectedEvent}
+            selectedDispositions={selectedDispositions}
+            eventDetailLoading={eventDetailLoading}
+          />
         </Space>
       ) : null}
     </AppDrawer>

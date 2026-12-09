@@ -12,7 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const msgParamInvalid = "common.param_invalid"
+const (
+	msgParamInvalid     = "common.param_invalid"
+	msgPermissionDenied = "k8s.rbac.permission_denied"
+)
 
 // codeConflict is the business code for a stale-resource-version retry. The
 // shared envelope defines no conflict constant, so the workload handler maps
@@ -111,7 +114,7 @@ func (h *WorkloadHandler) Scale(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeForKind(kind), rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	var req ScaleRequest
@@ -136,7 +139,7 @@ func (h *WorkloadHandler) Restart(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeForKind(kind), rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	if err := h.service(c).RestartWithResourceVersion(clusterID, namespace, kind, name, c.Query("resourceVersion"), common.GetDataScope(c)); err != nil {
@@ -171,7 +174,7 @@ func (h *WorkloadHandler) UpdateYAML(c *gin.Context) {
 		return
 	}
 	if h.rbacSvc != nil && !h.rbacSvc.CheckHandlerPermission(c, clusterID, namespace, rbac.ResourceTypeForKind(kind), rbac.ActionUpdate) {
-		common.Fail(c, common.CodeForbidden, "k8s.rbac.permission_denied")
+		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
 		return
 	}
 	var req UpdateWorkloadYAMLRequest

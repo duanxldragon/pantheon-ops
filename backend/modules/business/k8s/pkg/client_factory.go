@@ -256,26 +256,48 @@ func newClientFromKubeconfigWithDialer(kubeconfig string, dial func(ctx context.
 // boundary only accepts fully embedded material.
 func validateEmbeddedCredentials(cfg *clientcmdapi.Config) error {
 	for name, auth := range cfg.AuthInfos {
-		if auth == nil {
-			continue
-		}
-		if auth.Exec != nil || auth.AuthProvider != nil || auth.TokenFile != "" || auth.ClientCertificate != "" || auth.ClientKey != "" {
-			return fmt.Errorf("%w: user %q requires exec/auth-provider or local credential files", errKubeconfigInvalid, name)
-		}
-		if strings.TrimSpace(auth.Impersonate) != "" || len(auth.ImpersonateGroups) > 0 || len(auth.ImpersonateUserExtra) > 0 {
-			return fmt.Errorf("%w: user %q embedded impersonation fields are forbidden", errKubeconfigInvalid, name)
+		if err := validateEmbeddedAuthInfo(name, auth); err != nil {
+			return err
 		}
 	}
 	for name, cl := range cfg.Clusters {
-		if cl == nil {
-			continue
+		if err := validateEmbeddedCluster(name, cl); err != nil {
+			return err
 		}
-		if cl.CertificateAuthority != "" {
-			return fmt.Errorf("%w: cluster %q requires a local CA file", errKubeconfigInvalid, name)
-		}
-		if strings.TrimSpace(cl.ProxyURL) != "" {
-			return fmt.Errorf("%w: cluster %q proxy URL is not allowed", errKubeconfigInvalid, name)
-		}
+	}
+	return nil
+}
+
+func validateEmbeddedAuthInfo(name string, auth *clientcmdapi.AuthInfo) error {
+	if auth == nil {
+		return nil
+	}
+	if hasExternalCredentialSource(auth) {
+		return fmt.Errorf("%w: user %q requires exec/auth-provider or local credential files", errKubeconfigInvalid, name)
+	}
+	if hasEmbeddedImpersonation(auth) {
+		return fmt.Errorf("%w: user %q embedded impersonation fields are forbidden", errKubeconfigInvalid, name)
+	}
+	return nil
+}
+
+func hasExternalCredentialSource(auth *clientcmdapi.AuthInfo) bool {
+	return auth.Exec != nil || auth.AuthProvider != nil || auth.TokenFile != "" || auth.ClientCertificate != "" || auth.ClientKey != ""
+}
+
+func hasEmbeddedImpersonation(auth *clientcmdapi.AuthInfo) bool {
+	return strings.TrimSpace(auth.Impersonate) != "" || len(auth.ImpersonateGroups) > 0 || len(auth.ImpersonateUserExtra) > 0
+}
+
+func validateEmbeddedCluster(name string, cl *clientcmdapi.Cluster) error {
+	if cl == nil {
+		return nil
+	}
+	if cl.CertificateAuthority != "" {
+		return fmt.Errorf("%w: cluster %q requires a local CA file", errKubeconfigInvalid, name)
+	}
+	if strings.TrimSpace(cl.ProxyURL) != "" {
+		return fmt.Errorf("%w: cluster %q proxy URL is not allowed", errKubeconfigInvalid, name)
 	}
 	return nil
 }

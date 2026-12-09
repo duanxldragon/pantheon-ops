@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	bizScopeCodeExistsKey = "business.bizscope.codeExists"
-	bizScopeInUseKey      = "business.bizscope.inUse"
-	bizScopeNotFoundKey   = "business.bizscope.notFound"
-	cmdbCapabilityMissing = "business.cmdb.capability.notConfigured"
+	bizScopeCodeExistsKey     = "business.bizscope.codeExists"
+	bizScopeInUseKey          = "business.bizscope.inUse"
+	bizScopeNotFoundKey       = "business.bizscope.notFound"
+	cmdbCapabilityMissing     = "business.cmdb.capability.notConfigured"
+	bizScopeStatusWhereClause = "status = ?"
 )
 
 // Service owns business-scope persistence and cross-module capability calls.
@@ -101,7 +102,7 @@ func (s *Service) ListActive(ctx context.Context, dataScope *common.DataScopeReq
 		return nil, errors.New("database.not_initialized")
 	}
 	var rows []BizScope
-	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Where("status = ?", "active").Order("id DESC").Find(&rows).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&BizScope{}).Scopes(tenant.WithTenantScope(tenantcontext.From(s.ownerContext(ctx))), database.WithDataScope(dataScope)).Where(bizScopeStatusWhereClause, "active").Order("id DESC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	items := make([]bizcap.BizScopeRef, 0, len(rows))
@@ -156,7 +157,7 @@ func (s *Service) List(query *BizScopeListQuery, dataScope *common.DataScopeReq)
 		db = db.Where("environment = ?", query.Environment)
 	}
 	if query.Status != "" {
-		db = db.Where("status = ?", query.Status)
+		db = db.Where(bizScopeStatusWhereClause, query.Status)
 	}
 	if query.DeptID > 0 {
 		db = db.Where("dept_id = ?", query.DeptID)
@@ -187,7 +188,7 @@ func (s *Service) List(query *BizScopeListQuery, dataScope *common.DataScopeReq)
 
 func (s *Service) ListOptions(dataScope *common.DataScopeReq) ([]BizScopeOptionItem, error) {
 	var rows []BizScope
-	query := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Where("status = ?", "active")
+	query := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).Where(bizScopeStatusWhereClause, "active")
 	if err := query.Order("id desc").Limit(100).Find(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -344,65 +345,66 @@ func validateBizScopeDept(requested uint64, dataScope *common.DataScopeReq) (uin
 
 // Delete removes an unreferenced business scope under the ownership lock.
 func (s *Service) Delete(id uint64, dataScopes ...*common.DataScopeReq) error {
-	var dataScope *common.DataScopeReq
-	if len(dataScopes) > 0 {
-		dataScope = dataScopes[0]
-	}
+	dataScope := firstDataScope(dataScopes)
 	return s.cmdbOwnership().WithBusinessScopeOwnershipLock(s.ownerContext(context.Background()), id, func() error {
-		var scope BizScope
-		if err := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).First(&scope, id).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New(bizScopeNotFoundKey)
-			}
-			return err
-		}
-		hasReferences, err := s.cmdbHosts().HasBusinessScopeReferences(s.ownerContext(context.Background()), id)
-		if err != nil {
-			return err
-		}
-		if hasReferences {
-			return errors.New(bizScopeInUseKey)
-		}
-		// References beyond CMDB hosts: applications, Kubernetes clusters and
-		// deploy tasks (including drafts) must also block deletion, otherwise
-		// those resources would dangle with a deleted business scope.
-		for _, resource := range []struct {
-			table string
-			label string
-		}{
-			{"biz_application", "application"},
-			{"biz_k8s_cluster", "k8s_cluster"},
-			{"biz_deploy_task", "deploy_task"},
-		} {
-			var refCount int64
-			// gorm-sql-literal:allow resource.table 只取自上方内联切片里的三个字面量表名（biz_application/biz_k8s_cluster/biz_deploy_task），循环不接受任何请求输入
-			if err := s.db.Table(resource.table).
-				Where("business_scope_id = ? AND deleted_at IS NULL", id).
-				Count(&refCount).Error; err != nil {
-				return err
-			}
-			if refCount > 0 {
-				return errors.New(bizScopeInUseKey)
-			}
-		}
-		var envCount int64
-		if err := s.Scoped(s.db.Model(&BusinessEnvironment{})).
-			Where("business_scope_id = ?", id).
-			Count(&envCount).Error; err != nil {
-			return err
-		}
-		if envCount > 0 {
-			return errors.New(bizScopeInUseKey)
-		}
-		result := s.Scoped(s.db).Delete(&BizScope{}, id)
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected == 0 {
+		return s.deleteScopeLocked(id, dataScope)
+	})
+}
+
+func (s *Service) deleteScopeLocked(id uint64, dataScope *common.DataScopeReq) error {
+	var scope BizScope
+	if err := s.db.Model(&BizScope{}).Scopes(s.Scope(), database.WithDataScope(dataScope)).First(&scope, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errors.New(bizScopeNotFoundKey)
 		}
-		return nil
-	})
+		return err
+	}
+	if err := s.ensureScopeNotReferenced(id); err != nil {
+		return err
+	}
+	result := s.Scoped(s.db).Delete(&BizScope{}, id)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return errors.New(bizScopeNotFoundKey)
+	}
+	return nil
+}
+
+func (s *Service) ensureScopeNotReferenced(id uint64) error {
+	hasReferences, err := s.cmdbHosts().HasBusinessScopeReferences(s.ownerContext(context.Background()), id)
+	if err != nil {
+		return err
+	}
+	if hasReferences {
+		return errors.New(bizScopeInUseKey)
+	}
+	// References beyond CMDB hosts: applications, Kubernetes clusters and
+	// deploy tasks (including drafts) must also block deletion, otherwise
+	// those resources would dangle with a deleted business scope.
+	for _, table := range []string{"biz_application", "biz_k8s_cluster", "biz_deploy_task"} {
+		var refCount int64
+		// gorm-sql-literal:allow table 只取自上方内联切片里的三个字面量表名（biz_application/biz_k8s_cluster/biz_deploy_task），循环不接受任何请求输入
+		if err := s.db.Table(table).
+			Where("business_scope_id = ? AND deleted_at IS NULL", id).
+			Count(&refCount).Error; err != nil {
+			return err
+		}
+		if refCount > 0 {
+			return errors.New(bizScopeInUseKey)
+		}
+	}
+	var envCount int64
+	if err := s.Scoped(s.db.Model(&BusinessEnvironment{})).
+		Where(bizScopeIDWhereClause, id).
+		Count(&envCount).Error; err != nil {
+		return err
+	}
+	if envCount > 0 {
+		return errors.New(bizScopeInUseKey)
+	}
+	return nil
 }
 
 func (s *Service) codeExists(code string, excludeID uint64) bool {
@@ -515,7 +517,8 @@ func (s *Service) BindHosts(scopeID uint64, hostIDs []uint64, dataScope *common.
 	})
 }
 
-func (s *Service) UnbindHost(scopeID uint64, hostID uint64, dataScope *common.DataScopeReq) error {
+// UnbindHost removes a host ownership binding from an active business scope.
+func (s *Service) UnbindHost(scopeID, hostID uint64, dataScope *common.DataScopeReq) error {
 	if _, err := s.GetActive(context.Background(), scopeID, dataScope); err != nil {
 		return err
 	}

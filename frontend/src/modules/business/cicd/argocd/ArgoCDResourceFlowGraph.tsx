@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Space, Tag, Typography } from '@arco-design/web-react';
 import { IconLaunch } from '@arco-design/web-react/icon';
 import type { ArgoCDApplicationRow, ArgoCDResourceTreeNode } from './api';
+import './ArgoCDResourceFlowGraph.css';
 
 interface FlowNode {
   id: string;
@@ -165,6 +166,105 @@ function buildArgoCDFlowLayout(
   return { layers, edges };
 }
 
+function buildFlowNodeClassName(tone: FlowEdge['tone'], isRoot: boolean | undefined, clickable: boolean): string {
+  const parts = [`ops-flow-node is-${tone}`];
+  if (isRoot) parts.push('is-root');
+  if (clickable) parts.push('is-clickable');
+  return parts.join(' ');
+}
+
+function FlowNodeMeta({
+  item,
+  onOpenWorkload,
+  openWorkloadLabel,
+}: Readonly<{
+  item: FlowNode;
+  onOpenWorkload?: (node: ArgoCDResourceTreeNode) => void;
+  openWorkloadLabel: string;
+}>) {
+  const isWorkload = !item.isRoot && ['deployment', 'statefulset', 'daemonset'].includes(item.kind.toLowerCase());
+  const rawNode = item.raw;
+  return (
+    <Space size={4} wrap className="ops-flow-node__meta">
+      {item.health && item.health !== '-' ? (
+        <Tag size="small" color={tagColorForStatus(item.health)}>
+          {item.health}
+        </Tag>
+      ) : null}
+      {item.syncStatus && item.syncStatus !== '-' ? (
+        <Tag size="small" color={tagColorForStatus(item.syncStatus)}>
+          {item.syncStatus}
+        </Tag>
+      ) : null}
+      {isWorkload && rawNode && onOpenWorkload ? (
+        <Button type="text" size="mini" icon={<IconLaunch />} onClick={() => onOpenWorkload(rawNode)}>
+          {openWorkloadLabel}
+        </Button>
+      ) : null}
+    </Space>
+  );
+}
+
+function FlowNodeCard({
+  item,
+  onRegisterRef,
+  onSelectResource,
+  onOpenWorkload,
+  openWorkloadLabel,
+}: Readonly<{
+  item: FlowNode;
+  onRegisterRef: (id: string, el: HTMLElement | null) => void;
+  onSelectResource?: (node: ArgoCDResourceTreeNode) => void;
+  onOpenWorkload?: (node: ArgoCDResourceTreeNode) => void;
+  openWorkloadLabel: string;
+}>) {
+  const tone = resolveTone(item.health, item.syncStatus);
+  const rawNode = item.raw;
+  const clickable = Boolean(rawNode && onSelectResource);
+
+  const headerAndName = (
+    <>
+      <div className="ops-flow-node__head">
+        <Tag size="small" color={item.isRoot ? 'purple' : 'arcoblue'}>
+          {item.kind}
+        </Tag>
+        {item.namespace ? (
+          <Typography.Text type="secondary" className="ops-text-caption">
+            {item.namespace}
+          </Typography.Text>
+        ) : null}
+      </div>
+      <Typography.Text className="ops-flow-node__name" ellipsis={{ showTooltip: true }}>
+        {item.name}
+      </Typography.Text>
+    </>
+  );
+
+  return (
+    <div
+      ref={(el) => onRegisterRef(item.id, el)}
+      className={buildFlowNodeClassName(tone, item.isRoot, clickable)}
+    >
+      {rawNode && onSelectResource ? (
+        <button
+          type="button"
+          className="argocd-flow-node-trigger"
+          onClick={() => onSelectResource(rawNode)}
+        >
+          {headerAndName}
+        </button>
+      ) : (
+        headerAndName
+      )}
+      <FlowNodeMeta
+        item={item}
+        onOpenWorkload={onOpenWorkload}
+        openWorkloadLabel={openWorkloadLabel}
+      />
+    </div>
+  );
+}
+
 export default function ArgoCDResourceFlowGraph({
   app,
   nodes,
@@ -175,7 +275,7 @@ export default function ArgoCDResourceFlowGraph({
 }: ArgoCDResourceFlowGraphProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLElement | null>(null);
-  const nodeRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+  const nodeRefs = useRef<Map<string, HTMLElement | null>>(new Map());
   const [curves, setCurves] = useState<CurveSpec[]>([]);
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
@@ -267,71 +367,18 @@ export default function ArgoCDResourceFlowGraph({
               <Typography.Text type="secondary" className="ops-flow-layer__title">
                 {stageLabel(depth)}
               </Typography.Text>
-              {layer.map((item) => {
-                const tone = resolveTone(item.health, item.syncStatus);
-                const workloadKind = item.kind.toLowerCase();
-                const isWorkload = !item.isRoot && ['deployment', 'statefulset', 'daemonset'].includes(workloadKind);
-                const clickable = Boolean(item.raw && onSelectResource);
-                return (
-                  <div
-                    key={item.id}
-                    ref={(el) => {
-                      nodeRefs.current.set(item.id, el);
-                    }}
-                    className={`ops-flow-node is-${tone}${item.isRoot ? ' is-root' : ''}${clickable ? ' is-clickable' : ''}`}
-                    role={clickable ? 'button' : undefined}
-                    tabIndex={clickable ? 0 : undefined}
-                    onClick={() => {
-                      if (item.raw && onSelectResource) onSelectResource(item.raw);
-                    }}
-                    onKeyDown={(e) => {
-                      if (clickable && item.raw && onSelectResource && (e.key === 'Enter' || e.key === ' ')) {
-                        e.preventDefault();
-                        onSelectResource(item.raw);
-                      }
-                    }}
-                  >
-                    <div className="ops-flow-node__head">
-                      <Tag size="small" color={item.isRoot ? 'purple' : 'arcoblue'}>
-                        {item.kind}
-                      </Tag>
-                      {item.namespace ? (
-                        <Typography.Text type="secondary" className="ops-text-caption">
-                          {item.namespace}
-                        </Typography.Text>
-                      ) : null}
-                    </div>
-                    <Typography.Text className="ops-flow-node__name" ellipsis={{ showTooltip: true }}>
-                      {item.name}
-                    </Typography.Text>
-                    <Space size={4} wrap className="ops-flow-node__meta">
-                      {item.health && item.health !== '-' ? (
-                        <Tag size="small" color={tagColorForStatus(item.health)}>
-                          {item.health}
-                        </Tag>
-                      ) : null}
-                      {item.syncStatus && item.syncStatus !== '-' ? (
-                        <Tag size="small" color={tagColorForStatus(item.syncStatus)}>
-                          {item.syncStatus}
-                        </Tag>
-                      ) : null}
-                      {isWorkload && item.raw && onOpenWorkload ? (
-                        <Button
-                          type="text"
-                          size="mini"
-                          icon={<IconLaunch />}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenWorkload(item.raw!);
-                          }}
-                        >
-                          {t('business.cicd.argocd.detail.openK8sWorkload')}
-                        </Button>
-                      ) : null}
-                    </Space>
-                  </div>
-                );
-              })}
+              {layer.map((item) => (
+                <FlowNodeCard
+                  key={item.id}
+                  item={item}
+                  onRegisterRef={(id, el) => {
+                    nodeRefs.current.set(id, el);
+                  }}
+                  onSelectResource={onSelectResource}
+                  onOpenWorkload={onOpenWorkload}
+                  openWorkloadLabel={t('business.cicd.argocd.detail.openK8sWorkload')}
+                />
+              ))}
             </div>
           ),
         )}

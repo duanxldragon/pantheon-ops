@@ -334,39 +334,44 @@ func TestFixedTemplateRedisGeneratedConfig(t *testing.T) {
 		{"plain-password", "safe_acceptance_pw"}, {"escaped-password", "p@ss\\word\"quoted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			params, err := json.Marshal(map[string]any{"installRoot": "/data/redis", "dataRoot": "/data/redis/data",
-				"serviceName": "redis", "port": "6380", "requirePassword": tc.password})
-			if err != nil {
-				t.Fatal(err)
-			}
-			script, err := renderFixedTemplateScript(pkg, DeployTask{Action: TaskActionInstall, TemplateParams: datatypes.JSON(params)})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, body, ok := strings.Cut(script, `cat > "$INSTALL_ROOT/conf/redis.conf" <<EOF`)
-			if !ok {
-				t.Fatal("config heredoc missing")
-			}
-			config, after, ok := strings.Cut(body, "\nEOF\n")
-			if !ok {
-				t.Fatal("config heredoc terminator missing")
-			}
-			for _, line := range []string{"\nport 6380\n", "\ndir /data/redis/data\n", "\nlogfile /data/redis/logs/redis.log\n"} {
-				if !strings.Contains(config, line) {
-					t.Errorf("generated config lacks %q; actual=%q", line, config)
-				}
-			}
-			if strings.Contains(config, "printf ") || strings.Contains(config, "if [") {
-				t.Error("shell password writer must not be inside redis.conf")
-			}
-			if strings.HasPrefix(after, "/data/redis\n") {
-				t.Error("installation directory must not be a bare executable command")
-			}
-			writer := `printf 'requirepass %s\nmasterauth %s\n' "$REDIS_CONFIG_PASSWORD" "$REDIS_CONFIG_PASSWORD"`
-			if strings.Contains(after, writer) != (tc.password != "") {
-				t.Error("password writer must follow config heredoc only when a password is provided")
-			}
+			assertRedisGeneratedConfigForPassword(t, pkg, tc.password)
 		})
+	}
+}
+
+func assertRedisGeneratedConfigForPassword(t *testing.T, pkg DeployPackage, password string) {
+	t.Helper()
+	params, err := json.Marshal(map[string]any{"installRoot": "/data/redis", "dataRoot": "/data/redis/data",
+		"serviceName": "redis", "port": "6380", "requirePassword": password})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := renderFixedTemplateScript(pkg, DeployTask{Action: TaskActionInstall, TemplateParams: datatypes.JSON(params)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, ok := strings.Cut(script, `cat > "$INSTALL_ROOT/conf/redis.conf" <<EOF`)
+	if !ok {
+		t.Fatal("config heredoc missing")
+	}
+	config, after, ok := strings.Cut(body, "\nEOF\n")
+	if !ok {
+		t.Fatal("config heredoc terminator missing")
+	}
+	for _, line := range []string{"\nport 6380\n", "\ndir /data/redis/data\n", "\nlogfile /data/redis/logs/redis.log\n"} {
+		if !strings.Contains(config, line) {
+			t.Errorf("generated config lacks %q; actual=%q", line, config)
+		}
+	}
+	if strings.Contains(config, "printf ") || strings.Contains(config, "if [") {
+		t.Error("shell password writer must not be inside redis.conf")
+	}
+	if strings.HasPrefix(after, "/data/redis\n") {
+		t.Error("installation directory must not be a bare executable command")
+	}
+	writer := `printf 'requirepass %s\nmasterauth %s\n' "$REDIS_CONFIG_PASSWORD" "$REDIS_CONFIG_PASSWORD"`
+	if strings.Contains(after, writer) != (password != "") {
+		t.Error("password writer must follow config heredoc only when a password is provided")
 	}
 }
 

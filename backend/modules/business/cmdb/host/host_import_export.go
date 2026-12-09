@@ -311,16 +311,7 @@ func parseHostImportRow(
 	)
 
 	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
-	if scopeCode != "" {
-		scope, ok := scopesByCode[scopeCode]
-		if !ok {
-			impexp.AppendImportError(result, rowNumber, "businessScopeCode", "business.bizscope.notFound")
-		} else {
-			row.BusinessScopeID = scope.ID
-			row.BusinessScopeCode = scope.Code
-			row.BusinessScopeName = scope.Name
-		}
-	}
+	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
 
 	deptID := parseHostImportInt(
 		impexp.ReadCSVField(record, headerIndex, "deptId"),
@@ -328,16 +319,7 @@ func parseHostImportRow(
 		"deptId",
 		result,
 	)
-	if deptID < 0 {
-		impexp.AppendImportError(result, rowNumber, "deptId", importMsgParamInvalid)
-	} else {
-		validatedDeptID, err := validateHostDept(uint64(deptID), dataScope)
-		if err != nil {
-			impexp.AppendImportError(result, rowNumber, "deptId", "permission.denied")
-		} else {
-			row.DeptID = validatedDeptID
-		}
-	}
+	applyHostImportDept(deptID, rowNumber, dataScope, &row, result)
 
 	if row.Status != "" {
 		if _, ok := hostImportStatuses[row.Status]; !ok {
@@ -345,6 +327,44 @@ func parseHostImportRow(
 		}
 	}
 	return row
+}
+
+func applyHostImportScope(
+	scopeCode string,
+	rowNumber int,
+	scopesByCode map[string]bizcap.BizScopeRef,
+	row *hostImportRow,
+	result *impexp.ImportResult,
+) {
+	if scopeCode == "" {
+		return
+	}
+	scope, ok := scopesByCode[scopeCode]
+	if !ok {
+		impexp.AppendImportError(result, rowNumber, "businessScopeCode", "business.bizscope.notFound")
+		return
+	}
+	row.BusinessScopeID = scope.ID
+	row.BusinessScopeCode = scope.Code
+	row.BusinessScopeName = scope.Name
+}
+
+func applyHostImportDept(
+	deptID, rowNumber int,
+	dataScope *common.DataScopeReq,
+	row *hostImportRow,
+	result *impexp.ImportResult,
+) {
+	if deptID < 0 {
+		impexp.AppendImportError(result, rowNumber, "deptId", importMsgParamInvalid)
+		return
+	}
+	validatedDeptID, err := validateHostDept(uint64(deptID), dataScope)
+	if err != nil {
+		impexp.AppendImportError(result, rowNumber, "deptId", "permission.denied")
+		return
+	}
+	row.DeptID = validatedDeptID
 }
 
 func parseHostImportInt(raw string, rowNumber int, field string, result *impexp.ImportResult) int {

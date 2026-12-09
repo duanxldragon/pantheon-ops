@@ -84,32 +84,44 @@ func TestSyncAcceptanceAndDeduplication(t *testing.T) {
 func TestSyncRequestFailurePersistence(t *testing.T) {
 	for _, code := range []int{http.StatusForbidden, http.StatusServiceUnavailable} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
-			db, app := newObservationFixture(t)
-			remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(code)
-				_, _ = w.Write([]byte("sensitive-provider-response"))
-			}))
-			defer remote.Close()
-			service := NewArgoCDService(db)
-			service.newClient = func(string, string, string) (*ArgoCDClient, error) {
-				return &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}, nil
-			}
-			response, err := service.SyncApplication(app.ID, "main")
-			if response != nil || err == nil || err.Error() != appSyncFailedKey {
-				t.Fatalf("request error hidden/leaked: %+v, %v", response, err)
-			}
-			stored, histories := readObservationFixture(t, db, app.ID)
-			if len(histories) != 1 || histories[0].Message != appSyncFailedKey || stored.LastError != histories[0].Message || stored.LastSyncedAt != nil {
-				t.Fatalf("failure not persisted safely: %+v %+v", stored, histories)
-			}
-			if code < 500 {
-				if histories[0].Status != syncHistoryFailed || histories[0].FinishedAt == nil || stored.Status != AppStatusError {
-					t.Fatalf("rejection unfinished: %+v %+v", stored, histories)
-				}
-			} else if histories[0].Status != syncHistoryRunning || histories[0].FinishedAt != nil || stored.Status != appStatusProgressing {
-				t.Fatalf("uncertain response incorrectly finalized: %+v %+v", stored, histories)
-			}
+			runSyncRequestFailureCase(t, code)
 		})
+	}
+}
+
+func runSyncRequestFailureCase(t *testing.T, code int) {
+	t.Helper()
+	db, app := newObservationFixture(t)
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(code)
+		_, _ = w.Write([]byte("sensitive-provider-response"))
+	}))
+	defer remote.Close()
+	service := NewArgoCDService(db)
+	service.newClient = func(string, string, string) (*ArgoCDClient, error) {
+		return &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}, nil
+	}
+	response, err := service.SyncApplication(app.ID, "main")
+	if response != nil || err == nil || err.Error() != appSyncFailedKey {
+		t.Fatalf("request error hidden/leaked: %+v, %v", response, err)
+	}
+	stored, histories := readObservationFixture(t, db, app.ID)
+	if len(histories) != 1 || histories[0].Message != appSyncFailedKey || stored.LastError != histories[0].Message || stored.LastSyncedAt != nil {
+		t.Fatalf("failure not persisted safely: %+v %+v", stored, histories)
+	}
+	assertSyncFailureStatusByCode(t, code, stored, histories[0])
+}
+
+func assertSyncFailureStatusByCode(t *testing.T, code int, stored ArgoCDApplication, history ArgoCDSyncHistory) {
+	t.Helper()
+	if code < 500 {
+		if history.Status != syncHistoryFailed || history.FinishedAt == nil || stored.Status != AppStatusError {
+			t.Fatalf("rejection unfinished: %+v %+v", stored, history)
+		}
+		return
+	}
+	if history.Status != syncHistoryRunning || history.FinishedAt != nil || stored.Status != appStatusProgressing {
+		t.Fatalf("uncertain response incorrectly finalized: %+v %+v", stored, history)
 	}
 }
 
@@ -133,14 +145,16 @@ func TestSyncPreflightFailurePersistence(t *testing.T) {
 	}
 }
 
+type pendingObservationTestCase struct {
+	name, phase, health, revision string
+	age, remoteOffset             time.Duration
+	code                          int
+	wantStatus, wantHistory       string
+	finished                      bool
+}
+
 func TestReconcilePendingObservationLifecycle(t *testing.T) {
-	for _, tt := range []struct {
-		name, phase, health, revision string
-		age, remoteOffset             time.Duration
-		code                          int
-		wantStatus, wantHistory       string
-		finished                      bool
-	}{
+	for _, tt := range []pendingObservationTestCase{
 		{"healthy", "Succeeded", HealthHealthy, "main", time.Minute, time.Second, 200, AppStatusSynced, syncHistorySucceeded, true},
 		{"progressing", "Succeeded", HealthProgressing, "main", time.Minute, time.Second, 200, appStatusProgressing, syncHistoryRunning, false},
 		{"old operation", "Succeeded", HealthHealthy, "main", time.Minute, -time.Second, 200, appStatusProgressing, syncHistoryRunning, false},
@@ -150,85 +164,111 @@ func TestReconcilePendingObservationLifecycle(t *testing.T) {
 		{"remote deletion", "", "", "", time.Minute, time.Second, 404, AppStatusError, syncHistoryFailed, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			db, app := newObservationFixture(t)
-			started := time.Now().UTC().Add(-tt.age).Truncate(time.Second)
-			history := ArgoCDSyncHistory{ApplicationID: app.ID, Revision: "main", Status: syncHistoryRunning, StartedAt: started}
-			if err := db.Create(&history).Error; err != nil {
-				t.Fatal(err)
-			}
-			remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(tt.code)
-				_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced","revision":"sha"},"health":{"status":%q},"operationState":{"phase":%q,"startedAt":%q,"operation":{"sync":{"revision":%q}}}}}`, tt.health, tt.phase, started.Add(tt.remoteOffset).Format(time.RFC3339), tt.revision)
-			}))
-			defer remote.Close()
-			client := &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}
-			r := NewReconciler(db, time.Second)
-			if err := r.reconcileApplication(context.Background(), client, &app); err != nil {
-				t.Fatal(err)
-			}
-			stored, histories := readObservationFixture(t, db, app.ID)
-			if stored.Status != tt.wantStatus || len(histories) != 1 || histories[0].ID != history.ID || histories[0].Status != tt.wantHistory || (histories[0].FinishedAt != nil) != tt.finished {
-				t.Fatalf("unexpected convergence: %+v %+v", stored, histories)
-			}
-			if (stored.LastSyncedAt != nil) != (tt.wantStatus == AppStatusSynced) {
-				t.Fatalf("successful timestamp: %+v", stored)
-			}
-			if tt.wantHistory == syncHistoryUnknown && histories[0].Message != syncObservationTimeoutKey {
-				t.Fatalf("timeout cause missing: %+v", histories[0])
-			}
-			if tt.name == "healthy" {
-				finished := *histories[0].FinishedAt
-				if err := r.reconcileApplication(context.Background(), client, &app); err != nil {
-					t.Fatal(err)
-				}
-				_, rows := readObservationFixture(t, db, app.ID)
-				if len(rows) != 1 || !rows[0].FinishedAt.Equal(finished) {
-					t.Fatalf("original history completed twice: %+v", rows)
-				}
-			}
+			runPendingObservationCase(t, tt)
 		})
+	}
+}
+
+func runPendingObservationCase(t *testing.T, tt pendingObservationTestCase) {
+	t.Helper()
+	db, app := newObservationFixture(t)
+	started := time.Now().UTC().Add(-tt.age).Truncate(time.Second)
+	history := ArgoCDSyncHistory{ApplicationID: app.ID, Revision: "main", Status: syncHistoryRunning, StartedAt: started}
+	if err := db.Create(&history).Error; err != nil {
+		t.Fatal(err)
+	}
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(tt.code)
+		_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced","revision":"sha"},"health":{"status":%q},"operationState":{"phase":%q,"startedAt":%q,"operation":{"sync":{"revision":%q}}}}}`, tt.health, tt.phase, started.Add(tt.remoteOffset).Format(time.RFC3339), tt.revision)
+	}))
+	defer remote.Close()
+	client := &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}
+	r := NewReconciler(db, time.Second)
+	if err := r.reconcileApplication(context.Background(), client, &app); err != nil {
+		t.Fatal(err)
+	}
+	stored, histories := readObservationFixture(t, db, app.ID)
+	if stored.Status != tt.wantStatus || len(histories) != 1 || histories[0].ID != history.ID || histories[0].Status != tt.wantHistory || (histories[0].FinishedAt != nil) != tt.finished {
+		t.Fatalf("unexpected convergence: %+v %+v", stored, histories)
+	}
+	if (stored.LastSyncedAt != nil) != (tt.wantStatus == AppStatusSynced) {
+		t.Fatalf("successful timestamp: %+v", stored)
+	}
+	if tt.wantHistory == syncHistoryUnknown && histories[0].Message != syncObservationTimeoutKey {
+		t.Fatalf("timeout cause missing: %+v", histories[0])
+	}
+	if tt.name == "healthy" {
+		assertIdempotentHealthyCompletion(t, db, r, client, &app, *histories[0].FinishedAt)
+	}
+}
+
+func assertIdempotentHealthyCompletion(
+	t *testing.T,
+	db *gorm.DB,
+	r *Reconciler,
+	client *ArgoCDClient,
+	app *ArgoCDApplication,
+	finished time.Time,
+) {
+	t.Helper()
+	if err := r.reconcileApplication(context.Background(), client, app); err != nil {
+		t.Fatal(err)
+	}
+	_, rows := readObservationFixture(t, db, app.ID)
+	if len(rows) != 1 || !rows[0].FinishedAt.Equal(finished) {
+		t.Fatalf("original history completed twice: %+v", rows)
 	}
 }
 
 func TestReconcileDiscardsSupersededObservation(t *testing.T) {
 	for _, changeSource := range []bool{false, true} {
 		t.Run(fmt.Sprint(changeSource), func(t *testing.T) {
-			db, app := newObservationFixture(t)
-			started := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
-			history := ArgoCDSyncHistory{ApplicationID: app.ID, Revision: "main", Status: syncHistoryRunning, StartedAt: started}
-			if err := db.Create(&history).Error; err != nil {
-				t.Fatal(err)
-			}
-			remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if changeSource {
-					if err := db.Model(&ArgoCDApplication{}).Where("id = ?", app.ID).Update("source_path", "new-path").Error; err != nil {
-						t.Error(err)
-					}
-				} else {
-					newer := ArgoCDSyncHistory{ApplicationID: app.ID, Revision: "other", Status: syncHistoryRunning, StartedAt: started.Add(time.Second)}
-					if err := db.Create(&newer).Error; err != nil {
-						t.Error(err)
-					}
-				}
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced","revision":"main"},"health":{"status":"Healthy"},"operationState":{"phase":"Succeeded","startedAt":%q}}}`, started.Add(time.Second).Format(time.RFC3339))
-			}))
-			defer remote.Close()
-			client := &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}
-			if err := NewReconciler(db, time.Second).reconcileApplication(context.Background(), client, &app); err != nil {
-				t.Fatal(err)
-			}
-			stored, rows := readObservationFixture(t, db, app.ID)
-			if stored.Status != AppStatusUnknown || stored.LastSyncedAt != nil {
-				t.Fatalf("stale observation overwrote app: %+v", stored)
-			}
-			for _, row := range rows {
-				if row.Status != syncHistoryRunning || row.FinishedAt != nil {
-					t.Fatalf("stale observation completed history: %+v", row)
-				}
-			}
+			runSupersededObservationCase(t, changeSource)
 		})
+	}
+}
+
+func runSupersededObservationCase(t *testing.T, changeSource bool) {
+	t.Helper()
+	db, app := newObservationFixture(t)
+	started := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	history := ArgoCDSyncHistory{ApplicationID: app.ID, Revision: "main", Status: syncHistoryRunning, StartedAt: started}
+	if err := db.Create(&history).Error; err != nil {
+		t.Fatal(err)
+	}
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		supersedeApplicationOrHistory(t, db, app.ID, started, changeSource)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"status":{"sync":{"status":"Synced","revision":"main"},"health":{"status":"Healthy"},"operationState":{"phase":"Succeeded","startedAt":%q}}}`, started.Add(time.Second).Format(time.RFC3339))
+	}))
+	defer remote.Close()
+	client := &ArgoCDClient{endpoint: remote.URL, httpClient: remote.Client()}
+	if err := NewReconciler(db, time.Second).reconcileApplication(context.Background(), client, &app); err != nil {
+		t.Fatal(err)
+	}
+	stored, rows := readObservationFixture(t, db, app.ID)
+	if stored.Status != AppStatusUnknown || stored.LastSyncedAt != nil {
+		t.Fatalf("stale observation overwrote app: %+v", stored)
+	}
+	for _, row := range rows {
+		if row.Status != syncHistoryRunning || row.FinishedAt != nil {
+			t.Fatalf("stale observation completed history: %+v", row)
+		}
+	}
+}
+
+func supersedeApplicationOrHistory(t *testing.T, db *gorm.DB, appID uint64, started time.Time, changeSource bool) {
+	t.Helper()
+	if changeSource {
+		if err := db.Model(&ArgoCDApplication{}).Where("id = ?", appID).Update("source_path", "new-path").Error; err != nil {
+			t.Error(err)
+		}
+		return
+	}
+	newer := ArgoCDSyncHistory{ApplicationID: appID, Revision: "other", Status: syncHistoryRunning, StartedAt: started.Add(time.Second)}
+	if err := db.Create(&newer).Error; err != nil {
+		t.Error(err)
 	}
 }
 

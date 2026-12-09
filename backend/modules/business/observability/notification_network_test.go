@@ -22,6 +22,60 @@ func TestEmailRejectsPrivateSMTPBeforeConnecting(t *testing.T) {
 	}
 }
 
+func readSMTPDataBody(reader *bufio.Reader) (string, bool) {
+	var body strings.Builder
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return "", false
+		}
+		if line == ".\r\n" {
+			return body.String(), true
+		}
+		body.WriteString(line)
+	}
+}
+
+func serveSingleSMTPMessage(listener net.Listener, received chan<- string) {
+	conn, err := listener.Accept()
+	if err != nil {
+		received <- "accept failed"
+		return
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(3 * time.Second))
+	reader := bufio.NewReader(conn)
+	fmt.Fprint(conn, "220 localhost ESMTP\r\n")
+	body := ""
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			received <- "read failed"
+			return
+		}
+		switch {
+		case strings.HasPrefix(line, "EHLO"), strings.HasPrefix(line, "HELO"), strings.HasPrefix(line, "MAIL"), strings.HasPrefix(line, "RCPT"):
+			fmt.Fprint(conn, "250 OK\r\n")
+		case strings.HasPrefix(line, "DATA"):
+			fmt.Fprint(conn, "354 send data\r\n")
+			msg, ok := readSMTPDataBody(reader)
+			if !ok {
+				received <- "body failed"
+				return
+			}
+			body += msg
+			fmt.Fprint(conn, "250 queued\r\n")
+		case strings.HasPrefix(line, "QUIT"):
+			fmt.Fprint(conn, "221 bye\r\n")
+			received <- body
+			return
+		default:
+			received <- "unexpected SMTP command"
+			return
+		}
+	}
+}
+
 func TestSMTPUsesConfiguredPortAndDeliversWithoutChangingWebhookPolicy(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -29,50 +83,7 @@ func TestSMTPUsesConfiguredPortAndDeliversWithoutChangingWebhookPolicy(t *testin
 	}
 	defer listener.Close()
 	received := make(chan string, 1)
-	go func() {
-		conn, err := listener.Accept()
-		if err != nil {
-			received <- "accept failed"
-			return
-		}
-		defer conn.Close()
-		conn.SetDeadline(time.Now().Add(3 * time.Second))
-		reader := bufio.NewReader(conn)
-		fmt.Fprint(conn, "220 localhost ESMTP\r\n")
-		body := ""
-		for {
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				received <- "read failed"
-				return
-			}
-			switch {
-			case strings.HasPrefix(line, "EHLO"), strings.HasPrefix(line, "HELO"), strings.HasPrefix(line, "MAIL"), strings.HasPrefix(line, "RCPT"):
-				fmt.Fprint(conn, "250 OK\r\n")
-			case strings.HasPrefix(line, "DATA"):
-				fmt.Fprint(conn, "354 send data\r\n")
-				for {
-					line, err := reader.ReadString('\n')
-					if err != nil {
-						received <- "body failed"
-						return
-					}
-					if line == ".\r\n" {
-						break
-					}
-					body += line
-				}
-				fmt.Fprint(conn, "250 queued\r\n")
-			case strings.HasPrefix(line, "QUIT"):
-				fmt.Fprint(conn, "221 bye\r\n")
-				received <- body
-				return
-			default:
-				received <- "unexpected SMTP command"
-				return
-			}
-		}
-	}()
+	go serveSingleSMTPMessage(listener, received)
 	service := NewNotificationService(nil)
 	// Only this loopback fixture relaxes the policy; defaults still reject it.
 	service.ssrfValidator.BlockPrivateIPs = false

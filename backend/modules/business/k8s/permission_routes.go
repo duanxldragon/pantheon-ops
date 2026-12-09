@@ -2,6 +2,17 @@ package k8s
 
 import "github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 
+const (
+	routeClusterByID            = "/api/v1/business/k8s/clusters/:id"
+	routeClusterConfigMapByName = "/api/v1/business/k8s/clusters/:id/configmaps/:name"
+	routeClusterSecretByName    = "/api/v1/business/k8s/clusters/:id/secrets/:name"
+	routeClusterServiceByName   = "/api/v1/business/k8s/clusters/:id/services/:name"
+	routeIngressByID            = "/api/v1/business/k8s/ingresses/:id"
+	routeBackupLocationByID     = "/api/v1/business/k8s/backup/locations/:id"
+	routeBackupScheduleByID     = "/api/v1/business/k8s/backup/schedules/:id"
+	routeSyncSourceByID         = "/api/v1/business/k8s/sync/sources/:id"
+)
+
 // registerK8sPermissionRoutes declares the K8s action bindings used by scoped
 // roles. Only assigned keys grant policies; a read key never includes mutation
 // verbs. Routes stay unregistered where no permission key owns them (cluster
@@ -15,7 +26,7 @@ import "github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 // released and consumed.
 func registerK8sPermissionRoutes() error {
 	clusterDetail := []permissionroutes.Route{
-		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id"},
+		{Method: "GET", Path: routeClusterByID},
 	}
 	namespaceRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/namespaces"},
@@ -30,22 +41,22 @@ func registerK8sPermissionRoutes() error {
 	}
 	configMapRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/configmaps"},
-		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/configmaps/:name"},
+		{Method: "GET", Path: routeClusterConfigMapByName},
 	}
 	secretRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/secrets"},
-		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/secrets/:name"},
+		{Method: "GET", Path: routeClusterSecretByName},
 	}
 	serviceRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/services"},
-		{Method: "GET", Path: "/api/v1/business/k8s/clusters/:id/services/:name"},
+		{Method: "GET", Path: routeClusterServiceByName},
 	}
 	releaseRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/releases"},
 	}
 	ingressRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/ingresses"},
-		{Method: "GET", Path: "/api/v1/business/k8s/ingresses/:id"},
+		{Method: "GET", Path: routeIngressByID},
 	}
 	storageRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/storage/pvs"},
@@ -55,11 +66,11 @@ func registerK8sPermissionRoutes() error {
 	backupRead := []permissionroutes.Route{
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/velero/status"},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/locations"},
-		{Method: "GET", Path: "/api/v1/business/k8s/backup/locations/:id"},
+		{Method: "GET", Path: routeBackupLocationByID},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/backups"},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/backups/:id"},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/schedules"},
-		{Method: "GET", Path: "/api/v1/business/k8s/backup/schedules/:id"},
+		{Method: "GET", Path: routeBackupScheduleByID},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/restores"},
 		{Method: "GET", Path: "/api/v1/business/k8s/backup/restores/:id"},
 	}
@@ -71,15 +82,15 @@ func registerK8sPermissionRoutes() error {
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/restores"},
 	}
 	backupUpdate := []permissionroutes.Route{
-		{Method: "PUT", Path: "/api/v1/business/k8s/backup/locations/:id"},
-		{Method: "PUT", Path: "/api/v1/business/k8s/backup/schedules/:id"},
+		{Method: "PUT", Path: routeBackupLocationByID},
+		{Method: "PUT", Path: routeBackupScheduleByID},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/pause"},
 		{Method: "POST", Path: "/api/v1/business/k8s/backup/schedules/:id/resume"},
 	}
 	backupDelete := []permissionroutes.Route{
-		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/locations/:id"},
+		{Method: "DELETE", Path: routeBackupLocationByID},
 		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/backups/:id"},
-		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/schedules/:id"},
+		{Method: "DELETE", Path: routeBackupScheduleByID},
 		{Method: "DELETE", Path: "/api/v1/business/k8s/backup/restores/:id"},
 	}
 
@@ -92,10 +103,10 @@ func registerK8sPermissionRoutes() error {
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters"},
 		}},
 		{Permission: "business:k8s:cluster:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id"},
+			{Method: "PUT", Path: routeClusterByID},
 		}},
 		{Permission: "business:k8s:cluster:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id"},
+			{Method: "DELETE", Path: routeClusterByID},
 		}},
 		{Permission: "business:k8s:cluster:sync", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/sync"},
@@ -129,20 +140,20 @@ func registerK8sPermissionRoutes() error {
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/configmaps"},
 		}},
 		{Permission: "business:k8s:configmap:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/configmaps/:name"},
+			{Method: "PUT", Path: routeClusterConfigMapByName},
 		}},
 		{Permission: "business:k8s:configmap:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id/configmaps/:name"},
+			{Method: "DELETE", Path: routeClusterConfigMapByName},
 		}},
 		{Permission: "business:k8s:secret:view", Routes: secretRead},
 		{Permission: "business:k8s:secret:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/secrets"},
 		}},
 		{Permission: "business:k8s:secret:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/secrets/:name"},
+			{Method: "PUT", Path: routeClusterSecretByName},
 		}},
 		{Permission: "business:k8s:secret:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id/secrets/:name"},
+			{Method: "DELETE", Path: routeClusterSecretByName},
 		}},
 		{Permission: "business:k8s:service:list", Routes: serviceRead},
 		{Permission: "business:k8s:service:view", Routes: serviceRead},
@@ -150,10 +161,10 @@ func registerK8sPermissionRoutes() error {
 			{Method: "POST", Path: "/api/v1/business/k8s/clusters/:id/services"},
 		}},
 		{Permission: "business:k8s:service:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/clusters/:id/services/:name"},
+			{Method: "PUT", Path: routeClusterServiceByName},
 		}},
 		{Permission: "business:k8s:service:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/clusters/:id/services/:name"},
+			{Method: "DELETE", Path: routeClusterServiceByName},
 		}},
 		{Permission: "business:k8s:release:list", Routes: releaseRead},
 		{Permission: "business:k8s:release:view", Routes: releaseRead},
@@ -173,12 +184,12 @@ func registerK8sPermissionRoutes() error {
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses"},
 		}},
 		{Permission: "business:k8s:ingress:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/ingresses/:id"},
+			{Method: "PUT", Path: routeIngressByID},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/sync"},
 			{Method: "POST", Path: "/api/v1/business/k8s/ingresses/:id/sync"},
 		}},
 		{Permission: "business:k8s:ingress:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/ingresses/:id"},
+			{Method: "DELETE", Path: routeIngressByID},
 		}},
 		{Permission: "business:k8s:storage:list", Routes: storageRead},
 		{Permission: "business:k8s:storage:view", Routes: storageRead},
@@ -245,7 +256,7 @@ func registerK8sPermissionRoutes() error {
 		{Permission: "business:k8s:sync:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/k8s/sync/health"},
 			{Method: "GET", Path: "/api/v1/business/k8s/sync/sources"},
-			{Method: "GET", Path: "/api/v1/business/k8s/sync/sources/:id"},
+			{Method: "GET", Path: routeSyncSourceByID},
 			{Method: "GET", Path: "/api/v1/business/k8s/sync/tasks"},
 			{Method: "GET", Path: "/api/v1/business/k8s/sync/resources"},
 			{Method: "GET", Path: "/api/v1/business/k8s/sync/drifts"},
@@ -255,13 +266,13 @@ func registerK8sPermissionRoutes() error {
 			{Method: "POST", Path: "/api/v1/business/k8s/sync/sources"},
 		}},
 		{Permission: "business:k8s:sync:update", Routes: []permissionroutes.Route{
-			{Method: "PUT", Path: "/api/v1/business/k8s/sync/sources/:id"},
+			{Method: "PUT", Path: routeSyncSourceByID},
 			{Method: "PUT", Path: "/api/v1/business/k8s/sync/resources/:id/ownership"},
 			{Method: "POST", Path: "/api/v1/business/k8s/sync/drifts/:id/acknowledge"},
 			{Method: "POST", Path: "/api/v1/business/k8s/sync/drifts/:id/resolve"},
 		}},
 		{Permission: "business:k8s:sync:delete", Routes: []permissionroutes.Route{
-			{Method: "DELETE", Path: "/api/v1/business/k8s/sync/sources/:id"},
+			{Method: "DELETE", Path: routeSyncSourceByID},
 		}},
 		{Permission: "business:k8s:sync:sync", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/k8s/sync/sources/:id/trigger"},

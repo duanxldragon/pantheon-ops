@@ -12,6 +12,18 @@ export interface WaterfallSpan {
   events: Array<{ name: string; timeMs?: number }>;
 }
 
+function stringifyUnknown(val: unknown, fallback = ''): string {
+  if (val == null) return fallback;
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number' || typeof val === 'boolean' || typeof val === 'bigint') {
+    return String(val);
+  }
+  if (typeof val === 'object') {
+    return JSON.stringify(val);
+  }
+  return fallback;
+}
+
 function extractAttrValue(val: unknown): string {
   if (val == null) return '';
   if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
@@ -19,10 +31,11 @@ function extractAttrValue(val: unknown): string {
   }
   if (typeof val === 'object') {
     const obj = val as Record<string, unknown>;
-    if (obj.stringValue !== undefined) return String(obj.stringValue);
-    if (obj.intValue !== undefined) return String(obj.intValue);
-    if (obj.doubleValue !== undefined) return String(obj.doubleValue);
-    if (obj.boolValue !== undefined) return String(obj.boolValue);
+    for (const key of ['stringValue', 'intValue', 'doubleValue', 'boolValue']) {
+      if (obj[key] !== undefined) {
+        return stringifyUnknown(obj[key]);
+      }
+    }
     return JSON.stringify(obj);
   }
   return '';
@@ -55,87 +68,108 @@ function toMs(raw: unknown): number {
   return num;
 }
 
+function parseSpanEvents(rawEvents: unknown): Array<{ name: string; timeMs?: number }> {
+  if (!Array.isArray(rawEvents)) return [];
+  return rawEvents.map((ev) => {
+    const rec = ev && typeof ev === 'object' ? (ev as Record<string, unknown>) : undefined;
+    return {
+      name: stringifyUnknown(rec?.name, 'event'),
+      timeMs: toMs(rec?.timeUnixNano),
+    };
+  });
+}
+
+type RawWaterfallSpan = Omit<WaterfallSpan, 'depth'>;
+
+function collectDirectSpans(spans: unknown[]): RawWaterfallSpan[] {
+  const rawSpans: RawWaterfallSpan[] = [];
+  spans.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
+    const rec = item as Record<string, unknown>;
+    const startMs =
+      typeof rec.startTimeMs === 'number'
+        ? rec.startTimeMs
+        : toMs(rec.startTimeUnixNano ?? rec.startTime);
+    const durationMs =
+      typeof rec.durationMs === 'number'
+        ? rec.durationMs
+        : Math.max(0, toMs(rec.endTimeUnixNano ?? rec.endTime) - startMs);
+    const statusText = stringifyUnknown(rec.statusCode ?? rec.status);
+    const rawParentId = rec.parentSpanId ?? rec.parentSpanID;
+    rawSpans.push({
+      spanId: stringifyUnknown(rec.spanId ?? rec.spanID, `span-${index}`),
+      parentSpanId: rawParentId ? stringifyUnknown(rawParentId) : undefined,
+      serviceName: stringifyUnknown(rec.serviceName ?? rec.service, 'unknown'),
+      operationName: stringifyUnknown(rec.operationName ?? rec.name, 'span'),
+      startTimeMs: startMs,
+      durationMs,
+      statusCode: statusText,
+      isError: Boolean(rec.isError) || statusText.toUpperCase().includes('ERROR') || statusText === '2',
+      attributes: parseAttributes(rec.attributes ?? rec.tags),
+      events: parseSpanEvents(rec.events),
+    });
+  });
+  return rawSpans;
+}
+
+function parseOtlpSpan(
+  span: unknown,
+  idx: number,
+  serviceName: string,
+  resourceAttrs: Record<string, string>,
+): RawWaterfallSpan | null {
+  if (!span || typeof span !== 'object') return null;
+  const sRec = span as Record<string, unknown>;
+  const startMs = toMs(sRec.startTimeUnixNano);
+  const endMs = toMs(sRec.endTimeUnixNano);
+  const statusObj = sRec.status as Record<string, unknown> | undefined;
+  const statusCode = stringifyUnknown(statusObj?.code);
+  const attrs = { ...resourceAttrs, ...parseAttributes(sRec.attributes) };
+  return {
+    spanId: stringifyUnknown(sRec.spanId ?? sRec.spanID, `otlp-${idx}`),
+    parentSpanId: sRec.parentSpanId ? stringifyUnknown(sRec.parentSpanId) : undefined,
+    serviceName,
+    operationName: stringifyUnknown(sRec.name, 'span'),
+    startTimeMs: startMs,
+    durationMs: Math.max(0, endMs - startMs),
+    statusCode,
+    isError:
+      statusCode.toUpperCase().includes('ERROR') ||
+      statusCode === '2' ||
+      attrs['error'] === 'true',
+    attributes: attrs,
+    events: parseSpanEvents(sRec.events),
+  };
+}
+
+function collectOtlpBatchSpans(batches: unknown[]): RawWaterfallSpan[] {
+  const rawSpans: RawWaterfallSpan[] = [];
+  for (const batch of batches) {
+    if (!batch || typeof batch !== 'object') continue;
+    const bRec = batch as Record<string, unknown>;
+    const resourceAttrs = parseAttributes((bRec.resource as Record<string, unknown> | undefined)?.attributes);
+    const serviceName = resourceAttrs['service.name'] || 'unknown';
+    const scopeSpans = (bRec.scopeSpans ?? bRec.instrumentationLibrarySpans) as unknown[] | undefined;
+    if (!Array.isArray(scopeSpans)) continue;
+    for (const scope of scopeSpans) {
+      const spans = scope && typeof scope === 'object' ? (scope as Record<string, unknown>).spans : undefined;
+      if (!Array.isArray(spans)) continue;
+      spans.forEach((span, idx) => {
+        const parsed = parseOtlpSpan(span, idx, serviceName, resourceAttrs);
+        if (parsed) rawSpans.push(parsed);
+      });
+    }
+  }
+  return rawSpans;
+}
+
 export function extractWaterfallSpans(detail: Record<string, unknown> | null): WaterfallSpan[] {
   if (!detail) return [];
-  const rawSpans: Omit<WaterfallSpan, 'depth'>[] = [];
-
-  if (Array.isArray(detail.spans)) {
-    detail.spans.forEach((item, index) => {
-      if (!item || typeof item !== 'object') return;
-      const rec = item as Record<string, unknown>;
-      const startMs =
-        typeof rec.startTimeMs === 'number'
-          ? rec.startTimeMs
-          : toMs(rec.startTimeUnixNano ?? rec.startTime);
-      const durationMs =
-        typeof rec.durationMs === 'number'
-          ? rec.durationMs
-          : Math.max(0, toMs(rec.endTimeUnixNano ?? rec.endTime) - startMs);
-      const statusText = String(rec.statusCode ?? rec.status ?? '');
-      rawSpans.push({
-        spanId: String(rec.spanId ?? rec.spanID ?? `span-${index}`),
-        parentSpanId: rec.parentSpanId || rec.parentSpanID ? String(rec.parentSpanId ?? rec.parentSpanID) : undefined,
-        serviceName: String(rec.serviceName ?? rec.service ?? 'unknown'),
-        operationName: String(rec.operationName ?? rec.name ?? 'span'),
-        startTimeMs: startMs,
-        durationMs,
-        statusCode: statusText,
-        isError: Boolean(rec.isError) || statusText.toUpperCase().includes('ERROR') || statusText === '2',
-        attributes: parseAttributes(rec.attributes ?? rec.tags),
-        events: Array.isArray(rec.events)
-          ? rec.events.map((ev) => ({
-              name: String((ev as Record<string, unknown>)?.name ?? 'event'),
-              timeMs: toMs((ev as Record<string, unknown>)?.timeUnixNano),
-            }))
-          : [],
-      });
-    });
-  }
+  let rawSpans = Array.isArray(detail.spans) ? collectDirectSpans(detail.spans) : [];
 
   const batches = (Array.isArray(detail.batches) ? detail.batches : detail.resourceSpans) as unknown[] | undefined;
   if (rawSpans.length === 0 && Array.isArray(batches)) {
-    batches.forEach((batch) => {
-      if (!batch || typeof batch !== 'object') return;
-      const bRec = batch as Record<string, unknown>;
-      const resourceAttrs = parseAttributes((bRec.resource as Record<string, unknown> | undefined)?.attributes);
-      const serviceName = resourceAttrs['service.name'] || 'unknown';
-      const scopeSpans = (bRec.scopeSpans ?? bRec.instrumentationLibrarySpans) as unknown[] | undefined;
-      if (!Array.isArray(scopeSpans)) return;
-      scopeSpans.forEach((scope) => {
-        if (!scope || typeof scope !== 'object') return;
-        const spans = (scope as Record<string, unknown>).spans;
-        if (!Array.isArray(spans)) return;
-        spans.forEach((span, idx) => {
-          if (!span || typeof span !== 'object') return;
-          const sRec = span as Record<string, unknown>;
-          const startMs = toMs(sRec.startTimeUnixNano);
-          const endMs = toMs(sRec.endTimeUnixNano);
-          const statusObj = sRec.status as Record<string, unknown> | undefined;
-          const statusCode = String(statusObj?.code ?? '');
-          const attrs = { ...resourceAttrs, ...parseAttributes(sRec.attributes) };
-          rawSpans.push({
-            spanId: String(sRec.spanId ?? sRec.spanID ?? `otlp-${idx}`),
-            parentSpanId: sRec.parentSpanId ? String(sRec.parentSpanId) : undefined,
-            serviceName,
-            operationName: String(sRec.name ?? 'span'),
-            startTimeMs: startMs,
-            durationMs: Math.max(0, endMs - startMs),
-            statusCode,
-            isError:
-              statusCode.toUpperCase().includes('ERROR') ||
-              statusCode === '2' ||
-              attrs['error'] === 'true',
-            attributes: attrs,
-            events: Array.isArray(sRec.events)
-              ? sRec.events.map((ev) => ({
-                  name: String((ev as Record<string, unknown>)?.name ?? 'event'),
-                  timeMs: toMs((ev as Record<string, unknown>)?.timeUnixNano),
-                }))
-              : [],
-          });
-        });
-      });
-    });
+    rawSpans = collectOtlpBatchSpans(batches);
   }
 
   if (rawSpans.length === 0) return [];
@@ -147,7 +181,7 @@ export function extractWaterfallSpans(detail: Record<string, unknown> | null): W
   const computeDepth = (spanId: string, visited = new Set<string>()): number => {
     if (depthCache.has(spanId)) return depthCache.get(spanId)!;
     const current = byId.get(spanId);
-    if (!current || !current.parentSpanId || !byId.has(current.parentSpanId) || visited.has(spanId)) {
+    if (!current?.parentSpanId || !byId.has(current.parentSpanId) || visited.has(spanId)) {
       depthCache.set(spanId, 0);
       return 0;
     }

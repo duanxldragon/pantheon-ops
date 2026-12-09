@@ -30,7 +30,7 @@ func (s *DeployService) requireHostWriter(tx *gorm.DB, taskID, hostID uint64) er
 		return nil
 	}
 	var count int64
-	query := tx.Model(&DeployTaskAttempt{}).Where("task_id = ?", taskID)
+	query := tx.Model(&DeployTaskAttempt{}).Where(taskIDWhereClause, taskID)
 	if hostID > 0 {
 		query = query.Where("task_host_id = ?", hostID)
 	}
@@ -74,7 +74,7 @@ type executionOwnership struct {
 	deadline                                      time.Time // carries Go's monotonic clock
 	failure                                       error
 	cancel                                        context.CancelCauseFunc
-	lost                                          context.Context
+	lostContext                                   func() context.Context
 	cancelLost                                    context.CancelCauseFunc
 	result                                        *MarkHostResultRequest
 	summary                                       deployExecutionSummary
@@ -157,37 +157,13 @@ func (s *DeployService) deploymentTransaction(write func(*gorm.DB) error) error 
 		}
 	}
 	ctx, cancel := context.WithTimeout(s.requestContext(), s.ownershipTiming().operation)
-	if s.ownership != nil {
-		if s.ownership.lost != nil {
-			lostJoined := make(chan struct{})
-			stopLost := context.AfterFunc(s.ownership.lost, func() { defer close(lostJoined); cancel() })
-			defer func() {
-				if !stopLost() {
-					<-lostJoined
-				}
-			}()
-		}
-		joined := make(chan struct{})
-		stop := context.AfterFunc(ctx, func() { defer close(joined); s.ownership.fail(ctx.Err()) })
-		defer func() {
-			if !stop() {
-				<-joined
-			}
-			cancel()
-		}()
-	} else {
-		defer cancel()
-	}
+	defer cancel()
+	cleanup := bindOwnershipTransactionContext(ctx, s.ownership, cancel)
+	defer cleanup()
+
 	db := s.db.WithContext(biztx.WithReadCommittedContext(ctx, s.db))
 	if _, nested := db.Statement.ConnPool.(gorm.TxCommitter); nested {
-		if !biztx.IsReadCommittedTransaction(db) {
-			return errors.New("deploy.projection.transactionIsolationUnknown")
-		}
-		err := biztx.ReadCommittedTransaction(ctx, db, write, nil)
-		if s.ownership != nil && !errors.Is(err, errExecutionInterrupted) {
-			s.ownership.fail(err)
-		}
-		return err
+		return s.runNestedDeploymentTransaction(ctx, db, write)
 	}
 	ctx = context.WithValue(ctx, deploymentTxKey{}, true)
 	var hooks *biztx.ReadCommittedTransactionHooks
@@ -195,34 +171,88 @@ func (s *DeployService) deploymentTransaction(write func(*gorm.DB) error) error 
 		hooks = &biztx.ReadCommittedTransactionHooks{BeforeCommit: s.ownership.check, OnError: s.ownership.fail}
 	}
 	err := biztx.ReadCommittedTransaction(ctx, db, func(tx *gorm.DB) error {
-		if s.ownership != nil {
-			if err := s.ownership.check(); err != nil {
-				return err
-			}
-		}
-		if err := write(tx); err != nil {
-			if s.ownership != nil && !errors.Is(err, errExecutionInterrupted) {
-				s.ownership.fail(err)
-			}
-			return err
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if s.ownership != nil {
-			return s.ownership.check()
-		}
-		return nil
+		return s.runFencedReadCommittedWrite(ctx, tx, write)
 	}, hooks)
 	// A driver may return a success after a canceled request. It cannot restore
 	// local execution ownership, even if the DB outcome was ambiguous.
 	if err == nil {
 		err = ctx.Err()
 	}
+	s.failOwnershipUnlessInterrupted(err)
+	return err
+}
+
+func bindOwnershipTransactionContext(ctx context.Context, o *executionOwnership, cancel context.CancelFunc) func() {
+	if o == nil {
+		return func() {
+			// Intentionally no-op because unowned transactions only need defer cancel().
+		}
+	}
+	stopLost := registerOwnershipLostCancel(o, cancel)
+	joined := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { defer close(joined); o.fail(ctx.Err()) })
+	return func() {
+		if !stop() {
+			<-joined
+		}
+		cancel()
+		stopLost()
+	}
+}
+
+func registerOwnershipLostCancel(o *executionOwnership, cancel context.CancelFunc) func() {
+	if o.lostContext == nil {
+		return func() {
+			// Intentionally no-op when no lost-context watcher is configured.
+		}
+	}
+	lostCtx := o.lostContext()
+	if lostCtx == nil {
+		return func() {
+			// Intentionally no-op when lostContext returns nil.
+		}
+	}
+	lostJoined := make(chan struct{})
+	stopLost := context.AfterFunc(lostCtx, func() { defer close(lostJoined); cancel() })
+	return func() {
+		if !stopLost() {
+			<-lostJoined
+		}
+	}
+}
+
+func (s *DeployService) failOwnershipUnlessInterrupted(err error) {
 	if s.ownership != nil && !errors.Is(err, errExecutionInterrupted) {
 		s.ownership.fail(err)
 	}
+}
+
+func (s *DeployService) runNestedDeploymentTransaction(ctx context.Context, db *gorm.DB, write func(*gorm.DB) error) error {
+	if !biztx.IsReadCommittedTransaction(db) {
+		return errors.New("deploy.projection.transactionIsolationUnknown")
+	}
+	err := biztx.ReadCommittedTransaction(ctx, db, write, nil)
+	s.failOwnershipUnlessInterrupted(err)
 	return err
+}
+
+func (s *DeployService) runFencedReadCommittedWrite(ctx context.Context, tx *gorm.DB, write func(*gorm.DB) error) error {
+	if s.ownership != nil {
+		if err := s.ownership.check(); err != nil {
+			return err
+		}
+	}
+	if err := write(tx); err != nil {
+		s.failOwnershipUnlessInterrupted(err)
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.ownership != nil {
+		return s.ownership.check()
+	}
+	return nil
 }
 
 type lockedDeployment struct {
@@ -240,10 +270,10 @@ func lockDeployment(tx *gorm.DB, taskID uint64, reserve ...bool) (lockedDeployme
 	if err := tx.Clauses(lock).First(&state.task, taskID).Error; err != nil {
 		return state, err
 	}
-	if err := tx.Clauses(lock).Where("task_id = ?", taskID).Order("id ASC").Find(&state.hosts).Error; err != nil {
+	if err := tx.Clauses(lock).Where(taskIDWhereClause, taskID).Order(idAscOrder).Find(&state.hosts).Error; err != nil {
 		return state, err
 	}
-	if err := tx.Clauses(lock).Where("task_id = ?", taskID).Order("task_host_id ASC, attempt_no ASC, id ASC").Find(&state.attempts).Error; err != nil {
+	if err := tx.Clauses(lock).Where(taskIDWhereClause, taskID).Order("task_host_id ASC, attempt_no ASC, id ASC").Find(&state.attempts).Error; err != nil {
 		return state, err
 	}
 	ids := make([]uint64, 0, len(state.hosts))
@@ -263,7 +293,7 @@ func lockDeployment(tx *gorm.DB, taskID uint64, reserve ...bool) (lockedDeployme
 			}
 		}
 		var rows []DeployHostLease
-		if err := tx.Clauses(lock).Where("host_id = ?", id).Find(&rows).Error; err != nil {
+		if err := tx.Clauses(lock).Where(hostIDWhereClause, id).Find(&rows).Error; err != nil {
 			return state, err
 		}
 		state.leases = append(state.leases, rows...)
@@ -278,29 +308,58 @@ func databaseNow(tx *gorm.DB) (time.Time, error) {
 	return now, err
 }
 
-func (o *executionOwnership) fence(tx *gorm.DB, state lockedDeployment) error {
-	if o.workerID == "" || o.taskLeaseOwner != deployHostLeaseOwner(o.taskID) {
-		return errExecutionOwnership
-	}
-	if state.task.ID != o.taskID {
-		return errExecutionOwnership
-	}
-	var host DeployTaskHost
+func (state lockedDeployment) findTaskHost(taskHostID uint64) (DeployTaskHost, bool) {
+	var found DeployTaskHost
+	matched := false
 	for _, h := range state.hosts {
-		if h.ID == o.taskHostID {
-			host = h
+		if h.ID == taskHostID {
+			found = h
+			matched = true
 		}
 	}
-	if host.TaskID != o.taskID || host.HostID != o.physicalHostID {
-		return errExecutionOwnership
-	}
+	return found, matched
+}
+
+func (state lockedDeployment) latestHostAttempt(taskHostID uint64) DeployTaskAttempt {
 	var latest DeployTaskAttempt
 	for _, a := range state.attempts {
-		if a.TaskHostID == o.taskHostID && (a.AttemptNo > latest.AttemptNo || (a.AttemptNo == latest.AttemptNo && a.ID > latest.ID)) {
+		if a.TaskHostID != taskHostID {
+			continue
+		}
+		if a.AttemptNo > latest.AttemptNo || (a.AttemptNo == latest.AttemptNo && a.ID > latest.ID) {
 			latest = a
 		}
 	}
-	if latest.ID != o.attemptID || latest.TaskID != o.taskID || latest.WorkerID != o.workerID || latest.Status != TaskHostStatusRunning || latest.LeaseExpiresAt == nil {
+	return latest
+}
+
+func (o *executionOwnership) matchesRunningAttempt(latest DeployTaskAttempt) bool {
+	return latest.ID == o.attemptID &&
+		latest.TaskID == o.taskID &&
+		latest.WorkerID == o.workerID &&
+		latest.Status == TaskHostStatusRunning &&
+		latest.LeaseExpiresAt != nil
+}
+
+func hasLivePhysicalHostLease(leases []DeployHostLease, physicalHostID, taskID uint64, owner string, now time.Time) bool {
+	for _, lease := range leases {
+		if lease.HostID == physicalHostID && lease.TaskID == taskID && lease.Owner == owner && lease.ExpiresAt.After(now) {
+			return true
+		}
+	}
+	return false
+}
+
+func (o *executionOwnership) fence(tx *gorm.DB, state lockedDeployment) error {
+	if o.workerID == "" || o.taskLeaseOwner != deployHostLeaseOwner(o.taskID) || state.task.ID != o.taskID {
+		return errExecutionOwnership
+	}
+	host, _ := state.findTaskHost(o.taskHostID)
+	if host.TaskID != o.taskID || host.HostID != o.physicalHostID {
+		return errExecutionOwnership
+	}
+	latest := state.latestHostAttempt(o.taskHostID)
+	if !o.matchesRunningAttempt(latest) {
 		return errExecutionOwnership
 	}
 	now, err := databaseNow(tx)
@@ -310,12 +369,10 @@ func (o *executionOwnership) fence(tx *gorm.DB, state lockedDeployment) error {
 	if !latest.LeaseExpiresAt.After(now) {
 		return errExecutionOwnership
 	}
-	for _, lease := range state.leases {
-		if lease.HostID == o.physicalHostID && lease.TaskID == o.taskID && lease.Owner == o.taskLeaseOwner && lease.ExpiresAt.After(now) {
-			return nil
-		}
+	if !hasLivePhysicalHostLease(state.leases, o.physicalHostID, o.taskID, o.taskLeaseOwner, now) {
+		return errExecutionOwnership
 	}
-	return errExecutionOwnership
+	return nil
 }
 
 func (s *DeployService) fencedTransaction(taskID uint64, write func(*gorm.DB, lockedDeployment) error) error {
@@ -398,7 +455,7 @@ func (s *DeployService) forTaskTenant(task DeployTask) *DeployService {
 
 func tokenForAttempt(a DeployTaskAttempt, h DeployTaskHost) *executionOwnership {
 	lost, cancelLost := context.WithCancelCause(context.Background())
-	return &executionOwnership{taskID: a.TaskID, taskHostID: a.TaskHostID, physicalHostID: h.HostID, attemptID: a.ID, workerID: a.WorkerID, taskLeaseOwner: deployHostLeaseOwner(a.TaskID), lost: lost, cancelLost: cancelLost}
+	return &executionOwnership{taskID: a.TaskID, taskHostID: a.TaskHostID, physicalHostID: h.HostID, attemptID: a.ID, workerID: a.WorkerID, taskLeaseOwner: deployHostLeaseOwner(a.TaskID), lostContext: func() context.Context { return lost }, cancelLost: cancelLost}
 }
 
 func (s *DeployService) renewOwnership(o *executionOwnership) error {
@@ -431,7 +488,7 @@ func (s *DeployService) renewOwnership(o *executionOwnership) error {
 		if err := tx.Clauses(lock).Where("task_host_id = ?", o.taskHostID).Order("attempt_no ASC, id ASC").Find(&attempts).Error; err != nil {
 			return err
 		}
-		if err := tx.Clauses(lock).Where("host_id = ?", o.physicalHostID).First(&lease).Error; err != nil {
+		if err := tx.Clauses(lock).Where(hostIDWhereClause, o.physicalHostID).First(&lease).Error; err != nil {
 			return err
 		}
 		state := lockedDeployment{task: DeployTask{ID: o.taskID}, hosts: []DeployTaskHost{h}, attempts: attempts, leases: []DeployHostLease{lease}}
@@ -479,60 +536,78 @@ func (s *DeployService) maintainOwnership(o *executionOwnership) func() {
 	var wg sync.WaitGroup
 	timing := s.ownershipTiming()
 	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		ticker := time.NewTicker(timing.cadence)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ticker.C:
-				if s.renewOwnership(o) != nil {
-					return
-				}
-				status, err := s.executionTaskStatus(o.taskID)
-				if err != nil {
-					return
-				}
-				if status != TaskStatusRunning {
-					if o.cancel != nil {
-						o.cancel(errExecutionInterrupted)
-					}
-					return
-				}
-
-			}
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		for {
-			o.mu.Lock()
-			deadline, failed := o.deadline, o.failure
-			o.mu.Unlock()
-			if failed != nil {
-				return
-			}
-			wait := time.Until(deadline)
-			if wait <= 0 {
-				o.fail(errExecutionOwnership)
-				return
-			}
-			// Wake after a confirmed renewal without depending on the DB goroutine.
-			if wait > timing.cadence {
-				wait = timing.cadence
-			}
-			timer := time.NewTimer(wait)
-			select {
-			case <-stop:
-				timer.Stop()
-				return
-			case <-timer.C:
-			}
-		}
-	}()
+	go s.runOwnershipRenewer(o, timing.cadence, stop, &wg)
+	go s.runOwnershipWatchdog(o, timing.cadence, stop, &wg)
 	return func() { close(stop); wg.Wait() }
+}
+
+func (s *DeployService) runOwnershipRenewer(o *executionOwnership, cadence time.Duration, stop <-chan struct{}, wg *sync.WaitGroup) {
+	defer wg.Done()
+	ticker := time.NewTicker(cadence)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			if !s.tickOwnershipRenewal(o) {
+				return
+			}
+		}
+	}
+}
+
+func (s *DeployService) tickOwnershipRenewal(o *executionOwnership) bool {
+	if s.renewOwnership(o) != nil {
+		return false
+	}
+	status, err := s.executionTaskStatus(o.taskID)
+	if err != nil {
+		return false
+	}
+	if status == TaskStatusRunning {
+		return true
+	}
+	if o.cancel != nil {
+		o.cancel(errExecutionInterrupted)
+	}
+	return false
+}
+
+func (s *DeployService) runOwnershipWatchdog(o *executionOwnership, cadence time.Duration, stop <-chan struct{}, wg *sync.WaitGroup) {
+	defer wg.Done()
+	for {
+		wait, alive := nextOwnershipWatchdogWait(o, cadence)
+		if !alive {
+			return
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-stop:
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+func nextOwnershipWatchdogWait(o *executionOwnership, cadence time.Duration) (time.Duration, bool) {
+	o.mu.Lock()
+	deadline, failed := o.deadline, o.failure
+	o.mu.Unlock()
+	if failed != nil {
+		return 0, false
+	}
+	wait := time.Until(deadline)
+	if wait <= 0 {
+		o.fail(errExecutionOwnership)
+		return 0, false
+	}
+	// Wake after a confirmed renewal without depending on the DB goroutine.
+	if wait > cadence {
+		wait = cadence
+	}
+	return wait, true
 }
 
 func (s *DeployService) assertCommandOwnership() error {
@@ -549,7 +624,7 @@ func (s *DeployService) assertCommandOwnership() error {
 
 func appendTaskEventTx(tx *gorm.DB, event taskEventInput) error {
 	var sequence uint64
-	if err := tx.Model(&DeployTaskEvent{}).Where("task_id = ?", event.taskID).Select("COALESCE(MAX(sequence),0)").Scan(&sequence).Error; err != nil {
+	if err := tx.Model(&DeployTaskEvent{}).Where(taskIDWhereClause, event.taskID).Select("COALESCE(MAX(sequence),0)").Scan(&sequence).Error; err != nil {
 		return err
 	}
 	tenantID := resolveTaskTenantID(tx, event.taskID)
@@ -644,7 +719,7 @@ func (s *DeployService) commitHostResult(tx *gorm.DB, host DeployTaskHost, task 
 
 func (s *DeployService) recomputeTaskStatusTx(tx *gorm.DB, task DeployTask, actor string, result ...MarkHostResultRequest) error {
 	var hosts []DeployTaskHost
-	if err := tx.Where("task_id = ?", task.ID).Order("id ASC").Find(&hosts).Error; err != nil {
+	if err := tx.Where(taskIDWhereClause, task.ID).Order(idAscOrder).Find(&hosts).Error; err != nil {
 		return err
 	}
 	var active int64
@@ -654,14 +729,8 @@ func (s *DeployService) recomputeTaskStatusTx(tx *gorm.DB, task DeployTask, acto
 	if active > 0 {
 		return nil
 	}
-	status := terminalTaskStatus(hosts)
-	if task.Status == TaskStatusPauseRequested {
-		status = TaskStatusPaused
-	}
-	if task.Status == TaskStatusCancelRequested {
-		status = TaskStatusCanceled
-	}
-	if status == "" || status == task.Status || (task.Status != TaskStatusRunning && task.Status != TaskStatusPauseRequested && task.Status != TaskStatusCancelRequested) {
+	status, changed := resolveRecomputedTaskStatus(task.Status, hosts)
+	if !changed {
 		return nil
 	}
 	now, err := databaseNow(tx)
@@ -669,52 +738,86 @@ func (s *DeployService) recomputeTaskStatusTx(tx *gorm.DB, task DeployTask, acto
 		return err
 	}
 	if status == TaskStatusCanceled && task.Status == TaskStatusCancelRequested {
-		// Task/hosts/attempts/physical leases are already locked in order, and
-		// the active-owner check above excludes live runners. Settle hosts that
-		// never claimed an attempt and release only this task's unused leases.
-		if err := tx.Model(&DeployTaskHost{}).Where("task_id = ? AND status IN ?", task.ID, []string{TaskHostStatusPending, TaskHostStatusRunning}).Updates(map[string]any{"status": TaskHostStatusSkipped, "finished_at": now, "updated_at": now, "updated_by": actor}).Error; err != nil {
+		if err := settleCanceledTaskHostsAndLeases(tx, task.ID, hosts, actor, now); err != nil {
 			return err
-		}
-		for _, host := range hosts {
-			if err := releaseHostLease(tx, host.HostID, deployHostLeaseOwner(task.ID)); err != nil {
-				return err
-			}
 		}
 	}
 	updates := map[string]any{"status": status, "updated_at": now, "updated_by": actor}
 	if status != TaskStatusPaused {
 		updates["finished_at"] = now
 	}
-	if err := tx.Model(&DeployTask{}).Where("id = ?", task.ID).Updates(updates).Error; err != nil {
+	if err := tx.Model(&DeployTask{}).Where(idWhereClause, task.ID).Updates(updates).Error; err != nil {
 		return err
 	}
-	if isTerminalTaskStatus(status) && (task.ServiceID != 0 || task.ServiceInstanceID != 0) {
-		ids := make([]uint64, 0, len(hosts))
-		for _, host := range hosts {
-			ids = append(ids, host.HostID)
-		}
-		provider, err := s.boundCMDB(tx, ids)
-		if err != nil {
-			return err
-		}
-		completed := task
-		completed.Status = status
-		var report MarkHostResultRequest
-		if len(result) > 0 {
-			report = result[0]
-		}
-		if err := s.forTaskTenant(task).targetTransactionService(tx, provider).finishServiceInstanceState(completed, report, actor, nil); err != nil {
-			return err
-		}
+	if err := s.finishRecomputedServiceInstanceState(tx, task, hosts, status, actor, result); err != nil {
+		return err
 	}
-	eventType := "task.completed"
-	if status == TaskStatusPaused {
-		eventType = "task.paused"
-	}
-	if status == TaskStatusCanceled && task.Status == TaskStatusCancelRequested {
-		eventType = "task.canceled"
-	}
+	eventType := recomputedTaskEventType(task.Status, status)
 	return appendTaskEventTx(tx, taskEventInput{taskID: task.ID, eventType: eventType, fromStatus: task.Status, toStatus: status, actor: actor})
+}
+
+func resolveRecomputedTaskStatus(currentStatus string, hosts []DeployTaskHost) (string, bool) {
+	if currentStatus != TaskStatusRunning && currentStatus != TaskStatusPauseRequested && currentStatus != TaskStatusCancelRequested {
+		return "", false
+	}
+	status := terminalTaskStatus(hosts)
+	if currentStatus == TaskStatusPauseRequested {
+		status = TaskStatusPaused
+	}
+	if currentStatus == TaskStatusCancelRequested {
+		status = TaskStatusCanceled
+	}
+	if status == "" || status == currentStatus {
+		return "", false
+	}
+	return status, true
+}
+
+func settleCanceledTaskHostsAndLeases(tx *gorm.DB, taskID uint64, hosts []DeployTaskHost, actor string, now time.Time) error {
+	// Task/hosts/attempts/physical leases are already locked in order, and
+	// the active-owner check above excludes live runners. Settle hosts that
+	// never claimed an attempt and release only this task's unused leases.
+	if err := tx.Model(&DeployTaskHost{}).Where(taskIDAndStatusInWhereClause, taskID, []string{TaskHostStatusPending, TaskHostStatusRunning}).Updates(map[string]any{"status": TaskHostStatusSkipped, "finished_at": now, "updated_at": now, "updated_by": actor}).Error; err != nil {
+		return err
+	}
+	owner := deployHostLeaseOwner(taskID)
+	for _, host := range hosts {
+		if err := releaseHostLease(tx, host.HostID, owner); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *DeployService) finishRecomputedServiceInstanceState(tx *gorm.DB, task DeployTask, hosts []DeployTaskHost, status, actor string, result []MarkHostResultRequest) error {
+	if !isTerminalTaskStatus(status) || (task.ServiceID == 0 && task.ServiceInstanceID == 0) {
+		return nil
+	}
+	ids := make([]uint64, 0, len(hosts))
+	for _, host := range hosts {
+		ids = append(ids, host.HostID)
+	}
+	provider, err := s.boundCMDB(tx, ids)
+	if err != nil {
+		return err
+	}
+	completed := task
+	completed.Status = status
+	var report MarkHostResultRequest
+	if len(result) > 0 {
+		report = result[0]
+	}
+	return s.forTaskTenant(task).targetTransactionService(tx, provider).finishServiceInstanceState(completed, report, actor, nil)
+}
+
+func recomputedTaskEventType(prevStatus, nextStatus string) string {
+	if nextStatus == TaskStatusPaused {
+		return "task.paused"
+	}
+	if nextStatus == TaskStatusCanceled && prevStatus == TaskStatusCancelRequested {
+		return "task.canceled"
+	}
+	return "task.completed"
 }
 
 func (s *DeployService) claimOwnedAttempt(taskID, hostID uint64, worker string) (*DeployTaskAttempt, error) {
@@ -723,63 +826,107 @@ func (s *DeployService) claimOwnedAttempt(taskID, hostID uint64, worker string) 
 	}
 	var attempt DeployTaskAttempt
 	err := s.deploymentTransaction(func(tx *gorm.DB) error {
-		state, err := lockDeployment(tx, taskID, true)
+		claimed, err := s.claimOwnedAttemptTx(tx, taskID, hostID, worker)
 		if err != nil {
 			return err
 		}
-		if state.task.Status != TaskStatusRunning {
-			return errors.New("business.deploy.attempt.active")
-		}
-		if err := validateRetireRemoteIntent(state.task); err != nil {
-			return err
-		}
-		var host DeployTaskHost
-		for _, h := range state.hosts {
-			if h.ID == hostID {
-				host = h
-			}
-		}
-		if host.ID == 0 || isTerminalTaskHostStatus(host.Status) {
-			return errExecutionOwnership
-		}
-		now, err := databaseNow(tx)
-		if err != nil {
-			return err
-		}
-		count, maxNo := 0, 0
-		for _, a := range state.attempts {
-			if a.TaskHostID != hostID {
-				continue
-			}
-			if a.AttemptNo > maxNo {
-				maxNo = a.AttemptNo
-			}
-			if a.Status != TaskStatusPaused {
-				count++
-			}
-			if a.Status == TaskHostStatusRunning && a.LeaseExpiresAt != nil && a.LeaseExpiresAt.After(now) {
-				return errors.New("business.deploy.attempt.active")
-			}
-			if a.Status == TaskHostStatusRunning {
-				if err := tx.Model(&DeployTaskAttempt{}).Where("id = ?", a.ID).Updates(map[string]any{"status": "retryable", "finished_at": now, "lease_expires_at": nil, "error_message": "worker lease expired", "updated_at": now}).Error; err != nil {
-					return err
-				}
-			}
-		}
-		if count >= deployAttemptMax {
-			return errors.New(msgDeployAttemptExhausted)
-		}
-		if err := acquireHostLease(tx, host.HostID, taskID, deployHostLeaseOwner(taskID), now); err != nil {
-			return err
-		}
-		lease := now.Add(s.ownershipTiming().attempt)
-		attempt = DeployTaskAttempt{TenantID: state.task.TenantID, TaskID: taskID, TaskHostID: hostID, AttemptNo: maxNo + 1, Status: TaskHostStatusRunning, WorkerID: worker, LeaseExpiresAt: &lease, StartedAt: &now, CreatedAt: now, UpdatedAt: now}
-		return tx.Create(&attempt).Error
+		attempt = claimed
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &attempt, nil
+}
+
+func (s *DeployService) claimOwnedAttemptTx(tx *gorm.DB, taskID, hostID uint64, worker string) (DeployTaskAttempt, error) {
+	state, err := lockDeployment(tx, taskID, true)
+	if err != nil {
+		return DeployTaskAttempt{}, err
+	}
+	if state.task.Status != TaskStatusRunning {
+		return DeployTaskAttempt{}, errors.New("business.deploy.attempt.active")
+	}
+	if err := validateRetireRemoteIntent(state.task); err != nil {
+		return DeployTaskAttempt{}, err
+	}
+	host, _ := state.findTaskHost(hostID)
+	if host.ID == 0 || isTerminalTaskHostStatus(host.Status) {
+		return DeployTaskAttempt{}, errExecutionOwnership
+	}
+	now, err := databaseNow(tx)
+	if err != nil {
+		return DeployTaskAttempt{}, err
+	}
+	count, maxNo, err := expireOrRejectHostAttemptsTx(tx, state.attempts, hostID, now)
+	if err != nil {
+		return DeployTaskAttempt{}, err
+	}
+	if count >= deployAttemptMax {
+		return DeployTaskAttempt{}, errors.New(msgDeployAttemptExhausted)
+	}
+	if err := acquireHostLease(tx, host.HostID, taskID, deployHostLeaseOwner(taskID), now); err != nil {
+		return DeployTaskAttempt{}, err
+	}
+	lease := now.Add(s.ownershipTiming().attempt)
+	attempt := DeployTaskAttempt{TenantID: state.task.TenantID, TaskID: taskID, TaskHostID: hostID, AttemptNo: maxNo + 1, Status: TaskHostStatusRunning, WorkerID: worker, LeaseExpiresAt: &lease, StartedAt: &now, CreatedAt: now, UpdatedAt: now}
+	return attempt, tx.Create(&attempt).Error
+}
+
+func expireOrRejectHostAttemptsTx(tx *gorm.DB, attempts []DeployTaskAttempt, hostID uint64, now time.Time) (int, int, error) {
+	count, maxNo := 0, 0
+	for _, a := range attempts {
+		if a.TaskHostID != hostID {
+			continue
+		}
+		if a.AttemptNo > maxNo {
+			maxNo = a.AttemptNo
+		}
+		if a.Status != TaskStatusPaused {
+			count++
+		}
+		if err := expireStaleRunningAttemptTx(tx, a, now); err != nil {
+			return 0, 0, err
+		}
+	}
+	return count, maxNo, nil
+}
+
+func expireStaleRunningAttemptTx(tx *gorm.DB, a DeployTaskAttempt, now time.Time) error {
+	if a.Status != TaskHostStatusRunning {
+		return nil
+	}
+	if a.LeaseExpiresAt != nil && a.LeaseExpiresAt.After(now) {
+		return errors.New("business.deploy.attempt.active")
+	}
+	return tx.Model(&DeployTaskAttempt{}).Where(idWhereClause, a.ID).Updates(map[string]any{
+		"status": "retryable", "finished_at": now, "lease_expires_at": nil, "error_message": "worker lease expired", "updated_at": now,
+	}).Error
+}
+
+type ownedAttemptFinishInput struct {
+	host       DeployTaskHost
+	chargeable int
+	status     string
+	runErr     error
+	actor      string
+	retry      bool
+	result     *MarkHostResultRequest
+	summary    deployExecutionSummary
+	now        time.Time
+}
+
+type ownedAttemptDisposition struct {
+	status string
+	retry  bool
+	runErr error
+	result *MarkHostResultRequest
+}
+
+type completedOwnedAttemptFacts struct {
+	finishedTask DeployTask
+	finishedHost DeployTaskHost
+	settled      bool
 }
 
 // Finish, component projection, retry disposition and physical release are one
@@ -789,155 +936,222 @@ func (s *DeployService) completeOwnedAttempt(status string, runErr error, actor 
 	if o == nil {
 		return errExecutionOwnership
 	}
-	var finishedTask DeployTask
-	var finishedHost DeployTaskHost
-	var settled bool
-	var err error
-	func() {
-		o.lifecycle.Lock()
-		defer o.lifecycle.Unlock()
-		err = s.fencedTransaction(o.taskID, func(tx *gorm.DB, state lockedDeployment) error {
-			var host DeployTaskHost
-			chargeable := 0
-			for _, h := range state.hosts {
-				if h.ID == o.taskHostID {
-					host = h
-				}
-			}
-			for _, a := range state.attempts {
-				if a.TaskHostID == o.taskHostID && a.Status != TaskStatusPaused {
-					chargeable++
-				}
-			}
-			now, err := databaseNow(tx)
-			if err != nil {
-				return err
-			}
-			o.mu.Lock()
-			result, summary := o.result, o.summary
-			o.mu.Unlock()
-			remoteUnknown := state.hasRemoteCommand(host.HostID, o.attemptID)
-			switch {
-			case remoteUnknown:
-				status, retry, runErr = TaskHostStatusFailed, false, errRemoteStateUnknown
-				report := MarkHostResultRequest{Status: TaskHostStatusFailed, ErrorMessage: errRemoteStateUnknown.Error()}
-				if result != nil {
-					report.Stdout, report.Stderr = result.Stdout, result.Stderr
-				}
-				result = &report
-				inner := s.targetTransactionService(tx, s.cmdbCapability)
-				if err := inner.commitHostResult(tx, host, &state.task, report, actor, deployExecutionSummary{}, now); err != nil {
-					return err
-				}
-			case state.task.Status == TaskStatusPauseRequested || state.task.Status == TaskStatusPaused:
-				status = TaskStatusPaused
-				retry = false
-				result = nil
-				if err := tx.Model(&DeployTaskHost{}).Where("id = ?", host.ID).Updates(map[string]any{"status": TaskHostStatusRunning, "finished_at": nil, "reported_at": nil}).Error; err != nil {
-					return err
-				}
-				var steps []DeployTaskStep
-				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("task_host_id = ? AND status IN ?", host.ID, []string{StepStatusRunning, StepStatusCanceled}).Order("id ASC").Find(&steps).Error; err != nil {
-					return err
-				}
-				for _, step := range steps {
-					if err := tx.Model(&DeployTaskStep{}).Where("id = ?", step.ID).Updates(map[string]any{"status": StepStatusPending, "error_message": "", "finished_at": nil, "state_version": gorm.Expr("state_version + 1")}).Error; err != nil {
-						return err
-					}
-					if err := tx.First(&step, step.ID).Error; err != nil {
-						return err
-					}
-					if err := appendStepCheckpointHistory(tx, step); err != nil {
-						return err
-					}
-				}
-			case state.task.Status == TaskStatusCancelRequested || state.task.Status == TaskStatusCanceled:
-				status = TaskStatusCanceled
-				retry = false
-				result = nil
-				if err := tx.Model(&DeployTaskHost{}).Where("id = ? AND status <> ?", host.ID, TaskHostStatusSuccess).Updates(map[string]any{"status": TaskHostStatusSkipped, "finished_at": now}).Error; err != nil {
-					return err
-				}
-			case state.task.Status == TaskStatusRunning:
-				if result == nil {
-					req := MarkHostResultRequest{Status: TaskHostStatusSuccess}
-					if runErr != nil {
-						req.Status = TaskHostStatusFailed
-						req.ErrorMessage = truncateDeployLog(runErr.Error(), 480)
-					}
-					result = &req
-				}
-				provider, err := s.boundCMDB(tx, []uint64{host.HostID})
-				if err != nil {
-					return err
-				}
-				inner := s.targetTransactionService(tx, provider)
-				if err := inner.commitHostResult(tx, host, &state.task, *result, actor, summary, now); err != nil {
-					return err
-				}
-				status = "success"
-				if result.Status != TaskHostStatusSuccess {
-					status = TaskHostStatusFailed
-					if runErr == nil {
-						runErr = errors.New(result.ErrorMessage)
-					}
-				}
-				retry = retry && status == TaskHostStatusFailed && chargeable < deployAttemptMax
-			default:
-				return errExecutionOwnership
-			}
-			updates := map[string]any{"status": status, "finished_at": now, "lease_expires_at": nil, "updated_at": now}
-			if runErr != nil {
-				updates["error_message"] = truncateDeployLog(runErr.Error(), 480)
-			}
-			if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running' AND worker_id = ? AND lease_expires_at > CURRENT_TIMESTAMP(6)", o.attemptID, o.workerID).Updates(updates).Error; err != nil {
-				return err
-			}
-			if retry {
-				if err := tx.Model(&DeployTaskHost{}).Where("id = ?", host.ID).Updates(map[string]any{"status": TaskHostStatusRunning, "error_message": "", "finished_at": nil, "reported_at": nil, "updated_at": now}).Error; err != nil {
-					return err
-				}
-			} else if err := releaseHostLease(tx, o.physicalHostID, o.taskLeaseOwner); err != nil {
-				return err
-			}
-			var report MarkHostResultRequest
-			if result != nil {
-				report = *result
-			}
-			if err := s.recomputeTaskStatusTx(tx, state.task, actor, report); err != nil {
-				return err
-			}
-			var finalTask DeployTask
-			if err := tx.First(&finalTask, state.task.ID).Error; err != nil {
-				return err
-			}
-			finishedTask = finalTask
-			settled = isTerminalTaskStatus(finalTask.Status) && finalTask.Status != state.task.Status
-			if result != nil {
-				finishedHost = host
-				finishedHost.Status = result.Status
-			}
-			return nil
-		})
-		if err == nil {
-			o.mu.Lock()
-			o.retired = true
-			o.mu.Unlock()
+	facts, err := s.runCompleteOwnedAttemptLifecycle(o, status, runErr, actor, retry)
+	if err != nil {
+		return err
+	}
+	s.recordCompletedOwnedAttemptMetrics(facts)
+	return nil
+}
+
+func (s *DeployService) runCompleteOwnedAttemptLifecycle(o *executionOwnership, status string, runErr error, actor string, retry bool) (completedOwnedAttemptFacts, error) {
+	o.lifecycle.Lock()
+	defer o.lifecycle.Unlock()
+	var facts completedOwnedAttemptFacts
+	err := s.fencedTransaction(o.taskID, func(tx *gorm.DB, state lockedDeployment) error {
+		committed, err := s.completeOwnedAttemptTx(tx, state, o, status, runErr, actor, retry)
+		if err != nil {
+			return err
 		}
-	}()
+		facts = committed
+		return nil
+	})
 	if err == nil {
-		if finishedHost.ID > 0 {
-			recordHostResult(&finishedHost, finishedTask.ExecutorType)
-		}
-		if settled {
-			root := s.executionRoot
-			if root == nil {
-				root = s
-			}
-			root.recordTaskFinishMetrics(finishedTask.ID, finishedTask.Status)
+		o.mu.Lock()
+		o.retired = true
+		o.mu.Unlock()
+	}
+	return facts, err
+}
+
+func (s *DeployService) completeOwnedAttemptTx(tx *gorm.DB, state lockedDeployment, o *executionOwnership, status string, runErr error, actor string, retry bool) (completedOwnedAttemptFacts, error) {
+	host, _ := state.findTaskHost(o.taskHostID)
+	chargeable := countChargeableHostAttempts(state.attempts, o.taskHostID)
+	now, err := databaseNow(tx)
+	if err != nil {
+		return completedOwnedAttemptFacts{}, err
+	}
+	o.mu.Lock()
+	result, summary := o.result, o.summary
+	o.mu.Unlock()
+
+	in := ownedAttemptFinishInput{
+		host: host, chargeable: chargeable, status: status, runErr: runErr,
+		actor: actor, retry: retry, result: result, summary: summary, now: now,
+	}
+	outcome, err := s.resolveOwnedAttemptDispositionTx(tx, &state, o, in)
+	if err != nil {
+		return completedOwnedAttemptFacts{}, err
+	}
+	if err := persistFinishedOwnedAttemptTx(tx, o, host.ID, outcome, now); err != nil {
+		return completedOwnedAttemptFacts{}, err
+	}
+	var report MarkHostResultRequest
+	if outcome.result != nil {
+		report = *outcome.result
+	}
+	if err := s.recomputeTaskStatusTx(tx, state.task, actor, report); err != nil {
+		return completedOwnedAttemptFacts{}, err
+	}
+	var finalTask DeployTask
+	if err := tx.First(&finalTask, state.task.ID).Error; err != nil {
+		return completedOwnedAttemptFacts{}, err
+	}
+	facts := completedOwnedAttemptFacts{
+		finishedTask: finalTask,
+		settled:      isTerminalTaskStatus(finalTask.Status) && finalTask.Status != state.task.Status,
+	}
+	if outcome.result != nil {
+		facts.finishedHost = host
+		facts.finishedHost.Status = outcome.result.Status
+	}
+	return facts, nil
+}
+
+func (s *DeployService) resolveOwnedAttemptDispositionTx(tx *gorm.DB, state *lockedDeployment, o *executionOwnership, in ownedAttemptFinishInput) (ownedAttemptDisposition, error) {
+	if state.hasRemoteCommand(in.host.HostID, o.attemptID) {
+		return s.settleRemoteUnknownOwnedAttemptTx(tx, state, in)
+	}
+	switch state.task.Status {
+	case TaskStatusPauseRequested, TaskStatusPaused:
+		return settlePausedOwnedAttemptTx(tx, in.host.ID)
+	case TaskStatusCancelRequested, TaskStatusCanceled:
+		err := tx.Model(&DeployTaskHost{}).Where("id = ? AND status <> ?", in.host.ID, TaskHostStatusSuccess).Updates(map[string]any{"status": TaskHostStatusSkipped, "finished_at": in.now}).Error
+		return ownedAttemptDisposition{status: TaskStatusCanceled, retry: false, runErr: in.runErr, result: nil}, err
+	case TaskStatusRunning:
+		return s.settleRunningOwnedAttemptTx(tx, state, in)
+	default:
+		return ownedAttemptDisposition{}, errExecutionOwnership
+	}
+}
+
+func (s *DeployService) settleRemoteUnknownOwnedAttemptTx(tx *gorm.DB, state *lockedDeployment, in ownedAttemptFinishInput) (ownedAttemptDisposition, error) {
+	report := MarkHostResultRequest{Status: TaskHostStatusFailed, ErrorMessage: errRemoteStateUnknown.Error()}
+	if in.result != nil {
+		report.Stdout, report.Stderr = in.result.Stdout, in.result.Stderr
+	}
+	inner := s.targetTransactionService(tx, s.cmdbCapability)
+	if err := inner.commitHostResult(tx, in.host, &state.task, report, in.actor, deployExecutionSummary{}, in.now); err != nil {
+		return ownedAttemptDisposition{}, err
+	}
+	return ownedAttemptDisposition{
+		status: TaskHostStatusFailed,
+		retry:  false,
+		runErr: errRemoteStateUnknown,
+		result: &report,
+	}, nil
+}
+
+func settlePausedOwnedAttemptTx(tx *gorm.DB, hostID uint64) (ownedAttemptDisposition, error) {
+	if err := tx.Model(&DeployTaskHost{}).Where(idWhereClause, hostID).Updates(map[string]any{"status": TaskHostStatusRunning, "finished_at": nil, "reported_at": nil}).Error; err != nil {
+		return ownedAttemptDisposition{}, err
+	}
+	var steps []DeployTaskStep
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("task_host_id = ? AND status IN ?", hostID, []string{StepStatusRunning, StepStatusCanceled}).Order(idAscOrder).Find(&steps).Error; err != nil {
+		return ownedAttemptDisposition{}, err
+	}
+	for _, step := range steps {
+		if err := resetPausedTaskStepTx(tx, step); err != nil {
+			return ownedAttemptDisposition{}, err
 		}
 	}
-	return err
+	return ownedAttemptDisposition{status: TaskStatusPaused, retry: false, result: nil}, nil
+}
+
+func resetPausedTaskStepTx(tx *gorm.DB, step DeployTaskStep) error {
+	if err := tx.Model(&DeployTaskStep{}).Where(idWhereClause, step.ID).Updates(map[string]any{
+		"status": StepStatusPending, "error_message": "", "finished_at": nil, "state_version": gorm.Expr("state_version + 1"),
+	}).Error; err != nil {
+		return err
+	}
+	if err := tx.First(&step, step.ID).Error; err != nil {
+		return err
+	}
+	return appendStepCheckpointHistory(tx, step)
+}
+
+func (s *DeployService) settleRunningOwnedAttemptTx(tx *gorm.DB, state *lockedDeployment, in ownedAttemptFinishInput) (ownedAttemptDisposition, error) {
+	result := in.result
+	if result == nil {
+		req := MarkHostResultRequest{Status: TaskHostStatusSuccess}
+		if in.runErr != nil {
+			req.Status = TaskHostStatusFailed
+			req.ErrorMessage = truncateDeployLog(in.runErr.Error(), 480)
+		}
+		result = &req
+	}
+	provider, err := s.boundCMDB(tx, []uint64{in.host.HostID})
+	if err != nil {
+		return ownedAttemptDisposition{}, err
+	}
+	inner := s.targetTransactionService(tx, provider)
+	if err := inner.commitHostResult(tx, in.host, &state.task, *result, in.actor, in.summary, in.now); err != nil {
+		return ownedAttemptDisposition{}, err
+	}
+	status := "success"
+	runErr := in.runErr
+	if result.Status != TaskHostStatusSuccess {
+		status = TaskHostStatusFailed
+		if runErr == nil {
+			runErr = errors.New(result.ErrorMessage)
+		}
+	}
+	retry := in.retry && status == TaskHostStatusFailed && in.chargeable < deployAttemptMax
+	return ownedAttemptDisposition{status: status, retry: retry, runErr: runErr, result: result}, nil
+}
+
+func persistFinishedOwnedAttemptTx(tx *gorm.DB, o *executionOwnership, hostID uint64, outcome ownedAttemptDisposition, now time.Time) error {
+	updates := map[string]any{"status": outcome.status, "finished_at": now, "lease_expires_at": nil, "updated_at": now}
+	if outcome.runErr != nil {
+		updates["error_message"] = truncateDeployLog(outcome.runErr.Error(), 480)
+	}
+	if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running' AND worker_id = ? AND lease_expires_at > CURRENT_TIMESTAMP(6)", o.attemptID, o.workerID).Updates(updates).Error; err != nil {
+		return err
+	}
+	if outcome.retry {
+		return tx.Model(&DeployTaskHost{}).Where(idWhereClause, hostID).Updates(map[string]any{
+			"status": TaskHostStatusRunning, "error_message": "", "finished_at": nil, "reported_at": nil, "updated_at": now,
+		}).Error
+	}
+	return releaseHostLease(tx, o.physicalHostID, o.taskLeaseOwner)
+}
+
+func (s *DeployService) recordCompletedOwnedAttemptMetrics(facts completedOwnedAttemptFacts) {
+	if facts.finishedHost.ID > 0 {
+		recordHostResult(&facts.finishedHost, facts.finishedTask.ExecutorType)
+	}
+	if facts.settled {
+		root := s.executionRoot
+		if root == nil {
+			root = s
+		}
+		root.recordTaskFinishMetrics(facts.finishedTask.ID, facts.finishedTask.Status)
+	}
+}
+
+func countChargeableHostAttempts(attempts []DeployTaskAttempt, taskHostID uint64) int {
+	count := 0
+	for _, a := range attempts {
+		if a.TaskHostID == taskHostID && a.Status != TaskStatusPaused {
+			count++
+		}
+	}
+	return count
+}
+
+func isRunningAttemptLeaseLive(a DeployTaskAttempt, now time.Time) bool {
+	return a.Status == TaskHostStatusRunning && a.LeaseExpiresAt != nil && a.LeaseExpiresAt.After(now)
+}
+
+func reconciledAttemptStatus(taskStatus string) string {
+	switch taskStatus {
+	case TaskStatusPauseRequested, TaskStatusPaused:
+		return TaskStatusPaused
+	case TaskStatusCancelRequested, TaskStatusCanceled:
+		return TaskStatusCanceled
+	default:
+		return "retryable"
+	}
 }
 
 func (s *DeployService) reconcileOwnership() (int64, error) {
@@ -949,81 +1163,74 @@ func (s *DeployService) reconcileOwnership() (int64, error) {
 	}
 	var total int64
 	for _, id := range ids {
-		var changed int64
-		err := s.fencedTransaction(id, func(tx *gorm.DB, state lockedDeployment) error {
-			now, err := databaseNow(tx)
-			if err != nil {
-				return err
-			}
-			for _, a := range state.attempts {
-				if a.Status != TaskHostStatusRunning {
-					continue
-				}
-				var host DeployTaskHost
-				for _, h := range state.hosts {
-					if h.ID == a.TaskHostID {
-						host = h
-					}
-				}
-				latest := a
-				for _, other := range state.attempts {
-					if other.TaskHostID == a.TaskHostID && (other.AttemptNo > latest.AttemptNo || (other.AttemptNo == latest.AttemptNo && other.ID > latest.ID)) {
-						latest = other
-					}
-				}
-				newerLive := latest.ID != a.ID && latest.Status == TaskHostStatusRunning && latest.LeaseExpiresAt != nil && latest.LeaseExpiresAt.After(now)
-				owned := latest.ID == a.ID && a.WorkerID != "" && a.LeaseExpiresAt != nil && a.LeaseExpiresAt.After(now)
-				physical := false
-				for _, l := range state.leases {
-					if l.HostID == host.HostID && l.TaskID == id && l.Owner == deployHostLeaseOwner(id) && l.ExpiresAt.After(now) {
-						physical = true
-					}
-				}
-				if owned && physical {
-					continue
-				}
-				status := "retryable"
-				if state.task.Status == TaskStatusPauseRequested || state.task.Status == TaskStatusPaused {
-					status = TaskStatusPaused
-				}
-				if state.task.Status == TaskStatusCancelRequested || state.task.Status == TaskStatusCanceled {
-					status = TaskStatusCanceled
-				}
-				reason := "worker lease expired"
-				remoteUnknown := state.hasRemoteCommand(host.HostID, a.ID)
-				if remoteUnknown {
-					status, reason = TaskHostStatusFailed, errRemoteStateUnknown.Error()
-					if err := tx.Model(&DeployTaskHost{}).Where("id = ?", host.ID).Updates(map[string]any{"status": status, "error_message": reason, "finished_at": now}).Error; err != nil {
-						return err
-					}
-				}
-				if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running'", a.ID).Updates(map[string]any{"status": status, "error_message": reason, "finished_at": now, "lease_expires_at": nil, "updated_at": now}).Error; err != nil {
-					return err
-				}
-				changed++
-				count := 0
-				for _, prior := range state.attempts {
-					if prior.TaskHostID == host.ID && prior.Status != TaskStatusPaused {
-						count++
-					}
-				}
-				if status == "retryable" && count >= deployAttemptMax && !newerLive {
-					if err := tx.Model(&DeployTaskHost{}).Where("id = ? AND status <> ?", host.ID, TaskHostStatusSuccess).Updates(map[string]any{"status": TaskHostStatusFailed, "error_message": msgDeployAttemptExhausted, "finished_at": now}).Error; err != nil {
-						return err
-					}
-				}
-				if !newerLive {
-					if err := releaseHostLease(tx, host.HostID, deployHostLeaseOwner(id)); err != nil {
-						return err
-					}
-				}
-			}
-			return s.recomputeTaskStatusTx(tx, state.task, "system")
-		})
+		changed, err := s.reconcileTaskOwnership(id)
 		if err != nil {
 			return total, err
 		}
 		total += changed
 	}
 	return total, nil
+}
+
+func (s *DeployService) reconcileTaskOwnership(taskID uint64) (int64, error) {
+	var changed int64
+	err := s.fencedTransaction(taskID, func(tx *gorm.DB, state lockedDeployment) error {
+		now, err := databaseNow(tx)
+		if err != nil {
+			return err
+		}
+		for _, a := range state.attempts {
+			reconciled, err := reconcileRunningAttemptTx(tx, state, a, now)
+			if err != nil {
+				return err
+			}
+			if reconciled {
+				changed++
+			}
+		}
+		return s.recomputeTaskStatusTx(tx, state.task, "system")
+	})
+	return changed, err
+}
+
+func reconcileRunningAttemptTx(tx *gorm.DB, state lockedDeployment, a DeployTaskAttempt, now time.Time) (bool, error) {
+	if a.Status != TaskHostStatusRunning {
+		return false, nil
+	}
+	host, _ := state.findTaskHost(a.TaskHostID)
+	latest := state.latestHostAttempt(a.TaskHostID)
+	newerLive := latest.ID != a.ID && isRunningAttemptLeaseLive(latest, now)
+	owned := latest.ID == a.ID && a.WorkerID != "" && isRunningAttemptLeaseLive(a, now)
+	owner := deployHostLeaseOwner(state.task.ID)
+	if owned && hasLivePhysicalHostLease(state.leases, host.HostID, state.task.ID, owner, now) {
+		return false, nil
+	}
+	return true, expireReconciledAttemptTx(tx, state, host, a, newerLive, now)
+}
+
+func expireReconciledAttemptTx(tx *gorm.DB, state lockedDeployment, host DeployTaskHost, a DeployTaskAttempt, newerLive bool, now time.Time) error {
+	status := reconciledAttemptStatus(state.task.Status)
+	reason := "worker lease expired"
+	if state.hasRemoteCommand(host.HostID, a.ID) {
+		status, reason = TaskHostStatusFailed, errRemoteStateUnknown.Error()
+		if err := tx.Model(&DeployTaskHost{}).Where(idWhereClause, host.ID).Updates(map[string]any{"status": status, "error_message": reason, "finished_at": now}).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Model(&DeployTaskAttempt{}).Where("id = ? AND status = 'running'", a.ID).Updates(map[string]any{
+		"status": status, "error_message": reason, "finished_at": now, "lease_expires_at": nil, "updated_at": now,
+	}).Error; err != nil {
+		return err
+	}
+	if status == "retryable" && countChargeableHostAttempts(state.attempts, host.ID) >= deployAttemptMax && !newerLive {
+		if err := tx.Model(&DeployTaskHost{}).Where("id = ? AND status <> ?", host.ID, TaskHostStatusSuccess).Updates(map[string]any{
+			"status": TaskHostStatusFailed, "error_message": msgDeployAttemptExhausted, "finished_at": now,
+		}).Error; err != nil {
+			return err
+		}
+	}
+	if newerLive {
+		return nil
+	}
+	return releaseHostLease(tx, host.HostID, deployHostLeaseOwner(state.task.ID))
 }

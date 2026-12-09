@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	rbacMsgParamInvalid = "common.param_invalid"
+	rbacMsgParamInvalid       = "common.param_invalid"
+	rbacMsgOIDCConfigNotFound = "k8s.oidc.config_not_found"
 )
 
 // RBACHandler exposes REST endpoints for K8s RBAC templates, tenant-cluster
@@ -305,7 +306,7 @@ func (h *RBACHandler) GetOIDCConfig(c *gin.Context) {
 	}
 	cfg, err := h.service(c).GetOIDCConfig(c.Request.Context(), clusterID)
 	if err != nil {
-		common.FailWithError(c, common.CodeNotFound, err, "k8s.oidc.config_not_found")
+		common.FailWithError(c, common.CodeNotFound, err, rbacMsgOIDCConfigNotFound)
 		return
 	}
 	common.Success(c, cfg)
@@ -351,7 +352,7 @@ func (h *RBACHandler) ProbeOIDC(c *gin.Context) {
 	svc := h.service(c)
 	cfg, err := svc.GetOIDCConfig(c.Request.Context(), clusterID)
 	if err != nil {
-		common.FailWithError(c, common.CodeNotFound, err, "k8s.oidc.config_not_found")
+		common.FailWithError(c, common.CodeNotFound, err, rbacMsgOIDCConfigNotFound)
 		return
 	}
 	apiServerURL := ""
@@ -389,7 +390,7 @@ func (h *RBACHandler) GenerateOIDCKubeconfig(c *gin.Context) {
 	svc := h.service(c)
 	cfg, err := svc.GetOIDCConfig(c.Request.Context(), req.ClusterID)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "k8s.oidc.config_not_found")
+		common.FailWithError(c, common.CodeError, err, rbacMsgOIDCConfigNotFound)
 		return
 	}
 	if !cfg.Enabled {

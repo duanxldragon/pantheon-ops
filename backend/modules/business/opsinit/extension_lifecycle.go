@@ -16,6 +16,31 @@ type extensionObserver interface {
 	Stop()
 }
 
+func newCancelableLifecycle(parent context.Context) (context.Context, func()) {
+	stopCh := make(chan struct{})
+	ready := make(chan context.Context, 1)
+	done := make(chan struct{})
+	var stopOnce sync.Once
+	go func() {
+		defer close(done)
+		ctx, cancel := context.WithCancel(parent)
+		defer cancel()
+		ready <- ctx
+		select {
+		case <-stopCh:
+		case <-ctx.Done():
+		}
+	}()
+	ctx := <-ready
+	stop := func() {
+		stopOnce.Do(func() {
+			close(stopCh)
+			<-done
+		})
+	}
+	return ctx, stop
+}
+
 // startExtensionRuntime starts only after migration and provider wiring. Its
 // cleanup joins the observer and stops the distributor, including partial
 // startup failure. This is owned-component cleanup, not a Base shutdown hook.
@@ -26,7 +51,7 @@ func startExtensionRuntime(parent context.Context, distributor extensionDistribu
 	if err := parent.Err(); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithCancel(parent)
+	ctx, cancel := newCancelableLifecycle(parent)
 	if err := distributor.Start(ctx); err != nil {
 		cancel()
 		distributor.Stop()

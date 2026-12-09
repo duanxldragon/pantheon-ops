@@ -4,14 +4,14 @@ import { Form, Input, Select, Button, Space } from '@arco-design/web-react';
 import type { EnvironmentPayload, EnvironmentRow } from './api';
 
 interface Props {
-  mode: 'create' | 'update';
-  initialValues?: EnvironmentRow;
-  submitting?: boolean;
-  onSubmit: (values: EnvironmentPayload) => void | Promise<void>;
-  onCancel: () => void;
+  readonly mode: 'create' | 'update';
+  readonly initialValues?: EnvironmentRow;
+  readonly submitting?: boolean;
+  readonly onSubmit: (values: EnvironmentPayload) => void | Promise<void>;
+  readonly onCancel: () => void;
 }
 
-export default function EnvironmentForm({ mode, initialValues, submitting, onSubmit, onCancel }: Props) {
+export default function EnvironmentForm({ mode, initialValues, submitting, onSubmit, onCancel }: Readonly<Props>) {
   const { t } = useTranslation();
   const [form] = Form.useForm<EnvironmentPayload>();
   const key = (suffix: string) => `business.bizscope.environment.${suffix}`;

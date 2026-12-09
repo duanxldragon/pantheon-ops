@@ -112,17 +112,47 @@ interface ApplicationFormValues {
   destinationNamespace?: string;
 }
 
+function historyStatusTagColor(status?: string): string {
+  if (status === 'Succeeded') return 'green';
+  if (status === 'Failed') return 'red';
+  return 'blue';
+}
+
+function HistoryModalBody({
+  history,
+  columns,
+  emptyDescription,
+}: Readonly<{
+  history: { app: ArgoCDApplicationRow; items: ArgoCDSyncHistoryRow[] } | null;
+  columns: ColumnProps<ArgoCDSyncHistoryRow>[];
+  emptyDescription: string;
+}>) {
+  if (!history) return null;
+  if (history.items.length === 0) {
+    return <PageEmpty description={emptyDescription} />;
+  }
+  return (
+    <AppTable
+      rowKey="id"
+      columns={columns}
+      data={history.items}
+      pagination={false}
+      scroll={{ x: 'max-content' }}
+    />
+  );
+}
+
 function ServerForm({
   initial,
   submitting,
   onSubmit,
   onCancel,
-}: {
+}: Readonly<{
   initial?: ArgoCDServerRow;
   submitting?: boolean;
   onSubmit: (values: ServerFormValues) => void | Promise<void>;
   onCancel: () => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const [form] = Form.useForm<ServerFormValues>();
   const editing = Boolean(initial);
@@ -179,13 +209,13 @@ function RepositoryForm({
   submitting,
   onSubmit,
   onCancel,
-}: {
+}: Readonly<{
   initial?: ArgoCDRepositoryRow;
   servers: ArgoCDServerRow[];
   submitting?: boolean;
   onSubmit: (values: RepositoryFormValues) => void | Promise<void>;
   onCancel: () => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const [form] = Form.useForm<RepositoryFormValues>();
   const editing = Boolean(initial);
@@ -254,13 +284,13 @@ function ApplicationForm({
   submitting,
   onSubmit,
   onCancel,
-}: {
+}: Readonly<{
   initial?: ArgoCDApplicationRow;
   servers: ArgoCDServerRow[];
   submitting?: boolean;
   onSubmit: (values: ApplicationFormValues) => void | Promise<void>;
   onCancel: () => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const [form] = Form.useForm<ApplicationFormValues>();
   const editing = Boolean(initial);
@@ -854,7 +884,7 @@ export default function ArgoCDList() {
         dataIndex: 'status',
         width: 110,
         render: (_: unknown, row) => (
-          <Tag color={row.status === 'Succeeded' ? 'green' : row.status === 'Failed' ? 'red' : 'blue'}>
+          <Tag color={historyStatusTagColor(row.status)}>
             {row.status}
           </Tag>
         ),
@@ -1044,19 +1074,11 @@ export default function ArgoCDList() {
         size="lg"
         onCancel={() => setHistory(null)}
       >
-        {history ? (
-          history.items.length === 0 ? (
-            <PageEmpty description={t(key('historyEmpty'))} />
-          ) : (
-            <AppTable
-              rowKey="id"
-              columns={historyColumns}
-              data={history.items}
-              pagination={false}
-              scroll={{ x: 'max-content' }}
-            />
-          )
-        ) : null}
+        <HistoryModalBody
+          history={history}
+          columns={historyColumns}
+          emptyDescription={t(key('historyEmpty'))}
+        />
       </AppModal>
       <AppModal
         visible={rollback !== null}

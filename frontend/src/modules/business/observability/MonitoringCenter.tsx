@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Card, Form, Input, InputNumber, Message, Popconfirm, Select, Space, Switch, Tabs, Tag, Typography } from '@arco-design/web-react';
 import { IconCopy, IconDelete, IconPlus, IconRefresh, IconThunderbolt } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import type { FormInstance } from '@arco-design/web-react/es/Form';
 import type { EChartsOption } from 'echarts';
 import {
   AppModal,
@@ -40,7 +41,9 @@ import {
   type MonitoringTargetRow,
   type QueryDuration,
   type QueryRecipe,
+  type QuerySourceKind,
   type QueryTime,
+  type RunQueryRequest,
 } from './api';
 import QueryWorkspaceHistory, { type QueryRestoration } from './QueryWorkspaceHistory';
 import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
@@ -146,9 +149,11 @@ function readMetricsDeepLink() {
   return parseMetricsDeepLink(window.location.search);
 }
 
+type MonitoringLoadError = 'denied' | 'unavailable' | null;
+
 function buildPromqlFromRecipe(recipe: QueryRecipe | null, rawQuery: string): string {
   if (rawQuery.trim()) return rawQuery.trim();
-  if (!recipe || !recipe.rules.length) return 'up';
+  if (!recipe?.rules.length) return 'up';
   const metricRule = recipe.rules.find((r) => r.field === '__name__' || r.field === 'metric');
   const metricName = metricRule?.value?.trim() || 'up';
   const filters = recipe.rules
@@ -158,7 +163,143 @@ function buildPromqlFromRecipe(recipe: QueryRecipe | null, rawQuery: string): st
   return filters ? `${metricName}{${filters}}` : metricName;
 }
 
-function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
+interface RawPrometheusVectorSample {
+  metric: Record<string, string>;
+  value?: [number, string];
+}
+
+interface RawPrometheusQueryPayload {
+  status: string;
+  warnings?: string[];
+  data: {
+    resultType: string;
+    result: RawPrometheusVectorSample[];
+  };
+}
+
+function parseMetricVectorSample(item: RawPrometheusVectorSample, id: number): MetricResultRow {
+  if (
+    !item?.metric ||
+    typeof item.metric !== 'object' ||
+    Array.isArray(item.metric) ||
+    !Array.isArray(item.value) ||
+    item.value.length !== 2 ||
+    !Number.isFinite(item.value[0]) ||
+    typeof item.value[1] !== 'string'
+  ) {
+    throw new Error('invalid-result');
+  }
+  const labels = Object.entries(item.metric).slice(0, 16);
+  if (labels.some(([, value]) => typeof value !== 'string')) {
+    throw new Error('invalid-result');
+  }
+  const date = new Date(item.value[0] * 1000);
+  if (!Number.isFinite(date.getTime())) {
+    throw new Error('invalid-result');
+  }
+  return {
+    id,
+    series: labels.map(([field, value]) => `${field.slice(0, 80)}=${value.slice(0, 160)}`).join(', '),
+    timestamp: date.toISOString(),
+    value: item.value[1].slice(0, 80),
+  };
+}
+
+function parseMetricQueryResult(
+  payload: RawPrometheusQueryPayload | undefined,
+  rowLimit: number,
+): { values: MetricResultRow[]; warningCount: number } {
+  if (payload?.status !== 'success' || payload.data?.resultType !== 'vector' || !Array.isArray(payload.data.result)) {
+    throw new Error('invalid-result');
+  }
+  const warnings = payload.warnings;
+  if (
+    warnings !== undefined &&
+    (!Array.isArray(warnings) || warnings.length > 1000 || warnings.some((value) => typeof value !== 'string'))
+  ) {
+    throw new Error('invalid-result');
+  }
+  const values = payload.data.result.slice(0, rowLimit).map((item, id) => parseMetricVectorSample(item, id));
+  return { values, warningCount: warnings?.length ?? 0 };
+}
+
+function buildMetricsRunPayload(options: {
+  recipe: QueryRecipe | null;
+  kind: QuerySourceKind;
+  rawQuery: string;
+  time: QueryTime;
+  limit: number;
+}) {
+  const safeRecipe = options.recipe ? copyQueryRecipe(options.recipe, options.kind) : null;
+  if (options.recipe && !safeRecipe) throw new Error('invalid-recipe');
+  const bounds = queryTimeBounds(safeRecipe?.time ?? options.time);
+  const rowLimit = safeRecipe?.limit ?? options.limit;
+  const body: RunQueryRequest = safeRecipe
+    ? { recipe: safeRecipe }
+    : { rawQuery: options.rawQuery.trim(), time: options.time, limit: options.limit, resultMode: 'table' };
+  return { safeRecipe, bounds, rowLimit, body };
+}
+
+function metricsEmptyStateKey(hasSource: boolean, hasCompleted: boolean): string {
+  if (!hasSource) return 'metricsNoSource';
+  if (hasCompleted) return 'metricsEmpty';
+  return 'metricsReady';
+}
+
+interface CompletedMetricsRun {
+  start: string;
+  end: string;
+  limit: number;
+  warningCount: number;
+}
+
+function MetricsResultsCard({
+  completed,
+  loading,
+  forbidden,
+  error,
+  hasSource,
+  rows,
+  columns,
+  onRetry,
+}: Readonly<{
+  completed: CompletedMetricsRun | null;
+  loading: boolean;
+  forbidden: boolean;
+  error: boolean;
+  hasSource: boolean;
+  rows: MetricResultRow[];
+  columns: ColumnProps<MetricResultRow>[];
+  onRetry: () => void;
+}>) {
+  const { t } = useTranslation();
+  const key = (suffix: string) => `business.observability.workspace.${suffix}`;
+  const isIdle = !loading && !error && !forbidden;
+  return (
+    <Card className="page-panel system-list__table-card">
+      {completed && (
+        <p className="observability-workspace-note">{t(key('metricsContext'), { ...completed })}</p>
+      )}
+      {loading && <PageLoading />}
+      {forbidden && <BusinessForbiddenNotice description={t(key('forbidden'))} />}
+      {error && !forbidden && <PageError onRetry={onRetry} />}
+      {isIdle && rows.length === 0 && (
+        <PageEmpty description={t(key(metricsEmptyStateKey(hasSource, Boolean(completed))))} />
+      )}
+      {isIdle && rows.length > 0 && (
+        <AppTable
+          rowKey="id"
+          columns={columns}
+          data={rows}
+          pagination={buildStandardPagination(t, { pageSize: 20, total: rows.length })}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
+    </Card>
+  );
+}
+
+function MetricsQueryWorkspace({ sources }: Readonly<{ sources: DatasourceRow[] }>) {
   const { t } = useTranslation();
   const key = (suffix: string) => `business.observability.workspace.${suffix}`;
   const metricSources = sources.filter((source) => source.type === 'prometheus' || source.type === 'victoriametrics');
@@ -178,7 +319,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const [forbidden, setForbidden] = useState(false);
   const [restored, setRestored] = useState(false);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
-  const [completed, setCompleted] = useState<{ start: string; end: string; limit: number; warningCount: number } | null>(null);
+  const [completed, setCompleted] = useState<CompletedMetricsRun | null>(null);
   const request = useRef<AbortController | null>(null);
   const preserveDeepLink = useRef(Boolean(initialDeepLink.query));
   const clear = useCallback(() => {
@@ -227,50 +368,59 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   const restore = useCallback((value: QueryRestoration) => {
     setSourceId(value.datasourceId); setRecipe(value.recipe); setRawQuery(''); setTime(value.time); setLimit(value.limit); setRestored(true); setForbidden(false);
   }, [setRecipe, setRawQuery, setTime, setLimit]);
+  const canExecute = Boolean(source && !forbidden && (recipe || rawQuery.trim()));
+  const fetchRangeSeries = (
+    datasourceId: number,
+    safeRecipe: QueryRecipe | null,
+    bounds: { start: string; end: string },
+    signal: AbortSignal,
+    captured: number,
+  ) => {
+    if (typeof queryMetricsRange !== 'function') return;
+    const promql = buildPromqlFromRecipe(safeRecipe, rawQuery);
+    void queryMetricsRange(
+      datasourceId,
+      { query: promql, start: bounds.start, end: bounds.end, step: '60s' },
+      signal,
+    )
+      .then((rangeResp) => {
+        if (!signal.aborted && isCurrent(captured)) {
+          setRangeSeries(extractRangeSeries(rangeResp));
+        }
+      })
+      .catch(() => {
+        // range chart is progressive enhancement; instant table remains authoritative
+      });
+  };
   const run = async () => {
-    if (!source || forbidden || (!recipe && !rawQuery.trim())) return;
+    if (!source || !canExecute) return;
     clear();
     const controller = new AbortController(); request.current = controller;
     const captured = snapshot();
+    const isActive = () => !controller.signal.aborted && request.current === controller && isCurrent(captured);
     setLoading(true);
     try {
-      const safeRecipe = recipe && copyQueryRecipe(recipe, kind);
-      if (recipe && !safeRecipe) throw new Error('invalid-recipe');
-      const bounds = queryTimeBounds(safeRecipe?.time ?? time);
-      const rowLimit = safeRecipe?.limit ?? limit;
-      const response = await queryMetrics(source.id, safeRecipe ? { recipe: safeRecipe } : { rawQuery: rawQuery.trim(), time, limit, resultMode: 'table' }, controller.signal);
-      if (controller.signal.aborted || request.current !== controller || !isCurrent(captured)) return;
-      if (response.result?.status !== 'success' || response.result.data?.resultType !== 'vector' || !Array.isArray(response.result.data.result)) throw new Error('invalid-result');
-      const warnings = response.result.warnings;
-      if (warnings !== undefined && (!Array.isArray(warnings) || warnings.length > 1000 || warnings.some((value) => typeof value !== 'string'))) throw new Error('invalid-result');
-      const values = response.result.data.result.slice(0, rowLimit).map((item, id) => {
-        if (!item || !item.metric || typeof item.metric !== 'object' || Array.isArray(item.metric) || !Array.isArray(item.value) || item.value.length !== 2 || !Number.isFinite(item.value[0]) || typeof item.value[1] !== 'string') throw new Error('invalid-result');
-        const labels = Object.entries(item.metric).slice(0, 16);
-        if (labels.some(([, value]) => typeof value !== 'string')) throw new Error('invalid-result');
-        const date = new Date(item.value[0] * 1000);
-        if (!Number.isFinite(date.getTime())) throw new Error('invalid-result');
-        return { id, series: labels.map(([field, value]) => `${field.slice(0, 80)}=${value.slice(0, 160)}`).join(', '), timestamp: date.toISOString(), value: item.value[1].slice(0, 80) };
+      const { safeRecipe, bounds, rowLimit, body } = buildMetricsRunPayload({
+        recipe,
+        kind,
+        rawQuery,
+        time,
+        limit,
       });
-      setRows(values); setCompleted({ ...bounds, limit: rowLimit, warningCount: warnings?.length ?? 0 }); setHistoryUnavailable(response.historyUnavailable);
-      if (typeof queryMetricsRange === 'function') {
-        const promql = buildPromqlFromRecipe(safeRecipe, rawQuery);
-        void queryMetricsRange(
-          source.id,
-          { query: promql, start: bounds.start, end: bounds.end, step: '60s' },
-          controller.signal,
-        )
-          .then((rangeResp) => {
-            if (!controller.signal.aborted && isCurrent(captured)) {
-              setRangeSeries(extractRangeSeries(rangeResp));
-            }
-          })
-          .catch(() => {
-            // range chart is progressive enhancement; instant table remains authoritative
-          });
+      const response = await queryMetrics(source.id, body, controller.signal);
+      if (!isActive()) return;
+      const parsed = parseMetricQueryResult(response.result, rowLimit);
+      setRows(parsed.values);
+      setCompleted({ ...bounds, limit: rowLimit, warningCount: parsed.warningCount });
+      setHistoryUnavailable(response.historyUnavailable);
+      fetchRangeSeries(source.id, safeRecipe, bounds, controller.signal, captured);
+    } catch (error_) {
+      if (!isActive()) return;
+      if (isForbiddenRequestError(error_)) {
+        deny();
+        return;
       }
-    } catch (failure) {
-      if (controller.signal.aborted || request.current !== controller || !isCurrent(captured)) return;
-      if (isForbiddenRequestError(failure)) deny(); else setError(true);
+      setError(true);
     } finally {
       if (request.current === controller) { request.current = null; setLoading(false); }
     }
@@ -284,7 +434,7 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
   return <Space direction="vertical" size={12} className="observability-metrics-workspace">
     <SearchToolbar keyword={recipe ? undefined : rawQuery} keywordPlaceholder={t(key('metricsPlaceholder'))} onKeywordChange={recipe ? undefined : (value) => { clear(); setRawQuery(value); }} onClearAll={() => { clear(); setRawQuery(''); }} hasActiveFilters={Boolean(rawQuery)}
       inlineFilters={<Select aria-label={t('business.observability.common.datasource')} value={sourceId} placeholder={t('business.observability.common.datasource')} className="ops-select-240" onChange={(id) => { clear(); setSourceId(id); setRawQuery(''); setForbidden(false); setRecipe(initialQueryRecipe(metricSources.find((item) => item.id === id)?.type === 'victoriametrics' ? 'victoriametrics' : 'prometheus')); }}>{metricSources.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select>}
-      extra={<Space wrap><Button type="primary" disabled={loading || forbidden || !source || (!recipe && !rawQuery.trim())} onClick={() => void run()}>{t(key('run'))}</Button><Button disabled={!loading} onClick={clear}>{t('business.observability.logs.stop')}</Button></Space>} />
+      extra={<Space wrap><Button type="primary" disabled={loading || !canExecute} onClick={() => void run()}>{t(key('run'))}</Button><Button disabled={!loading} onClick={clear}>{t('business.observability.logs.stop')}</Button></Space>} />
     <QueryWorkspaceHistory selectionKey={JSON.stringify([rawQuery, time, limit])} sourceId={sourceId} kind={kind} sources={metricSources} recipe={recipe} onRecipeChange={(value) => { clear(); setRecipe(value); setRawQuery(''); if (value) setLimit(value.limit); }} onBeforeRestore={clear} onRestore={restore} onDenied={deny} epoch={epoch} forbidden={forbidden} />
     {!recipe && (
       <div className="observability-workspace-controls">
@@ -334,15 +484,276 @@ function MetricsQueryWorkspace({ sources }: { sources: DatasourceRow[] }) {
         />
       </Card>
     ) : null}
-    <Card className="page-panel system-list__table-card">
-      {completed && <p className="observability-workspace-note">{t(key('metricsContext'), completed)}</p>}
-      {loading && <PageLoading />}
-      {forbidden && <BusinessForbiddenNotice description={t(key('forbidden'))} />}
-      {error && !forbidden && <PageError onRetry={() => void run()} />}
-      {!loading && !error && !forbidden && !rows.length && <PageEmpty description={t(key(!source ? 'metricsNoSource' : completed ? 'metricsEmpty' : 'metricsReady'))} />}
-      {!loading && !error && !forbidden && rows.length > 0 && <AppTable rowKey="id" columns={columns} data={rows} pagination={buildStandardPagination(t, { pageSize: 20, total: rows.length })} scroll={{ x: 'max-content' }} />}
-    </Card>
+    <MetricsResultsCard
+      completed={completed}
+      loading={loading}
+      forbidden={forbidden}
+      error={error}
+      hasSource={Boolean(source)}
+      rows={rows}
+      columns={columns}
+      onRetry={() => void run()}
+    />
   </Space>;
+}
+
+function MonitoringLoadGuard({
+  loading,
+  error,
+  forbiddenText,
+  onRetry,
+  children,
+}: Readonly<{
+  loading: boolean;
+  error: MonitoringLoadError;
+  forbiddenText: string;
+  onRetry: () => void;
+  children: ReactNode;
+}>) {
+  if (loading) return <PageLoading />;
+  if (error === 'denied') {
+    return <BusinessForbiddenNotice description={forbiddenText} />;
+  }
+  if (error) {
+    return <PageError onRetry={onRetry} />;
+  }
+  return <>{children}</>;
+}
+
+function MonitoringGuardedTable<T extends { id: number }>({
+  loading,
+  error,
+  forbiddenText,
+  emptyText,
+  rows,
+  columns,
+  onRetry,
+}: Readonly<{
+  loading: boolean;
+  error: MonitoringLoadError;
+  forbiddenText: string;
+  emptyText: string;
+  rows: T[];
+  columns: ColumnProps<T>[];
+  onRetry: () => void;
+}>) {
+  return (
+    <MonitoringLoadGuard
+      loading={loading}
+      error={error}
+      forbiddenText={forbiddenText}
+      onRetry={onRetry}
+    >
+      {rows.length === 0 ? (
+        <PageEmpty description={emptyText} />
+      ) : (
+        <AppTable
+          className="system-list__table"
+          rowKey="id"
+          columns={columns}
+          data={rows}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
+      )}
+    </MonitoringLoadGuard>
+  );
+}
+
+interface LinkedInstanceContext {
+  id: number;
+  serviceId?: number;
+  name: string;
+}
+
+function LinkedInstanceBanner({
+  context,
+  inRouter,
+  canViewServiceCatalog,
+  hasTargetFilter,
+  onClearFilter,
+}: Readonly<{
+  context: LinkedInstanceContext;
+  inRouter: boolean;
+  canViewServiceCatalog: boolean;
+  hasTargetFilter: boolean;
+  onClearFilter: () => void;
+}>) {
+  const { t } = useTranslation();
+  const search = new URLSearchParams({
+    ...(context.serviceId ? { serviceId: String(context.serviceId) } : {}),
+    instanceId: String(context.id),
+  }).toString();
+  return (
+    <Alert
+      type="info"
+      content={
+        <Space wrap align="center">
+          <span>
+            {t('business.observability.monitoring.linkedInstanceBanner', {
+              id: context.id,
+              name: context.name,
+            })}
+          </span>
+          {inRouter && canViewServiceCatalog ? (
+            <Link to={`/business/service-catalog/instances?${search}`}>
+              <Button size="mini">
+                {t('business.observability.monitoring.backToInstance')}
+              </Button>
+            </Link>
+          ) : null}
+          {hasTargetFilter ? (
+            <Button size="mini" onClick={onClearFilter}>
+              {t('business.observability.monitoring.clearInstanceFilter')}
+            </Button>
+          ) : null}
+        </Space>
+      }
+    />
+  );
+}
+
+function CreateMonitoringTargetModal({
+  visible,
+  submitting,
+  scopesLoading,
+  scopesError,
+  hostsLoading,
+  hosts,
+  bizScopes,
+  form,
+  onRetryScopes,
+  onSubmit,
+  onCancel,
+}: Readonly<{
+  visible: boolean;
+  submitting: boolean;
+  scopesLoading: boolean;
+  scopesError: MonitoringLoadError;
+  hostsLoading: boolean;
+  hosts: HostRow[];
+  bizScopes: BizScopeOptionItem[];
+  form: FormInstance<TargetFormValues>;
+  onRetryScopes: () => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      title={t('business.observability.monitoring.addTarget')}
+      confirmLoading={submitting}
+      okButtonProps={{ disabled: scopesLoading || Boolean(scopesError) }}
+      onOk={onSubmit}
+      onCancel={onCancel}
+    >
+      {scopesLoading && <PageLoading />}
+      {scopesError === 'denied' && (
+        <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} />
+      )}
+      {scopesError === 'unavailable' && <PageError onRetry={onRetryScopes} />}
+      <Form form={form} layout="vertical" initialValues={{ targetType: 'host', metricsPath: '/metrics' }}>
+        <FormItem
+          field="hostId"
+          label={t('business.observability.monitoring.field.cmdbHost')}
+          extra={t('business.observability.monitoring.field.cmdbHostHint')}
+        >
+          <Select
+            allowClear
+            showSearch
+            loading={hostsLoading}
+            placeholder={t('business.observability.monitoring.field.cmdbHostPlaceholder')}
+            onChange={(hostId?: number) => {
+              const host = hosts.find((item) => item.id === hostId);
+              if (!host) return;
+              form.setFieldsValue({
+                businessScopeId: host.businessScopeId || undefined,
+                targetType: 'host',
+                targetName: host.hostname,
+                endpoint: `http://${host.ip}:9100`,
+              });
+            }}
+          >
+            {hosts.map((item) => (
+              <Select.Option key={item.id} value={item.id}>{`${item.hostname} (${item.ip})`}</Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+        <FormItem field="businessScopeId" label={t('business.observability.monitoring.field.scope')}>
+          <Select allowClear disabled={scopesLoading || Boolean(scopesError)}>
+            {bizScopes.map((item) => (
+              <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>
+            ))}
+          </Select>
+        </FormItem>
+        <FormItem field="targetType" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}>
+          <Select>
+            <Select.Option value="host">{t('business.observability.monitoring.targetType.host')}</Select.Option>
+            <Select.Option value="k8s_cluster">{t('business.observability.monitoring.targetType.k8s_cluster')}</Select.Option>
+            <Select.Option value="other">{t('business.observability.monitoring.targetType.other')}</Select.Option>
+          </Select>
+        </FormItem>
+        <FormItem field="targetName" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}>
+          <Input />
+        </FormItem>
+        <FormItem field="endpoint" label={t('business.observability.monitoring.field.endpoint')}>
+          <Input placeholder={t('business.observability.monitoring.field.endpointPlaceholder')} />
+        </FormItem>
+        <FormItem field="metricsPath" label={t('business.observability.metricSource.metricsPath')}>
+          <Input />
+        </FormItem>
+        <FormItem field="remark" label={t('common.remark')}>
+          <Input.TextArea />
+        </FormItem>
+      </Form>
+    </AppModal>
+  );
+}
+
+function CreateDatasourceModal({
+  visible,
+  submitting,
+  form,
+  onSubmit,
+  onCancel,
+}: Readonly<{
+  visible: boolean;
+  submitting: boolean;
+  form: FormInstance<DatasourcePayload>;
+  onSubmit: () => void;
+  onCancel: () => void;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <AppModal
+      visible={visible}
+      title={t('business.observability.monitoring.addDatasource')}
+      confirmLoading={submitting}
+      onOk={onSubmit}
+      onCancel={onCancel}
+    >
+      <Form form={form} layout="vertical" initialValues={{ type: 'prometheus', timeout: 30, isDefault: false }}>
+        <FormItem field="name" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}><Input /></FormItem>
+        <FormItem field="type" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}>
+          <Select>
+            <Select.Option value="prometheus">Prometheus</Select.Option>
+            <Select.Option value="victoriametrics">VictoriaMetrics</Select.Option>
+            <Select.Option value="loki">Loki</Select.Option>
+            <Select.Option value="tempo">Tempo</Select.Option>
+          </Select>
+        </FormItem>
+        <FormItem field="url" label={t('business.observability.monitoring.field.url')} rules={[{ required: true, type: 'url' }]}>
+          <Input placeholder={t('business.observability.monitoring.field.urlPlaceholder')} />
+        </FormItem>
+        <FormItem field="username" label={t('business.observability.monitoring.field.username')}><Input /></FormItem>
+        <FormItem field="password" label={t('business.observability.monitoring.field.password')}><PasswordInput /></FormItem>
+        <FormItem field="bearerToken" label={t('business.observability.monitoring.field.token')}><PasswordInput /></FormItem>
+        <FormItem field="timeout" label={t('business.observability.monitoring.field.timeout')}><InputNumber min={1} max={120} /></FormItem>
+        <FormItem field="isDefault" label={t('business.observability.monitoring.field.default')} triggerPropName="checked"><Switch /></FormItem>
+      </Form>
+    </AppModal>
+  );
 }
 
 export default function MonitoringCenter() {
@@ -356,9 +767,9 @@ export default function MonitoringCenter() {
   const [targetsLoading, setTargetsLoading] = useState(false);
   const [datasourcesLoading, setDatasourcesLoading] = useState(false);
   const [scopesLoading, setScopesLoading] = useState(false);
-  const [targetsError, setTargetsError] = useState<'denied' | 'unavailable' | null>(null);
-  const [datasourcesError, setDatasourcesError] = useState<'denied' | 'unavailable' | null>(null);
-  const [scopesError, setScopesError] = useState<'denied' | 'unavailable' | null>(null);
+  const [targetsError, setTargetsError] = useState<MonitoringLoadError>(null);
+  const [datasourcesError, setDatasourcesError] = useState<MonitoringLoadError>(null);
+  const [scopesError, setScopesError] = useState<MonitoringLoadError>(null);
   const [targetVisible, setTargetVisible] = useState(false);
   const [datasourceVisible, setDatasourceVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -652,49 +1063,28 @@ export default function MonitoringCenter() {
           ]}
         />
         {linkedInstanceContext ? (
-          <Alert
-            type="info"
-            content={
-              <Space wrap align="center">
-                <span>
-                  {t('business.observability.monitoring.linkedInstanceBanner', {
-                    id: linkedInstanceContext.id,
-                    name: linkedInstanceContext.name,
-                  })}
-                </span>
-                {inRouter && canViewServiceCatalog ? (
-                  <Link
-                    to={`/business/service-catalog/instances?${new URLSearchParams({
-                      ...(linkedInstanceContext.serviceId
-                        ? { serviceId: String(linkedInstanceContext.serviceId) }
-                        : {}),
-                      instanceId: String(linkedInstanceContext.id),
-                    }).toString()}`}
-                  >
-                    <Button size="mini">
-                      {t('business.observability.monitoring.backToInstance')}
-                    </Button>
-                  </Link>
-                ) : null}
-                {targetHostIdFilter || targetKeyword ? (
-                  <Button
-                    size="mini"
-                    onClick={() => {
-                      setTargetHostIdFilter(undefined);
-                      setTargetKeyword('');
-                      setLinkedInstanceContext(null);
-                    }}
-                  >
-                    {t('business.observability.monitoring.clearInstanceFilter')}
-                  </Button>
-                ) : null}
-              </Space>
-            }
+          <LinkedInstanceBanner
+            context={linkedInstanceContext}
+            inRouter={inRouter}
+            canViewServiceCatalog={canViewServiceCatalog}
+            hasTargetFilter={Boolean(targetHostIdFilter || targetKeyword)}
+            onClearFilter={() => {
+              setTargetHostIdFilter(undefined);
+              setTargetKeyword('');
+              setLinkedInstanceContext(null);
+            }}
           />
         ) : null}
           <Tabs defaultActiveTab={initialDeepLink.tab}>
             <TabPane key="queries" title={t('business.observability.workspace.metricsTab')}>
-              {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : <MetricsQueryWorkspace sources={datasources} />}
+              <MonitoringLoadGuard
+                loading={datasourcesLoading}
+                error={datasourcesError}
+                forbiddenText={t('business.observability.workspace.forbidden')}
+                onRetry={() => void loadDatasources()}
+              >
+                <MetricsQueryWorkspace sources={datasources} />
+              </MonitoringLoadGuard>
             </TabPane>
             <TabPane key="targets" title={t('business.observability.monitoring.targetsTab')}>
               <Alert
@@ -730,7 +1120,19 @@ export default function MonitoringCenter() {
                 extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => { setTargetVisible(true); void loadScopes(); void loadHosts(); }}>{t('business.observability.monitoring.addTarget')}</Button> : undefined}
               />
               <Card className="page-panel system-list__table-card">
-                {targetsLoading ? <PageLoading /> : targetsError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : targetsError ? <PageError onRetry={() => void loadTargets()} /> : filteredTargets.length === 0 ? <PageEmpty description={t(targetHostIdFilter ? 'business.observability.monitoring.instanceTargetEmpty' : 'business.observability.metricSource.empty')} /> : <AppTable className="system-list__table" rowKey="id" columns={targetColumns} data={filteredTargets} pagination={false} scroll={{ x: 'max-content' }} />}
+                <MonitoringGuardedTable
+                  loading={targetsLoading}
+                  error={targetsError}
+                  forbiddenText={t('business.observability.workspace.forbidden')}
+                  emptyText={t(
+                    targetHostIdFilter
+                      ? 'business.observability.monitoring.instanceTargetEmpty'
+                      : 'business.observability.metricSource.empty',
+                  )}
+                  rows={filteredTargets}
+                  columns={targetColumns}
+                  onRetry={() => void loadTargets()}
+                />
               </Card>
             </TabPane>
             <TabPane key="datasources" title={t('business.observability.monitoring.datasourcesTab')}>
@@ -743,58 +1145,41 @@ export default function MonitoringCenter() {
                 extra={canCreate ? <Button type="primary" icon={<IconPlus />} onClick={() => setDatasourceVisible(true)}>{t('business.observability.monitoring.addDatasource')}</Button> : undefined}
               />
               <Card className="page-panel system-list__table-card">
-                {datasourcesLoading ? <PageLoading /> : datasourcesError === 'denied' ? <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} /> : datasourcesError ? <PageError onRetry={() => void loadDatasources()} /> : filteredDatasources.length === 0 ? <PageEmpty description={t('business.observability.monitoring.datasourceEmpty')} /> : <AppTable className="system-list__table" rowKey="id" columns={datasourceColumns} data={filteredDatasources} pagination={false} scroll={{ x: 'max-content' }} />}
+                <MonitoringGuardedTable
+                  loading={datasourcesLoading}
+                  error={datasourcesError}
+                  forbiddenText={t('business.observability.workspace.forbidden')}
+                  emptyText={t('business.observability.monitoring.datasourceEmpty')}
+                  rows={filteredDatasources}
+                  columns={datasourceColumns}
+                  onRetry={() => void loadDatasources()}
+                />
               </Card>
             </TabPane>
           </Tabs>
       </Space>
 
-      <AppModal visible={targetVisible} title={t('business.observability.monitoring.addTarget')} confirmLoading={submitting} okButtonProps={{ disabled: scopesLoading || Boolean(scopesError) }} onOk={() => void submitTarget()} onCancel={closeTarget}>
-        {scopesLoading && <PageLoading />}
-        {scopesError === 'denied' && <BusinessForbiddenNotice description={t('business.observability.workspace.forbidden')} />}
-        {scopesError === 'unavailable' && <PageError onRetry={() => void loadScopes()} />}
-        <Form form={targetForm} layout="vertical" initialValues={{ targetType: 'host', metricsPath: '/metrics' }}>
-          <FormItem field="hostId" label={t('business.observability.monitoring.field.cmdbHost')} extra={t('business.observability.monitoring.field.cmdbHostHint')}>
-            <Select
-              allowClear
-              showSearch
-              loading={hostsLoading}
-              placeholder={t('business.observability.monitoring.field.cmdbHostPlaceholder')}
-              onChange={(hostId?: number) => {
-                const host = hosts.find((item) => item.id === hostId);
-                if (!host) return;
-                targetForm.setFieldsValue({
-                  businessScopeId: host.businessScopeId || undefined,
-                  targetType: 'host',
-                  targetName: host.hostname,
-                  endpoint: `http://${host.ip}:9100`,
-                });
-              }}
-            >
-              {hosts.map((item) => <Select.Option key={item.id} value={item.id}>{`${item.hostname} (${item.ip})`}</Select.Option>)}
-            </Select>
-          </FormItem>
-          <FormItem field="businessScopeId" label={t('business.observability.monitoring.field.scope')}><Select allowClear disabled={scopesLoading || Boolean(scopesError)}>{bizScopes.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}</Select></FormItem>
-          <FormItem field="targetType" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}><Select><Select.Option value="host">{t('business.observability.monitoring.targetType.host')}</Select.Option><Select.Option value="k8s_cluster">{t('business.observability.monitoring.targetType.k8s_cluster')}</Select.Option><Select.Option value="other">{t('business.observability.monitoring.targetType.other')}</Select.Option></Select></FormItem>
-          <FormItem field="targetName" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}><Input /></FormItem>
-          <FormItem field="endpoint" label={t('business.observability.monitoring.field.endpoint')}><Input placeholder={t('business.observability.monitoring.field.endpointPlaceholder')} /></FormItem>
-          <FormItem field="metricsPath" label={t('business.observability.metricSource.metricsPath')}><Input /></FormItem>
-          <FormItem field="remark" label={t('common.remark')}><Input.TextArea /></FormItem>
-        </Form>
-      </AppModal>
+      <CreateMonitoringTargetModal
+        visible={targetVisible}
+        submitting={submitting}
+        scopesLoading={scopesLoading}
+        scopesError={scopesError}
+        hostsLoading={hostsLoading}
+        hosts={hosts}
+        bizScopes={bizScopes}
+        form={targetForm}
+        onRetryScopes={() => void loadScopes()}
+        onSubmit={() => void submitTarget()}
+        onCancel={closeTarget}
+      />
 
-      <AppModal visible={datasourceVisible} title={t('business.observability.monitoring.addDatasource')} confirmLoading={submitting} onOk={() => void submitDatasource()} onCancel={() => setDatasourceVisible(false)}>
-        <Form form={datasourceForm} layout="vertical" initialValues={{ type: 'prometheus', timeout: 30, isDefault: false }}>
-          <FormItem field="name" label={t('business.observability.monitoring.field.name')} rules={[{ required: true }]}><Input /></FormItem>
-          <FormItem field="type" label={t('business.observability.monitoring.field.type')} rules={[{ required: true }]}><Select><Select.Option value="prometheus">Prometheus</Select.Option><Select.Option value="victoriametrics">VictoriaMetrics</Select.Option><Select.Option value="loki">Loki</Select.Option><Select.Option value="tempo">Tempo</Select.Option></Select></FormItem>
-          <FormItem field="url" label={t('business.observability.monitoring.field.url')} rules={[{ required: true, type: 'url' }]}><Input placeholder={t('business.observability.monitoring.field.urlPlaceholder')} /></FormItem>
-          <FormItem field="username" label={t('business.observability.monitoring.field.username')}><Input /></FormItem>
-          <FormItem field="password" label={t('business.observability.monitoring.field.password')}><PasswordInput /></FormItem>
-          <FormItem field="bearerToken" label={t('business.observability.monitoring.field.token')}><PasswordInput /></FormItem>
-          <FormItem field="timeout" label={t('business.observability.monitoring.field.timeout')}><InputNumber min={1} max={120} /></FormItem>
-          <FormItem field="isDefault" label={t('business.observability.monitoring.field.default')} triggerPropName="checked"><Switch /></FormItem>
-        </Form>
-      </AppModal>
+      <CreateDatasourceModal
+        visible={datasourceVisible}
+        submitting={submitting}
+        form={datasourceForm}
+        onSubmit={() => void submitDatasource()}
+        onCancel={() => setDatasourceVisible(false)}
+      />
     </PageContainer>
   );
 }

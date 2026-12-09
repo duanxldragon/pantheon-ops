@@ -418,6 +418,13 @@ func TestPreviewPlanRedactionAndBudgets(t *testing.T) {
 	snapshot := deployExecutionSnapshot{TemplateName: "template", Steps: []deployStepSnapshot{{StepName: "safe", Package: deployPackageSnapshot{Name: "package", Version: "1.0.0", InstallCommand: "command-private", SourceURL: "url-private"}, StepConfig: map[string]any{"command": "config-private"}, Condition: map[string]any{"value": "condition-private"}, TemplateParams: map[string]any{
 		"port": "8080", "dataRoot": "/data/private-value", "serviceName": "{{secret.name}}", "version": strings.Repeat("v", 129), "secret.password": "secret-private", "rootPassword": "password-private", "custom": map[string]any{"password": "nested-private"}, "script": "script-private", "line\nprivate": "key-private",
 	}}}}
+	assertPreviewPlanRedactsPrivateValues(t, snapshot)
+	assertPreviewPlanHidesIncompleteSecrets(t, snapshot)
+	assertPreviewPlanEnforcesStepAndParamBudgets(t, snapshot)
+}
+
+func assertPreviewPlanRedactsPrivateValues(t *testing.T, snapshot deployExecutionSnapshot) {
+	t.Helper()
 	plan := projectTaskPreviewPlan(snapshot, map[string]string{"name": "private-value"}, true)
 	raw, _ := json.Marshal(plan)
 	for _, value := range []string{"private-value", "{{secret.name}}", "secret-private", "password-private", "nested-private", "script-private", "command-private", "url-private", "config-private", "condition-private", "key-private", "line\nprivate"} {
@@ -433,12 +440,20 @@ func TestPreviewPlanRedactionAndBudgets(t *testing.T) {
 			t.Fatal("public port missing")
 		}
 	}
+}
+
+func assertPreviewPlanHidesIncompleteSecrets(t *testing.T, snapshot deployExecutionSnapshot) {
+	t.Helper()
 	incomplete := projectTaskPreviewPlan(snapshot, nil, false)
 	for _, p := range incomplete.Steps[0].Parameters {
 		if !p.Hidden || p.Value != "" {
 			t.Fatal("incomplete secrets allowed a value")
 		}
 	}
+}
+
+func assertPreviewPlanEnforcesStepAndParamBudgets(t *testing.T, snapshot deployExecutionSnapshot) {
+	t.Helper()
 	snapshot.Steps = make([]deployStepSnapshot, 101)
 	for i := range snapshot.Steps {
 		snapshot.Steps[i] = deployStepSnapshot{StepName: "step", TemplateParams: map[string]any{fmt.Sprintf("param-%03d", i): "hidden", "port": "8080", "serviceName": "service"}}

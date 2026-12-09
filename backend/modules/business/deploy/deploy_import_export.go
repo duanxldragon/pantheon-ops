@@ -15,9 +15,11 @@ import (
 )
 
 const (
-	maxDeployExportRows     = 5000
-	deployExportPageSize    = 100
-	errImportImmutableError = "business.deploy.import.immutable"
+	maxDeployExportRows       = 5000
+	deployExportPageSize      = 100
+	errImportImmutableError   = "business.deploy.import.immutable"
+	nameAndVersionWhereClause = "name = ? AND version = ?"
+	errDeployTemplateInvalid  = "deploytemplate.invalid"
 )
 
 var deployPackageCSVHeaders = []string{"name", "version", "description", "installCommand", "uninstallCommand", "executionMode", "templateCode", "templateConfig", "sourceObjectKey", "sourceFileName", "sourceUrl", "status"}
@@ -159,7 +161,7 @@ func (s *DeployService) validatePackageCSVImmutable(row packageCSVRow, result *i
 		return nil
 	}
 	var existing DeployPackage
-	err := s.scoped(s.db).Where("name = ? AND version = ?", row.Name, row.Version).First(&existing).Error
+	err := s.scoped(s.db).Where(nameAndVersionWhereClause, row.Name, row.Version).First(&existing).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
 	}
@@ -196,7 +198,7 @@ func packageCSVChangesExecutionDefinition(existing DeployPackage, row packageCSV
 // creates it when it does not exist yet.
 func upsertPackageCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, row packageCSVRow, actor string, result *impexp.ImportResult) error {
 	var item DeployPackage
-	err := scope(tx).Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
+	err := scope(tx).Where(nameAndVersionWhereClause, row.Name, row.Version).First(&item).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
@@ -377,7 +379,7 @@ func (s *DeployService) validateTemplateCSVImmutable(row templateCSVRow, result 
 		return nil
 	}
 	var existing DeployTemplate
-	err := s.scoped(s.db).Where("name = ? AND version = ?", row.Name, row.Version).First(&existing).Error
+	err := s.scoped(s.db).Where(nameAndVersionWhereClause, row.Name, row.Version).First(&existing).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
 	}
@@ -439,7 +441,7 @@ func parseTemplateCSV(record []string, index map[string]int, result *impexp.Impo
 		r.ExecutionMode = ExecutionModeFixed
 	}
 	if !validExecutionMode(r.ExecutionMode) {
-		impexp.AppendImportError(result, row, "executionMode", "deploytemplate.invalid")
+		impexp.AppendImportError(result, row, "executionMode", errDeployTemplateInvalid)
 	}
 	if r.DefaultAction == "" {
 		r.DefaultAction = TaskActionInstall
@@ -447,13 +449,13 @@ func parseTemplateCSV(record []string, index map[string]int, result *impexp.Impo
 		r.DefaultAction = normalizeTaskAction(r.DefaultAction)
 	}
 	if !validTaskAction(r.DefaultAction) {
-		impexp.AppendImportError(result, row, "defaultAction", "deploytemplate.invalid")
+		impexp.AppendImportError(result, row, "defaultAction", errDeployTemplateInvalid)
 	}
 	if r.Status == "" {
 		r.Status = TemplateStatusEnabled
 	}
 	if !validTemplateStatus(r.Status) {
-		impexp.AppendImportError(result, row, "status", "deploytemplate.invalid")
+		impexp.AppendImportError(result, row, "status", errDeployTemplateInvalid)
 	}
 	if err := validateTemplateDefinition(r.ExecutionMode, r.TemplateCode, nil); err != nil {
 		impexp.AppendImportError(result, row, "templateCode", err.Error())
@@ -480,7 +482,7 @@ func readTemplateCSVSteps(record []string, index map[string]int, result *impexp.
 // creates it when it does not exist yet, and rewrites its steps.
 func upsertTemplateCSVRow(tx *gorm.DB, scope func(*gorm.DB) *gorm.DB, tenantID uint64, row templateCSVRow, actor string, result *impexp.ImportResult) error {
 	var item DeployTemplate
-	err := scope(tx).Where("name = ? AND version = ?", row.Name, row.Version).First(&item).Error
+	err := scope(tx).Where(nameAndVersionWhereClause, row.Name, row.Version).First(&item).Error
 	switch {
 	case err == nil:
 		if err := scope(tx.Model(&item)).Updates(row.updates(actor)).Error; err != nil {

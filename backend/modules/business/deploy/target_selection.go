@@ -107,65 +107,80 @@ func (s *DeployService) UpdateTaskContext(ctx context.Context, id uint64, req Up
 }
 func (s *DeployService) updateSelectedTask(id uint64, req UpdateTaskRequest, actor string, scope *common.DataScopeReq) (*TaskResponse, error) {
 	if req.TargetSelection == nil {
-		current, err := s.loadVisibleTask(id, scope)
-		if err != nil {
-			return nil, err
-		}
-		var snapshot deployTargetSnapshot
-		if len(current.TargetSnapshot) > 0 && json.Unmarshal(current.TargetSnapshot, &snapshot) != nil {
-			return nil, cmdb.ErrTargetSelectionConflict
-		}
-		if snapshot.Selection != nil && (req.TargetIDs != nil || req.TargetType != nil || req.BusinessScopeID != nil) {
-			return nil, cmdb.ErrTargetSelectionInvalid
-		}
-		return s.updateTask(id, req, actor, scope)
+		return s.updateTaskWithoutSelection(id, req, actor, scope)
 	}
 	provider, ok := s.cmdbCapability.(cmdb.TargetSelectionCapability)
 	if !ok {
 		return nil, cmdb.ErrTargetSelectionInvalid
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		var current DeployTask
-		if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
-			return err
-		}
-		owner := provider.WithTargetTransaction(tx)
-		result, err := owner.ResolveTargetSelection(tx.Statement.Context, *req.TargetSelection, scope, true)
-		if err != nil {
-			return err
-		}
-		if req.ScopeVersion == "" || req.ScopeVersion != result.ScopeVersion {
-			return cmdb.ErrTargetSelectionConflict
-		}
-		if result.UnavailableCount > 0 || result.IneligibleCount > 0 || len(result.Hosts) == 0 {
-			return cmdb.ErrTargetSelectionInvalid
-		}
-		req.BusinessScopeID = &result.Selection.BusinessScopeID
-		targetType := TargetTypeHost
-		req.TargetType = &targetType
-		req.TargetIDs = make([]uint64, 0, len(result.Hosts))
-		for _, host := range result.Hosts {
-			req.TargetIDs = append(req.TargetIDs, host.ID)
-		}
-		capability, ok := owner.(cmdb.DeployCMDBCapability)
-		if !ok {
-			return cmdb.ErrTargetSelectionInvalid
-		}
-		inner := s.targetTransactionService(tx, capability)
-		if _, err := inner.updateTask(id, req, actor, scope); err != nil {
-			return err
-		}
-		snapshot := deployTargetSnapshot{Selection: &result.Selection, ScopeVersion: result.ScopeVersion, Sources: result.Sources, ResolvedAt: time.Now().UTC().Format(time.RFC3339Nano), TargetType: TargetTypeHost}
-		raw, err := json.Marshal(snapshot)
-		if err != nil {
-			return err
-		}
-		return tx.Model(&DeployTask{}).Where(idWhereClause, id).UpdateColumn("target_snapshot", datatypes.JSON(raw)).Error
+		return s.updateSelectedTaskTx(tx, provider, id, req, actor, scope)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return s.GetTask(id, scope)
+}
+
+func (s *DeployService) updateTaskWithoutSelection(id uint64, req UpdateTaskRequest, actor string, scope *common.DataScopeReq) (*TaskResponse, error) {
+	current, err := s.loadVisibleTask(id, scope)
+	if err != nil {
+		return nil, err
+	}
+	var snapshot deployTargetSnapshot
+	if len(current.TargetSnapshot) > 0 && json.Unmarshal(current.TargetSnapshot, &snapshot) != nil {
+		return nil, cmdb.ErrTargetSelectionConflict
+	}
+	if snapshot.Selection != nil && (req.TargetIDs != nil || req.TargetType != nil || req.BusinessScopeID != nil) {
+		return nil, cmdb.ErrTargetSelectionInvalid
+	}
+	return s.updateTask(id, req, actor, scope)
+}
+
+func (s *DeployService) updateSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSelectionCapability, id uint64, req UpdateTaskRequest, actor string, scope *common.DataScopeReq) error {
+	var current DeployTask
+	if err := s.scoped(tx.Clauses(clause.Locking{Strength: "UPDATE"})).First(&current, id).Error; err != nil {
+		return err
+	}
+	owner := provider.WithTargetTransaction(tx)
+	result, err := owner.ResolveTargetSelection(tx.Statement.Context, *req.TargetSelection, scope, true)
+	if err != nil {
+		return err
+	}
+	if err := validateResolvedTargetUpdate(req.ScopeVersion, result); err != nil {
+		return err
+	}
+	req.BusinessScopeID = &result.Selection.BusinessScopeID
+	targetType := TargetTypeHost
+	req.TargetType = &targetType
+	req.TargetIDs = make([]uint64, 0, len(result.Hosts))
+	for _, host := range result.Hosts {
+		req.TargetIDs = append(req.TargetIDs, host.ID)
+	}
+	capability, ok := owner.(cmdb.DeployCMDBCapability)
+	if !ok {
+		return cmdb.ErrTargetSelectionInvalid
+	}
+	inner := s.targetTransactionService(tx, capability)
+	if _, err := inner.updateTask(id, req, actor, scope); err != nil {
+		return err
+	}
+	snapshot := deployTargetSnapshot{Selection: &result.Selection, ScopeVersion: result.ScopeVersion, Sources: result.Sources, ResolvedAt: time.Now().UTC().Format(time.RFC3339Nano), TargetType: TargetTypeHost}
+	raw, err := json.Marshal(snapshot)
+	if err != nil {
+		return err
+	}
+	return tx.Model(&DeployTask{}).Where(idWhereClause, id).UpdateColumn("target_snapshot", datatypes.JSON(raw)).Error
+}
+
+func validateResolvedTargetUpdate(scopeVersion string, result *cmdb.TargetSelectionResult) error {
+	if scopeVersion == "" || scopeVersion != result.ScopeVersion {
+		return cmdb.ErrTargetSelectionConflict
+	}
+	if result.UnavailableCount > 0 || result.IneligibleCount > 0 || len(result.Hosts) == 0 {
+		return cmdb.ErrTargetSelectionInvalid
+	}
+	return nil
 }
 
 // Preserve provider ownership and transaction-bound scope reads in both paths.

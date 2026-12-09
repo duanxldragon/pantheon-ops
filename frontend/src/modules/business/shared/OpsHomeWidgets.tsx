@@ -14,7 +14,9 @@ import './ops-shared.css';
 
 const MAX_ITEMS = 8;
 
-function resolveItemTagColor(value: string | number | undefined, tone: 'danger' | 'warning' | 'info'): string {
+export type OpsWidgetTone = 'danger' | 'warning' | 'info';
+
+function resolveItemTagColor(value: string | number | undefined, tone: OpsWidgetTone): string {
   const text = String(value ?? '').toLowerCase();
   if (
     text.includes('fail') ||
@@ -68,12 +70,12 @@ function buildDrilldownPath(basePath: string, item: DashboardOperationalItem): s
 
 export function createOpsWidgetRenderer(options: {
   basePath: string;
-  tone?: 'danger' | 'warning' | 'info';
+  tone?: OpsWidgetTone;
   countLabelKey: string;
   viewAllLabelKey?: string;
 }): DashboardOperationalWidgetRenderer {
   const tone = options.tone ?? 'info';
-  return function OpsWidgetBody({ snapshot, navigate }: DashboardOperationalWidgetRenderContext) {
+  return function OpsWidgetBody({ snapshot, navigate }: Readonly<DashboardOperationalWidgetRenderContext>) {
     if (snapshot.items.length === 0) {
       return null;
     }
@@ -128,7 +130,7 @@ function buildOpsWidget(options: {
   slot: DashboardOperationalWidget['slot'];
   path: string;
   permission: string;
-  tone: 'danger' | 'warning' | 'info';
+  tone: OpsWidgetTone;
   load: (request: { signal: AbortSignal; maxItems: number }) => Promise<DashboardOperationalSnapshot>;
 }): DashboardOperationalWidget {
   const owner = `business/${options.domain}` as const;

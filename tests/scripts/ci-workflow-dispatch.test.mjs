@@ -3,17 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import test from 'node:test';
+import { before, test } from 'node:test';
 
 const source = fs.readFileSync('.github/workflows/quality.yml', 'utf8');
 const preflightStep = source.split('      - name: Resolve requested candidate before checkout')[1]?.split('      - name: Checkout')[0];
-assert.ok(preflightStep, 'abbreviated SHA must resolve before actions/checkout');
-const preflightBody = preflightStep.split('        run: |\n')[1]?.split(/\r?\n/).filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
-assert.ok(preflightBody);
+const preflightBody = preflightStep?.split('        run: |\n')[1]?.split(/\r?\n/).filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
 const resolverStep = source.split('      - name: Resolve and verify candidate commit')[1]?.split('      - name: Detect changed scope')[0];
-assert.ok(resolverStep, 'candidate must be verified before any repository code runs');
-const bashBody = resolverStep.split('        run: |\n')[1]?.split(/\r?\n/).filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
-assert.ok(bashBody);
+const bashBody = resolverStep?.split('        run: |\n')[1]?.split(/\r?\n/).filter((line) => line.startsWith('          ')).map((line) => line.slice(10)).join('\n');
 const gitPath = process.platform === 'win32' ? execFileSync('where.exe', ['git'], { encoding: 'utf8', windowsHide: true }).trim().split(/\r?\n/)[0] : 'git';
 // Git for Windows keeps bash in <root>/usr/bin or <root>/bin. `where git` may
 // return a mingw64-internal path whose sibling bash does not exist, so walk up
@@ -29,6 +25,13 @@ const winBash = () => {
   return 'bash';
 };
 const bash = process.platform === 'win32' ? winBash() : 'bash';
+
+before(() => {
+  assert.ok(preflightStep, 'abbreviated SHA must resolve before actions/checkout');
+  assert.ok(preflightBody);
+  assert.ok(resolverStep, 'candidate must be verified before any repository code runs');
+  assert.ok(bashBody);
+});
 
 test('quality accepts SHA recovery and resolves it before changed-scope code', () => {
   assert.match(source, /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*sha:/);

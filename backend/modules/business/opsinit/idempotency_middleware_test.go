@@ -67,6 +67,8 @@ func (s *fakeRedisServer) serve() {
 	}
 }
 
+const respOK = "+OK\r\n"
+
 func (s *fakeRedisServer) handleConn(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 	r := bufio.NewReader(conn)
@@ -78,48 +80,63 @@ func (s *fakeRedisServer) handleConn(conn net.Conn) {
 		if len(args) == 0 {
 			continue
 		}
-		cmd := strings.ToUpper(args[0])
-		switch cmd {
-		case "HELLO":
-			_, _ = conn.Write([]byte("-ERR unknown command 'HELLO'\r\n"))
-		case "CLIENT", "PING":
-			_, _ = conn.Write([]byte("+OK\r\n"))
-		case "SET":
-			if len(args) < 3 {
-				_, _ = conn.Write([]byte("-ERR syntax\r\n"))
-				continue
-			}
-			nx := false
-			for _, a := range args[3:] {
-				if strings.EqualFold(a, "NX") {
-					nx = true
-				}
-			}
-			s.mu.Lock()
-			_, exists := s.keys[args[1]]
-			if nx && exists {
-				s.mu.Unlock()
-				_, _ = conn.Write([]byte("$-1\r\n"))
-				continue
-			}
-			s.keys[args[1]] = args[2]
-			s.mu.Unlock()
-			_, _ = conn.Write([]byte("+OK\r\n"))
-		case "DEL":
-			removed := 0
-			s.mu.Lock()
-			for _, k := range args[1:] {
-				if _, ok := s.keys[k]; ok {
-					delete(s.keys, k)
-					removed++
-				}
-			}
-			s.mu.Unlock()
-			_, _ = fmt.Fprintf(conn, ":%d\r\n", removed)
-		default:
-			_, _ = conn.Write([]byte("+OK\r\n"))
+		s.dispatchRESPCommand(conn, args)
+	}
+}
+
+func (s *fakeRedisServer) dispatchRESPCommand(conn net.Conn, args []string) {
+	switch strings.ToUpper(args[0]) {
+	case "HELLO":
+		_, _ = conn.Write([]byte("-ERR unknown command 'HELLO'\r\n"))
+	case "CLIENT", "PING":
+		_, _ = conn.Write([]byte(respOK))
+	case "SET":
+		s.handleSetCommand(conn, args)
+	case "DEL":
+		s.handleDelCommand(conn, args)
+	default:
+		_, _ = conn.Write([]byte(respOK))
+	}
+}
+
+func (s *fakeRedisServer) handleSetCommand(conn net.Conn, args []string) {
+	if len(args) < 3 {
+		_, _ = conn.Write([]byte("-ERR syntax\r\n"))
+		return
+	}
+	nx := hasNXOption(args[3:])
+	s.mu.Lock()
+	_, exists := s.keys[args[1]]
+	if nx && exists {
+		s.mu.Unlock()
+		_, _ = conn.Write([]byte("$-1\r\n"))
+		return
+	}
+	s.keys[args[1]] = args[2]
+	s.mu.Unlock()
+	_, _ = conn.Write([]byte(respOK))
+}
+
+func hasNXOption(options []string) bool {
+	for _, opt := range options {
+		if strings.EqualFold(opt, "NX") {
+			return true
 		}
 	}
+	return false
+}
+
+func (s *fakeRedisServer) handleDelCommand(conn net.Conn, args []string) {
+	removed := 0
+	s.mu.Lock()
+	for _, k := range args[1:] {
+		if _, ok := s.keys[k]; ok {
+			delete(s.keys, k)
+			removed++
+		}
+	}
+	s.mu.Unlock()
+	_, _ = fmt.Fprintf(conn, ":%d\r\n", removed)
 }
 
 func readRESPArray(r *bufio.Reader) ([]string, error) {

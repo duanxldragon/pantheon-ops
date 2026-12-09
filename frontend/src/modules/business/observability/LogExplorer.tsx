@@ -58,7 +58,7 @@ function logLevelColor(level: 'error' | 'warn' | 'info' | 'debug'): string {
 }
 
 function appendLabelFilterToLogQL(currentQuery: string, key: string, value: string): string {
-  const escaped = value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  const escaped = value.replaceAll('\\', '\\\\').replaceAll('"', String.raw`\"`);
   const matcher = `${key}="${escaped}"`;
   const trimmed = currentQuery.trim();
   if (!trimmed) {
@@ -96,6 +96,256 @@ function readLogsDeepLink() {
   return parseLogsDeepLink(window.location.search);
 }
 
+interface CompletedLogRun {
+  key: string;
+  datasourceId: number;
+  start: string;
+  end: string;
+  limit: number;
+  warningCount: number;
+  omittedRows: number;
+  atLimit: boolean;
+  follow: boolean;
+}
+
+function hasValidLogTarget(
+  source: number | undefined,
+  intentRecipe: QueryRecipe | null,
+  expression: string,
+): source is number {
+  return Boolean(source && (intentRecipe || expression));
+}
+
+function resolveLogQueryBounds(options: {
+  follow: boolean;
+  intentRecipe: QueryRecipe | null;
+  restoredRawTime: QueryTime | null;
+  start: string;
+  end: string;
+}): { start: string; end: string } {
+  if (options.follow) return queryTimeBounds({ mode: 'relative', duration: '15m' });
+  if (options.intentRecipe) return queryTimeBounds(options.intentRecipe.time);
+  if (options.restoredRawTime) return queryTimeBounds(options.restoredRawTime);
+  return { start: utcInputTime(options.start), end: utcInputTime(options.end) };
+}
+
+function parseValidLogWindow(bounds: { start: string; end: string }): { firstIso: string; lastIso: string } | null {
+  const first = new Date(bounds.start);
+  const last = new Date(bounds.end);
+  if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime())) return null;
+  if (last <= first || last.getTime() - first.getTime() > 86_400_000) return null;
+  return { firstIso: first.toISOString(), lastIso: last.toISOString() };
+}
+
+function applyFollowHistoryMode(
+  body: RunQueryRequest,
+  follow: boolean,
+  historyId?: number,
+): RunQueryRequest {
+  if (!follow) return body;
+  body.historyMode = 'coalesced';
+  if (historyId) body.historyId = historyId;
+  return body;
+}
+
+function buildLogRunRequestBody(options: {
+  intentRecipe: QueryRecipe | null;
+  expression: string;
+  follow: boolean;
+  restoredRawTime: QueryTime | null;
+  firstIso: string;
+  lastIso: string;
+  rowLimit: number;
+  historyId?: number;
+}): RunQueryRequest {
+  const { intentRecipe, expression, follow, restoredRawTime, firstIso, lastIso, rowLimit, historyId } = options;
+  if (intentRecipe) {
+    const recipePayload: QueryRecipe = follow
+      ? { ...intentRecipe, time: { mode: 'relative', duration: '15m' }, limit: rowLimit }
+      : { ...intentRecipe };
+    if (!copyQueryRecipe(recipePayload, 'loki')) {
+      throw new Error('invalid-recipe');
+    }
+    return applyFollowHistoryMode({ recipe: recipePayload }, follow, historyId);
+  }
+  const rawTime: QueryTime = follow
+    ? { mode: 'relative', duration: '15m' }
+    : (restoredRawTime ?? { mode: 'absolute', start: firstIso, end: lastIso });
+  return applyFollowHistoryMode(
+    { rawQuery: expression, time: rawTime, limit: rowLimit, resultMode: 'table' },
+    follow,
+    historyId,
+  );
+}
+
+function resolveFollowHistoryId(
+  follow: boolean,
+  historyUnavailable: boolean,
+  historyId: number | undefined,
+  previousId: number | undefined,
+): number | undefined {
+  if (!follow || historyUnavailable) return previousId;
+  if (!historyId || !Number.isSafeInteger(historyId) || historyId < 1) {
+    throw new Error('invalid-history');
+  }
+  return historyId;
+}
+
+function buildLogCompletionKey(params: {
+  source: number | undefined;
+  expression: string;
+  intentRecipe: QueryRecipe | null;
+  follow: boolean;
+  start: string;
+  end: string;
+  rowLimit: number;
+}): string {
+  const effectiveStart = params.follow ? 'follow' : params.start;
+  const effectiveEnd = params.follow ? 'follow' : params.end;
+  return JSON.stringify([
+    params.source,
+    params.expression,
+    params.intentRecipe,
+    effectiveStart,
+    effectiveEnd,
+    params.rowLimit,
+  ]);
+}
+
+function CompletedLogNotices({
+  completed,
+  currentInputKey,
+  datasources,
+  loading,
+}: Readonly<{
+  completed: CompletedLogRun;
+  currentInputKey: string;
+  datasources: DatasourceRow[];
+  loading: boolean;
+}>) {
+  const { t } = useTranslation();
+  const datasourceName =
+    datasources.find((source) => source.id === completed.datasourceId)?.name ?? completed.datasourceId;
+  return (
+    <>
+      <div className="observability-log-results__note">
+        {t('business.observability.logs.resultContext', {
+          datasource: datasourceName,
+          start: completed.start,
+          end: completed.end,
+          limit: completed.limit,
+        })}
+      </div>
+      {completed.follow && <Tag>{t('business.observability.logs.followSnapshot')}</Tag>}
+      {completed.key !== currentInputKey && (
+        <Alert type="warning" content={t('business.observability.logs.inputsChanged')} />
+      )}
+      {loading && <Tag>{t('business.observability.logs.previousWhileRunning')}</Tag>}
+      {completed.warningCount > 0 && (
+        <Alert
+          type="warning"
+          content={t('business.observability.logs.providerWarnings', { count: completed.warningCount })}
+        />
+      )}
+      {completed.omittedRows > 0 && (
+        <Alert
+          type="warning"
+          content={t('business.observability.logs.rowsOmitted', { count: completed.omittedRows })}
+        />
+      )}
+      {completed.atLimit && completed.omittedRows === 0 && (
+        <Tag>{t('business.observability.logs.rowLimitReached')}</Tag>
+      )}
+    </>
+  );
+}
+
+interface LogResultsCardProps {
+  completed: CompletedLogRun | null;
+  currentInputKey: string;
+  datasources: DatasourceRow[];
+  items: LogRow[];
+  columns: ColumnProps<LogRow>[];
+  loading: boolean;
+  stopped: boolean;
+  forbidden: boolean;
+  error: unknown;
+  hasQueried: boolean;
+  onRetry: () => void;
+}
+
+function renderLogTableBody(
+  props: Pick<
+    LogResultsCardProps,
+    'loading' | 'error' | 'forbidden' | 'datasources' | 'hasQueried' | 'stopped' | 'items' | 'columns' | 'onRetry'
+  >,
+  t: ReturnType<typeof useTranslation>['t'],
+) {
+  const { loading, error, forbidden, datasources, hasQueried, stopped, items, columns, onRetry } = props;
+  if (error) {
+    return !forbidden && items.length === 0 ? <PageError onRetry={onRetry} /> : null;
+  }
+  if (items.length > 0) {
+    return (
+      <LogResultPanels
+        rows={items}
+        logs={
+          <AppTable
+            rowKey="id"
+            columns={columns}
+            data={items}
+            pagination={buildStandardPagination(t, { pageSize: 50, total: items.length })}
+            scroll={{ x: 'max-content' }}
+          />
+        }
+      />
+    );
+  }
+  if (loading) return <PageLoading />;
+  if (datasources.length === 0) {
+    return <PageEmpty description={t('business.observability.logs.noDatasource')} />;
+  }
+  if (hasQueried && !stopped) {
+    return <PageEmpty description={t('business.observability.logs.empty')} />;
+  }
+  return null;
+}
+
+function LogResultsCard({
+  completed,
+  currentInputKey,
+  datasources,
+  items,
+  columns,
+  loading,
+  stopped,
+  forbidden,
+  error,
+  hasQueried,
+  onRetry,
+}: Readonly<LogResultsCardProps>) {
+  const { t } = useTranslation();
+  return (
+    <Card className="page-panel system-list__table-card">
+      {loading ? <Tag>{t('business.observability.logs.running')}</Tag> : null}
+      {completed ? (
+        <CompletedLogNotices
+          completed={completed}
+          currentInputKey={currentInputKey}
+          datasources={datasources}
+          loading={loading}
+        />
+      ) : null}
+      {stopped ? <Tag>{t('business.observability.logs.stopped')}</Tag> : null}
+      {forbidden ? <BusinessForbiddenNotice description={t('business.observability.logs.forbidden')} /> : null}
+      {renderLogTableBody(
+        { loading, error, forbidden, datasources, hasQueried, stopped, items, columns, onRetry },
+        t,
+      )}
+    </Card>
+  );
+}
+
 export default function LogExplorer() {
   const { t } = useTranslation();
   const [initialDeepLink] = useState(() => readLogsDeepLink());
@@ -107,7 +357,7 @@ export default function LogExplorer() {
   const [restored, setRestored] = useState(false);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [items, setItems] = useState<LogRow[]>([]);
-  const [completed, setCompleted] = useState<{ key: string; datasourceId: number; start: string; end: string; limit: number; warningCount: number; omittedRows: number; atLimit: boolean; follow: boolean } | null>(null);
+  const [completed, setCompleted] = useState<CompletedLogRun | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [hasQueried, setHasQueried] = useState(false);
@@ -124,7 +374,7 @@ export default function LogExplorer() {
     setFollowIntent(null); setItems([]); setCompleted(null); setLoading(false); setError(null);
     setHasQueried(false); setStopped(false); setRestored(false); setHistoryUnavailable(false);
   }, []);
-  const { epoch: epoch, snapshot, isCurrent } = useQueryWorkspaceIdentity(useCallback(() => {
+  const { epoch, snapshot, isCurrent } = useQueryWorkspaceIdentity(useCallback(() => {
     clearWorkspace(); setDatasources([]); setDatasourceId(undefined); setQuery(''); setRecipe(null); setRestoredRawTime(null); setForbidden(false);
   }, [clearWorkspace]));
   const denyWorkspace = useCallback(() => { clearWorkspace(); setForbidden(true); }, [clearWorkspace]);
@@ -164,45 +414,64 @@ export default function LogExplorer() {
   }, [epoch, snapshot, isCurrent]);
 
   const executeQuery = useCallback(async (follow?: FollowIntent) => {
+    const isFollow = Boolean(follow);
     const source = follow?.datasourceId ?? datasourceId;
     const expression = follow?.query ?? query.trim();
     const intentRecipe = follow ? follow.recipe : recipe;
     const rowLimit = follow?.limit ?? intentRecipe?.limit ?? limit;
-    if (!source || (!intentRecipe && !expression)) {
+    if (!hasValidLogTarget(source, intentRecipe, expression)) {
       Message.warning(t('business.observability.logs.queryRequired'));
       return false;
     }
-    const bounds = follow ? queryTimeBounds({ mode: 'relative', duration: '15m' }) : intentRecipe ? queryTimeBounds(intentRecipe.time) : restoredRawTime ? queryTimeBounds(restoredRawTime) : { start: utcInputTime(start), end: utcInputTime(end) };
-    const last = new Date(bounds.end), first = new Date(bounds.start);
-    if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime()) || last <= first || last.getTime() - first.getTime() > 86_400_000) {
-      Message.warning(t('business.observability.logs.invalidRange')); return false;
+    const windowBounds = parseValidLogWindow(
+      resolveLogQueryBounds({ follow: isFollow, intentRecipe, restoredRawTime, start, end }),
+    );
+    if (!windowBounds) {
+      Message.warning(t('business.observability.logs.invalidRange'));
+      return false;
     }
     request.current?.abort();
     const controller = new AbortController(); request.current = controller;
     const captured = snapshot();
+    const isStale = () => request.current !== controller || controller.signal.aborted || !isCurrent(captured);
     setLoading(true); setStopped(false); setForbidden(false);
-    setError(null);
-    setHasQueried(true);
-    setRestored(false); setHistoryUnavailable(false);
+    setError(null); setHasQueried(true); setRestored(false); setHistoryUnavailable(false);
     try {
-      const body: RunQueryRequest = intentRecipe
-        ? { recipe: { ...intentRecipe, ...(follow ? { time: { mode: 'relative', duration: '15m' }, limit: rowLimit } : {}) } }
-        : { rawQuery: expression, time: follow ? { mode: 'relative', duration: '15m' } : restoredRawTime ?? { mode: 'absolute', start: first.toISOString(), end: last.toISOString() }, limit: rowLimit, resultMode: 'table' };
-      if ('recipe' in body && !copyQueryRecipe(body.recipe, 'loki')) throw new Error('invalid-recipe');
-      if (follow) { body.historyMode = 'coalesced'; if (followHistory.current) body.historyId = followHistory.current; }
+      const body = buildLogRunRequestBody({
+        intentRecipe,
+        expression,
+        follow: isFollow,
+        restoredRawTime,
+        firstIso: windowBounds.firstIso,
+        lastIso: windowBounds.lastIso,
+        rowLimit,
+        historyId: followHistory.current,
+      });
       const response = await queryLogs(source, body, controller.signal);
-      if (request.current !== controller || controller.signal.aborted || !isCurrent(captured)) return false;
+      if (isStale()) return false;
       const result = readLokiRows(response.result, rowLimit);
       setHistoryUnavailable(response.historyUnavailable);
-      if (follow && !response.historyUnavailable) {
-        if (!Number.isSafeInteger(response.historyId) || !response.historyId || response.historyId < 1) throw new Error('invalid-history');
-        followHistory.current = response.historyId;
-      }
+      followHistory.current = resolveFollowHistoryId(
+        isFollow,
+        response.historyUnavailable,
+        response.historyId,
+        followHistory.current,
+      );
       setItems(result.rows);
-      setCompleted({ key: JSON.stringify([source, expression, intentRecipe, follow ? 'follow' : start, follow ? 'follow' : end, rowLimit]), datasourceId: source, start: first.toISOString(), end: last.toISOString(), limit: rowLimit, warningCount: result.warningCount, omittedRows: result.omittedRows, atLimit: result.atLimit, follow: Boolean(follow) });
+      setCompleted({
+        key: buildLogCompletionKey({ source, expression, intentRecipe, follow: isFollow, start, end, rowLimit }),
+        datasourceId: source,
+        start: windowBounds.firstIso,
+        end: windowBounds.lastIso,
+        limit: rowLimit,
+        warningCount: result.warningCount,
+        omittedRows: result.omittedRows,
+        atLimit: result.atLimit,
+        follow: isFollow,
+      });
       return true;
     } catch (requestError) {
-      if (request.current !== controller || controller.signal.aborted || !isCurrent(captured)) return false;
+      if (isStale()) return false;
       setError(requestError);
       setItems([]); setCompleted(null);
       if (isForbiddenRequestError(requestError)) denyWorkspace();
@@ -437,25 +706,27 @@ export default function LogExplorer() {
           </Card>
         ) : null}
         {followIntent && <Alert type="info" content={t('business.observability.logs.following')} />}
-        <Card className="page-panel system-list__table-card">
-          {loading ? <Tag>{t('business.observability.logs.running')}</Tag> : null}
-          {completed && <div className="observability-log-results__note">
-            {t('business.observability.logs.resultContext', { datasource: datasources.find((source) => source.id === completed.datasourceId)?.name ?? completed.datasourceId, start: completed.start, end: completed.end, limit: completed.limit })}
-          </div>}
-          {completed?.follow && <Tag>{t('business.observability.logs.followSnapshot')}</Tag>}
-          {completed && completed.key !== JSON.stringify([datasourceId, query.trim(), recipe, followIntent ? 'follow' : start, followIntent ? 'follow' : end, limit]) && <Alert type="warning" content={t('business.observability.logs.inputsChanged')} />}
-          {completed && loading && <Tag>{t('business.observability.logs.previousWhileRunning')}</Tag>}
-          {completed && completed.warningCount > 0 && <Alert type="warning" content={t('business.observability.logs.providerWarnings', { count: completed.warningCount })} />}
-          {completed && completed.omittedRows > 0 && <Alert type="warning" content={t('business.observability.logs.rowsOmitted', { count: completed.omittedRows })} />}
-          {completed && completed.atLimit && completed.omittedRows === 0 && <Tag>{t('business.observability.logs.rowLimitReached')}</Tag>}
-          {stopped ? <Tag>{t('business.observability.logs.stopped')}</Tag> : null}
-          {forbidden ? <BusinessForbiddenNotice description={t('business.observability.logs.forbidden')} /> : null}
-          {loading && items.length === 0 ? <PageLoading /> : null}
-          {error && !forbidden && items.length === 0 ? <PageError onRetry={() => void executeQuery()} /> : null}
-          {!loading && !error && datasources.length === 0 ? <PageEmpty description={t('business.observability.logs.noDatasource')} /> : null}
-          {!loading && !error && datasources.length > 0 && hasQueried && !stopped && items.length === 0 ? <PageEmpty description={t('business.observability.logs.empty')} /> : null}
-          {!error && items.length > 0 ? <LogResultPanels rows={items} logs={<AppTable rowKey="id" columns={columns} data={items} pagination={buildStandardPagination(t, { pageSize: 50, total: items.length })} scroll={{ x: 'max-content' }} />} /> : null}
-        </Card>
+        <LogResultsCard
+          completed={completed}
+          currentInputKey={buildLogCompletionKey({
+            source: datasourceId,
+            expression: query.trim(),
+            intentRecipe: recipe,
+            follow: Boolean(followIntent),
+            start,
+            end,
+            rowLimit: limit,
+          })}
+          datasources={datasources}
+          items={items}
+          columns={columns}
+          loading={loading}
+          stopped={stopped}
+          forbidden={forbidden}
+          error={error}
+          hasQueried={hasQueried}
+          onRetry={() => void executeQuery()}
+        />
       </Space>
     </PageContainer>
   );
