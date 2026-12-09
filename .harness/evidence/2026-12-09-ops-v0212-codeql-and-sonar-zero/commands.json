@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-09-ops-v0212-codeql-and-sonar-zero",
+  "evidenceState": "exercised",
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "foundation": "pantheon-base-v0.21.2",
+    "foundationCommit": "f1ba3232ece8d14a80a901f63b9e600f8bb1d328",
+    "environment": "Windows host + isolated MySQL 8.0 + Redis (127.0.0.1:6379) + Node v24.14.0 + Go 1.26 + Vite 8.4.1 + Vitest 5.1.2 + Playwright Chromium",
+    "head": "b6bd5fb7"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.21.2 && npm run rebuild:from-base -- --target .tmp/clean-base-overlay && npm run check:shared-drift && npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Locked official GitHub release pantheon-base-v0.21.2 (f1ba3232ece8d14a80a901f63b9e600f8bb1d328), rebuilt 5112 declared/generated Ops files, and verified 901 shared files with 0 unexpected drift."
+    },
+    {
+      "command": "cd backend && go test -count=1 ./pkg/auditpolicy/... ./pkg/logging/... ./internal/middleware/...",
+      "cwd": "backend",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "Inherited platform auditpolicy, logging, and middleware unit tests passed on pantheon-ops."
+    },
+    {
+      "command": "npm --prefix frontend run type-check && npm --prefix frontend run lint && npm --prefix frontend run build",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "tsc -b 0 errors, ESLint 0 errors/warnings across k8s/api.ts and DeployTaskDetail.tsx, and all 15 prebuild contracts + Vite production build passed."
+    },
+    {
+      "command": "npm run check:business-foundation && npm run check:duplication && npm run check:docs-frontmatter && npm run check:task-packet && npm run check:ui-quality-gate && npm run check:harness-evidence && npm run check:harness-review && npm run check:harness-adoption",
+      "cwd": ".",
+      "status": "passed",
+      "exitCode": 0,
+      "notes": "All business overlay, UI contract, duplication (0.83% <= 3.00%), and strict L2 Harness governance gates passed with 0 errors."
+    }
+  ],
+  "completedAt": "2026-12-09",
+  "knownGaps": [],
+  "runtimeMetrics": [
+    "Shared drift vs pantheon-base-v0.21.2: 0 unexpected across 901 shared files; CodeQL alerts remediated: 8/8 (1 platform go/log-injection via v0.21.2 + 7 business js/client-side-request-forgery in k8s/api.ts); Final SonarCloud issue remediated: 1/1 (DeployTaskDetail.tsx typescript:S3776); Login page diff: 0."
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/service-catalog/applications",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success",
+        "partial-failure"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-01-catalog-applications-no-tabs-1440-light.png",
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-04-instance-detail-monitoring-up-1440-light.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/service-catalog/instances",
+      "checkedStates": [
+        "success"
+      ],
+      "consoleErrors": [],
+      "screenshot": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/screenshots/s1-03-catalog-instances-390-dark.png"
+      ]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/",
+    "summaryFile": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "artifacts": [
+    ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md",
+    ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/commands.json",
+    ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/review.md",
+    ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/pr-body.md"
+  ]
+}

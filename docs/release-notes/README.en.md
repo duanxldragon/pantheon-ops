@@ -12,6 +12,7 @@ Current Foundation tags use `pantheon-base-vX.Y.Z`, with display titles `Pantheo
 
 | Version | Release date | Release notes                                                                                      |
 | ------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| v0.21.2 | 2026-12-09   | [RELEASE_NOTES_v0.21.2.md](./RELEASE_NOTES_v0.21.2.md)                                             |
 | v0.21.1 | 2026-12-08   | [RELEASE_NOTES_v0.21.1.md](./RELEASE_NOTES_v0.21.1.md)                                             |
 | v0.21.0 | 2026-12-08   | [RELEASE_NOTES_v0.21.0.md](./RELEASE_NOTES_v0.21.0.md)                                             |
 | v0.20.0 | 2026-12-04   | [RELEASE_NOTES_v0.20.0.md](./RELEASE_NOTES_v0.20.0.md)                                             |

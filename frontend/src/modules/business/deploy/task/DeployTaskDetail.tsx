@@ -1,5 +1,13 @@
 import DeployTaskPreview from './DeployTaskPreview';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
@@ -277,6 +285,418 @@ function TaskHostExecutionTableCard({
   );
 }
 
+function toEnrollFailureOutcome(
+  taskId: number,
+  endpoint: string,
+  args: MonitoringEnrollArgs,
+  enrollErr: unknown,
+): TaskMonitoringOutcome & { taskId: number } {
+  return {
+    taskId,
+    status: 'enroll-failed',
+    endpoint,
+    hostIp: args.hostIp,
+    hostname: args.hostname,
+    error: enrollErr instanceof Error ? enrollErr.message : undefined,
+  };
+}
+
+async function executeMonitoringEnrollment(options: {
+  taskId: number;
+  args: MonitoringEnrollArgs;
+  canViewMonitoring: boolean;
+  canProbeMonitoring: boolean;
+  isCurrentTask: () => boolean;
+}): Promise<(TaskMonitoringOutcome & { taskId: number }) | null> {
+  const { taskId, args, canViewMonitoring, canProbeMonitoring, isCurrentTask } = options;
+  const endpoint = `http://${args.hostIp}:${args.port}`;
+  const metricsPath = args.metricsPath || '/metrics';
+  try {
+    let target = await findExistingMonitoringTarget(args.hostId, endpoint, canViewMonitoring);
+    if (!isCurrentTask()) return null;
+    target ??= await createMonitoringTarget({
+      businessScopeId: args.businessScopeId > 0 ? args.businessScopeId : undefined,
+      hostId: args.hostId,
+      targetType: 'host',
+      targetName: args.hostname || args.hostIp,
+      endpoint,
+      metricsPath,
+    });
+    if (!isCurrentTask()) return null;
+    const resolvedEndpoint = target.endpoint || endpoint;
+    if (!canProbeMonitoring) {
+      return {
+        taskId,
+        status: 'probe-failed',
+        targetId: target.id,
+        endpoint: resolvedEndpoint,
+        hostIp: args.hostIp,
+        hostname: args.hostname,
+      };
+    }
+    const outcome = await runTargetHealthProbe({
+      taskId,
+      targetId: target.id,
+      endpoint: resolvedEndpoint,
+      hostIp: args.hostIp,
+      hostname: args.hostname,
+    });
+    return isCurrentTask() ? outcome : null;
+  } catch (enrollErr) {
+    return isCurrentTask() ? toEnrollFailureOutcome(taskId, endpoint, args, enrollErr) : null;
+  }
+}
+
+async function loadExistingHostMonitoringOutcome(
+  taskId: number,
+  returnHost: DeployTaskHostRow,
+): Promise<(TaskMonitoringOutcome & { taskId: number }) | null> {
+  try {
+    const resp = await getMonitoringTargetList(undefined, true, returnHost.hostId);
+    const existing = (resp.items || []).find((item) => item.hostId === returnHost.hostId);
+    if (!existing) return null;
+    const isUp = existing.healthStatus === 'up' || existing.status === 'online';
+    return {
+      taskId,
+      status: isUp ? 'up' : 'probe-failed',
+      targetId: existing.id,
+      endpoint: existing.endpoint,
+      hostIp: returnHost.hostIp || existing.hostIp || '',
+      hostname: returnHost.hostname || existing.hostName || existing.targetName || '',
+      error: existing.lastError,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearBusyTaskState(
+  setter: Dispatch<SetStateAction<number | null>>,
+  taskId: number,
+) {
+  setter((prev) => (prev === taskId ? null : prev));
+}
+
+function resolveTaskScopedOutcome(
+  outcome: (TaskMonitoringOutcome & { taskId: number }) | null,
+  taskId: number | undefined,
+): (TaskMonitoringOutcome & { taskId: number }) | null {
+  return outcome && taskId !== undefined && outcome.taskId === taskId ? outcome : null;
+}
+
+function canRetryMonitoringOutcome(
+  canProbeMonitoring: boolean,
+  outcome: (TaskMonitoringOutcome & { taskId: number }) | null,
+): outcome is TaskMonitoringOutcome & {
+  taskId: number;
+  status: 'probe-failed' | 'up';
+  targetId: number;
+  endpoint: string;
+  hostIp: string;
+  hostname: string;
+} {
+  return Boolean(
+    canProbeMonitoring &&
+      outcome &&
+      (outcome.status === 'probe-failed' || outcome.status === 'up'),
+  );
+}
+
+function buildOneClickEnrollArgs(
+  task: DeployTaskRow | null,
+  returnHost: DeployTaskHostRow | undefined,
+  activeOutcomeStatus: TaskMonitoringOutcome['status'] | undefined,
+  lastArgs: ({ taskId: number } & MonitoringEnrollArgs) | null,
+): MonitoringEnrollArgs | null {
+  if (!task) return null;
+  if (activeOutcomeStatus === 'enroll-failed' && lastArgs?.taskId === task.id) {
+    const { hostId, hostIp, hostname, businessScopeId, port, metricsPath } = lastArgs;
+    return { hostId, hostIp, hostname, businessScopeId, port, metricsPath };
+  }
+  if (!returnHost || returnHost.hostId <= 0 || !returnHost.hostIp) return null;
+  return {
+    hostId: returnHost.hostId,
+    hostIp: returnHost.hostIp,
+    hostname: returnHost.hostname || returnHost.hostIp,
+    businessScopeId: task.businessScopeId || 0,
+    port: 9100,
+    metricsPath: '/metrics',
+  };
+}
+
+function useAutoTaskMonitoringSync(options: {
+  task: DeployTaskRow | null;
+  returnHost: DeployTaskHostRow | undefined;
+  canCreateMonitoring: boolean;
+  canViewMonitoring: boolean;
+  enrollAndProbeMonitoring: (taskId: number, args: MonitoringEnrollArgs) => Promise<void>;
+  setMonitoringOutcome: Dispatch<
+    SetStateAction<(TaskMonitoringOutcome & { taskId: number }) | null>
+  >;
+}) {
+  const {
+    task,
+    returnHost,
+    canCreateMonitoring,
+    canViewMonitoring,
+    enrollAndProbeMonitoring,
+    setMonitoringOutcome,
+  } = options;
+  const handledMonitoringTaskRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (task?.status !== 'success' || handledMonitoringTaskRef.current === task.id) return;
+    const intent = readPendingMonitoringIntent(task.id);
+    if (intent && canCreateMonitoring) {
+      handledMonitoringTaskRef.current = task.id;
+      clearPendingMonitoringIntent(task.id);
+      queueMicrotask(() => {
+        void enrollAndProbeMonitoring(task.id, intent);
+      });
+      return;
+    }
+    if (!canViewMonitoring || !returnHost || returnHost.hostId <= 0) return;
+    handledMonitoringTaskRef.current = task.id;
+    let active = true;
+    void loadExistingHostMonitoringOutcome(task.id, returnHost).then((outcome) => {
+      if (active && outcome) setMonitoringOutcome(outcome);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    canCreateMonitoring,
+    canViewMonitoring,
+    enrollAndProbeMonitoring,
+    returnHost,
+    setMonitoringOutcome,
+    task,
+  ]);
+}
+
+function useTaskMonitoringController(options: {
+  task: DeployTaskRow | null;
+  returnHost: DeployTaskHostRow | undefined;
+  canViewMonitoring: boolean;
+  canCreateMonitoring: boolean;
+  canProbeMonitoring: boolean;
+}) {
+  const { task, returnHost, canViewMonitoring, canCreateMonitoring, canProbeMonitoring } = options;
+  const [monitoringOutcome, setMonitoringOutcome] = useState<
+    (TaskMonitoringOutcome & { taskId: number }) | null
+  >(null);
+  const [monitoringActionBusyTaskId, setMonitoringActionBusyTaskId] = useState<number | null>(null);
+  const currentTaskIdRef = useRef<number>(0);
+  const lastMonitoringArgsRef = useRef<({ taskId: number } & MonitoringEnrollArgs) | null>(null);
+
+  useEffect(() => {
+    currentTaskIdRef.current = task?.id ?? 0;
+  }, [task?.id]);
+
+  const activeMonitoringOutcome = resolveTaskScopedOutcome(monitoringOutcome, task?.id);
+  const monitoringActionBusy = Boolean(task && monitoringActionBusyTaskId === task.id);
+
+  const enrollAndProbeMonitoring = useCallback(
+    async (taskId: number, args: MonitoringEnrollArgs) => {
+      lastMonitoringArgsRef.current = { taskId, ...args };
+      setMonitoringActionBusyTaskId(taskId);
+      setMonitoringOutcome({
+        taskId,
+        status: 'enrolling',
+        endpoint: `http://${args.hostIp}:${args.port}`,
+      });
+      try {
+        const outcome = await executeMonitoringEnrollment({
+          taskId,
+          args,
+          canViewMonitoring,
+          canProbeMonitoring,
+          isCurrentTask: () => currentTaskIdRef.current === taskId,
+        });
+        if (outcome) setMonitoringOutcome(outcome);
+      } finally {
+        clearBusyTaskState(setMonitoringActionBusyTaskId, taskId);
+      }
+    },
+    [canProbeMonitoring, canViewMonitoring],
+  );
+
+  const handleRetryMonitoringProbe = useCallback(async () => {
+    if (!canRetryMonitoringOutcome(canProbeMonitoring, activeMonitoringOutcome)) return;
+    const { taskId, targetId, endpoint, hostIp, hostname } = activeMonitoringOutcome;
+    setMonitoringActionBusyTaskId(taskId);
+    try {
+      const outcome = await runTargetHealthProbe({
+        taskId,
+        targetId,
+        endpoint,
+        hostIp,
+        hostname,
+      });
+      if (currentTaskIdRef.current === taskId) setMonitoringOutcome(outcome);
+    } finally {
+      clearBusyTaskState(setMonitoringActionBusyTaskId, taskId);
+    }
+  }, [activeMonitoringOutcome, canProbeMonitoring]);
+
+  const handleOneClickEnrollMonitoring = useCallback(() => {
+    const nextArgs = buildOneClickEnrollArgs(
+      task,
+      returnHost,
+      activeMonitoringOutcome?.status,
+      lastMonitoringArgsRef.current,
+    );
+    if (task && nextArgs) {
+      void enrollAndProbeMonitoring(task.id, nextArgs);
+    }
+  }, [activeMonitoringOutcome?.status, enrollAndProbeMonitoring, returnHost, task]);
+
+  useAutoTaskMonitoringSync({
+    task,
+    returnHost,
+    canCreateMonitoring,
+    canViewMonitoring,
+    enrollAndProbeMonitoring,
+    setMonitoringOutcome,
+  });
+
+  return {
+    activeMonitoringOutcome,
+    monitoringActionBusy,
+    handleRetryMonitoringProbe,
+    handleOneClickEnrollMonitoring,
+  };
+}
+
+function resolveTaskDagCheck(
+  templateId: number | undefined,
+  taskTemplate: DeployTemplateRow | null,
+) {
+  if (!templateId || !taskTemplate || taskTemplate.id !== templateId) return null;
+  if (!taskTemplate.steps || taskTemplate.steps.length === 0) return null;
+  return analyzeTemplateDag(taskTemplate.steps);
+}
+
+function resolveActiveHostForDag(
+  hosts: DeployTaskHostRow[] | undefined,
+  requestedHostId: string | null,
+): DeployTaskHostRow | undefined {
+  const list = hosts ?? [];
+  if (list.length === 0) return undefined;
+  return (
+    list.find((host) => String(host.id) === requestedHostId) ??
+    list.find((host) => host.status === 'failed') ??
+    list[0]
+  );
+}
+
+function resolveActiveDagStepIndex(
+  taskDagCheck: ReturnType<typeof analyzeTemplateDag> | null,
+  selectedStepId: string | null,
+  stepIdByCode: Record<string, number>,
+): number | null {
+  if (!taskDagCheck || !selectedStepId) return null;
+  const matchedCode = Object.entries(stepIdByCode).find(
+    ([, stepId]) => String(stepId) === selectedStepId,
+  )?.[0];
+  if (!matchedCode) return null;
+  const node = taskDagCheck.nodes.find((item) => item.code === matchedCode);
+  return node ? node.index : null;
+}
+
+function resolveReturnHost(
+  hosts: DeployTaskHostRow[] | undefined,
+  originHostParam: number,
+): DeployTaskHostRow | undefined {
+  const list = hosts ?? [];
+  if (originHostParam > 0) {
+    const matched = list.find((host) => host.hostId === originHostParam);
+    if (matched) return matched;
+  }
+  if (list.length === 1 && list[0].hostId > 0) {
+    return list[0];
+  }
+  return undefined;
+}
+
+function buildFailedHostSearchParams(
+  currentParams: URLSearchParams,
+  host: DeployTaskHostRow,
+  steps: DeployTaskStepRow[] | undefined,
+): URLSearchParams {
+  const failedStep = (steps ?? [])
+    .filter((step) => step.taskHostId === host.id && step.status === 'failed')
+    .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
+  const next = new URLSearchParams(currentParams);
+  next.set('host', String(host.id));
+  next.set('attempt', failedStep && failedStep.attemptNo > 0 ? String(failedStep.attemptNo) : 'all');
+  if (failedStep) {
+    next.set('step', String(failedStep.id));
+  } else {
+    next.delete('step');
+  }
+  next.set('stream', 'stderr');
+  next.set('firstError', '1');
+  return next;
+}
+
+function scrollWorkbenchIntoView(sectionEl: HTMLDivElement | null) {
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  sectionEl?.scrollIntoView?.({
+    behavior: reducedMotion ? 'auto' : 'smooth',
+    block: 'start',
+  });
+}
+
+const ACTIVE_STREAM_TASK_STATUSES = new Set([
+  'pending',
+  'running',
+  'pause_requested',
+  'cancel_requested',
+]);
+
+function useTaskTemplateAndRollbackIds(task: DeployTaskRow | null) {
+  const [rollbackChild, setRollbackChild] = useState<{ taskId: number; id: number } | null>(null);
+  const [taskTemplate, setTaskTemplate] = useState<DeployTemplateRow | null>(null);
+
+  // Resolve the derived rollback task through the scoped endpoint so the link is
+  // only shown for a task the current reader may already see.
+  useEffect(() => {
+    const taskId = task?.id;
+    if (!taskId || (task?.status !== 'success' && task?.status !== 'failed')) return;
+    let cancelled = false;
+    void getDeployRollbackTask(taskId)
+      .then((rollback) => {
+        if (!cancelled) setRollbackChild({ taskId, id: rollback.id });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [task?.id, task?.status]);
+
+  // Load template steps for orchestrated DAG tasks so the execution flowchart
+  // mirrors the template DAG with live per-step status and duration badges.
+  useEffect(() => {
+    const templateId = task?.templateId;
+    if (!templateId || templateId <= 0) return;
+    let cancelled = false;
+    void getDeployTemplateDetail(templateId)
+      .then((detail) => {
+        if (!cancelled) setTaskTemplate(detail);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [task?.templateId]);
+
+  const rollbackChildId =
+    rollbackChild && task && rollbackChild.taskId === task.id ? rollbackChild.id : null;
+
+  return { taskTemplate, rollbackChildId };
+}
+
 export default function DeployTaskDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -285,17 +705,20 @@ export default function DeployTaskDetail() {
   const { hasPerm, isAdmin } = usePermission();
   const [form] = Form.useForm<MarkResultFormValues>();
   const [startForm] = Form.useForm<StartDeployTaskPayload>();
-  const { task, error, loading, stale: detailStale, loadData, deny } = useDeployTaskSnapshot(id ? Number(id) : undefined);
+  const { task, error, loading, stale: detailStale, loadData, deny } = useDeployTaskSnapshot(
+    id ? Number(id) : undefined,
+  );
   const [selectedHost, setSelectedHost] = useState<DeployTaskHostRow | null>(null);
   const [visible, setVisible] = useState(false);
   const [startVisible, setStartVisible] = useState(false);
-  const [previewRequest, setPreviewRequest] = useState<{taskId: number; payload: StartDeployTaskPayload} | null>(null);
+  const [previewRequest, setPreviewRequest] = useState<{
+    taskId: number;
+    payload: StartDeployTaskPayload;
+  } | null>(null);
   const [commandConflictTaskId, setCommandConflictTaskId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [startSubmitting, setStartSubmitting] = useState(false);
   const [credentials, setCredentials] = useState<DeployCredentialRow[]>([]);
-  const [rollbackChild, setRollbackChild] = useState<{ taskId: number; id: number } | null>(null);
-  const [taskTemplate, setTaskTemplate] = useState<DeployTemplateRow | null>(null);
 
   const canMark = hasPerm('business:deploy:task:mark-result');
   const canStart = hasPerm('business:deploy:task:start');
@@ -313,23 +736,6 @@ export default function DeployTaskDetail() {
   const canCreateMonitoring = hasPerm('business:observability:metric_source:create');
   const canProbeMonitoring = hasPerm('business:observability:metric_source:update');
   const workbenchSectionRef = useRef<HTMLDivElement | null>(null);
-  const [monitoringOutcome, setMonitoringOutcome] = useState<(TaskMonitoringOutcome & { taskId: number }) | null>(null);
-  const [monitoringActionBusyTaskId, setMonitoringActionBusyTaskId] = useState<number | null>(null);
-  const handledMonitoringTaskRef = useRef<number | null>(null);
-  const currentTaskIdRef = useRef<number>(0);
-  const lastMonitoringArgsRef = useRef<{
-    taskId: number;
-    hostId: number;
-    hostIp: string;
-    hostname: string;
-    businessScopeId: number;
-    port: number;
-    metricsPath: string;
-  } | null>(null);
-
-  useEffect(() => {
-    currentTaskIdRef.current = task?.id ?? 0;
-  }, [task?.id]);
 
   const closeResultModal = useCallback(() => {
     setVisible(false);
@@ -348,282 +754,102 @@ export default function DeployTaskDetail() {
       if (disposed) return;
       // Clear modal copies and selections when the task loses current access.
       if (!task) {
-        closeResultModal(); closeStartModal(); setPreviewRequest(null); setCredentials([]);
+        closeResultModal();
+        closeStartModal();
+        setPreviewRequest(null);
+        setCredentials([]);
       } else if (selectedHost && !task.hosts?.some((host) => host.id === selectedHost.id)) {
         closeResultModal();
       }
     });
-    return () => { disposed = true; };
+    return () => {
+      disposed = true;
+    };
   }, [task, selectedHost, closeResultModal, closeStartModal]);
 
-  const streamActive = Boolean(task && ['pending', 'running', 'pause_requested', 'cancel_requested'].includes(task.status));
-  const streamConnected = useDeployTaskStream(task?.id, streamActive, () => { void loadData({ silent: true }); }, deny);
-
-  const shouldPollFallback = Boolean(
-    task &&
-      (!streamConnected || detailStale) &&
-      ['pending', 'running', 'pause_requested', 'cancel_requested'].includes(task.status),
-  );
-  useVisibilityPolling(
-    () => loadData({ silent: true }),
-    {
-      enabled: shouldPollFallback,
-      intervalMs: 5000,
+  const streamActive = Boolean(task && ACTIVE_STREAM_TASK_STATUSES.has(task.status));
+  const streamConnected = useDeployTaskStream(
+    task?.id,
+    streamActive,
+    () => {
+      void loadData({ silent: true });
     },
+    deny,
   );
 
-  // Resolve the derived rollback task through the scoped endpoint so the link is
-  // only shown for a task the current reader may already see.
-  useEffect(() => {
-    const taskId = task?.id;
-    if (!taskId || !['success', 'failed'].includes(task?.status ?? '')) return;
-    let cancelled = false;
-    void getDeployRollbackTask(taskId)
-      .then((rollback) => { if (!cancelled) setRollbackChild({ taskId, id: rollback.id }); })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [task?.id, task?.status]);
+  const shouldPollFallback = streamActive && (!streamConnected || detailStale);
+  useVisibilityPolling(() => loadData({ silent: true }), {
+    enabled: shouldPollFallback,
+    intervalMs: 5000,
+  });
 
-  // Load template steps for orchestrated DAG tasks so the execution flowchart
-  // mirrors the template DAG with live per-step status and duration badges.
-  useEffect(() => {
-    const templateId = task?.templateId;
-    if (!templateId || templateId <= 0) return;
-    let cancelled = false;
-    void getDeployTemplateDetail(templateId)
-      .then((detail) => { if (!cancelled) setTaskTemplate(detail); })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [task?.templateId]);
+  const { taskTemplate, rollbackChildId } = useTaskTemplateAndRollbackIds(task);
 
-  const taskDagCheck = useMemo(() => {
-    if (!task?.templateId || !taskTemplate || taskTemplate.id !== task.templateId) return null;
-    if (!taskTemplate.steps || taskTemplate.steps.length === 0) return null;
-    return analyzeTemplateDag(taskTemplate.steps);
-  }, [task?.templateId, taskTemplate]);
+  const taskDagCheck = useMemo(
+    () => resolveTaskDagCheck(task?.templateId, taskTemplate),
+    [task?.templateId, taskTemplate],
+  );
 
-  const activeHostForDag = useMemo(() => {
-    const hosts = task?.hosts ?? [];
-    if (hosts.length === 0) return undefined;
-    const requestedHostId = detailSearchParams.get('host');
-    return hosts.find((host) => String(host.id) === requestedHostId)
-      ?? hosts.find((host) => host.status === 'failed')
-      ?? hosts[0];
-  }, [detailSearchParams, task?.hosts]);
+  const activeHostForDag = useMemo(
+    () => resolveActiveHostForDag(task?.hosts, detailSearchParams.get('host')),
+    [detailSearchParams, task?.hosts],
+  );
 
   const { stepRuntimeByCode, stepIdByCode } = useMemo(
     () => computeHostDagStepMaps(activeHostForDag?.id, task?.steps),
     [activeHostForDag?.id, task?.steps],
   );
 
-  const activeDagStepIndex = useMemo(() => {
-    if (!taskDagCheck) return null;
-    const selectedStepId = detailSearchParams.get('step');
-    if (!selectedStepId) return null;
-    const matchedCode = Object.entries(stepIdByCode).find(([, stepId]) => String(stepId) === selectedStepId)?.[0];
-    if (!matchedCode) return null;
-    const node = taskDagCheck.nodes.find((item) => item.code === matchedCode);
-    return node ? node.index : null;
-  }, [detailSearchParams, stepIdByCode, taskDagCheck]);
+  const activeDagStepIndex = useMemo(
+    () => resolveActiveDagStepIndex(taskDagCheck, detailSearchParams.get('step'), stepIdByCode),
+    [detailSearchParams, stepIdByCode, taskDagCheck],
+  );
 
-  const handleSelectDagStep = useCallback((stepCode: string) => {
-    const stepId = stepIdByCode[stepCode];
-    if (!stepId || !activeHostForDag) return;
-    const next = new URLSearchParams(detailSearchParams);
-    next.set('host', String(activeHostForDag.id));
-    next.set('step', String(stepId));
-    next.delete('firstError');
-    setDetailSearchParams(next, { replace: true });
-  }, [activeHostForDag, detailSearchParams, setDetailSearchParams, stepIdByCode]);
+  const handleSelectDagStep = useCallback(
+    (stepCode: string) => {
+      const stepId = stepIdByCode[stepCode];
+      if (!stepId || !activeHostForDag) return;
+      const next = new URLSearchParams(detailSearchParams);
+      next.set('host', String(activeHostForDag.id));
+      next.set('step', String(stepId));
+      next.delete('firstError');
+      setDetailSearchParams(next, { replace: true });
+    },
+    [activeHostForDag, detailSearchParams, setDetailSearchParams, stepIdByCode],
+  );
 
-  const handleLocateFailedHost = useCallback((host: DeployTaskHostRow) => {
-    const failedStep = (task?.steps ?? [])
-      .filter((step) => step.taskHostId === host.id && step.status === 'failed')
-      .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
-    const next = new URLSearchParams(detailSearchParams);
-    next.set('host', String(host.id));
-    next.set('attempt', failedStep && failedStep.attemptNo > 0 ? String(failedStep.attemptNo) : 'all');
-    if (failedStep) {
-      next.set('step', String(failedStep.id));
-    } else {
-      next.delete('step');
-    }
-    next.set('stream', 'stderr');
-    next.set('firstError', '1');
-    setDetailSearchParams(next, { replace: true });
-    const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    workbenchSectionRef.current?.scrollIntoView?.({
-      behavior: reducedMotion ? 'auto' : 'smooth',
-      block: 'start',
-    });
-  }, [detailSearchParams, setDetailSearchParams, task?.steps]);
+  const handleLocateFailedHost = useCallback(
+    (host: DeployTaskHostRow) => {
+      const next = buildFailedHostSearchParams(detailSearchParams, host, task?.steps);
+      setDetailSearchParams(next, { replace: true });
+      scrollWorkbenchIntoView(workbenchSectionRef.current);
+    },
+    [detailSearchParams, setDetailSearchParams, task?.steps],
+  );
 
   const originHostParam = Number(detailSearchParams.get('originHostId') || 0);
-  const returnHost = useMemo(() => {
-    const hosts = task?.hosts ?? [];
-    if (originHostParam > 0) {
-      const matched = hosts.find((host) => host.hostId === originHostParam);
-      if (matched) return matched;
-    }
-    if (hosts.length === 1 && hosts[0].hostId > 0) {
-      return hosts[0];
-    }
-    return undefined;
-  }, [originHostParam, task?.hosts]);
+  const returnHost = useMemo(
+    () => resolveReturnHost(task?.hosts, originHostParam),
+    [originHostParam, task?.hosts],
+  );
 
   const hasValidServiceLink = Boolean(
     canOpenServiceCatalog && task && task.serviceId > 0 && task.serviceInstanceId > 0,
   );
   const justAccepted = detailSearchParams.get('accepted') === '1';
 
-  const activeMonitoringOutcome =
-    monitoringOutcome && task && monitoringOutcome.taskId === task.id ? monitoringOutcome : null;
-  const monitoringActionBusy = Boolean(task && monitoringActionBusyTaskId === task.id);
-
-  const enrollAndProbeMonitoring = useCallback(
-    async (taskId: number, args: MonitoringEnrollArgs) => {
-      lastMonitoringArgsRef.current = { taskId, ...args };
-      const endpoint = `http://${args.hostIp}:${args.port}`;
-      const metricsPath = args.metricsPath || '/metrics';
-      setMonitoringActionBusyTaskId(taskId);
-      setMonitoringOutcome({ taskId, status: 'enrolling', endpoint });
-      try {
-        let target = await findExistingMonitoringTarget(args.hostId, endpoint, canViewMonitoring);
-        if (currentTaskIdRef.current !== taskId) return;
-        target ??= await createMonitoringTarget({
-          businessScopeId: args.businessScopeId > 0 ? args.businessScopeId : undefined,
-          hostId: args.hostId,
-          targetType: 'host',
-          targetName: args.hostname || args.hostIp,
-          endpoint,
-          metricsPath,
-        });
-        if (currentTaskIdRef.current !== taskId) return;
-        const resolvedEndpoint = target.endpoint || endpoint;
-        if (!canProbeMonitoring) {
-          setMonitoringOutcome({
-            taskId,
-            status: 'probe-failed',
-            targetId: target.id,
-            endpoint: resolvedEndpoint,
-            hostIp: args.hostIp,
-            hostname: args.hostname,
-          });
-          return;
-        }
-        const outcome = await runTargetHealthProbe({
-          taskId,
-          targetId: target.id,
-          endpoint: resolvedEndpoint,
-          hostIp: args.hostIp,
-          hostname: args.hostname,
-        });
-        if (currentTaskIdRef.current !== taskId) return;
-        setMonitoringOutcome(outcome);
-      } catch (enrollErr) {
-        if (currentTaskIdRef.current !== taskId) return;
-        setMonitoringOutcome({
-          taskId,
-          status: 'enroll-failed',
-          endpoint,
-          hostIp: args.hostIp,
-          hostname: args.hostname,
-          error: enrollErr instanceof Error ? enrollErr.message : undefined,
-        });
-      } finally {
-        setMonitoringActionBusyTaskId((prev) => (prev === taskId ? null : prev));
-      }
-    },
-    [canProbeMonitoring, canViewMonitoring],
-  );
-
-  const handleRetryMonitoringProbe = useCallback(async () => {
-    if (
-      !canProbeMonitoring ||
-      !activeMonitoringOutcome ||
-      (activeMonitoringOutcome.status !== 'probe-failed' && activeMonitoringOutcome.status !== 'up')
-    ) {
-      return;
-    }
-    const { taskId, targetId, endpoint, hostIp, hostname } = activeMonitoringOutcome;
-    setMonitoringActionBusyTaskId(taskId);
-    try {
-      const outcome = await runTargetHealthProbe({
-        taskId,
-        targetId,
-        endpoint,
-        hostIp,
-        hostname,
-      });
-      if (currentTaskIdRef.current !== taskId) return;
-      setMonitoringOutcome(outcome);
-    } finally {
-      setMonitoringActionBusyTaskId((prev) => (prev === taskId ? null : prev));
-    }
-  }, [activeMonitoringOutcome, canProbeMonitoring]);
-
-  const handleOneClickEnrollMonitoring = useCallback(() => {
-    if (!task) return;
-    if (
-      activeMonitoringOutcome?.status === 'enroll-failed' &&
-      lastMonitoringArgsRef.current?.taskId === task.id
-    ) {
-      const { hostId, hostIp, hostname, businessScopeId, port, metricsPath } = lastMonitoringArgsRef.current;
-      void enrollAndProbeMonitoring(task.id, { hostId, hostIp, hostname, businessScopeId, port, metricsPath });
-      return;
-    }
-    if (!returnHost || returnHost.hostId <= 0 || !returnHost.hostIp) return;
-    void enrollAndProbeMonitoring(task.id, {
-      hostId: returnHost.hostId,
-      hostIp: returnHost.hostIp,
-      hostname: returnHost.hostname || returnHost.hostIp,
-      businessScopeId: task.businessScopeId || 0,
-      port: 9100,
-      metricsPath: '/metrics',
-    });
-  }, [activeMonitoringOutcome?.status, enrollAndProbeMonitoring, returnHost, task]);
-
-  useEffect(() => {
-    if (task?.status !== 'success') return;
-    if (handledMonitoringTaskRef.current === task.id) return;
-    const intent = readPendingMonitoringIntent(task.id);
-    if (intent && canCreateMonitoring) {
-      handledMonitoringTaskRef.current = task.id;
-      clearPendingMonitoringIntent(task.id);
-      queueMicrotask(() => {
-        void enrollAndProbeMonitoring(task.id, intent);
-      });
-      return;
-    }
-    if (!canViewMonitoring || !returnHost || returnHost.hostId <= 0) return;
-    handledMonitoringTaskRef.current = task.id;
-    let active = true;
-    void getMonitoringTargetList(undefined, true, returnHost.hostId)
-      .then((resp) => {
-        if (!active) return;
-        const existing = (resp.items || []).find((item) => item.hostId === returnHost.hostId);
-        if (!existing) return;
-        const isUp = existing.healthStatus === 'up' || existing.status === 'online';
-        setMonitoringOutcome({
-          taskId: task.id,
-          status: isUp ? 'up' : 'probe-failed',
-          targetId: existing.id,
-          endpoint: existing.endpoint,
-          hostIp: returnHost.hostIp || existing.hostIp || '',
-          hostname: returnHost.hostname || existing.hostName || existing.targetName || '',
-          error: existing.lastError,
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [canCreateMonitoring, canViewMonitoring, enrollAndProbeMonitoring, returnHost, task]);
-
-  // A result is only valid for the task it was loaded for; stale ids disappear
-  // when the route changes without an extra state write inside the effect.
-  const rollbackChildId =
-    rollbackChild && task && rollbackChild.taskId === task.id ? rollbackChild.id : null;
+  const {
+    activeMonitoringOutcome,
+    monitoringActionBusy,
+    handleRetryMonitoringProbe,
+    handleOneClickEnrollMonitoring,
+  } = useTaskMonitoringController({
+    task,
+    returnHost,
+    canViewMonitoring,
+    canCreateMonitoring,
+    canProbeMonitoring,
+  });
 
   const handleRollbackTask = async () => {
     if (!task || !canRollback) return;

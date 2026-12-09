@@ -140,16 +140,18 @@ func Fatal(msg string, fields ...zap.Field) {
 
 // SanitizeLogValue strips log-control characters from user-controlled values.
 func SanitizeLogValue(value string) string {
+	cleaned := strings.ReplaceAll(value, "\n", " ")
+	cleaned = strings.ReplaceAll(cleaned, "\r", " ")
 	return strings.Map(func(r rune) rune {
 		switch r {
-		case '\n', '\r', '\u2028', '\u2029':
+		case '\u2028', '\u2029':
 			return ' '
 		}
 		if unicode.IsControl(r) && r != '\t' {
 			return -1
 		}
 		return r
-	}, value)
+	}, cleaned)
 }
 
 func sanitizeLogFields(fields []zap.Field) []zap.Field {

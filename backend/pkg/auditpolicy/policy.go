@@ -45,7 +45,7 @@ type SafeMetadata struct {
 var ErrRegistration = errors.New("audit.policy.invalid_registration")
 var registry struct {
 	sync.RWMutex
-	routes map[Route]struct{}
+	routes map[Route]Route
 	sealed bool
 }
 
@@ -63,7 +63,7 @@ func RegisterMetadataOnly(routes []Route) error {
 	if registry.sealed || len(routes) == 0 {
 		return ErrRegistration
 	}
-	staged := make(map[Route]struct{}, len(routes))
+	staged := make(map[Route]Route, len(routes))
 	for _, route := range routes {
 		switch route.Method {
 		case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
@@ -79,13 +79,13 @@ func RegisterMetadataOnly(routes []Route) error {
 		if _, ok := staged[route]; ok {
 			return ErrRegistration
 		}
-		staged[route] = struct{}{}
+		staged[route] = route
 	}
 	if registry.routes == nil {
-		registry.routes = make(map[Route]struct{})
+		registry.routes = make(map[Route]Route)
 	}
-	for route := range staged {
-		registry.routes[route] = struct{}{}
+	for key, registered := range staged {
+		registry.routes[key] = registered
 	}
 	return nil
 }
@@ -115,11 +115,14 @@ func Match(c *gin.Context) (Route, bool) {
 	if c == nil || c.Request == nil {
 		return Route{}, false
 	}
-	route := Route{Method: c.Request.Method, Template: c.FullPath()}
+	lookup := Route{Method: c.Request.Method, Template: c.FullPath()}
 	registry.RLock()
 	defer registry.RUnlock()
-	_, ok := registry.routes[route]
-	return route, ok
+	registered, ok := registry.routes[lookup]
+	if !ok {
+		return Route{}, false
+	}
+	return registered, true
 }
 
 // SetMetadata stores bounded metadata only for a declared route.

@@ -28,20 +28,21 @@ func TestExactSealedRegistration(t *testing.T) {
 		t.Fatal("missing route accepted")
 	}
 	engine := gin.New()
+	var matchedRoute Route
 	matched := false
-	engine.Use(func(c *gin.Context) { _, matched = Match(c); c.AbortWithStatus(403) })
+	engine.Use(func(c *gin.Context) { matchedRoute, matched = Match(c); c.AbortWithStatus(403) })
 	engine.POST(route.Template, func(c *gin.Context) { t.Error("denied handler ran") })
 	if err := ValidateRoutes(engine.Routes()); err != nil {
 		t.Fatal(err)
 	}
 	engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/audit/items/secret?raw=secret", nil))
-	if !matched {
-		t.Fatal("exact FullPath unavailable before global denial")
+	if !matched || matchedRoute != route {
+		t.Fatalf("exact FullPath unavailable before global denial: matched=%v route=%+v", matched, matchedRoute)
 	}
 	matched = false
 	engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/audit/items/secret", nil))
-	if matched {
-		t.Fatal("wrong method matched")
+	if matched || matchedRoute != (Route{}) {
+		t.Fatalf("wrong method matched or leaked untrusted route: matched=%v route=%+v", matched, matchedRoute)
 	}
 	if err := Seal(); err != nil {
 		t.Fatal(err)

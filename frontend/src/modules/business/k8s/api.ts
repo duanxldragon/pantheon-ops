@@ -81,7 +81,7 @@ export function getK8sClusterList(params?: K8sClusterListQuery) {
 
 export function getK8sClusterDetail(id: number, signal?: AbortSignal) {
   return apiRequest<K8sClusterRow>({
-    url: `/business/k8s/clusters/${id}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(id))}`,
     method: 'get',
     signal,
     skipErrorMessage: true,
@@ -98,7 +98,7 @@ export function createK8sCluster(data: K8sClusterPayload) {
 
 export function updateK8sCluster(id: number, data: Partial<K8sClusterPayload>) {
   return apiRequest<K8sClusterRow>({
-    url: `/business/k8s/clusters/${id}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(id))}`,
     method: 'put',
     data,
   });
@@ -106,21 +106,21 @@ export function updateK8sCluster(id: number, data: Partial<K8sClusterPayload>) {
 
 export function deleteK8sCluster(id: number) {
   return apiRequest<{ deleted: boolean }>({
-    url: `/business/k8s/clusters/${id}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(id))}`,
     method: 'delete',
   });
 }
 
 export function syncK8sCluster(id: number) {
   return apiRequest<K8sClusterRow>({
-    url: `/business/k8s/clusters/${id}/sync`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(id))}/sync`,
     method: 'post',
   });
 }
 
 export function getK8sClusterNodes(id: number) {
   return apiRequest<K8sNodeListResp>({
-    url: `/business/k8s/clusters/${id}/nodes`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(id))}/nodes`,
     method: 'get',
     skipErrorMessage: true,
   });
@@ -142,7 +142,7 @@ export interface K8sNamespaceListResp {
 
 export function getK8sNamespaces(clusterId: number, skipErrorMessage = false) {
   return apiRequest<K8sNamespaceListResp>({
-    url: `/business/k8s/clusters/${clusterId}/namespaces`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/namespaces`,
     method: 'get',
     skipErrorMessage,
   });
@@ -158,7 +158,7 @@ export interface K8sNamespaceCreatePayload {
 
 export function createK8sNamespace(clusterId: number, data: K8sNamespaceCreatePayload) {
   return apiRequest<K8sNamespaceRow>({
-    url: `/business/k8s/clusters/${clusterId}/namespaces`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/namespaces`,
     method: 'post',
     data,
   });
@@ -166,7 +166,7 @@ export function createK8sNamespace(clusterId: number, data: K8sNamespaceCreatePa
 
 export function deleteK8sNamespace(clusterId: number, name: string) {
   return apiRequest<{ deleted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/namespaces/${name}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/namespaces/${encodeURIComponent(name)}`,
     method: 'delete',
   });
 }
@@ -285,7 +285,7 @@ export interface K8sWorkloadYAMLResp {
 
 export function getK8sWorkloadYAML(clusterId: number, namespace: string, kind: string, name: string) {
   return apiRequest<K8sWorkloadYAMLResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
     method: 'get',
   });
 }
@@ -298,7 +298,7 @@ export function updateK8sWorkloadYAML(
   data: { yaml: string; resourceVersion?: string },
 ) {
   return apiRequest<K8sWorkloadYAMLResp>({
-    url: `/business/k8s/clusters/${clusterId}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/workloads/${encodeURIComponent(namespace)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}/yaml`,
     method: 'put',
     data,
   });
@@ -443,7 +443,7 @@ export interface K8sConfigMapListResp {
 
 export function getK8sConfigMaps(clusterId: number, namespace?: string, limit?: number, continueToken?: string) {
   return apiRequest<K8sConfigMapListResp>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps`,
     method: 'get',
     params: { namespace, limit, continue: continueToken },
     skipErrorMessage: true,
@@ -452,7 +452,7 @@ export function getK8sConfigMaps(clusterId: number, namespace?: string, limit?: 
 
 export function createK8sConfigMap(clusterId: number, namespace: string, data: { name: string; data: Record<string, string> }) {
   return apiRequest<K8sConfigMapRow>({
-    url: `/business/k8s/clusters/${clusterId}/configmaps`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/configmaps`,
     method: 'post',
     params: { namespace },
     data,
@@ -513,7 +513,7 @@ export interface K8sSecretListResp {
 
 export function getK8sSecrets(clusterId: number, namespace?: string, limit?: number, continueToken?: string) {
   return apiRequest<K8sSecretListResp>({
-    url: `/business/k8s/clusters/${clusterId}/secrets`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/secrets`,
     method: 'get',
     params: { namespace, limit, continue: continueToken },
     skipErrorMessage: true,
@@ -522,7 +522,7 @@ export function getK8sSecrets(clusterId: number, namespace?: string, limit?: num
 
 export function createK8sSecret(clusterId: number, namespace: string, data: { name: string; type: string; data: Record<string, string> }) {
   return apiRequest<K8sSecretRow>({
-    url: `/business/k8s/clusters/${clusterId}/secrets`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/secrets`,
     method: 'post',
     params: { namespace },
     data,
@@ -539,7 +539,7 @@ export interface K8sSecretDetail {
 
 export function getK8sSecretDetail(clusterId: number, namespace: string, name: string) {
   return apiRequest<K8sSecretDetail>({
-    url: `/business/k8s/clusters/${clusterId}/secrets/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/secrets/${encodeURIComponent(name)}`,
     method: 'get',
     params: { namespace },
   });
@@ -552,7 +552,7 @@ export function updateK8sSecret(
   data: { type?: string; data: Record<string, string>; resourceVersion?: string },
 ) {
   return apiRequest<K8sSecretRow>({
-    url: `/business/k8s/clusters/${clusterId}/secrets/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/secrets/${encodeURIComponent(name)}`,
     method: 'put',
     params: { namespace },
     data,
@@ -561,7 +561,7 @@ export function updateK8sSecret(
 
 export function deleteK8sSecret(clusterId: number, namespace: string, name: string) {
   return apiRequest<{ deleted: boolean }>({
-    url: `/business/k8s/clusters/${clusterId}/secrets/${name}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/secrets/${encodeURIComponent(name)}`,
     method: 'delete',
     params: { namespace },
   });
@@ -591,7 +591,7 @@ export interface K8sServiceRow {
 
 export function getK8sServiceList(clusterId: number, params?: { namespace?: string; name?: string }) {
   return apiRequest<{ items: K8sServiceRow[]; total: number }>({
-    url: `/business/k8s/clusters/${clusterId}/services`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/services`,
     method: 'get',
     params,
   });
@@ -599,7 +599,7 @@ export function getK8sServiceList(clusterId: number, params?: { namespace?: stri
 
 export function createK8sService(clusterId: number, namespace: string, data: { name: string; type: string; ports: K8sServicePort[]; selector: Record<string, string> }, options?: { skipErrorMessage?: boolean }) {
   return apiRequest<K8sServiceRow>({
-    url: `/business/k8s/clusters/${clusterId}/services`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/services`,
     method: 'post',
     params: { namespace },
     data,
@@ -615,7 +615,7 @@ export function updateK8sService(clusterId: number, namespace: string, name: str
   uid: string;
 }, options?: { skipErrorMessage?: boolean }) {
   return apiRequest<K8sServiceRow>({
-    url: `/business/k8s/clusters/${clusterId}/services/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/services/${encodeURIComponent(name)}`,
     method: 'put',
     params: { namespace },
     data,
@@ -628,7 +628,7 @@ export function deleteK8sService(clusterId: number, namespace: string, name: str
   uid: string;
 }) {
   return apiRequest<void>({
-    url: `/business/k8s/clusters/${clusterId}/services/${encodeURIComponent(name)}`,
+    url: `/business/k8s/clusters/${encodeURIComponent(String(clusterId))}/services/${encodeURIComponent(name)}`,
     method: 'delete',
     params: { namespace, ...identity },
   });
@@ -1551,7 +1551,7 @@ export function acknowledgeK8sRbacDrift(id: number) {
 
 export function getK8sOidcConfig(clusterId: number) {
   return apiRequest<K8sOidcConfig>({
-    url: `/business/k8s/rbac/oidc/config/${clusterId}`,
+    url: `/business/k8s/rbac/oidc/config/${encodeURIComponent(String(clusterId))}`,
     method: 'get',
     skipErrorMessage: true,
   });
