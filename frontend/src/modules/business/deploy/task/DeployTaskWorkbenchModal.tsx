@@ -1530,24 +1530,128 @@ function useWorkbenchSshPreviewState(
   };
 }
 
-function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalProps>) {
+function resolveConfigureViewState(
+  props: Readonly<DeployTaskWorkbenchModalProps>,
+  activeTask: DeployTaskRow | null,
+  expandTargetEditor: boolean,
+) {
+  const isHostContextBlocked = BLOCKED_HOST_CONTEXT_STATUSES.has(props.hostContext.status);
+  const showVerifiedHostCard =
+    props.hostContext.status === 'ready' && Boolean(props.hostContext.host);
+  const showManualTargetEditor = !showVerifiedHostCard || expandTargetEditor;
+  const activeRuntimeArtifact =
+    props.sourceKind === 'template' ? props.selectedTemplate : props.selectedRuntimePackage;
+  const parameterEntries = activeRuntimeArtifact
+    ? Object.entries(props.runtimeParameterSchema)
+    : [];
+  const isPersistedReadOnly = Boolean(props.persistedTask) && !props.canUpdate;
+  const saveBlocked =
+    isHostContextBlocked || Boolean(props.saveUnknownState) || isPersistedReadOnly;
+  const defaultServiceName =
+    props.selectedRuntimePackage?.name ?? props.selectedTemplate?.name ?? '';
+  const showTargetRequiredHint =
+    props.targetType === 'host' && !props.targetReady && !isHostContextBlocked;
+  const showPostDeployLinkage = Boolean(
+    showVerifiedHostCard && !activeTask && props.postDeployLinkage && props.onChangePostDeployLinkage,
+  );
+
+  return {
+    showManualTargetEditor,
+    parameterEntries,
+    saveBlocked,
+    defaultServiceName,
+    showTargetRequiredHint,
+    showPostDeployLinkage,
+  };
+}
+
+function WorkbenchStepsHeader({ t, step }: Readonly<{ t: TFunction; step: number }>) {
+  const stepTitles = [
+    t('business.deploy.workbench.stepTargetVersion'),
+    t('business.deploy.workbench.stepConfirm'),
+    t('business.deploy.workbench.stepResult'),
+  ];
+  return (
+    <ol className="deploy-wizard-steps" aria-label={t('business.deploy.task.wizard.progress')}>
+      {stepTitles.map((title, index) => (
+        <li
+          key={title}
+          className={resolveWizardStepClassName(index, step)}
+          aria-current={index === step ? 'step' : undefined}
+        >
+          <span className="deploy-wizard-steps__index" aria-hidden="true">
+            {index + 1}
+          </span>
+          <span>{title}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+interface WorkbenchConfigureActionsProps {
+  t: TFunction;
+  submitting: boolean;
+  canStart: boolean;
+  saveBlocked: boolean;
+  hasActiveTask: boolean;
+  onClose: () => void;
+  onSaveDraftOnly: () => Promise<void>;
+  onSaveAndConfirm: () => Promise<void>;
+}
+
+function WorkbenchConfigureActions({
+  t,
+  submitting,
+  canStart,
+  saveBlocked,
+  hasActiveTask,
+  onClose,
+  onSaveDraftOnly,
+  onSaveAndConfirm,
+}: Readonly<WorkbenchConfigureActionsProps>) {
+  const saveDraftLabelKey = hasActiveTask
+    ? 'business.deploy.task.wizard.submitUpdate'
+    : 'business.deploy.workbench.saveDraftOnly';
+  return (
+    <div className="deploy-wizard-actions">
+      <Button disabled={submitting} onClick={onClose}>
+        {t('common.cancel')}
+      </Button>
+      <Space wrap>
+        <Button
+          type={canStart ? undefined : 'primary'}
+          disabled={submitting || saveBlocked}
+          onClick={() => void onSaveDraftOnly()}
+        >
+          {t(saveDraftLabelKey)}
+        </Button>
+        {canStart ? (
+          <Button
+            type="primary"
+            loading={submitting}
+            disabled={saveBlocked}
+            onClick={() => void onSaveAndConfirm()}
+          >
+            {t('business.deploy.workbench.nextConfirm')}
+          </Button>
+        ) : null}
+      </Space>
+    </div>
+  );
+}
+
+function WorkbenchConfigureStepPanel(
+  props: Readonly<DeployTaskWorkbenchModalProps & { activeTask: DeployTaskRow | null }>,
+) {
   const {
     t,
-    visible,
-    editingTask,
-    persistedTask,
     form,
     onClose,
     onSaveDraftOnly,
     onSaveAndConfirm,
-    onExecutionStarted,
-    onBackToConfigure,
     submitting,
     canStart,
-    canUpdate,
-    canListCredentials,
-    canViewCredentials,
-    credentials,
     sourceKind,
     setSourceKind,
     setSelectedTemplate,
@@ -1558,13 +1662,10 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
     packages,
     selectedRuntimePackage,
     selectedTemplate,
-    runtimeParameterSchema,
     runtimeSecretFieldMap,
     selectedRuntimeIsNginxTemplate,
     taskAction,
     step,
-    targetReady,
-    targetSummary,
     serviceLink,
     hostContext,
     selectedEnvironment,
@@ -1589,9 +1690,139 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
     applications = [],
     postDeployLinkage,
     onChangePostDeployLinkage,
+    activeTask,
   } = props;
 
   const [expandTargetEditor, setExpandTargetEditor] = useState(false);
+  const view = resolveConfigureViewState(props, activeTask, expandTargetEditor);
+
+  return (
+    <div hidden={step !== 0}>
+      <Form form={form} layout="vertical">
+        <Space direction="vertical" size={12} className="ops-full-width">
+          {saveUnknownState ? (
+            <WorkbenchSaveUnknownAlert
+              t={t}
+              saveUnknownState={saveUnknownState}
+              onRecheckUnknownDraft={onRecheckUnknownDraft}
+              onOpenTaskHistory={onOpenTaskHistory}
+            />
+          ) : null}
+
+          {serviceLink ? (
+            <Alert
+              type="success"
+              content={t('business.deploy.task.wizard.instanceLinked', {
+                id: serviceLink.serviceInstanceId,
+              })}
+            />
+          ) : null}
+
+          <WorkbenchHostContextBanner
+            t={t}
+            hostContext={hostContext}
+            selectedEnvironment={selectedEnvironment}
+            expandTargetEditor={expandTargetEditor}
+            onToggleExpandTargetEditor={() => setExpandTargetEditor((prev) => !prev)}
+            onSelectEnvironment={onSelectEnvironment}
+            onSwitchToManualTargets={onSwitchToManualTargets}
+            onClose={onClose}
+          />
+
+          {view.showManualTargetEditor ? (
+            <WorkbenchManualTargetSection
+              t={t}
+              form={form}
+              targetType={targetType}
+              setTargetType={setTargetType}
+              setSelectedBusinessScopeId={setSelectedBusinessScopeId}
+              setHosts={setHosts}
+              loadScopedHosts={loadScopedHosts}
+              scopeOptions={scopeOptions}
+              selectedBusinessScopeId={selectedBusinessScopeId}
+              targetOptions={targetOptions}
+              targetSelector={targetSelector}
+            />
+          ) : null}
+
+          <WorkbenchContentSection
+            t={t}
+            form={form}
+            sourceKind={sourceKind}
+            setSourceKind={setSourceKind}
+            setSelectedTemplate={setSelectedTemplate}
+            setSelectedPackage={setSelectedPackage}
+            setTaskAction={setTaskAction}
+            templates={templates}
+            resolveTemplatePackage={resolveTemplatePackage}
+            packages={packages}
+            selectedRuntimePackage={selectedRuntimePackage}
+            selectedTemplate={selectedTemplate}
+            executorTypeDisabled={executorTypeDisabled}
+            parameterEntries={view.parameterEntries}
+            runtimeSecretFieldMap={runtimeSecretFieldMap}
+            selectedRuntimeIsNginxTemplate={selectedRuntimeIsNginxTemplate}
+            activeTask={activeTask}
+            taskAction={taskAction}
+          />
+
+          {view.showPostDeployLinkage && postDeployLinkage && onChangePostDeployLinkage ? (
+            <WorkbenchPostDeployLinkageSection
+              t={t}
+              postDeployLinkage={postDeployLinkage}
+              onChangePostDeployLinkage={onChangePostDeployLinkage}
+              hostContext={hostContext}
+              applications={applications}
+              canLinkService={canLinkService}
+              canCreateService={canCreateService}
+              canCreateMonitoring={canCreateMonitoring}
+              hasExistingServiceLink={Boolean(serviceLink)}
+              defaultServiceName={view.defaultServiceName}
+            />
+          ) : null}
+        </Space>
+
+        {view.showTargetRequiredHint ? (
+          <Alert type="info" content={t('business.deploy.selection.required')} />
+        ) : null}
+
+        <WorkbenchConfigureActions
+          t={t}
+          submitting={submitting}
+          canStart={canStart}
+          saveBlocked={view.saveBlocked}
+          hasActiveTask={Boolean(activeTask)}
+          onClose={onClose}
+          onSaveDraftOnly={onSaveDraftOnly}
+          onSaveAndConfirm={onSaveAndConfirm}
+        />
+      </Form>
+    </div>
+  );
+}
+
+function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalProps>) {
+  const {
+    t,
+    visible,
+    editingTask,
+    persistedTask,
+    onClose,
+    onExecutionStarted,
+    onBackToConfigure,
+    submitting,
+    canStart,
+    canUpdate,
+    canListCredentials,
+    canViewCredentials,
+    credentials,
+    step,
+    targetSummary,
+    hostContext,
+    selectedEnvironment,
+    scopeOptions,
+  } = props;
+
   const sshPreview = useWorkbenchSshPreviewState({
     t,
     step,
@@ -1600,27 +1831,7 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
     credentials,
     onBackToConfigure,
   });
-
-  const stepTitles = [
-    t('business.deploy.workbench.stepTargetVersion'),
-    t('business.deploy.workbench.stepConfirm'),
-    t('business.deploy.workbench.stepResult'),
-  ];
   const activeTask = persistedTask ?? editingTask;
-  const isHostContextBlocked = BLOCKED_HOST_CONTEXT_STATUSES.has(hostContext.status);
-  const showVerifiedHostCard = hostContext.status === 'ready' && Boolean(hostContext.host);
-  const showManualTargetEditor = !showVerifiedHostCard || expandTargetEditor;
-  const activeRuntimeArtifact =
-    sourceKind === 'template' ? selectedTemplate : selectedRuntimePackage;
-  const parameterEntries = activeRuntimeArtifact ? Object.entries(runtimeParameterSchema) : [];
-  const canRenderPostDeployLinkage =
-    showVerifiedHostCard && !activeTask && Boolean(postDeployLinkage && onChangePostDeployLinkage);
-  const isPersistedReadOnly = Boolean(persistedTask) && !canUpdate;
-  const saveBlocked = isHostContextBlocked || Boolean(saveUnknownState) || isPersistedReadOnly;
-  const defaultServiceName = selectedRuntimePackage?.name ?? selectedTemplate?.name ?? '';
-  const saveDraftLabelKey = activeTask
-    ? 'business.deploy.task.wizard.submitUpdate'
-    : 'business.deploy.workbench.saveDraftOnly';
 
   return (
     <AppModal
@@ -1630,136 +1841,9 @@ function DeployTaskWorkbenchModalInner(props: Readonly<DeployTaskWorkbenchModalP
       footer={null}
       onCancel={submitting ? undefined : onClose}
     >
-      <ol className="deploy-wizard-steps" aria-label={t('business.deploy.task.wizard.progress')}>
-        {stepTitles.map((title, index) => (
-          <li
-            key={title}
-            className={resolveWizardStepClassName(index, step)}
-            aria-current={index === step ? 'step' : undefined}
-          >
-            <span className="deploy-wizard-steps__index" aria-hidden="true">
-              {index + 1}
-            </span>
-            <span>{title}</span>
-          </li>
-        ))}
-      </ol>
+      <WorkbenchStepsHeader t={t} step={step} />
 
-      <div hidden={step !== 0}>
-        <Form form={form} layout="vertical">
-          <Space direction="vertical" size={12} className="ops-full-width">
-            {saveUnknownState ? (
-              <WorkbenchSaveUnknownAlert
-                t={t}
-                saveUnknownState={saveUnknownState}
-                onRecheckUnknownDraft={onRecheckUnknownDraft}
-                onOpenTaskHistory={onOpenTaskHistory}
-              />
-            ) : null}
-
-            {serviceLink ? (
-              <Alert
-                type="success"
-                content={t('business.deploy.task.wizard.instanceLinked', {
-                  id: serviceLink.serviceInstanceId,
-                })}
-              />
-            ) : null}
-
-            <WorkbenchHostContextBanner
-              t={t}
-              hostContext={hostContext}
-              selectedEnvironment={selectedEnvironment}
-              expandTargetEditor={expandTargetEditor}
-              onToggleExpandTargetEditor={() => setExpandTargetEditor((prev) => !prev)}
-              onSelectEnvironment={onSelectEnvironment}
-              onSwitchToManualTargets={onSwitchToManualTargets}
-              onClose={onClose}
-            />
-
-            {showManualTargetEditor ? (
-              <WorkbenchManualTargetSection
-                t={t}
-                form={form}
-                targetType={targetType}
-                setTargetType={setTargetType}
-                setSelectedBusinessScopeId={setSelectedBusinessScopeId}
-                setHosts={setHosts}
-                loadScopedHosts={loadScopedHosts}
-                scopeOptions={scopeOptions}
-                selectedBusinessScopeId={selectedBusinessScopeId}
-                targetOptions={targetOptions}
-                targetSelector={targetSelector}
-              />
-            ) : null}
-
-            <WorkbenchContentSection
-              t={t}
-              form={form}
-              sourceKind={sourceKind}
-              setSourceKind={setSourceKind}
-              setSelectedTemplate={setSelectedTemplate}
-              setSelectedPackage={setSelectedPackage}
-              setTaskAction={setTaskAction}
-              templates={templates}
-              resolveTemplatePackage={resolveTemplatePackage}
-              packages={packages}
-              selectedRuntimePackage={selectedRuntimePackage}
-              selectedTemplate={selectedTemplate}
-              executorTypeDisabled={executorTypeDisabled}
-              parameterEntries={parameterEntries}
-              runtimeSecretFieldMap={runtimeSecretFieldMap}
-              selectedRuntimeIsNginxTemplate={selectedRuntimeIsNginxTemplate}
-              activeTask={activeTask}
-              taskAction={taskAction}
-            />
-
-            {canRenderPostDeployLinkage && postDeployLinkage && onChangePostDeployLinkage ? (
-              <WorkbenchPostDeployLinkageSection
-                t={t}
-                postDeployLinkage={postDeployLinkage}
-                onChangePostDeployLinkage={onChangePostDeployLinkage}
-                hostContext={hostContext}
-                applications={applications}
-                canLinkService={canLinkService}
-                canCreateService={canCreateService}
-                canCreateMonitoring={canCreateMonitoring}
-                hasExistingServiceLink={Boolean(serviceLink)}
-                defaultServiceName={defaultServiceName}
-              />
-            ) : null}
-          </Space>
-
-          {targetType === 'host' && !targetReady && !isHostContextBlocked ? (
-            <Alert type="info" content={t('business.deploy.selection.required')} />
-          ) : null}
-
-          <div className="deploy-wizard-actions">
-            <Button disabled={submitting} onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Space wrap>
-              <Button
-                type={canStart ? undefined : 'primary'}
-                disabled={submitting || saveBlocked}
-                onClick={() => void onSaveDraftOnly()}
-              >
-                {t(saveDraftLabelKey)}
-              </Button>
-              {canStart ? (
-                <Button
-                  type="primary"
-                  loading={submitting}
-                  disabled={saveBlocked}
-                  onClick={() => void onSaveAndConfirm()}
-                >
-                  {t('business.deploy.workbench.nextConfirm')}
-                </Button>
-              ) : null}
-            </Space>
-          </div>
-        </Form>
-      </div>
+      <WorkbenchConfigureStepPanel {...props} activeTask={activeTask} />
 
       {step === 1 && persistedTask ? (
         <WorkbenchConfirmStepPanel
