@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runnerScript = path.join(frontendRoot, 'scripts', 'run-smoke-suite.mjs');
@@ -46,6 +46,7 @@ function spawnCommand(command, args, options = {}) {
       cwd: frontendRoot,
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
+      windowsHide: true,
       ...options,
     });
     let stdout = '';
@@ -110,6 +111,74 @@ test('run-smoke-suite waits for its own ready signal before invoking playwright'
   assert.equal(payload.baseUrl, `http://127.0.0.1:${port}`);
   assert.match(result.stdout, /Fixture ready at http:\/\/127\.0\.0\.1:/);
   assert.doesNotMatch(result.stdout, /__PANTHEON_SMOKE_VITE_READY__/);
+});
+
+test('run-smoke-suite uses the isolated port and leaves Playwright arguments after the separator', async () => {
+  const port = await getFreePort();
+  const markerPath = path.join(tmpRoot, `isolated-marker-${port}.json`);
+  const configPath = path.join(tmpRoot, `isolated-config-${port}.txt`);
+  const testArgs = ['tests/smoke/fake.spec.ts', '--host', 'playwright-only'];
+  fs.writeFileSync(configPath, 'placeholder');
+
+  const result = await spawnCommand(process.execPath, [
+    runnerScript,
+    '--port', '0',
+    '--server-script', fixtureServerScript,
+    '--playwright-cli', fakePlaywrightCli,
+    '--config', configPath,
+    '--', ...testArgs,
+  ], {
+    env: {
+      ...process.env,
+      PANTHEON_SMOKE_WEB_PORT: String(port),
+      PANTHEON_FAKE_PLAYWRIGHT_MARKER: markerPath,
+    },
+  });
+
+  assert.equal(result.code, 0, `${result.stderr}\n${result.stdout}`);
+  const payload = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+  assert.equal(payload.baseUrl, `http://127.0.0.1:${port}`);
+  assert.deepEqual(payload.args, ['test', ...testArgs, '--config', configPath]);
+});
+
+test('run-smoke-suite reports a terminated Playwright child as a failed run', async () => {
+  const port = await getFreePort();
+  const terminatedPlaywright = path.join(tmpRoot, 'terminated-playwright.mjs');
+  const exitMarker = path.join(tmpRoot, 'playwright-exit.json');
+  const interruptFixture = path.join(tmpRoot, 'interrupt-playwright.mjs');
+  fs.writeFileSync(terminatedPlaywright, 'setInterval(() => {}, 1000);');
+  fs.writeFileSync(interruptFixture, `
+    import childProcess from 'node:child_process';
+    import { writeFileSync } from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+
+    const spawn = childProcess.spawn;
+    childProcess.spawn = (command, args, options) => {
+      const child = spawn(command, args, options);
+      if (args[0] === ${JSON.stringify(terminatedPlaywright)}) {
+        child.once('exit', (code, signal) => {
+          writeFileSync(${JSON.stringify(exitMarker)}, JSON.stringify({ code, signal }));
+        });
+        child.once('spawn', () => child.kill('SIGTERM'));
+      }
+      return child;
+    };
+    syncBuiltinESMExports();
+  `);
+
+  const result = await spawnCommand(process.execPath, [
+    '--import', pathToFileURL(interruptFixture).href,
+    runnerScript,
+    '--port', String(port),
+    '--server-script', fixtureServerScript,
+    '--playwright-cli', terminatedPlaywright,
+    '--config', 'playwright.config.ts',
+    '--', 'tests/smoke/fake.spec.ts',
+  ]);
+
+  const childExit = JSON.parse(fs.readFileSync(exitMarker, 'utf8'));
+  assert.deepEqual(childExit, { code: null, signal: 'SIGTERM' });
+  assert.equal(result.code, 1, `${result.stderr}\n${result.stdout}`);
 });
 
 test('run-smoke-suite fails fast when the target port is already occupied', async () => {

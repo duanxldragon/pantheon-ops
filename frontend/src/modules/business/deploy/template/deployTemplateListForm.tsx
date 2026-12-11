@@ -32,6 +32,7 @@ export type TemplateFormValues = {
     stepName?: string;
     stepType?: TemplateStepType;
     packageId?: number;
+    savedPackage?: { id: number; name?: string; version?: string; params?: Record<string, unknown> };
     action?: 'install' | 'uninstall' | 'upgrade' | 'reinstall';
     parameterValues?: Record<string, string>;
     scriptContent?: string;
@@ -119,6 +120,7 @@ export function buildTemplateStepParams(
   step: NonNullable<TemplateFormValues['steps']>[number],
   pkg: DeployPackageRow | undefined,
   defaults: Record<string, unknown>,
+  savedPackageParams?: Record<string, unknown>,
 ) {
   const stepType = step.stepType || 'package';
   if (stepType === 'script') {
@@ -128,7 +130,7 @@ export function buildTemplateStepParams(
     ? getDeployComponentTemplateEntry(stepType)
     : getDeployFixedTemplateCatalogEntry(pkg?.templateCode);
   if (!entry) {
-    return {};
+    return stepType === 'package' ? savedPackageParams ?? {} : {};
   }
   const result: Record<string, unknown> = { ...defaults };
   Object.entries(step.parameterValues || {}).forEach(([key, value]) => {

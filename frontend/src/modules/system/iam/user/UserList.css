@@ -207,6 +207,15 @@
   font-size: 22px;
 }
 
+@media (max-width: 768px) {
+  .system-user-list__batch-actions--empty .table-batch-action-bar__summary,
+  .system-user-list__batch-actions--empty .table-batch-action-bar__meta > .arco-btn,
+  .system-user-list__batch-actions--empty .table-batch-action-bar__actions,
+  .system-user-list__batch-actions--empty .table-batch-action-bar__hint {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .system-user-list__function-bar {
     align-items: stretch;

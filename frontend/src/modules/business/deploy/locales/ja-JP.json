@@ -1,4 +1,6 @@
 {
+  "business.deploy.template.settings": "テンプレート設定",
+  "business.deploy.template.stepSettings": "ステップ設定",
   "operations.deploy.menu": "デプロイ管理",
   "operations.deploy.package.menu": "ソフトウェアコンポーネント",
   "operations.deploy.template.menu": "タスクテンプレート",
@@ -94,6 +96,7 @@
   "business.deploy.template.steps": "テンプレートステップ",
   "business.deploy.template.stepCountValue": "{{count}} ステップ",
   "business.deploy.template.package": "デフォルトコンポーネント",
+  "business.deploy.template.packageOptionsUnavailable": "ソフトウェアコンポーネントは現在選択できません。",
   "business.deploy.template.status": "ステータス",
   "business.deploy.template.description": "説明",
   "business.deploy.template.defaultAction": "デフォルトアクション",

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-11-ops-v0220-template-workbench",
+  "title": "Ops 部署模板工作台与 Foundation v0.22.0",
+  "goal": "从官方 Foundation 重建 Ops，验证部署模板画布、步骤配置与权限边界。",
+  "status": "in-progress",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "inheritance-sync",
+  "dependencyLayers": ["business/deploy", "platform"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md",
+  "qualityProfiles": ["permission-policy", "ui-runtime"],
+  "scope": {
+    "in": ["部署模板工作台及业务验收", "消费官方 pantheon-base-v0.22.0"],
+    "out": ["其他业务页改版", "权限码、数据库迁移和部署 API"]
+  },
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-11-ops-v0220-template-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/",
+    "reviewFile": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "acceptanceCriteria": [
+    "桌面和窄屏可完成模板编辑、键盘重排、保存回读和执行预览。",
+    "模板只读角色无法写入，无法查看组件目录的模板编辑者可保留原有步骤参数。",
+    "官方资产和业务 overlay 通过完整性校验，暂存树通过本地门禁并接受人工终验。"
+  ],
+  "verificationPlan": {
+    "commands": ["npm run verify:slice", "npm run test:business-overlay", "npm run check:shared-drift"],
+    "runtimeEvidence": ["隔离后端 Chromium 部署模板工作台与真实 API 回读。"],
+    "visualEvidence": {
+      "routes": ["/business/deploy/template"],
+      "viewports": ["1440x900", "1280x900", "390x844"],
+      "themes": ["light", "dark"],
+      "states": ["loading", "empty", "error", "forbidden", "submitting", "success"],
+      "accessibility": ["keyboard-path", "visible-focus", "non-color-status", "reduced-motion", "screen-reader-name", "zoom-200"]
+    }
+  },
+  "executionRoles": {
+    "implementerPosture": "从已校验发布快照重建 Ops 并验证业务工作台。",
+    "reviewerPosture": ["独立复核业务权限、保存载荷和回读。"]
+  },
+  "humanGates": ["维护者视觉与功能终验及 Ops 基线切换。"],
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "foundation-release"
+  }
+}

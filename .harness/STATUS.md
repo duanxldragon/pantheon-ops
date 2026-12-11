@@ -4,6 +4,8 @@
 
 ## 当前工作
 
+- **部署模板工作台与 Foundation v0.22.0（`in-progress`）**：官方 `e443f385` 快照已组装，业务 overlay、共享漂移和全量 CGO `-race` 已通过。维护者视觉与功能终验、Ops 基线切换待确认。 [验收总结](./evidence/2026-12-11-ops-v0220-template-workbench/summary.md)
+
 ### 2026-12-08 下一阶段收口包（in-progress，待维护者 Touchpoint ③ 终验）
 
 - **服务目录去重与部署实例到监控二轮联动（[2026-12-08-ops-service-catalog-monitoring-linkage](../docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md)，`in-progress`）**：保留左侧栏三级子菜单路由不变并移除 `ServiceCatalog.tsx` 页内重复 `<Tabs>`（`main [role="tablist"] = 0`），双向同步 `businessScopeId`/`applicationId`/`serviceId` 下钻与回跳；在 `ServiceInstanceDetails.tsx` 与 `MonitoringCenter.tsx` 完成「部署结果 → 服务实例详情 → 同一实例监控目标/PromQL 查询」二轮联动，完整覆盖无关联目标、未纳管/无监控数据、无监控权限（`0` 越权请求）三类边界。5 语言 `5,796` 键、单测、26/26 Playwright 烟测、115 真机 SSH+Prometheus 10 张 `1440×900` / `390×844` 明暗截图（`0px` 溢出）与独立 L2 评审（复审 `approved`）全部通过。见[验收总结](./evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md)与[独立评审](./evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md)。

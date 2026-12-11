@@ -2,13 +2,16 @@ import { spawn } from 'node:child_process';
 import process from 'node:process';
 
 const readyToken = '__PANTHEON_SMOKE_VITE_READY__';
+const separatorIndex = process.argv.indexOf('--', 2);
+const runnerArgs = process.argv.slice(2, separatorIndex < 0 ? undefined : separatorIndex);
+const testArgs = separatorIndex < 0 ? [] : process.argv.slice(separatorIndex + 1);
 
 function readArg(flag, fallback = '') {
-  const index = process.argv.indexOf(flag);
-  if (index < 0 || index + 1 >= process.argv.length) {
+  const index = runnerArgs.indexOf(flag);
+  if (index < 0 || index + 1 >= runnerArgs.length) {
     return fallback;
   }
-  return process.argv[index + 1];
+  return runnerArgs[index + 1];
 }
 
 function normalizeUrl(url) {
@@ -140,6 +143,7 @@ function spawnChild(command, args, options = {}) {
   const child = spawn(command, args, {
     stdio: options.captureOutput ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     shell: false,
+    windowsHide: true,
     ...options,
   });
   return new Promise((resolve, reject) => {
@@ -159,12 +163,12 @@ function spawnChild(command, args, options = {}) {
     }
     child.once('error', reject);
     child.once('exit', (code, signal) => {
-      resolve({ code: code ?? 0, signal: signal ?? null, stdout, stderr });
+      resolve({ code, signal, stdout, stderr });
     });
   });
 }
 
-const port = readArg('--port', '5173');
+const port = process.env.PANTHEON_SMOKE_WEB_PORT || readArg('--port', '5173');
 const host = readArg('--host', '127.0.0.1');
 const config = readArg('--config');
 const timeoutMs = Number(readArg('--timeout', '60000'));
@@ -177,8 +181,6 @@ const generatedCleanupScript = readArg('--generated-cleanup-script', 'scripts/cl
 const fixtureCleanupScript = readArg('--fixture-cleanup-script', 'scripts/cleanup-smoke-fixtures.mjs');
 const fixtureCleanupScope = readArg('--cleanup-fixtures', '');
 const apiBaseUrl = normalizeUrl(readArg('--api-base-url', process.env.PANTHEON_API_BASE_URL ?? ''));
-const separatorIndex = process.argv.indexOf('--');
-const testArgs = separatorIndex >= 0 ? process.argv.slice(separatorIndex + 1) : [];
 const webBaseUrl = `http://${host}:${port}`;
 const preserveFixtures = isTruthy(process.env.PANTHEON_SMOKE_PRESERVE_FIXTURES);
 
@@ -284,6 +286,7 @@ async function main() {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
+      windowsHide: true,
     });
 
     const readyUrl = await waitForServerReady(server, timeoutMs, webBaseUrl);

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
+  Alert,
   Button,
   Card,
   Descriptions,
@@ -19,9 +20,8 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconArrowDown, IconArrowUp, IconClose, IconDelete, IconDown, IconDownload, IconEdit, IconEye, IconPlus, IconRight } from '@arco-design/web-react/icon';
+import { IconArrowDown, IconArrowLeft, IconArrowUp, IconClose, IconDelete, IconDownload, IconEdit, IconEye, IconPlus } from '@arco-design/web-react/icon';
 import {
-  AppDrawer,
   AppModal,
   AppTable,
   SearchToolbar,
@@ -35,7 +35,6 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
-  SubmitBar,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
   TABLE_COLUMN_WIDTH,
@@ -43,6 +42,7 @@ import {
   useGovernanceRail,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
+import BusinessPageHeader from '../../shared/BusinessPageHeader';
 import {
   createDeployTemplate,
   deleteDeployTemplate,
@@ -68,6 +68,7 @@ import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
 import '../deploy.css';
+import './deploy-template-workbench.css';
 
 import {
   PLATFORM_SCRIPT_KEYS,
@@ -88,6 +89,13 @@ import {
 
 const CONDITION_TYPES = ['always', 'on_success', 'on_failure', 'on_changed', 'param_equals'] as const;
 const FAILURE_POLICIES = ['fail_fast', 'continue_hosts', 'continue_steps'] as const;
+const EDITOR_FORM_ID = 'deploy-template-editor';
+const INSPECTOR_ID = 'deploy-template-inspector';
+const INSPECTOR_TITLE_ID = 'deploy-template-inspector-title';
+const SETTINGS_BUTTON_ID = 'deploy-template-settings-button';
+const STEP_BUTTON_ID = 'deploy-template-step-button';
+
+type InspectorPanel = 'template' | 'step';
 
 const templateStatusColorMap: Record<string, string> = {
   enabled: 'green',
@@ -105,6 +113,20 @@ const templateStepTypeColorMap: Record<string, string> = {
   harbor: 'green',
   prometheus: 'green',
 };
+
+function createScriptStep(stepNumber: number, action: TemplateFormValues['defaultAction'] = 'install') {
+  return {
+    stepName: '',
+    stepCode: `step_${stepNumber}`,
+    stepType: 'script' as const,
+    action,
+    dependencies: [],
+    conditionType: 'always',
+    failurePolicy: 'fail_fast',
+    continueOnHostFailure: false,
+    platformScripts: {},
+  };
+}
 
 function resolveStepTemplateEntry(
   isComponentStep: boolean,
@@ -124,16 +146,24 @@ type RawTemplateStepRow = NonNullable<DeployTemplateRow['steps']>[number];
 
 function mapTemplateStepToFormValue(
   step: RawTemplateStepRow,
-  fallbackSchema?: Record<string, unknown>,
+  template: DeployTemplateRow,
 ) {
   const conditionSource = step.condition || step.stepConfig?.condition;
+  const stepType = step.stepType || 'package';
+  const packageId = step.packageId || (stepType === 'package' ? template.packageId : 0) || undefined;
   return {
     stepCode: step.stepCode,
     stepName: step.stepName,
-    stepType: step.stepType || 'package',
-    packageId: step.packageId || undefined,
+    stepType,
+    packageId,
+    savedPackage: packageId ? {
+      id: packageId,
+      name: step.packageName || (packageId === template.packageId ? template.packageName : undefined),
+      version: step.packageVersion || (packageId === template.packageId ? template.packageVersion : undefined),
+      params: stepType === 'package' ? step.templateParams : undefined,
+    } : undefined,
     action: step.action,
-    parameterValues: buildInitialTemplateValues(step.templateParams || fallbackSchema || {}),
+    parameterValues: buildInitialTemplateValues(step.templateParams || template.parameterSchema || {}),
     scriptContent: stringifyValue(step.stepConfig?.script, ''),
     precheckCommand: stringifyValue(step.stepConfig?.precheckCommand, ''),
     postcheckCommand: stringifyValue(step.stepConfig?.postcheckCommand, ''),
@@ -170,7 +200,7 @@ function buildEditTemplateFormValues(row: DeployTemplateRow): Partial<TemplateFo
     parameterValues: buildInitialTemplateValues(row.parameterSchema || {}),
     variableEntries: toTemplateVariableEntries(row.parameterSchema || {}),
     steps: row.steps?.length
-      ? row.steps.map((step) => mapTemplateStepToFormValue(step, row.parameterSchema))
+      ? row.steps.map((step) => mapTemplateStepToFormValue(step, row))
       : [defaultSingleStep],
   };
 }
@@ -178,6 +208,7 @@ function buildEditTemplateFormValues(row: DeployTemplateRow): Partial<TemplateFo
 function buildTemplatePayloadFromValues(
   values: TemplateFormValues,
   packageMap: Map<number, DeployPackageRow>,
+  draftSteps: TemplateFormValues['steps'],
 ): DeployTemplatePayload {
   const parameterSchema = {
     ...serializeTemplateVariableEntries(values.variableEntries),
@@ -194,15 +225,18 @@ function buildTemplatePayloadFromValues(
     description: values.description,
     parameterSchema,
     steps: (values.steps || []).map((step, index) => {
-      const stepPackage = packageMap.get(Number(step.packageId || values.packageId || 0));
       const stepType = step.stepType || 'package';
+      const packageId = stepType === 'package' ? (step.packageId || values.packageId) : step.packageId;
+      const stepPackage = packageMap.get(step.packageId || values.packageId || 0);
+      const savedPackage = draftSteps?.[index]?.savedPackage;
+      const savedParams = savedPackage && savedPackage.id === packageId ? savedPackage.params : undefined;
       return {
         stepCode: (step.stepCode || `step_${index + 1}`).trim(),
         stepName: (step.stepName || stepPackage?.name || `step_${index + 1}`).trim(),
         stepType,
         action: step.action || values.defaultAction,
-        packageId: stepType === 'package' ? (step.packageId || values.packageId) : step.packageId,
-        templateParams: buildTemplateStepParams(step, stepPackage, parameterSchema),
+        packageId,
+        templateParams: buildTemplateStepParams(step, stepPackage, parameterSchema, savedParams),
         dependencies: step.dependencies || [],
         condition: buildTemplateStepCondition(step),
         failurePolicy: step.failurePolicy || 'fail_fast',
@@ -453,6 +487,16 @@ function DeployTemplateBatchBar({
 }>) {
   const { t } = useTranslation();
   const isDeleteDisabled = selectedCount === 0 || submitting;
+  const prefixActions = renderTemplatePrefixActions({
+    t,
+    canCreate,
+    canExport,
+    canImport,
+    onExport,
+    onImport,
+    onOpenCreate,
+  });
+  if (!canDelete && !prefixActions) return null;
 
   return (
     <TableBatchActionBar
@@ -461,15 +505,8 @@ function DeployTemplateBatchBar({
       clearText={t('common.clearSelection')}
       clearSuccessText={t('common.clearSelectionSuccess')}
       onClear={onClear}
-      prefixActions={renderTemplatePrefixActions({
-        t,
-        canCreate,
-        canExport,
-        canImport,
-        onExport,
-        onImport,
-        onOpenCreate,
-      })}
+      showSelectionSummary={canDelete}
+      prefixActions={prefixActions}
       actions={
         canDelete ? (
           <Popconfirm
@@ -502,9 +539,10 @@ export default function DeployTemplateList() {
   // step's `stepType` (or package) changes — Form.List alone only re-renders on
   // structural add/remove, not nested value edits.
   const watchedSteps = Form.useWatch('steps', form);
-  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
-  const [collapsedSteps, setCollapsedSteps] = useState<Record<number, boolean>>({});
+  const [inspectorPanel, setInspectorPanel] = useState<InspectorPanel | null>(null);
+  const [focusTarget, requestFocus] = useState<{ id: string; field?: string }>();
+  const savingRef = useRef(false);
   const dagCheck = useMemo(() => analyzeTemplateDag(watchedSteps), [watchedSteps]);
   const [data, setData] = useState<DeployTemplateRow[]>([]);
   const [packages, setPackages] = useState<DeployPackageRow[]>([]);
@@ -524,22 +562,56 @@ export default function DeployTemplateList() {
   const [detailRecord, setDetailRecord] = useState<DeployTemplateRow | null>(null);
 
   const canDeployTask = hasPerm('business:deploy:task:create');
+  const canViewPackages = hasPerm('business:deploy:package:view');
   const canCreate = hasPerm('business:deploy:template:create');
   const canExport = hasPerm('business:deploy:template:export');
   const canImport = hasPerm('business:deploy:template:import');
   const canUpdate = hasPerm('business:deploy:template:update');
   const canDelete = hasPerm('business:deploy:template:delete');
+  const canSave = editing ? canUpdate : canCreate;
+  const editorTitle = t(editing ? 'business.deploy.template.editTitle' : 'business.deploy.template.createTitle');
+  const inspectorTitle = t(inspectorPanel === 'template'
+    ? 'business.deploy.template.settings'
+    : 'business.deploy.template.stepSettings');
+
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
+    if (focusTarget.field) {
+      form.scrollToField(focusTarget.field as keyof TemplateFormValues, { behavior: 'auto', block: 'nearest' });
+    }
+    document.getElementById(focusTarget.id)?.focus({ preventScroll: Boolean(focusTarget.field) });
+  }, [focusTarget, form]);
+
+  const showInspector = (panel: InspectorPanel) => {
+    setInspectorPanel(panel);
+    requestFocus({ id: INSPECTOR_TITLE_ID });
+  };
+
+  const closeInspector = () => {
+    setInspectorPanel(null);
+    requestFocus({ id: inspectorPanel === 'step' ? STEP_BUTTON_ID : SETTINGS_BUTTON_ID });
+  };
 
   const focusStep = (index: number) => {
     setActiveStepIndex(index);
-    setCollapsedSteps((prev) => ({ ...prev, [index]: false }));
-    const node = stepRefs.current[index];
-    node?.scrollIntoView?.({ block: 'center' });
-    node?.focus?.();
+    showInspector('step');
   };
 
-  const toggleStepCollapsed = (index: number) => {
-    setCollapsedSteps((prev) => ({ ...prev, [index]: !prev[index] }));
+  const revealEditorField = (field: string) => {
+    const step = /^steps\[(\d+)\]/.exec(field);
+    if (step) setActiveStepIndex(Number(step[1]));
+    setInspectorPanel(step ? 'step' : 'template');
+    const controlId = `${EDITOR_FORM_ID}-${field.replace(/\[|\./g, '_').replace(/\]/g, '')}_input`;
+    requestFocus({ id: controlId, field });
+  };
+
+  const addStep = () => {
+    const steps = (form.getFieldValue('steps') as TemplateFormValues['steps']) || [];
+    const defaultAction = form.getFieldValue('defaultAction') as TemplateFormValues['defaultAction'];
+    let stepNumber = steps.length + 1;
+    while (dagCheck.nodes.some(({ code }) => code === `step_${stepNumber}`)) stepNumber += 1;
+    form.setFieldValue('steps', [...steps, createScriptStep(stepNumber, defaultAction)]);
+    revealEditorField(`steps[${steps.length}].stepName`);
   };
 
   const removeStepDependency = (stepIndex: number, dependency: string) => {
@@ -569,9 +641,11 @@ export default function DeployTemplateList() {
   };
 
   const packageMap = useMemo(
-    () => new Map(packages.map((item) => [item.id, item])),
-    [packages],
+    () => new Map(canViewPackages ? packages.map((item) => [item.id, item]) : []),
+    [canViewPackages, packages],
   );
+  const canSelectPackage = packageMap.size > 0;
+  const packageOptionsHint = canSelectPackage ? undefined : t('business.deploy.template.packageOptionsUnavailable');
   const selectedDefaultPackage = selectedDefaultPackageId ? packageMap.get(selectedDefaultPackageId) : undefined;
   const selectedDefaultTemplateEntry = useMemo(
     () => getDeployFixedTemplateCatalogEntry(selectedDefaultPackage?.templateCode),
@@ -592,22 +666,29 @@ export default function DeployTemplateList() {
         pageSize,
         keyword: queryKeyword,
         status: queryStatus,
-      });
+      }, { skipErrorMessage: true });
       setData(result.items);
       setTotal(result.total);
     } catch (err) {
       setError(err);
-      Message.error(t('common.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, queryKeyword, queryStatus, t]);
+  }, [page, pageSize, queryKeyword, queryStatus]);
 
   useEffect(() => {
     queueMicrotask(() => {
-      void Promise.all([loadData(), loadPackages()]);
+      void loadData();
     });
-  }, [loadData, loadPackages]);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!canViewPackages) return;
+    queueMicrotask(() => {
+      // The request interceptor displays the failure if package options cannot load.
+      void loadPackages().catch(() => undefined);
+    });
+  }, [canViewPackages, loadPackages]);
 
   const heroStats = useMemo(
     () => [
@@ -655,48 +736,50 @@ export default function DeployTemplateList() {
     [data, packageMap, t],
   );
 
-  const openCreate = () => {
-    setEditing(null);
+  const openEditor = (row: DeployTemplateRow | null, values: Partial<TemplateFormValues>) => {
+    setEditing(row);
     setActiveStepIndex(null);
-    setCollapsedSteps({});
-    setSelectedDefaultPackageId(undefined);
+    setInspectorPanel(null);
+    setSelectedDefaultPackageId(row?.packageId || undefined);
     form.resetFields();
-    form.setFieldsValue({
+    form.setFieldsValue(values);
+    setVisible(true);
+    requestFocus({ id: 'deploy-template-editor-back' });
+  };
+
+  const openCreate = () => {
+    openEditor(null, {
       status: 'enabled',
       executionMode: 'orchestrated',
       defaultAction: 'install',
       parameterValues: {},
       variableEntries: [],
-      steps: [{ stepName: '', stepCode: 'step_1', stepType: 'script', action: 'install', dependencies: [], conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} }],
+      steps: [createScriptStep(1)],
     });
-    setVisible(true);
   };
 
   const openEdit = (row: DeployTemplateRow) => {
-    setEditing(row);
-    setActiveStepIndex(null);
-    setCollapsedSteps({});
-    setSelectedDefaultPackageId(row.packageId || undefined);
-    form.setFieldsValue(buildEditTemplateFormValues(row));
-    setVisible(true);
+    openEditor(row, buildEditTemplateFormValues(row));
   };
 
-  const handleSubmit = async () => {
-    let values;
-    try {
-      values = await form.validate();
-    } catch {
-      // Field errors are already rendered; the rejected promise must not escape
-      // as an unhandled rejection.
-      return;
-    }
+  const closeEditor = () => {
+    setVisible(false);
+    form.resetFields();
+    requestFocus({ id: 'deploy-template-list-heading' });
+  };
+
+  const handleSubmit = async (values: TemplateFormValues) => {
+    if (!canSave || savingRef.current) return;
     const dag = analyzeTemplateDag(values.steps);
     if (dag.issues.length > 0) {
       Message.error(formatDagIssue(dag.issues[0]));
-      focusStep(dag.firstErrorIndex);
+      revealEditorField(`steps[${dag.firstErrorIndex}].stepCode`);
       return;
     }
-    const payload = buildTemplatePayloadFromValues(values, packageMap);
+    // Form submission includes registered controls. The original binding and raw params move with the draft step.
+    const draftSteps = form.getFieldValue('steps') as TemplateFormValues['steps'];
+    const payload = buildTemplatePayloadFromValues(values, packageMap, draftSteps);
+    savingRef.current = true;
     setSubmitting(true);
     try {
       if (editing) {
@@ -706,10 +789,12 @@ export default function DeployTemplateList() {
         await createDeployTemplate(payload);
         Message.success(t('common.createSuccess'));
       }
-      setVisible(false);
-      form.resetFields();
+      closeEditor();
       await loadData();
+    } catch {
+      // The request interceptor displays the error. Preserve the editor draft for retry.
     } finally {
+      savingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -754,16 +839,16 @@ export default function DeployTemplateList() {
     handleDelete,
   });
 
-  if (loading && data.length === 0) {
+  if (!visible && loading && data.length === 0) {
     return <PageContainer><PageLoading /></PageContainer>;
   }
 
-  if (error && data.length === 0) {
+  if (!visible && error && data.length === 0) {
     return <PageContainer><PageError description={t('common.loadFailedDesc')} onRetry={loadData} /></PageContainer>;
   }
 
-  return (
-    <PageContainer>
+  const templateList = (
+    <PageContainer className="deploy-template-list" id="deploy-template-list-heading" tabIndex={-1} hidden={visible}>
       <Space direction="vertical" size={16} className="system-page-template">
         <GovernanceSummaryBar
           title={t('operations.deploy.template.menu')}
@@ -825,6 +910,13 @@ export default function DeployTemplateList() {
             void handleBatchDelete();
           }}
         />
+        {error ? (
+          <Alert
+            type="error"
+            content={t('common.loadFailedDesc')}
+            action={<Button size="small" onClick={loadData}>{t('common.retry')}</Button>}
+          />
+        ) : null}
         <Card className="page-panel system-list__table-card">
           {data.length === 0 ? (
             <PageEmpty description={t('business.deploy.template.empty')} />
@@ -835,14 +927,14 @@ export default function DeployTemplateList() {
               columns={columns}
               data={data}
               loading={loading}
-              rowSelection={{
+              rowSelection={canDelete ? {
                 type: 'checkbox',
                 selectedRowKeys,
                 checkCrossPage: true,
                 preserveSelectedRowKeys: true,
                 fixed: true,
                 onChange: (rowKeys) => setSelectedRowKeys(rowKeys),
-              }}
+              } : undefined}
               pagination={buildStandardPagination(t, {
                 current: page,
                 pageSize,
@@ -862,7 +954,7 @@ export default function DeployTemplateList() {
       </Space>
       <GovernanceInsightDrawer
         title={t('business.deploy.template.hero.summaryTitle')}
-        visible={governanceRail.expanded}
+        visible={!visible && governanceRail.expanded}
         onClose={governanceRail.close}
         noteTitle={t('business.deploy.template.hero.sideLead')}
         noteDescription={t('business.deploy.template.hero.sideDesc')}
@@ -871,164 +963,213 @@ export default function DeployTemplateList() {
       </GovernanceInsightDrawer>
       <TemplateDetailModal
         record={detailRecord}
-        visible={detailVisible}
+        visible={!visible && detailVisible}
         onClose={() => {
           setDetailVisible(false);
           setDetailRecord(null);
         }}
       />
-      <AppDrawer
-        title={editing ? t('business.deploy.template.editTitle') : t('business.deploy.template.createTitle')}
-        visible={visible}
-        width="min(960px, 100vw)"
-        footer={
-          <SubmitBar
-            loading={submitting}
-            onCancel={() => {
-              setVisible(false);
-              form.resetFields();
-            }}
-            onSubmit={handleSubmit}
-          />
-        }
-        onCancel={() => {
-          setVisible(false);
-          form.resetFields();
+    </PageContainer>
+  );
+
+  const templateEditor = visible ? (
+    <PageContainer className="deploy-template-workbench">
+      <Form
+        id={EDITOR_FORM_ID}
+        form={form}
+        layout="vertical"
+        aria-label={editorTitle}
+        disabled={submitting || !canSave}
+        onSubmit={handleSubmit}
+        onSubmitFailed={(errors) => {
+          const firstField = Object.keys(errors)[0];
+          if (firstField) revealEditorField(firstField);
         }}
       >
-        <Form form={form} layout="vertical">
-          <Grid.Row gutter={16}>
-            <Grid.Col xs={24} md={12}>
-              <Form.Item field="name" label={t('business.deploy.template.name')} rules={[{ required: true }]}>
-                <Input />
-              </Form.Item>
-            </Grid.Col>
-            <Grid.Col xs={24} md={6}>
-              <Form.Item field="version" label={t('business.deploy.template.version')} rules={[{ required: true }]}>
-                <Input />
-              </Form.Item>
-            </Grid.Col>
-            <Grid.Col xs={24} md={6}>
-              <Form.Item field="category" label={t('business.deploy.template.category')}>
-                <Input />
-              </Form.Item>
-            </Grid.Col>
-            <Grid.Col xs={24} md={8}>
-              <Form.Item field="status" label={t('business.deploy.template.status')} initialValue="enabled">
-                <Select>
-                  <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
-                  <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
-                </Select>
-              </Form.Item>
-            </Grid.Col>
-            <Grid.Col xs={24} md={8}>
-              <Form.Item field="executionMode" label={t('business.deploy.template.mode')} initialValue="orchestrated">
-                <Select>
-                  <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
-                  <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
-                </Select>
-              </Form.Item>
-            </Grid.Col>
-            <Grid.Col xs={24} md={8}>
-              <Form.Item field="defaultAction" label={t('business.deploy.template.defaultAction')} initialValue="install">
-                <Select>
-                  <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
-                  <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
-                  <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
-                  <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
-                </Select>
-              </Form.Item>
-            </Grid.Col>
-          </Grid.Row>
-          <Form.Item field="packageId" label={t('business.deploy.template.package')}>
-            <Select
-              allowClear
-              showSearch
-              onChange={(value) => {
-                const nextPackageId = value || undefined;
-                setSelectedDefaultPackageId(nextPackageId);
-                const nextPackage = nextPackageId ? packageMap.get(nextPackageId) : undefined;
-                const nextEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
-                form.setFieldValue('parameterValues', buildInitialTemplateValues(nextEntry ? buildDeployTemplateDefaultParameters(nextEntry.code) : {}));
-              }}
-            >
-              {packages.map((item) => (
-                <Select.Option key={item.id} value={item.id}>
-                  {item.name} {item.version}
-                </Select.Option>
-              ))}
-            </Select>
-          </Form.Item>
-          {selectedDefaultTemplateEntry ? (
-            <Form.Item label={t('business.deploy.template.defaultParams')}>
-              <Grid.Row gutter={12}>
-                {selectedDefaultTemplateEntry.parameters.map((item) => (
-                  <Grid.Col key={item.key} xs={24} md={12}>
-                    <Form.Item field={`parameterValues.${item.key}`} label={t(item.labelKey)}>
-                      {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
+        <BusinessPageHeader
+          title={editing ? `${editorTitle} · ${editing.name}` : editorTitle}
+          extra={(
+            <Space wrap size={8}>
+              <Button id="deploy-template-editor-back" icon={<IconArrowLeft />} disabled={submitting} onClick={closeEditor}>
+                {t('common.back')}
+              </Button>
+              <Button
+                id={SETTINGS_BUTTON_ID}
+                aria-controls={INSPECTOR_ID}
+                aria-expanded={inspectorPanel === 'template'}
+                disabled={submitting || !canSave}
+                onClick={() => inspectorPanel === 'template' ? closeInspector() : showInspector('template')}
+              >
+                {t('business.deploy.template.settings')}
+              </Button>
+              <Button
+                id={STEP_BUTTON_ID}
+                aria-controls={INSPECTOR_ID}
+                aria-expanded={inspectorPanel === 'step'}
+                disabled={submitting || !canSave || !watchedSteps?.length}
+                onClick={() => inspectorPanel === 'step' ? closeInspector() : focusStep(activeStepIndex ?? 0)}
+              >
+                {t('business.deploy.template.stepSettings')}
+              </Button>
+              <Button type="primary" htmlType="submit" loading={submitting} disabled={!canSave || submitting}>
+                {t('common.save')}
+              </Button>
+            </Space>
+          )}
+        />
+        {!canSave ? <Alert type="warning" content={t('common.forbidden')} /> : null}
+        <fieldset className="deploy-template-workbench__body" disabled={submitting || !canSave}>
+          <TemplateDagCanvas
+            dagCheck={dagCheck}
+            activeStepIndex={activeStepIndex}
+            formatIssue={formatDagIssue}
+            onFocusStep={focusStep}
+            onRemoveDependency={removeStepDependency}
+            actions={(
+              <Button size="small" icon={<IconPlus />} onClick={addStep}>
+                {t('business.deploy.template.addStep')}
+              </Button>
+            )}
+          />
+          <aside id={INSPECTOR_ID} className="deploy-template-workbench__inspector" aria-labelledby={INSPECTOR_TITLE_ID} hidden={inspectorPanel === null}>
+            <div className="deploy-template-workbench__inspector-head">
+              <h2 id={INSPECTOR_TITLE_ID} tabIndex={-1}>{inspectorTitle}</h2>
+              <Button type="text" size="small" aria-label={t('common.close')} icon={<IconClose />} onClick={closeInspector} />
+            </div>
+            <div className="deploy-template-workbench__inspector-content">
+              <div hidden={inspectorPanel !== 'template'}>
+                <Grid.Row gutter={16}>
+                  <Grid.Col xs={24} md={12}>
+                    <Form.Item field="name" label={t('business.deploy.template.name')} rules={[{ required: true }]}>
+                      <Input />
                     </Form.Item>
                   </Grid.Col>
-                ))}
-              </Grid.Row>
-            </Form.Item>
-          ) : null}
-          <Form.Item
-            label={t('business.deploy.template.variables')}
-            extra={t('business.deploy.template.variablesKvHint')}
-          >
-            <Form.List field="variableEntries">
-              {(varFields, { add: addVar, remove: removeVar }) => (
-                <Space direction="vertical" size={8} className="ops-full-width">
-                  {varFields.map((varField, varIndex) => (
-                    <Grid.Row key={varField.key} gutter={8} align="center">
-                      <Grid.Col span={9}>
-                        <Form.Item
-                          field={`variableEntries[${varIndex}].key`}
-                          rules={[{ required: true, message: t('business.deploy.template.variableKeyRequired') }]}
-                          className="deploy-template__compact-item"
-                        >
-                          <Input placeholder={t('business.deploy.template.variableKeyPlaceholder')} />
-                        </Form.Item>
-                      </Grid.Col>
-                      <Grid.Col span={13}>
-                        <Form.Item field={`variableEntries[${varIndex}].value`} className="deploy-template__compact-item">
-                          <Input placeholder={t('business.deploy.template.variableValuePlaceholder')} />
-                        </Form.Item>
-                      </Grid.Col>
-                      <Grid.Col span={2}>
-                        <Button
-                          type="text"
-                          aria-label={t('business.deploy.template.removeVariable')}
-                          onClick={() => removeVar(varIndex)}
-                        >
-                          <IconClose />
-                        </Button>
-                      </Grid.Col>
+                  <Grid.Col xs={24} md={6}>
+                    <Form.Item field="version" label={t('business.deploy.template.version')} rules={[{ required: true }]}>
+                      <Input />
+                    </Form.Item>
+                  </Grid.Col>
+                  <Grid.Col xs={24} md={6}>
+                    <Form.Item field="category" label={t('business.deploy.template.category')}>
+                      <Input />
+                    </Form.Item>
+                  </Grid.Col>
+                  <Grid.Col xs={24} md={8}>
+                    <Form.Item field="status" label={t('business.deploy.template.status')} initialValue="enabled">
+                      <Select>
+                        <Select.Option value="enabled">{t('business.deploy.package.status.enabled')}</Select.Option>
+                        <Select.Option value="disabled">{t('business.deploy.package.status.disabled')}</Select.Option>
+                      </Select>
+                    </Form.Item>
+                  </Grid.Col>
+                  <Grid.Col xs={24} md={8}>
+                    <Form.Item field="executionMode" label={t('business.deploy.template.mode')} initialValue="orchestrated">
+                      <Select>
+                        <Select.Option value="fixed">{t('business.deploy.package.executionMode.fixed')}</Select.Option>
+                        <Select.Option value="orchestrated">{t('business.deploy.package.executionMode.orchestrated')}</Select.Option>
+                      </Select>
+                    </Form.Item>
+                  </Grid.Col>
+                  <Grid.Col xs={24} md={8}>
+                    <Form.Item field="defaultAction" label={t('business.deploy.template.defaultAction')} initialValue="install">
+                      <Select>
+                        <Select.Option value="install">{t('business.deploy.task.action.install')}</Select.Option>
+                        <Select.Option value="uninstall">{t('business.deploy.task.action.uninstall')}</Select.Option>
+                        <Select.Option value="upgrade">{t('business.deploy.task.action.upgrade')}</Select.Option>
+                        <Select.Option value="reinstall">{t('business.deploy.task.action.reinstall')}</Select.Option>
+                      </Select>
+                    </Form.Item>
+                  </Grid.Col>
+                </Grid.Row>
+                <Form.Item field="packageId" label={t('business.deploy.template.package')} extra={packageOptionsHint}>
+                  <Select
+                    aria-label={t('business.deploy.template.package')}
+                    allowClear
+                    showSearch
+                    disabled={!canSelectPackage}
+                    onChange={(value) => {
+                      const nextPackageId = value || undefined;
+                      setSelectedDefaultPackageId(nextPackageId);
+                      const nextPackage = nextPackageId ? packageMap.get(nextPackageId) : undefined;
+                      const nextEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
+                      form.setFieldValue('parameterValues', buildInitialTemplateValues(nextEntry ? buildDeployTemplateDefaultParameters(nextEntry.code) : {}));
+                    }}
+                  >
+                    {selectedDefaultPackageId && !selectedDefaultPackage ? (
+                      <Select.Option value={selectedDefaultPackageId} disabled>
+                        {selectedDefaultPackageId === editing?.packageId
+                          ? `${editing.packageName || selectedDefaultPackageId} ${editing.packageVersion || ''}`.trim()
+                          : selectedDefaultPackageId}
+                      </Select.Option>
+                    ) : null}
+                    {Array.from(packageMap.values(), (item) => (
+                      <Select.Option key={item.id} value={item.id}>
+                        {item.name} {item.version}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+                {selectedDefaultTemplateEntry ? (
+                  <Form.Item label={t('business.deploy.template.defaultParams')}>
+                    <Grid.Row gutter={12}>
+                      {selectedDefaultTemplateEntry.parameters.map((item) => (
+                        <Grid.Col key={item.key} xs={24} md={12}>
+                          <Form.Item field={`parameterValues.${item.key}`} label={t(item.labelKey)}>
+                            {item.secret ? <PasswordInput placeholder={item.defaultValue} /> : <Input placeholder={item.defaultValue} />}
+                          </Form.Item>
+                        </Grid.Col>
+                      ))}
                     </Grid.Row>
-                  ))}
-                  <Button type="dashed" size="small" icon={<IconPlus />} onClick={() => addVar({ key: '', value: '' })}>
-                    {t('business.deploy.template.addVariable')}
-                  </Button>
-                </Space>
-              )}
-            </Form.List>
-          </Form.Item>
-          <Form.Item field="description" label={t('business.deploy.template.description')}>
-            <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
-          </Form.Item>
-          <Form.Item label={t('business.deploy.template.steps')}>
-            <Space direction="vertical" size={12} className="ops-full-width">
-              <TemplateDagCanvas
-                dagCheck={dagCheck}
-                activeStepIndex={activeStepIndex}
-                formatIssue={formatDagIssue}
-                onFocusStep={focusStep}
-                onRemoveDependency={removeStepDependency}
-              />
-              <Form.List field="steps">
-              {(fields, { add, remove, move }) => (
-                <Space direction="vertical" size={12} className="ops-full-width">
-                  {fields.map((field, index) => {
+                  </Form.Item>
+                ) : null}
+                <Form.Item
+                  label={t('business.deploy.template.variables')}
+                  extra={t('business.deploy.template.variablesKvHint')}
+                >
+                  <Form.List field="variableEntries">
+                    {(varFields, { add: addVar, remove: removeVar }) => (
+                      <Space direction="vertical" size={8} className="ops-full-width">
+                        {varFields.map((varField, varIndex) => (
+                          <Grid.Row key={varField.key} gutter={8} align="center">
+                            <Grid.Col span={9}>
+                              <Form.Item
+                                field={`variableEntries[${varIndex}].key`}
+                                rules={[{ required: true, message: t('business.deploy.template.variableKeyRequired') }]}
+                                className="deploy-template__compact-item"
+                              >
+                                <Input placeholder={t('business.deploy.template.variableKeyPlaceholder')} />
+                              </Form.Item>
+                            </Grid.Col>
+                            <Grid.Col span={13}>
+                              <Form.Item field={`variableEntries[${varIndex}].value`} className="deploy-template__compact-item">
+                                <Input placeholder={t('business.deploy.template.variableValuePlaceholder')} />
+                              </Form.Item>
+                            </Grid.Col>
+                            <Grid.Col span={2}>
+                              <Button
+                                type="text"
+                                aria-label={t('business.deploy.template.removeVariable')}
+                                onClick={() => removeVar(varIndex)}
+                              >
+                                <IconClose />
+                              </Button>
+                            </Grid.Col>
+                          </Grid.Row>
+                        ))}
+                        <Button type="dashed" size="small" icon={<IconPlus />} onClick={() => addVar({ key: '', value: '' })}>
+                          {t('business.deploy.template.addVariable')}
+                        </Button>
+                      </Space>
+                    )}
+                  </Form.List>
+                </Form.Item>
+                <Form.Item field="description" label={t('business.deploy.template.description')}>
+                  <Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} />
+                </Form.Item>
+              </div>
+              <div hidden={inspectorPanel !== 'step'}>
+                <Form.List field="steps">
+                  {(fields, { remove, move }) => fields.map((field, index) => {
                     const watchedStep = watchedSteps?.[index];
                     const rawStepType =
                       watchedStep?.stepType ??
@@ -1041,13 +1182,13 @@ export default function DeployTemplateList() {
                         0,
                     );
                     const stepPackage = packageMap.get(currentPackageId);
+                    const savedPackage = watchedStep?.savedPackage;
                     const isComponentStep = isDeployComponentStepType(currentStepType);
                     const stepTemplateEntry = resolveStepTemplateEntry(
                       isComponentStep,
                       currentStepType,
                       stepPackage,
                     );
-                    const isCollapsed = Boolean(collapsedSteps[index]);
                     const currentConditionType = watchedStep?.conditionType || 'always';
                     const currentFailurePolicy = watchedStep?.failurePolicy || 'fail_fast';
                     const currentStepName = watchedStep?.stepName || '';
@@ -1061,24 +1202,12 @@ export default function DeployTemplateList() {
                     return (
                       <div
                         key={field.key}
-                        id={`deploy-template-step-${index}`}
-                        ref={(node) => {
-                          stepRefs.current[index] = node;
-                        }}
-                        tabIndex={-1}
-                        className={`deploy-template__step-card${activeStepIndex === index ? ' is-active' : ''}`}
+                        hidden={activeStepIndex !== index}
+                        className="deploy-template-workbench__step"
                       >
                         <Space direction="vertical" size={8} className="ops-full-width">
-                          <div className="deploy-template__step-head">
+                          <div className="deploy-template-workbench__step-head">
                             <Space size={8} wrap>
-                              <Button
-                                type="text"
-                                size="mini"
-                                aria-label={t(isCollapsed ? 'common.expand' : 'common.collapse')}
-                                onClick={() => toggleStepCollapsed(index)}
-                              >
-                                {isCollapsed ? <IconRight /> : <IconDown />}
-                              </Button>
                               <Typography.Text className="ops-text-strong">
                                 {t('business.deploy.template.stepTitle', { index: index + 1 })}
                                 {currentStepName ? ` · ${currentStepName}` : ''}
@@ -1096,7 +1225,10 @@ export default function DeployTemplateList() {
                                 type="text"
                                 disabled={index === 0}
                                 aria-label={t('business.deploy.template.moveStepUp')}
-                                onClick={() => move(index, index - 1)}
+                                onClick={() => {
+                                  move(index, index - 1);
+                                  focusStep(index - 1);
+                                }}
                               >
                                 <IconArrowUp />
                               </Button>
@@ -1104,13 +1236,19 @@ export default function DeployTemplateList() {
                                 type="text"
                                 disabled={index === fields.length - 1}
                                 aria-label={t('business.deploy.template.moveStepDown')}
-                                onClick={() => move(index, index + 1)}
+                                onClick={() => {
+                                  move(index, index + 1);
+                                  focusStep(index + 1);
+                                }}
                               >
                                 <IconArrowDown />
                               </Button>
                               <Popconfirm
                                 title={t('common.deleteConfirm')}
-                                onOk={() => remove(index)}
+                                onOk={() => {
+                                  remove(index);
+                                  focusStep(Math.min(index, fields.length - 2));
+                                }}
                                 disabled={fields.length === 1}
                               >
                                 <Button
@@ -1124,7 +1262,7 @@ export default function DeployTemplateList() {
                               </Popconfirm>
                             </Space>
                           </div>
-                          <div className={`deploy-template__step-body${isCollapsed ? ' is-collapsed' : ''}`}>
+                          <div>
                             <Grid.Row gutter={12}>
                               <Grid.Col xs={24} md={12}>
                                 <Form.Item field={`steps[${index}].stepName`} label={t('business.deploy.template.stepName')}>
@@ -1160,10 +1298,16 @@ export default function DeployTemplateList() {
                                 </Form.Item>
                               </Grid.Col>
                               <Grid.Col xs={24} md={8}>
-                                <Form.Item field={`steps[${index}].packageId`} label={t('business.deploy.template.stepPackage')}>
+                                <Form.Item
+                                  field={`steps[${index}].packageId`}
+                                  label={t('business.deploy.template.stepPackage')}
+                                  extra={packageOptionsHint}
+                                >
                                   <Select
+                                    aria-label={t('business.deploy.template.stepPackage')}
                                     allowClear
                                     showSearch
+                                    disabled={!canSelectPackage}
                                     onChange={(value) => {
                                       const nextPackage = value ? packageMap.get(Number(value)) : undefined;
                                       const nextEntry = getDeployFixedTemplateCatalogEntry(nextPackage?.templateCode);
@@ -1173,7 +1317,12 @@ export default function DeployTemplateList() {
                                       );
                                     }}
                                   >
-                                    {packages.map((item) => (
+                                    {!stepPackage && savedPackage?.id === currentPackageId ? (
+                                      <Select.Option value={savedPackage.id} disabled>
+                                        {savedPackage.name || savedPackage.id} {savedPackage.version}
+                                      </Select.Option>
+                                    ) : null}
+                                    {Array.from(packageMap.values(), (item) => (
                                       <Select.Option key={item.id} value={item.id}>
                                         {item.name} {item.version}
                                       </Select.Option>
@@ -1271,7 +1420,7 @@ export default function DeployTemplateList() {
                                   label={t('business.deploy.template.stepPlatformScripts')}
                                   extra={t('business.deploy.template.stepPlatformScriptsTabHint')}
                                 >
-                                  <Tabs type="card" size="small">
+                                  <Tabs type="card" size="small" lazyload={false}>
                                     {stepPlatformKeys.map((platformKey) => {
                                       const hasContent = Boolean((watchedStep?.platformScripts?.[platformKey] || '').trim());
                                       return (
@@ -1320,23 +1469,16 @@ export default function DeployTemplateList() {
                       </div>
                     );
                   })}
-                  <Button
-                    key="add-step"
-                    type="dashed"
-                    icon={<IconPlus />}
-                    onClick={() => add({ stepName: '', stepCode: `step_${fields.length + 1}`, stepType: 'script', action: form.getFieldValue('defaultAction') || 'install', dependencies: [], conditionType: 'always', failurePolicy: 'fail_fast', continueOnHostFailure: false, platformScripts: {} })}
-                  >
-                    {t('business.deploy.template.addStep')}
-                  </Button>
-                </Space>
-              )}
-              </Form.List>
-            </Space>
-          </Form.Item>
-        </Form>
-      </AppDrawer>
+                </Form.List>
+              </div>
+            </div>
+          </aside>
+        </fieldset>
+      </Form>
     </PageContainer>
-  );
+  ) : null;
+
+  return <>{templateList}{templateEditor}</>;
 }
 
 function TemplateDetailModal({

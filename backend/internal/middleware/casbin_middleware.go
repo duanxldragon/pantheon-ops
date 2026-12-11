@@ -18,30 +18,32 @@ func CasbinMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// 1. 获取用户角色集合 (在 Token 中间件之后，应已设置)
-		roleKeys := common.GetRoleKeys(c)
-		if len(roleKeys) == 0 {
-			roleKeys = []string{"guest"}
-		}
-
 		if database.Enforcer == nil {
 			failPermissionCheck(c, "permission.engine.not_initialized")
 			return
 		}
 
-		// Tenant domain expansion (contract §4): consult the global subject
-		// first, then the tenant-scoped subject role:<key>@tenant:<id> for the
-		// resolved request context. Compat contexts resolve to global subjects
-		// only — zero behavior change when the flag is off.
-		tenantCtx := tenant.FromGin(c)
-		allowed, err := authorizeRoleKeys(roleKeys, c.Request.URL.Path, c.Request.Method, casbinTenantEnforce(tenantCtx))
-		if err != nil || !allowed {
+		if !AllowsAPIPolicy(c, c.Request.URL.Path, c.Request.Method) {
 			failPermissionCheck(c, "permission.denied")
 			return
 		}
 
 		c.Next()
 	}
+}
+
+// AllowsAPIPolicy checks the Casbin policy for a concrete API path using the
+// roles and tenant already resolved for the current request.
+func AllowsAPIPolicy(c *gin.Context, path, method string) bool {
+	if database.Enforcer == nil {
+		return false
+	}
+	roleKeys := common.GetRoleKeys(c)
+	if len(roleKeys) == 0 {
+		roleKeys = []string{"guest"}
+	}
+	allowed, err := authorizeRoleKeys(roleKeys, path, method, casbinTenantEnforce(tenant.FromGin(c)))
+	return err == nil && allowed
 }
 
 func failPermissionCheck(c *gin.Context, messageKey string) {

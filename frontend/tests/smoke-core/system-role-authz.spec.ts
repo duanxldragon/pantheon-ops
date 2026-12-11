@@ -4,6 +4,7 @@
  * 覆盖范围:
  * - 创建角色 (含勾选菜单权限)
  * - 编辑角色权限
+ * - 从授权矩阵进入对应区块
  * - 删除角色 (行内 Popconfirm)
  *
  * 优先级: P0 (权限系统核心)
@@ -158,6 +159,30 @@ test.describe('System Role Authorization @priority:critical @smoke:core', () => 
 
     await expectSuccessMessage(page);
     await searchRoleRow(page, '烟测角色_已修改');
+  });
+
+  test('opens the authorization matrix from a role row', async ({ page, viewport }) => {
+    const login = await loginByApi(page, adminCredentials);
+    const roleName = `授权矩阵_${Date.now().toString(36).slice(-5)}`;
+    await createRoleByApi(page, login, roleName, testRoleKey);
+    await openSystemPageWithOperationToken(page, '/system/role');
+    const roleRow = await searchRoleRow(page, roleName);
+
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      const actions = roleRow.locator('.system-list__actions');
+      await expect(actions.getByRole('button', { name: '删除', exact: true })).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`role-list-${size.width}.png`), animations: 'disabled' });
+      await actions.getByRole('button', { name: '操作', exact: true }).click();
+      await page.getByText('授权矩阵', { exact: true }).click();
+
+      const dialog = page.getByRole('dialog').filter({ hasText: '编辑角色' });
+      await expect(dialog.getByText('访问与授权', { exact: true })).toBeFocused();
+      await page.screenshot({ path: test.info().outputPath(`role-authorization-${size.width}.png`), animations: 'disabled' });
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      await expect(dialog).toBeHidden();
+    }
+    if (viewport) await page.setViewportSize(viewport);
   });
 
   test('can delete a role', async ({ page }) => {

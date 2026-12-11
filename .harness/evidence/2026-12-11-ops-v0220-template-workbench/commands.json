@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-11-ops-v0220-template-workbench",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "codex",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "parent": "9ccba40cbfacfb2eab5c25008b0abc6972eeb5e2",
+    "foundation": "pantheon-base-v0.22.0",
+    "foundationCommit": "e443f385621e0308f852bd9301b60dcb0e3f9471",
+    "backendSourceSha256": "362d6fc26e03ef8349dbe660718dac92565d0bc3988e7b59aeb8a97e547d5bd0",
+    "frontendSourceSha256": "3a428dbf3b557a864e9d5d67526914444cfb4bc5944da38bc8964a795a7b8a67"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.22.0",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "核对正式 tag、发行 manifest 和四件资产。"
+    },
+    {
+      "command": "npm run rebuild:from-base; npm run test:business-overlay; npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 项 overlay 路径契约与 61 项测试通过，902 个共享文件无意外漂移，核对 36 项业务迁移。"
+    },
+    {
+      "command": "go test -race -count=1 -timeout=45m -p=1 -buildvcs=false -json ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "启用 Windows CGO 与 MinGW，使用隔离 UTC MySQL 和双 Redis。84 个包通过，11 个包无测试，零竞态报告。"
+    },
+    {
+      "command": "npm run verify:slice",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "隔离栈通过 16 步，含 529 项前端单测、生产构建及部署 API。桌面只读凭据页首次导航超过 30 秒。"
+    },
+    {
+      "command": "npm run verify:slice",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "同一源码候选的整轮复验 17/17。隔离 UTC MySQL 和双 Redis，529/529 前端单测、部署 API 5/5、页面 19/19。首次超时的只读凭据页在本轮用时 4.7 秒。"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/deploy/deploy-api.spec.ts --config=playwright.api.config.ts --trace off",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "在同一候选的独立 UTC MySQL 与真实后端复跑，5/5 通过。"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/deploy/deploy-credential-pages.spec.ts tests/smoke/business/deploy/deploy-pages.spec.ts --workers 1 --trace off",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "独立启动 Vite 后串行复跑，19/19 通过。此前超时的只读凭据页耗时 2.2 秒，沿用 30 秒门限。"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/deploy/template-experience.spec.ts --workers 1 --trace off",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "真实后端 11/11。覆盖键盘重排、权限拒绝、降级后的参数保留、保存回读和执行预览。"
+    },
+    {
+      "command": "npx playwright test tests/smoke/business/deploy/template-states.local.spec.ts --grep '200 percent-equivalent' --workers 1 --trace off",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "一次性本地用例，使用 200% CSS 缩放等效布局和减少动态效果偏好，步骤控件可到达。"
+    }
+  ],
+  "runtimeMetrics": [
+    "部署 API 5/5、页面 19/19、工作台 11/11，放大布局 1/1。模板只读用户写入返回业务码 403。",
+    "全量 CGO -race 覆盖 95 个包，零竞态报告。"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-canvas-1440.png"
+      ]
+    },
+    {
+      "viewport": "1280x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-1280.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "submitting",
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-loading-390.png",
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-empty-390.png",
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-error-390.png",
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-viewer-390.png",
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-submitting-390.png",
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-390.png"
+      ]
+    },
+    {
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-dark-390.png"
+      ]
+    },
+    {
+      "viewport": "1440x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-200-percent-reduced-motion.png"
+      ],
+      "zoom": 2,
+      "reducedMotion": true
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-11-ops-v0220-template-workbench/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/",
+    "summaryFile": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "knownGaps": [
+    "维护者视觉与功能终验及 Ops 基线切换待确认。",
+    "需核对评审提交的托管质量与 SonarCloud 结果。"
+  ]
+}

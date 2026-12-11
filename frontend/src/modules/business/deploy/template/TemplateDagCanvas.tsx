@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Space, Tag, Typography } from '@arco-design/web-react';
 import { IconClose } from '@arco-design/web-react/icon';
@@ -26,6 +26,7 @@ export interface TemplateDagCanvasProps {
   readonly onFocusStep?: (index: number) => void;
   readonly onSelectStepCode?: (stepCode: string) => void;
   readonly onRemoveDependency?: (stepIndex: number, dependency: string) => void;
+  readonly actions?: ReactNode;
 }
 
 const RUNTIME_STATUS_COLOR: Record<string, string> = {
@@ -230,6 +231,7 @@ function DagNodeBody({
   onFocusStep?: (index: number) => void;
   onRemoveDependency?: (stepIndex: number, dependency: string) => void;
 }>) {
+  const { t } = useTranslation();
   const showNonDefaultPolicy = Boolean(node.failurePolicy && node.failurePolicy !== 'fail_fast');
 
   return (
@@ -249,13 +251,13 @@ function DagNodeBody({
       <Space wrap size={4} className="deploy-dag__node-meta">
         {node.stepType ? (
           <Tag size="small" color="arcoblue">
-            {node.stepType}
+            {t(`business.deploy.template.stepType.${node.stepType}`, { defaultValue: node.stepType })}
           </Tag>
         ) : null}
-        {node.action ? <Tag size="small">{node.action}</Tag> : null}
+        {node.action ? <Tag size="small">{t(`business.deploy.task.action.${node.action}`, { defaultValue: node.action })}</Tag> : null}
         {showNonDefaultPolicy ? (
           <Tag size="small" color="orange">
-            {node.failurePolicy}
+            {t(`business.deploy.template.failurePolicy.${node.failurePolicy}`, { defaultValue: node.failurePolicy })}
           </Tag>
         ) : null}
       </Space>
@@ -411,6 +413,7 @@ export default function TemplateDagCanvas({
   onFocusStep,
   onSelectStepCode,
   onRemoveDependency,
+  actions,
 }: TemplateDagCanvasProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -471,11 +474,14 @@ export default function TemplateDagCanvas({
         <Typography.Text className="ops-text-strong">
           {t('business.deploy.template.dag.title')}
         </Typography.Text>
-        <DagValidationTags
-          issueCount={dagCheck.issues.length}
-          nodeCount={dagCheck.nodes.length}
-          isolatedCount={dagCheck.isolatedNodeIndexes.length}
-        />
+        <Space size={8} wrap>
+          <DagValidationTags
+            issueCount={dagCheck.issues.length}
+            nodeCount={dagCheck.nodes.length}
+            isolatedCount={dagCheck.isolatedNodeIndexes.length}
+          />
+          {actions}
+        </Space>
       </div>
 
       {!readOnly ? (

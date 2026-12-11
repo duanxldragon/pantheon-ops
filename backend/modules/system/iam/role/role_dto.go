@@ -11,6 +11,7 @@ type RoleListResp struct {
 	MenuIDs        []uint64 `json:"menuIds"`
 	PermissionKeys []string `json:"permissionKeys"`
 	DataScope      string   `json:"dataScope"`
+	MemberCount    *int64   `json:"memberCount,omitempty"`
 }
 
 type RoleListPageResp struct {

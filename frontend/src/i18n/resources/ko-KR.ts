@@ -619,6 +619,9 @@ const koKRFallback = {
   'system.role.status': '상태',
   'system.role.createdAt': '생성 시간',
   'system.role.members': '역할 멤버',
+  'system.role.memberCount': '멤버 수',
+  'system.role.permissionCount': '권한 수',
+  'system.role.authorizationMatrix': '권한 매트릭스',
   'system.role.members.subtitle': '역할 화면에서 멤버 바인딩을 직접 관리',
   'system.role.members.hint':
     '사용자 생성 시 역할을 비워 둘 수 있으며, 이후 이 화면에서 일괄 할당하거나 제거할 수 있습니다.',

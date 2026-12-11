@@ -1,4 +1,6 @@
 {
+  "business.deploy.template.settings": "模板设置",
+  "business.deploy.template.stepSettings": "步骤配置",
   "operations.deploy.menu": "安装部署",
   "operations.deploy.package.menu": "软件组件",
   "operations.deploy.template.menu": "任务模板",
@@ -94,6 +96,7 @@
   "business.deploy.template.steps": "模板步骤",
   "business.deploy.template.stepCountValue": "{{count}} 个步骤",
   "business.deploy.template.package": "默认组件",
+  "business.deploy.template.packageOptionsUnavailable": "当前无法选择软件组件。",
   "business.deploy.template.status": "状态",
   "business.deploy.template.description": "说明",
   "business.deploy.template.defaultAction": "默认动作",

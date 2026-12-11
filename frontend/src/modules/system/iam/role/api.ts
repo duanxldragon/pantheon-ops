@@ -12,6 +12,7 @@ export interface RoleRow {
   menuIds: number[];
   permissionKeys: string[];
   dataScope: PermissionDataScopeMode;
+  memberCount?: number;
 }
 
 export interface RoleListQuery {
