@@ -639,6 +639,9 @@ const jaJPFallback = {
   'system.role.status': '状態',
   'system.role.createdAt': '作成日時',
   'system.role.members': 'ロールメンバー',
+  'system.role.memberCount': 'メンバー数',
+  'system.role.permissionCount': '権限数',
+  'system.role.authorizationMatrix': '権限マトリクス',
   'system.role.members.subtitle': 'ロール側でメンバー紐付けを直接管理',
   'system.role.members.hint':
     'ユーザー作成時にロールを未選択でも構いません。後からこの画面で一括して付与または解除できます。',

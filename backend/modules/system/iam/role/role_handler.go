@@ -2,7 +2,10 @@ package role
 
 import (
 	"errors"
+	"net/http"
+	"strconv"
 
+	"github.com/duanxldragon/pantheon-base/backend/internal/middleware"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -57,11 +60,16 @@ func (h *RoleHandler) GetRoleList(c *gin.Context) {
 		return
 	}
 
-	list, err := h.svc(c).ListRoles(&query)
+	svc := h.svc(c)
+	list, err := svc.ListRoles(&query)
 	if err != nil {
 		common.Fail(c, common.CodeError, "role.list.error")
 		return
 	}
+	svc.populateRoleMemberCounts(list.Items, func(roleID uint64) bool {
+		path := "/api/v1/system/role/" + strconv.FormatUint(roleID, 10) + "/users"
+		return middleware.AllowsAPIPolicy(c, path, http.MethodGet)
+	})
 	common.Success(c, list)
 }
 

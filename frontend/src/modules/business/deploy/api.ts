@@ -362,11 +362,12 @@ export function importDeployPackages(file: File) {
   return uploadImportFile('/business/deploy/packages/import', file);
 }
 
-export function getDeployTemplateList(params?: ListQuery) {
+export function getDeployTemplateList(params?: ListQuery, options?: { skipErrorMessage?: boolean }) {
   return apiRequest<{ items: DeployTemplateRow[]; total: number; page: number; pageSize: number }>({
     url: '/business/deploy/templates',
     method: 'get',
     params,
+    skipErrorMessage: options?.skipErrorMessage,
   });
 }
 

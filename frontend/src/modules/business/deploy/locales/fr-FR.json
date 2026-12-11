@@ -1,4 +1,6 @@
 {
+  "business.deploy.template.settings": "Paramètres du modèle",
+  "business.deploy.template.stepSettings": "Configuration de l’étape",
   "operations.deploy.menu": "Déploiement",
   "operations.deploy.package.menu": "Logiciels",
   "operations.deploy.template.menu": "Modèles de tâches",
@@ -94,6 +96,7 @@
   "business.deploy.template.steps": "Étapes du modèle",
   "business.deploy.template.stepCountValue": "{{count}} étapes",
   "business.deploy.template.package": "Composant par défaut",
+  "business.deploy.template.packageOptionsUnavailable": "La sélection de composants logiciels est indisponible.",
   "business.deploy.template.status": "Statut",
   "business.deploy.template.description": "Description",
   "business.deploy.template.defaultAction": "Action par défaut",

@@ -5,7 +5,6 @@
     "check:method-consumption": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness --allow-descendant",
     "verify:slice": "node scripts/verify-slice.mjs",
     "loop:auto": "node ../pantheon-harness/scripts/harness/run-loop-supervisor.mjs --root .",
-    "preview:local-base": "node scripts/business-overlay/rebuild-from-base.mjs --dev-local-base ../pantheon-base --target .tmp/dev-local-base-overlay",
     "apply:github-feedback": "node scripts/address-github-feedback.mjs",
     "run:github-feedback-loop": "node scripts/run-github-feedback-loop.mjs",
     "test:branch-hygiene": "node --test tests/scripts/cleanup-github-branches.test.mjs",
@@ -13,7 +12,6 @@
     "check:docs-frontmatter:legacy": "node scripts/frontmatter-check.mjs --report-legacy",
     "check:duplication": "node scripts/check-duplication.mjs",
     "check:release-assets": "node scripts/foundation-release/check-release-assets.mjs",
-    "check:deploy-assets": "cd backend && go test -count=1 -v -run TestFixedTemplateAsset ./modules/business/deploy/ -args -require-deploy-assets",
     "check:github-feedback": "node scripts/fetch-github-feedback.mjs --check",
     "check:pr-governance": "node scripts/check-pr-governance.mjs",
     "check:checker-wiring": "node scripts/harness/check-checker-wiring.mjs --root .",
@@ -69,10 +67,12 @@
     "check:encoding": "node scripts/check-encoding.mjs --strict",
     "check:boundaries": "node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json",
     "check:coverage": "node scripts/harness/check-coverage.mjs",
+    "check:deploy-assets": "cd backend && go test -count=1 -v -run TestFixedTemplateAsset ./modules/business/deploy/ -args -require-deploy-assets",
     "check:business-boundaries": "node scripts/check-business-module-boundaries.mjs",
     "test:business-boundaries": "node --test tests/scripts/check-business-module-boundaries.test.mjs",
-    "check:business-ui-contract": "node scripts/check-business-ui-contract.mjs",
+    "preview:local-base": "node scripts/business-overlay/rebuild-from-base.mjs --dev-local-base ../pantheon-base --target .tmp/dev-local-base-overlay",
     "test:business-ui-contract": "node --test tests/scripts/check-business-ui-contract.test.mjs",
+    "check:business-ui-contract": "node scripts/check-business-ui-contract.mjs",
     "check:business-foundation": "npm run check:business-boundaries && npm run check:business-overlay && npm run check:business-ui-contract && npm run test:business-boundaries && npm run test:business-overlay && npm run test:business-ui-contract",
     "check:gorm-sql-literal": "node scripts/check-gorm-sql-literal.mjs",
     "test:gorm-sql-literal": "node --test tests/scripts/check-gorm-sql-literal.test.mjs"
@@ -94,8 +94,8 @@
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
-    "playwright": "^1.65.2",
-    "prettier": "^3.10.2"
+    "lint-staged": "^17.6.2",
+    "playwright": "^1.65.1",
+    "prettier": "^3.10.1"
   }
 }

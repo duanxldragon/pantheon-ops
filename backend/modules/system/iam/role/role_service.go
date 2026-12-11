@@ -2,11 +2,11 @@ package role
 
 import (
 	"fmt"
-	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"strings"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/system/iam/permission"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -46,6 +46,8 @@ const deletedRoleKeyPrefix = "__deleted_role_"
 const (
 	errDatabaseNotInitialized = "database.not_initialized"
 	condIDIn                  = "id IN ?"
+	roleMembershipMatchesUser = "system_user_role.user_id = system_user.id AND system_user_role.tenant_id = system_user.tenant_id"
+	roleMemberUserJoin        = "JOIN system_user_role ON " + roleMembershipMatchesUser
 )
 
 // The role data-scope table is owned by the permission domain:
@@ -206,6 +208,41 @@ func (s *RoleService) ListRoleMembers(roleID uint64, query *RoleMemberQuery) (*R
 		return nil, err
 	}
 	return s.listUsersByRoleMembership(roleID, query, true)
+}
+
+func (s *RoleService) populateRoleMemberCounts(items []RoleListResp, canReadMembers func(uint64) bool) {
+	indices := make(map[uint64]int, len(items))
+	roleIDs := make([]uint64, 0, len(items))
+	for index, item := range items {
+		if canReadMembers(item.ID) {
+			indices[item.ID] = index
+			roleIDs = append(roleIDs, item.ID)
+		}
+	}
+	if len(roleIDs) == 0 {
+		return
+	}
+
+	var totals []struct {
+		RoleID uint64
+		Total  int64
+	}
+	if err := s.Scoped(s.db.Table("system_user")).
+		Joins(roleMemberUserJoin).
+		Select("system_user_role.role_id, COUNT(*) AS total").
+		Where("system_user_role.role_id IN ?", roleIDs).
+		Group("system_user_role.role_id").
+		Scan(&totals).Error; err != nil {
+		// Keep the list available when optional membership data is unavailable.
+		return
+	}
+
+	for _, index := range indices {
+		items[index].MemberCount = new(int64)
+	}
+	for _, total := range totals {
+		*items[indices[total.RoleID]].MemberCount = total.Total
+	}
 }
 
 func (s *RoleService) ListAssignableUsers(roleID uint64, query *RoleMemberQuery) (*RoleMemberPageResp, error) {
@@ -707,13 +744,10 @@ func (s *RoleService) listUsersByRoleMembership(roleID uint64, query *RoleMember
 		Joins("LEFT JOIN system_post ON system_post.id = system_user.post_id")
 
 	if assigned {
-		db = db.Joins(
-			"JOIN system_user_role ON system_user_role.user_id = system_user.id AND system_user_role.role_id = ?",
-			roleID,
-		)
+		db = db.Joins(roleMemberUserJoin).Where("system_user_role.role_id = ?", roleID)
 	} else {
 		db = db.Where(
-			"NOT EXISTS (SELECT 1 FROM system_user_role WHERE system_user_role.user_id = system_user.id AND system_user_role.role_id = ?)",
+			"NOT EXISTS (SELECT 1 FROM system_user_role WHERE "+roleMembershipMatchesUser+" AND system_user_role.role_id = ?)",
 			roleID,
 		)
 	}

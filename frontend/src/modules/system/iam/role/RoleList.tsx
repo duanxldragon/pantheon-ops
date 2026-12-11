@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -83,6 +83,14 @@ import '../../../../assets/list-page.css';
 const Row = Grid.Row;
 const Col = Grid.Col;
 const FormItem = Form.Item;
+
+const dataScopeLabels: Record<PermissionDataScopeMode, string> = {
+  all: 'system.permission.dataScope.mode.all',
+  self: 'system.permission.dataScope.mode.self',
+  dept: 'system.permission.dataScope.mode.dept',
+  dept_and_children: 'system.permission.dataScope.mode.deptAndChildren',
+  custom: 'system.permission.dataScope.mode.custom',
+};
 
 interface RoleFormValues {
   roleName: string;
@@ -270,6 +278,8 @@ const RoleList: React.FC = () => {
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<RoleRow | null>(null);
   const [memberTarget, setMemberTarget] = useState<RoleRow | null>(null);
+  const authorizationHeadingRef = useRef<HTMLSpanElement>(null);
+  const focusAuthorizationOnOpen = useRef(false);
   const [query, setQuery] = useState<RoleListQuery>(emptyQuery);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
   const [menuTree, setMenuTree] = useState<MenuNode[]>([]);
@@ -552,13 +562,15 @@ const RoleList: React.FC = () => {
   }, [menuTree, t]);
 
   const openCreate = () => {
+    focusAuthorizationOnOpen.current = false;
     setEditing(null);
     form.setFieldsValue(emptyForm);
     updateAuthorizationCounts(emptyForm);
     setVisible(true);
   };
 
-  const openEdit = (row: RoleRow) => {
+  const openEdit = (row: RoleRow, section: 'basic' | 'authorization' = 'basic') => {
+    focusAuthorizationOnOpen.current = section === 'authorization';
     const splitPermissions = splitPermissionKeys(row.permissionKeys);
     const formValues = {
       roleName: translateRoleName(row.roleName, t),
@@ -807,6 +819,36 @@ const RoleList: React.FC = () => {
     },
     withTableColumnPriority(
       {
+        title: t('system.role.dataScope'),
+        dataIndex: 'dataScope',
+        width: TABLE_COLUMN_WIDTH.sm,
+        render: (value: PermissionDataScopeMode) => {
+          const label = dataScopeLabels[value];
+          return label ? t(label) : '-';
+        },
+      },
+      'medium',
+    ),
+    withTableColumnPriority(
+      {
+        title: t('system.role.permissionCount'),
+        dataIndex: 'permissionKeys',
+        width: TABLE_COLUMN_WIDTH.count,
+        render: (value: string[] | undefined) => value?.length ?? '-',
+      },
+      'medium',
+    ),
+    withTableColumnPriority(
+      {
+        title: t('system.role.memberCount'),
+        dataIndex: 'memberCount',
+        width: TABLE_COLUMN_WIDTH.count,
+        render: (value: number | undefined) => value ?? '-',
+      },
+      'medium',
+    ),
+    withTableColumnPriority(
+      {
         title: t('system.role.createdAt'),
         dataIndex: 'createdAt',
         width: TABLE_COLUMN_WIDTH.datetime,
@@ -821,7 +863,7 @@ const RoleList: React.FC = () => {
     ),
     {
       title: t('common.action'),
-      width: TABLE_ACTION_COLUMN_WIDTH.compact,
+      width: TABLE_ACTION_COLUMN_WIDTH.medium,
       fixed: 'right',
       render: (_: unknown, row: RoleRow) => (
         <SystemRowActions
@@ -849,6 +891,12 @@ const RoleList: React.FC = () => {
                 title: t('common.deleteConfirm'),
                 onOk: () => removeRole(row),
               },
+            },
+            {
+              key: 'authorization',
+              text: t('system.role.authorizationMatrix'),
+              onClick: () => openEdit(row, 'authorization'),
+              hidden: !canEdit,
             },
           ]}
         />
@@ -1104,6 +1152,13 @@ const RoleList: React.FC = () => {
         title={editing ? t('system.role.edit') : t('system.role.create')}
         visible={visible}
         size="xl"
+        afterOpen={() => {
+          if (focusAuthorizationOnOpen.current) {
+            focusAuthorizationOnOpen.current = false;
+            authorizationHeadingRef.current?.scrollIntoView({ block: 'start' });
+            authorizationHeadingRef.current?.focus({ preventScroll: true });
+          }
+        }}
         onCancel={() => setVisible(false)}
         footer={
           <FormModalFooter
@@ -1180,7 +1235,11 @@ const RoleList: React.FC = () => {
               </Row>
             </FormSection>
             <FormSection
-              title={t('common.accessControl')}
+              title={
+                <span ref={authorizationHeadingRef} tabIndex={-1}>
+                  {t('common.accessControl')}
+                </span>
+              }
               description={t('system.role.accessControlDesc')}
             >
               <Alert type="info" content={t('system.role.apiPolicyHint')} />
@@ -1317,6 +1376,7 @@ const RoleList: React.FC = () => {
         onMembershipChanged={() => {
           invalidateRoleCaches();
           publishRefresh('system:user:changed', 'system/role');
+          void loadData(query, { silent: true });
         }}
       />
     </PageContainer>

@@ -2197,6 +2197,9 @@ const enUSFallback = {
   'system.role.status': 'Status',
   'system.role.createdAt': 'Created At',
   'system.role.members': 'Role Members',
+  'system.role.memberCount': 'Members',
+  'system.role.permissionCount': 'Permissions',
+  'system.role.authorizationMatrix': 'Authorization Matrix',
   'system.role.members.subtitle': 'Maintain member bindings directly on the role',
   'system.role.members.hint':
     'Users can be created without a role first, then assigned or removed here in a single governance entry.',

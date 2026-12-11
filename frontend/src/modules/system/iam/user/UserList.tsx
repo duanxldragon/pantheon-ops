@@ -438,8 +438,9 @@ const UserList: React.FC = () => {
     canBatchDelete,
   } = resolveUserPermissions(isAdmin, hasPerm);
 
-  const batchActionDisabled = !canBatchUpdate || state.selectedRowKeys.length === 0;
-  const batchDeleteDisabled = !canBatchDelete || state.selectedRowKeys.length === 0;
+  const selectedCount = state.selectedRowKeys.length;
+  const batchActionDisabled = !canBatchUpdate || selectedCount === 0;
+  const batchDeleteDisabled = !canBatchDelete || selectedCount === 0;
   const batchActionReady = !batchActionDisabled || !batchDeleteDisabled;
 
   const roleLabelById = useMemo(
@@ -600,8 +601,9 @@ const UserList: React.FC = () => {
           />
           <Card className="page-panel system-list__table-card system-user-list__table-card">
             <TableBatchActionBar
-              selectedCount={state.selectedRowKeys.length}
-              selectedText={t('common.selectedCount', { count: state.selectedRowKeys.length })}
+              className={selectedCount === 0 ? 'system-user-list__batch-actions--empty' : undefined}
+              selectedCount={selectedCount}
+              selectedText={t('common.selectedCount', { count: selectedCount })}
               clearText={t('common.clearSelection')}
               clearSuccessText={t('common.clearSelectionSuccess')}
               onClear={() => setSelectedRowKeys([])}

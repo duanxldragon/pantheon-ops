@@ -494,28 +494,6 @@ button.deploy-dag__node {
   font-size: var(--font-size-caption);
 }
 
-.deploy-template__step-card {
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: var(--space-md);
-}
-
-.deploy-template__step-card.is-active {
-  border-color: var(--brand-primary);
-}
-
-.deploy-template__step-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: var(--space-sm);
-}
-
-.deploy-template__step-body.is-collapsed {
-  display: none;
-}
-
 .deploy-template__compact-item {
   margin-bottom: 0;
 }

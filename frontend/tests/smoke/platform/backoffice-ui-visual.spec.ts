@@ -718,10 +718,10 @@ test.describe('backoffice UI visual acceptance', () => {
         }
 
         await openSystemListPage(page, path);
-        const filterPanel = page.locator('.filter-panel').first();
-        await expect(filterPanel).toBeVisible();
-        const filterChromes = await readVisibleSurfaceChromes(filterPanel);
-        expect(filterChromes.length, `${path} filter controls`).toBeGreaterThan(0);
+        const filterToolbar = page.getByRole('main').getByRole('search', { name: '筛选' });
+        await expect(filterToolbar.getByRole('textbox').first(), `${path} filter controls`).toBeVisible();
+        const filterChromes = await readVisibleSurfaceChromes(filterToolbar);
+        expect(filterChromes.length, `${path} rendered filter controls`).toBeGreaterThan(0);
         for (const controlChrome of filterChromes) {
           expectMatchingSurfaceChrome(controlChrome, baselineChrome);
         }

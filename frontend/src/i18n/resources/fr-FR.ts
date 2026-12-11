@@ -667,6 +667,9 @@ const frFRFallback = {
   'system.role.status': 'Statut',
   'system.role.createdAt': 'Créé le',
   'system.role.members': 'Membres du rôle',
+  'system.role.memberCount': 'Membres',
+  'system.role.permissionCount': 'Permissions',
+  'system.role.authorizationMatrix': 'Matrice des autorisations',
   'system.role.members.subtitle': 'Gérer les rattachements directement depuis le rôle',
   'system.role.members.hint':
     'Un utilisateur peut être créé sans rôle initial puis être ajouté ou retiré ici depuis une seule entrée de gouvernance.',

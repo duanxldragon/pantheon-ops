@@ -258,6 +258,7 @@ English version: [BACKEND.en.md](./BACKEND.en.md)
 - **分页参数**: `page` 默认 `1`，`pageSize` 默认 `10`，最大 `100`。
 - **排序参数**: `sortField` 白名单为 `id`、`roleName`、`roleKey`、`sort`、`status`、`createdAt`；`sortOrder` 仅接受 `asc` / `desc`。
 - **返回结构**: `items`、`total`、`page`、`pageSize`，其中每个角色额外携带 `menuIds` 供前端角色授权表单回填。
+- **成员数**由与成员明细相同的租户范围计算。当前请求有权访问对应角色的 `GET /api/v1/system/role/:id/users` 且计数可用时，列表行返回数字 `memberCount`，空角色返回 `0`。其余行省略该字段。
 
 ## 6. 解耦准则
 

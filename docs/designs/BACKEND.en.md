@@ -127,6 +127,7 @@ The backend must enforce:
 - `pageSize` defaults to `10` and caps at `100`
 - sorting is field-whitelisted
 - each role item also carries `menuIds` for the authorization form
+- Role list items include `memberCount` when the caller may read that role's members and the count is available. The count uses the same tenant scope as the members endpoint and is `0` for an empty role.
 
 ## 11. Permissions and Menu Visibility
 
