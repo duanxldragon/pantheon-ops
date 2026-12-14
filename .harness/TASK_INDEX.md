@@ -2,7 +2,7 @@
 
 由 `.harness/tasks/*/manifest.json` 生成；仅展示当前任务树。状态以 manifest 为准，completed 不代表产品或生产验收。
 
-planned: 0 · in-progress: 8 · completed: 121 · abandoned: 0（当前树共 129 项；不统计月度归档）
+planned: 1 · in-progress: 8 · completed: 121 · abandoned: 0（当前树共 130 项；不统计月度归档）
 
 | 当前任务 | 状态 | 优先级 | 最新证据 |
 | --- | --- | --- | --- |
@@ -14,5 +14,6 @@ planned: 0 · in-progress: 8 · completed: 121 · abandoned: 0（当前树共 12
 | [清零 pantheon-ops 全部 605 个历史 SonarCloud Code Smells 并保持门禁全绿](./tasks/2026-12-09-ops-sonarcloud-605-smells-zero/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-09-ops-sonarcloud-605-smells-zero/summary.md) |
 | [升级消费 pantheon-base-v0.21.2 并清零 GitHub 全部 8 个 CodeQL 告警与 SonarCloud 最后 1 个异味](./tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md) |
 | [Ops 部署模板工作台与 Foundation v0.22.0](./tasks/2026-12-11-ops-v0220-template-workbench/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-11-ops-v0220-template-workbench/summary.md) |
+| [Deploy template drag canvas on GraphStage](./tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json) | planned | P0 | 未提供 summary |
 
 按目标任务读取 manifest、task packet 和最新 summary；历史入口为 [ARCHIVE](./ARCHIVE.md)。

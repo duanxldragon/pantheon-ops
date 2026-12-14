@@ -7,6 +7,8 @@ const zhCNFallback = {
   'app.slogan': '赋能企业数字化',
   'app.footer': 'Pantheon Platform · Enterprise Admin Foundation',
   'app.workspace': '平台工作台',
+  'app.workspace.system': '系统管理',
+  'app.workspace.switchLabel': '切换工作区',
   'app.command.title': '平台功能台',
   'app.command.placeholder': '搜索菜单、页面、功能…',
   'app.command.empty': '没有找到匹配结果',

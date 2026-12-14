@@ -145,6 +145,8 @@
     "@codemirror/merge": "^6.13.0",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@dagrejs/dagre": "3.1.5",
+    "@xyflow/react": "13.1.0",
     "axios": "^1.21.1",
     "dayjs": "^1.11.23",
     "echarts": "^6.1.0",
