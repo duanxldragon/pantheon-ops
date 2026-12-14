@@ -663,5 +663,16 @@
   "business.deploy.workbench.monitoringPortPrefix": "N° de port",
   "business.deploy.workbench.postDeployLinkageTitle": "Liaisons post-déploiement (optionnel)",
   "business.deploy.workbench.showManualFingerprint": "Avancé : remplacer manuellement l’empreinte SSH",
-  "business.deploy.workbench.sshPreviewPromptNoFingerprint": "Sélectionnez un identifiant pour charger l’aperçu automatiquement. La clé SSH sera épinglée à la première connexion."
+  "business.deploy.workbench.sshPreviewPromptNoFingerprint": "Sélectionnez un identifiant pour charger l’aperçu automatiquement. La clé SSH sera épinglée à la première connexion.",
+  "business.deploy.template.dag.ariaLabel": "Graphe de dépendances du modèle de déploiement",
+  "business.deploy.template.dag.empty": "Aucune étape. Faites glisser ou cliquez une étape depuis la palette.",
+  "business.deploy.template.dag.renderError": "Le graphe n'a pas pu être rendu. Continuez avec l'inspecteur d'étape.",
+  "business.deploy.template.dag.fitView": "Ajuster",
+  "business.deploy.template.dag.zoomIn": "Zoom avant",
+  "business.deploy.template.dag.zoomOut": "Zoom arrière",
+  "business.deploy.template.dag.legend": "Les flèches vont de l'étape amont vers l'étape qui en dépend.",
+  "business.deploy.template.palette.title": "Capacités d'étape",
+  "business.deploy.template.palette.hint": "Cliquez ou faites glisser sur le canevas",
+  "business.deploy.template.dag.deleteEdge": "Supprimer la dépendance",
+  "business.deploy.template.dag.deleteEdgeConfirm": "Supprimer cette dépendance ?"
 }

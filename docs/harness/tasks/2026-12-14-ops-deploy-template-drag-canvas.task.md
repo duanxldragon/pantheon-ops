@@ -2,7 +2,7 @@
 title: 部署模板拖拽画布（GraphStage 消费）
 doc_type: Remediation
 layer: business/*
-status: Planned
+status: In Progress
 updated_at: 2026-12-14
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -82,10 +82,10 @@ business/*
 ### Create
 
 - `.harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/`
-- `frontend/src/modules/business/deploy/template/DeployGraphAdapter.ts`（steps ↔ nodes/edges）
+- `frontend/src/modules/business/deploy/template/DeployGraphAdapter.tsx`（steps ↔ nodes/edges）
 - `frontend/src/modules/business/deploy/template/DeployGraphNode.tsx`（节点卡片）
 - `frontend/src/modules/business/deploy/template/DeployTemplateInspector.tsx`（可选抽取）
-- `frontend/tests/smoke/business/deploy/template-canvas-drag.spec.ts`
+- `frontend/tests/smoke/business/deploy/template-experience.spec.ts`
 - `frontend/tests/unit/business/operational/deploy-graph-adapter.test.ts`
 
 ### Modify
@@ -155,10 +155,10 @@ business/*
 
 - [x] Layer and boundary declared
 - [x] Contract anchors read
-- [ ] GraphStage Foundation release consumed
-- [ ] Implementation complete
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
-- [ ] Review completed
-- [ ] Visual evidence captured
+- [x] GraphStage Foundation release consumed
+- [x] Implementation complete
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed
+- [x] Visual evidence captured
 - [ ] Maintainer acceptance
