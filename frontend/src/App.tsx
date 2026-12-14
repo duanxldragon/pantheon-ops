@@ -24,6 +24,12 @@ import { findFirstNavigableMenuPath } from './modules/system/iam/menu/api';
 import { useMenuStore } from './store/useMenuStore';
 import { checkPermission } from './core/permission/checkPermission';
 import { getShellHomePath, resolveDefaultAuthedPath } from './core/router/defaultPath';
+import {
+  collectShellWorkspaces,
+  hasMenuPath,
+  resolveAccessibleWorkspaces,
+  resolveWorkspaceLandingPath,
+} from './core/workspace/registry';
 
 const BaseLayout = lazy(() => import('./core/layout/AppLayout'));
 const LoginPage = lazy(() =>
@@ -67,10 +73,20 @@ const DefaultHomeRedirect = () => {
     return <PageError onRetry={() => void fetchMenuTree({ force: true })} />;
   }
 
-  const targetPath = resolveDefaultAuthedPath(
-    Boolean(checkPermission(userInfo, 'platform:dashboard:view')),
-    findFirstNavigableMenuPath(menuTree),
-  );
+  const fallbackMenuPath = findFirstNavigableMenuPath(menuTree);
+  const hasDashboardPermission = Boolean(checkPermission(userInfo, 'platform:dashboard:view'));
+  const accessibleWorkspaces = resolveAccessibleWorkspaces(collectShellWorkspaces(registeredModules), {
+    isAdmin: Boolean(userInfo.roles?.includes('admin')),
+    hasPerm: (permission) => Boolean(checkPermission(userInfo, permission)),
+    hasMenuEntry: (path) => hasMenuPath(menuTree, path),
+    isPathAccessible: () => true,
+  });
+  const targetPath =
+    resolveWorkspaceLandingPath({
+      accessibleWorkspaces,
+      hasDashboardPermission,
+      fallbackMenuPath,
+    }) ?? resolveDefaultAuthedPath(hasDashboardPermission, fallbackMenuPath);
 
   if (
     loading &&

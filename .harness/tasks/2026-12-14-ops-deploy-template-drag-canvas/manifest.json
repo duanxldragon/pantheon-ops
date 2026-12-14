@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-14-ops-deploy-template-drag-canvas",
+  "title": "Deploy template drag canvas on GraphStage",
+  "goal": "Let deploy operators add steps from a palette, connect dependencies by dragging, delete edges/nodes, zoom/pan and inspect steps on a three-pane template workbench, without changing the backend DAG contract.",
+  "status": "planned",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/deploy",
+    "inheritance-sync",
+    "platform"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [],
+  "baseline": {
+    "mainCommit": "28b870da",
+    "foundationVersion": "pantheon-base-v0.22.0",
+    "foundationCommit": "e443f385621e0308f852bd9301b60dcb0e3f9471",
+    "recheckBeforeImplementation": true
+  },
+  "taskDoc": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
+  "sourceRefs": [
+    "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+    "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
+    "frontend/src/modules/business/deploy/template/dag.ts",
+    "frontend/src/modules/business/deploy/catalog.ts",
+    "frontend/tests/smoke/business/deploy/template-experience.spec.ts"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
+    "docs/ui-ux-overhaul-phase0/03-deploy-workflow-design.md",
+    "docs/ui-ux-overhaul-phase0/04-graphstage-technology-selection.md",
+    "docs/ui-ux-overhaul-phase0/07-decision-log.md"
+  ],
+  "scope": {
+    "in": [
+      "Consume the released Base GraphStage without copying shared source",
+      "Three-pane template workbench: palette, GraphStage canvas, Inspector",
+      "Palette drag/drop add, drag source-to-target dependency, edge/node delete, layered layout, zoom/pan/fit",
+      "Reuse analyzeTemplateDag + backend DAG validation; errors locate nodes",
+      "Keyboard-equivalent authoring, mobile segmented view, light/dark, 200% zoom"
+    ],
+    "out": [
+      "Free-position persistence (backend has no layout fields)",
+      "Template publish/version lineage, canary batches, node-level retry/skip, progress percentage",
+      "Deploy execution workbench and task creation wizard",
+      "Backend API/database/permission changes"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "frontend/src/modules/business/deploy/template/DeployGraphAdapter.ts",
+      "frontend/src/modules/business/deploy/template/DeployGraphNode.tsx",
+      "frontend/src/modules/business/deploy/template/DeployTemplateInspector.tsx",
+      "frontend/tests/unit/business/operational/deploy-graph-adapter.test.ts",
+      "frontend/tests/smoke/business/deploy/template-canvas-drag.spec.ts",
+      ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md",
+      ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/commands.json",
+      ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/review.md",
+      ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/"
+    ],
+    "modify": [
+      "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+      "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
+      "frontend/src/modules/business/deploy/template/deploy-template-workbench.css",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/modules/business/deploy/locales/fr-FR.json",
+      "frontend/src/modules/business/deploy/locales/ja-JP.json",
+      "frontend/src/modules/business/deploy/locales/ko-KR.json"
+    ],
+    "doNotTouch": [
+      "pantheon-base shared source and foundation lock",
+      "backend deploy API, migrations, permissions and audit contracts",
+      "pantheon-base-ui and pantheon-ops-ui prototype worktrees"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality",
+      "accessibility"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Add a step from the palette; node can be selected, removed and reordered.",
+    "A2 Drag source-to-target creates a dependency; deleting an edge removes it; save/read-back matches backend order.",
+    "A3 Cycle/self/unknown/duplicate errors locate nodes and block save.",
+    "A4 Node configuration lives in the Inspector, not on the node card.",
+    "A5 Keyboard can select, open Inspector, add/remove and move steps.",
+    "A6 390x844 works without page-level horizontal scroll; dark/200%/reduced motion pass.",
+    "A7 No Base source copy; check:shared-drift and test:business-overlay pass."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run verify:slice",
+      "npm run test:smoke:business:deploy",
+      "npm run test:smoke:business:deploy:experience",
+      "npm run type-check",
+      "npm run lint",
+      "npm run test:unit",
+      "npm run build"
+    ],
+    "runtimeEvidence": [
+      "Isolated backend with real deploy template CRUD and Chromium"
+    ],
+    "visualEvidence": {
+      "routes": [
+        "/business/deploy/template"
+      ],
+      "viewports": [
+        "1440x900",
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "submitting",
+        "success"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "non-color-status",
+        "reduced-motion",
+        "screen-reader-name",
+        "zoom-200"
+      ]
+    }
+  },
+  "executionRoles": {
+    "implementerPosture": "consume the released GraphStage and implement deploy-specific graph adapters and inspector",
+    "reviewerPosture": [
+      "Base/Ops boundary and shared drift",
+      "DAG contract and validation parity",
+      "accessibility and visual quality"
+    ]
+  },
+  "humanGates": [
+    "Maintainer accepts the template drag canvas visual and interaction.",
+    "Maintainer confirms the Foundation version and Ops baseline switch."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/",
+    "reviewFile": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "foundation-release"
+  }
+}
