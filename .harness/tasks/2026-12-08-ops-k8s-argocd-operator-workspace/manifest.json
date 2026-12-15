@@ -8,7 +8,7 @@
     "business/k8s",
     "business/cicd"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",
@@ -174,5 +174,15 @@
     "changeRef": "none",
     "planRefs": []
   },
-  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/review.md",
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "K8s 工作负载异常定位、集群权限核对与 Argo CD 发布反馈已完成单测、真机 115 验收和独立评审；维护者通过 2026-12-15 收口指令确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  }
 }

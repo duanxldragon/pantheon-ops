@@ -2,8 +2,8 @@
 title: 部署模板拖拽画布（GraphStage 消费）
 doc_type: Remediation
 layer: business/*
-status: In Progress
-updated_at: 2026-12-14
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md
@@ -161,4 +161,4 @@ business/*
 - [x] Evidence saved or summarized
 - [x] Review completed
 - [x] Visual evidence captured
-- [ ] Maintainer acceptance
+- [x] Maintainer acceptance (recorded 2026-12-15)

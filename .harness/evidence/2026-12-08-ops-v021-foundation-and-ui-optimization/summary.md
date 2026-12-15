@@ -27,3 +27,9 @@
 - `frontend`：`npm run lint`（`0` errors）、`npm run type-check`（`0` errors）、`npm run build`（全部 15 项 `v0.21.0` `prebuild` 契约含 `check:contrast` 56/56 + `check:ui-contract` 469 文件 0 findings + Vite 构建通过）、`npm run audit:i18n-locales`（5 语言 × 5,796 keys）、Vitest **75/75 文件（522/522 用例）全部通过**。
 - 登录页 `frontend/src/modules/auth/login/*` 核验：**0 diff**。
 - 任务维持 `in-progress`，等待托管 CI 全量门禁与维护者最终验收（Touchpoint ③）。
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: v0.21.0 消费、OpsChartBox 退役、业务大组件拆分与 UI 契约收紧已实现、测试并评审通过；维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

@@ -9,7 +9,7 @@
     "business/k8s",
     "business/deploy"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",
@@ -148,5 +148,15 @@
     "reviewFile": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/review.md",
     "changeRef": "none",
     "planRefs": []
+  },
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "v0.21.2 消费、CodeQL 8 项与最后 1 个 SonarCloud 异味已清零并评审通过；相关修复仍保留在当前主干，维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
   }
 }

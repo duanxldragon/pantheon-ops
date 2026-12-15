@@ -25,3 +25,9 @@ Following the consumption of `pantheon-base-v0.21.1` (PR #256) and remediation o
 ## Residual Risks & Explicit Gaps
 
 - Task manifest remains `in-progress` pending maintainer final visual and functional acceptance (Touchpoint ③).
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: 605 个历史 SonarCloud Code Smells 已清零，独立评审无 findings；当前主干维持零异味与共享零漂移，维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

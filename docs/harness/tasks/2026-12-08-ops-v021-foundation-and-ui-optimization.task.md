@@ -3,7 +3,7 @@ title: "升级消费 pantheon-base-v0.21.0 正式发行并完成业务前端大�
 doc_type: Remediation
 layer: business
 status: Archived
-updated_at: 2026-12-08
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md

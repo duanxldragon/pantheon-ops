@@ -3,7 +3,7 @@
   "taskId": "2026-12-14-ops-deploy-template-drag-canvas",
   "title": "Deploy template drag canvas on GraphStage",
   "goal": "Let deploy operators add steps from a palette, connect dependencies by dragging, delete edges/nodes, zoom/pan and inspect steps on a three-pane template workbench, without changing the backend DAG contract.",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -175,5 +175,15 @@
     "repositoryRole": "business-consumer",
     "contextSyncExpectation": "required",
     "releaseRequirement": "foundation-release"
+  },
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "部署模板拖拽画布功能已实现、单测/Playwright/视觉证据与独立评审通过；原 Base fitView 缺口已由 v0.24.1 消费任务关闭，维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
   }
 }
