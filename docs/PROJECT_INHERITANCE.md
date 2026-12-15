@@ -98,7 +98,7 @@ npm run check:shared-drift -- --root .tmp/clean-base-overlay
 > 以下英文 marker 供 `../pantheon-base/scripts/harness/check-inheritance-contract.mjs` 机械校验，请勿翻译或删除；版本变化时必须与 `foundation-release.lock.json` 同步更新。
 
 - Base repository: `../pantheon-base`
-- Base version: `pantheon-base-v0.22.0` (`e443f385621e0308f852bd9301b60dcb0e3f9471`)
+- Base version: `pantheon-base-v0.24.1` (`6c73800a36b45eae245bb7ed85d2cc8eed0b2aef`)
 - If a foundation rule must change, update `pantheon-base` first
 
 ## 8. 业务数据迁移

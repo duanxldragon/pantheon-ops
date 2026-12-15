@@ -3,7 +3,7 @@ title: "服务目录去重与部署实例到监控二轮联动闭环"
 doc_type: Remediation
 layer: business
 status: Archived
-updated_at: 2026-12-08
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md

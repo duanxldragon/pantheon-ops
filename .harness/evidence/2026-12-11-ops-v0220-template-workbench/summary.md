@@ -11,3 +11,10 @@ Windows CGO 全量 `-race` 使用独立时区为 UTC 的 MySQL，84 个测试包
 桌面画布和步骤配置可并排使用。390px 步骤配置排在画布下方。 [桌面画布](screenshots/template-canvas-1440.png) · [1280px 编辑](screenshots/template-inspector-1280.png) · [390px 暗色](screenshots/template-inspector-dark-390.png) · [放大布局](screenshots/template-200-percent-reduced-motion.png)
 
 维护者终验与 Ops 基线切换待确认。Ops 候选的 GitHub 质量门禁与 SonarCloud 分析需要关联后续候选提交。
+
+## Closeout (2026-12-15)
+
+- Disposition: `abandoned` (superseded).
+- Basis: v0.22.0 模板工作台与基线切换已由更新的拖拽画布和 Foundation v0.24.1 消费任务覆盖；基线已推进到 v0.24.1，旧任务剩余终验/切换事项不再单独验收。
+- Superseded by: `2026-12-14-ops-deploy-template-drag-canvas`, `2026-12-15-ops-v0241-graphstage-fit`.
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

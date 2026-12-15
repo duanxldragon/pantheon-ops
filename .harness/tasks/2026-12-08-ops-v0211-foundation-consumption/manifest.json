@@ -10,7 +10,7 @@
     "business/bizscope",
     "business/k8s"
   ],
-  "status": "in-progress",
+  "status": "abandoned",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",
@@ -163,5 +163,19 @@
     "changeRef": "none",
     "planRefs": []
   },
-  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/review.md",
+  "closedAt": "2026-12-15",
+  "disposition": "superseded",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "abandoned",
+    "disposition": "superseded",
+    "basis": "历史 v0.21.1 版本消费任务已由后续 Foundation 消费链覆盖（v0.21.2 → v0.22.0 → v0.24.0/v0.24.1，当前锁定 pantheon-base-v0.24.1，后续再消费 v0.24.2），旧版本锁定无继续验收价值。",
+    "supersededBy": [
+      "2026-12-09-ops-v0212-codeql-and-sonar-zero",
+      "2026-12-11-ops-v0220-template-workbench",
+      "2026-12-15-ops-v0241-graphstage-fit"
+    ],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  }
 }

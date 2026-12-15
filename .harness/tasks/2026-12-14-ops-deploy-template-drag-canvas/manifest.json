@@ -3,7 +3,7 @@
   "taskId": "2026-12-14-ops-deploy-template-drag-canvas",
   "title": "Deploy template drag canvas on GraphStage",
   "goal": "Let deploy operators add steps from a palette, connect dependencies by dragging, delete edges/nodes, zoom/pan and inspect steps on a three-pane template workbench, without changing the backend DAG contract.",
-  "status": "planned",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
@@ -16,9 +16,9 @@
   "activation": "core",
   "dependencies": [],
   "baseline": {
-    "mainCommit": "28b870da",
-    "foundationVersion": "pantheon-base-v0.22.0",
-    "foundationCommit": "e443f385621e0308f852bd9301b60dcb0e3f9471",
+    "mainCommit": "f651726a",
+    "foundationVersion": "pantheon-base-v0.24.0",
+    "foundationCommit": "d056c6cf3353481dc9cab7968bb8797359fddd1d",
     "recheckBeforeImplementation": true
   },
   "taskDoc": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
@@ -54,11 +54,8 @@
   },
   "expectedFiles": {
     "create": [
-      "frontend/src/modules/business/deploy/template/DeployGraphAdapter.ts",
-      "frontend/src/modules/business/deploy/template/DeployGraphNode.tsx",
-      "frontend/src/modules/business/deploy/template/DeployTemplateInspector.tsx",
+      "frontend/src/modules/business/deploy/template/DeployGraphAdapter.tsx",
       "frontend/tests/unit/business/operational/deploy-graph-adapter.test.ts",
-      "frontend/tests/smoke/business/deploy/template-canvas-drag.spec.ts",
       ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md",
       ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/commands.json",
       ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/review.md",
@@ -66,13 +63,19 @@
     ],
     "modify": [
       "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
-      "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
       "frontend/src/modules/business/deploy/template/deploy-template-workbench.css",
       "frontend/src/modules/business/deploy/locales/zh-CN.json",
       "frontend/src/modules/business/deploy/locales/en-US.json",
       "frontend/src/modules/business/deploy/locales/fr-FR.json",
       "frontend/src/modules/business/deploy/locales/ja-JP.json",
-      "frontend/src/modules/business/deploy/locales/ko-KR.json"
+      "frontend/src/modules/business/deploy/locales/ko-KR.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
+      "frontend/src/core/layout/index.css"
     ],
     "doNotTouch": [
       "pantheon-base shared source and foundation lock",
@@ -172,5 +175,15 @@
     "repositoryRole": "business-consumer",
     "contextSyncExpectation": "required",
     "releaseRequirement": "foundation-release"
+  },
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "部署模板拖拽画布功能已实现、单测/Playwright/视觉证据与独立评审通过；原 Base fitView 缺口已由 v0.24.1 消费任务关闭，维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
   }
 }

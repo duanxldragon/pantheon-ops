@@ -85,7 +85,9 @@
       ],
       "screenshots": [
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-canvas-1440.png"
-      ]
+      ],
+      "screenshot": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-canvas-1440.png",
+      "consoleErrors": []
     },
     {
       "viewport": "1280x900",
@@ -96,7 +98,9 @@
       ],
       "screenshots": [
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-1280.png"
-      ]
+      ],
+      "screenshot": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-1280.png",
+      "consoleErrors": []
     },
     {
       "viewport": "390x844",
@@ -117,7 +121,9 @@
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-viewer-390.png",
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-submitting-390.png",
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-390.png"
-      ]
+      ],
+      "screenshot": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-loading-390.png",
+      "consoleErrors": []
     },
     {
       "viewport": "390x844",
@@ -128,7 +134,9 @@
       ],
       "screenshots": [
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-dark-390.png"
-      ]
+      ],
+      "screenshot": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-inspector-dark-390.png",
+      "consoleErrors": []
     },
     {
       "viewport": "1440x900",
@@ -141,7 +149,9 @@
         ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-200-percent-reduced-motion.png"
       ],
       "zoom": 2,
-      "reducedMotion": true
+      "reducedMotion": true,
+      "screenshot": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-200-percent-reduced-motion.png",
+      "consoleErrors": []
     }
   ],
   "linkage": {
