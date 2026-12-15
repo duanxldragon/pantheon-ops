@@ -7,6 +7,8 @@ const enUSFallback = {
   'app.slogan': 'Empowering Enterprise Digitalization',
   'app.footer': 'Pantheon Platform · Enterprise Admin Foundation',
   'app.workspace': 'Platform Workspace',
+  'app.workspace.system': 'System Management',
+  'app.workspace.switchLabel': 'Switch workspace',
   'app.command.title': 'Platform Command Center',
   'app.command.placeholder': 'Search menus, pages, and actions…',
   'app.command.empty': 'No matching results found',

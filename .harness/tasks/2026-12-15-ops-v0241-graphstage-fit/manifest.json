@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-15-ops-v0241-graphstage-fit",
+  "title": "Consume pantheon-base-v0.24.1 GraphStage fitView patch and remove remount workaround",
+  "goal": "Rebuild Ops from the official v0.24.1 Foundation assets, remove the GraphStage edge-set remount workaround, and verify that template drag-to-connect works with Base percentage padding and layout-change auto-fit without manual zoom-out.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "inheritance-sync",
+  "dependencyLayers": [
+    "business/deploy",
+    "platform"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-14-ops-deploy-template-drag-canvas"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
+  "baseline": {
+    "mainCommit": "7f979e40cbcf6769a0b45ce1e1f46aa86039aa0f",
+    "foundationVersion": "pantheon-base-v0.24.1",
+    "foundationCommit": "6c73800a36b45eae245bb7ed85d2cc8eed0b2aef",
+    "recheckBeforeImplementation": true
+  },
+  "sourceRefs": [
+    "foundation-release.lock.json",
+    "frontend/src/components/graph/GraphStage.tsx",
+    "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+    "frontend/tests/smoke/business/deploy/template-experience.spec.ts"
+  ],
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "Consume official pantheon-base-v0.24.1 release assets and rebuild Ops overlay",
+      "Remove GraphStage edge-set remount fit workaround from deploy template editor",
+      "Verify handles stay inside canvas after fit/relayout without zoom-out",
+      "Refresh template workbench visual evidence and deploy smoke"
+    ],
+    "out": [
+      "Backend API, migrations, permissions, menu, audit or i18n contract changes",
+      "New GraphStage API or deploy business behavior",
+      "opsinit in-flight work"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
+      "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
+      ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/summary.md",
+      ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/commands.json",
+      ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/review.md",
+      ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      ".business-overlay-report.json",
+      "VERSION",
+      "docs/PROJECT_INHERITANCE.md",
+      "frontend/src/components/graph/GraphStage.tsx",
+      "frontend/src/core/layout/index.css",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+      "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "backend deploy API, migrations, permissions and audit contracts",
+      "opsinit uncommitted work",
+      "pantheon-base source repository"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "runtime-quality",
+      "accessibility"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Official pantheon-base-v0.24.1 assets verified and Ops lock/VERSION/rebuild synchronized with shared drift passing.",
+    "A2 GraphStage edge-set remount workaround removed; deploy template editor relies on Base '5%' padding and layout-change auto-fit.",
+    "A3 Playwright connects/deletes dependencies and saves without clicking zoom-out; all handles remain inside the canvas.",
+    "A4 Frontend type-check/lint/unit/build, deploy API/pages and template experience smoke pass.",
+    "A5 Visual evidence refreshed, independent review completed, no credential leakage."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run fetch:base-release -- --release pantheon-base-v0.24.1",
+      "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "npm run check:shared-drift",
+      "npm run check:business-overlay",
+      "npm run test:business-overlay",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "cd frontend && npm run test:smoke:business:deploy:api",
+      "cd frontend && node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/deploy-pages.spec.ts tests/smoke/business/deploy/deploy-credential-pages.spec.ts --workers=1",
+      "cd frontend && node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/template-experience.spec.ts"
+    ],
+    "runtimeEvidence": [
+      "Local real backend + MySQL/Redis with Chromium Playwright deploy template and pages smoke"
+    ],
+    "visualEvidence": {
+      "routes": [
+        "/business/deploy/template"
+      ],
+      "viewports": [
+        "1440x900",
+        "1280x900",
+        "390x844"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "submitting",
+        "success"
+      ],
+      "accessibility": [
+        "keyboard-path",
+        "visible-focus",
+        "non-color-status",
+        "reduced-motion",
+        "screen-reader-name",
+        "zoom-200"
+      ]
+    }
+  },
+  "executionRoles": {
+    "implementerPosture": "consume official v0.24.1 assets, remove Ops workaround and verify real workbench",
+    "reviewerPosture": [
+      "Base/Ops boundary and shared drift",
+      "GraphStage fit behavior and workaround removal",
+      "Playwright robustness and visual evidence"
+    ]
+  },
+  "humanGates": [
+    "Maintainer confirms v0.24.1 release and refreshed template drag canvas acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/",
+    "reviewFile": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "foundation-release"
+  },
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "pantheon-base-v0.24.1 官方资产已消费、GraphStage remount workaround 已移除、Playwright 与视觉证据通过；维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  }
+}

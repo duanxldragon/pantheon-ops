@@ -12,6 +12,8 @@ const jaJPFallback = {
   'app.slogan': '企業のデジタル化を支援',
   'app.footer': 'Pantheon Platform · エンタープライズ管理基盤',
   'app.workspace': 'プラットフォームワークスペース',
+  'app.workspace.system': 'システム管理',
+  'app.workspace.switchLabel': 'ワークスペースを切り替え',
   'app.command.title': 'プラットフォームコマンドセンター',
   'app.command.placeholder': 'メニュー、ページ、操作を検索…',
   'app.command.empty': '一致する結果がありません',

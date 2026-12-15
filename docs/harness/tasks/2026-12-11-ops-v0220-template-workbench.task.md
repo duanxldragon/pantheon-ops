@@ -2,8 +2,8 @@
 title: "Ops 部署模板工作台与 Foundation v0.22.0"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-11
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md
@@ -60,6 +60,7 @@ inheritance-sync
 ### Out
 
 - 其他业务页改版、生产资源、权限码、数据库迁移和部署 API 变更。
+- **拖拽连线画布**：本任务交付的是“列表 + 全屏工作台 + 自动分层画布 + Inspector 表单”，不包含节点面板拖入、拖拽连线、缩放/平移。维护者 2026-12-14 确认拖拽为硬需求，由后续任务 `2026-12-14-ops-deploy-template-drag-canvas` 承接；本任务保持为基线，不因后续任务改写已完成范围。
 
 ## Expected Files
 
@@ -118,4 +119,4 @@ inheritance-sync
 - [x] Verification run or exception recorded
 - [x] Evidence saved or summarized
 - [x] Review completed
-- [ ] 维护者验收通过并授权切换 Ops 基线。
+- [x] Maintainer disposition recorded 2026-12-15: abandoned/superseded by newer tasks; no separate baseline switch acceptance required.

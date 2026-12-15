@@ -663,5 +663,16 @@
   "business.deploy.workbench.monitoringPortPrefix": "端口",
   "business.deploy.workbench.postDeployLinkageTitle": "部署后联动（可选）",
   "business.deploy.workbench.showManualFingerprint": "高级：手动覆盖 SSH 指纹",
-  "business.deploy.workbench.sshPreviewPromptNoFingerprint": "选择执行凭据后将自动加载预演计划，主机 SSH 指纹会在首次连接时由服务端自动固定。"
+  "business.deploy.workbench.sshPreviewPromptNoFingerprint": "选择执行凭据后将自动加载预演计划，主机 SSH 指纹会在首次连接时由服务端自动固定。",
+  "business.deploy.template.dag.ariaLabel": "部署模板依赖图",
+  "business.deploy.template.dag.empty": "还没有步骤。从左侧拖入或点击一个步骤开始。",
+  "business.deploy.template.dag.renderError": "依赖图暂时无法渲染，请使用右侧步骤配置继续编辑。",
+  "business.deploy.template.dag.fitView": "适应画布",
+  "business.deploy.template.dag.zoomIn": "放大",
+  "business.deploy.template.dag.zoomOut": "缩小",
+  "business.deploy.template.dag.legend": "箭头从上游步骤指向依赖它的下游步骤。",
+  "business.deploy.template.palette.title": "步骤能力",
+  "business.deploy.template.palette.hint": "点击或拖入画布",
+  "business.deploy.template.dag.deleteEdge": "删除依赖边",
+  "business.deploy.template.dag.deleteEdgeConfirm": "确认删除这条依赖关系？"
 }

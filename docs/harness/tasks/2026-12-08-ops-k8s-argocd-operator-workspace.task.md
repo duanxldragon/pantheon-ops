@@ -3,7 +3,7 @@ title: "K8s 独立工作区（异常定位与集群权限核对）及 Argo CD �
 doc_type: Remediation
 layer: business
 status: Archived
-updated_at: 2026-12-08
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_K8S_MODULE_DESIGN.md
