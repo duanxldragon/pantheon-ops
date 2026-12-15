@@ -74,6 +74,27 @@
   --danger-border: color-mix(in srgb, var(--color-error) 32%, transparent);
   --status-success-soft: var(--color-success-bg);
   --status-warning-soft: var(--color-warning-bg);
+  /* Graph canvas tokens. GraphStage consumes these; business CSS must not
+     hard-code node/edge colors. Values derive from the theme tokens so light
+     and dark modes stay consistent. */
+  --graph-bg: var(--panel-muted);
+  --graph-grid: color-mix(in srgb, var(--text-tertiary) 28%, transparent);
+  --graph-node-bg: var(--panel-bg-solid);
+  --graph-node-border: var(--panel-border);
+  --graph-node-border-strong: color-mix(in srgb, var(--text-secondary) 45%, var(--panel-border));
+  --graph-node-selected-border: var(--brand-primary);
+  --graph-node-selected-ring: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  --graph-node-status-running: var(--brand-primary);
+  --graph-node-status-success: var(--color-success);
+  --graph-node-status-warning: var(--color-warning);
+  --graph-node-status-danger: var(--color-error);
+  --graph-node-status-muted: var(--text-tertiary);
+  --graph-edge: color-mix(in srgb, var(--text-tertiary) 80%, transparent);
+  --graph-edge-active: var(--brand-primary);
+  --graph-edge-error: var(--color-error);
+  --graph-edge-cycle: var(--color-error);
+  --graph-minimap-bg: var(--panel-bg-solid);
+  --graph-minimap-mask: color-mix(in srgb, var(--panel-bg-solid) 62%, transparent);
   --primary-1: 232, 243, 255;
   --primary-2: 190, 218, 255;
   --primary-3: 148, 191, 255;
@@ -2971,6 +2992,14 @@ body[arco-theme='dark'] .arco-btn-primary:not(.arco-btn-disabled):active {
   margin-bottom: 8px;
 }
 
+.app-table__view-toolbar .arco-btn {
+  min-width: var(--shell-action-bar-min-height);
+  min-height: var(--shell-action-bar-min-height);
+  padding: 0;
+  border-radius: var(--radius-action);
+  justify-content: center;
+}
+
 .app-table__view-menu {
   min-width: 260px;
 }
@@ -3408,11 +3437,11 @@ body[arco-theme='dark'] .arco-btn-primary:not(.arco-btn-disabled):active {
 
 @media (max-width: 768px) {
   .app-table__view-toolbar {
-    justify-content: stretch;
+    justify-content: flex-end;
   }
 
   .app-table__view-toolbar .arco-btn {
-    width: 100%;
+    width: var(--shell-action-bar-min-height);
     justify-content: center;
   }
 

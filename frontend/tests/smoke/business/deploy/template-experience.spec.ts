@@ -279,7 +279,7 @@ base('preserves package bindings and parameters when a template editor cannot vi
     checkSteps(saved, [first, second]);
 
     await edit.click();
-    await editor.getByRole('button', { name: '1. 第一步', exact: true }).click();
+    await editor.locator('.react-flow__node').first().click();
     const stepPackage = inspector.getByRole('combobox', { name: '步骤组件', exact: true });
     await expect(stepPackage).toBeDisabled();
     await expect(stepPackage.getByText(`${packageName} 1.30.2`, { exact: true })).toBeVisible();
@@ -350,19 +350,19 @@ test.describe('Deploy template experience', () => {
 
       const editor = page.getByRole('form', { name: '编辑任务模板' });
       const inspector = editor.getByRole('complementary');
-      const canvas = editor.locator('.deploy-dag__canvas');
-      const selectedStep = canvas.locator('.deploy-dag__node.is-active');
+      const canvas = editor.locator('.pantheon-graph-stage');
+      const selectedStep = canvas.locator('.react-flow__node.selected');
       const configureStep = editor.getByRole('button', { name: '步骤配置' });
       const configureTemplate = editor.getByRole('button', { name: '模板设置' });
       const save = editor.getByRole('button', { name: '保存' });
       await expect(canvas).toBeVisible();
       await expect(filter).toBeHidden();
       await expect(inspector).toBeHidden();
-      await expect(canvas.locator('.deploy-dag__edge')).toHaveCount(2);
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(2);
       const fullWidth = (await canvas.boundingBox())!.width;
       await page.screenshot({ path: testInfo.outputPath('template-canvas-1440.png') });
 
-      await canvas.getByRole('button', { name: '1. 第一步' }).click();
+      await canvas.locator('.react-flow__node').first().click();
       const stepName = inspector.getByRole('textbox', { name: '步骤名称' });
       await expect(stepName).toHaveValue('第一步');
       await expect(inspector.getByRole('button', { name: '上移步骤' })).toBeDisabled();
@@ -381,13 +381,13 @@ test.describe('Deploy template experience', () => {
       await expect(selectedStep).toContainText('2. 第一步');
 
       await editor.getByRole('button', { name: '新增步骤' }).click();
-      await expect(canvas.locator('.deploy-dag__node')).toHaveCount(4);
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(4);
       await expect(stepName).toBeFocused();
       await inspector.getByRole('button', { name: '删除', exact: true }).click();
       await page.locator('.arco-popconfirm:visible').getByRole('button', { name: /确定|确认/ }).click();
-      await expect(canvas.locator('.deploy-dag__node')).toHaveCount(3);
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(3);
       await expect(selectedStep).toContainText('3. 汇总步骤');
-      await canvas.getByRole('button', { name: '2. 第一步' }).click();
+      await canvas.locator('.react-flow__node').filter({ hasText: '第一步' }).first().click();
 
       await page.setViewportSize({ width: 1280, height: 900 });
       const editorHeader = editor.locator('.page-header');
@@ -495,6 +495,257 @@ test.describe('Deploy template experience', () => {
     }
   });
 
+  test('drags a palette step and connects dependencies on the canvas', async ({ page, login }, testInfo) => {
+    const headers = apiRequestHeaders(login);
+    const token = `deploy-template-drag-${Date.now()}`;
+    const fixture = await createTemplateFixture(page.request, headers, token, false);
+    let putRequests = 0;
+    const countPut = (request: { method: () => string; url: () => string }) => {
+      if (
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname === `/api/v1/business/deploy/templates/${fixture.template.id}`
+      ) {
+        putRequests += 1;
+      }
+    };
+    page.on('request', countPut);
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/deploy/template', { waitUntil: 'networkidle' });
+      const filter = page.locator('.search-toolbar input').first();
+      await filter.fill(token);
+      const row = page.getByRole('row').filter({ hasText: token });
+      await expect(row).toBeVisible();
+      await row.getByRole('button', { name: '编辑' }).click();
+
+      const editor = page.getByRole('form', { name: '编辑任务模板' });
+      const canvas = editor.locator('.pantheon-graph-stage');
+      const dropZone = editor.locator('.deploy-template-workbench__canvas-shell');
+      const inspector = editor.getByRole('complementary');
+      const closeInspectorIfOpen = async () => {
+        if (await inspector.isVisible()) {
+          await inspector.getByRole('button', { name: '关闭' }).click();
+        }
+        await expect(inspector).toBeHidden();
+      };
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(2);
+
+      await editor.locator('.deploy-template-workbench__palette-item').nth(0).click();
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(3);
+      await inspector.getByRole('button', { name: '删除', exact: true }).click();
+      await page.locator('.arco-popconfirm:visible').getByRole('button', { name: /确定|确认/ }).click();
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(2);
+
+      await editor.locator('.deploy-template-workbench__palette-item').nth(1).dragTo(dropZone);
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(3);
+      await inspector.getByRole('button', { name: '删除', exact: true }).click();
+      await page.locator('.arco-popconfirm:visible').getByRole('button', { name: /确定|确认/ }).click();
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(2);
+      await closeInspectorIfOpen();
+
+      await canvas.locator('.react-flow__node[data-id="step-0"]').focus();
+      await page.keyboard.press('Enter');
+      await expect(inspector).toBeVisible();
+      await expect(inspector.getByRole('textbox', { name: '步骤名称', exact: true })).toHaveValue('第一步');
+      await inspector.getByRole('button', { name: '关闭' }).click();
+      await expect(inspector).toBeHidden();
+
+      const handlesInsideCanvas = async () => {
+        const canvasBox = await canvas.boundingBox();
+        if (!canvasBox) return false;
+        const handles = canvas.locator('.react-flow__handle');
+        const count = await handles.count();
+        if (count === 0) return false;
+        for (let index = 0; index < count; index += 1) {
+          const box = await handles.nth(index).boundingBox();
+          if (!box) return false;
+          if (
+            box.x < canvasBox.x ||
+            box.x + box.width > canvasBox.x + canvasBox.width ||
+            box.y < canvasBox.y ||
+            box.y + box.height > canvasBox.y + canvasBox.height
+          ) {
+            return false;
+          }
+        }
+        return true;
+      };
+      const waitForCanvasSettled = async () => {
+        await expect.poll(async () => {
+          if (!(await handlesInsideCanvas())) return false;
+          await page.waitForTimeout(220);
+          return handlesInsideCanvas();
+        }, { timeout: 5000 }).toBe(true);
+      };
+      const connect = async (from: string, to: string) => {
+        await waitForCanvasSettled();
+        const source = canvas.locator(`.react-flow__node[data-id="${from}"] .react-flow__handle.source`);
+        const target = canvas.locator(`.react-flow__node[data-id="${to}"] .react-flow__handle.target`);
+        await expect(source).toBeVisible();
+        await expect(target).toBeVisible();
+        const sourceBox = await source.boundingBox();
+        const targetBox = await target.boundingBox();
+        expect(sourceBox).not.toBeNull();
+        expect(targetBox).not.toBeNull();
+        await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + sourceBox!.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(targetBox!.x + targetBox!.width / 2, targetBox!.y + targetBox!.height / 2, { steps: 12 });
+        await page.mouse.up();
+      };
+      const selectEdge = async (edgeId: string) => {
+        await waitForCanvasSettled();
+        const edge = canvas.locator(`.react-flow__edge[data-id="${edgeId}"]`);
+        await expect(edge).toHaveCount(1);
+        await canvas.scrollIntoViewIfNeeded();
+        const box = await edge.locator('.react-flow__edge-interaction').boundingBox();
+        expect(box).not.toBeNull();
+        await page.mouse.click(box!.x + 8, box!.y);
+      };
+
+      await connect('step-0', 'step-1');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+      await selectEdge('edge-0-1');
+      await editor.getByRole('button', { name: '删除依赖边', exact: true }).click();
+      await page.locator('.arco-popconfirm:visible').getByRole('button', { name: /确定|确认/ }).click();
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(0);
+      await closeInspectorIfOpen();
+
+      await connect('step-0', 'step-1');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+      await selectEdge('edge-0-1');
+      await page.keyboard.press('Delete');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(0);
+      await closeInspectorIfOpen();
+
+      await connect('step-0', 'step-1');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+      await canvas.locator('.react-flow__edge[data-id="edge-0-1"]').focus();
+      await page.keyboard.press('Enter');
+      await expect(editor.getByRole('button', { name: '删除依赖边', exact: true })).toBeVisible();
+      await page.keyboard.press('Delete');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(0);
+      await closeInspectorIfOpen();
+
+      await connect('step-0', 'step-1');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+      await connect('step-1', 'step-0');
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(2);
+      await expect(canvas.locator('.pantheon-graph-node.is-status-danger')).toHaveCount(2);
+
+      await editor.getByRole('button', { name: '保存', exact: true }).click();
+      await expect(page.locator('.arco-message-error').filter({ hasText: '循环依赖' })).toBeVisible();
+      expect(putRequests).toBe(0);
+
+      await selectEdge('edge-1-0');
+      await editor.getByRole('button', { name: '删除依赖边', exact: true }).click();
+      await page.locator('.arco-popconfirm:visible').getByRole('button', { name: /确定|确认/ }).click();
+      await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+      await expect(canvas.locator('.pantheon-graph-node.is-status-danger')).toHaveCount(0);
+      await waitForCanvasSettled();
+
+      await canvas.locator('.react-flow__node[data-id="step-0"]').click();
+      await expect(inspector).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('template-drag-light-1440.png') });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.screenshot({ path: testInfo.outputPath('template-drag-light-1280.png') });
+
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+      await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'dark');
+      await page.screenshot({ path: testInfo.outputPath('template-drag-dark-1280.png') });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.screenshot({ path: testInfo.outputPath('template-drag-dark-1440.png') });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect.poll(() => page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBeLessThanOrEqual(1);
+      await editor.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('template-drag-dark-390.png'), animations: 'disabled' });
+
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+      await page.screenshot({ path: testInfo.outputPath('template-drag-light-390.png'), animations: 'disabled' });
+
+      await page.setViewportSize({ width: 720, height: 450 });
+      await expect(editor.locator('.deploy-template-workbench__palette')).toBeVisible();
+      await expect(canvas).toBeVisible();
+      await expect.poll(() => page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('template-drag-zoom200-720.png'), animations: 'disabled' });
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const savedResponse = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === `/api/v1/business/deploy/templates/${fixture.template.id}` &&
+        response.request().method() === 'PUT',
+      );
+      await editor.getByRole('button', { name: '保存', exact: true }).click();
+      await expectSuccess<TemplateRow>(await savedResponse);
+      const saved = await expectSuccess<TemplateRow>(
+        await page.request.get(`${apiBaseUrl}/business/deploy/templates/${fixture.template.id}`, { headers }),
+      );
+      expect(saved.steps?.find((step) => step.stepCode === 'second')?.dependencies).toEqual(['first']);
+      expect(saved.steps?.find((step) => step.stepCode === 'first')?.dependencies || []).toEqual([]);
+    } finally {
+      page.off('request', countPut);
+      await page.request.delete(`${apiBaseUrl}/business/deploy/templates/${fixture.template.id}`, { headers }).catch(() => undefined);
+      await page.request.delete(`${apiBaseUrl}/business/deploy/packages/${fixture.pkg.id}`, { headers }).catch(() => undefined);
+      await page.request.delete(`${apiBaseUrl}/business/bizscope/${fixture.scope.id}`, { headers }).catch(() => undefined);
+    }
+  });
+
+  test('locates duplicate and empty step codes on the canvas and blocks save', async ({ page, login }) => {
+    const headers = apiRequestHeaders(login);
+    const token = `deploy-template-invalid-${Date.now()}`;
+    const fixture = await createTemplateFixture(page.request, headers, token, false);
+    let putRequests = 0;
+    const countPut = (request: { method: () => string; url: () => string }) => {
+      if (
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname === `/api/v1/business/deploy/templates/${fixture.template.id}`
+      ) {
+        putRequests += 1;
+      }
+    };
+    page.on('request', countPut);
+
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/deploy/template', { waitUntil: 'networkidle' });
+      await page.locator('.search-toolbar input').first().fill(token);
+      const row = page.getByRole('row').filter({ hasText: token });
+      await expect(row).toBeVisible();
+      await row.getByRole('button', { name: '编辑' }).click();
+
+      const editor = page.getByRole('form', { name: '编辑任务模板' });
+      const canvas = editor.locator('.pantheon-graph-stage');
+      const inspector = editor.getByRole('complementary');
+      await expect(canvas.locator('.react-flow__node')).toHaveCount(2);
+
+      await canvas.locator('.react-flow__node[data-id="step-0"]').click();
+      const stepCode = inspector.getByRole('textbox', { name: '步骤编码', exact: true });
+      await expect(stepCode).toHaveValue('first');
+      await stepCode.fill('second');
+      await expect(canvas.locator('.pantheon-graph-node.is-status-danger')).toHaveCount(1);
+
+      await editor.getByRole('button', { name: '保存', exact: true }).click();
+      await expect(page.locator('.arco-message-error').filter({ hasText: 'second' })).toBeVisible();
+      expect(putRequests).toBe(0);
+
+      await canvas.locator('.react-flow__node[data-id="step-1"]').click();
+      await expect(inspector.getByRole('textbox', { name: '步骤名称', exact: true })).toHaveValue('第二步');
+      await canvas.locator('.react-flow__node[data-id="step-0"]').click();
+      await expect(inspector.getByRole('textbox', { name: '步骤名称', exact: true })).toHaveValue('第一步');
+      await stepCode.fill('');
+      await expect(canvas.locator('.pantheon-graph-node.is-status-danger')).toHaveCount(1);
+
+      await editor.getByRole('button', { name: '保存', exact: true }).click();
+      await expect(page.locator('.arco-message-error').filter({ hasText: '不能为空' })).toBeVisible();
+      expect(putRequests).toBe(0);
+    } finally {
+      page.off('request', countPut);
+      await page.request.delete(`${apiBaseUrl}/business/deploy/templates/${fixture.template.id}`, { headers }).catch(() => undefined);
+      await page.request.delete(`${apiBaseUrl}/business/deploy/packages/${fixture.pkg.id}`, { headers }).catch(() => undefined);
+      await page.request.delete(`${apiBaseUrl}/business/bizscope/${fixture.scope.id}`, { headers }).catch(() => undefined);
+    }
+  });
+
   test('creates a task template from the canvas workbench', async ({ page, login }) => {
     const headers = apiRequestHeaders(login);
     const name = `deploy-template-create-${Date.now()}`;
@@ -507,7 +758,7 @@ test.describe('Deploy template experience', () => {
       const editor = page.getByRole('form', { name: '新增任务模板' });
       const save = editor.getByRole('button', { name: '保存', exact: true });
       const inspector = editor.getByRole('complementary');
-      await expect(editor.locator('.deploy-dag__node')).toHaveCount(1);
+      await expect(editor.locator('.react-flow__node')).toHaveCount(1);
       await expect(inspector).toBeHidden();
 
       await save.click();

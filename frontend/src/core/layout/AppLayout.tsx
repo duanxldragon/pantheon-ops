@@ -17,6 +17,7 @@ import {
   Layout,
   Menu,
   Message,
+  Radio,
   Space,
   Tooltip,
   Typography,
@@ -58,7 +59,14 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { usePermission } from '../../hooks/usePermission';
 import { useRefreshPolling, useRefreshSubscription } from '../refresh/refreshBus';
 import { getShellHomePath } from '../router/defaultPath';
-import { findRouteByPath, systemRouteTitleMap } from '../router/modules';
+import { findRouteByPath, registeredModules, systemRouteTitleMap } from '../router/modules';
+import {
+  collectShellWorkspaces,
+  hasMenuPath,
+  resolveAccessibleWorkspaces,
+  resolveWorkspaceForPath,
+  type ShellWorkspaceEntry,
+} from '../workspace/registry';
 import { usePlanEntitlements } from '../entitlements/usePlanEntitlements';
 import { formatDateTime } from '../format/dateTime';
 import { renderMenuIcon } from '../menu/icon';
@@ -1043,6 +1051,39 @@ function CommandResults({
   );
 }
 
+function ShellWorkspaceSwitch({
+  activeKey,
+  onSwitch,
+  t,
+  workspaces,
+}: Readonly<{
+  activeKey?: string;
+  onSwitch: (key: string) => void;
+  t: TranslateLabel;
+  workspaces: ShellWorkspaceEntry[];
+}>) {
+  if (workspaces.length <= 1) {
+    return null;
+  }
+  return (
+    <div className="app-shell__workspace-switch">
+      <Radio.Group
+        type="button"
+        size="small"
+        value={activeKey}
+        aria-label={t('app.workspace.switchLabel')}
+        onChange={(value) => onSwitch(String(value))}
+      >
+        {workspaces.map((workspace) => (
+          <Radio key={workspace.key} value={workspace.key}>
+            {t(workspace.titleKey)}
+          </Radio>
+        ))}
+      </Radio.Group>
+    </div>
+  );
+}
+
 interface BaseLayoutProps {
   homePath?: string;
 }
@@ -1171,6 +1212,32 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
     hasPerm,
     isAdmin,
   });
+  const shellWorkspaces = useMemo(() => collectShellWorkspaces(registeredModules), []);
+  const accessibleWorkspaces = useMemo(
+    () =>
+      resolveAccessibleWorkspaces(shellWorkspaces, {
+        isAdmin,
+        hasPerm,
+        hasMenuEntry: (path) => hasMenuPath(visibleMenuTree, path),
+        isPathAccessible,
+      }),
+    [hasPerm, isAdmin, isPathAccessible, shellWorkspaces, visibleMenuTree],
+  );
+  const activeWorkspace = useMemo(
+    () => resolveWorkspaceForPath(accessibleWorkspaces, location.pathname),
+    [accessibleWorkspaces, location.pathname],
+  );
+  const handleWorkspaceSwitch = useCallback(
+    (key: string) => {
+      const target = accessibleWorkspaces.find((workspace) => workspace.key === key);
+      if (!target || target.key === activeWorkspace?.key) {
+        return;
+      }
+      setMobileNavOpen(false);
+      navigate(target.homePath);
+    },
+    [accessibleWorkspaces, activeWorkspace?.key, navigate],
+  );
 
   const syncShellActivity = useCallback((value: number) => {
     lastActivityAtRef.current = value;
@@ -1943,6 +2010,12 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
               onToggleMobileNav={() => setMobileNavOpen((value) => !value)}
               siteLogo={publicSettings.siteLogo}
               t={t}
+            />
+            <ShellWorkspaceSwitch
+              activeKey={activeWorkspace?.key}
+              onSwitch={handleWorkspaceSwitch}
+              t={t}
+              workspaces={accessibleWorkspaces}
             />
             <div className="app-shell__header-meta">
               <LayoutBreadcrumb

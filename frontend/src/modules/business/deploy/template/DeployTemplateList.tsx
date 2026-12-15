@@ -1,4 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -40,6 +53,9 @@ import {
   TABLE_COLUMN_WIDTH,
   buildStandardPagination,
   useGovernanceRail,
+  type GraphStageEdge,
+  type GraphStageLabels,
+  type GraphStageNode,
 } from '../../../../components';
 import { usePermission } from '../../../../hooks/usePermission';
 import BusinessPageHeader from '../../shared/BusinessPageHeader';
@@ -62,7 +78,16 @@ import {
   getDeployFixedTemplateCatalogEntry,
   isDeployComponentStepType,
 } from '../catalog';
-import { analyzeTemplateDag, type TemplateDagIssue } from './dag';
+import { analyzeTemplateDag } from './dag';
+import {
+  buildDeployGraphEdges,
+  buildDeployGraphNodes,
+  deployGraphNodeId,
+  formatDeployDagIssue,
+  parseDeployGraphEdgeIndexes,
+  parseDeployGraphNodeIndex,
+  type DeployGraphStep,
+} from './DeployGraphAdapter';
 import TemplateDagCanvas from './TemplateDagCanvas';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import '../../../../assets/list-page.css';
@@ -86,6 +111,8 @@ import {
   type TemplateFormValues,
   type TemplateStepType,
 } from './deployTemplateListForm';
+
+const GraphStage = lazy(() => import('../../../../components/graph/GraphStage'));
 
 const CONDITION_TYPES = ['always', 'on_success', 'on_failure', 'on_changed', 'param_equals'] as const;
 const FAILURE_POLICIES = ['fail_fast', 'continue_hosts', 'continue_steps'] as const;
@@ -126,6 +153,67 @@ function createScriptStep(stepNumber: number, action: TemplateFormValues['defaul
     continueOnHostFailure: false,
     platformScripts: {},
   };
+}
+
+const TEMPLATE_STEP_DRAG_MIME = 'application/x-pantheon-template-step-type';
+
+const TEMPLATE_PALETTE_ITEMS: Array<{ type: TemplateStepType; labelKey: string }> = [
+  { type: 'package', labelKey: 'business.deploy.template.stepType.package' },
+  { type: 'script', labelKey: 'business.deploy.template.stepType.script' },
+  ...deployComponentStepTypes.map((type) => ({
+    type,
+    labelKey: `business.deploy.template.stepType.${type}`,
+  })),
+];
+
+function isTemplateStepType(value: string): value is TemplateStepType {
+  return value === 'package' || value === 'script' || isDeployComponentStepType(value);
+}
+
+function createStepForType(
+  stepNumber: number,
+  stepType: TemplateStepType,
+  action: TemplateFormValues['defaultAction'],
+  defaultPackageId?: number,
+) {
+  const base = { ...createScriptStep(stepNumber, action), stepType };
+  if (stepType === 'package') {
+    return defaultPackageId ? { ...base, packageId: defaultPackageId } : base;
+  }
+  if (stepType === 'script') {
+    return base;
+  }
+  const entry = getDeployComponentTemplateEntry(stepType);
+  return {
+    ...base,
+    parameterValues: buildInitialTemplateValues(
+      entry ? buildDeployTemplateDefaultParameters(entry.code) : {},
+    ),
+  };
+}
+
+interface DeployGraphBoundaryProps {
+  children: ReactNode;
+  resetKey: string;
+  fallback: ReactNode;
+}
+
+class DeployGraphBoundary extends Component<DeployGraphBoundaryProps, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidUpdate(prevProps: DeployGraphBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.failed) {
+      this.setState({ failed: false });
+    }
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 function resolveStepTemplateEntry(
@@ -541,6 +629,7 @@ export default function DeployTemplateList() {
   const watchedSteps = Form.useWatch('steps', form);
   const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
   const [inspectorPanel, setInspectorPanel] = useState<InspectorPanel | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [focusTarget, requestFocus] = useState<{ id: string; field?: string }>();
   const savingRef = useRef(false);
   const dagCheck = useMemo(() => analyzeTemplateDag(watchedSteps), [watchedSteps]);
@@ -614,31 +703,178 @@ export default function DeployTemplateList() {
     revealEditorField(`steps[${steps.length}].stepName`);
   };
 
-  const removeStepDependency = (stepIndex: number, dependency: string) => {
-    const formApi = form as unknown as {
-      getFieldValue: (path: string) => unknown;
-      setFieldValue: (path: string, value: unknown) => void;
-    };
-    const current = formApi.getFieldValue(`steps[${stepIndex}].dependencies`);
-    const next = (Array.isArray(current) ? current : []).filter((item) => String(item) !== dependency);
-    formApi.setFieldValue(`steps[${stepIndex}].dependencies`, next);
-    setActiveStepIndex(stepIndex);
+  const addStepOfType = (stepType: TemplateStepType) => {
+    const steps = (form.getFieldValue('steps') as TemplateFormValues['steps']) || [];
+    const defaultAction = form.getFieldValue('defaultAction') as TemplateFormValues['defaultAction'];
+    const defaultPackageId = Number(form.getFieldValue('packageId') || selectedDefaultPackageId || 0) || undefined;
+    let stepNumber = steps.length + 1;
+    while (dagCheck.nodes.some(({ code }) => code === `step_${stepNumber}`)) stepNumber += 1;
+    form.setFieldValue('steps', [
+      ...steps,
+      createStepForType(stepNumber, stepType, defaultAction, defaultPackageId),
+    ]);
+    revealEditorField(`steps[${steps.length}].stepName`);
   };
 
-  const formatDagIssue = (issue: TemplateDagIssue): string => {
-    switch (issue.kind) {
-      case 'empty':
-        return t('business.deploy.template.dag.error.empty', { index: issue.index + 1 });
-      case 'duplicate':
-        return t('business.deploy.template.dag.error.duplicate', { step: issue.code });
-      case 'self':
-        return t('business.deploy.template.dag.error.self', { step: issue.code });
-      case 'unknown':
-        return t('business.deploy.template.dag.error.unknown', { step: issue.code, dependency: issue.dependency });
-      case 'cycle':
-        return t('business.deploy.template.dag.error.cycle', { step: issue.code });
+  const handlePaletteDragStart = (
+    event: DragEvent<HTMLButtonElement>,
+    stepType: TemplateStepType,
+  ) => {
+    event.dataTransfer.setData(TEMPLATE_STEP_DRAG_MIME, stepType);
+    event.dataTransfer.effectAllowed = 'copy';
+  };
+
+  const handleCanvasDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const stepType = event.dataTransfer.getData(TEMPLATE_STEP_DRAG_MIME);
+    if (isTemplateStepType(stepType) && canSave && !submitting) {
+      addStepOfType(stepType);
     }
   };
+
+  const handleGraphNodeSelect = (nodeId: string | null) => {
+    if (!nodeId) {
+      setSelectedEdgeId(null);
+      setActiveStepIndex(null);
+      setInspectorPanel((current) => (current === 'step' ? null : current));
+      return;
+    }
+    const index = parseDeployGraphNodeIndex(nodeId);
+    if (index === null) return;
+    setSelectedEdgeId(null);
+    focusStep(index);
+  };
+
+  const handleGraphEdgeSelect = (edgeId: string | null) => {
+    if (!edgeId) {
+      setSelectedEdgeId(null);
+      return;
+    }
+    const indexes = parseDeployGraphEdgeIndexes(edgeId);
+    if (!indexes) return;
+    setSelectedEdgeId(edgeId);
+    setActiveStepIndex(indexes.toIndex);
+    setInspectorPanel('step');
+  };
+
+  const handleGraphKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target as HTMLElement | null;
+    const node = target?.closest<HTMLElement>('.react-flow__node[data-id]');
+    if (node) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleGraphNodeSelect(node.dataset.id ?? null);
+      return;
+    }
+    const edge = target?.closest<HTMLElement>('.react-flow__edge[data-id]');
+    if (edge?.dataset.id) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleGraphEdgeSelect(edge.dataset.id);
+    }
+  };
+
+  const addGraphDependency = (source: string, target: string) => {
+    if (!canSave || submitting) return;
+    const sourceIndex = parseDeployGraphNodeIndex(source);
+    const targetIndex = parseDeployGraphNodeIndex(target);
+    if (sourceIndex === null || targetIndex === null || sourceIndex === targetIndex) return;
+    const steps = (form.getFieldValue('steps') as TemplateFormValues['steps']) || [];
+    const sourceCode = String(steps[sourceIndex]?.stepCode ?? '').trim();
+    if (!sourceCode || targetIndex >= steps.length) return;
+    const current = steps[targetIndex]?.dependencies || [];
+    if (current.some((dependency) => String(dependency).trim() === sourceCode)) return;
+    const formApi = form as unknown as {
+      setFieldValue: (path: string, value: unknown) => void;
+    };
+    formApi.setFieldValue(`steps[${targetIndex}].dependencies`, [...current, sourceCode]);
+    setActiveStepIndex(targetIndex);
+  };
+
+  const removeGraphDependency = useCallback((edgeId: string) => {
+    if (!canSave || submitting) return;
+    const indexes = parseDeployGraphEdgeIndexes(edgeId);
+    if (!indexes) return;
+    const steps = (form.getFieldValue('steps') as TemplateFormValues['steps']) || [];
+    const sourceCode = String(steps[indexes.fromIndex]?.stepCode ?? '').trim();
+    if (!sourceCode || indexes.toIndex >= steps.length) return;
+    const current = steps[indexes.toIndex]?.dependencies || [];
+    const formApi = form as unknown as {
+      setFieldValue: (path: string, value: unknown) => void;
+    };
+    formApi.setFieldValue(
+      `steps[${indexes.toIndex}].dependencies`,
+      current.filter((dependency) => String(dependency).trim() !== sourceCode),
+    );
+    setActiveStepIndex(indexes.toIndex);
+    setSelectedEdgeId(null);
+  }, [canSave, form, submitting]);
+
+  const deleteSelectedGraphEdge = useCallback(() => {
+    if (!selectedEdgeId) return;
+    removeGraphDependency(selectedEdgeId);
+  }, [removeGraphDependency, selectedEdgeId]);
+
+  useEffect(() => {
+    if (!selectedEdgeId) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          'input, textarea, select, [contenteditable="true"], [role="combobox"], button, a, [role="button"], .arco-switch, .arco-popconfirm',
+        )
+      ) {
+        return;
+      }
+      if (!canSave || submitting) return;
+      event.preventDefault();
+      deleteSelectedGraphEdge();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [canSave, deleteSelectedGraphEdge, selectedEdgeId, submitting]);
+
+  const activeStepCode = activeStepIndex === null || activeStepIndex >= (watchedSteps || []).length
+    ? null
+    : deployGraphNodeId(activeStepIndex);
+
+  const templateGraphNodes = useMemo<GraphStageNode[]>(
+    () =>
+      buildDeployGraphNodes(
+        (watchedSteps || []) as DeployGraphStep[],
+        dagCheck,
+        t,
+      ),
+    [dagCheck, t, watchedSteps],
+  );
+
+  const templateGraphEdges = useMemo<GraphStageEdge[]>(
+    () => buildDeployGraphEdges(dagCheck),
+    [dagCheck],
+  );
+
+  const templateGraphResetKey = useMemo(
+    () => templateGraphEdges.map((edge) => edge.id).join('|') || 'empty',
+    [templateGraphEdges],
+  );
+
+  const templateGraphLabels = useMemo<GraphStageLabels>(
+    () => ({
+      ariaLabel: t('business.deploy.template.dag.ariaLabel', {
+        defaultValue: t('business.deploy.template.dag.title'),
+      }),
+      empty: t('business.deploy.template.dag.empty'),
+      error: t('business.deploy.template.dag.renderError'),
+      fitView: t('business.deploy.template.dag.fitView'),
+      zoomIn: t('business.deploy.template.dag.zoomIn'),
+      zoomOut: t('business.deploy.template.dag.zoomOut'),
+      zoomLevel: (percent) => `${percent}%`,
+      legend: t('business.deploy.template.dag.legend'),
+    }),
+    [t],
+  );
 
   const packageMap = useMemo(
     () => new Map(canViewPackages ? packages.map((item) => [item.id, item]) : []),
@@ -740,6 +976,7 @@ export default function DeployTemplateList() {
     setEditing(row);
     setActiveStepIndex(null);
     setInspectorPanel(null);
+    setSelectedEdgeId(null);
     setSelectedDefaultPackageId(row?.packageId || undefined);
     form.resetFields();
     form.setFieldsValue(values);
@@ -764,6 +1001,7 @@ export default function DeployTemplateList() {
 
   const closeEditor = () => {
     setVisible(false);
+    setSelectedEdgeId(null);
     form.resetFields();
     requestFocus({ id: 'deploy-template-list-heading' });
   };
@@ -772,7 +1010,7 @@ export default function DeployTemplateList() {
     if (!canSave || savingRef.current) return;
     const dag = analyzeTemplateDag(values.steps);
     if (dag.issues.length > 0) {
-      Message.error(formatDagIssue(dag.issues[0]));
+      Message.error(formatDeployDagIssue(t, dag.issues[0]));
       revealEditorField(`steps[${dag.firstErrorIndex}].stepCode`);
       return;
     }
@@ -1019,18 +1257,93 @@ export default function DeployTemplateList() {
         />
         {!canSave ? <Alert type="warning" content={t('common.forbidden')} /> : null}
         <fieldset className="deploy-template-workbench__body" disabled={submitting || !canSave}>
-          <TemplateDagCanvas
-            dagCheck={dagCheck}
-            activeStepIndex={activeStepIndex}
-            formatIssue={formatDagIssue}
-            onFocusStep={focusStep}
-            onRemoveDependency={removeStepDependency}
-            actions={(
-              <Button size="small" icon={<IconPlus />} onClick={addStep}>
-                {t('business.deploy.template.addStep')}
-              </Button>
-            )}
-          />
+          <section
+            className="deploy-template-workbench__palette"
+            aria-label={t('business.deploy.template.palette.title')}
+          >
+            <div className="deploy-template-workbench__palette-head">
+              <Typography.Text className="ops-text-strong">
+                {t('business.deploy.template.palette.title')}
+              </Typography.Text>
+              <Typography.Text
+                type="secondary"
+                className="deploy-template-workbench__palette-hint"
+              >
+                {t('business.deploy.template.palette.hint')}
+              </Typography.Text>
+            </div>
+            <div className="deploy-template-workbench__palette-list">
+              {TEMPLATE_PALETTE_ITEMS.map((item) => (
+                <button
+                  key={item.type}
+                  type="button"
+                  className="deploy-template-workbench__palette-item"
+                  draggable={canSave && !submitting}
+                  onDragStart={(event) => handlePaletteDragStart(event, item.type)}
+                  onClick={() => addStepOfType(item.type)}
+                  disabled={!canSave || submitting}
+                >
+                  <Tag size="small" color={templateStepTypeColorMap[item.type] || 'gray'}>
+                    {t(item.labelKey, { defaultValue: item.type })}
+                  </Tag>
+                </button>
+              ))}
+            </div>
+          </section>
+          <div
+            className="deploy-template-workbench__canvas-shell"
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes(TEMPLATE_STEP_DRAG_MIME)) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'copy';
+              }
+            }}
+            onDrop={handleCanvasDrop}
+            onKeyDownCapture={handleGraphKeyDownCapture}
+          >
+            <DeployGraphBoundary
+              resetKey={templateGraphResetKey}
+              fallback={<TemplateDagCanvas dagCheck={dagCheck} readOnly />}
+            >
+              <Suspense fallback={<PageLoading />}>
+                <GraphStage
+                  nodes={templateGraphNodes}
+                  edges={templateGraphEdges}
+                  labels={templateGraphLabels}
+                  layout="layered"
+                  layoutOptions={{ nodeWidth: 240, nodeHeight: 112 }}
+                  selectedNodeId={activeStepCode}
+                  selectedEdgeId={selectedEdgeId}
+                  readOnly={!canSave || submitting}
+                  onNodeSelect={handleGraphNodeSelect}
+                  onEdgeSelect={handleGraphEdgeSelect}
+                  onConnect={(source, target) => addGraphDependency(source, target)}
+                  onEdgeDelete={removeGraphDependency}
+                  toolbar={(
+                    <Space size={8}>
+                      <Button size="small" icon={<IconPlus />} onClick={addStep}>
+                        {t('business.deploy.template.addStep')}
+                      </Button>
+                      {selectedEdgeId ? (
+                        <Popconfirm
+                          title={t('business.deploy.template.dag.deleteEdgeConfirm')}
+                          onOk={deleteSelectedGraphEdge}
+                        >
+                          <Button
+                            size="small"
+                            status="danger"
+                            icon={<IconDelete />}
+                          >
+                            {t('business.deploy.template.dag.deleteEdge')}
+                          </Button>
+                        </Popconfirm>
+                      ) : null}
+                    </Space>
+                  )}
+                />
+              </Suspense>
+            </DeployGraphBoundary>
+          </div>
           <aside id={INSPECTOR_ID} className="deploy-template-workbench__inspector" aria-labelledby={INSPECTOR_TITLE_ID} hidden={inspectorPanel === null}>
             <div className="deploy-template-workbench__inspector-head">
               <h2 id={INSPECTOR_TITLE_ID} tabIndex={-1}>{inspectorTitle}</h2>

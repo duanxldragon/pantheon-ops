@@ -10,7 +10,7 @@
     "business/observability",
     "business/cmdb"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",
@@ -169,5 +169,15 @@
     "changeRef": "none",
     "planRefs": []
   },
-  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/review.md",
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "服务目录去重、部署实例到监控联动已完成单测、真机 115 验收和独立评审；历史记录的 Base 侧栏修复已随 v0.21.0+ 消费，维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  }
 }

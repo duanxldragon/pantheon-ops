@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "e443f385621e0308f852bd9301b60dcb0e3f9471",
+  "baseCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -128,11 +128,11 @@
     },
     {
       "path": ".github/workflows/quality.yml",
-      "sha256": "c715362fce9177884ddaddb65c891451af5e374eeb51309caa9dda175977f1db"
+      "sha256": "a825bf6b63aca1e2b302e1471ef57d4f378e32fd64362de50b17095bb0fb2d46"
     },
     {
       "path": ".github/workflows/security.yml",
-      "sha256": "dfcfb2ed9df510fe51f7d1e6c6c2b82177c02d27f792f98c5de2bd7da0d494ae"
+      "sha256": "ec2b9ef8b878890973ba038f611498235df5e8cf190480d4cd508c2e193887e1"
     },
     {
       "path": ".github/workflows/sonarcloud.yml",
@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "9efefaf786b2c0ffffebf715905d5668cc5a728b0c2e56708066647d84bb557b"
+      "sha256": "c2781e49d763f037d9b4ee5e4c9c05f8408085db084e80c44c4f036a8f809ee3"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "8c44a0ceeafa26b80d80862a91d8fc179f7b0dd559818b8ed3c641da3f1e95f5"
+      "sha256": "6beb0eda1bc592d6bee5425793c56f4d70944633efd5192c7eeb21b3ceb6ecd4"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -8404,7 +8404,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-19-ten-package-acceptance/providers-docker-launch.json",
-      "sha256": "56710b859deeb1a6e5ddd9fcdf8e9068ba78cb0e5c3e89a80c8e851c073b0189"
+      "sha256": "edf7e66e010b3af051722d1e6b67f1d53a1ef894c1f0374b176d8db5a1ab8642"
     },
     {
       "path": ".harness/evidence/2026-11-20-live-ui-verification/00-home.png",
@@ -8660,35 +8660,35 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-green-20261122-162532.json",
-      "sha256": "044e554a79dd4292cdc36e43465884140c502d86acd8195eafde2f2f51309693"
+      "sha256": "7e988f1cfb2e5a658e94f1e3161a6c148cfbf73b7d1edb133a0ab75692c0a17b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-green-20261122-172253.json",
-      "sha256": "1cafe65269b60a8e3a4fb5d010d0b97730c8a9a85c1c755ced2a33836a6367b9"
+      "sha256": "d3b4a9e3e58e4b262e9dbf9a4196ee21bf39c426ce2c2e9bba23c8dec1b811d7"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-live-20261122-182309.json",
-      "sha256": "23a413760020dc604c42d4558ae0ad76c47a8cdadc6ad991b8ebc75f08f88742"
+      "sha256": "85b421d0a360cbea4233ae39a057efa41f30321b2e94bf1978a9345d2ce5ade8"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-package-20261122-162906.json",
-      "sha256": "b300c6ab9814ee1779e3194432aac0a96df862e96c70e35e6f30ea364c41c687"
+      "sha256": "3a14de8ceeab8db802d2d56c81584c39589c9827962b5d6d71d95b92671d41a1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-package-20261122-172553.json",
-      "sha256": "ace760a7aeb8b495c9d0cea5c937cd7ef684cb1d4ffb0963af1bc861c8192464"
+      "sha256": "fcfeaaeb6870205cf9180887c1caedd58ad3b58f5a006005909b4be0388e59b2"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-package-20261122-182356.json",
-      "sha256": "15f9605190ccce1ec1848e36ca412373a98cbabb216fc1cffec9e9a8a39e0228"
+      "sha256": "b24653fbe3427830f5bf80edbb0daed78fd27d453d35beed5abc8e59f1cafbc4"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-red-20261122-161909.json",
-      "sha256": "5f6c2b08635566ee383ed8f56e3c1f454c2eca904e8fdb28d2535e0f9849e293"
+      "sha256": "fb02a5c9f9b452f5314c481b3133062a78eae65e81aee46d0a22febab23d2717"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-fix-red-20261122-162342.json",
-      "sha256": "0992b31c36f05f09c5229cf82afc225d6cef793e30335d3b4ee4a8a6f98d18d7"
+      "sha256": "b3dcf5698571a9d680caf7c4cdaa098b5da384c040e8731d02604abec8bc26bb"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-redis-config-green-20261122-092412.json",
@@ -8700,11 +8700,11 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-render-export-20261122-170659.json",
-      "sha256": "f24d04f8a303d7dc4defb6375e089f0fd223fd78960552a6011d48ef1f07fd59"
+      "sha256": "15fb1562702706899b43b549a3c8c61a353c4e66f9ebe0e6a5410e173fec88df"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-render-export-20261122-172253.json",
-      "sha256": "451125c6a662cd75947b63dcabc74fec9128906ef7b7e4c67a16d4f493887699"
+      "sha256": "a79af1462eef261f480ce00b6121df98530dc5ef2c8ba2f5030a9152d66ee796"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-apparatus/deploy_fixed_safety_overlay_test.go.txt",
@@ -8712,11 +8712,11 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-apparatus/overlay.json",
-      "sha256": "def21a1ef6a9cbcc9c915c8a25d2162359c19afe777ebeb4d013af40444f6fb8"
+      "sha256": "c577cb8cd10dee2b2bf824c3dad61f83b3a4853ecc49e18a0eb12aab03e588fd"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-apparatus/source-before.json",
-      "sha256": "5f5c0e4c49e52cd1ad4711953f47a6d58afff37968d581057714f8fd7d17218d"
+      "sha256": "48c59a7c52812987a395d7788cdac2dacddb725632a9e931765604043251fd0e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-lanes.json",
@@ -8732,15 +8732,15 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-tests-20261122-152845.json",
-      "sha256": "4bccfc2b76b6eca9e9378b93629e75f1ac1969761787c8a195d75bcc455a0145"
+      "sha256": "bb9871d0bb53011266160e541c9b6501027080eca2f4ed590aeb99159c6c9aaa"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-round2-tests-20261122-155917.json",
-      "sha256": "92fd434b6003f0fc65c52953ca5d7a6253a77af7547637dd102398709863b3fa"
+      "sha256": "0f80ecc452fbcd94c8476c2fff0367810bf416da02a1c593712139ece6b08990"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-runtime-apparatus/binding.json",
-      "sha256": "02e9403d69e36ef337e4d38d2b55994a496a7cfb550294f1ab7bf2ce3c4e67bb"
+      "sha256": "a48488cd393c1692bb8dfff747155dd25252eb7a3b1e6e5c5d0476b499f07e2f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-runtime-apparatus/deploy_fixed_runtime_overlay_test.go.txt",
@@ -8752,7 +8752,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-runtime-apparatus/overlay.json",
-      "sha256": "e597571a92d4a533f01ed40a30077307366ae8249153d84963b7c2257a97015a"
+      "sha256": "802a4f85cdae291185c1bb91cd9312f6397ba81e1a37ca08912ec52bce37fb0e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-deploy-fixed-template-security/codex-runtime-apparatus/plain-password.sh",
@@ -9040,259 +9040,259 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-05.process.json",
-      "sha256": "aa7b65e77798faa3bc61a02ccdf15eda100124a9b4d962d5553adf99eef74eea"
+      "sha256": "9c0191b813f42322ff1dcb8fd8be7318e392ddefef8be8bda31a6244579150e6"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-05.status.json",
-      "sha256": "e586152cb19e8bc6743288b7d199a25bf0e8a8fa0348ddfb1307b511409ba58c"
+      "sha256": "6a3fa033fbe1a04dd0c46fe09e1416ce1d7e2cbea47ef4c9b16fa82e85a4ff64"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-bounded-10.process.json",
-      "sha256": "75f904c8fe71f4a20dd477044567fd3a0940e65067a3a8849c26dc7745a01686"
+      "sha256": "de319ef3701ead04f8a5bd75be84a75097db11b2d5d9ff56ca4985b64bec1fc0"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-bounded-10.status.json",
-      "sha256": "1e1ab5f0d659200889429cf18423e89fac3f1e7a5c42b39b3e783898fdd45160"
+      "sha256": "aa080d9ed404c7988d8d967ef3c7ac2a329125f5360a4329256eff5ee448551e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-finish-15.process.json",
-      "sha256": "511f7b5f8bb432a2cceae4f4f9e1bd4cbfe94c4e1164b8784ed5f1d70bf9e334"
+      "sha256": "1807206f10ca4a6f9bf308e1211a80a71087c464617ef8d9062c20ef16b29a74"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-finish-15.status.json",
-      "sha256": "302e30291f7fda4765989bcf773137c3b2a7f611c9b346be454d08d11f1d0e6f"
+      "sha256": "15026798af33c3649001f02ef95420e4b5d2ac2a738b5be0d6430fcd30e13a7e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-main-19.process.json",
-      "sha256": "f2a1d7269bb5f01c4d99d4c4cd0c3db5fbd50a0ce416d530fcd2fdee6fa5adab"
+      "sha256": "2895ee00eb123019699b7db0072f4bbb3c56b420051e5fc108e47c3c603fb7e7"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-main-19.status.json",
-      "sha256": "10d21b1222732be35ad0ac1693d914113744c9dfc837656ad2558548e47908a1"
+      "sha256": "633acc2733f7d66ce5fb889882ccbcff2fedcd7a457cafcc05261eff16b4babe"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-review-13.process.json",
-      "sha256": "4fd2841553489051ed32dc6fe43783c426adefeec5513eff36491efc830ce202"
+      "sha256": "81b8fa370e5030685e503cc2f9b1b10639d0139eb86d000192fb69b60298875b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-review-13.status.json",
-      "sha256": "5dc43e93b25ea42bdd81c5f66dfd7b8b92353a05b7295e0f9c18e8bfc480b72e"
+      "sha256": "3124c100cfbe56d72d14b748f6a665df3550580352b06a4869a0c6531eaf91aa"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-ui-edit-22.process.json",
-      "sha256": "93c26af2d91b0aa78fdd5a3b1eb1dbfc98b7cdf25ba24fadff15d3eaf42cc6a2"
+      "sha256": "32f32bdfa4d43d960c8233b48b83ea6b2080a43e7aed6e340dfb021861d217fa"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-ui-edit-22.status.json",
-      "sha256": "b648f39b9164ffc6bb3b60230abf13a434b195826361310f8a637ec1145f038b"
+      "sha256": "7505e30a16fceafa4f1ef9cb7aa1ad79b402d7999e8c29614ea8f6447344afb1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-write-08.process.json",
-      "sha256": "ff3e9c668667db1d06752372e51094b97cb646c85130d98adcaac97d88d2f6ea"
+      "sha256": "d71842112e65deec817d991bc325cd9e3a23d90dddfbf9094faafd696ea88763"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-cmdb-write-08.status.json",
-      "sha256": "787c47266f76dd6f45d5882cae6c0840d58b4686d226dde7d3e19554ab9d8569"
+      "sha256": "020d993821d7e584bfc5907058268aa4c3664ffd5a67de80dd702e787cfec8fa"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-fixed-security-20.process.json",
-      "sha256": "aafd61b170c11d9cc3ca3d5f098a5f959f91be9f293495bf07943bcab8e7e015"
+      "sha256": "8836c79c5d49761beb7b29700e44a6d95ea795835433cfe19d20f2bb478f41b2"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-fixed-security-20.status.json",
-      "sha256": "463d973d4f98571081c2351c35eed2ed8c12adbd17209f8047ed90d27b0f9627"
+      "sha256": "4f249e0b56ee3a3e31bd7b1b98c936410243a0816971f27f224ab87bd44314d1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-fixed-security-write-21.process.json",
-      "sha256": "40659fc9db29ea6890b92db0a0df862a8dca1081ae5da45bc70f5890fbb58f29"
+      "sha256": "b1f22b2814a5a97ca7ffed5db0eabf09e85463117b9b5757e808c8edf68516b3"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-fixed-security-write-21.status.json",
-      "sha256": "b7a8f86c56f791418597f9ada50f216e461d933b4d7b9e234718c257c2c232c5"
+      "sha256": "a36003ecfa8bf0757cf0bdb49dfcfa7a00e346131283e693507fa6130b0553b7"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-intake-01.process.json",
-      "sha256": "382ded366f83cb94b8c8ffaf372786baf5ba08f07d1f9ada89d5d21cd6b2e116"
+      "sha256": "4ca72aeafe52240314f3ac4303860ae22729c7a94dcf9064f37a01bf7d50e819"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-intake-01.status.json",
-      "sha256": "83bc17cccc1503dc503c76e9e72ff8b546c5f07c49de62e4a24dbe79548f9d29"
+      "sha256": "84028b79cfbafdb7c27924c8a748a2347617ebd5ec8daf540253a6e74a220b73"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-fallback-29.process.json",
-      "sha256": "db2881a2d418d09beb076373520462c0dbefe12fdbf72da6c43177c76bfaa07f"
+      "sha256": "a47ea5a22966c3660c5c673878e300e21ec98d3454eea709a0dd3f6df5d759ea"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-fallback-29.status.json",
-      "sha256": "b403ebf74793f401044159c7a6e0ee7f9ea3796497737fae961fe0603df649ae"
+      "sha256": "c459f75f84e13ce6d4ba64ea7eebc52d6f5e9d7f6396e1a50c05e4c9a3a3a9b1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-fallback-30.process.json",
-      "sha256": "e77bcd3f45b5c129f8792e083a32fcffbb7c3d3ef07f4c414c21f17da3dea618"
+      "sha256": "f531ec886111aa9492cd9fd28ae02d9a6a7a77e74b5e33520f1ef0184482011a"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-fallback-30.status.json",
-      "sha256": "34ed4d136c5f2149ca5ded6fe6d2a8c397b43b822a14a91d9dccd85dc7a1c1ff"
+      "sha256": "f40ba6cab6eef2868088f91e961ea1aef5b6ece2eb7213540469fee9825a13ea"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-finish-27.process.json",
-      "sha256": "05022beb1f83a2eeff309d7f4dfd76d3a52284ae80116d93cdd7107fca2e20fe"
+      "sha256": "b42c45d46b123c42304ac57ddf41cfed7e3c31fcf5c9935ca2912dc4daa43aa7"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-finish-27.status.json",
-      "sha256": "80f58881459981e0166c0ff4838e01c850be6b6dd16e6a9f02d41e26c95e8fdc"
+      "sha256": "5bd6a3a3ea9b3af1de74b2f44299a8da7d5c9cd453fcc23226bf9282f3f2b70e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-live-fix-23.process.json",
-      "sha256": "1f99a0c092e64b52cfcea2df492a5a903ad2a642ba9aec256c9daa79ee15888f"
+      "sha256": "7086ab0f4361a6c6892e9cc77012d21effd8c947100381691f8eb640915a645b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-live-fix-23.status.json",
-      "sha256": "3034de08fcbe792b474756a12e431b3f2b084c5b64fd081612e7a5cf63d88dba"
+      "sha256": "ed3f5447e2020b950d4fa4a7044a8beaac80e15ecac3652b7a0c18e2065aaa52"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-release-31.process.json",
-      "sha256": "b3a986012ec821540ac236201ff87b6d9e83ae5128618d78aaad54a981400728"
+      "sha256": "59762bca96ac5a077134813d831df793648ab5876b20b1f615746405f09e073e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-release-31.status.json",
-      "sha256": "6e164539bd5590947637219168b37128b5a657360d2887b6771348f779288f6b"
+      "sha256": "f146e8bfba7a6350f524965925210680b3f77b0a405ed73f49dbacff14396bc5"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-release-32.process.json",
-      "sha256": "142f6958d79431ece6d548eb0fcd2ee264f555ff0b70f420fe6ae333149641e9"
+      "sha256": "96bf56909b6832fdf81f448b94d3c61a4662c16f0e59bc989619f51a65c8bc0e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-release-32.status.json",
-      "sha256": "356acbe84484f0a814a358f92177c91d185afd1d4cf71bd272ecb4ee1fc9ecf5"
+      "sha256": "888afafadfb9778d196af11dac41d586e3af3c95a4c4363daf1aa88649c6044f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-storage-28.process.json",
-      "sha256": "64ce7570a18f3a91fb52a7bb84f69400833ae6847ee63f0a974dce46a85e5dba"
+      "sha256": "3c75ac927fb0cecefbd8b258eb79d08c294e3bfe7ca989eb2c5b801579610a25"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-storage-28.status.json",
-      "sha256": "c9b84099f5838a0f0343be9ad5a4b6814836449f788841f1b6e9e9bbecf21df7"
+      "sha256": "e5466bb53cbb34230ad8f9768adf41d64f93d3ab49bd1fe300bbf84fd4b61d42"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-ui-fix-24.process.json",
-      "sha256": "d10ff114f95869e852271ac50d68fd565de5647c66995fb1cc738a83e3d1b234"
+      "sha256": "cf74caeae9c8144e65bf768e301ffb1765e49a8b8348b655822cf1299dc27c6b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-ui-fix-24.status.json",
-      "sha256": "7541371b359681ee223f61a58500cd5c479b4acab55c9f9ba818d8dd03b9bec3"
+      "sha256": "e961278bcaa0b8d869c3e659c2c5ff86d56848fddc10c6e913c5b5125a19ada7"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-ui-write-26.process.json",
-      "sha256": "ba8c565d6a356881dd3082ed181379e14aaddee7044979ddf101e4d187e4ba9c"
+      "sha256": "59fbb24861ef9c827d8dab7018ead00e29b2060086e51bcc5f1a9e5e725f66c1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-ui-write-26.status.json",
-      "sha256": "87c25aba9e8c0ce53e14e0aa9985fc1a9e08b21a43bf0d6b39dceb185a3fca17"
+      "sha256": "18a936731ca962d0f1aba993f2e25d8840ad2123da6d3f1b6ad888c0dfc0fdd4"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-zero-25.process.json",
-      "sha256": "be09d1ae7899c210a0a6fe8a615b50ee106f3aaf6336bac025f58e94f5e5e2fd"
+      "sha256": "ddb93688f1716c765e9412ada5f1882072e59fce8482a201f2cf5b581ea31f99"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-k8s-zero-25.status.json",
-      "sha256": "c14f22dbc0d88ca670f11e8c6f3fb3b838b242c754a89ea192c25db3f8ab8985"
+      "sha256": "358d942f40d6b7f8531c98693c5a762f25ad5655535daf97ad85f988fc75cd58"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-local-runtime-04.process.json",
-      "sha256": "dfcd7485bd0351e2192903e37b7343fbfeef39af1a1737f6d9f750e86aac894b"
+      "sha256": "4e25f8c19b6f82c329bb885f682cf3c8b6ead68b80b12f840aa579d640d5f754"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-local-runtime-04.status.json",
-      "sha256": "e63b91c59e0a50b7d1cf691b09caaf0bbb28d83fd2ed9fc41a2f17a3a84cb3ca"
+      "sha256": "8d581f6ae0508eeb6a27e295b751e38a0f61a4d70a2b77554da14e6d905457a9"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-mysql-file-18.process.json",
-      "sha256": "2291878929d706d7777ef52afbe16a0f0b21cbaf2fea630aa660c40dcce1109c"
+      "sha256": "dcfafcaa97a352ef31d49d16d799a8f54972eaf10792cf311c5962569e328288"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-mysql-file-18.status.json",
-      "sha256": "e890090f24a34572886337c35fe157d0a3e61116b7b157a727210dc57ce5bc73"
+      "sha256": "395b5b55c073a97ea1a914202cb9214138943da2d6eaf4f04d79fbb9ad96f06e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-preflight-03.process.json",
-      "sha256": "ea50bf4180eb3522c79539d20f798dd4a9878d0ba3916e88a01401fd50b06cdc"
+      "sha256": "bf6450617adfb877cf91ffe1d4208efab82642954698e920b2f9da9bb51d6ad1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-preflight-03.status.json",
-      "sha256": "891dee85e9a5fb45281f5b46dab060dbe89fed13b8508ba1c575d71e23b62a8b"
+      "sha256": "57037c7cbcb64635a1067e867ea9db002cf2eea21a795357d50623479e0854e2"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-remote-02.process.json",
-      "sha256": "9e64eebd31a91b71839403b2714419ae97f3eebf6445003796fca1bbbf3e5adb"
+      "sha256": "9186972b1d2ce822199fa19055075ab852bf9c1cfc96a41bc1709a36757df0b2"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-remote-02.status.json",
-      "sha256": "7ba3640cd49dac9ec078bfbe67958ec11f13171699a69261ab0289d266e41afd"
+      "sha256": "f9e2649bf13e2e76a1024fa267aeea4ed0f3eb668547ff9c96b616304ab8daf2"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-bounded-09.process.json",
-      "sha256": "7241abeb0224402664690be3a4284f03156c32fecbade7ee85defc0dcaa44f0d"
+      "sha256": "b1590be657d55a84f1519249d448a86daaaa9359f524646ed34abf9b43704493"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-bounded-09.status.json",
-      "sha256": "93ce8fc95c74a3b9fcd663a85a5fdec022bdd9e5f94a2f8daf7ee57e201d5e41"
+      "sha256": "d0cd766b8e95e28b4f0ebe2facb9e88180a8b14d0072783fb8b41ddcaf0e7898"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-boundedthought-16.process.json",
-      "sha256": "4483342d6e51c4351afea26cac08a9ff0436a8cba6682fc4615c06020574645d"
+      "sha256": "f97145271135a00bc92f9df55c1844aca4742d8d2639faf8c5b2432358e213d1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-boundedthought-16.status.json",
-      "sha256": "0036c385a978813a76cdaf6a592180371698e38affeec4825cc9a33050a52cbb"
+      "sha256": "d5aecb12d595a359ba34eeb3916cfe7e159061d44a7b6c53df0a78b28769934b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-file-12.process.json",
-      "sha256": "c0002cdf745a85a67b878239df92a6430c634c45ef4efc68dfbc90240144e2c9"
+      "sha256": "e97470821a5c2bec3e9963dc3a293f4bbd31ff9cea5d99a18cda8a96fb9cef67"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-file-12.status.json",
-      "sha256": "7895babc8b7ba2ac7541e791efeddcaf65ca25ef1b67dc427c5a05a189dec2f8"
+      "sha256": "2276c6e2aeda301823d6d88b7356bff9e37f51097dd5717e37e61c8a9cb9a62f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-small-07.process.json",
-      "sha256": "657c25586a3fea242e9c4c3db03e7fafd7c58b5a8943954cfedb5ce7eda9926b"
+      "sha256": "567f00f2d30eb02f793599f2be0875807de97168ed725137ee34f16f17a84f65"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-small-07.status.json",
-      "sha256": "75d2d73616fb295fd30986bd64aedee33f353b5d38efd23e62ebad97e1d3033c"
+      "sha256": "349a9081d8908546eeea5760aa80fc6466bb5c0589e5d5ff18c95d653a22c22b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-write-06.process.json",
-      "sha256": "b197223c6137de0c8373f8a8cba5fd6a8d014c571c9d9b50755a8777a27d46f3"
+      "sha256": "1f7d85b77faa858b03310c05554723104666ba4a2f8b3145580c787653bb0607"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-runtime-write-06.status.json",
-      "sha256": "af536045e50fb15716a2ae6e46dd440e575eb1dd38f14017448a21fd0c7be202"
+      "sha256": "8b0976302655463391c89711ef3b87eb471f6674485935b132acf875e990ca88"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-final-11.process.json",
-      "sha256": "a825bef129a968ced49ac984fb890430c2be6e70db8d79f77e718c2397b36db0"
+      "sha256": "10972458649eeb689036400d95460b43d49735822eaf2e3be1f972133474be3d"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-final-11.status.json",
-      "sha256": "80c17a16c668355e06cdb207e08b4cd71c3f8c6fbb0480f3928a4f381004112c"
+      "sha256": "0416dc9a1357a39c93b877017c2610ec396bdf673cf24bb766c31485ea5b4bb1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-finish-14.process.json",
-      "sha256": "19aa9e99370149a28c567a97e58c4252a9bfc55c33287228375f798441e68b5c"
+      "sha256": "0ec4c24112349e878910be98f54946a866a34de8cd88645092a3974a1b5ca962"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-finish-14.status.json",
-      "sha256": "3cb125c8f1724929ff4ef6e689fc2ab7d53d0d7c7f7a4128d2f4509dbe7be19b"
+      "sha256": "17a5a18247dea3c672eba11357a46531856d59442fb0a1536ab66a9514b11e42"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-rcfix-17.process.json",
-      "sha256": "4789b50cd446635251fa590c0c1c9b606b026ad1036023caf3003b5c8520d956"
+      "sha256": "ba8f6b1848c44c486ea3af841a9886a64bef1c234918d116002fd7695cd84f6f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/claude-ssh-rcfix-17.status.json",
-      "sha256": "328e616b1658469036a465ddf16e4013e682705f0887fdefb680673f7831284c"
+      "sha256": "3e5a6fc2477c8895429ce1d4af57132b2fd11c5e9f674878bc827982345dee63"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/cleanup-residue-20261124.json",
@@ -9300,43 +9300,43 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-build-t02-20261122-163101.json",
-      "sha256": "5a4e300011dfcbaf6d4d7b43a5bb7481a83fb29ffab61e795bd3716a66d31e85"
+      "sha256": "355e25cbe71629b798b00cdb61e57952ac0c739495552d38f1ca489953226f07"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-build-t02b-20261122-172553.json",
-      "sha256": "da5e99b5499ed830b6e78ac736d557dce7e4ac58b69db296fcec7a092352e281"
+      "sha256": "e4f728f3a4d8983365c68713380b18681177adf5b94c9646a72b3b21789e7e2f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-build-t03-20261123-162526.json",
-      "sha256": "a71af29028e50f6e56e667337ffde123fff4e87275ea7c6a81da30ac62a1f03f"
+      "sha256": "712eac3b9c1e1f14f8ea6458c750939920fb4f55e0372e7fc9853de9dd8f159e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-fresh-migration-20261122-171833.json",
-      "sha256": "7c1aa9645ed51db08cff9c5b12398a95617c48cfd6913d1342335418ba14207c"
+      "sha256": "3d71fa339baa2b62ed64102b1e382a4e527f61935c54b79ced273202ed2c0db3"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-live-omx_accept_20261121_codex_t02c-20261122-182002.json",
-      "sha256": "677571244aa17c69328e9591ba64317560cd594ef05c398f9114a9f94faadb3e"
+      "sha256": "70d6c0a89294286c61b1fdf6db0581c9c42d258101eb7396d3c54077732859d4"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-live-omx_accept_20261121_codex_t02d-20261122-182237.json",
-      "sha256": "00ce26a2ee4f9f6c5569c377823604f5eba314a1bc1f45555eb3cfa02bb44968"
+      "sha256": "77a777ba330bc8fa96f43957fd068672ca30d5ad805a9e1c5857a2b21ab50af3"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-live-omx_accept_20261121_codex_t02e-20261123-104308.json",
-      "sha256": "59bce34e358c41fe34e4489b1a4e8cf7640e9be93811b5a3ac1f7dead7ed5079"
+      "sha256": "03696bf1248dd5822d25f2baf1cf391c2517ffb11b96bf8153606b7f1f58fea1"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-live-omx_accept_20261121_codex_t02e-20261123-104352.json",
-      "sha256": "c1b061d3efff72dc781d375a2721366da74572691d5aa36781149ed1199399da"
+      "sha256": "7015727603b90b49bc82e825076f8087e09bd00608c4ed3dfeb6dc0a211eab1b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-live-omx_accept_20261121_codex_t02f-20261123-105827.json",
-      "sha256": "f3c7a92a9fbd167b7eee2d8bc95bd8ab8f0063a28a56aeb7ab732292f8824c04"
+      "sha256": "5da940ad524bb8b61898742700dbc01d18097092eed273e2a3f647ae0ac49bc6"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-progress-review-20261122-round2.json",
-      "sha256": "4f72dee4e09a4acf453620c71b6a09ddc346c466b40c8f627e9759a3739ecb5e"
+      "sha256": "ed30a53b12615689e654cff80e8236adf49914743431fdc5c1ffd57a89cc9d03"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-progress-review-20261122-round2.md",
@@ -9344,15 +9344,15 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-progress-review-20261122.json",
-      "sha256": "6c7eff65dba226cd3f3e16525d7cfaca552ff8195b40fabcee7fd2b36551c992"
+      "sha256": "41663e97971ce182db33d4c3f1bb35cf9736cb4e41fae8c42fadd0aeecb6259e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-progress-review-20261122.md",
-      "sha256": "b58246cae9aa9085f456450f6131772375d0cff29329f7b3694e41a04b48d8e7"
+      "sha256": "de71006959bfc460ffa265059f72748a1770dbee76545df39b0a986e02572afc"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/codex-progress-tests-20261122-113249.json",
-      "sha256": "753c7e5b78b04ae71a9001029c8cb28ce67d6d224949570c36a597724092c142"
+      "sha256": "387ed2cab3fe90c2be671cddb805f45b237749a9e1eb297f307fada67c6c119f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/commands.json",
@@ -9364,7 +9364,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/full-race-mysql-20261121-090845.json",
-      "sha256": "c90243fa9a4f61c204e5dc0e2aa3134ccd084334cdfc9ae888069eae0e11ad09"
+      "sha256": "c7ec20c7bfc45ea2840e4cdcf9036332d601236860ed1dda61acc4ea68f9feef"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-acceptance-results.json",
@@ -9372,7 +9372,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-final-receipt.json",
-      "sha256": "ee63b882fe777fb770fb952860f60e0781eb64f8465cb09d6193e0c0513d237d"
+      "sha256": "640e1cfef1a2c6d22026cf631b751ed67d2d8b2d3369d35d19cdd033b0d7ae6a"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-lane-redrive-bad479fc-20261123.json",
@@ -9384,19 +9384,19 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-race-mysql-20261121-085750.json",
-      "sha256": "7464ee564696593e009ff823ee0f8d7c687263df80dbaf4b6fb5cfa4cc368ff9"
+      "sha256": "d998181e448b0e21abffd5098bb6c8d84c433f6b07182d3101801ac02802e2d4"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-race-mysql-20261121-093425.json",
-      "sha256": "b9319983bdb3864ec3e91996a583f1bbd46ceafc253b528ee66664e5fed56031"
+      "sha256": "55348839b344b14c4369e5ff1ea884def1992c2c03657adddf55f65e2c0d9b34"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-race-mysql-20261121-095704.json",
-      "sha256": "ff50105acd923752b140e5d31b92c211df679c5c72c2594adf0016f6fe866cca"
+      "sha256": "5776fc80ab790334d6d73c44c2e3d1c3bedcab48ba28717e6cedb164a739609f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-race-mysql-20261121-163638.json",
-      "sha256": "8cadde16348e80856db4ae9193c026c1c71c2bdecff9a53ecaeb43fdbef518e2"
+      "sha256": "535bf60ea29a7f07a1549d86bb592f3c59c071c1e1ee27f2ddd1eb24fdcb7345"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-remote-deploy-before-fix-20261121-0823/d00.json",
@@ -9456,11 +9456,11 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s-worktree-20261121.txt",
-      "sha256": "0280346dcb3f4e4e8c89001b6732a01467e0166ba6fa5865498515c442db8c48"
+      "sha256": "c867db0992f9f5217cc2a1c308301ddca9b7deac1b61b0cd14a3df4f4486561b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s01/checkpoint.json",
-      "sha256": "d6480d5920d66a971654cc9b6bf9ec6b0f83bebe89558bf6d8b38d7d8dbb2aa7"
+      "sha256": "4ed7087a3da76fc78067b1c20a71014ebaaccf9729239e518069c0de81af6cd0"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s01/k01-20261121-084441.json",
@@ -9496,7 +9496,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s02/checkpoint.json",
-      "sha256": "6ec1260e6bc579d9553e2a2ba20978fea56656f4b4b2f7fc6d4d56aed5fa1c97"
+      "sha256": "207a2e7454ba0e6f48d07579ec80f2a0bfea30710d813967e3f7554592ae17ab"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s02/k01-20261121-084614.json",
@@ -9520,7 +9520,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s03/checkpoint.json",
-      "sha256": "f9734be503809a4e06d8151bb2906727c46cc9cc036906f589dcd363a89f71be"
+      "sha256": "0e2100d22704083ba6880b87a0b3c19a9b06ba7170c0dc3877ef5ff2abdf7a9c"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s03/k01-20261121-084652.json",
@@ -9588,7 +9588,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s03/stop-hold",
-      "sha256": "04a1e5feafa4fcd9b5cf4a0ace9f1df973079cf14ada8b1bc086b1aa93b9653c"
+      "sha256": "ee00d0add139e51e0b7b449f7156428fd7f57603cae2b8857153d5464fcf0acf"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s03/summary-20261121-084652.json",
@@ -9600,7 +9600,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s04/checkpoint.json",
-      "sha256": "502d78438887a6fb2d1cb762dccb24393e9f71efd13e8ecbc2674f65672ddbfd"
+      "sha256": "9c652af6a8ba4e127d63c515fc821ce7adeaa421f635d163b685b7913d665f99"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s04/k01-20261121-084931.json",
@@ -9668,7 +9668,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s04/stop-hold",
-      "sha256": "04a1e5feafa4fcd9b5cf4a0ace9f1df973079cf14ada8b1bc086b1aa93b9653c"
+      "sha256": "ee00d0add139e51e0b7b449f7156428fd7f57603cae2b8857153d5464fcf0acf"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s04/summary-20261121-084931.json",
@@ -9676,7 +9676,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s05/checkpoint.json",
-      "sha256": "eb6ed440e7227a05512a274aab128418cae0b4c774562e5f25dadb948b6a5ae5"
+      "sha256": "f9c205073987d2772259d09155cc953888d07d7669aa58e43e4418248bae669b"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s05/k01-20261121-085821.json",
@@ -9692,7 +9692,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s06/checkpoint.json",
-      "sha256": "20db8dcd64f3b8220ef06d3b25b39b221012b4faac613dfc2a2076e3e50e257b"
+      "sha256": "ab18ce8ff41f265e244b11f7c0415595d632b438a8332a7ccaf253b90f2a7a38"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s06/k01-20261121-085908.json",
@@ -9764,7 +9764,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s07/checkpoint.json",
-      "sha256": "ca4acc0818673e4e8f3b525d5c147d3ed2847eec1a70e5dcddf5020559a937a8"
+      "sha256": "5e02556e83efda6bd148697d47e2e6ebe87bee880784ed26b665672fdc963ca5"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s07/k01-20261121-091201.json",
@@ -9780,7 +9780,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s08/checkpoint.json",
-      "sha256": "6f04d3249d0fbb9cbca834165091e262e7f7cc0fb87b0ba1b0f3ebd57ee8d5be"
+      "sha256": "cbb32e37761961dc1f84afbe2cffc658a13a695e0a98ba1dd9924d10775bd97f"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s08/k00-20261121-094014.json",
@@ -9912,7 +9912,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s09/checkpoint.json",
-      "sha256": "73fcc37b11b07f44a77ab07a7a2810091f4993e7fb7dd95920976208ec999df8"
+      "sha256": "60307e54a31c4c6d3c247165a006bf87f99100c625372d427fb1f8d6bf9caf94"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s09/k01-20261121-092848.json",
@@ -9928,7 +9928,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s10/checkpoint.json",
-      "sha256": "e4de2860e6e06978120937bf9f4d708cda241d17cc9c959ed62a2ac48a0c8454"
+      "sha256": "d76838ffcce9f9506ef7ac7ad6fd5fb2509ecd3aa6ec82a78817b7a51fc86320"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s10/k00-20261121-094219.json",
@@ -10024,7 +10024,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s11/checkpoint.json",
-      "sha256": "2b7d0ccb4314790bd3f3fe16fcbed4ff9683b19998ce0f0bfde880ed37d8a932"
+      "sha256": "67c76c25004e98e87abb3d349c4653e5b33a143e5e951387c6f3c24a9eb7f5ae"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s11/k00-20261121-191741.json",
@@ -10120,7 +10120,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s12/checkpoint.json",
-      "sha256": "b244f7ec51aeb58f24515ba48740894bd506466b16f3fcff6e88e36e56035f42"
+      "sha256": "de9a81c8927d93442b5a711976eb19833a3a8f76b8e7d36e95e3f0925e7e7408"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s12/k00-20261122-084758.json",
@@ -10216,7 +10216,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s33/checkpoint.json",
-      "sha256": "8f4b445eb7136ace03a29e515e635fa50d7d7cc751bf122105808e58085de4b6"
+      "sha256": "b653bcc2eb122e6cdfc15d0cf612ead406e66cc9d9303120b5f600773c5bab70"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s33/k00-20261123-092917.json",
@@ -10236,7 +10236,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s34/checkpoint.json",
-      "sha256": "3fe3e6c29d48c0f054a685119014f9349335a1efff2d61f0b73b0522bb1e3a79"
+      "sha256": "a464352516f228ff767cf5924265bf51ad54824468a7c26f6b3c6df7ab74a87c"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s34/k00-20261123-093005.json",
@@ -10312,7 +10312,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s35/checkpoint.json",
-      "sha256": "89f06c1d22689671160e09c037028a6f6d6120532d9d09b0b8d12049a7c41d99"
+      "sha256": "1daff5a42c940f13770c3b1f6b6e9c5a56559060647caf0542dffc78c6be1fd5"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/k8s/omx-accept-20261121-k8s35/k00-20261123-093416.json",
@@ -10500,19 +10500,19 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/local-formal-fresh-migration-01.json",
-      "sha256": "a91f45921441ee20ca22bb7d18e561f8a3ca51c1d4fb00f2a7b000023d77b9e7"
+      "sha256": "bc05972e8d62437e1c5fa03c4667569107dabd7b435c2a15e2ad3ed05ce56435"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/local-formal-migration-01.json",
-      "sha256": "409fc3ae8e5b74aa7018632ecf3178ca13b2900a326cd809bc27b9510c37425b"
+      "sha256": "d4abfb90b07af0faea175dd4234fc6a785b9c5f0481ddfba359ee6e514e9e17e"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/local-runtime-health-first.json",
-      "sha256": "9807153bc390985567dd2c472dd6d6d90836179559dcce7b971ea323ef2fcabf"
+      "sha256": "248a7f9eba33971f89e2b726cb06362d8c8dfd17c0e03df18a9078954d516220"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/local-runtime-health-formal.json",
-      "sha256": "5ff601ba1c8b473f6780f7e075764d8426fc75664e4e73fe347c323ef7c6faaa"
+      "sha256": "ddbc2d9a353bdc1eabf19b344ccb47dce45ee062f2382f353e04425b6cc5aa45"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/review.md",
@@ -11364,7 +11364,7 @@
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/ssh-helper-local-negative-17.json",
-      "sha256": "d747e25eed2812a872b6da95cd799d46960602abfceb7167c064fd5026348790"
+      "sha256": "acb0c582f71550e6394878820097b5df0ffe0610dcc67aeb1450508bcddf10da"
     },
     {
       "path": ".harness/evidence/2026-11-20-ops-review-live-runtime-acceptance/ssh-probe-review-01.md",
@@ -14224,7 +14224,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
-      "sha256": "b40c109b64d0daba2d27854565bb76ed2d0353ad88ca2094937ddffc441ca7cf"
+      "sha256": "2b4ea7d441415cd0181300fd63aa8a87b551556bb7b77f949170f806c7a2cf94"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/commands.json",
@@ -14280,7 +14280,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
-      "sha256": "fd82e3097e16994faa8da582be482422e59cee2eb98f1ff586d95a4a96aebcd0"
+      "sha256": "8859ee98d911f80e637efbc7aed3154787dad818d7712c7141a945643a47fe87"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/commands.json",
@@ -14296,7 +14296,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
-      "sha256": "0be8b54bfa5047cda4062868d0d4f3b6167e8fbdb0473b93354eac67493dfc40"
+      "sha256": "7b4edfa7ee35218cc9969eaed7b9725743f3850a66a98b24b18470116a46ef1d"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json",
@@ -14312,7 +14312,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
-      "sha256": "a1b95fa6f1af54519fe0bdd031ff9bc349bb501424c9fe23fbeced903cb01b63"
+      "sha256": "957916156ec5f1d730970aa3a54d8ff32ce93e8dfddcfa147e6a9ba749120aea"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/commands.json",
@@ -14328,7 +14328,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
-      "sha256": "660d6200b18a8a93866f24a96cd3acca79130edad21da444644398a115303103"
+      "sha256": "eb257d0ebb5d61d755397ebfcac5c14e28f5f0f454e4f88f5c6b84b6c3f71523"
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/commands.json",
@@ -14344,7 +14344,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/summary.md",
-      "sha256": "63f1c6e1383a7d6da6d4cb22d1a57fe9e97bf74450d33348bffe7413a39f74d4"
+      "sha256": "2e86877336117684b09e88c5f251bf5845abc8672b1da76458a8160f7bbe87a9"
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/commands.json",
@@ -14360,15 +14360,15 @@
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md",
-      "sha256": "a8251e807c8c2495871886e0ec27ec4b36dcf421ca9f0962458645f90cb456d4"
+      "sha256": "239cfcbbe7112727b93a0970a66c16d1d546c06105d24c550857fb2e1e2226f6"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/commands.json",
-      "sha256": "813d0096ba93c040c9f6512ac2be924ade108445b2000090bb37da8f02195ff6"
+      "sha256": "f9c00b15f5cf7a4cf3f99184ec590c552353fef5e8e0581becef6d620bb7dcc9"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/review.md",
-      "sha256": "84ba3b77464d26b1eebd1d1084d810467c7f279439f8dda5526d4d3b840c1a70"
+      "sha256": "86c52c20bca13fac92b67e5f7f075516aaa4ea8df77194a49f9b6d777cdcc22a"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-200-percent-reduced-motion.png",
@@ -14412,7 +14412,163 @@
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/summary.md",
-      "sha256": "84bd46d60015503bfc2700f1889483a8070c97e8da5b3a9b718427a3eafaef9b"
+      "sha256": "8807854e1a0668077ac1f92e681e3a6a96849e9c0d7d1a56f6e69563785cecbc"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-canvas-light-1440.png",
+      "sha256": "7329dc237244773aee511720aaf4bbd7c49b3e868b29c26bb1351ae0b643b1c0"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-canvas-light-390.png",
+      "sha256": "a8378c583f1c96455f08ebdde1f026753e2eede8ff9e18ea3eafaed6b6ac230d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1280.png",
+      "sha256": "651ca1bc4848eb34c9124e023e6031e7374dde46bba0450f493330b0fbff6771"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1440.png",
+      "sha256": "a12f11beee87b80ae5603e1f1ecdf2c2e90e81dd232b1f614167884d37206aac"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-390.png",
+      "sha256": "785267050a36255db3c011242cb2d44b1c3f2464da47471a6e3ff9835da7741f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1280.png",
+      "sha256": "8ee1b4c8a825bc86a30069b3240506980479a74e37353b5ad22d672dc97536f5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1440.png",
+      "sha256": "de80b515c40f25d3893e89985d0b825e701a33ef3fd7879e772457e5cf40aba7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-390.png",
+      "sha256": "18a47468c1a060e5fce7a5559f50b00981ec23afb7c9b66089818aa14684a498"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-zoom200-720.png",
+      "sha256": "8860731b06e16eab3ac7fcb55d6feb9d70e91a41468a9895caf0083928a9d2b1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-editor-no-packages-390.png",
+      "sha256": "180daae9e04a28f4d8c786f0ed2b957b9324a20f6222c900369c6a016514f0fc"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-error-390.png",
+      "sha256": "92b04729b36876418bda8225f31e7007994acac4a3b801ff266df323314435e8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-dark-390.png",
+      "sha256": "44f0ef495cf413f6a6a850e94184f07940df96714aace63d942d9edb938d901a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-light-1280.png",
+      "sha256": "b71a46c01a9c85ee70407a983afbb0c16bed931b9248e4f054bcf73daf8e98b8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-light-390.png",
+      "sha256": "344d88552e122d1e6d72d1f0f0ab3d16e30fe28f73ce709258e94387e7f396ac"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-readonly-390.png",
+      "sha256": "b92e1dbbc2fe681ac836fcab57b091a265bf2a16df32a03163f8a2ca7610e492"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/commands.json",
+      "sha256": "69392b045548f7fbe6ffde5fcbdaa3144dc2eacbfd35d175dd7cb70da03b0270"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/review.md",
+      "sha256": "563dfab1404bbc086410c8fe715ca4557ab9b2fa4496ac0dda1d73c540de42d3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md",
+      "sha256": "a35c374f643598370ab04e875f5dfcd9112fe0001847ac7b16583897ff3cb067"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/commands.json",
+      "sha256": "71a4f2c174c8e2d846e733be9249228e2dd80544f6d142143e905e501577e163"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/review.md",
+      "sha256": "a6b09d1318487e3ffa3edff7756b0fd313ddc6939c91fb9d69ce0dcebe3ace97"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/summary.md",
+      "sha256": "95b2c3f64d4e0f4e24f24586c6a9b2a55d9c4cd09c65f1eb6e2769dd9733ec8c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-canvas-light-1440.png",
+      "sha256": "5707b4fb3dd88b9b56c290f7477cfa6a42204f40466108101e31a2f79ceb45fd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-canvas-light-390.png",
+      "sha256": "835b83d814aca1878059edeeaa0dd48b9ff9648c6437804d536c81233b9061b5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1280.png",
+      "sha256": "fbbcab01a6122778b5299f64dba9447e2d679558dd16ec1d823ef2950c15d1f1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1440.png",
+      "sha256": "c27695759f1f0a8e696006bfdeccc15066ec0bed316ba0244b1e1271008eeb99"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-390.png",
+      "sha256": "356b1a220e22682ea3070206ae0d0d34f7c2f758772fed3de8315b27f4fec149"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1280.png",
+      "sha256": "6874f2391893b636f024473d54c6d23f4350be319838177e518bb33b7fc86f86"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1440.png",
+      "sha256": "a9c58590529e1aa1456a148fb5a701503fe8028a4fd379a9b18ec42dcfcb0f72"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-390.png",
+      "sha256": "b7f4c23d3324bac95939e0a9cacb183b912c78d52212e77036b8f78b2c6677bf"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-zoom200-720.png",
+      "sha256": "231f5842f5acfe5477efe085fd9df0462e98a74c1679a79a6b9bf9de65427111"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-editor-no-packages-390.png",
+      "sha256": "e062577b5a1a7184b5d7b931a87a90705a3845af22a6af3cf83eba4b78b5d848"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-error-390.png",
+      "sha256": "92b04729b36876418bda8225f31e7007994acac4a3b801ff266df323314435e8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-dark-390.png",
+      "sha256": "f711eccc2f76b6d41bd4243bceb62991c079fc13f9a0317adec9ec285aaa3784"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-light-1280.png",
+      "sha256": "c69f3016f2e5aed761c249e577df72e9ba7ddae40c84c79f5dbd80da81109f3c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-light-390.png",
+      "sha256": "fc3b1788ce756f0afcca8a96b028b4e5d5a3365c6a1c370ddc3cb41055e75c22"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-readonly-390.png",
+      "sha256": "1d38b991d114f9129bdd8d573c4b27d418022bef021891a6ce36666a0a03b1d3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/commands.json",
+      "sha256": "f63d5393f89939d6843b39342f1426c2eca145614f98796ec2e5c80dfb844eb5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/review.md",
+      "sha256": "f215deed243d4656daaf46305ad98dc3fcfea0270e5f2be1e8266c992b11db4c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/summary.md",
+      "sha256": "6d810aaba03cfc12e0bbeb8e2f7d9b537ad338c29d2f22d3f5ec365c5386cb60"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -15680,35 +15836,47 @@
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
-      "sha256": "99c892832bc8008633134c9d7399b5c5e2aee880732f46f7cd0a15f13842d9b9"
+      "sha256": "21510596a068ad169defccd753b75c61dfaff09d57a2a473786a5187fedd6f29"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
-      "sha256": "5406d76eef250478c61b74bfa8c27f30d6b639487584c3ad96cf2bade34d9d50"
+      "sha256": "ac8699740dbc64a96619bf8683be7bb5e024af105f37ab529bf2e7f883da07d6"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
-      "sha256": "6b9c8db2b6fa23b25d796fa22519221efd932810c515f5f94ad1257a08a535c0"
+      "sha256": "fd710f4d08065607266d7c2858aca70cbf8587644da7d5253c18dd1ac182b2a1"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
-      "sha256": "7c268e48d1a5a77c5c1883260e0042de90e7c5552259122af79d6a1ebba9cea3"
+      "sha256": "6e67bf32fbcd8f5c18e4782f1c9f2ef479f5ced121aacd9e57ecbe366387efec"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
-      "sha256": "e558d5e8ad4cab5f507ddecb1f0ee327b2d47f612df6b91fe5b0f5bd3a1c9b77"
+      "sha256": "b1a88a50a3a69e2c0413cc2c6c84f7c71c2283fb3e14361c9755fcd4f20808f4"
     },
     {
       "path": ".harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero/manifest.json",
-      "sha256": "835acc3b89d929e99e4b9b21a1d3023a2c2cf835b4778c04a01fdb322376a893"
+      "sha256": "b58f36ea130a7d7481e3b7ef71b312b09b1f509a5b9c6ad0528320f4c47e3d3e"
     },
     {
       "path": ".harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json",
-      "sha256": "8c3b173119947637ce5433b5f19e8afb54ca20ba752f54bcb1fbe8f81876108c"
+      "sha256": "e9566a96afa0925f4538b4d82672e357124c77bbde960b0e70e9faa43f61a825"
     },
     {
       "path": ".harness/tasks/2026-12-11-ops-v0220-template-workbench/manifest.json",
-      "sha256": "a9341eb1c36d9e38010e769bb9606e5d1aa5f68e47b65afcb90f88e6c393450d"
+      "sha256": "6a278a71a9f11cbb8991222c11ba2704d829704c5c4c1296ba4e8051d2036a7e"
+    },
+    {
+      "path": ".harness/tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json",
+      "sha256": "9ff71d87193d710f455ec5df6934b30df0ba252816604ad06500463f06c5ae8b"
+    },
+    {
+      "path": ".harness/tasks/2026-12-15-ops-task-closeout/manifest.json",
+      "sha256": "5c7d67082beacf6a3fe15c0494396d4fdebbc11548fa420e87b3cd1df204a83a"
+    },
+    {
+      "path": ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
+      "sha256": "4c0af105bd5ab9e65bf0ead25983a2e19840382b026dae217270efcc04db9606"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -16088,11 +16256,11 @@
     },
     {
       "path": "backend/go.mod",
-      "sha256": "6520d2f27c58f34abc579fc7b75577a94ad0caabd2707b7ef78fab6234f473a2"
+      "sha256": "d1dba9512e24ae207544ca8e98eed33fed4f1ce18c9e8397f360eea06c301dc5"
     },
     {
       "path": "backend/go.sum",
-      "sha256": "92658bc7ceb8161bb53818a2ba9df7ef5fd70e6d22675dbfeaf0b72ed830a0ad"
+      "sha256": "f49676a9195b8a99246725eed1e6cedf64f29150c6e1e83e72a26a19444280e9"
     },
     {
       "path": "backend/modules/business/bizscope/bizscope_dto.go",
@@ -18112,7 +18280,7 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "1810a5e5e6538a84bcd0eb0e2013bca56f8ab679e80e4a3f50e50725c8d7d4ee"
+      "sha256": "d3e3b01daf335c53023003997d73751295768cf5fd3f59410f24e0db4912df4b"
     },
     {
       "path": "docs/README.en.md",
@@ -18140,7 +18308,7 @@
     },
     {
       "path": "docs/V1_RELEASE_CHECKLIST.md",
-      "sha256": "83a6943bd856cf843039c31006bd4652f14d861454015b8a268a84fd6fb782ad"
+      "sha256": "ef78e3469c9b0d37754660acec5b4c62c5afdbb01248d77089498130c12074c7"
     },
     {
       "path": "docs/audits/FINAL-FIVE-AREA-REMEDIATION-REPORT.md",
@@ -18288,7 +18456,7 @@
     },
     {
       "path": "docs/designs/BUSINESS_DEVELOPMENT_PLAN.md",
-      "sha256": "2cc8dfa206d055cef47b416db41a8e77fab882b406078363d9f2f198d3726f01"
+      "sha256": "c656baf2c2cf59919cb9378d7c45631f6126dff7ef3ad9e19b4f7aa90d396cdf"
     },
     {
       "path": "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
@@ -19028,39 +19196,51 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
-      "sha256": "f7c91f93b5aaad9e5e3ce68cacc70acb22a67527391ba546febba1a389f475cb"
+      "sha256": "7a5a9021ee7a0b2f3fa5006e11abc181b560baa678a8d21ea7c2c4bd218b2ea8"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
-      "sha256": "0ce5dd08f36acdc30e96a632337bdb46f35817bdb434ed462b4d24bad54a1669"
+      "sha256": "a8b4e49a991711a65f730e060278902996751a4344fb255143e56c5e87e91656"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
-      "sha256": "f1d2857db8d808a3fe2ba58a018e1d58996ca1b5775432e13bb490a81899fb13"
+      "sha256": "0a35ad23e0245630d4dabb6c5d3cd626398178c5e3cb888149c7524d6cedf2d7"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
-      "sha256": "4d494f25bf47389675aa00a7cf29c829aedb3a8c076134780557a656126fa8d7"
+      "sha256": "e9a578f5f3ca95f02da6fd53cee34143322bb6fc0093f9a544a66976578c36e8"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
-      "sha256": "3a28b83fa3a2a1c9a27485bae3f8f14975749b9327f00c09c4bf06b23af209cb"
+      "sha256": "7dbe408d9ee16b6e924e64d2ddf9942eb622418114b5cbedf49e02ed2c2b7347"
     },
     {
       "path": "docs/harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero.task.md",
-      "sha256": "a9bebc2a84d464c7f77a03476fae30075d05372f7b437f9773c9dd5cf8dd49a5"
+      "sha256": "291d8ae30046068ec51361122de04549b33214fa289149622b222c9161a16190"
     },
     {
       "path": "docs/harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero.task.md",
-      "sha256": "ea78e4f0359ecee816756557fb582fc013d86ce601839c7d2a0857c6ada4e7ef"
+      "sha256": "0d2d69089c403899616f4187e74955d9703e0ac972b65a93a0ef27ebfc524704"
     },
     {
       "path": "docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md",
-      "sha256": "41f467356e478886c4ea0c8955f3e931fd8566ee00ab51e2cacfecb43fc966ac"
+      "sha256": "de88a283df26fe1678870c0790f76ed3c1345081519432cbdd7885215dc9886d"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
+      "sha256": "5c97fe55ae49a8293e440738ba7e5c69135857454dfc449ff9d640c33bf60935"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+      "sha256": "defcdc4dda04a1656557aeb581112ae2b0a0b8f7f3f9b13ae22af03010ce7112"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
+      "sha256": "0af52e59d0e2b2f8d62393c68c6d3952ebd497c33cdaabc252cc8b2c3ed66079"
     },
     {
       "path": "docs/harness/tasks/README.md",
-      "sha256": "21afff2192c2e1c9a2e606fc15e638068b0f80924f1e87a8b43c9bf2f4f65472"
+      "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
     {
       "path": "docs/harness/tasks/k8s-recovery.task.md",
@@ -19356,7 +19536,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "08348fab6837dd7474e90222a8d30dcaacd841c15a3d6114e763fd6629457808"
+      "sha256": "dc777fdaac25eed680e1eb4989ec54fb99589c1a589da2df7b5c6af2851dd827"
     },
     {
       "path": "frontend/README.en.md",
@@ -19364,7 +19544,7 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "5766185931756e7e17e162fb36da803eac4173ca775d25fd4db6d3d7a5912cf0"
+      "sha256": "44113380b07a84f81b9f786d5475d88948cdc9352adecbef41a6ea99794f1ecd"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
@@ -19384,43 +19564,43 @@
     },
     {
       "path": "frontend/src/i18n/resources/business/en-US.ts",
-      "sha256": "5fd4181e9b1f733947d6fa28b3949558bd9153464199e7244d31fa879f323996"
+      "sha256": "c5e42d6cd63f19c797008550f15faffb7d45b9ff2f1e0eb38bc20fc39d84d58e"
     },
     {
       "path": "frontend/src/i18n/resources/business/fr-FR.ts",
-      "sha256": "bbd1f34b8bfec579fb611b1136a8fe3c396374bf453b08ea6e3ea42cf46bb4c8"
+      "sha256": "a645df2d1d680499468ad467da1d2e1758eb433f1139d0530af69f9c50cfabb1"
     },
     {
       "path": "frontend/src/i18n/resources/business/ja-JP.ts",
-      "sha256": "14711949667e97325d398a7348eec4758b07fbaae8b4288bf4c13f03aa7215ef"
+      "sha256": "d53b08582fe406fdc87c96b89e21ca847c0498a4664d92c63b5520363b825441"
     },
     {
       "path": "frontend/src/i18n/resources/business/ko-KR.ts",
-      "sha256": "f69e6567c815d6b6012734f78df137d05789adca8cce8628e8a7d2fde2a924ef"
+      "sha256": "5c7d0da95512d2879f59b54f468f317cc15fb16996e246d1a3d601f285d70010"
     },
     {
       "path": "frontend/src/i18n/resources/business/zh-CN.ts",
-      "sha256": "4ea451c7801d219af62f9a1ef0bd66dd0c442cdf4abcf1f4126ae6309c5cee56"
+      "sha256": "d238716e9a39fbc2e0723383fea2d1287a42ab303352101f7a73aca772365d88"
     },
     {
       "path": "frontend/src/i18n/resources/en-US.ts",
-      "sha256": "256ef3b58f0322c2d411935dea6d48d1c1b349a9afa4511fd688a8d9855972d7"
+      "sha256": "c024511ae9a4332c27aafba517aea3d363c7cdf3a2afdc918c8197e76a00ad76"
     },
     {
       "path": "frontend/src/i18n/resources/fr-FR.ts",
-      "sha256": "19f95beae49d326ebec5c8742a74de43ff4f006cb6dedd92310e3e1e9f9d779a"
+      "sha256": "f52c6ddb3da8cf79bec97319b9e3b395e6ee419e58e137cae8082eb0375f7acb"
     },
     {
       "path": "frontend/src/i18n/resources/ja-JP.ts",
-      "sha256": "226ddf627c8829c2c8b4a2f06b4810eb35baa6a80f82b703766f8a3474fd0491"
+      "sha256": "8538db880e4341cff67059919236101de7d7ea32b7606ce686abe185882a53e8"
     },
     {
       "path": "frontend/src/i18n/resources/ko-KR.ts",
-      "sha256": "66110c4001aa216167076e242542894b757f728177066acdc5a7479a8f898749"
+      "sha256": "918142090ca5c9788ec8b4e08798c7eea1b76ff302d17319823f87792e58cfef"
     },
     {
       "path": "frontend/src/i18n/resources/zh-CN.ts",
-      "sha256": "cb1a40d064ecc12b844feb4c560a4c2ad7bd261f8f4132cf52b3ff99d312242e"
+      "sha256": "313a3284b1244477f749700e3ea01760e74073b6ce9aaeb1e3954d9d9527c14a"
     },
     {
       "path": "frontend/src/modules/business/bizscope/BizScopeDetail.tsx",
@@ -19604,23 +19784,23 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/locales/en-US.json",
-      "sha256": "232ca84be52223237d33044a28cfbb7ed87620e2536d7eac272d31f808e2bccb"
+      "sha256": "4d2037b9a1547a8a5c963e85f486bec4ef9143e465686d9ab0d868356f040728"
     },
     {
       "path": "frontend/src/modules/business/deploy/locales/fr-FR.json",
-      "sha256": "bf9d52442551772dc9b60d040da40d474ead5e5a3a48d085557e4de81ed721d1"
+      "sha256": "bc0c8691733419d46f9304f6ad9a7e66655ff038b2c27649cf72632bcef2f93b"
     },
     {
       "path": "frontend/src/modules/business/deploy/locales/ja-JP.json",
-      "sha256": "e80e08d3f1e2b03d3ae1551a8ee0543f949cf5c331bb4201450aeecb2515bf0a"
+      "sha256": "8e6f67cac15cfeb1f1a69886b79d4c0361439dd56e63d902beeac0b3bc6668e8"
     },
     {
       "path": "frontend/src/modules/business/deploy/locales/ko-KR.json",
-      "sha256": "950f59243daacbf1dbae3855502e55c9b96f504ca6a852b9161a6a1559b490dc"
+      "sha256": "4cf230f90c1ea34495766cc25234f3480da777b764b4fcaf0e595b7bd9a5aa87"
     },
     {
       "path": "frontend/src/modules/business/deploy/locales/zh-CN.json",
-      "sha256": "cf1102bb1e187c20d6583b2a93de76d51edb176463536612a15f3995f9c71884"
+      "sha256": "d6ef5cd4f7a064c1a90a78be7b5e32139b8a04e2154ab9fffb022a4e7b5f3725"
     },
     {
       "path": "frontend/src/modules/business/deploy/package/DeployPackageList.tsx",
@@ -19707,8 +19887,12 @@
       "sha256": "f9ebbcd4f7a70716aeb1a898966f0f60b301f72c81d5b26c54fcc4b2299f27dc"
     },
     {
+      "path": "frontend/src/modules/business/deploy/template/DeployGraphAdapter.tsx",
+      "sha256": "009e821a2157ec87adda4de949d540ab95518409a70e849bc31a9ec017e22637"
+    },
+    {
       "path": "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
-      "sha256": "f87dc028f756c580af401ab3a988b894f69eb4510fd64d672195332b98ca7fbb"
+      "sha256": "fd064f01f9f12f4febdfb3f2d86ad5715728f11cbf46f35dcd6562aafecccca2"
     },
     {
       "path": "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
@@ -19720,7 +19904,7 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/template/deploy-template-workbench.css",
-      "sha256": "92e85d856c3c14287e4f0a6df5837bf9e0f72548a75947e535a5f1a2bb0cdf95"
+      "sha256": "bb4f4802b4b3030494e31e89ac10080373dfc7fc89b8b377c2298f69168edcba"
     },
     {
       "path": "frontend/src/modules/business/deploy/template/deployTemplateListForm.tsx",
@@ -20168,7 +20352,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
-      "sha256": "2495973b1e01c27b61942e5786192c6e2b93052cc6cde610f8c521607a3f3cab"
+      "sha256": "04e17505d4c126beeef4c41346b72dda63f50bb1b5e7f8e1308091a1130593f1"
     },
     {
       "path": "frontend/tests/smoke/business/k8s/backup-workbench.spec.ts",
@@ -20241,6 +20425,10 @@
     {
       "path": "frontend/tests/unit/business/operational/deploy-detail-read.test.tsx",
       "sha256": "2a8a68ab1c6f37d3f123c7482b10c44c71c550b61957359e2967987868726762"
+    },
+    {
+      "path": "frontend/tests/unit/business/operational/deploy-graph-adapter.test.ts",
+      "sha256": "154b51cda127f628879ceb4d19441c9daed828d332c0cc8e88c3c248186e3e8a"
     },
     {
       "path": "frontend/tests/unit/business/operational/deploy-log-cursor.test.tsx",
@@ -20336,7 +20524,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "1df9e0b5a4bb6abf20bab305458c1cd2ee7e85a2438aed3b0f2c57c8f52d29e4"
+      "sha256": "4e8ddc5b2bfea915485057654010a472b574ec9170fb964d63fed03aa358e156"
     },
     {
       "path": "scripts/address-github-feedback.mjs",

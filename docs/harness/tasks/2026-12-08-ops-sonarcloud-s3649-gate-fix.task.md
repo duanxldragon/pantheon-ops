@@ -2,8 +2,8 @@
 title: "修复 filedist 分片上传 gosecurity:S3649 Blocker 漏洞以恢复 SonarCloud Quality Gate OK"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-08
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md

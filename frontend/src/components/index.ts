@@ -84,6 +84,18 @@ export {
   ExecutionStepRail,
   TaskLogViewer,
 } from './operational';
+export { default as GraphStage } from './graph/GraphStage';
+export { layoutGraph, type GraphLayoutResult } from './graph/layout';
+export type {
+  GraphStageEdge,
+  GraphStageEdgeStatus,
+  GraphStageLabels,
+  GraphStageLayoutOptions,
+  GraphStageNode,
+  GraphStageNodeData,
+  GraphStageProps,
+  GraphStageStatus,
+} from './graph/types';
 export type {
   ChangeDiffLine,
   CodeDiffMode,

@@ -209,11 +209,26 @@ export interface ModuleDashboardConfig {
   businessFirst?: boolean;
 }
 
+export interface ModuleWorkspaceConfig {
+  /** Stable workspace identity used by the shell switcher. */
+  key: string;
+  /** Locale key for the switcher label. */
+  titleKey: string;
+  /** Landing page of the workspace. */
+  homePath: string;
+  /** Path prefixes owned by the workspace; the longest match wins. */
+  matchPaths: string[];
+  /** Page permission that grants entry when the home is not in the menu. */
+  permission?: string;
+}
+
 export interface ModuleConfig {
   name: string;
   scope: ModuleScope;
   routes: ModuleRouteConfig[];
   menus?: ModuleMenuMeta[];
+  /** Consumer workspace exposed to the shell switcher. */
+  workspace?: ModuleWorkspaceConfig;
   routeDataWarmers?: RouteDataWarmer[];
   dashboardWidgets?: DashboardWidgetDefinition[];
   dashboardConfig?: ModuleDashboardConfig;

@@ -11,6 +11,8 @@ const koKRFallback = {
   'app.slogan': '기업 디지털 전환을 지원합니다',
   'app.footer': 'Pantheon Platform · 엔터프라이즈 관리 기반',
   'app.workspace': '플랫폼 워크스페이스',
+  'app.workspace.system': '시스템 관리',
+  'app.workspace.switchLabel': '워크스페이스 전환',
   'app.command.title': '플랫폼 명령 센터',
   'app.command.placeholder': '메뉴, 페이지, 작업 검색…',
   'app.command.empty': '일치하는 결과가 없습니다',

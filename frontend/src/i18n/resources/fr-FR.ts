@@ -11,6 +11,8 @@ const frFRFallback = {
   'app.slogan': "Au service de la transformation numérique de l'entreprise",
   'app.footer': 'Pantheon Platform · Socle d’administration entreprise',
   'app.workspace': 'Espace de travail plateforme',
+  'app.workspace.system': 'Gestion du système',
+  'app.workspace.switchLabel': 'Changer d’espace de travail',
   'app.command.title': 'Centre de commande de la plateforme',
   'app.command.placeholder': 'Rechercher des menus, pages et actions…',
   'app.command.empty': 'Aucun résultat correspondant',

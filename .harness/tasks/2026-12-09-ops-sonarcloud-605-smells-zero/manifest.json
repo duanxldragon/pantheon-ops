@@ -16,7 +16,7 @@
     "business/opsinit",
     "business/shared"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "qualityProfile": "frontend-ui-l2",
@@ -388,5 +388,15 @@
     "changeRef": "none",
     "planRefs": []
   },
-  "plannedReviewFile": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/review.md"
+  "plannedReviewFile": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/review.md",
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "605 个历史 SonarCloud Code Smells 已清零，独立评审无 findings；当前主干维持零异味与共享零漂移，维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  }
 }

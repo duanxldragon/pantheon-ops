@@ -28,3 +28,9 @@
 
 - 共享侧栏中可路由父菜单（`服务目录`、`业务域`）的鼠标/键盘展开与单子项焦点修复已按 `Base-first` 规则落入 `pantheon-base`（`2026-12-08-base-sidebar-submenu-expansion-and-focus`），待 `pantheon-base-v0.21.0` Foundation Release 发布后同步至 `pantheon-ops`。
 - 任务保持 `in-progress`，等待维护者最终视觉与功能验收（Touchpoint ③）。
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: 服务目录去重、部署实例到监控联动已完成单测、真机 115 验收和独立评审；历史记录的 Base 侧栏修复已随 v0.21.0+ 消费，维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

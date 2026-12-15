@@ -1,7 +1,28 @@
 .system-list__table-card.system-list__table-card > .arco-card-body {
+  position: relative;
   display: grid;
   gap: 12px;
   padding: var(--shell-table-card-padding);
+}
+
+.system-list__table-card
+  > .arco-card-body:has(> .table-batch-action-bar, > .system-list__work-actions)
+  .app-table__view-toolbar {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md-plus);
+  z-index: 2;
+  margin: 0;
+}
+
+.system-list__table-card
+  > .arco-card-body:has(.app-table__view-toolbar)
+  > .table-batch-action-bar
+  > .table-batch-action-bar__main,
+.system-list__table-card
+  > .arco-card-body:has(.app-table__view-toolbar)
+  > .system-list__work-actions {
+  padding-right: calc(var(--shell-action-bar-min-height) + var(--space-md));
 }
 
 .system-list__table .arco-table-container {
@@ -1954,9 +1975,13 @@ body
   }
 
   .table-batch-action-bar__meta,
-  .table-batch-action-bar__actions {
+  .table-batch-action-bar__actions,
+  .table-batch-action-bar--governance .table-batch-action-bar__meta,
+  .table-batch-action-bar--governance .table-batch-action-bar__actions {
     width: 100%;
+    flex: 0 0 auto;
     flex-basis: auto;
+    flex-wrap: wrap;
   }
 
   .table-batch-action-bar__prefix-actions {
@@ -1997,11 +2022,21 @@ body
     flex-basis: auto;
   }
 
-  .list-header-actions__utility .arco-btn,
   .list-header-actions__utility .arco-space-item,
-  .list-header-actions__primary .arco-btn,
   .list-header-actions__primary .arco-space-item {
+    display: flex;
+    flex: 1 1 100%;
+    gap: var(--space-sm);
     width: 100%;
+    min-width: 0;
+  }
+
+  .list-header-actions__utility .arco-btn,
+  .list-header-actions__primary .arco-btn {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    padding-inline: var(--space-sm);
   }
 
   .list-header-actions__utility .arco-popconfirm-trigger,
@@ -2044,5 +2079,23 @@ body
 
   .menu-list-view .menu-list-view__item {
     margin-left: 0;
+  }
+
+  .system-list__table-card
+    > .arco-card-body:has(.app-table__view-toolbar)
+    > .table-batch-action-bar
+    > .table-batch-action-bar__main {
+    padding-right: 0;
+  }
+
+  .system-list__table-card
+    > .arco-card-body:has(.app-table__view-toolbar)
+    > .table-batch-action-bar
+    > .table-batch-action-bar__main
+    > .table-batch-action-bar__meta:not(:has(.list-header-actions)),
+  .system-list__table-card
+    > .arco-card-body:has(.app-table__view-toolbar)
+    .list-header-actions__utility {
+    padding-right: calc(var(--shell-action-bar-min-height) + var(--space-md));
   }
 }

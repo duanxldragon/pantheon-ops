@@ -19,3 +19,10 @@
 
 - 阶段二共享侧栏修复现已正式同步至 `pantheon-ops`（`2026-12-08-ops-service-catalog-monitoring-linkage` 中登记的跨仓待发版同步项已关闭）。
 - 任务保持 `in-progress`，等待维护者最终视觉与功能验收（Touchpoint ③）。
+
+## Closeout (2026-12-15)
+
+- Disposition: `abandoned` (superseded).
+- Basis: 历史 v0.21.1 版本消费任务已由后续 Foundation 消费链覆盖；当前锁定版本为 pantheon-base-v0.24.1，后续再消费 v0.24.2，旧版本锁定无继续验收价值。
+- Superseded by: `2026-12-09-ops-v0212-codeql-and-sonar-zero`, `2026-12-11-ops-v0220-template-workbench`, `2026-12-15-ops-v0241-graphstage-fit`.
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.
