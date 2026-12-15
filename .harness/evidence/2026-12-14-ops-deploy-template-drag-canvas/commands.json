@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-14-ops-deploy-template-drag-canvas",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows",
+    "name": "opencode"
+  },
+  "candidate": {
+    "parent": "f651726a366ca5a523de0bb2af1c9b86c5de7447",
+    "foundation": "pantheon-base-v0.24.0",
+    "foundationCommit": "d056c6cf3353481dc9cab7968bb8797359fddd1d"
+  },
+  "commands": [
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b 通过"
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "eslint . 通过；未禁用规则"
+    },
+    {
+      "command": "npm run audit:i18n-locales",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "zh-CN keys=5818 missing=0 extra=0 empty=0；5 locale 与运行时资源同步"
+    },
+    {
+      "command": "npx vitest run tests/unit/business/operational/deploy-graph-adapter.test.ts tests/unit/business/operational/deploy-template-dag.test.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "2 文件 / 7 用例通过（适配器 3 + DAG 校验 4）"
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "76 文件 / 532 用例通过；最终代码本地以 VITEST_MAX_WORKERS=4 全量通过"
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "prebuild 14 道门禁通过；Vite 构建通过，GraphStage 懒加载为独立 chunk"
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "909 shared files compared, 899 identical, 10 allowlisted drift；恢复 core/layout/index.css 纯格式漂移后通过"
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 通过"
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared paths 通过"
+    },
+    {
+      "command": "npm run test:smoke:business:deploy:api",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "5/5 通过（真实后端 8080 + 本地 MySQL/Redis）"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/deploy-pages.spec.ts tests/smoke/business/deploy/deploy-credential-pages.spec.ts --workers=1",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "19/19 通过"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/template-experience.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "10/10 通过；新增拖拽用例覆盖 palette 点击/拖入、source→target 连线、按钮/键盘删边、节点/边键盘选择、成环阻止保存、删环、多视口浅/深色与 200% 等效缩放；新增重复/空步骤编码定位与保存阻断用例"
+    },
+    {
+      "command": "node .tmp/run-verify-slice.cjs --infra local",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Docker daemon 未启动改用本地 .env.local；static root、frontend type-check/lint/i18n/unit/build、backend build-server 全通过。verify:slice 共享脚本存在后端 stdout 未消费导致健康检查超时、以及向含 -- 的 smoke script 追加 Playwright 参数两个本地脚本问题，仅在本地临时规避且未提交（随后已还原共享脚本）。platform contracts 权限分页 smoke 首次冷启动超时，失败与本任务改动无关；deploy API 5/5、部署页面/凭据 19/19、模板体验 10/10 均已独立通过。"
+    }
+  ],
+  "runtimeMetrics": [
+    "部署模板拖拽与编码定位 Playwright 10/10（含新增 2 个用例）",
+    "部署 API 5/5；部署页面与凭据 19/19",
+    "前端单元测试 532/532；overlay 61/61；shared drift 909 文件比对通过",
+    "1440×900 / 1280×900 / 390×844 浅色/深色与 720×450（200% 等效）无页面级横向滚动"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "drag-palette",
+        "drag-connect",
+        "edge-delete",
+        "cycle-blocked"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1440.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-canvas-light-1440.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1440.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1280.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-light-1280.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-1280.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1440.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1440.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x900",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1280.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-1280.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "error",
+        "forbidden",
+        "readonly"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-canvas-light-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-light-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-error-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-readonly-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-editor-no-packages-390.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-light-390.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-390.png",
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-inspector-dark-390.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-dark-390.png",
+      "consoleErrors": []
+    },
+    {
+      "viewport": "720x450",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "zoom-200-equivalent"
+      ],
+      "screenshots": [
+        ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-zoom200-720.png"
+      ],
+      "screenshot": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-drag-zoom200-720.png",
+      "consoleErrors": []
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/",
+    "summaryFile": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  },
+  "knownGaps": [
+    "Base GraphStage fitView padding 0.2 在 @xyflow/react v13 按像素解析，节点贴边且最右 source handle 可能被裁切；Ops 以边集合变化重挂载 fit + 缩小按钮规避，建议 Base 下个补丁修复。",
+    "verify:slice 在本机因 Docker 不可用与共享脚本管道/参数问题未全绿，已用等价静态/前端/后端/Playwright 命令分别验证；未篡改共享脚本。",
+    "200% 使用 720×450 CSS 视口等效验证，reduced-motion 仅校验主题/属性与截图；React Flow 自身过渡动画仍由 Base 控制。",
+    "后端无模板发布/版本血缘、灰度批次、节点级重试/跳过、真实进度百分比；保持 Out 范围。"
+  ]
+}
