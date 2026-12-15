@@ -4,6 +4,7 @@
 
 ## 当前工作
 
+- **官方 `pantheon-base-v0.24.2` Foundation 消费（`completed`）**：锁定并重建官方 `pantheon-base-v0.24.2`（`3f78ec03770c509b76cfa354f3ae115dd71e7d98`，bundle SHA-256 `8c2f4021…`，repo.tar SHA-256 `87bf1dff…`），继承 SonarCloud 零 issue / Release Gate 收紧、依赖与 Actions 更新、共享 UI 精修（侧栏/登录品牌色 tint、列表内联视图设置、搜索宽度、移动端 KPI/列表密度、仪表盘 attention 语义色，Base 26 张渲染证据）及无障碍语义修复；刷新根/前端 lockfile，更新 `VERSION=0.24.2`、`foundation-release.lock.json` 与继承锚点；`check:shared-drift` 909 文件 / 899 一致 / 10 allowlisted drift、overlay 54 路径、overlay 测试 61/61、inheritance contract、前端 type-check/lint/build 与 76 文件 532 单测全部通过；`opsinit` 未提交工作保持原样未纳入提交。 [消费总结](./evidence/2026-12-15-ops-v0242-foundation-consumption/summary.md)
 - **历史任务收口（`completed`）**：2026-12-15 按维护者指令关闭 10 个遗留 `in-progress` 任务：8 项交付/验证/评审通过转 `completed`，2 项已被后续消费/模板任务覆盖的旧任务转 `abandoned`（`superseded`），同步 task doc、manifest、summary、STATUS 与 TASK_INDEX；当前任务树 `planned: 0`、`in-progress: 0`。 [收口总结](./evidence/2026-12-15-ops-task-closeout/summary.md)
 
 ### 2026-12-08 / 2026-12-11 历史任务收口（2026-12-15 维护者确认关闭）

@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-15-ops-v0242-foundation-consumption",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows",
+    "name": "opencode"
+  },
+  "candidate": {
+    "parent": "1301024973daf96ea24f9c217f669144be1df3c3",
+    "foundation": "pantheon-base-v0.24.2",
+    "foundationCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.24.2",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official duanxldragon/pantheon-base@pantheon-base-v0.24.2 (3f78ec03); bundle sha256 8c2f402173d317f13a356b3b2eb710b1e52c285fa6dec12ea0d553faece8cfbe, repo.tar sha256 87bf1dffb28c3c1a32b19c023444696ed4f18a9a4d97b0276c2f7e8059d69b82."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Rebuilt clean Ops tree from Base commit 3f78ec03; declared/generated Ops files 5181."
+    },
+    {
+      "command": "node .tmp/apply-v0242.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Applied 15 shared/VERSION/report files from verified overlay (457 business files skipped); separately synced frontend/src/assets/list-page.css byte-for-byte from verified official v0.24.2 tree because manifest sharedPaths.frontend omits frontend/src/assets."
+    },
+    {
+      "command": "npm install --no-audit --no-fund",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Root lockfile refreshed for updated Base root devDependencies."
+    },
+    {
+      "command": "npm install --no-audit --no-fund",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Frontend lockfile refreshed for updated Base frontend dependency manifest (local Node 24.14.0 engine warning for jsdom 31.3.0 requiring ^24.15.0)."
+    },
+    {
+      "command": "npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "909 shared files compared, 899 identical to base, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified."
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared overlay paths verified in rebuilt tree."
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 tests pass."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract check: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm run type-check && npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b and eslint . pass."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "All prebuild contract gates passed; Vite production build completed in 30.62s."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "76 files / 532 tests passed. Initial run concurrently with build hit 3 jsdom timeout failures due resource contention; serial rerun passed fully."
+    },
+    {
+      "command": "npm run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter check passed (591 docs)."
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check passes including new v0.24.2 consumption task."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Regenerated .harness/TASK_INDEX.md after adding v0.24.2 consumption task."
+    },
+    {
+      "command": "git diff --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "No whitespace errors."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-15-ops-v0242-foundation-consumption/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-15-ops-v0242-foundation-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "knownGaps": [
+    "Base v0.24.2 release manifest omits frontend/src/assets from sharedPaths.frontend; frontend/src/assets/list-page.css was synced from verified official v0.24.2 tree and Base ownership/packaging should be fixed in a later patch.",
+    "Local Node 24.14.0 triggers engine warning for jsdom 31.3.0 requiring Node ^24.15.0; CI uses Node 24 latest.",
+    "Pre-existing unrelated check:harness-docs link finding in docs/VERSION_MANAGEMENT_GUIDE.md remains out of scope."
+  ]
+}

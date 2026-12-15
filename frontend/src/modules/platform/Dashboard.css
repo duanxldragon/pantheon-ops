@@ -151,7 +151,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--brand-primary-soft);
+  background: color-mix(in srgb, var(--panel-border) 45%, var(--surface-lift));
+}
+
+.dashboard-focus-item--danger .dashboard-focus-item__icon {
+  color: var(--color-error);
+  background: var(--color-error-bg);
+}
+
+.dashboard-focus-item--warning .dashboard-focus-item__icon {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.dashboard-focus-item--success .dashboard-focus-item__icon {
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .dashboard-focus-item__body {
@@ -489,6 +504,8 @@
 
   .dashboard-stat-card {
     min-height: 116px;
+    height: 100%;
+    padding: var(--space-md);
   }
 
   .dashboard-focus-item {

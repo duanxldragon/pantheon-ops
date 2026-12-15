@@ -589,7 +589,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
       },
       {
         key: 'security-events',
-        tone: summary.pendingSecurityEventCount > 0 ? 'warning' : 'success',
+        tone: summary.pendingSecurityEventCount > 0 ? 'warning' : 'neutral',
         icon: <IconExclamationCircle />,
         label: t('app.notice.pendingSecurityEvents'),
         value: summary.pendingSecurityEventCount,
@@ -597,7 +597,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
       },
       {
         key: 'org-tasks',
-        tone: summary.orgGovernanceTaskCount > 0 ? 'warning' : 'success',
+        tone: summary.orgGovernanceTaskCount > 0 ? 'warning' : 'neutral',
         icon: <IconExclamationCircle />,
         label: t('dashboard.orgGovernanceTasks'),
         value: summary.orgGovernanceTaskCount,
@@ -641,7 +641,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ businessFirst }) => {
             </div>
             <Row gutter={[12, 12]}>
               {stats.map((item) => (
-                <Col xs={24} sm={12} xl={6} key={item.key}>
+                <Col xs={12} sm={12} xl={6} key={item.key}>
                   <div className={`dashboard-stat-card dashboard-stat-card--${item.key}`}>
                     <div className="dashboard-stat-card__title">
                       <Typography.Text>{item.title}</Typography.Text>

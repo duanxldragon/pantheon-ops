@@ -35,8 +35,14 @@ function normalizePath(path: string): string {
   if (!trimmed) {
     return '';
   }
-  const prefixed = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return prefixed.length > 1 ? prefixed.replace(/\/+$/, '') : prefixed;
+  let normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  if (normalized.length === 1) {
+    return normalized;
+  }
+  while (normalized.endsWith('/')) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized;
 }
 
 function normalizeWorkspace(config: ModuleWorkspaceConfig, order: number): ShellWorkspaceEntry {

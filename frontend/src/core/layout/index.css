@@ -47,8 +47,8 @@
   position: sticky;
   top: 0;
   height: 100dvh;
-  background: var(--panel-bg-solid);
-  border-right: 1px solid var(--panel-border);
+  background: color-mix(in srgb, var(--panel-bg-solid) 94%, var(--brand-primary) 6%);
+  border-right: 1px solid color-mix(in srgb, var(--panel-border) 80%, var(--brand-primary) 20%);
   box-shadow: none;
 }
 
@@ -630,9 +630,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 220px;
-  min-width: 140px;
-  max-width: 240px;
+  flex: 0 1 280px;
+  min-width: 160px;
+  max-width: 300px;
   height: 32px;
   padding: 0 8px 0 10px;
   border: 1px solid var(--panel-border);
@@ -2001,8 +2001,8 @@
   }
 
   .app-shell__search-trigger {
-    min-width: 112px;
-    flex-basis: 168px;
+    min-width: 160px;
+    flex-basis: 240px;
   }
 
   .app-shell__top-nav {

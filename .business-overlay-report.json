@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "6c73800a36b45eae245bb7ed85d2cc8eed0b2aef",
+  "baseCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "9efefaf786b2c0ffffebf715905d5668cc5a728b0c2e56708066647d84bb557b"
+      "sha256": "c2781e49d763f037d9b4ee5e4c9c05f8408085db084e80c44c4f036a8f809ee3"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "5b66e6afbe1545e8b6f3c1238b093ee12ad658f9580d6bb6e1d6f01e5ce763a6"
+      "sha256": "6beb0eda1bc592d6bee5425793c56f4d70944633efd5192c7eeb21b3ceb6ecd4"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14224,7 +14224,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-k8s-argocd-operator-workspace/summary.md",
-      "sha256": "b40c109b64d0daba2d27854565bb76ed2d0353ad88ca2094937ddffc441ca7cf"
+      "sha256": "2b4ea7d441415cd0181300fd63aa8a87b551556bb7b77f949170f806c7a2cf94"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/commands.json",
@@ -14280,7 +14280,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-service-catalog-monitoring-linkage/summary.md",
-      "sha256": "fd82e3097e16994faa8da582be482422e59cee2eb98f1ff586d95a4a96aebcd0"
+      "sha256": "8859ee98d911f80e637efbc7aed3154787dad818d7712c7141a945643a47fe87"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/commands.json",
@@ -14296,7 +14296,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-sonarcloud-s3649-gate-fix/summary.md",
-      "sha256": "0be8b54bfa5047cda4062868d0d4f3b6167e8fbdb0473b93354eac67493dfc40"
+      "sha256": "7b4edfa7ee35218cc9969eaed7b9725743f3850a66a98b24b18470116a46ef1d"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/commands.json",
@@ -14312,7 +14312,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v021-foundation-and-ui-optimization/summary.md",
-      "sha256": "a1b95fa6f1af54519fe0bdd031ff9bc349bb501424c9fe23fbeced903cb01b63"
+      "sha256": "957916156ec5f1d730970aa3a54d8ff32ce93e8dfddcfa147e6a9ba749120aea"
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/commands.json",
@@ -14328,7 +14328,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-08-ops-v0211-foundation-consumption/summary.md",
-      "sha256": "660d6200b18a8a93866f24a96cd3acca79130edad21da444644398a115303103"
+      "sha256": "eb257d0ebb5d61d755397ebfcac5c14e28f5f0f454e4f88f5c6b84b6c3f71523"
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/commands.json",
@@ -14344,7 +14344,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-sonarcloud-605-smells-zero/summary.md",
-      "sha256": "63f1c6e1383a7d6da6d4cb22d1a57fe9e97bf74450d33348bffe7413a39f74d4"
+      "sha256": "2e86877336117684b09e88c5f251bf5845abc8672b1da76458a8160f7bbe87a9"
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/commands.json",
@@ -14360,15 +14360,15 @@
     },
     {
       "path": ".harness/evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md",
-      "sha256": "a8251e807c8c2495871886e0ec27ec4b36dcf421ca9f0962458645f90cb456d4"
+      "sha256": "239cfcbbe7112727b93a0970a66c16d1d546c06105d24c550857fb2e1e2226f6"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/commands.json",
-      "sha256": "813d0096ba93c040c9f6512ac2be924ade108445b2000090bb37da8f02195ff6"
+      "sha256": "f9c00b15f5cf7a4cf3f99184ec590c552353fef5e8e0581becef6d620bb7dcc9"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/review.md",
-      "sha256": "84ba3b77464d26b1eebd1d1084d810467c7f279439f8dda5526d4d3b840c1a70"
+      "sha256": "86c52c20bca13fac92b67e5f7f075516aaa4ea8df77194a49f9b6d777cdcc22a"
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/screenshots/template-200-percent-reduced-motion.png",
@@ -14412,7 +14412,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-11-ops-v0220-template-workbench/summary.md",
-      "sha256": "84bd46d60015503bfc2700f1889483a8070c97e8da5b3a9b718427a3eafaef9b"
+      "sha256": "8807854e1a0668077ac1f92e681e3a6a96849e9c0d7d1a56f6e69563785cecbc"
     },
     {
       "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/browser/template-canvas-light-1440.png",
@@ -14484,7 +14484,19 @@
     },
     {
       "path": ".harness/evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md",
-      "sha256": "6263a0a84ad65592a5236bc08f354b2b0fa3231c0fce37ef0a42ae8bf581a4a1"
+      "sha256": "a35c374f643598370ab04e875f5dfcd9112fe0001847ac7b16583897ff3cb067"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/commands.json",
+      "sha256": "71a4f2c174c8e2d846e733be9249228e2dd80544f6d142143e905e501577e163"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/review.md",
+      "sha256": "a6b09d1318487e3ffa3edff7756b0fd313ddc6939c91fb9d69ce0dcebe3ace97"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-task-closeout/summary.md",
+      "sha256": "95b2c3f64d4e0f4e24f24586c6a9b2a55d9c4cd09c65f1eb6e2769dd9733ec8c"
     },
     {
       "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-canvas-light-1440.png",
@@ -14556,7 +14568,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/summary.md",
-      "sha256": "e4b5291b747d45ac281905f18af483d7a6a4b1eff5cce95ab8cecb4b86b75202"
+      "sha256": "6d810aaba03cfc12e0bbeb8e2f7d9b537ad338c29d2f22d3f5ec365c5386cb60"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -15824,43 +15836,47 @@
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
-      "sha256": "99c892832bc8008633134c9d7399b5c5e2aee880732f46f7cd0a15f13842d9b9"
+      "sha256": "21510596a068ad169defccd753b75c61dfaff09d57a2a473786a5187fedd6f29"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
-      "sha256": "5406d76eef250478c61b74bfa8c27f30d6b639487584c3ad96cf2bade34d9d50"
+      "sha256": "ac8699740dbc64a96619bf8683be7bb5e024af105f37ab529bf2e7f883da07d6"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
-      "sha256": "6b9c8db2b6fa23b25d796fa22519221efd932810c515f5f94ad1257a08a535c0"
+      "sha256": "fd710f4d08065607266d7c2858aca70cbf8587644da7d5253c18dd1ac182b2a1"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
-      "sha256": "7c268e48d1a5a77c5c1883260e0042de90e7c5552259122af79d6a1ebba9cea3"
+      "sha256": "6e67bf32fbcd8f5c18e4782f1c9f2ef479f5ced121aacd9e57ecbe366387efec"
     },
     {
       "path": ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
-      "sha256": "e558d5e8ad4cab5f507ddecb1f0ee327b2d47f612df6b91fe5b0f5bd3a1c9b77"
+      "sha256": "b1a88a50a3a69e2c0413cc2c6c84f7c71c2283fb3e14361c9755fcd4f20808f4"
     },
     {
       "path": ".harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero/manifest.json",
-      "sha256": "835acc3b89d929e99e4b9b21a1d3023a2c2cf835b4778c04a01fdb322376a893"
+      "sha256": "b58f36ea130a7d7481e3b7ef71b312b09b1f509a5b9c6ad0528320f4c47e3d3e"
     },
     {
       "path": ".harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json",
-      "sha256": "8c3b173119947637ce5433b5f19e8afb54ca20ba752f54bcb1fbe8f81876108c"
+      "sha256": "e9566a96afa0925f4538b4d82672e357124c77bbde960b0e70e9faa43f61a825"
     },
     {
       "path": ".harness/tasks/2026-12-11-ops-v0220-template-workbench/manifest.json",
-      "sha256": "a9341eb1c36d9e38010e769bb9606e5d1aa5f68e47b65afcb90f88e6c393450d"
+      "sha256": "6a278a71a9f11cbb8991222c11ba2704d829704c5c4c1296ba4e8051d2036a7e"
     },
     {
       "path": ".harness/tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json",
-      "sha256": "9909da47ab531bd38fac7c94775cb166ceaf86555b79205736c8ec6fbc1f0c3e"
+      "sha256": "9ff71d87193d710f455ec5df6934b30df0ba252816604ad06500463f06c5ae8b"
+    },
+    {
+      "path": ".harness/tasks/2026-12-15-ops-task-closeout/manifest.json",
+      "sha256": "5c7d67082beacf6a3fe15c0494396d4fdebbc11548fa420e87b3cd1df204a83a"
     },
     {
       "path": ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
-      "sha256": "45d68cda3141a2a73c1b2fb3470c8ebc7ff36524b9a34b3508bd1f7ac73b4f8d"
+      "sha256": "4c0af105bd5ab9e65bf0ead25983a2e19840382b026dae217270efcc04db9606"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -19180,43 +19196,47 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace.task.md",
-      "sha256": "f7c91f93b5aaad9e5e3ce68cacc70acb22a67527391ba546febba1a389f475cb"
+      "sha256": "7a5a9021ee7a0b2f3fa5006e11abc181b560baa678a8d21ea7c2c4bd218b2ea8"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage.task.md",
-      "sha256": "0ce5dd08f36acdc30e96a632337bdb46f35817bdb434ed462b4d24bad54a1669"
+      "sha256": "a8b4e49a991711a65f730e060278902996751a4344fb255143e56c5e87e91656"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix.task.md",
-      "sha256": "f1d2857db8d808a3fe2ba58a018e1d58996ca1b5775432e13bb490a81899fb13"
+      "sha256": "0a35ad23e0245630d4dabb6c5d3cd626398178c5e3cb888149c7524d6cedf2d7"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization.task.md",
-      "sha256": "4d494f25bf47389675aa00a7cf29c829aedb3a8c076134780557a656126fa8d7"
+      "sha256": "e9a578f5f3ca95f02da6fd53cee34143322bb6fc0093f9a544a66976578c36e8"
     },
     {
       "path": "docs/harness/tasks/2026-12-08-ops-v0211-foundation-consumption.task.md",
-      "sha256": "3a28b83fa3a2a1c9a27485bae3f8f14975749b9327f00c09c4bf06b23af209cb"
+      "sha256": "7dbe408d9ee16b6e924e64d2ddf9942eb622418114b5cbedf49e02ed2c2b7347"
     },
     {
       "path": "docs/harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero.task.md",
-      "sha256": "a9bebc2a84d464c7f77a03476fae30075d05372f7b437f9773c9dd5cf8dd49a5"
+      "sha256": "291d8ae30046068ec51361122de04549b33214fa289149622b222c9161a16190"
     },
     {
       "path": "docs/harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero.task.md",
-      "sha256": "ea78e4f0359ecee816756557fb582fc013d86ce601839c7d2a0857c6ada4e7ef"
+      "sha256": "0d2d69089c403899616f4187e74955d9703e0ac972b65a93a0ef27ebfc524704"
     },
     {
       "path": "docs/harness/tasks/2026-12-11-ops-v0220-template-workbench.task.md",
-      "sha256": "ce019332f1a820140d830f3d4d92d175bfc008ed9ff7f0b15b5dd652a86ae5a4"
+      "sha256": "de88a283df26fe1678870c0790f76ed3c1345081519432cbdd7885215dc9886d"
     },
     {
       "path": "docs/harness/tasks/2026-12-14-ops-deploy-template-drag-canvas.task.md",
-      "sha256": "06e72bf781d83e90bdf0442dc18315a2ce053294cfcd14a9644744b0066cf9bc"
+      "sha256": "5c97fe55ae49a8293e440738ba7e5c69135857454dfc449ff9d640c33bf60935"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+      "sha256": "defcdc4dda04a1656557aeb581112ae2b0a0b8f7f3f9b13ae22af03010ce7112"
     },
     {
       "path": "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
-      "sha256": "9dbcdc854c2fb5169b1c7eae167c60434eda6de78073eb7100ac0e3dfc2477ef"
+      "sha256": "0af52e59d0e2b2f8d62393c68c6d3952ebd497c33cdaabc252cc8b2c3ed66079"
     },
     {
       "path": "docs/harness/tasks/README.md",
@@ -19516,7 +19536,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "2c22170639627eda9234e246408506faae0b679d41a69a65bff70d28fff105ae"
+      "sha256": "dc777fdaac25eed680e1eb4989ec54fb99589c1a589da2df7b5c6af2851dd827"
     },
     {
       "path": "frontend/README.en.md",
@@ -19524,7 +19544,7 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "a0c3a7eaa462b85bf5de3f3b883431f5531274ef9a17b045552c17a93a6cd0aa"
+      "sha256": "44113380b07a84f81b9f786d5475d88948cdc9352adecbef41a6ea99794f1ecd"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
@@ -20504,7 +20524,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "1df9e0b5a4bb6abf20bab305458c1cd2ee7e85a2438aed3b0f2c57c8f52d29e4"
+      "sha256": "4e8ddc5b2bfea915485057654010a472b574ec9170fb964d63fed03aa358e156"
     },
     {
       "path": "scripts/address-github-feedback.mjs",

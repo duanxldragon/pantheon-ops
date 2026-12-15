@@ -34,7 +34,7 @@ export default function GraphNodeCard({
           isConnectable={isConnectable}
           className="pantheon-graph-node__handle pantheon-graph-node__handle--target"
         />
-        <div
+        <article
           className={[
             'pantheon-graph-node',
             'pantheon-graph-node--custom',
@@ -43,11 +43,10 @@ export default function GraphNodeCard({
           ]
             .filter(Boolean)
             .join(' ')}
-          role="group"
           aria-label={resolveNodeAriaLabel(data, context.labels, id)}
         >
           {context.renderNode({ id, data })}
-        </div>
+        </article>
         <Handle
           type="source"
           position={Position.Right}
@@ -67,7 +66,7 @@ export default function GraphNodeCard({
         isConnectable={isConnectable}
         className="pantheon-graph-node__handle pantheon-graph-node__handle--target"
       />
-      <div
+      <article
         className={[
           'pantheon-graph-node',
           `is-status-${status}`,
@@ -76,7 +75,6 @@ export default function GraphNodeCard({
         ]
           .filter(Boolean)
           .join(' ')}
-        role="group"
         aria-label={resolveNodeAriaLabel(data, context.labels, id)}
       >
         <div className="pantheon-graph-node__head">
@@ -91,7 +89,7 @@ export default function GraphNodeCard({
         {data.code ? <div className="pantheon-graph-node__code">{data.code}</div> : null}
         {data.tags ? <div className="pantheon-graph-node__tags">{data.tags}</div> : null}
         {data.error ? <div className="pantheon-graph-node__error">{data.error}</div> : null}
-      </div>
+      </article>
       <Handle
         type="source"
         position={Position.Right}

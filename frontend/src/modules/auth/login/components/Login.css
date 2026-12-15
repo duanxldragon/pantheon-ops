@@ -18,8 +18,8 @@
   align-items: center;
   justify-content: center;
   padding: var(--space-3xl-plus) var(--space-3xl-alt);
-  border-right: 1px solid var(--panel-border);
-  background: var(--panel-bg-solid);
+  border-right: 1px solid color-mix(in srgb, var(--panel-border) 80%, var(--brand-primary) 20%);
+  background: color-mix(in srgb, var(--panel-bg-solid) 96%, var(--brand-primary) 4%);
 }
 
 .auth-login-page__brand-inner {
