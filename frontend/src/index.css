@@ -2992,6 +2992,14 @@ body[arco-theme='dark'] .arco-btn-primary:not(.arco-btn-disabled):active {
   margin-bottom: 8px;
 }
 
+.app-table__view-toolbar .arco-btn {
+  min-width: var(--shell-action-bar-min-height);
+  min-height: var(--shell-action-bar-min-height);
+  padding: 0;
+  border-radius: var(--radius-action);
+  justify-content: center;
+}
+
 .app-table__view-menu {
   min-width: 260px;
 }
@@ -3429,11 +3437,11 @@ body[arco-theme='dark'] .arco-btn-primary:not(.arco-btn-disabled):active {
 
 @media (max-width: 768px) {
   .app-table__view-toolbar {
-    justify-content: stretch;
+    justify-content: flex-end;
   }
 
   .app-table__view-toolbar .arco-btn {
-    width: 100%;
+    width: var(--shell-action-bar-min-height);
     justify-content: center;
   }
 

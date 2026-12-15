@@ -1066,15 +1066,12 @@ function ShellWorkspaceSwitch({
     return null;
   }
   return (
-    <div
-      className="app-shell__workspace-switch"
-      role="group"
-      aria-label={t('app.workspace.switchLabel')}
-    >
+    <div className="app-shell__workspace-switch">
       <Radio.Group
         type="button"
         size="small"
         value={activeKey}
+        aria-label={t('app.workspace.switchLabel')}
         onChange={(value) => onSwitch(String(value))}
       >
         {workspaces.map((workspace) => (

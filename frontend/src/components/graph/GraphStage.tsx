@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -42,7 +42,7 @@ function StageToolbar({ labels }: Readonly<StageToolbarProps>) {
   const { fitView, zoomIn, zoomOut } = useReactFlow<PantheonGraphNode, Edge>();
   const { zoom } = useViewport();
   return (
-    <div className="pantheon-graph-stage__zoom" role="group" aria-label={labels.ariaLabel}>
+    <div className="pantheon-graph-stage__zoom" role="toolbar" aria-label={labels.ariaLabel}>
       <button
         type="button"
         className="pantheon-graph-stage__tool"
@@ -291,6 +291,68 @@ function GraphStageCanvas({
     .filter(Boolean)
     .join(' ');
 
+  let stageContent: ReactNode;
+  if (laidOut.nodes.length === 0) {
+    stageContent = <div className="pantheon-graph-stage__empty">{empty ?? labels.empty}</div>;
+  } else if (!ready) {
+    stageContent = <div className="pantheon-graph-stage__pending" aria-hidden="true" />;
+  } else {
+    stageContent = (
+      <GraphNodeRenderContext.Provider value={contextValue}>
+        <ReactFlow<PantheonGraphNode, Edge>
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={NODE_TYPES}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
+          onNodeClick={handleNodeClick}
+          onEdgeClick={handleEdgeClick}
+          onPaneClick={handlePaneClick}
+          onNodeDragStop={handleNodeDragStop}
+          onEdgesDelete={handleEdgesDelete}
+          onConnect={handleConnect}
+          onMoveEnd={(_event, viewport) => onViewportChange?.(viewport)}
+          nodesDraggable={!readOnly}
+          nodesConnectable={!readOnly}
+          edgesReconnectable={false}
+          deleteKeyCode={null}
+          fitView={fitView}
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          minZoom={0.35}
+          maxZoom={1.75}
+          proOptions={{ hideAttribution: false }}
+        >
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={16}
+            size={1}
+            color="var(--graph-grid)"
+          />
+          <Panel position="top-left" className="pantheon-graph-stage__tools">
+            {toolbar}
+          </Panel>
+          <Panel position="top-right">
+            <StageToolbar labels={labels} />
+          </Panel>
+          {(legend ?? labels.legend) ? (
+            <Panel position="bottom-left" className="pantheon-graph-stage__legend">
+              {legend ?? labels.legend}
+            </Panel>
+          ) : null}
+          {showMiniMap ? (
+            <MiniMap
+              pannable
+              zoomable
+              position="bottom-right"
+              className="pantheon-graph-stage__minimap"
+              style={{ width: 140, height: 90 }}
+            />
+          ) : null}
+        </ReactFlow>
+      </GraphNodeRenderContext.Provider>
+    );
+  }
+
   return (
     <div className={stageClassName}>
       <div
@@ -304,64 +366,7 @@ function GraphStageCanvas({
             {error}
           </div>
         ) : null}
-        {laidOut.nodes.length === 0 ? (
-          <div className="pantheon-graph-stage__empty">{empty ?? labels.empty}</div>
-        ) : !ready ? (
-          <div className="pantheon-graph-stage__pending" aria-hidden="true" />
-        ) : (
-          <GraphNodeRenderContext.Provider value={contextValue}>
-            <ReactFlow<PantheonGraphNode, Edge>
-              nodes={flowNodes}
-              edges={flowEdges}
-              nodeTypes={NODE_TYPES}
-              onNodesChange={handleNodesChange}
-              onEdgesChange={handleEdgesChange}
-              onNodeClick={handleNodeClick}
-              onEdgeClick={handleEdgeClick}
-              onPaneClick={handlePaneClick}
-              onNodeDragStop={handleNodeDragStop}
-              onEdgesDelete={handleEdgesDelete}
-              onConnect={handleConnect}
-              onMoveEnd={(_event, viewport) => onViewportChange?.(viewport)}
-              nodesDraggable={!readOnly}
-              nodesConnectable={!readOnly}
-              edgesReconnectable={false}
-              deleteKeyCode={null}
-              fitView={fitView}
-              fitViewOptions={FIT_VIEW_OPTIONS}
-              minZoom={0.35}
-              maxZoom={1.75}
-              proOptions={{ hideAttribution: false }}
-            >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={16}
-                size={1}
-                color="var(--graph-grid)"
-              />
-              <Panel position="top-left" className="pantheon-graph-stage__tools">
-                {toolbar}
-              </Panel>
-              <Panel position="top-right">
-                <StageToolbar labels={labels} />
-              </Panel>
-              {(legend ?? labels.legend) ? (
-                <Panel position="bottom-left" className="pantheon-graph-stage__legend">
-                  {legend ?? labels.legend}
-                </Panel>
-              ) : null}
-              {showMiniMap ? (
-                <MiniMap
-                  pannable
-                  zoomable
-                  position="bottom-right"
-                  className="pantheon-graph-stage__minimap"
-                  style={{ width: 140, height: 90 }}
-                />
-              ) : null}
-            </ReactFlow>
-          </GraphNodeRenderContext.Provider>
-        )}
+        {stageContent}
       </div>
       {inspector ? <aside className="pantheon-graph-stage__inspector">{inspector}</aside> : null}
     </div>

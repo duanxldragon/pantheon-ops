@@ -544,9 +544,7 @@ function AppTableContent<T>({
                 size="small"
                 icon={<IconSettings />}
                 aria-label={t('common.tableView.settings')}
-              >
-                {viewportWidth > 768 ? t('common.tableView.settings') : null}
-              </Button>
+              />
             </Tooltip>
           </Dropdown>
         </div>
