@@ -855,9 +855,7 @@ export default function DeployTemplateList() {
     [dagCheck],
   );
 
-  // GraphStage fits the viewport when its node count changes. Remount on edge-set
-  // changes so re-layered nodes remain visible after connecting or deleting a dependency.
-  const templateGraphLayoutKey = useMemo(
+  const templateGraphResetKey = useMemo(
     () => templateGraphEdges.map((edge) => edge.id).join('|') || 'empty',
     [templateGraphEdges],
   );
@@ -1304,12 +1302,11 @@ export default function DeployTemplateList() {
             onKeyDownCapture={handleGraphKeyDownCapture}
           >
             <DeployGraphBoundary
-              resetKey={templateGraphLayoutKey}
+              resetKey={templateGraphResetKey}
               fallback={<TemplateDagCanvas dagCheck={dagCheck} readOnly />}
             >
               <Suspense fallback={<PageLoading />}>
                 <GraphStage
-                  key={templateGraphLayoutKey}
                   nodes={templateGraphNodes}
                   edges={templateGraphEdges}
                   labels={templateGraphLabels}

@@ -24,7 +24,15 @@ import type { GraphStageEdge, GraphStageLabels, GraphStageNode, GraphStageProps 
 import './graph-stage.css';
 
 const NODE_TYPES = { pantheon: GraphNodeCard };
-const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: 0.6 } as const;
+const FIT_VIEW_OPTIONS = { padding: '5%', minZoom: 0.6 } as const;
+
+function buildLayoutSignature(nodes: GraphStageNode[]): string {
+  return JSON.stringify(
+    nodes
+      .map((node) => [node.id, node.position?.x ?? 0, node.position?.y ?? 0] as const)
+      .sort((left, right) => left[0].localeCompare(right[0])),
+  );
+}
 
 interface StageToolbarProps {
   readonly labels: GraphStageLabels;
@@ -127,6 +135,8 @@ function GraphStageCanvas({
     return layoutGraph(nodes, edges, layoutOptions);
   }, [edges, layout, layoutOptions, nodes]);
 
+  const layoutSignature = useMemo(() => buildLayoutSignature(laidOut.nodes), [laidOut.nodes]);
+
   const [flowNodes, setFlowNodes, handleNodesChange] = useNodesState<PantheonGraphNode>(
     toFlowNodes(laidOut.nodes, selectedNodeId, readOnly),
   );
@@ -144,6 +154,7 @@ function GraphStageCanvas({
 
   const reactFlow = useReactFlow<PantheonGraphNode, Edge>();
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const skipFitSignatureRef = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -168,23 +179,12 @@ function GraphStageCanvas({
   }, []);
 
   useEffect(() => {
-    if (!fitView || !ready || laidOut.nodes.length === 0) {
+    if (!ready) {
       return;
     }
-    const fit = () => {
-      const handle = globalThis.requestAnimationFrame?.(() => {
-        void reactFlow.fitView({ ...FIT_VIEW_OPTIONS, duration: 160 });
-      });
-      return handle;
-    };
-    const handle = fit();
     const canvas = canvasRef.current;
     if (!canvas || typeof ResizeObserver === 'undefined') {
-      return () => {
-        if (handle !== undefined) {
-          globalThis.cancelAnimationFrame?.(handle);
-        }
-      };
+      return;
     }
     let resizeFrame: number | undefined;
     const observer = new ResizeObserver(() => {
@@ -198,14 +198,29 @@ function GraphStageCanvas({
     observer.observe(canvas);
     return () => {
       observer.disconnect();
-      if (handle !== undefined) {
-        globalThis.cancelAnimationFrame?.(handle);
-      }
       if (resizeFrame !== undefined) {
         globalThis.cancelAnimationFrame?.(resizeFrame);
       }
     };
-  }, [fitView, laidOut.nodes.length, reactFlow, ready]);
+  }, [reactFlow, ready]);
+
+  useEffect(() => {
+    if (!fitView || !ready || laidOut.nodes.length === 0) {
+      return;
+    }
+    if (skipFitSignatureRef.current === layoutSignature) {
+      skipFitSignatureRef.current = null;
+      return;
+    }
+    const handle = globalThis.requestAnimationFrame?.(() => {
+      void reactFlow.fitView({ ...FIT_VIEW_OPTIONS, duration: 160 });
+    });
+    return () => {
+      if (handle !== undefined) {
+        globalThis.cancelAnimationFrame?.(handle);
+      }
+    };
+  }, [fitView, laidOut.nodes.length, layoutSignature, reactFlow, ready]);
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -241,11 +256,11 @@ function GraphStageCanvas({
       if (readOnly) {
         return;
       }
-      onNodesChange?.(
-        laidOut.nodes.map((item) =>
-          item.id === node.id ? { ...item, position: node.position } : item,
-        ),
+      const nextNodes = laidOut.nodes.map((item) =>
+        item.id === node.id ? { ...item, position: node.position } : item,
       );
+      skipFitSignatureRef.current = buildLayoutSignature(nextNodes);
+      onNodesChange?.(nextNodes);
     },
     [laidOut.nodes, onNodesChange, readOnly],
   );

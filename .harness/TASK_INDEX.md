@@ -2,7 +2,7 @@
 
 由 `.harness/tasks/*/manifest.json` 生成；仅展示当前任务树。状态以 manifest 为准，completed 不代表产品或生产验收。
 
-planned: 0 · in-progress: 9 · completed: 121 · abandoned: 0（当前树共 130 项；不统计月度归档）
+planned: 0 · in-progress: 10 · completed: 121 · abandoned: 0（当前树共 131 项；不统计月度归档）
 
 | 当前任务 | 状态 | 优先级 | 最新证据 |
 | --- | --- | --- | --- |
@@ -15,5 +15,6 @@ planned: 0 · in-progress: 9 · completed: 121 · abandoned: 0（当前树共 13
 | [升级消费 pantheon-base-v0.21.2 并清零 GitHub 全部 8 个 CodeQL 告警与 SonarCloud 最后 1 个异味](./tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-09-ops-v0212-codeql-and-sonar-zero/summary.md) |
 | [Ops 部署模板工作台与 Foundation v0.22.0](./tasks/2026-12-11-ops-v0220-template-workbench/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-11-ops-v0220-template-workbench/summary.md) |
 | [Deploy template drag canvas on GraphStage](./tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json) | in-progress | P0 | [summary](./evidence/2026-12-14-ops-deploy-template-drag-canvas/summary.md) |
+| [Consume pantheon-base-v0.24.1 GraphStage fitView patch and remove remount workaround](./tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json) | in-progress | P1 | [summary](./evidence/2026-12-15-ops-v0241-graphstage-fit/summary.md) |
 
 按目标任务读取 manifest、task packet 和最新 summary；历史入口为 [ARCHIVE](./ARCHIVE.md)。
