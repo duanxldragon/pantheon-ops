@@ -37,3 +37,9 @@
 3. 200% 缩放使用 720×450 CSS 视口等价验证；reduced-motion 校验主题属性与截图，React Flow 自身过渡动画由 Base 控制；后续可在 Base 补 reduced-motion 支持。
 4. 无后端模板发布/版本血缘、灰度批次、节点级重试/跳过、真实执行进度百分比；均在本任务 Out 范围，未伪造。
 5. `opsinit` in-flight 工作未纳入本分支提交；本地验证时临时停放到 `.tmp/opsinit-overlay-backup`，收口后已恢复原位置。
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: 部署模板拖拽画布功能已实现、单测/Playwright/视觉证据与独立评审通过；原 Base fitView 缺口已由 v0.24.1 消费任务关闭，维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

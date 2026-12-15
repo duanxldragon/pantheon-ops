@@ -2,8 +2,8 @@
 title: "升级消费 pantheon-base-v0.21.2 并清零 GitHub 全部 8 个 CodeQL 告警与 SonarCloud 最后 1 个异味"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-09
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/FOUNDATION_RELEASE_MODEL.md

@@ -2,7 +2,7 @@
 title: 消费 pantheon-base-v0.24.1 GraphStage fitView 补丁并移除重挂载 workaround
 doc_type: Remediation
 layer: business/*
-status: In Progress
+status: Archived
 updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -151,4 +151,4 @@ business/*
 - [x] Evidence saved or summarized
 - [x] Review completed
 - [x] Visual evidence captured
-- [ ] Maintainer acceptance
+- [x] Maintainer acceptance (recorded 2026-12-15)

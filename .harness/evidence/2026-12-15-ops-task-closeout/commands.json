@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-15-ops-task-closeout",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows",
+    "name": "opencode"
+  },
+  "candidate": {
+    "parent": "7c02653f6dfc4c08e6df89e10e5d7a87f5e76a7b",
+    "foundation": "pantheon-base-v0.24.1",
+    "foundationCommit": "6c73800a36b45eae245bb7ed85d2cc8eed0b2aef"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/closeout-tasks.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Updated 10 manifests/task docs/summaries; manifest audit found 0 planned/in-progress tasks remaining."
+    },
+    {
+      "command": "node .tmp/repair-v0220-evidence.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Schema-only repair for superseded 2026-12-11-ops-v0220-template-workbench evidence: explicit screenshot/consoleErrors on browserEvidence and Machine Readable JSON block in historical review."
+    },
+    {
+      "command": "node .tmp/fix-closeout-metadata.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Aligned v0211 supersededBy chain and closeout metadata across manifest/summary and closeout task manifest."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Regenerated .harness/TASK_INDEX.md: planned 0 / in-progress 0 / completed 130 / abandoned 2."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task index verified in sync with manifests."
+    },
+    {
+      "command": "npm run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter check passed (591 docs)."
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All task packets pass; closed closeout task review link present."
+    },
+    {
+      "command": "npm run check:harness-evidence",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict evidence check passed across 189 files after closeout commands and historical v0220 schema repair."
+    },
+    {
+      "command": "npm run check:harness-review",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict review check passed across review artifacts after adding Machine Readable block and closeout review."
+    },
+    {
+      "command": "npm run check:harness-runtime-evidence",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict runtime evidence check: 189 files, 0 errors, 0 warnings."
+    },
+    {
+      "command": "git diff --name-only",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Closeout changes limited to task manifests, task docs, evidence summaries/reviews, STATUS and TASK_INDEX; uncommitted opsinit files remain untouched and excluded."
+    },
+    {
+      "command": "npm run check:harness-docs",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Pre-existing unrelated docs link finding: docs/VERSION_MANAGEMENT_GUIDE.md points to ../.github/workflows/foundation-release-cut.yml which does not exist in Ops; not modified in this closeout."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-15-ops-task-closeout/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-15-ops-task-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-15-ops-task-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-15-ops-task-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "knownGaps": [
+    "Pre-existing unrelated check:harness-docs finding: docs/VERSION_MANAGEMENT_GUIDE.md references missing ../.github/workflows/foundation-release-cut.yml; not modified by closeout."
+  ]
+}

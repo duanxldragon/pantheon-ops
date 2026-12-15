@@ -40,3 +40,9 @@
 1. 维护者最终视觉/功能验收尚未执行（manifest 保持 `in-progress`）。
 2. 200% 缩放仍以 720×450 CSS 视口等价验证；reduced-motion 校验主题/属性与截图，React Flow 自身动画归 Base 控制。
 3. `opsinit` in-flight 工作在本地验证期间继续临时停放在 `.tmp/opsinit-overlay-backup`，提交后恢复原位置。
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: pantheon-base-v0.24.1 官方资产已消费、GraphStage remount workaround 已移除、Playwright 与视觉证据通过；维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

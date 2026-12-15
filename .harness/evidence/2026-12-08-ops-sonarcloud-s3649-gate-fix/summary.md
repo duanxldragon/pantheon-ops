@@ -19,3 +19,9 @@ On `pantheon-ops` `main` (`c8bea15c`), SonarCloud analysis (`7f7a1525-81ff-4a87-
 
 - `go test -v -count=1 ./modules/business/filedist/...` against isolated MySQL passed all `filedist` tests including `TestChunkUploadLifecycleAndIsolation` and `TestSelectAuthorizedStorageID`.
 - `npm run check:gorm-sql-literal && npm run test:gorm-sql-literal`, `npm run check:shared-drift` (`901` shared files `0` unexpected drift), `npm run check:business-boundaries`, `npm run check:business-overlay`, and all strict L2 Harness checks (`check:task-packet`, `check:harness-evidence`, `check:harness-review`, `check:harness-runtime-evidence`) exited `0`.
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: filedist S3649 Blocker 已修复并通过单测/门禁/评审，当前主干质量门禁保持；维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

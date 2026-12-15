@@ -2,8 +2,8 @@
 title: "升级消费 pantheon-base-v0.21.1 正式发行（同步共享侧栏展开/焦点修复、零问题 SonarCloud 与壳层烟测加固）"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-08
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/FOUNDATION_RELEASE_MODEL.md

@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-15-ops-task-closeout",
+  "title": "Close out pantheon-ops historical in-progress tasks",
+  "goal": "Close the 10 remaining in-progress pantheon-ops task manifests: mark delivered and verified tasks completed, mark older tasks superseded by newer Foundation/template work as abandoned, synchronize task docs/evidence summaries/STATUS/TASK_INDEX, and leave zero in-progress task manifests.",
+  "status": "completed",
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "Maintainer instruction 2026-12-15 closed all 10 remaining in-progress tasks: 8 completed, 2 older superseded tasks abandoned, and strict task/evidence/review checks made green.",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
+  },
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "inheritance-sync",
+    "business/deploy",
+    "business/k8s",
+    "business/service",
+    "business/observability"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-15-ops-v0241-graphstage-fit"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+  "qualityProfiles": [],
+  "baseline": {
+    "mainCommit": "7c02653f6dfc4c08e6df89e10e5d7a87f5e76a7b",
+    "foundationVersion": "pantheon-base-v0.24.1",
+    "foundationCommit": "6c73800a36b45eae245bb7ed85d2cc8eed0b2aef"
+  },
+  "scope": {
+    "in": [
+      "Set 8 delivered tasks to completed with maintainer acceptance record",
+      "Set 2 superseded old tasks to abandoned with supersededBy mapping",
+      "Archive task docs and append closeout evidence to summaries",
+      "Regenerate TASK_INDEX and refresh STATUS current focus"
+    ],
+    "out": [
+      "Business source, API, migration, permission, menu, i18n or audit changes",
+      "pantheon-base release changes",
+      "opsinit uncommitted work",
+      "Dependabot PRs #263/#264/#265"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-15-ops-task-closeout/manifest.json",
+      "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+      ".harness/evidence/2026-12-15-ops-task-closeout/summary.md",
+      ".harness/evidence/2026-12-15-ops-task-closeout/commands.json",
+      ".harness/evidence/2026-12-15-ops-task-closeout/review.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-08-ops-k8s-argocd-operator-workspace/manifest.json",
+      ".harness/tasks/2026-12-08-ops-service-catalog-monitoring-linkage/manifest.json",
+      ".harness/tasks/2026-12-08-ops-sonarcloud-s3649-gate-fix/manifest.json",
+      ".harness/tasks/2026-12-08-ops-v021-foundation-and-ui-optimization/manifest.json",
+      ".harness/tasks/2026-12-08-ops-v0211-foundation-consumption/manifest.json",
+      ".harness/tasks/2026-12-09-ops-sonarcloud-605-smells-zero/manifest.json",
+      ".harness/tasks/2026-12-09-ops-v0212-codeql-and-sonar-zero/manifest.json",
+      ".harness/tasks/2026-12-11-ops-v0220-template-workbench/manifest.json",
+      ".harness/tasks/2026-12-14-ops-deploy-template-drag-canvas/manifest.json",
+      ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
+      "docs/harness/tasks/*.task.md (10 closed tasks)",
+      ".harness/evidence/*/summary.md (10 closed tasks)",
+      ".harness/evidence/2026-12-11-ops-v0220-template-workbench/commands.json",
+      ".harness/evidence/2026-12-11-ops-v0220-template-workbench/review.md"
+    ],
+    "doNotTouch": [
+      "business source and contracts",
+      "pantheon-base repository",
+      "opsinit uncommitted work"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 No planned or in-progress task manifests remain in .harness/tasks.",
+    "A2 Eight tasks are completed and two superseded tasks are abandoned with explicit supersededBy mapping.",
+    "A3 Closed task docs are Archived and summaries contain Closeout (2026-12-15) records.",
+    "A4 TASK_INDEX and STATUS reflect zero in-progress tasks and updated counts.",
+    "A5 frontmatter, task-packet, evidence, review and runtime-evidence checks pass; no business source or opsinit changes."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:docs-frontmatter",
+      "npm run check:task-packet",
+      "npm run check:harness-evidence",
+      "npm run check:harness-review",
+      "npm run check:harness-runtime-evidence",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": []
+  },
+  "executionRoles": {
+    "implementerPosture": "maintainer-authorized lifecycle closeout of historical task manifests and docs",
+    "reviewerPosture": [
+      "task lifecycle status vs evidence consistency",
+      "superseded mapping correctness",
+      "opsinit and source boundary preservation"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction 2026-12-15: close unfinished tasks; cancel superseded old unfinished tasks."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-15-ops-task-closeout/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-15-ops-task-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-15-ops-task-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-15-ops-task-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-15-ops-task-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "not-required",
+    "releaseRequirement": "none"
+  }
+}

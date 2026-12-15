@@ -3,7 +3,7 @@
   "taskId": "2026-12-15-ops-v0241-graphstage-fit",
   "title": "Consume pantheon-base-v0.24.1 GraphStage fitView patch and remove remount workaround",
   "goal": "Rebuild Ops from the official v0.24.1 Foundation assets, remove the GraphStage edge-set remount workaround, and verify that template drag-to-connect works with Base percentage padding and layout-change auto-fit without manual zoom-out.",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
   "primaryLayer": "inheritance-sync",
@@ -169,5 +169,15 @@
     "repositoryRole": "business-consumer",
     "contextSyncExpectation": "required",
     "releaseRequirement": "foundation-release"
+  },
+  "closedAt": "2026-12-15",
+  "disposition": "completed",
+  "closeout": {
+    "date": "2026-12-15",
+    "outcome": "completed",
+    "disposition": "completed",
+    "basis": "pantheon-base-v0.24.1 官方资产已消费、GraphStage remount workaround 已移除、Playwright 与视觉证据通过；维护者确认接受。",
+    "supersededBy": [],
+    "authorizedBy": "maintainer instruction 2026-12-15: close unfinished tasks; superseded older tasks may be abandoned"
   }
 }

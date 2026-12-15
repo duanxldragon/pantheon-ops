@@ -2,8 +2,8 @@
 title: "Ops 部署模板工作台与 Foundation v0.22.0"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-11
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md
@@ -119,4 +119,4 @@ inheritance-sync
 - [x] Verification run or exception recorded
 - [x] Evidence saved or summarized
 - [x] Review completed
-- [ ] 维护者验收通过并授权切换 Ops 基线。
+- [x] Maintainer disposition recorded 2026-12-15: abandoned/superseded by newer tasks; no separate baseline switch acceptance required.

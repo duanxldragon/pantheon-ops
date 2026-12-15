@@ -25,3 +25,9 @@
 ## Residual Risks & Explicit Gaps
 
 - 任务保持 `in-progress`，等待维护者最终双视角（开发者 / 集群管理员）视觉与功能验收（Touchpoint ③）。
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: K8s 工作负载异常定位、集群权限核对与 Argo CD 发布反馈已完成单测、真机 115 验收和独立评审；维护者通过 2026-12-15 收口指令确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

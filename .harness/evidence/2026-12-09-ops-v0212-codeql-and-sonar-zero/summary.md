@@ -24,3 +24,9 @@ After PR #258 (`b6bd5fb7`) cleared `604 / 605` historical SonarCloud Code Smells
 - `go test -count=1 ./pkg/auditpolicy/... ./pkg/logging/... ./internal/middleware/...`: PASS.
 - `npm --prefix frontend run type-check`, `npm --prefix frontend run lint`, `npm --prefix frontend run build` (15 prebuild gates + Vite production bundle), and business unit tests: PASS.
 - All strict L2 Harness gates and independent L2 review (`approved, 0 findings`) passed.
+
+## Closeout (2026-12-15)
+
+- Disposition: `completed`.
+- Basis: v0.21.2 消费、CodeQL 8 项与最后 1 个 SonarCloud 异味已清零并评审通过；相关修复仍保留在当前主干，维护者确认接受。
+- Evidence: historical implementation, verification, and review artifacts above remain preserved; this closeout only updates task lifecycle disposition.

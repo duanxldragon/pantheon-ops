@@ -2,8 +2,8 @@
 title: "清零 pantheon-ops 全部 605 个历史 SonarCloud Code Smells 并保持门禁全绿"
 doc_type: Remediation
 layer: business
-status: Active
-updated_at: 2026-12-09
+status: Archived
+updated_at: 2026-12-15
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
   - docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md
