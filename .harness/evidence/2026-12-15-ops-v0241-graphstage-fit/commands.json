@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "repo": "pantheon-ops",
+  "taskId": "2026-12-15-ops-v0241-graphstage-fit",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "parent": "7f979e40cbcf6769a0b45ce1e1f46aa86039aa0f",
+    "foundation": "pantheon-base-v0.24.1",
+    "foundationCommit": "6c73800a36b45eae245bb7ed85d2cc8eed0b2aef"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.24.1",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "锁定官方 GitHub release pantheon-base-v0.24.1 @ 6c73800a；bundle sha256 f30862c5...b292476，repo.tar sha256 7872bf94...cd1b68"
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Base commit 6c73800a；declared/generated Ops files 5157；随后应用 overlay 同步 VERSION/GraphStage/layout CSS/runtime i18n/report"
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "909 shared files compared / 899 identical / 10 allowlisted drift / 36 derived migrations verified"
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared paths 通过"
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 通过"
+    },
+    {
+      "command": "npm run type-check && npm run lint && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b / eslint / prebuild + Vite 构建全部通过"
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "76 文件 / 532 用例通过"
+    },
+    {
+      "command": "npm run test:smoke:business:deploy:api",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "5/5 通过（真实后端 8080 + 本地 MySQL/Redis）"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/deploy-pages.spec.ts tests/smoke/business/deploy/deploy-credential-pages.spec.ts --workers=1",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "19/19 通过"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/template-experience.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "10/10 通过；已移除缩小按钮 workaround，fit 后直接断言 handles 位于画布内并完成拖拽连线/删边/成环阻断/重复空编码定位"
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Inheritance contract strict: 0 findings, 0 warnings"
+    },
+    {
+      "command": "node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5175 --config playwright.config.ts -- tests/smoke/business/deploy/template-experience.spec.ts -g \"drags a palette step\"",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "稳定采样等待加固后定向重跑 1/1 通过（无需缩小画布）"
+    }
+  ],
+  "runtimeMetrics": [
+    "官方 pantheon-base-v0.24.1 release 4 资产发布并锁定；Release Gate Summary success",
+    "模板体验 10/10；部署 API 5/5；部署页面/凭据 19/19",
+    "前端单元测试 532/532；overlay 61/61；shared drift 909 文件比对通过",
+    "1440×900 / 1280×900 / 390×844 浅/深色与 720×450 200% 等效视口，无页面级横向滚动"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "drag-palette",
+        "drag-connect",
+        "edge-delete",
+        "cycle-blocked"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1440.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1440.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-canvas-light-1440.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x900",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1280.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-1280.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-light-1280.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1440.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1440.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x900",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1280.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-1280.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "error",
+        "forbidden",
+        "readonly"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-390.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-light-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-canvas-light-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-light-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-error-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-readonly-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-editor-no-packages-390.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "reduced-motion"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-390.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-dark-390.png",
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-inspector-dark-390.png"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "720x450",
+      "theme": "light",
+      "url": "/business/deploy/template",
+      "checkedStates": [
+        "success",
+        "zoom-200-equivalent"
+      ],
+      "screenshot": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-zoom200-720.png",
+      "screenshots": [
+        ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/browser/template-drag-zoom200-720.png"
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-15-ops-v0241-graphstage-fit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/",
+    "summaryFile": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-15-ops-v0241-graphstage-fit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  },
+  "knownGaps": [
+    "维护者最终视觉/功能验收尚未执行。",
+    "200% 缩放使用 720×450 CSS 视口等价验证；reduced-motion 由 Base 动画控制范围记录。",
+    "opsinit in-flight 工作未纳入本 PR，提交后恢复原位置。"
+  ]
+}

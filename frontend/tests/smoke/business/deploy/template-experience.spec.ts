@@ -572,12 +572,11 @@ test.describe('Deploy template experience', () => {
         return true;
       };
       const waitForCanvasSettled = async () => {
-        for (let attempt = 0; attempt < 4; attempt += 1) {
-          await page.waitForTimeout(attempt === 0 ? 350 : 250);
-          if (await handlesInsideCanvas()) return;
-          await editor.getByRole('button', { name: '缩小', exact: true }).click();
-        }
-        expect(await handlesInsideCanvas()).toBe(true);
+        await expect.poll(async () => {
+          if (!(await handlesInsideCanvas())) return false;
+          await page.waitForTimeout(220);
+          return handlesInsideCanvas();
+        }, { timeout: 5000 }).toBe(true);
       };
       const connect = async (from: string, to: string) => {
         await waitForCanvasSettled();
