@@ -16,7 +16,7 @@ import {
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconRefresh, IconSave } from '@arco-design/web-react/icon';
-import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
+import { AppDrawer, AppTable, PageEmpty, PageLoading, Status } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
 import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
 import {
@@ -69,7 +69,8 @@ function computeWorkloadHasAnomaly(
   if (!workload) return false;
   const isIntentionallyScaledZero = workload.status === 'scaled_down' && workload.replicas === 0;
   const hasReplicaShortfall = workload.replicas > 0 && workload.readyReplicas < workload.replicas;
-  const workloadSelfAbnormal = !isIntentionallyScaledZero && (workload.status !== 'ready' || hasReplicaShortfall);
+  const workloadSelfAbnormal =
+    !isIntentionallyScaledZero && (workload.status !== 'ready' || hasReplicaShortfall);
   return workloadSelfAbnormal || abnormalPodCount > 0 || warningEventCount > 0;
 }
 
@@ -84,7 +85,11 @@ function buildWorkloadPodColumns(
       dataIndex: 'status',
       width: 110,
       render: (_: unknown, row) => (
-        <Tag color={row.status === 'Running' ? 'green' : 'orange'}>{row.status}</Tag>
+        <Status
+          status={row.status === 'Running' || row.status === 'Succeeded' ? 'success' : 'warning'}
+          label={row.status}
+          size="small"
+        />
       ),
     },
     { title: t('business.k8s.workload.pod.node'), dataIndex: 'nodeName', width: 160 },
@@ -94,9 +99,7 @@ function buildWorkloadPodColumns(
       width: 90,
       render: (_: unknown, row) =>
         row.restarts > 0 ? (
-          <Tag color="orange" size="small">
-            {row.restarts}
-          </Tag>
+          <Status status="warning" label={row.restarts} size="small" />
         ) : (
           row.restarts
         ),
@@ -105,11 +108,7 @@ function buildWorkloadPodColumns(
       title: t('common.action'),
       width: 100,
       render: (_: unknown, row) => (
-        <Button
-          type="text"
-          size="small"
-          onClick={() => onOpenPodLogs(row.name)}
-        >
+        <Button type="text" size="small" onClick={() => onOpenPodLogs(row.name)}>
           {t('business.k8s.workload.log.view')}
         </Button>
       ),
@@ -149,15 +148,25 @@ function WorkloadTriageSection({
         content={
           <Space direction="vertical" size={8} className="ops-full-width">
             <Space size={8} wrap>
-              <Tag color={workload.readyReplicas < workload.replicas ? 'orange' : 'green'} size="small">
-                {`${t('business.k8s.workload.field.replicas')}: ${workload.readyReplicas}/${workload.replicas}`}
-              </Tag>
-              <Tag color={abnormalPods.length > 0 ? 'red' : 'gray'} size="small">
-                {t('business.k8s.workload.triage.abnormalPods', { count: abnormalPods.length })}
-              </Tag>
-              <Tag color={warningEvents.length > 0 ? 'orange' : 'gray'} size="small">
-                {t('business.k8s.workload.triage.warningEvents', { count: warningEvents.length })}
-              </Tag>
+              <Status
+                status={workload.readyReplicas < workload.replicas ? 'warning' : 'success'}
+                label={`${t('business.k8s.workload.field.replicas')}: ${workload.readyReplicas}/${workload.replicas}`}
+                size="small"
+              />
+              <Status
+                status={abnormalPods.length > 0 ? 'error' : 'neutral'}
+                label={t('business.k8s.workload.triage.abnormalPods', {
+                  count: abnormalPods.length,
+                })}
+                size="small"
+              />
+              <Status
+                status={warningEvents.length > 0 ? 'warning' : 'neutral'}
+                label={t('business.k8s.workload.triage.warningEvents', {
+                  count: warningEvents.length,
+                })}
+                size="small"
+              />
             </Space>
             {focusPod ? (
               <Typography.Text className="ops-text-caption">
@@ -178,11 +187,7 @@ function WorkloadTriageSection({
                 </Button>
               ) : null}
               {logTargetPod ? (
-                <Button
-                  size="mini"
-                  type="primary"
-                  onClick={() => onOpenPodLogs(logTargetPod.name)}
-                >
+                <Button size="mini" type="primary" onClick={() => onOpenPodLogs(logTargetPod.name)}>
                   {t('business.k8s.workload.triage.openAbnormalPodLogs')}
                 </Button>
               ) : null}
@@ -231,13 +236,18 @@ function WorkloadOverviewTabContent({
         data={[
           { label: t('business.k8s.workload.field.kind'), value: workload.kind },
           { label: t('business.k8s.workload.field.namespace'), value: workload.namespace },
-          { label: t('business.k8s.workload.field.replicas'), value: `${workload.readyReplicas}/${workload.replicas}` },
+          {
+            label: t('business.k8s.workload.field.replicas'),
+            value: `${workload.readyReplicas}/${workload.replicas}`,
+          },
           {
             label: t('business.k8s.workload.field.status'),
             value: (
-              <Tag color={workload.status === 'ready' ? 'green' : 'orange'}>
-                {t(`business.k8s.workload.status.${workload.status}`)}
-              </Tag>
+              <Status
+                status={workload.status === 'ready' ? 'success' : 'warning'}
+                label={t(`business.k8s.workload.status.${workload.status}`)}
+                size="small"
+              />
             ),
           },
           {
@@ -245,7 +255,9 @@ function WorkloadOverviewTabContent({
             value: (
               <Space size={4} wrap>
                 {(workload.images ?? []).map((img) => (
-                  <Tag key={img} color="gray">{img}</Tag>
+                  <Tag key={img} color="gray">
+                    {img}
+                  </Tag>
                 ))}
               </Space>
             ),
@@ -295,7 +307,14 @@ function WorkloadPodsTabContent({
         <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
       ) : null}
       {!podsLoading && pods.length > 0 ? (
-        <AppTable className="system-list__table" rowKey="name" columns={podColumns} data={pods} pagination={false} scroll={{ x: 'max-content' }} />
+        <AppTable
+          className="system-list__table"
+          rowKey="name"
+          columns={podColumns}
+          data={pods}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
       ) : null}
     </Space>
   );
@@ -324,28 +343,35 @@ function WorkloadEventsTabContent({
       ) : null}
       {!eventsLoading && events.length > 0 ? (
         <Timeline>
-          {events.map((ev, idx) => {
-            const color = ev.type === 'Warning' ? 'red' : 'green';
-            return (
-              <Timeline.Item
-                key={`${ev.object}-${ev.reason}-${idx}`}
-                dotColor={color}
-                label={ev.lastSeen || '-'}
-              >
-                <Space direction="vertical" size={2}>
-                  <Space size={6} wrap>
-                    <Tag color={color} size="small">
-                      {ev.type || 'Normal'}
-                    </Tag>
-                    <Typography.Text className="ops-text-strong">{ev.reason}</Typography.Text>
-                    {ev.object ? <Tag size="small" color="gray">{ev.object}</Tag> : null}
-                    {ev.count > 1 ? <Tag size="small">{`x${ev.count}`}</Tag> : null}
-                  </Space>
-                  <Typography.Text type="secondary">{ev.message}</Typography.Text>
+          {events.map((ev, idx) => (
+            <Timeline.Item
+              key={`${ev.object}-${ev.reason}-${idx}`}
+              dotColor={ev.type === 'Warning' ? 'red' : 'green'}
+              label={ev.lastSeen || '-'}
+            >
+              <Space direction="vertical" size={2}>
+                <Space size={6} wrap>
+                  <Status
+                    status={ev.type === 'Warning' ? 'error' : 'success'}
+                    label={ev.type || 'Normal'}
+                    size="small"
+                  />
+                  <Typography.Text className="ops-text-strong">{ev.reason}</Typography.Text>
+                  {ev.object ? (
+                    <Status
+                      status="neutral"
+                      label={ev.object}
+                      variant="tag"
+                      size="small"
+                      showDot={false}
+                    />
+                  ) : null}
+                  {ev.count > 1 ? <Tag size="small">{`x${ev.count}`}</Tag> : null}
                 </Space>
-              </Timeline.Item>
-            );
-          })}
+                <Typography.Text type="secondary">{ev.message}</Typography.Text>
+              </Space>
+            </Timeline.Item>
+          ))}
         </Timeline>
       ) : null}
     </Space>
@@ -384,11 +410,7 @@ function WorkloadLogsTabContent({
         </Select>
       </Space>
       {clusterId && selectedPod ? (
-        <PodLogViewer
-          clusterId={clusterId}
-          namespace={namespace}
-          podName={selectedPod}
-        />
+        <PodLogViewer clusterId={clusterId} namespace={namespace} podName={selectedPod} />
       ) : (
         <PageEmpty description={t('business.k8s.workload.podsEmpty')} />
       )}
@@ -418,12 +440,7 @@ function WorkloadYamlEditorBody({
   }
   if (yamlDiffPreview) {
     return (
-      <CodeDiffViewer
-        original={yamlOriginal}
-        modified={yamlText}
-        language="yaml"
-        height={460}
-      />
+      <CodeDiffViewer original={yamlOriginal} modified={yamlText} language="yaml" height={460} />
     );
   }
   return (
@@ -474,8 +491,24 @@ function WorkloadYamlTabContent({
   return (
     <Space direction="vertical" size={12} className="ops-full-width">
       <Space wrap>
-        {yamlRv ? <Tag color="arcoblue">{`RV: ${yamlRv}`}</Tag> : null}
-        {yamlModified ? <Tag color="orange">{t('common.edit')}</Tag> : null}
+        {yamlRv ? (
+          <Status
+            status="info"
+            label={`RV: ${yamlRv}`}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
+        ) : null}
+        {yamlModified ? (
+          <Status
+            status="warning"
+            label={t('common.edit')}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
+        ) : null}
         <Button size="small" icon={<IconRefresh />} loading={yamlLoading} onClick={onRefresh}>
           {t('common.refresh')}
         </Button>
@@ -724,10 +757,7 @@ export default function WorkloadDetailDrawer({
   });
 
   const abnormalPods = useMemo(() => pods.filter(isPodAbnormal), [pods]);
-  const warningEvents = useMemo(
-    () => events.filter((ev) => ev.type === 'Warning'),
-    [events],
-  );
+  const warningEvents = useMemo(() => events.filter((ev) => ev.type === 'Warning'), [events]);
   const workloadHasAnomaly = useMemo(
     () => computeWorkloadHasAnomaly(workload, abnormalPods.length, warningEvents.length),
     [abnormalPods.length, warningEvents.length, workload],
@@ -752,7 +782,11 @@ export default function WorkloadDetailDrawer({
       footer={null}
     >
       {workload ? (
-        <Tabs destroyOnHide activeTab={activeTab} onChange={(key) => setActiveTab(key as WorkloadDetailTab)}>
+        <Tabs
+          destroyOnHide
+          activeTab={activeTab}
+          onChange={(key) => setActiveTab(key as WorkloadDetailTab)}
+        >
           <Tabs.TabPane key="overview" title={t('business.k8s.workload.detail.tabOverview')}>
             <WorkloadOverviewTabContent
               workload={workload}
@@ -775,7 +809,10 @@ export default function WorkloadDetailDrawer({
             />
           </Tabs.TabPane>
 
-          <Tabs.TabPane key="events" title={`${t('business.k8s.workload.events')} (${events.length})`}>
+          <Tabs.TabPane
+            key="events"
+            title={`${t('business.k8s.workload.events')} (${events.length})`}
+          >
             <WorkloadEventsTabContent
               events={events}
               eventsLoading={eventsLoading}

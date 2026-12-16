@@ -1,7 +1,7 @@
 .argocd-flow-node-trigger {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--p-space-1);
   width: 100%;
   padding: 0;
   border: 0;
@@ -13,7 +13,7 @@
 }
 
 .argocd-flow-node-trigger:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: 2px solid var(--ds-action-primary);
   outline-offset: 2px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--p-radius-sm);
 }

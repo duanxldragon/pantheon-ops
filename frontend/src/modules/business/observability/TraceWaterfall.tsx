@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Descriptions, Space, Tag, Timeline, Typography } from '@arco-design/web-react';
+import { Status } from '../../../components';
 import { extractWaterfallSpans, type WaterfallSpan } from './traceWaterfallUtils';
 import '../shared/ops-shared.css';
 
@@ -43,16 +44,28 @@ function SelectedSpanCard({
     <Card
       size="small"
       title={`${span.serviceName} · ${span.operationName}`}
-      extra={span.isError ? <Tag color="red">ERROR</Tag> : <Tag color="green">OK</Tag>}
+      extra={
+        span.isError ? (
+          <Status status="error" label="ERROR" size="small" />
+        ) : (
+          <Status status="success" label="OK" size="small" />
+        )
+      }
     >
       <Descriptions
         column={2}
         size="small"
         data={[
           { label: t('business.observability.traces.waterfall.spanId'), value: span.spanId },
-          { label: t('business.observability.traces.waterfall.parentSpanId'), value: span.parentSpanId || '-' },
+          {
+            label: t('business.observability.traces.waterfall.parentSpanId'),
+            value: span.parentSpanId || '-',
+          },
           { label: t('business.observability.traces.field.service'), value: span.serviceName },
-          { label: t('business.observability.traces.field.duration'), value: `${span.durationMs.toFixed(2)} ms` },
+          {
+            label: t('business.observability.traces.field.duration'),
+            value: `${span.durationMs.toFixed(2)} ms`,
+          },
         ]}
       />
       {attrEntries.length > 0 ? (
@@ -130,22 +143,34 @@ export default function TraceWaterfall({ detail }: Readonly<TraceWaterfallProps>
   return (
     <Space direction="vertical" size={12} className="ops-full-width">
       <Space wrap size={8}>
-        <Tag color="arcoblue">{t('business.observability.traces.waterfall.spanCount', { count: spans.length })}</Tag>
-        <Tag>{t('business.observability.traces.waterfall.totalDuration', { ms: bounds.totalMs.toFixed(2) })}</Tag>
+        <Tag color="arcoblue">
+          {t('business.observability.traces.waterfall.spanCount', { count: spans.length })}
+        </Tag>
+        <Tag>
+          {t('business.observability.traces.waterfall.totalDuration', {
+            ms: bounds.totalMs.toFixed(2),
+          })}
+        </Tag>
         {[...serviceColorMap.keys()].map((svc) => (
-          <Tag key={svc} size="small">{svc}</Tag>
+          <Tag key={svc} size="small">
+            {svc}
+          </Tag>
         ))}
       </Space>
 
       <div className="ops-trace-waterfall">
         <div className="ops-trace-waterfall__ruler" aria-hidden="true">
-          <span className="ops-text-caption">{t('business.observability.traces.field.service')}</span>
+          <span className="ops-text-caption">
+            {t('business.observability.traces.field.service')}
+          </span>
           <span className="ops-trace-waterfall__ticks">
             {rulerTicks.map((tick, idx) => (
               <span key={`${tick}-${idx}`}>{tick}</span>
             ))}
           </span>
-          <span className="ops-trace-waterfall__duration">{t('business.observability.traces.field.duration')}</span>
+          <span className="ops-trace-waterfall__duration">
+            {t('business.observability.traces.field.duration')}
+          </span>
         </div>
 
         <ul
@@ -154,10 +179,18 @@ export default function TraceWaterfall({ detail }: Readonly<TraceWaterfallProps>
           aria-label={t('business.observability.traces.waterfall.title')}
         >
           {spans.map((span) => {
-            const offsetPct = Math.max(0, Math.min(98, ((span.startTimeMs - bounds.minStart) / bounds.totalMs) * 100));
-            const widthPct = Math.max(1.5, Math.min(100 - offsetPct, (span.durationMs / bounds.totalMs) * 100));
+            const offsetPct = Math.max(
+              0,
+              Math.min(98, ((span.startTimeMs - bounds.minStart) / bounds.totalMs) * 100),
+            );
+            const widthPct = Math.max(
+              1.5,
+              Math.min(100 - offsetPct, (span.durationMs / bounds.totalMs) * 100),
+            );
             const isSelected = selectedSpan?.spanId === span.spanId;
-            const barTone = span.isError ? 'var(--color-error)' : serviceColorMap.get(span.serviceName);
+            const barTone = span.isError
+              ? 'var(--color-error)'
+              : serviceColorMap.get(span.serviceName);
             return (
               <li key={span.spanId} data-span-id={span.spanId}>
                 <button
@@ -170,9 +203,13 @@ export default function TraceWaterfall({ detail }: Readonly<TraceWaterfallProps>
                     style={{ paddingLeft: `${span.depth * 12}px` }}
                     title={`${span.serviceName} · ${span.operationName}`}
                   >
-                    <Tag size="small" color={span.isError ? 'red' : 'arcoblue'}>
-                      {span.serviceName}
-                    </Tag>{' '}
+                    <Status
+                      status={span.isError ? 'error' : 'info'}
+                      label={span.serviceName}
+                      variant="tag"
+                      size="small"
+                      showDot={false}
+                    />{' '}
                     {span.operationName}
                   </span>
                   <span className="ops-trace-waterfall__track">

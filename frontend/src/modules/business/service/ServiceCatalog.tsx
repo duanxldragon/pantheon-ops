@@ -1,13 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Message, Popconfirm, Select, Space, Switch, Tag, Tooltip, Typography } from '@arco-design/web-react';
-import { IconArrowLeft, IconDelete, IconEdit, IconEye, IconPlayArrow, IconRefresh } from '@arco-design/web-react/icon';
+import {
+  Button,
+  Form,
+  Message,
+  Popconfirm,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Tooltip,
+  Typography,
+} from '@arco-design/web-react';
+import {
+  IconArrowLeft,
+  IconDelete,
+  IconEdit,
+  IconEye,
+  IconPlayArrow,
+  IconRefresh,
+} from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
   GovernanceSummaryBar,
   PageContainer,
   PageForbidden,
+  Status,
   SystemRowActions,
   TABLE_ACTION_COLUMN_WIDTH,
 } from '../../../components';
@@ -61,9 +80,6 @@ import {
 import {
   canDeployInstance,
   initialQuery,
-  instanceHealthStateColor,
-  instanceObservedStateColor,
-  instanceTargetTypeColor,
   legacyEnvironmentOptions,
   resolveAllowedTargetTypes,
   translateHealthState,
@@ -87,12 +103,7 @@ function buildInstanceMonitoringDeepLink(row: ServiceInstanceRow): string {
     });
     return `/business/observability/monitoring?${params.toString()}`;
   }
-  if (
-    row.targetType === 'k8s' &&
-    row.k8sClusterId > 0 &&
-    row.namespace &&
-    row.workloadName
-  ) {
+  if (row.targetType === 'k8s' && row.k8sClusterId > 0 && row.namespace && row.workloadName) {
     const params = new URLSearchParams({
       tab: 'queries',
       namespace: row.namespace,
@@ -111,16 +122,6 @@ type CatalogTabKey = 'applications' | 'services' | 'instances';
 function parsePositiveQueryParam(searchParams: URLSearchParams, key: string): number | undefined {
   const value = Number(searchParams.get(key) || 0);
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
-}
-
-function serviceRuntimeTagColor(value: string): string {
-  if (value === 'k8s') {
-    return 'purple';
-  }
-  if (value === 'hybrid') {
-    return 'arcoblue';
-  }
-  return 'cyan';
 }
 
 function resolveCatalogHeroTitleKey(
@@ -182,7 +183,9 @@ function hasActiveInstanceFilters(query: CatalogQuery): boolean {
 }
 
 function shouldShowInstanceDetails(activeTab: CatalogTabKey, instanceDetailId: number): boolean {
-  return activeTab === 'instances' && Number.isSafeInteger(instanceDetailId) && instanceDetailId > 0;
+  return (
+    activeTab === 'instances' && Number.isSafeInteger(instanceDetailId) && instanceDetailId > 0
+  );
 }
 
 function syncApplicationQueryFromUrl(current: CatalogQuery, urlScopeId?: number): CatalogQuery {
@@ -447,16 +450,17 @@ interface InstanceHealthCellProps {
   readonly healthMessage?: string;
 }
 
-function InstanceHealthCell({
-  healthState,
-  healthMessage,
-}: Readonly<InstanceHealthCellProps>) {
+function InstanceHealthCell({ healthState, healthMessage }: Readonly<InstanceHealthCellProps>) {
   const { t } = useTranslation();
   return (
     <Space direction="vertical" size={2}>
-      <Tag color={instanceHealthStateColor(healthState)}>
-        {translateHealthState(t, healthState)}
-      </Tag>
+      <Status
+        status={
+          healthState === 'healthy' ? 'success' : healthState === 'unhealthy' ? 'error' : 'neutral'
+        }
+        label={translateHealthState(t, healthState)}
+        size="small"
+      />
       {healthMessage ? (
         <Tooltip content={healthMessage}>
           <Typography.Text type="secondary" className="ops-health-ellipsis" ellipsis>
@@ -561,7 +565,8 @@ function ServiceDrilldownFilters({
   if (!applicationId) {
     return null;
   }
-  const appName = applications.find((item) => item.id === applicationId)?.name ?? `#${applicationId}`;
+  const appName =
+    applications.find((item) => item.id === applicationId)?.name ?? `#${applicationId}`;
   return (
     <Space size={8} wrap>
       <Tag closable color="arcoblue" onClose={onClearApplication}>
@@ -593,7 +598,7 @@ function InstanceToolbarFilters({
 }: Readonly<InstanceToolbarFiltersProps>) {
   const { t } = useTranslation();
   const serviceName = query.serviceId
-    ? services.find((item) => item.id === query.serviceId)?.name ?? `#${query.serviceId}`
+    ? (services.find((item) => item.id === query.serviceId)?.name ?? `#${query.serviceId}`)
     : '';
   return (
     <>
@@ -1219,9 +1224,7 @@ function useInstanceModal(options: {
         await updateServiceInstance(editingInstance.id, {
           desiredVersion: values.desiredVersion ?? '',
           expectedLifecycleVersion: editingInstance.lifecycleVersion,
-          ...(changingInstanceTarget
-            ? { target: buildInstanceTargetUpdatePayload(values) }
-            : {}),
+          ...(changingInstanceTarget ? { target: buildInstanceTargetUpdatePayload(values) } : {}),
         });
       } else {
         await createServiceInstance({ ...values, status: 'active' });
@@ -1330,12 +1333,8 @@ export default function ServiceCatalog() {
   useEffect(() => {
     queueMicrotask(() => {
       setApplicationQuery((current) => syncApplicationQueryFromUrl(current, urlScopeId));
-      setServiceQuery((current) =>
-        syncServiceQueryFromUrl(current, urlScopeId, urlApplicationId),
-      );
-      setInstanceQuery((current) =>
-        syncInstanceQueryFromUrl(current, urlScopeId, urlServiceId),
-      );
+      setServiceQuery((current) => syncServiceQueryFromUrl(current, urlScopeId, urlApplicationId));
+      setInstanceQuery((current) => syncInstanceQueryFromUrl(current, urlScopeId, urlServiceId));
     });
   }, [urlApplicationId, urlScopeId, urlServiceId]);
 
@@ -1539,7 +1538,13 @@ export default function ServiceCatalog() {
         dataIndex: 'runtimeType',
         width: 120,
         render: (value: string) => (
-          <Tag color={serviceRuntimeTagColor(value)}>{translateRuntimeType(t, value)}</Tag>
+          <Status
+            status={value === 'k8s' ? 'info' : 'neutral'}
+            label={translateRuntimeType(t, value)}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
         ),
       },
       {
@@ -1607,7 +1612,13 @@ export default function ServiceCatalog() {
         dataIndex: 'targetType',
         width: 110,
         render: (value: string) => (
-          <Tag color={instanceTargetTypeColor(value)}>{translateRuntimeType(t, value)}</Tag>
+          <Status
+            status={value === 'k8s' ? 'info' : 'neutral'}
+            label={translateRuntimeType(t, value)}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
         ),
       },
       {
@@ -1632,7 +1643,11 @@ export default function ServiceCatalog() {
         dataIndex: 'observedState',
         width: 120,
         render: (value: string) => (
-          <Tag color={instanceObservedStateColor(value)}>{translateObservedState(t, value)}</Tag>
+          <Status
+            status={value === 'running' ? 'success' : value === 'failed' ? 'error' : 'warning'}
+            label={translateObservedState(t, value)}
+            size="small"
+          />
         ),
       },
       {

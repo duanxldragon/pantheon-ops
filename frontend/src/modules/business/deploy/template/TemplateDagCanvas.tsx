@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Space, Tag, Typography } from '@arco-design/web-react';
+import { Button, Space, Typography } from '@arco-design/web-react';
 import { IconClose } from '@arco-design/web-react/icon';
+import { Status, type StatusTone } from '../../../../components';
 import type { TemplateDagCheck, TemplateDagIssue, TemplateDagNode } from './dag';
 
 interface EdgeCurve {
@@ -29,14 +30,13 @@ export interface TemplateDagCanvasProps {
   readonly actions?: ReactNode;
 }
 
-const RUNTIME_STATUS_COLOR: Record<string, string> = {
-  success: 'green',
-  running: 'arcoblue',
-  failed: 'red',
-  pending: 'gray',
-  skipped: 'orange',
-  canceled: 'gray',
-};
+function runtimeStatusTone(status: string): StatusTone {
+  if (status === 'success') return 'success';
+  if (status === 'running') return 'running';
+  if (status === 'failed') return 'error';
+  if (status === 'skipped') return 'warning';
+  return 'neutral';
+}
 
 function resolveDagEdgeClassName(curve: EdgeCurve): string {
   if (curve.isCycle) return 'deploy-dag__edge is-cycle';
@@ -82,13 +82,21 @@ function DagValidationTags({
   return (
     <Space size={6} wrap>
       {issueCount > 0 ? (
-        <Tag color="red">{t('business.deploy.template.dag.issueCount', { count: issueCount })}</Tag>
+        <Status
+          status="error"
+          label={t('business.deploy.template.dag.issueCount', { count: issueCount })}
+          size="small"
+        />
       ) : null}
       {issueCount === 0 && nodeCount > 0 ? (
-        <Tag color="green">{t('business.deploy.template.dag.valid')}</Tag>
+        <Status status="success" label={t('business.deploy.template.dag.valid')} size="small" />
       ) : null}
       {isolatedCount > 0 ? (
-        <Tag color="orange">{`${t('business.deploy.template.dag.noDependencies')}: ${isolatedCount}`}</Tag>
+        <Status
+          status="warning"
+          label={`${t('business.deploy.template.dag.noDependencies')}: ${isolatedCount}`}
+          size="small"
+        />
       ) : null}
     </Space>
   );
@@ -187,10 +195,11 @@ function DagNodeHeader({
         <Typography.Text className="deploy-dag__node-title">{titleText}</Typography.Text>
       )}
       {runtime ? (
-        <Tag size="small" color={RUNTIME_STATUS_COLOR[runtime.status] || 'gray'}>
-          {t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}
-          {runtime.durationSec === undefined ? '' : ` · ${runtime.durationSec}s`}
-        </Tag>
+        <Status
+          status={runtimeStatusTone(runtime.status)}
+          label={`${t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}${runtime.durationSec === undefined ? '' : ` · ${runtime.durationSec}s`}`}
+          size="small"
+        />
       ) : null}
       {canLocate && onFocusStep ? (
         <Button
@@ -250,15 +259,35 @@ function DagNodeBody({
       </Typography.Text>
       <Space wrap size={4} className="deploy-dag__node-meta">
         {node.stepType ? (
-          <Tag size="small" color="arcoblue">
-            {t(`business.deploy.template.stepType.${node.stepType}`, { defaultValue: node.stepType })}
-          </Tag>
+          <Status
+            status="info"
+            label={t(`business.deploy.template.stepType.${node.stepType}`, {
+              defaultValue: node.stepType,
+            })}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
         ) : null}
-        {node.action ? <Tag size="small">{t(`business.deploy.task.action.${node.action}`, { defaultValue: node.action })}</Tag> : null}
+        {node.action ? (
+          <Status
+            status="neutral"
+            label={t(`business.deploy.task.action.${node.action}`, { defaultValue: node.action })}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
+        ) : null}
         {showNonDefaultPolicy ? (
-          <Tag size="small" color="orange">
-            {t(`business.deploy.template.failurePolicy.${node.failurePolicy}`, { defaultValue: node.failurePolicy })}
-          </Tag>
+          <Status
+            status={node.failurePolicy === 'continue' ? 'warning' : 'error'}
+            label={t(`business.deploy.template.failurePolicy.${node.failurePolicy}`, {
+              defaultValue: node.failurePolicy,
+            })}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
         ) : null}
       </Space>
       <DagNodeDependencies
@@ -419,7 +448,10 @@ export default function TemplateDagCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Map<number, HTMLElement | null>>(new Map());
   const [curves, setCurves] = useState<EdgeCurve[]>([]);
-  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
 
   const registerNodeRef = useCallback((index: number, element: HTMLElement | null) => {
     nodeRefs.current.set(index, element);

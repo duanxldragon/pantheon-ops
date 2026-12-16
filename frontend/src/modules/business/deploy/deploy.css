@@ -685,6 +685,16 @@ button.deploy-dag__node {
 }
 
 @media (max-width: 768px) {
+  .deploy-execution-workbench > .arco-space {
+    width: 100%;
+  }
+
+  .deploy-execution-workbench > .arco-space .arco-select {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
   .deploy-workbench__row-2 {
     grid-template-columns: 1fr;
   }

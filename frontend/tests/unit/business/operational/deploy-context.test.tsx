@@ -15,7 +15,7 @@ vi.mock('@arco-design/web-react', () => ({
   Form: Object.assign(({ children }: { children: React.ReactNode }) => <div>{children}</div>, { Item: ({ children }: { children: React.ReactNode }) => <div>{children}</div>, useForm: () => [{ setFieldsValue: vi.fn(), validate: async () => ({}) }, {}] }),
   Select: ({ options, value, onChange, 'aria-label': label }: { options: {value: string|number; label: string}[]; value?: string|number; onChange: (value: string|number|undefined) => void; 'aria-label': string }) => <select aria-label={label} value={value ?? ''} onChange={(event) => onChange(event.target.value || undefined)}><option value="" />{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
-vi.mock('../../../../src/components', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('../../../../src/components', () => ({ AppModal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>, Status: ({ label }: { label: React.ReactNode }) => <span className="app-status">{label}</span> }));
 vi.mock('../../../../src/components/operational', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../src/components/operational')>()),
   ExecutionStepRail: ({ steps, onStepClick }: { steps: {id: string; title: string; status: string}[]; onStepClick: (step: {id: string}) => void }) => <div>{steps.map((step) => <button key={step.id} data-status={step.status} onClick={() => onStepClick(step)}>{step.title}</button>)}</div>,

@@ -2,10 +2,26 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Descriptions, List, Message, Space, Tag, Typography } from '@arco-design/web-react';
+import {
+  Alert,
+  Button,
+  Descriptions,
+  List,
+  Message,
+  Space,
+  Typography,
+} from '@arco-design/web-react';
 import { usePermission } from '@duanxldragon/pantheon-base-ui';
-import { AppDrawer, PageEmpty, PageForbidden, PageLoading, PageRequestError } from '../../../components';
+import {
+  AppDrawer,
+  PageEmpty,
+  PageForbidden,
+  PageLoading,
+  PageRequestError,
+  Status,
+} from '../../../components';
 import FormSection from '../../../components/patterns/feedback/FormSection';
+import { deployTaskStatusTone } from '../shared/taskStatusTone';
 import BusinessForbiddenNotice from '../shared/BusinessForbiddenNotice';
 import { isForbiddenRequestError } from '../../../api/request';
 import { formatDateTime } from '../../../core/format/dateTime';
@@ -19,7 +35,15 @@ import {
 } from '../observability/api';
 import { getService, getServiceInstance, type ServiceInstanceDetail } from './api';
 
-const KNOWN_OBSERVED_STATES = new Set(['running', 'failed', 'pending', 'deploying', 'stopped', 'retired', 'unknown']);
+const KNOWN_OBSERVED_STATES = new Set([
+  'running',
+  'failed',
+  'pending',
+  'deploying',
+  'stopped',
+  'retired',
+  'unknown',
+]);
 const KNOWN_HEALTH_STATES = new Set(['healthy', 'unhealthy', 'degraded', 'unknown']);
 
 function translateObservedState(t: (key: string) => string, value?: string) {
@@ -57,9 +81,9 @@ function hasValidBoundTarget(instance: ServiceInstanceDetail): boolean {
   if (instance.targetType === 'k8s') {
     return Boolean(
       instance.k8sClusterId &&
-        instance.k8sClusterId > 0 &&
-        instance.namespace &&
-        instance.workloadName,
+      instance.k8sClusterId > 0 &&
+      instance.namespace &&
+      instance.workloadName,
     );
   }
   return false;
@@ -215,7 +239,9 @@ function MonitoringFallbackActions({
       <Space wrap size={8}>
         {canViewLogs ? (
           <Link to={`/business/observability/logs?keyword=${encodedKeyword}`}>
-            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+            <Button size="small">
+              {t('business.observability.alertCenter.eventDetail.openLogs')}
+            </Button>
           </Link>
         ) : null}
         {canViewAlerts ? (
@@ -259,7 +285,13 @@ function K8sInstanceMonitoringContent({
   return (
     <Space direction="vertical" size={10} className="ops-full-width">
       <Space wrap size={8} align="center">
-        <Tag color="purple">{`${instance.namespace}/${instance.workloadKind}/${instance.workloadName}`}</Tag>
+        <Status
+          status="info"
+          label={`${instance.namespace}/${instance.workloadKind}/${instance.workloadName}`}
+          variant="tag"
+          size="small"
+          showDot={false}
+        />
         <Typography.Text type="secondary">
           {t('business.service.instance.monitoringK8sHint')}
         </Typography.Text>
@@ -271,12 +303,18 @@ function K8sInstanceMonitoringContent({
           </Button>
         </Link>
         {canViewLogs ? (
-          <Link to={`/business/observability/logs?keyword=${encodeURIComponent(instance.workloadName)}`}>
-            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+          <Link
+            to={`/business/observability/logs?keyword=${encodeURIComponent(instance.workloadName)}`}
+          >
+            <Button size="small">
+              {t('business.observability.alertCenter.eventDetail.openLogs')}
+            </Button>
           </Link>
         ) : null}
         {canViewAlerts ? (
-          <Link to={`/business/observability/alerts?keyword=${encodeURIComponent(instance.workloadName)}`}>
+          <Link
+            to={`/business/observability/alerts?keyword=${encodeURIComponent(instance.workloadName)}`}
+          >
             <Button size="small">{t('operations.observability.alertCenter.menu')}</Button>
           </Link>
         ) : null}
@@ -303,9 +341,11 @@ function VmMonitoringTargetItem({
   const healthy = isMonitoringHealthy(health);
   return (
     <Space wrap size={8} align="center">
-      <Tag color={healthy ? 'green' : 'orange'}>
-        {`${target.endpoint}${target.metricsPath || '/metrics'} · ${health}`}
-      </Tag>
+      <Status
+        status={healthy ? 'success' : 'warning'}
+        label={`${target.endpoint}${target.metricsPath || '/metrics'} · ${health}`}
+        size="small"
+      />
       {target.lastProbeAt ? (
         <Typography.Text type="secondary">
           {`${t('business.observability.monitoring.lastProbeAt')}: ${formatDateTime(target.lastProbeAt)}`}
@@ -357,7 +397,11 @@ function VmInstanceMonitoringTargetsContent({
     return (
       <Space direction="vertical" size={10} className="ops-full-width">
         <Space wrap size={8} align="center">
-          <Tag color="gray">{t('business.cmdb.host.monitoringNotManaged')}</Tag>
+          <Status
+            status="neutral"
+            label={t('business.cmdb.host.monitoringNotManaged')}
+            size="small"
+          />
           <Typography.Text type="secondary">
             {t('business.service.instance.monitoringNotEnrolledHint')}
           </Typography.Text>
@@ -404,7 +448,9 @@ function VmInstanceMonitoringTargetsContent({
         </Link>
         {canViewLogs && obsKeyword ? (
           <Link to={`/business/observability/logs?host=${encodeURIComponent(obsKeyword)}`}>
-            <Button size="small">{t('business.observability.alertCenter.eventDetail.openLogs')}</Button>
+            <Button size="small">
+              {t('business.observability.alertCenter.eventDetail.openLogs')}
+            </Button>
           </Link>
         ) : null}
         {canViewAlerts && obsKeyword ? (
@@ -519,7 +565,9 @@ function InstanceMonitoringSection({
     return (
       <FormSection title={sectionTitle}>
         {isForbiddenRequestError(targetsError) ? (
-          <BusinessForbiddenNotice description={t('business.service.instance.monitoringNoPermission')} />
+          <BusinessForbiddenNotice
+            description={t('business.service.instance.monitoringNoPermission')}
+          />
         ) : (
           <PageRequestError
             error={targetsError}
@@ -612,9 +660,15 @@ function InstanceDeployments({ id, canOpenTask }: Readonly<{ id: number; canOpen
               ) : (
                 <span>{task.name}</span>
               )}
-              <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
+              <Status
+                status={deployTaskStatusTone(task.status)}
+                label={t(`business.deploy.task.status.${task.status}`)}
+                size="small"
+              />
               {task.finishedAt ? (
-                <Typography.Text type="secondary">{formatDateTime(task.finishedAt)}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {formatDateTime(task.finishedAt)}
+                </Typography.Text>
               ) : null}
             </Space>
           </List.Item>
@@ -821,7 +875,10 @@ export default function ServiceInstanceDetails({
           serviceName={resolvedServiceName}
         />
         {hasPerm('business:deploy:task:view') ? (
-          <InstanceDeployments id={instance.id} canOpenTask={hasPerm('business:deploy:task:detail')} />
+          <InstanceDeployments
+            id={instance.id}
+            canOpenTask={hasPerm('business:deploy:task:detail')}
+          />
         ) : null}
       </Space>
     );

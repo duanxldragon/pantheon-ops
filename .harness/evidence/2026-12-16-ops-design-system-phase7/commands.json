@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-design-system-phase7",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.25.0",
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+    "branch": "feat/ops-design-system-phase7"
+  },
+  "commands": [
+    {
+      "command": "npx prettier --write <selected frontend files during editing>",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Formatting was applied selectively during implementation, then formatting-only churn on large files was reverted to preserve minimal reviewable diffs; Prettier is not an enforced gate for business files. Enforced type-check, ESLint, prebuild contracts and unit tests all pass on the final tree."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b passed after all page/status/DetailPage/responsive edits."
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "eslint . passed with zero findings."
+    },
+    {
+      "command": "npm run check:shell-visual-contract",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Passed after BusinessPageHeader delegated to Base PageHeader through a local alias."
+    },
+    {
+      "command": "npm run build (with pre-existing WIP opsinit/registry temporarily parked and hash-restored)",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "All prebuild contracts passed; Vite production build completed in 24.65s on clean run and 1.23s on final cached rerun. The pre-existing uncommitted opsinit work fails the menu-contract prebuild when present, so it was parked during the build and restored hash-identical."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "77 test files / 535 tests passed. Test component mocks were updated with Status/PageHeader stubs for newly referenced Base exports."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "955 shared files compared, 945 identical to Base, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived migrations verified."
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared overlay paths verified."
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 tests passed."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract: 0 findings, 0 warnings."
+    },
+    {
+      "command": "node .tmp/capture-phase7.mjs (PANTHEON_WEB_BASE_URL=http://127.0.0.1:5173 PANTHEON_API_BASE_URL=http://127.0.0.1:8080/api/v1)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "48/48 live Playwright screenshots captured across 6 pages x light/dark x 1440/1280/768/390; 0 horizontal overflow, 0 console errors, 0 duplicate shots, color mode matched. Output manifest at .harness/evidence/2026-12-16-ops-design-system-phase7/phase7-shots-manifest.json."
+    }
+  ]
+}

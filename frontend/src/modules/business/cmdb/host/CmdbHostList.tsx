@@ -3,15 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Card,
-  Button,
-  Tag,
-  Space,
-  Popconfirm,
-  Select,
-  Message,
-} from '@arco-design/web-react';
+import { Card, Button, Tag, Space, Popconfirm, Select, Message } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import {
   IconPlus,
@@ -37,6 +29,7 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  Status,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
   useGovernanceRail,
@@ -55,26 +48,12 @@ import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api'
 import { showImportResult } from '../../../../api/importExport';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
-import { hostReliability, type HostReliabilityTone } from './reliability';
+import { hostReliability } from './reliability';
+import { hostStatusTone, reliabilityStatusTone } from './statusTone';
 import CmdbHostForm from './CmdbHostForm';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
 import '../cmdb.css';
-
-const statusColorMap: Record<string, string> = {
-  pending: 'gray',
-  assigned: 'arcoblue',
-  online: 'green',
-  offline: 'red',
-  maintenance: 'orange',
-};
-
-const reliabilityColorMap: Record<HostReliabilityTone, string> = {
-  success: 'green',
-  warning: 'orange',
-  danger: 'red',
-  gray: 'gray',
-};
 
 const osColorMap: Record<string, string> = {
   linux: 'blue',
@@ -140,12 +119,8 @@ function buildHostColumns({
       width: 180,
       render: (_: unknown, row: HostRow) => (
         <Space direction="vertical" size={2}>
-          <Tag color={osColorMap[row.os] || 'gray'}>
-            {t(`business.cmdb.host.os.${row.os}`)}
-          </Tag>
-          <span className="ops-text-tertiary-caption">
-            {row.osVersion || '-'}
-          </span>
+          <Tag color={osColorMap[row.os] || 'gray'}>{t(`business.cmdb.host.os.${row.os}`)}</Tag>
+          <span className="ops-text-tertiary-caption">{row.osVersion || '-'}</span>
         </Space>
       ),
     },
@@ -154,9 +129,11 @@ function buildHostColumns({
       dataIndex: 'status',
       width: 100,
       render: (_: unknown, row: HostRow) => (
-        <Tag color={statusColorMap[row.status] || 'gray'}>
-          {t(`business.cmdb.host.status.${row.status}`)}
-        </Tag>
+        <Status
+          status={hostStatusTone(row.status)}
+          label={t(`business.cmdb.host.status.${row.status}`)}
+          size="small"
+        />
       ),
     },
     {
@@ -177,9 +154,11 @@ function buildHostColumns({
         const reliability = hostReliability(row);
         return (
           <Space direction="vertical" size={2}>
-            <Tag color={reliabilityColorMap[reliability.tone] || 'gray'}>
-              {t(`business.cmdb.host.reliability.${reliability.level}`)}
-            </Tag>
+            <Status
+              status={reliabilityStatusTone(reliability.tone)}
+              label={t(`business.cmdb.host.reliability.${reliability.level}`)}
+              size="small"
+            />
             <span className="ops-text-tertiary-caption">
               {row.connectivityObservedAt
                 ? formatDateTime(row.connectivityObservedAt)
@@ -197,9 +176,7 @@ function buildHostColumns({
         row.businessScopeName ? (
           <Space direction="vertical" size={2}>
             <span>{row.businessScopeName}</span>
-            <span className="ops-text-tertiary-caption">
-              {row.businessScopeCode || '-'}
-            </span>
+            <span className="ops-text-tertiary-caption">{row.businessScopeCode || '-'}</span>
           </Space>
         ) : (
           '-'
@@ -260,12 +237,7 @@ function buildHostColumns({
             {t('common.detail')}
           </Button>
           {canUpdate && (
-            <Button
-              type="text"
-              size="small"
-              icon={<IconEdit />}
-              onClick={() => handleEdit(row)}
-            >
+            <Button type="text" size="small" icon={<IconEdit />} onClick={() => handleEdit(row)}>
               {t('common.edit')}
             </Button>
           )}
@@ -305,10 +277,24 @@ interface AsyncContentStateProps {
   readonly children: ReactNode;
 }
 
-function AsyncContentState({ loading, error, empty, emptyText, failedText, onRetry, children }: AsyncContentStateProps) {
-  if (loading) { return <PageLoading />; }
-  if (error) { return <PageError description={failedText} onRetry={onRetry} />; }
-  if (empty) { return <PageEmpty description={emptyText} />; }
+function AsyncContentState({
+  loading,
+  error,
+  empty,
+  emptyText,
+  failedText,
+  onRetry,
+  children,
+}: AsyncContentStateProps) {
+  if (loading) {
+    return <PageLoading />;
+  }
+  if (error) {
+    return <PageError description={failedText} onRetry={onRetry} />;
+  }
+  if (empty) {
+    return <PageEmpty description={emptyText} />;
+  }
   return <>{children}</>;
 }
 
@@ -596,7 +582,9 @@ export default function CmdbHostList() {
                 allowClear
               >
                 {['pending', 'assigned', 'online', 'offline', 'maintenance'].map((s) => (
-                  <Select.Option key={s} value={s}>{t(`business.cmdb.host.status.${s}`)}</Select.Option>
+                  <Select.Option key={s} value={s}>
+                    {t(`business.cmdb.host.status.${s}`)}
+                  </Select.Option>
                 ))}
               </Select>
               <Select
@@ -608,7 +596,9 @@ export default function CmdbHostList() {
                 allowClear
               >
                 {['linux', 'windows'].map((o) => (
-                  <Select.Option key={o} value={o}>{t(`business.cmdb.host.os.${o}`)}</Select.Option>
+                  <Select.Option key={o} value={o}>
+                    {t(`business.cmdb.host.os.${o}`)}
+                  </Select.Option>
                 ))}
               </Select>
             </>
@@ -624,18 +614,21 @@ export default function CmdbHostList() {
               placeholder={t('business.cmdb.host.businessScope')}
               allowClear
             >
-              {scopeOptions.map((item) => <Select.Option key={item.id} value={item.id}>{item.name}</Select.Option>)}
+              {scopeOptions.map((item) => (
+                <Select.Option key={item.id} value={item.id}>
+                  {item.name}
+                </Select.Option>
+              ))}
             </Select>
           }
           advancedActiveCount={Number(query.businessScopeId !== undefined)}
-          hasActiveFilters={Boolean(query.keyword || query.status || query.os || query.businessScopeId || query.labelKey)}
+          hasActiveFilters={Boolean(
+            query.keyword || query.status || query.os || query.businessScopeId || query.labelKey,
+          )}
           onClearAll={handleReset}
         />
         {query.labelKey ? (
-          <Tag
-            closable
-            onClose={() => updateQuery({ labelKey: undefined, labelValue: undefined })}
-          >
+          <Tag closable onClose={() => updateQuery({ labelKey: undefined, labelValue: undefined })}>
             {t('business.cmdb.host.labelFilter', {
               label: query.labelValue ? `${query.labelKey}=${query.labelValue}` : query.labelKey,
             })}
@@ -722,10 +715,7 @@ export default function CmdbHostList() {
                   setQuery((prev) => ({
                     ...prev,
                     page: nextPage || 1,
-                    pageSize:
-                      nextPageSize && nextPageSize > 0
-                        ? nextPageSize
-                        : prev.pageSize || 10,
+                    pageSize: nextPageSize && nextPageSize > 0 ? nextPageSize : prev.pageSize || 10,
                   }));
                 },
                 pageSizeChangeResetCurrent: true,
@@ -751,11 +741,7 @@ export default function CmdbHostList() {
           setVisible(false);
           setEditing(null);
         }}
-        title={
-          editing
-            ? t('business.cmdb.host.editTitle')
-            : t('business.cmdb.host.createTitle')
-        }
+        title={editing ? t('business.cmdb.host.editTitle') : t('business.cmdb.host.createTitle')}
         footer={null}
         size="lg"
       >

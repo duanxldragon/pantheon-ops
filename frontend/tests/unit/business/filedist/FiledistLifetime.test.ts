@@ -26,6 +26,8 @@ vi.mock('@/modules/business/deploy/task/DeployTargetSelector', () => ({ default:
 vi.mock('@/components/patterns/forms/PasswordInput', () => ({ default: () => null }));
 vi.mock('@/components', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => createElement('div', {}, children),
+  PageHeader: ({ title, description, status, actions }: { title?: React.ReactNode; description?: React.ReactNode; status?: React.ReactNode; actions?: React.ReactNode }) => createElement('header', { className: 'page-header' }, createElement('h1', {}, title), description, status, actions),
+  Status: ({ label }: { label: React.ReactNode }) => createElement('span', { className: 'app-status' }, label),
   PageLoading: () => createElement('div', {}, 'loading'),
   PageError: ({ description, onRetry }: { description?: React.ReactNode; onRetry?: () => void }) => createElement('div', {}, description || 'error', onRetry ? createElement('button', { onClick: onRetry }, 'retry-list') : null),
   PageEmpty: () => createElement('div', {}, 'empty'),

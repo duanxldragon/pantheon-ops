@@ -2,6 +2,7 @@ import { Button, Popconfirm, Space, Switch, Tag, Typography } from '@arco-design
 import { IconDelete, IconEdit, IconEye, IconSend } from '@arco-design/web-react/icon';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { TFunction } from 'i18next';
+import { Status } from '../../../components';
 import { TABLE_ACTION_COLUMN_WIDTH } from '../../../components/patterns/table/tableAction';
 import { TABLE_COLUMN_WIDTH } from '../../../components/patterns/table/tableColumnWidth';
 import { formatDateTime } from '../../../core/format/dateTime';
@@ -125,22 +126,20 @@ export function requiredText(t: TFunction) {
   ];
 }
 
-export function severityTagColor(value: string): string {
-  if (value === 'critical') {
-    return 'red';
-  }
-  if (value === 'warning') {
-    return 'orange';
-  }
-  return 'arcoblue';
+export function severityStatusTone(value: string): 'error' | 'warning' | 'info' {
+  if (value === 'critical') return 'error';
+  if (value === 'warning') return 'warning';
+  return 'info';
 }
 
-export function eventStatusTagColor(status: string): string {
-  if (status === 'firing') return 'red';
-  if (status === 'acknowledged') return 'arcoblue';
-  if (status === 'silenced') return 'orange';
-  if (status === 'handled' || status === 'resolved') return 'green';
-  return 'gray';
+export function eventStatusTone(
+  status: string,
+): 'error' | 'info' | 'warning' | 'success' | 'neutral' {
+  if (status === 'firing') return 'error';
+  if (status === 'acknowledged') return 'info';
+  if (status === 'silenced') return 'warning';
+  if (status === 'handled' || status === 'resolved') return 'success';
+  return 'neutral';
 }
 
 export function formatTriggerValue(value: number | undefined): string {
@@ -270,9 +269,11 @@ export function buildRuleColumns(options: {
       dataIndex: 'severity',
       width: TABLE_COLUMN_WIDTH.status,
       render: (value: string) => (
-        <Tag color={severityTagColor(value)}>
-          {t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
-        </Tag>
+        <Status
+          status={severityStatusTone(value)}
+          label={t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
+          size="small"
+        />
       ),
     },
     {
@@ -348,9 +349,11 @@ export function buildEventColumns(options: {
       dataIndex: 'severity',
       width: TABLE_COLUMN_WIDTH.status,
       render: (value: string) => (
-        <Tag color={severityTagColor(value)}>
-          {t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
-        </Tag>
+        <Status
+          status={severityStatusTone(value)}
+          label={t(`business.observability.alertCenter.severity.${value}`, { defaultValue: value })}
+          size="small"
+        />
       ),
     },
     {
@@ -360,11 +363,13 @@ export function buildEventColumns(options: {
       render: (_: string, row) => {
         const status = effectiveEventStatus(row, dispositions);
         return (
-          <Tag color={eventStatusTagColor(status)}>
-            {t(`business.observability.alertCenter.eventStatus.${status}`, {
+          <Status
+            status={eventStatusTone(status)}
+            label={t(`business.observability.alertCenter.eventStatus.${status}`, {
               defaultValue: status,
             })}
-          </Tag>
+            size="small"
+          />
         );
       },
     },
@@ -450,9 +455,13 @@ export function buildChannelColumns(options: {
       render: (enabled: boolean, row) => {
         const key = enabled ? row.status || 'active' : 'disabled';
         return (
-          <Tag color={enabled && row.status === 'active' ? 'green' : 'gray'}>
-            {t(`business.observability.alertCenter.channelStatus.${key}`, { defaultValue: key })}
-          </Tag>
+          <Status
+            status={enabled && row.status === 'active' ? 'success' : 'neutral'}
+            label={t(`business.observability.alertCenter.channelStatus.${key}`, {
+              defaultValue: key,
+            })}
+            size="small"
+          />
         );
       },
     },

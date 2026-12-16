@@ -144,6 +144,15 @@ vi.mock('../../../src/components', () => {
   const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     PageContainer: Box,
+    PageHeader: ({ title, description, status, actions }: { title?: ReactNode; description?: ReactNode; status?: ReactNode; actions?: ReactNode }) => (
+      <header className="page-header">
+        <h1>{title}</h1>
+        {description}
+        {status}
+        {actions}
+      </header>
+    ),
+    Status: ({ label }: { label: ReactNode }) => <span className="app-status">{label}</span>,
     GovernanceSummaryBar: () => null,
     AppModal: () => null,
     AppDrawer: ({ visible, title, children }: { visible: boolean; title: ReactNode; children: ReactNode }) =>

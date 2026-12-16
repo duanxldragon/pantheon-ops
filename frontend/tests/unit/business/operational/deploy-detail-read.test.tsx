@@ -20,6 +20,7 @@ vi.mock('../../../../src/modules/business/observability/api', () => ({
 }));
 vi.mock('../../../../src/modules/business/deploy/task/DeployExecutionWorkbench', () => ({ default: ({ task }: { task: DeployTaskRow }) => <div>{task.name}-logs</div> }));
 vi.mock('../../../../src/components', () => ({
+  Status: ({ label }: { label: React.ReactNode }) => <span className="app-status">{label}</span>,
   AppModal: () => null,
   PageLoading: () => <div>loading</div>, PageForbidden: () => <div>forbidden</div>,
   PageNotFound: () => <div>not-found</div>, PageEmpty: () => <div>empty</div>,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tag } from '@arco-design/web-react';
+import { Status, type StatusTone as BaseStatusTone } from '../../../components';
 import './ops-shared.css';
 
 export type StatusTone = 'success' | 'running' | 'warning' | 'danger' | 'neutral';
@@ -13,30 +13,76 @@ export interface StatusBadgeProps {
   readonly className?: string;
 }
 
-const TONE_COLOR_MAP: Record<StatusTone, string> = {
-  success: 'green',
-  running: 'arcoblue',
-  warning: 'orange',
-  danger: 'red',
-  neutral: 'gray',
-};
-
 function resolveTone(tone?: StatusTone, status?: string): StatusTone {
   if (tone) return tone;
   const lower = (status || '').trim().toLowerCase();
-  if (['healthy', 'ready', 'completed', 'active', 'success', 'succeeded', 'synced', 'online', 'up', 'approved', 'bound'].includes(lower)) {
+  if (
+    [
+      'healthy',
+      'ready',
+      'completed',
+      'active',
+      'success',
+      'succeeded',
+      'synced',
+      'online',
+      'up',
+      'approved',
+      'bound',
+    ].includes(lower)
+  ) {
     return 'success';
   }
-  if (['running', 'progressing', 'updating', 'transferring', 'inprogress', 'syncing'].includes(lower)) {
+  if (
+    ['running', 'progressing', 'updating', 'transferring', 'inprogress', 'syncing'].includes(lower)
+  ) {
     return 'running';
   }
-  if (['degraded', 'warning', 'partial', 'retrying', 'pending', 'outofsync', 'drifted', 'paused', 'revoking'].includes(lower)) {
+  if (
+    [
+      'degraded',
+      'warning',
+      'partial',
+      'retrying',
+      'pending',
+      'outofsync',
+      'drifted',
+      'paused',
+      'revoking',
+    ].includes(lower)
+  ) {
     return 'warning';
   }
-  if (['failed', 'error', 'unreachable', 'revoked', 'rejected', 'critical', 'firing', 'offline'].includes(lower)) {
+  if (
+    [
+      'failed',
+      'error',
+      'unreachable',
+      'revoked',
+      'rejected',
+      'critical',
+      'firing',
+      'offline',
+    ].includes(lower)
+  ) {
     return 'danger';
   }
   return 'neutral';
+}
+
+function mapToBaseTone(tone: StatusTone): BaseStatusTone {
+  switch (tone) {
+    case 'success':
+      return 'success';
+    case 'running':
+      return 'running';
+    case 'warning':
+      return 'warning';
+    case 'danger':
+      return 'error';
+    default:
+      return 'neutral';
+  }
 }
 
 const StatusBadge: React.FC<StatusBadgeProps> = ({
@@ -49,14 +95,14 @@ const StatusBadge: React.FC<StatusBadgeProps> = ({
 }) => {
   const resolved = resolveTone(tone, status);
   return (
-    <Tag
-      size={size}
-      color={TONE_COLOR_MAP[resolved]}
+    <Status
+      status={mapToBaseTone(resolved)}
+      label={label}
+      variant="badge"
+      size={size === 'small' ? 'small' : 'default'}
+      showDot={showDot}
       className={className ? `ops-status-badge ${className}` : 'ops-status-badge'}
-    >
-      {showDot ? <span className="ops-status-badge__dot" aria-hidden="true" /> : null}
-      <span>{label}</span>
-    </Tag>
+    />
   );
 };
 

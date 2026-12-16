@@ -13,6 +13,7 @@ import {
   PageError,
   PageLoading,
   SearchToolbar,
+  Status,
 } from '../../../components';
 import ChartBox from '../../../components/data-display/ChartBox';
 import TimeRangeFilter, { type TimeRangePreset } from '../../../components/patterns/filters/TimeRangeFilter';
@@ -50,11 +51,11 @@ function detectRowLogLevel(row: LogRow): 'error' | 'warn' | 'info' | 'debug' {
   return 'info';
 }
 
-function logLevelColor(level: 'error' | 'warn' | 'info' | 'debug'): string {
-  if (level === 'error') return 'red';
-  if (level === 'warn') return 'orange';
-  if (level === 'debug') return 'gray';
-  return 'arcoblue';
+function logLevelTone(level: 'error' | 'warn' | 'info' | 'debug'): 'error' | 'warning' | 'info' | 'neutral' {
+  if (level === 'error') return 'error';
+  if (level === 'warn') return 'warning';
+  if (level === 'debug') return 'neutral';
+  return 'info';
 }
 
 function appendLabelFilterToLogQL(currentQuery: string, key: string, value: string): string {
@@ -236,11 +237,21 @@ function CompletedLogNotices({
           limit: completed.limit,
         })}
       </div>
-      {completed.follow && <Tag>{t('business.observability.logs.followSnapshot')}</Tag>}
+      {completed.follow && (
+        <Status
+          status="neutral"
+          label={t('business.observability.logs.followSnapshot')}
+          variant="tag"
+          size="small"
+          showDot={false}
+        />
+      )}
       {completed.key !== currentInputKey && (
         <Alert type="warning" content={t('business.observability.logs.inputsChanged')} />
       )}
-      {loading && <Tag>{t('business.observability.logs.previousWhileRunning')}</Tag>}
+      {loading && (
+        <Status status="running" label={t('business.observability.logs.previousWhileRunning')} size="small" />
+      )}
       {completed.warningCount > 0 && (
         <Alert
           type="warning"
@@ -254,7 +265,13 @@ function CompletedLogNotices({
         />
       )}
       {completed.atLimit && completed.omittedRows === 0 && (
-        <Tag>{t('business.observability.logs.rowLimitReached')}</Tag>
+        <Status
+          status="warning"
+          label={t('business.observability.logs.rowLimitReached')}
+          variant="tag"
+          size="small"
+          showDot={false}
+        />
       )}
     </>
   );
@@ -327,7 +344,9 @@ function LogResultsCard({
   const { t } = useTranslation();
   return (
     <Card className="page-panel system-list__table-card">
-      {loading ? <Tag>{t('business.observability.logs.running')}</Tag> : null}
+      {loading ? (
+        <Status status="running" label={t('business.observability.logs.running')} size="small" />
+      ) : null}
       {completed ? (
         <CompletedLogNotices
           completed={completed}
@@ -336,7 +355,9 @@ function LogResultsCard({
           loading={loading}
         />
       ) : null}
-      {stopped ? <Tag>{t('business.observability.logs.stopped')}</Tag> : null}
+      {stopped ? (
+        <Status status="neutral" label={t('business.observability.logs.stopped')} size="small" />
+      ) : null}
       {forbidden ? <BusinessForbiddenNotice description={t('business.observability.logs.forbidden')} /> : null}
       {renderLogTableBody(
         { loading, error, forbidden, datasources, hasQueried, stopped, items, columns, onRetry },
@@ -586,7 +607,7 @@ export default function LogExplorer() {
         width: 90,
         render: (_: unknown, row) => {
           const level = detectRowLogLevel(row);
-          return <Tag size="small" color={logLevelColor(level)}>{level.toUpperCase()}</Tag>;
+          return <Status status={logLevelTone(level)} label={level.toUpperCase()} size="small" />;
         },
       },
       {

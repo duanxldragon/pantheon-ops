@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Button, Select, Space, Tag } from '@arco-design/web-react';
+import { Button, Select, Space } from '@arco-design/web-react';
+import { Status } from '../../../../components';
 import { ExecutionStepRail, type ExecutionStep } from '../../../../components/operational';
 import OperationalLogPanel from '../../shared/OperationalLogPanel';
 import type { DeployTaskHostRow, DeployTaskLogRow, DeployTaskRow, DeployTaskStepRow } from '../api';
@@ -10,7 +11,15 @@ import { useDeployTaskLogs } from './useDeployTaskLogs';
 import DeployLogDownload from './DeployLogDownload';
 
 const ACTIVE_TASK_STATUSES = new Set(['pending', 'running', 'pause_requested', 'cancel_requested']);
-const KNOWN_STEP_STATUSES = new Set(['pending', 'running', 'success', 'warning', 'failed', 'skipped', 'canceled']);
+const KNOWN_STEP_STATUSES = new Set([
+  'pending',
+  'running',
+  'success',
+  'warning',
+  'failed',
+  'skipped',
+  'canceled',
+]);
 
 type StepWithCapture = DeployTaskStepRow & { capturedAt?: string };
 
@@ -72,7 +81,9 @@ function deriveHostAttemptView(task: DeployTaskRow, params: URLSearchParams) {
     hosts.find((host) => host.status === 'failed') ??
     hosts[0];
   const hostSteps = (task.steps ?? []).filter((step) => step.taskHostId === selectedHost?.id);
-  const historySteps = (task.stepHistory ?? []).filter((step) => step.taskHostId === selectedHost?.id);
+  const historySteps = (task.stepHistory ?? []).filter(
+    (step) => step.taskHostId === selectedHost?.id,
+  );
   const attemptSteps = collectRecordedSteps(hostSteps, historySteps);
   const hostLogAttemptNos = (task.logAttempts ?? [])
     .filter((entry) => entry.taskHostId === selectedHost?.id)
@@ -93,10 +104,19 @@ function deriveHostAttemptView(task: DeployTaskRow, params: URLSearchParams) {
   const failedCheckpoint = hostSteps
     .filter((step) => step.status === 'failed')
     .sort((a, b) => a.stepOrder - b.stepOrder || a.id - b.id)[0];
-  const currentAttempts = new Set(hostSteps.map((step) => step.attemptNo).filter((attempt) => attempt > 0));
-  const defaultAttempt = resolveDefaultAttempt(linkedStep, failedCheckpoint, currentAttempts.size, attempts);
+  const currentAttempts = new Set(
+    hostSteps.map((step) => step.attemptNo).filter((attempt) => attempt > 0),
+  );
+  const defaultAttempt = resolveDefaultAttempt(
+    linkedStep,
+    failedCheckpoint,
+    currentAttempts.size,
+    attempts,
+  );
   const selectedAttempt =
-    requestedAttempt === 'all' ? undefined : (parseExplicitAttempt(requestedAttempt) ?? defaultAttempt);
+    requestedAttempt === 'all'
+      ? undefined
+      : (parseExplicitAttempt(requestedAttempt) ?? defaultAttempt);
   const displayAttempts =
     selectedAttempt !== undefined && !attempts.includes(selectedAttempt)
       ? [...attempts, selectedAttempt].sort((a, b) => a - b)
@@ -133,7 +153,9 @@ function buildExecutionRailSteps(steps: DeployTaskStepRow[]): ExecutionStep[] {
       title: step.stepKey,
       attempts: step.attemptNo,
       durationMs,
-      status: (KNOWN_STEP_STATUSES.has(step.status) ? step.status : 'warning') as ExecutionStep['status'],
+      status: (KNOWN_STEP_STATUSES.has(step.status)
+        ? step.status
+        : 'warning') as ExecutionStep['status'],
     };
   });
 }
@@ -268,7 +290,12 @@ function ExecutionWorkbenchToolbar({
             })),
           ]}
           onChange={(attempt) =>
-            onSelectValues({ host: String(selectedHost.id), attempt, step: undefined, stream: undefined })
+            onSelectValues({
+              host: String(selectedHost.id),
+              attempt,
+              step: undefined,
+              stream: undefined,
+            })
           }
         />
       ) : null}
@@ -276,9 +303,13 @@ function ExecutionWorkbenchToolbar({
         {t('business.deploy.logs.jumpFailure')}
       </Button>
       <Button onClick={onReload}>{t('business.deploy.logs.reconnect')}</Button>
-      <Tag>
-        {selectedHost.hostname} / {selectedHost.hostIp}
-      </Tag>
+      <Status
+        status="neutral"
+        label={`${selectedHost.hostname} / ${selectedHost.hostIp}`}
+        variant="tag"
+        size="small"
+        showDot={false}
+      />
     </Space>
   );
 }
@@ -305,18 +336,34 @@ function ExecutionWorkbenchNotices({
       ) : null}
       {latestCapture ? (
         <output>
-          <Tag>{t('business.deploy.logs.historySnapshot')}</Tag>
+          <Status
+            status="info"
+            label={t('business.deploy.logs.historySnapshot')}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
           <p>{t('business.deploy.logs.historyCapturedAt', { time: latestCapture })}</p>
         </output>
       ) : null}
       {selectedAttempt !== undefined && stepCount === 0 ? (
-        <Tag>{t('business.deploy.logs.historicalAttempt')}</Tag>
+        <Status
+          status="warning"
+          label={t('business.deploy.logs.historicalAttempt')}
+          variant="tag"
+          size="small"
+          showDot={false}
+        />
       ) : null}
     </>
   );
 }
 
-export default function DeployExecutionWorkbench({ task, stale, renderHost }: Readonly<{
+export default function DeployExecutionWorkbench({
+  task,
+  stale,
+  renderHost,
+}: Readonly<{
   task: DeployTaskRow;
   stale: boolean;
   renderHost: (host: DeployTaskHostRow) => ReactNode;
@@ -407,7 +454,12 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
           }}
           activeStepId={selectedStep ? String(selectedStep.id) : undefined}
           onStepClick={(step) =>
-            setSelection({ host: String(selectedHost.id), attempt: attemptParam, step: step.id, stream: undefined })
+            setSelection({
+              host: String(selectedHost.id),
+              attempt: attemptParam,
+              step: step.id,
+              stream: undefined,
+            })
           }
         />
       ) : null}
@@ -423,7 +475,12 @@ export default function DeployExecutionWorkbench({ task, stale, renderHost }: Re
       ) : null}
       <OperationalLogPanel
         key={panelKey}
-        title={formatExecutionLogTitle(task.name, selectedHost.hostname, selectedAttempt, selectedStep)}
+        title={formatExecutionLogTitle(
+          task.name,
+          selectedHost.hostname,
+          selectedAttempt,
+          selectedStep,
+        )}
         chunks={chunks}
         state={panelState}
         truncated={truncated}
