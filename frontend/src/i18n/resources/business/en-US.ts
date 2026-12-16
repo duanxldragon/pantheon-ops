@@ -1874,6 +1874,7 @@ const generatedenUSFallback = {
   "business.cicd.argocd.syncFailed": "Sync failed",
   "business.observability.planning": "Feature planned",
   "common.active": "Active",
+  "common.copy": "Copy",
   "common.inactive": "Inactive",
   "common.required": "This field is required",
   "common.createFailed": "Create failed",

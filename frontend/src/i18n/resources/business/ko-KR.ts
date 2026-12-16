@@ -1874,6 +1874,7 @@ const generatedkoKRFallback = {
   "business.cicd.argocd.syncFailed": "동기화에 실패했습니다.",
   "business.observability.planning": "기능 준비 중",
   "common.active": "활성",
+  "common.copy": "복사",
   "common.inactive": "비활성",
   "common.required": "필수 입력 항목입니다.",
   "common.createFailed": "생성에 실패했습니다.",

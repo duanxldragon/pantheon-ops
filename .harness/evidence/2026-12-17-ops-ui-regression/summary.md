@@ -67,6 +67,10 @@ Real-backend Ops smoke suites (local backend `127.0.0.1:8080` + Vite smoke runne
 - Non-required external workflow `Automate Solo PR` fails due missing `RELEASE_GATE_TOKEN` (pre-existing external; required checks unaffected).
 - No remaining blocking gaps for this task.
 
+## Post-Closure Addendum (2026-12-17)
+
+本轮保留的 K8s smoke 7 passed / 13 failed 既有例外已由任务 `2026-12-17-ops-v0261-exception-closure-and-consume` 关闭：`operations.k8s.pod.menu` 原始 key 来自本地 DB 中未合并分支 `codex/o06-k8s-workload` 遗留的过期 `system_menu` 行（id 349，path `/business/k8s/pod`）及 1 条角色菜单关联，已清理本地 DB 数据；同时 5 语言业务资源补齐 `common.copy` 翻译。消费 Base v0.26.1 后 `test:smoke:business:k8s` 20/20 PASS。Base 继承的 36 项对比度 advisory 与 stale `theme-baseline` 快照亦已在 Base v0.26.1 关闭；本报告保留原始迁移时点结论作为历史记录。
+
 ## Conclusion
 
 17-page × 8-state × Light/Dark × 4-viewport real/structured-data UI regression passed with zero overflow/page/console errors; interaction smoke suites pass except the pre-existing K8s i18n-key assertion (documented above), and migration caused no unexpected visual or behavioral regression. Final cross-repo acceptance reports complete.

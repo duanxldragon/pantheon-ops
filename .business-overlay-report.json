@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "0845e088589d51a555055302480b9f8f1e220be8",
+  "baseCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "ce3f73c6078bda77fc2b8cde542499d50e799b5ab3bb5ece4737bdf6dfb41814"
+      "sha256": "db3a19132756068eeafdfe6b7b78f0b1e91096c8e130a8f00e27da914048dc73"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "5095a2722c80b208ac8db3854d8c98162210944d9d4afab7450a864c3997eba5"
+      "sha256": "73a7d21dc35f1a11621bbae1712c41ae8b24c6cfcf2cb18f57a0b118a683ffde"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14856,7 +14856,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-ui-regression/compare-pre-post.py",
-      "sha256": "f6a31fb19e3711ffb16735c8663ea9d9a5cf83a129308c6d24520c752c046aed"
+      "sha256": "9a510a5cc66a86e70639cb015b7e42a3975b292ee9361105cf33339a914e727e"
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-ui-regression/pr-body.md",
@@ -14864,7 +14864,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-ui-regression/review.md",
-      "sha256": "fad2f3195dab81fd60340673b95f98f063e20c87b5c3487cd7059644a6901f3b"
+      "sha256": "2b29d5f2507513a7fd7deadc2e9642883d5bf9f754183c4508425e9f75c9e904"
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/empty-light-1440x900.png",
@@ -15892,7 +15892,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-ui-regression/summary.md",
-      "sha256": "f1ff9208f9516f4b2bdd51a95ce88de06808c7c41c16049a9beea397bff879ee"
+      "sha256": "cea6551776224a1fed4f593745da594adbe435ff81504fbad886c6dc8d22123d"
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/commands.json",
@@ -15909,6 +15909,26 @@
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
       "sha256": "eb6d12415f9bc23eec257b23a211b5fca0e5c60cdc0be98736ef5d1aaac57784"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/commands.json",
+      "sha256": "044aecb5f37b2b90142393dd3cb42394805ec299afa5001e918057ee6fdd154a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/local-db-cleanup.md",
+      "sha256": "a3504a903c98efa927feaee6e5c67d294f4814195019805331f725b06f144508"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/pr-body.md",
+      "sha256": "0cf6a8c98cc760f553d71df8c1b82e976462f8dbe66c59e6a3991b42fcf86f52"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/review.md",
+      "sha256": "335c012434052c548e47b8d680731b59231dec962b5e82b6cf2b42fc3200aec5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/summary.md",
+      "sha256": "d6fe829569c85ff953e33d6f808172df70ceec286f0e9dc667344cc90edeb2d7"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -17249,6 +17269,10 @@
     {
       "path": ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
       "sha256": "29bcfdfd18bb9b9e4c57f8092282c8ce6e946066c1ee8f79ac3a30a78922b66d"
+    },
+    {
+      "path": ".harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume/manifest.json",
+      "sha256": "b0a94b549f86407d0efcc326cec4fada4ecb0fb40c2450b4c60016bab5828048"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -19656,11 +19680,11 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.en.md",
-      "sha256": "e4d303c7058c2fc0decf56dadb7eb9e22df7db2f464c76b136618931ce9cada1"
+      "sha256": "b8926746053cdb66211de4f2dfef8ee92e8a187fef5746c19d61bedb70cffe9b"
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "75a2f8561fd7d5c1d4c1eb67a24766fab72e89a9e3571e38ce1e63ccea887066"
+      "sha256": "1dab6d1fa13cacedcf8faca7bbfd4c4ba5876b544f96a9d2837dc908a186de32"
     },
     {
       "path": "docs/README.en.md",
@@ -20855,6 +20879,10 @@
       "sha256": "a90e169028e49db729a4400642d82a767d1424ad1a1ec9886147e481e94d7854"
     },
     {
+      "path": "docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md",
+      "sha256": "6952a18df086c775194a30f7d758881c04515caa707488fb0d191bcb9ccf04f8"
+    },
+    {
       "path": "docs/harness/tasks/README.md",
       "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
@@ -21152,7 +21180,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "c94442ac54a54ec9d4cfbffb168eaab2059e366845eccaedbc66115732428588"
+      "sha256": "e3d7ec3fd83d12ba0a6233448ea3e4cfd98043063afdddf74626799290ac212f"
     },
     {
       "path": "frontend/README.en.md",
@@ -21180,23 +21208,23 @@
     },
     {
       "path": "frontend/src/i18n/resources/business/en-US.ts",
-      "sha256": "b2fbef1674bdceecfb10a24de382d6ed4c6b4be6af8da302c443969957c48a88"
+      "sha256": "c03dbc64011fbf18b2348f60095db710d07c73fed49f87197ee7c18ef0f56c85"
     },
     {
       "path": "frontend/src/i18n/resources/business/fr-FR.ts",
-      "sha256": "2bd02bd73bd024b58e815e26d89f7ce3606ca8a9323728ca718e2803a50e4ea3"
+      "sha256": "db638fb1d391a21af3036cc99d9a322da66d3e01244c178a422b5cb5469276ae"
     },
     {
       "path": "frontend/src/i18n/resources/business/ja-JP.ts",
-      "sha256": "e87d3131bad85b80c96998cc9998fa8ceddc95cc4cf08ed35d6eadf0842fa8f6"
+      "sha256": "95d4308eb7be10b20856a05140d1dda17b4752133b098e3550bea56fb728989d"
     },
     {
       "path": "frontend/src/i18n/resources/business/ko-KR.ts",
-      "sha256": "6c4453e41b43925d6cea0f02a4a241d5aef534ecace06abaf3d6c533816eed77"
+      "sha256": "fe43eadb11a2fb932d02eb31ff1ca380f61fea2096affea40429efd96cd01e27"
     },
     {
       "path": "frontend/src/i18n/resources/business/zh-CN.ts",
-      "sha256": "2dc3a96b27ad83bbd4e1cb96ddf0e408396fa52f7a200efdd7b858a20f42b803"
+      "sha256": "be34965e093bbd4daab956ca7dd942599282c38b3261d44d395380f71ccabef9"
     },
     {
       "path": "frontend/src/i18n/resources/en-US.ts",
@@ -21960,23 +21988,23 @@
     },
     {
       "path": "frontend/src/modules/business/v12locales/en-US.json",
-      "sha256": "7eec30e8e2778bb4abb73c389c0081a5e3f26183238fc91b99bd644b099d5cbf"
+      "sha256": "087416f37bf1361b27200b2c4deb7cbfceb0ef7532c4f186db384971a307e0ce"
     },
     {
       "path": "frontend/src/modules/business/v12locales/fr-FR.json",
-      "sha256": "932c9c044cd2531e201b0361d08092efeaaf66913fd6b0639e1ea5baa6a2d412"
+      "sha256": "451eca540e26d7eacc9959eb6dd95d567da12225558fe7a90e40ea60d968d6d9"
     },
     {
       "path": "frontend/src/modules/business/v12locales/ja-JP.json",
-      "sha256": "99cd5f088c5a5d7ef49fb56ae37eb5de0ac966ebd1e29db2e7f28c9de508cdd4"
+      "sha256": "31352b2bc51e00b4a7c9b3750805672f5ff1e38709319b2735e5c24a02b20fff"
     },
     {
       "path": "frontend/src/modules/business/v12locales/ko-KR.json",
-      "sha256": "be51bc7b73966bc41802fc9d3d894b58fd13e31ee078b4e9301f4dec851fcdce"
+      "sha256": "a431acf48b2e1ed609e6667b6b24cf6ac5794c8fcb134ba8f71d1654735c8424"
     },
     {
       "path": "frontend/src/modules/business/v12locales/zh-CN.json",
-      "sha256": "b33062e9bb400e44f7dbd43981c2eac23cfb1d30797f9efd8b56f15169821134"
+      "sha256": "bcb7fe63959cf689c079cd885bbaebfcf0973c700d7a32fd97732245c0066235"
     },
     {
       "path": "frontend/src/modules/businessOverlay.ts",

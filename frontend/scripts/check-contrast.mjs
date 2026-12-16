@@ -126,33 +126,33 @@ const toHex = (rgb) =>
     .map((channel) => Math.round(channel).toString(16).padStart(2, '0'))
     .join('')}`;
 
-// [label, fg token, bg token, threshold, hard(fail)|soft(warn)]
+// All pairs are blocking: text pairs require WCAG AA 4.5:1 and status/icon
+// indicators require 3:1 across 4 brands x Light/Dark with alpha compositing.
 const PAIRS = [
-  ['primary text / panel', '--ds-text-primary', '--ds-surface-base', 4.5, true],
-  ['primary text / app bg', '--ds-text-primary', '--ds-surface-canvas', 4.5, true],
-  ['secondary text / panel', '--ds-text-secondary', '--ds-surface-base', 4.5, true],
-  ['brand action / panel', '--ds-action-primary', '--ds-surface-base', 4.5, true],
-  ['brand action / app bg', '--ds-action-primary', '--ds-surface-canvas', 4.5, true],
-  ['primary button fg / action bg', '--ds-action-on-primary', '--ds-action-primary', 4.5, true],
-  ['tertiary text / panel', '--ds-text-tertiary', '--ds-surface-base', 3.0, false],
-  ['status success / panel', '--ds-status-success', '--ds-surface-base', 3.0, false],
-  ['status warning / panel', '--ds-status-warning', '--ds-surface-base', 3.0, false],
-  ['status error / panel', '--ds-status-error', '--ds-surface-base', 3.0, false],
-  ['status info / panel', '--ds-status-info', '--ds-surface-base', 3.0, false],
-  ['status success text / soft bg', '--ds-status-success', '--ds-status-success-soft', 4.5, false],
-  ['status warning text / soft bg', '--ds-status-warning', '--ds-status-warning-soft', 4.5, false],
-  ['status error text / soft bg', '--ds-status-error', '--ds-status-error-soft', 4.5, false],
-  ['status info text / soft bg', '--ds-status-info', '--ds-status-info-soft', 4.5, false],
+  ['primary text / panel', '--ds-text-primary', '--ds-surface-base', 4.5],
+  ['primary text / app bg', '--ds-text-primary', '--ds-surface-canvas', 4.5],
+  ['secondary text / panel', '--ds-text-secondary', '--ds-surface-base', 4.5],
+  ['brand action / panel', '--ds-action-primary', '--ds-surface-base', 4.5],
+  ['brand action / app bg', '--ds-action-primary', '--ds-surface-canvas', 4.5],
+  ['primary button fg / action bg', '--ds-action-on-primary', '--ds-action-primary', 4.5],
+  ['tertiary text / panel', '--ds-text-tertiary', '--ds-surface-base', 3.0],
+  ['status success / panel', '--ds-status-success', '--ds-surface-base', 3.0],
+  ['status warning / panel', '--ds-status-warning', '--ds-surface-base', 3.0],
+  ['status error / panel', '--ds-status-error', '--ds-surface-base', 3.0],
+  ['status info / panel', '--ds-status-info', '--ds-surface-base', 3.0],
+  ['status success text / soft bg', '--ds-status-success', '--ds-status-success-soft', 4.5],
+  ['status warning text / soft bg', '--ds-status-warning', '--ds-status-warning-soft', 4.5],
+  ['status error text / soft bg', '--ds-status-error', '--ds-status-error-soft', 4.5],
+  ['status info text / soft bg', '--ds-status-info', '--ds-status-info-soft', 4.5],
 ];
 
 let failed = 0;
-let advisory = 0;
 for (const mode of ['light', 'dark']) {
   for (const theme of THEMES) {
     const vars = getThemeVars(theme, mode);
     const panelBackdrop = parseColor(vars['--ds-surface-base']);
     console.log(`\n${mode.toUpperCase()} [${theme}]`);
-    for (const [label, fgKey, bgKey, threshold, hard] of PAIRS) {
+    for (const [label, fgKey, bgKey, threshold] of PAIRS) {
       const fgColor = parseColor(vars[fgKey]);
       const bgColor = parseColor(vars[bgKey]);
       if (!fgColor || !bgColor) {
@@ -166,14 +166,8 @@ for (const mode of ['light', 'dark']) {
       const foreground = compositeOver(fgColor, { r: background[0], g: background[1], b: background[2], a: 1 });
       const ratio = contrast(foreground, background);
       const ok = ratio >= threshold;
-      let tag = 'PASS';
-      if (!ok && hard) {
-        tag = 'FAIL';
-        failed += 1;
-      } else if (!ok) {
-        tag = 'warn';
-        advisory += 1;
-      }
+      const tag = ok ? 'PASS' : 'FAIL';
+      if (!ok) failed += 1;
       console.log(
         `  ${tag} ${label}: ${ratio.toFixed(2)}:1 (need ${threshold}) ${toHex(foreground)} on ${toHex(background)}`,
       );
@@ -185,9 +179,6 @@ if (failed > 0) {
   console.error(`\nContrast check FAILED: ${failed} pair(s) below AA.`);
   process.exit(1);
 }
-if (advisory > 0) {
-  console.log(`\nAdvisory (non-blocking) contrast warnings: ${advisory}`);
-}
 console.log(
-  '\nContrast check passed (AA across 4 themes x light/dark, including primary buttons).',
+  '\nContrast check passed (AA across 4 themes x light/dark, 15 pairs per theme, hard blocking).',
 );

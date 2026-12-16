@@ -308,6 +308,7 @@
   "business.cicd.argocd.syncFailed": "同期に失敗しました",
   "business.observability.planning": "機能計画中",
   "common.active": "有効",
+  "common.copy": "コピー",
   "common.inactive": "無効",
   "common.required": "この項目は必須です",
   "common.createFailed": "作成に失敗しました",
