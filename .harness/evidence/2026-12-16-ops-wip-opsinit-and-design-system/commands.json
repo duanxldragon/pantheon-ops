@@ -20,7 +20,7 @@
       "command": "npm run check:menu-contract",
       "cwd": "frontend",
       "status": "passed",
-      "notes": "60 menus, 59 routes, 268 permissions, 56 component keys; opsinit route/menu/component/permission/i18n contracts match."
+      "notes": "60 menus, 59 routes, 269 permissions, 56 component keys; opsinit route/menu/component/permission/i18n contracts match after adding unique business:opsinit:workbench:view page permission."
     },
     {
       "command": "npm run check:i18n-hardcode && npm run check:i18n-generated-scope",
@@ -50,7 +50,7 @@
       "command": "npm run build",
       "cwd": "frontend",
       "status": "passed",
-      "notes": "All prebuild contract gates passed; final tsc -b and Vite production build succeeded after review follow-up (exit 0, 30.49s)."
+      "notes": "All prebuild contract gates passed; final tsc -b and Vite production build succeeded after permission/CI follow-ups (exit 0, 28.84s)."
     },
     {
       "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
@@ -68,13 +68,13 @@
       "command": "go test -count=1 ./modules/business/opsinit/... (PANTHEON_TEST_DSN_REQUIRED=true, local MySQL from .env.local)",
       "cwd": "backend",
       "status": "passed",
-      "notes": "opsinit package passed with real MySQL after tenant-scoping and sort=100 follow-ups (9.221s final), including TestSeedOpsInitModuleIsIdempotent and dashboard provider tests."
+      "notes": "opsinit package passed with real MySQL on final tree after tenant-scoping, sort=100 and unique page-permission follow-ups (1.462s), including TestSeedOpsInitModuleIsIdempotent and dashboard provider tests."
     },
     {
       "command": "go test -count=1 ./modules/system/iam/menu/... (PANTHEON_TEST_DSN_REQUIRED=true)",
       "cwd": "backend",
       "status": "passed",
-      "notes": "iam/menu package passed with real MySQL after component whitelist update (4.138s)."
+      "notes": "iam/menu package passed with real MySQL on final tree after component whitelist and permission fixes (3.725s)."
     },
     {
       "command": "npm run rebuild:from-base -- --target .tmp/wip-overlay-check",

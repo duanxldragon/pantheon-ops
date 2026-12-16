@@ -17,7 +17,7 @@ const (
 	opsInitWorkbenchRouteKey  = "ops-workbench"
 	opsInitWorkbenchPath      = "/ops/workbench"
 	opsInitWorkbenchComponent = "business/opsinit/OpsWorkbench"
-	opsInitWorkbenchPagePerm  = "business:deploy:task:view"
+	opsInitWorkbenchPagePerm  = "business:opsinit:workbench:view"
 )
 
 type opsInitMenuSeed struct {

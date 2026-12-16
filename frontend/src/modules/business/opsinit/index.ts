@@ -10,7 +10,7 @@ export const OpsInitModule = defineModule({
       titleKey: 'business.opsinit.workbench.title',
       icon: 'dashboard',
       componentKey: 'business/opsinit/OpsWorkbench',
-      pagePermission: 'business:deploy:task:view',
+      pagePermission: 'business:opsinit:workbench:view',
     },
   ],
   workspace: {
@@ -18,7 +18,7 @@ export const OpsInitModule = defineModule({
     titleKey: 'app.workspace.ops',
     homePath: '/ops/workbench',
     matchPaths: ['/ops', '/business'],
-    permission: 'business:deploy:task:view',
+    permission: 'business:opsinit:workbench:view',
   },
   menus: [
     {
@@ -29,5 +29,6 @@ export const OpsInitModule = defineModule({
       module: 'business.opsinit',
     },
   ],
+  permissions: ['business:opsinit:workbench:view'],
   i18nNamespaces: ['business.opsinit'],
 });

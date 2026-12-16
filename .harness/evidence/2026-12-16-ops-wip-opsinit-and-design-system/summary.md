@@ -8,7 +8,7 @@ Branch: `feat/ops-wip-opsinit-design-system` (base `main` `16e676f35a8fb3cb9c7e9
 ## Integrated WIP
 
 - **opsinit frontend module (Operations Workbench)**:
-  - Added `i18nNamespaces: ['business.opsinit']` and reused existing deploy permission `business:deploy:task:view` on the `/ops/workbench` route/menu/workspace.
+  - Added `i18nNamespaces: ['business.opsinit']`, declared unique page permission `business:opsinit:workbench:view` (to avoid duplicate `pagePerm` keys in the IAM role permission tree), and set it on the `/ops/workbench` route/menu/workspace while workbench entries and failed-task reads still authorize on existing `business:deploy:task:view` and detail navigation on `business:deploy:task:detail`.
   - Replaced the failed-task Arco `Tag color="red"` with shared Base `Status` (`status="error"`, `size="small"`) and migrated `ops-workbench.css` from legacy panel/brand/radius/font variables to current design-system tokens (`--p-space-*`, `--p-radius-*`, `--p-font-*`, `--ds-border-*`, `--ds-surface-*`, `--ds-action-*`, `--ds-text-*`).
   - Preserved existing `api.ts`, all five `locales/*.json` files (21 keys each), permission-gated entries and failed-task deep link `/business/deploy/task/:id`.
   - Registered `OpsInitModule` and `'business/opsinit/OpsWorkbench'` in `business-overlay.json` (`frontendModules` / `components`) so `rebuild:from-base` regenerates the overlay module, component registry and backend menu component whitelist; the checked-in registries match a clean rebuild byte-for-byte.
@@ -32,20 +32,20 @@ Branch: `feat/ops-wip-opsinit-design-system` (base `main` `16e676f35a8fb3cb9c7e9
   - P1: opsinit admin seed now uses `tenant.PlatformGlobalTenantID` and `rbacbind` tenant-scoped join-table helpers; test DDL uses composite tenant keys and asserts tenant isolation.
   - P2/P3: historical review verdicts normalized, harness gates recorded, final bookkeeping refreshed after review, and failed-task detail navigation gated on `business:deploy:task:detail` with read-only fallback.
 - **CI Smoke Sanity follow-up (system menu ordering)**:
-  - PR #276 CI `Smoke Sanity` failed in `tests/smoke/system/system-iam.spec.ts` because the new top-level `/ops/workbench` menu with `Sort: 1` shifted the paged `/system/access` row off page 1 of the IAM menu table. Changed the opsinit menu seed `Sort` to `100` so it appends after existing top-level system/business menus; re-ran opsinit real-MySQL tests and full CGO `go test -race ./...`; pushed follow-up commit to rerun CI.
+  - PR #276 CI `Smoke Sanity` first failed in `tests/smoke/system/system-iam.spec.ts` because the new top-level `/ops/workbench` menu with `Sort: 1` shifted the paged `/system/access` row off page 1 of the IAM menu table; then the rerun failed in `system-form-state-matrix.spec.ts` because reusing `business:deploy:task:view` as `pagePerm` created duplicate React keys in the role page-permission tree. Fixed the seed `Sort` to `100` (appends after existing top-level menus) and introduced the unique page permission `business:opsinit:workbench:view` declared in `OpsInitModule.permissions` (269 total permissions), while keeping workbench data actions on existing deploy permissions. Re-ran opsinit/menu real-MySQL tests, full CGO `go test -race ./...`, frontend type-check/lint/build and menu/i18n contracts; pushed follow-up commit to rerun CI.
 
 ## Verification Results
 
 | Gate | Result |
 |---|---|
-| Frontend `check:menu-contract` | PASS — 60 menus / 59 routes / 268 permissions / 56 component keys |
+| Frontend `check:menu-contract` | PASS — 60 menus / 59 routes / 269 permissions / 56 component keys |
 | Frontend `check:i18n-hardcode` / `check:i18n-generated-scope` | PASS — 425 files / generated scope ok |
 | Frontend `check:ui-contract` / `check:shell-visual-contract` / `check:import-path-case` | PASS — 0 findings / passed / 491 source files |
 | Frontend `type-check` / `lint` | PASS |
-| Frontend `npm run build` (all prebuild checks + `tsc -b` + Vite) | PASS — exit 0; final build 30.49s after review follow-up |
+| Frontend `npm run build` (all prebuild checks + `tsc -b` + Vite) | PASS — exit 0; final build 28.84s after permission/CI follow-ups |
 | Frontend `npm run test:unit` (VITEST_MAX_WORKERS=4) | PASS — 78 files / 538 tests (includes 3 new OpsWorkbench tests) |
-| Backend `go test ./modules/business/opsinit/...` (real local MySQL, `PANTHEON_TEST_DSN_REQUIRED=true`) | PASS — 1.865s after tenant-scoping follow-up |
-| Backend `go test ./modules/system/iam/menu/...` (real local MySQL) | PASS — 4.138s after component whitelist update |
+| Backend `go test ./modules/business/opsinit/...` (real local MySQL, `PANTHEON_TEST_DSN_REQUIRED=true`) | PASS — 1.462s on final tree after unique page permission fix |
+| Backend `go test ./modules/system/iam/menu/...` (real local MySQL) | PASS — 3.725s on final tree |
 | Backend full CGO/race `go test -race ./...` | PASS — exit 0 on final tree (including opsinit and iam/menu) |
 | `npm run rebuild:from-base -- --target .tmp/wip-overlay-check` | PASS — 5322 owned files; generated registries/fallbacks match checked-in files byte-for-byte; 0 report hash mismatches |
 | `npm run check:business-foundation` (boundaries, overlay, UI contract, overlay 61/61, UI contract tests 3/3) | PASS |
@@ -63,7 +63,7 @@ Branch: `feat/ops-wip-opsinit-design-system` (base `main` `16e676f35a8fb3cb9c7e9
 ## Boundary and Evidence Notes
 
 - No pantheon-base shared source edits, no Foundation Release/lock change (`pantheon-base-v0.25.0` / `58caed654bd2c04b24809152a88f8cb75c333b96`), no database migrations, API endpoint changes or dependency additions.
-- `business:deploy:task:view` is reused from the deploy module and not redeclared as a new opsinit permission.
+- New page permission `business:opsinit:workbench:view` is declared once by `OpsInitModule` and seeded/admin-bound by the opsinit backend menu module; existing `business:deploy:task:view` / `business:deploy:task:detail` remain the workbench data-action permissions and are not redeclared.
 - Generated business fallback locale files were regenerated from module locale JSON using the same logic as `rebuild-from-base.mjs generateBusinessFallbacks`.
 - Preserved Phase 7 live rendered evidence and the Ops baseline 48-shot set; the WIP opsinit page is covered by contract checks, build and component unit tests rather than a new live browser capture.
 - Independent read-only re-review verdict: **approved** (`ses_d81dc66ceffe0BJNQepez34hrQ`), recorded in `.harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md`.

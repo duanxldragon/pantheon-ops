@@ -14820,7 +14820,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/commands.json",
-      "sha256": "3d381af3ca96f3ae410ecd07ef965ce5bf6591d046d4af4417d27dac99caffca"
+      "sha256": "af277b6fabb60bf52321b0952ede85630f9172c86834d075711ebd2bb64ecb99"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md",
@@ -14828,7 +14828,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/summary.md",
-      "sha256": "32ca4e42ec3ef3377bbff8fd23aec950022c4fc6a7a4eca00344a6db6ac580db"
+      "sha256": "2f8ccc9436a759ba68b38ca775cabc0fe300d51db6cfeb1fd9d90710f552feaa"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -18216,7 +18216,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module.go",
-      "sha256": "2cff459275e3f2e545d12c7531a2e8fabe14ad713efd410cddbd7282e7fe6062"
+      "sha256": "e62d9d42f30a48bd72e706cc7c18f3e9c2c131f75e288c0b545f455fb3e54e89"
     },
     {
       "path": "backend/modules/business/opsinit/module_test.go",
@@ -20700,7 +20700,7 @@
     },
     {
       "path": "frontend/src/modules/business/opsinit/index.ts",
-      "sha256": "69368db7423bbc47601a8a62622c230d1b93d1d6c24b1f99a017d8bcc437a332"
+      "sha256": "354e581bbfdde45a556443d8c83faf7d9506935bea63c31074bf75fa49076117"
     },
     {
       "path": "frontend/src/modules/business/opsinit/locales/en-US.json",
