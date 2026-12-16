@@ -1,0 +1,23 @@
+{
+  "app.workspace.ops": "운영 콘솔",
+  "business.opsinit.workbench.title": "운영 워크벤치",
+  "business.opsinit.workbench.subtitle": "조치가 필요한 실패 배포와 권한이 있는 운영 진입점을 확인합니다.",
+  "business.opsinit.workbench.refresh": "새로고침",
+  "business.opsinit.workbench.failedTasks": "실패한 배포",
+  "business.opsinit.workbench.failedTasksDesc": "최근 실패한 배포이며 같은 작업과 실패 노드로 이동합니다",
+  "business.opsinit.workbench.failedTasksEmpty": "실패한 배포 작업이 없습니다",
+  "business.opsinit.workbench.failedBadge": "실패",
+  "business.opsinit.workbench.openTask": "작업 열기",
+  "business.opsinit.workbench.unassignedService": "서비스 인스턴스 없음",
+  "business.opsinit.workbench.unassignedScope": "업무 범위 없음",
+  "business.opsinit.workbench.loadError": "실패한 배포를 불러오지 못했습니다. 나중에 다시 시도하세요.",
+  "business.opsinit.workbench.emptyEntries": "사용할 수 있는 운영 진입점이 없습니다. 관리자에게 업무 권한을 요청하세요.",
+  "business.opsinit.entry.deploy": "배포 작업",
+  "business.opsinit.entry.deployDesc": "진행 상황 확인과 실패 복구",
+  "business.opsinit.entry.k8s": "Kubernetes 워크로드",
+  "business.opsinit.entry.k8sDesc": "네임스페이스별 비정상 워크로드 찾기",
+  "business.opsinit.entry.alerts": "알림 센터",
+  "business.opsinit.entry.alertsDesc": "발생 중인 알림과 무음 처리",
+  "business.opsinit.entry.cmdb": "호스트 자산",
+  "business.opsinit.entry.cmdbDesc": "호스트 자산과 수집 범위 확인"
+}

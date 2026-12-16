@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-wip-opsinit-and-design-system",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.25.0",
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+    "mainBaseCommit": "16e676f35a8fb3cb9c7e9b210023679a5efa4579",
+    "branch": "feat/ops-wip-opsinit-design-system"
+  },
+  "commands": [
+    {
+      "command": "npm run check:menu-contract",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "60 menus, 59 routes, 268 permissions, 56 component keys; opsinit route/menu/component/permission/i18n contracts match."
+    },
+    {
+      "command": "npm run check:i18n-hardcode && npm run check:i18n-generated-scope",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "425 files scanned; generated i18n scope pass."
+    },
+    {
+      "command": "npm run check:ui-contract && npm run check:shell-visual-contract && npm run check:import-path-case",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "UI contract 533 files / 0 findings; shell visual contract pass; import path case guard 491 source files."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b pass."
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "eslint . pass with zero findings."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "All prebuild contract gates passed; final tsc -b and Vite production build succeeded after review follow-up (exit 0, 30.49s)."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "78 files / 538 tests passed standalone after review follow-up, including new frontend/tests/unit/business/opsinit/ops-workbench.test.tsx (3 tests)."
+    },
+    {
+      "command": "npx vitest run tests/unit/business/opsinit/ops-workbench.test.tsx",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Targeted opsinit workbench test after review follow-up: 3/3 passed."
+    },
+    {
+      "command": "go test -count=1 ./modules/business/opsinit/... (PANTHEON_TEST_DSN_REQUIRED=true, local MySQL from .env.local)",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "opsinit package passed with real MySQL after tenant-scoping follow-up (1.865s), including TestSeedOpsInitModuleIsIdempotent and dashboard provider tests."
+    },
+    {
+      "command": "go test -count=1 ./modules/system/iam/menu/... (PANTHEON_TEST_DSN_REQUIRED=true)",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "iam/menu package passed with real MySQL after component whitelist update (4.138s)."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/wip-overlay-check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean official pantheon-base-v0.25.0 rebuild succeeded with 5322 declared/generated Ops files; generated frontend module/component registries, backend whitelist and i18n fallback matched checked-in files byte-for-byte; rebuilt report copied to .business-overlay-report.json."
+    },
+    {
+      "command": "go test -race ./... (PATH=D:\\msys64\\mingw64\\bin; CGO_ENABLED=1; Redis test env loaded, DSN unset)",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Full backend race suite passed exit 0 on final tree (opsinit 10.486s after tenant-scoping follow-up)."
+    },
+    {
+      "command": "npm run check:business-foundation",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Boundaries, overlay contract, business UI contract, business boundary tests, overlay tests 61/61 and UI contract tests 3/3 passed."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "955 shared files compared, 945 identical, 10 allowlisted drift, 459 business-overlay skipped, 36 derived migrations verified."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter check passed (598 docs); Ops UI inventory and baseline README now use doc_type Assessment with linked_contracts."
+    },
+    {
+      "command": "npm run check:structure",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure contract strict: 0 findings across 6963 tracked files after staging the new opsinit, docs/design-system, task, evidence and review files."
+    },
+    {
+      "command": "npm run check:encoding",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict encoding scan: 0 findings."
+    },
+    {
+      "command": "npm run check:ui-tokens",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Exit 0 with 0 errors and 18 advisory warnings (pre-existing business Modal.confirm / rgb literal advisories)."
+    },
+    {
+      "command": "npm run check:ui-quality-gate",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict UI quality gate: 0 findings."
+    },
+    {
+      "command": "npm run check:method-consumption",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md."
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All task packets including 2026-12-16-ops-wip-opsinit-and-design-system passed."
+    },
+    {
+      "command": "npm run check:harness-evidence",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All evidence commands.json artifacts passed, including Phase 7/8 and the new task evidence."
+    },
+    {
+      "command": "npm run check:harness-review -- --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All review artifacts passed strict review gate, including normalized Phase 7/8 verdicts and the new approved review."
+    },
+    {
+      "command": "npm run check:harness-encoding && npm run check:generated-modules",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Harness encoding strict 0 findings across 5707 files; generated modules check OK."
+    },
+    {
+      "command": "Read-only docs/design-system baseline verification",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "51 files preserved (48 PNGs + baseline-manifest.json + 2 Markdown docs); 49 byte-identical to backup, only 2 metadata frontmatter edits; 48 shots, 48 unique, 0 missing, 0 empty, 0 overflowX, 0 console errors."
+    }
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  }
+}

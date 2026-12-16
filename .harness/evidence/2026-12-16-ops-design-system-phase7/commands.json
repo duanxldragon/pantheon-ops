@@ -81,5 +81,17 @@
       "status": "passed",
       "notes": "48/48 live Playwright screenshots captured across 6 pages x light/dark x 1440/1280/768/390; 0 horizontal overflow, 0 console errors, 0 duplicate shots, color mode matched. Output manifest at .harness/evidence/2026-12-16-ops-design-system-phase7/phase7-shots-manifest.json."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-design-system-phase7/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-design-system-phase7/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-design-system-phase7/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-design-system-phase7/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
 }

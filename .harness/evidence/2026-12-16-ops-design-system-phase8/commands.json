@@ -82,5 +82,17 @@
       "status": "passed",
       "notes": "Frontmatter pass (542 docs); task packet pass (review.md pending until independent review); structure 0 findings across 5130 tracked files."
     }
-  ]
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-design-system-phase8/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-design-system-phase8.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-design-system-phase8/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-design-system-phase8/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-design-system-phase8/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
 }

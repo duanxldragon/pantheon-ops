@@ -33,4 +33,5 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/filedist/DistributionTaskList":          {},
 	"business/filedist/FiledistDetail":                {},
 	"business/cicd/argocd/ArgoCDList":                 {},
+	"business/opsinit/OpsWorkbench":                   {},
 }

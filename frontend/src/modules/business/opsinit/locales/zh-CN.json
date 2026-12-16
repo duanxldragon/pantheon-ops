@@ -1,0 +1,23 @@
+{
+  "app.workspace.ops": "运维控制台",
+  "business.opsinit.workbench.title": "运维工作台",
+  "business.opsinit.workbench.subtitle": "按授权查看待处置的失败部署与常用运维入口。",
+  "business.opsinit.workbench.refresh": "刷新",
+  "business.opsinit.workbench.failedTasks": "失败部署任务",
+  "business.opsinit.workbench.failedTasksDesc": "最近失败的部署，可直接进入同一任务与失败节点",
+  "business.opsinit.workbench.failedTasksEmpty": "当前没有失败的部署任务",
+  "business.opsinit.workbench.failedBadge": "失败",
+  "business.opsinit.workbench.openTask": "进入任务",
+  "business.opsinit.workbench.unassignedService": "未绑定服务实例",
+  "business.opsinit.workbench.unassignedScope": "未绑定业务域",
+  "business.opsinit.workbench.loadError": "失败部署任务加载失败，请稍后重试。",
+  "business.opsinit.workbench.emptyEntries": "当前没有可用的运维入口，请联系管理员分配业务权限。",
+  "business.opsinit.entry.deploy": "部署任务",
+  "business.opsinit.entry.deployDesc": "查看部署进度与失败恢复",
+  "business.opsinit.entry.k8s": "Kubernetes 工作负载",
+  "business.opsinit.entry.k8sDesc": "按命名空间定位异常工作负载",
+  "business.opsinit.entry.alerts": "告警中心",
+  "business.opsinit.entry.alertsDesc": "处置触发中的告警与静默",
+  "business.opsinit.entry.cmdb": "主机资源台账",
+  "business.opsinit.entry.cmdbDesc": "查看主机资产与采集覆盖"
+}

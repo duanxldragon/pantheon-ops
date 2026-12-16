@@ -125,6 +125,7 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	fileDistModule.RegisterRoutes(r)
 	routesRegistered = true
 	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db))
+	registerOpsInitModule(r, db)
 	deployDone := make(chan struct{})
 	go func() {
 		defer close(deployDone)
