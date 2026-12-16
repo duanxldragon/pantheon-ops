@@ -113,10 +113,8 @@
   --p-radius-lg: 8px;
   --p-radius-xl: 12px;
   --p-radius-full: 999px;
-  --p-font-family-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  --p-font-family-mono:
-    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --p-font-family-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --p-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --p-font-size-display: 24px;
   --p-font-size-page-title: 20px;
   --p-font-size-section-title: 16px;
@@ -389,3 +387,4 @@
   --ds-form-filter-form-item-margin-bottom: 10px;
   --ds-form-filter-label-padding-bottom: 2px;
 }
+
