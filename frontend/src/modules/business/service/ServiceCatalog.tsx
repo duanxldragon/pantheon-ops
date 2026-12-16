@@ -80,6 +80,8 @@ import {
 import {
   canDeployInstance,
   initialQuery,
+  instanceHealthStateStatus,
+  instanceObservedStateStatus,
   legacyEnvironmentOptions,
   resolveAllowedTargetTypes,
   translateHealthState,
@@ -455,9 +457,7 @@ function InstanceHealthCell({ healthState, healthMessage }: Readonly<InstanceHea
   return (
     <Space direction="vertical" size={2}>
       <Status
-        status={
-          healthState === 'healthy' ? 'success' : healthState === 'unhealthy' ? 'error' : 'neutral'
-        }
+        status={instanceHealthStateStatus(healthState)}
         label={translateHealthState(t, healthState)}
         size="small"
       />
@@ -1644,7 +1644,7 @@ export default function ServiceCatalog() {
         width: 120,
         render: (value: string) => (
           <Status
-            status={value === 'running' ? 'success' : value === 'failed' ? 'error' : 'warning'}
+            status={instanceObservedStateStatus(value)}
             label={translateObservedState(t, value)}
             size="small"
           />

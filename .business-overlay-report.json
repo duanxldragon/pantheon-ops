@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "1ee446274ed332ab3215bfb0211780540dfcfd8bf170e88f20fe745b25beb22e"
+      "sha256": "45ed37974a0654a18b19698b7667f092088ef8d0a4dbe2a049b6a3b505a798bc"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "ee205756b7ae185c90f23caf913bb6955d394a9866d45bb6a587f3623ae6a471"
+      "sha256": "f0260e664dd030d4c629d07b5b220d317514ed5ed9125665f29941d818e43e24"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14807,6 +14807,18 @@
       "sha256": "2f45273173db37bc0d466525f17569b53de41018fd7ef4eeca46bca60abd3611"
     },
     {
+      "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/commands.json",
+      "sha256": "4c96d7e27c1fef63916a4933f99d5c32e9a92ffc16420d864c43ebd382e38e6c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/review.md",
+      "sha256": "742cb503c4c4253edd20ad693cf77475fc3824ff8a0e72a63107abfa1175c93f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/summary.md",
+      "sha256": "54deff12f5f51c89057eff0f11d40ec077808ed29d769b87c5dba2dc4049205a"
+    },
+    {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
       "sha256": "91e893cb33ee7c5029f1d4f970fd3de92432126ec073d1b2ce559c8bebd1d5ef"
     },
@@ -16149,6 +16161,10 @@
     {
       "path": ".harness/tasks/2026-12-16-ops-design-system-phase8/manifest.json",
       "sha256": "b34b3f6faae34109d013e0d100a4c6ca61be0ee99a449a7e937b43a38612358f"
+    },
+    {
+      "path": ".harness/tasks/2026-12-16-ops-sonarcloud-zero-issues/manifest.json",
+      "sha256": "a22ebb8fca7f93c9f6d5cf38dbda9b5ff13ca5ccd8a9b7882f5f4262b648a4db"
     },
     {
       "path": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
@@ -19743,6 +19759,10 @@
       "sha256": "b0e1b38f22db2ee1d428b250784b861aa032eb80ca16917eb761a5c8d5f3d1cc"
     },
     {
+      "path": "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
+      "sha256": "69c8ca64fb74c4bedb213e04f4291425c52654ea67f008e878981542b2fec0ac"
+    },
+    {
       "path": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
       "sha256": "2e6eded97b33b0641ffaa872ef12cc6852b948d6f4a87f842c7b805400bd28b0"
     },
@@ -20412,11 +20432,11 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
-      "sha256": "d8a99bcb5fcb2d0a647c2b5e77cda1afbce29ec7173cb1871dbdf0dcc625ac99"
+      "sha256": "5ab10c137e95c1c1b8ddbf3a7859ec8cf782e09aba606acb82c3f21304afbdc6"
     },
     {
       "path": "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
-      "sha256": "7b6652c5804cbb0aa2888ea7f3c3aafb115f77289356190bd99574cc4567295c"
+      "sha256": "f9247cab7d76ced27ef08bf4314cc9a0586a5e759235c962be96973b6c30f151"
     },
     {
       "path": "frontend/src/modules/business/deploy/template/dag.ts",
@@ -20692,7 +20712,7 @@
     },
     {
       "path": "frontend/src/modules/business/opsinit/OpsWorkbench.tsx",
-      "sha256": "b8ca060f3e394ab6ce6d86e4b535d740837f8e53f0c9684c0b519d9e33918319"
+      "sha256": "891c322af449cb03f44adec2e331623f32a3c880b498f8fd3432825f67b4595b"
     },
     {
       "path": "frontend/src/modules/business/opsinit/api.ts",
@@ -20728,7 +20748,7 @@
     },
     {
       "path": "frontend/src/modules/business/service/ServiceCatalog.tsx",
-      "sha256": "e390ed184a26b979ab66f0e836eceddfc73d1dddf83d6951d2a4d27c095e695f"
+      "sha256": "573d3b5e853ed0ff5298fe9a63c385ade8bd093c4ef420a26a4b45e8c4be8ba9"
     },
     {
       "path": "frontend/src/modules/business/service/ServiceCatalogModals.tsx",
@@ -20748,7 +20768,7 @@
     },
     {
       "path": "frontend/src/modules/business/service/serviceCatalogHelpers.ts",
-      "sha256": "68defc05b131a42e95e01382ac603d0195d993159445f1870c3926e40ab0b3cf"
+      "sha256": "69e81dbc7ec2420a1389c7313ea1072f2787e52c77d013d84b263ee0292bf4ce"
     },
     {
       "path": "frontend/src/modules/business/service/useCatalogOptions.ts",
@@ -20912,7 +20932,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
-      "sha256": "04e17505d4c126beeef4c41346b72dda63f50bb1b5e7f8e1308091a1130593f1"
+      "sha256": "a138cf0739e4ab97bfa56170fc03f9e0c251c2a8b560005c0340127774279252"
     },
     {
       "path": "frontend/tests/smoke/business/k8s/backup-workbench.spec.ts",

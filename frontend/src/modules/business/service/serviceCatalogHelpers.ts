@@ -12,21 +12,43 @@ export const legacyEnvironmentOptions: EnvironmentOption[] = ['dev', 'test', 'pr
 
 export const instanceTargetTypeColor = (value: string) => (value === 'k8s' ? 'purple' : 'cyan');
 
-export const instanceObservedStateColor = (value: string) => {
+export const instanceObservedStateStatus = (value: string): 'success' | 'error' | 'warning' => {
   if (value === 'running') {
-    return 'green';
+    return 'success';
   }
   if (value === 'failed') {
+    return 'error';
+  }
+  return 'warning';
+};
+
+export const instanceObservedStateColor = (value: string) => {
+  const status = instanceObservedStateStatus(value);
+  if (status === 'success') {
+    return 'green';
+  }
+  if (status === 'error') {
     return 'red';
   }
   return 'orange';
 };
 
-export const instanceHealthStateColor = (value: string) => {
+export const instanceHealthStateStatus = (value: string): 'success' | 'error' | 'neutral' => {
   if (value === 'healthy') {
-    return 'green';
+    return 'success';
   }
   if (value === 'unhealthy') {
+    return 'error';
+  }
+  return 'neutral';
+};
+
+export const instanceHealthStateColor = (value: string) => {
+  const status = instanceHealthStateStatus(value);
+  if (status === 'success') {
+    return 'green';
+  }
+  if (status === 'error') {
     return 'red';
   }
   return 'gray';

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-sonarcloud-zero-issues",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.25.0",
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+    "mainBaseCommit": "235c92ff429516cce25eab2b926732141ed42508",
+    "branch": "fix/ops-sonarcloud-zero-issues"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/sonar-issues.cjs (SonarCloud /api/issues/search resolved=false)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Before fix: 11 unresolved issues (2 MINOR S3863, 2 MAJOR S4624, 2 MAJOR S3358, MAJOR S2925, CRITICAL S3776, MINOR S6754, MAJOR S6035, MINOR S7781); quality gate OK."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b pass after refactor."
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "eslint . pass with zero findings."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Prebuild contracts and Vite production build pass (exit 0, 20.55s)."
+    },
+    {
+      "command": "npx vitest run tests/unit/business/operational/deploy-template-form.test.ts tests/unit/business/opsinit/ops-workbench.test.tsx",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "2 files / 5 tests passed."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Full frontend unit suite: 78 files / 538 tests passed (90.54s)."
+    },
+    {
+      "command": "npm run check:business-ui-contract && npm run check:ui-tokens && npm run check:ui-quality-gate",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business UI contract 149 files 0 blocking; UI tokens 0 errors / 18 advisory warnings; UI quality gate strict 0 findings."
+    },
+    {
+      "command": "npm run check:structure && npm run check:encoding && npm run check:shared-drift && npm run check:business-overlay && npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure 0 findings across 6968 files; encoding 0 findings across 5712 files; shared-drift 955/945/10/459/36; overlay 54 paths; inheritance 0 findings/0 warnings."
+    },
+    {
+      "command": "npm run check:docs-frontmatter && npm run check:task-packet && npm run check:harness-evidence && npm run check:harness-review -- --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Docs/frontmatter and harness task/evidence/review gates pass after review.md and task closure."
+    },
+    {
+      "command": "PR #277 CI SonarCloud scan + node .tmp/sonar-issues.cjs 277 (/api/issues/search resolved=false&pullRequest=277)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "SonarCloud PR scan pass; unresolved issues total = 0 (before fix: 11); Quality Gate status OK."
+    }
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-sonarcloud-zero-issues/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
+}

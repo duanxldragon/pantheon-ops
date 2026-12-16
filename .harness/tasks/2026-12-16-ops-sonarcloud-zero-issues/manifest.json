@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-sonarcloud-zero-issues",
+  "title": "Clear remaining pantheon-ops SonarCloud code smells to zero",
+  "goal": "Resolve all 11 unresolved SonarCloud issues in pantheon-ops without changing behavior: merge duplicate imports in opsinit workbench, remove nested template literals and nested ternaries via helpers, replace fixed test wait with observable layout stability, and refactor DeployTemplateList to reduce cognitive complexity, normalize useState naming and replace regex calls with replaceAll.",
+  "status": "completed",
+  "closedAt": "2026-12-16",
+  "disposition": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/*",
+    "platform"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-16-ops-wip-opsinit-and-design-system"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
+  "baseline": {
+    "mainCommit": "235c92ff429516cce25eab2b926732141ed42508",
+    "foundationVersion": "pantheon-base-v0.25.0",
+    "foundationCommit": "58caed654bd2c04b24809152a88f8cb75c333b96"
+  },
+  "scope": {
+    "in": [
+      "Merge duplicate @duanxldragon/pantheon-base-ui imports in OpsWorkbench.tsx",
+      "Remove nested template literals in TemplateDagCanvas.tsx via precomputed status/duration labels",
+      "Extract ServiceCatalog health/observed state tone helpers into serviceCatalogHelpers.ts",
+      "Replace fixed waitForTimeout in template-experience.spec.ts with observable canvas layout stability polling",
+      "Refactor DeployTemplateList.tsx to reduce DeployTemplateList cognitive complexity below 15, rename focusState setter and replace regex replace calls with replaceAll"
+    ],
+    "out": [
+      "Behavior, API, permission, menu, i18n or backend changes",
+      "Adding NOSONAR or eslint-disable suppressions",
+      "Changing SonarCloud project configuration or quality gate"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-16-ops-sonarcloud-zero-issues/manifest.json",
+      "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
+      ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/summary.md",
+      ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/commands.json",
+      ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/review.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/opsinit/OpsWorkbench.tsx",
+      "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/service/serviceCatalogHelpers.ts",
+      "frontend/tests/smoke/business/deploy/template-experience.spec.ts",
+      "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "backend/**",
+      "foundation-release.lock.json",
+      "sonar-project.properties",
+      ".sonarcloud.properties"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 SonarCloud unresolved issues for duanxldragon_pantheon-ops are zero (all 11 prior issues resolved by code changes, no NOSONAR/eslint-disable).",
+    "A2 Behavior is preserved: frontend type-check/lint/build and relevant unit tests pass; no backend/API/permission/menu/i18n changes.",
+    "A3 DeployTemplateList cognitive complexity is reduced below 15 through extracted presentational components without changing rendered structure or handlers.",
+    "A4 Smoke test fixed wait replaced by observable canvas layout stability polling; targeted tests and prebuild contracts pass.",
+    "A5 Task packet/evidence/review/bookkeeping updated and independent read-only review approved."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd frontend && npm run type-check && npm run lint && npm run build",
+      "cd frontend && npx vitest run tests/unit/business/operational/deploy-template-form.test.ts tests/unit/business/opsinit/ops-workbench.test.tsx",
+      "npm run check:business-ui-contract && npm run check:ui-tokens && npm run check:ui-quality-gate",
+      "npm run check:documentation / harness gates and PR CI SonarCloud scan"
+    ],
+    "runtimeEvidence": [
+      "PR CI SonarCloud scan shows 0 unresolved issues for pantheon-ops; local existing rendered baseline evidence unchanged."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "Behavior-preserving frontend refactor of the 11 flagged SonarCloud issues only.",
+    "reviewerPosture": [
+      "verify each Sonar rule fix is real and behavior-preserving",
+      "verify DeployTemplateList refactor preserves markup/handlers and complexity reduction",
+      "verify no suppression comments and SonarCloud issue count is zero"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: clear all SonarCloud issues in pantheon-ops to zero."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-sonarcloud-zero-issues/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "none"
+  }
+}
