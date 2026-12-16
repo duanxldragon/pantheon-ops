@@ -21,7 +21,7 @@
 
 - `npm run fetch:base-release -- --release pantheon-base-v0.25.0` — pinned official release, four assets verified SHA-256.
 - `npm run rebuild:from-base -- --target .tmp/clean-base-overlay` — rebuilt clean Ops tree (5186 declared/generated files).
-- `npm run check:shared-drift -- --root .tmp/clean-base-overlay` and `npm run check:shared-drift` — 955 shared files compared, 945 identical, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified.
+- `npm run check:shared-drift -- --root .tmp/clean-base-overlay` and `npm run check:shared-drift` — 955 shared files compared, 945 identical, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified. Final live drift re-verified after merging PR #272 and restoring WIP: same 955/945/10 result.
 - `npm run check:business-overlay` — 54 declared paths pass.
 - `npm run test:business-overlay` — 61/61 pass.
 - `npm run check:inheritance-contract` — 0 findings, 0 warnings.
@@ -32,15 +32,16 @@
 
 ## Preserved Work
 
-Uncommitted `opsinit` changes (`frontend/src/core/router/businessOverlayComponentRegistry.ts`, `frontend/src/modules/businessOverlay.ts`, `frontend/src/modules/business/opsinit/`) and `docs/design-system/` baseline evidence are parked in git stash/backup during consumption and excluded from the consumption commit; they are restored unchanged after the PR merge as in the v0.24.2 consumption workflow.
+Uncommitted `opsinit` changes (`frontend/src/core/router/businessOverlayComponentRegistry.ts`, `frontend/src/modules/businessOverlay.ts`, `frontend/src/modules/business/opsinit/`) and `docs/design-system/` baseline evidence were parked in git stash/backup during consumption and excluded from the consumption commit; they were restored after PR #271/#272 merge and verified against `.tmp/backup-pre-v0250` (60 files compared, 0 mismatches). The working tree now contains only the original WIP again. PR #271 merged as `1eabf00a`; follow-up PR #272 merged as `284fb5a7` to restore exact official bytes for 3 shared CSS/token files reformatted by the commit hook.
 
 ## Bookkeeping
 
 - `.harness/TASK_INDEX.md` regenerated after finalizing task/evidence files; `render-task-index.mjs --root . --check` passes (completed tasks are omitted from the active-row index by generator design).
-- `.business-overlay-report.json` refreshed for the final tree after all edits, including new v0.25.0 task/evidence entries and updated hashes for STATUS/TASK_INDEX/PROJECT_INHERITANCE files; every reported owned-file SHA-256 matches the current working tree.
+- `.business-overlay-report.json` refreshed for the committed final tree, including new v0.25.0 task/evidence entries and updated hashes for STATUS/TASK_INDEX/PROJECT_INHERITANCE files; every reported owned-file SHA-256 matches the tracked committed tree, with the restored `opsinit`/`docs/design-system` WIP intentionally excluded from the committed snapshot.
 - Independent read-only review recorded at `.harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md` (approved after bookkeeping resolutions).
 
 ## Known Gaps
 
-- Phase 7 Ops business page remediation starts after this Foundation consumption.
+- Design System Phase 7 Ops business page remediation (P7-01 ~ P7-10) has not started; no independent task manifests exist yet.
+- Design System Phase 8 final acceptance/report (P8-01 ~ P8-06) follows Phase 7; Phase 6 (Figma/Pencil) remains DEFERRED.
 - Pre-existing unrelated method-consumption receipt pin mismatch and harness review artifact issues remain out of scope if observed by repository-wide checks.

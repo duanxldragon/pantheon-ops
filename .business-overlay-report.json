@@ -156,7 +156,7 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "a2cec7b0ccebbf3155655b398bfa6b14a430965eb626207fd9dd04541e9f26d5"
+      "sha256": "b159b1a36e6d06e2b0d2ac492c2f7f2c1dccf2ab47273b30ccb2b77837e1798b"
     },
     {
       "path": ".harness/TASK_INDEX.md",
@@ -14584,15 +14584,15 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
-      "sha256": "ed8415782726cf040e575e9dcbd7520eab8edd4ddf929c77e6d019a3bcac3617"
+      "sha256": "91e893cb33ee7c5029f1d4f970fd3de92432126ec073d1b2ce559c8bebd1d5ef"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
-      "sha256": "38b03d071d6cc3dbbfbb14d1425ffc074c13a2cfc9a5c09b46f4e664bdf2fd33"
+      "sha256": "d16a9443c38867cf896f2f805d85cef481302a250f6f6a66e753913fb0cacdc9"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
-      "sha256": "2fc41457c926cf6ea62284776f6476a9c266cef7376f5191de7bac3455bbd542"
+      "sha256": "c658a94e62050c464941ff98ae18f191b2f38fb7775f1d146578ea20fe668448"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",

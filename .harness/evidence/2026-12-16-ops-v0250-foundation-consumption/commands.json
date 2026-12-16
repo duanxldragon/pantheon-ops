@@ -121,7 +121,7 @@
       "command": "refresh .business-overlay-report.json ownedFiles hashes from final tree",
       "cwd": ".",
       "status": "passed",
-      "notes": "Updated hashes for .harness/STATUS.md, .harness/TASK_INDEX.md, docs/PROJECT_INHERITANCE.md, docs/PROJECT_INHERITANCE.en.md and included new 2026-12-16-ops-v0250-foundation-consumption task/evidence files; all report ownedFiles SHA-256 entries verified against current tree."
+      "notes": "Updated hashes for .harness/STATUS.md, .harness/TASK_INDEX.md, docs/PROJECT_INHERITANCE.md, docs/PROJECT_INHERITANCE.en.md and included new 2026-12-16-ops-v0250-foundation-consumption task/evidence files; all report ownedFiles SHA-256 entries verified against committed tracked tree (restored WIP excluded from committed snapshot)."
     },
     {
       "command": "node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
@@ -134,6 +134,30 @@
       "cwd": ".",
       "status": "passed",
       "notes": "No whitespace errors."
+    },
+    {
+      "command": "gh pr view 271 / merge PR #271",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Consumption PR #271 merged as main commit 1eabf00af9b092374f9810ea5c8dabc70b304f0c after all real quality gates passed (Automate Solo PR token-step failure is a pre-existing repository token issue)."
+    },
+    {
+      "command": "gh pr merge 272 (follow-up shared byte restoration)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Follow-up PR #272 merged as main commit 284fb5a759559d640a45655b9124c7dce3e4a4b6, restoring byte-identical official v0.25.0 CSS/token files after pre-commit formatting."
+    },
+    {
+      "command": "git stash pop and compare restored WIP against .tmp/backup-pre-v0250",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Restored only original WIP (businessOverlayComponentRegistry.ts, businessOverlay.ts modified; docs/design-system/ and frontend/src/modules/business/opsinit/ untracked); 60 backup files compared with 0 hash mismatches."
+    },
+    {
+      "command": "npm run check:shared-drift (final live tree after WIP restore)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "955 shared files compared, 945 identical to base, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified."
     }
   ],
   "linkage": {
@@ -146,8 +170,8 @@
     "planRefs": []
   },
   "knownGaps": [
-    "Uncommitted opsinit and docs/design-system work is parked in git stash/backup during consumption and must be restored unchanged after PR merge.",
-    "Phase 7 Ops business page remediation follows after this Foundation consumption.",
+    "Design System Phase 7 Ops business page remediation (P7-01 ~ P7-10) has not started; no independent task manifests exist yet.",
+    "Design System Phase 8 final acceptance/report (P8-01 ~ P8-06) follows Phase 7; Phase 6 Figma/Pencil remains DEFERRED.",
     "Local Node v24.14.0 triggers engine warning for jsdom 31.3.0 requiring Node ^24.15.0; CI uses Node 24 latest."
   ]
 }
