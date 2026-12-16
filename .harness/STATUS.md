@@ -4,6 +4,7 @@
 
 ## 当前工作
 
+- **Design System Phase 8 最终验收与报告（`completed`）**：按维护者 2026-12-16 指令删除原 Phase 6 Figma/Pencil 任务（DS-05 `REMOVED`，不保留任务行或恢复清单；Figma 需付费会员、Pencil 禁用避免 token 消耗），顺序完成 P8-01 ~ P8-06：最终验收矩阵、Phase 7 48 张实景截图核验、Base/Ops Token/对比度/UI quality/结构门禁复核、完成报告与继承闭环验证；Ops shared-drift 955/945/10/457/36、overlay 54 路径、overlay 测试 61/61、inheritance contract 0 findings/warnings、UI quality gate 0 findings、structure 0 findings；Base `FINAL_ACCEPTANCE.md` / `PHASE8_COMPLETION_REPORT.md` 已同步；独立只读评审 `approved_with_documented_follow_up`，跟进项已解决。既有 WIP 保持原样未纳入提交。 [阶段总结](./evidence/2026-12-16-ops-design-system-phase8/summary.md) · [验收矩阵](./evidence/2026-12-16-ops-design-system-phase8/acceptance-matrix.md) · [独立评审](./evidence/2026-12-16-ops-design-system-phase8/review.md)
 - **Design System Phase 7 Ops 页面整改与实景化验证（`completed`）**：按已消费的 Base Design System 1.0 原语完成 P7-01 ~ P7-10：共享 `StatusBadge`/`BusinessPageHeader` 委托 Base `Status`/`PageHeader` 并保留兼容选择器；CMDB 主机列表/详情、服务目录、Deploy 模板/执行、K8s Workload、ArgoCD Flow/Detail、可观测性/日志/追踪状态面迁移到共享 `Status` 与 Token，CMDB 详情采用 `DetailPage`，补齐 768/390 响应式规则；Playwright 本地预览实拍 6 页面 × Light/Dark × 1440/1280/768/390 共 48 张截图（`0` 横向溢出、`0` 控制台错误）；前端 type-check/lint/build、77 文件 535 单测、shared-drift（955/945/10）、overlay（54 路径/61 测试）与 inheritance contract 全绿；独立只读评审 `approved_with_documented_follow_up`，P2 跟进已解决。既有 `opsinit`/`docs/design-system/` WIP 保持原样（60 文件 0 mismatch）且未纳入提交。 [阶段总结](./evidence/2026-12-16-ops-design-system-phase7/summary.md) · [独立评审](./evidence/2026-12-16-ops-design-system-phase7/review.md)
 - **官方 `pantheon-base-v0.25.0` Design System 1.0 Foundation 消费（`completed`）**：锁定并重建官方 `pantheon-base-v0.25.0`（`58caed654bd2c04b24809152a88f8cb75c333b96`，bundle SHA-256 `6b25c7b577845d0cf43aa6f43201ea2219f2870dc2689718f2cf9c0e9de7fefc`，repo.tar SHA-256 `9f868bac2eaa0793e7c363d89ce5dc6f5d15c4a1a2cdb6ac8e8a29fa389a5efd`），同步 Design System 1.0 Token/布局/组件原语、图片资产与设计 Token/对比度脚本，更新 `VERSION=0.25.0`、`foundation-release.lock.json`、继承锚点与结构契约白名单；PR #271 合并为 `1eabf00a`，PR #272 合并为 `284fb5a7` 恢复提交钩子重排的 3 个共享 CSS/Token 文件为官方逐字节内容。最终 `check:shared-drift` 955 文件 / 945 一致 / 10 allowlisted drift、overlay 54 路径、overlay 测试 61/61、inheritance contract、前端 type-check/lint/build、完整 CGO race 与 76 文件 532 单测全部通过；`opsinit` 与 `docs/design-system/` 未提交工作已恢复原状且未纳入提交。 [消费总结](./evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md)
 - **官方 `pantheon-base-v0.24.2` Foundation 消费（`completed`）**：锁定并重建官方 `pantheon-base-v0.24.2`（`3f78ec03770c509b76cfa354f3ae115dd71e7d98`，bundle SHA-256 `8c2f4021…`，repo.tar SHA-256 `87bf1dff…`），继承 SonarCloud 零 issue / Release Gate 收紧、依赖与 Actions 更新、共享 UI 精修（侧栏/登录品牌色 tint、列表内联视图设置、搜索宽度、移动端 KPI/列表密度、仪表盘 attention 语义色，Base 26 张渲染证据）及无障碍语义修复；刷新根/前端 lockfile，更新 `VERSION=0.24.2`、`foundation-release.lock.json` 与继承锚点；`check:shared-drift` 909 文件 / 899 一致 / 10 allowlisted drift、overlay 54 路径、overlay 测试 61/61、inheritance contract、前端 type-check/lint/build 与 76 文件 532 单测全部通过；`opsinit` 未提交工作保持原样未纳入提交。 [消费总结](./evidence/2026-12-15-ops-v0242-foundation-consumption/summary.md)
@@ -11,10 +12,10 @@
 
 ## 未完成与下一阶段
 
-- **正式任务 manifest**：当前 `planned: 0`、`in-progress: 0`、`completed: 133`、`abandoned: 2`；Phase 7 任务已完成，Phase 8 待创建任务包。
-- **Design System Phase 7（Ops 页面整改与实景化验证，P7-01 ~ P7-10）**：已登记并完成独立任务包 `2026-12-16-ops-design-system-phase7`；覆盖共享 Status/PageHeader 收敛、CMDB/Service/Deploy/K8s/ArgoCD/Observability 页面状态与响应式、48 张实景截图及独立评审。服务目录保留现有 `AppDrawer` 深链详情契约（未引入内联 MasterDetail）；截图数据态覆盖限制已在 summary 显式登记。
-- **Design System Phase 8（最终验收与报告，P8-01 ~ P8-06）**：待 Phase 7 完成闭环后执行；Phase 6（Figma/Pencil）按修订计划保持 DEFERRED。
-- **既有未提交工作**：`docs/design-system/` 基线与审计证据、`opsinit` 及覆盖注册表改动仍按维护者要求保留为未提交工作，不纳入 Phase 7 提交。
+- **正式任务 manifest**：当前 `planned: 0`、`in-progress: 0`、`completed: 134`、`abandoned: 2`；Design System 计划内阶段（Phase 0-5、7、8；Phase 6 已删除）全部完成。
+- **Design System Phase 7（Ops 页面整改与实景化验证，P7-01 ~ P7-10）**：已登记并完成独立任务包 `2026-12-16-ops-design-system-phase7`（PR #274 合并 `02cfea32`）；覆盖共享 Status/PageHeader 收敛、CMDB/Service/Deploy/K8s/ArgoCD/Observability 页面状态与响应式、48 张实景截图及独立评审。服务目录保留现有 `AppDrawer` 深链详情契约（未引入内联 MasterDetail）；截图数据态覆盖限制已在 summary 显式登记。
+- **Design System Phase 8（最终验收与报告，P8-01 ~ P8-06）**：已完成任务包 `2026-12-16-ops-design-system-phase8`；Phase 6 Figma/Pencil 任务已按维护者指令删除（REMOVED），不再是 DEFERRED 或未完成任务。
+- **既有未提交工作**：`docs/design-system/` 基线与审计证据、`opsinit` 及覆盖注册表改动仍按维护者要求保留为未提交工作，不纳入 Phase 8 提交。
 
 ### 2026-12-08 / 2026-12-11 历史任务收口（2026-12-15 维护者确认关闭）
 
