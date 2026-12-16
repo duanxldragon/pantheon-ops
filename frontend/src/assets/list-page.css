@@ -5,9 +5,7 @@
   padding: var(--shell-table-card-padding);
 }
 
-.system-list__table-card
-  > .arco-card-body:has(> .table-batch-action-bar, > .system-list__work-actions)
-  .app-table__view-toolbar {
+.system-list__table-card > .arco-card-body:has(> .table-batch-action-bar, > .system-list__work-actions) .app-table__view-toolbar {
   position: absolute;
   top: var(--space-md);
   right: var(--space-md-plus);
@@ -15,13 +13,8 @@
   margin: 0;
 }
 
-.system-list__table-card
-  > .arco-card-body:has(.app-table__view-toolbar)
-  > .table-batch-action-bar
-  > .table-batch-action-bar__main,
-.system-list__table-card
-  > .arco-card-body:has(.app-table__view-toolbar)
-  > .system-list__work-actions {
+.system-list__table-card > .arco-card-body:has(.app-table__view-toolbar) > .table-batch-action-bar > .table-batch-action-bar__main,
+.system-list__table-card > .arco-card-body:has(.app-table__view-toolbar) > .system-list__work-actions {
   padding-right: calc(var(--shell-action-bar-min-height) + var(--space-md));
 }
 
@@ -2081,21 +2074,12 @@ body
     margin-left: 0;
   }
 
-  .system-list__table-card
-    > .arco-card-body:has(.app-table__view-toolbar)
-    > .table-batch-action-bar
-    > .table-batch-action-bar__main {
+  .system-list__table-card > .arco-card-body:has(.app-table__view-toolbar) > .table-batch-action-bar > .table-batch-action-bar__main {
     padding-right: 0;
   }
 
-  .system-list__table-card
-    > .arco-card-body:has(.app-table__view-toolbar)
-    > .table-batch-action-bar
-    > .table-batch-action-bar__main
-    > .table-batch-action-bar__meta:not(:has(.list-header-actions)),
-  .system-list__table-card
-    > .arco-card-body:has(.app-table__view-toolbar)
-    .list-header-actions__utility {
+  .system-list__table-card > .arco-card-body:has(.app-table__view-toolbar) > .table-batch-action-bar > .table-batch-action-bar__main > .table-batch-action-bar__meta:not(:has(.list-header-actions)),
+  .system-list__table-card > .arco-card-body:has(.app-table__view-toolbar) .list-header-actions__utility {
     padding-right: calc(var(--shell-action-bar-min-height) + var(--space-md));
   }
 }
