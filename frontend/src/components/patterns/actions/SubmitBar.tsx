@@ -1,7 +1,8 @@
 import React from 'react';
-import { Button, Dropdown, Menu, Space } from '@arco-design/web-react';
+import { Dropdown, Menu, Space } from '@arco-design/web-react';
 import { IconMore } from '@arco-design/web-react/icon';
 import { useTranslation } from 'react-i18next';
+import AppButton from './AppButton';
 
 export type SubmitBarStatus = 'idle' | 'dirty' | 'submitting' | 'success' | 'error' | 'conflict';
 
@@ -67,11 +68,7 @@ const SubmitBar: React.FC<SubmitBarProps> = ({
     ) : null;
 
   return (
-    <div
-      className="submit-bar"
-      data-status={status}
-      data-sticky={sticky || undefined}
-    >
+    <div className="submit-bar" data-status={status} data-sticky={sticky || undefined}>
       <div className="submit-bar__state" aria-live="polite">
         {hasStatus ? (
           <span className="submit-bar__status">
@@ -85,19 +82,25 @@ const SubmitBar: React.FC<SubmitBarProps> = ({
         ) : null}
       </div>
       <Space size={10} className="submit-bar__actions">
-        {onCancel ? <Button onClick={onCancel}>{cancelText || t('common.cancel')}</Button> : null}
+        {onCancel ? (
+          <AppButton variant="secondary" onClick={onCancel}>
+            {cancelText || t('common.cancel')}
+          </AppButton>
+        ) : null}
         {overflowMenu ? (
           <Dropdown trigger="click" position="br" droplist={overflowMenu}>
-            <Button
+            <AppButton
               className="submit-bar__overflow"
+              variant="text"
+              iconOnly
               icon={<IconMore />}
               aria-label={String(moreActionsLabel || t('common.moreActions'))}
             />
           </Dropdown>
         ) : null}
-        <Button
-          type="primary"
-          htmlType="submit"
+        <AppButton
+          variant="primary"
+          type="submit"
           loading={loading}
           disabled={effectiveSubmitDisabled}
           onClick={onSubmit}
@@ -105,7 +108,7 @@ const SubmitBar: React.FC<SubmitBarProps> = ({
           aria-describedby={errorSummary ? errorSummaryId : undefined}
         >
           {submitText || t('common.save')}
-        </Button>
+        </AppButton>
       </Space>
     </div>
   );

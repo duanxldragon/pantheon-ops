@@ -1,9 +1,7 @@
 import { test } from '../../fixtures/coverage';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { apiBaseUrl, authHeaders, installOperationToken, signInAsAdmin } from '../helpers/auth';
-import {
-  installSharedPageReadCache,
-} from '../helpers/shared-read-cache';
+import { installSharedPageReadCache } from '../helpers/shared-read-cache';
 
 type Deferred<T = void> = {
   promise: Promise<T>;
@@ -80,16 +78,23 @@ function collectRuntimeErrors(page: Page) {
 }
 
 function expectNoRuntimeErrors(runtimeErrors: string[], allowedPatterns: RegExp[] = []) {
-  const filteredErrors = runtimeErrors.filter((message) => !(
-    /Failed to load resource: the server responded with a status of 502/i.test(message)
-    || /Failed to load i18n pack RequestError: Request failed with status code 502/i.test(message)
-    || allowedPatterns.some((pattern) => pattern.test(message))
-  ));
+  const filteredErrors = runtimeErrors.filter(
+    (message) =>
+      !(
+        /Failed to load resource: the server responded with a status of 502/i.test(message) ||
+        /Failed to load i18n pack RequestError: Request failed with status code 502/i.test(
+          message,
+        ) ||
+        allowedPatterns.some((pattern) => pattern.test(message))
+      ),
+  );
   expect(filteredErrors).toEqual([]);
 }
 
 async function expectVisiblePageTitle(page: Page, title: string | RegExp) {
-  await expect(page.getByText(title, { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await expect(
+    page.getByText(title, { exact: false }).filter({ visible: true }).first(),
+  ).toBeVisible();
 }
 
 async function expectPageIdentityReady(page: Page, title: string | RegExp) {
@@ -126,7 +131,9 @@ function resolveSubmitButton(matrixCase: FormMatrixCase, form: Locator, page: Pa
 }
 
 async function expectToast(page: Page, text: string) {
-  await expect(page.locator('.arco-message').getByText(text, { exact: false }).last()).toBeVisible();
+  await expect(
+    page.locator('.arco-message').getByText(text, { exact: false }).last(),
+  ).toBeVisible();
 }
 
 async function fulfillJson(route: Route, status: number, body: Record<string, unknown>) {
@@ -152,7 +159,9 @@ async function selectAdminRoleInVirtualizedList(form: Locator, page: Page, acces
     expect(response.ok()).toBeTruthy();
     const payload = await response.json();
     const items = Array.isArray(payload.data?.items) ? payload.data.items : [];
-    cachedAdminRoleIndex = items.findIndex((item: { roleKey?: string }) => item.roleKey === 'admin');
+    cachedAdminRoleIndex = items.findIndex(
+      (item: { roleKey?: string }) => item.roleKey === 'admin',
+    );
   }
   expect(cachedAdminRoleIndex).toBeGreaterThanOrEqual(0);
 
@@ -174,7 +183,11 @@ const matrixCases: FormMatrixCase[] = [
     submitText: '重置密码',
     openForm: async (page) => {
       await openSystemPage(page, '/system/user');
-      await page.locator('.system-user-list__table-card').getByRole('button', { name: '重置密码' }).first().click();
+      await page
+        .locator('.system-user-list__table-card')
+        .getByRole('button', { name: '重置密码' })
+        .first()
+        .click();
       return waitForDialog(page, '重置用户密码');
     },
     fillValid: async (form) => {
@@ -205,7 +218,10 @@ const matrixCases: FormMatrixCase[] = [
     submitText: '新增',
     openForm: async (page) => {
       await openSystemPage(page, '/system/role');
-      await page.locator('.table-batch-action-bar__prefix-actions').getByRole('button', { name: '新增', exact: true }).click();
+      await page
+        .locator('.table-batch-action-bar__prefix-actions')
+        .getByRole('button', { name: '新增', exact: true })
+        .click();
       return waitForDialog(page, '新增角色');
     },
     fillValid: async (form) => {
@@ -236,7 +252,9 @@ const matrixCases: FormMatrixCase[] = [
       await form.getByPlaceholder('例如：/system/example').fill('/system/menu-matrix');
       await form.getByPlaceholder('例如：business/cmdb/CMDBTypeList').fill('system/menu/MenuList');
       await form.getByPlaceholder('例如：system-example').fill('system-menu-matrix');
-      await form.getByPlaceholder('例如：system.iam / system.auth / platform / business.order').fill('system.iam');
+      await form
+        .getByPlaceholder('例如：system.iam / system.auth / platform / business.order')
+        .fill('system.iam');
       await form.getByPlaceholder('例如：system:example:list').nth(0).fill('system:menu:matrix');
     },
     submitRoutePattern: /\/api\/v1\/system\/menu$/,
@@ -251,9 +269,13 @@ const matrixCases: FormMatrixCase[] = [
       prepare: async (form) => {
         await form.getByPlaceholder('例如：system.menu.example').fill('system.menu.matrix');
         await form.getByPlaceholder('例如：/system/example').fill('/system/menu-matrix');
-        await form.getByPlaceholder('例如：business/cmdb/CMDBTypeList').fill('system/menu/UnknownView');
+        await form
+          .getByPlaceholder('例如：business/cmdb/CMDBTypeList')
+          .fill('system/menu/UnknownView');
         await form.getByPlaceholder('例如：system-example').fill('system-menu-matrix');
-        await form.getByPlaceholder('例如：system.iam / system.auth / platform / business.order').fill('system.iam');
+        await form
+          .getByPlaceholder('例如：system.iam / system.auth / platform / business.order')
+          .fill('system.iam');
         await form.getByPlaceholder('例如：system:example:list').nth(0).fill('system:menu:matrix');
       },
       messages: ['平台、系统或业务页面必须使用已注册组件键'],
@@ -295,7 +317,11 @@ const matrixCases: FormMatrixCase[] = [
     submitText: '新增',
     openForm: async (page) => {
       await openSystemPage(page, '/system/dict');
-      await page.locator('.dict-page__actions').first().getByRole('button', { name: '新增', exact: true }).click();
+      await page
+        .locator('.dict-page__actions')
+        .first()
+        .getByRole('button', { name: '新增', exact: true })
+        .click();
       return waitForDialog(page, '新增字典类型');
     },
     fillValid: async (form) => {
@@ -347,7 +373,9 @@ const matrixCases: FormMatrixCase[] = [
     },
     fillValid: async (form, page, accessToken) => {
       await selectAdminRoleInVirtualizedList(form, page, accessToken);
-      await form.getByPlaceholder('/api/v1/system/user/list').fill('/api/v1/system/permission/matrix');
+      await form
+        .getByPlaceholder('/api/v1/system/user/list')
+        .fill('/api/v1/system/permission/matrix');
     },
     submitRoutePattern: /\/api\/v1\/system\/permission$/,
     successBody: {
@@ -383,7 +411,8 @@ const matrixCases: FormMatrixCase[] = [
       },
     },
     requiredMessages: ['请输入最小密码长度'],
-    submitLocator: (form) => form.locator('.submit-bar').getByRole('button', { name: '保存', exact: true }),
+    submitLocator: (form) =>
+      form.locator('.submit-bar').getByRole('button', { name: '保存', exact: true }),
   },
   {
     key: 'i18n-create',
@@ -506,7 +535,7 @@ test.describe('system form state matrix', () => {
       await submit.click({ noWaitAfter: true });
 
       await expect.poll(() => intercepted).toBeTruthy();
-      await expect(submit).toHaveClass(/arco-btn-loading/);
+      await expect(submit).toHaveClass(/arco-btn-loading|app-button--loading/);
 
       gate.resolve();
       if (matrixCase.key === 'setting-security-update') {

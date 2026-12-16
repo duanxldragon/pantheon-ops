@@ -8,17 +8,17 @@
   min-width: 136px;
   min-height: 32px;
   padding-inline: 12px;
-  color: var(--text-primary);
-  border-color: var(--panel-border);
-  border-radius: var(--radius-sm);
-  background: var(--panel-bg-solid);
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border-default);
+  border-radius: var(--p-radius-sm);
+  background: var(--ds-surface-base);
   box-shadow: none;
 }
 
 .time-range-filter__trigger:not(.arco-btn-disabled):hover,
 .time-range-filter__trigger:not(.arco-btn-disabled):focus {
-  border-color: color-mix(in srgb, var(--brand-primary) 24%, var(--panel-border));
-  background: color-mix(in srgb, var(--brand-primary) 4%, var(--panel-bg-solid));
+  border-color: color-mix(in srgb, var(--ds-action-primary) 24%, var(--ds-border-default));
+  background: color-mix(in srgb, var(--ds-action-primary) 4%, var(--ds-surface-base));
 }
 
 .time-range-filter__trigger-label {
@@ -33,7 +33,7 @@
 
 .time-range-filter__trigger-icon {
   flex: 0 0 auto;
-  color: var(--text-tertiary);
+  color: var(--ds-text-tertiary);
 }
 
 .time-range-filter__popup .arco-picker-range-container {
@@ -79,10 +79,10 @@
   height: 28px;
   min-width: 0;
   padding: 0 10px;
-  color: var(--text-primary);
-  border-color: var(--panel-border);
-  border-radius: var(--radius-sm);
-  background: var(--panel-bg-solid);
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border-default);
+  border-radius: var(--p-radius-sm);
+  background: var(--ds-surface-base);
   box-shadow: none;
 }
 
@@ -92,16 +92,16 @@
 .time-range-filter__shortcut:not(.time-range-filter__shortcut--active):not(
     .arco-btn-disabled
   ):focus {
-  border-color: color-mix(in srgb, var(--brand-primary) 24%, var(--panel-border));
-  background: color-mix(in srgb, var(--brand-primary) 4%, var(--panel-bg-solid));
+  border-color: color-mix(in srgb, var(--ds-action-primary) 24%, var(--ds-border-default));
+  background: color-mix(in srgb, var(--ds-action-primary) 4%, var(--ds-surface-base));
 }
 
 .time-range-filter__shortcut--active,
 .time-range-filter__shortcut--active:hover,
 .time-range-filter__shortcut--active:focus {
-  color: var(--brand-primary);
-  border-color: color-mix(in srgb, var(--brand-primary) 30%, var(--panel-border));
-  background: color-mix(in srgb, var(--brand-primary) 8%, var(--panel-bg-solid));
+  color: var(--ds-action-primary);
+  border-color: color-mix(in srgb, var(--ds-action-primary) 30%, var(--ds-border-default));
+  background: color-mix(in srgb, var(--ds-action-primary) 8%, var(--ds-surface-base));
 }
 
 .time-range-filter__summary {
@@ -110,9 +110,9 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 8px 10px;
   padding: 8px 12px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--radius-sm);
-  background: var(--panel-muted);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-sm);
+  background: var(--ds-surface-subtle);
 }
 
 .time-range-filter__summary-item {
@@ -138,7 +138,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   line-height: 18px;
@@ -148,7 +148,7 @@
 
 .time-range-filter__summary-separator {
   justify-self: center;
-  color: var(--text-tertiary);
+  color: var(--ds-text-tertiary);
   font-size: 12px;
   line-height: 16px;
 }

@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-v0250-foundation-consumption",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+    "foundation": "pantheon-base-v0.25.0",
+    "foundationReleaseGateRun": "49697749252",
+    "foundationReleaseCutRun": "49700218667",
+    "verifiedAssets": {
+      "bundle": "foundation-release-pantheon-base-v0.25.0.tgz",
+      "bundleSha256": "6b25c7b577845d0cf43aa6f43201ea2219f2870dc2689718f2cf9c0e9de7fefc",
+      "repoTarSha256": "9f868bac2eaa0793e7c363d89ce5dc6f5d15c4a1a2cdb6ac8e8a29fa389a5efd"
+    }
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.25.0",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official pantheon-base-v0.25.0 at 58caed654bd2c04b24809152a88f8cb75c333b96 after GitHub asset/tag/manifest checksum verification."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Rebuilt clean Ops tree (5186 declared/generated files) from official locked release."
+    },
+    {
+      "command": "npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "955 shared files compared, 945 identical to base, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Live Ops tree matches locked snapshot: 955 shared files compared, 945 identical, 10 allowlisted drift, 457 business-overlay files skipped, 36 derived business migrations verified."
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared overlay paths verified in rebuilt tree."
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 tests pass."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract check: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b pass."
+    },
+    {
+      "command": "npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "eslint . pass."
+    },
+    {
+      "command": "npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "All prebuild contract gates passed; Vite production build completed in 1m29s."
+    },
+    {
+      "command": "go test -race ./... (PATH=D:\\msys64\\mingw64\\bin; CGO_ENABLED=1; Redis test env loaded, DSN unset)",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "All backend packages pass with race detector; includes business opsinit, observability Redis test, deploy, k8s and system packages."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "76 files / 532 tests passed standalone. Initial concurrent run with Go race hit 1 jsdom 5s timeout; affected argocd-detail test passed standalone before full rerun."
+    },
+    {
+      "command": "npm run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter check passed (593 docs)."
+    },
+    {
+      "command": "npm run check:structure",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure contract check (strict): 0 finding(s) across 6831 tracked files after adding frontend/src/design-system to the Ops frontend layout whitelist."
+    },
+    {
+      "command": "npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check passes including 2026-12-16-ops-v0250-foundation-consumption."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Regenerated .harness/TASK_INDEX.md after finalizing v0.25.0 summary/evidence/task files; render-task-index --check passes (completed task omitted from active-row index by generator design)."
+    },
+    {
+      "command": "refresh .business-overlay-report.json ownedFiles hashes from final tree",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Updated hashes for .harness/STATUS.md, .harness/TASK_INDEX.md, docs/PROJECT_INHERITANCE.md, docs/PROJECT_INHERITANCE.en.md and included new 2026-12-16-ops-v0250-foundation-consumption task/evidence files; all report ownedFiles SHA-256 entries verified against current tree."
+    },
+    {
+      "command": "node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict review check 0 errors for the materialized independent review."
+    },
+    {
+      "command": "git diff --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "No whitespace errors."
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": []
+  },
+  "knownGaps": [
+    "Uncommitted opsinit and docs/design-system work is parked in git stash/backup during consumption and must be restored unchanged after PR merge.",
+    "Phase 7 Ops business page remediation follows after this Foundation consumption.",
+    "Local Node v24.14.0 triggers engine warning for jsdom 31.3.0 requiring Node ^24.15.0; CI uses Node 24 latest."
+  ]
+}

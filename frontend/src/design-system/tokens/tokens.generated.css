@@ -1,0 +1,391 @@
+/* eslint-disable */
+/*
+ * GENERATED FILE — DO NOT EDIT BY HAND.
+ * Source: frontend/src/design-system/tokens/ (TypeScript modules)
+ * Regenerate: npm run tokens:generate (from frontend/)
+ */
+
+/* Primitive and component tokens: raw scales, shell, table, form, dialog/drawer, graph, log. */
+:root {
+  --p-color-white: #ffffff;
+  --p-color-black: #000000;
+  --p-color-gray-50: #f7f8fa;
+  --p-color-gray-100: #f2f3f5;
+  --p-color-gray-200: #e5e6eb;
+  --p-color-gray-300: #c9cdd4;
+  --p-color-gray-350: #a9b2c0;
+  --p-color-gray-400: #86909c;
+  --p-color-gray-450: #727d8f;
+  --p-color-gray-500: #4e5969;
+  --p-color-gray-600: #3c4350;
+  --p-color-gray-700: #2e3340;
+  --p-color-gray-800: #1f2329;
+  --p-color-gray-900: #0f141c;
+  --p-color-blue-100: #e8f3ff;
+  --p-color-blue-200: #bedaff;
+  --p-color-blue-300: #94bfff;
+  --p-color-blue-400: #6aa1ff;
+  --p-color-blue-500: #4080ff;
+  --p-color-blue-600: #165dff;
+  --p-color-blue-700: #0e42d2;
+  --p-color-blue-800: #072ca6;
+  --p-color-blue-900: #031a79;
+  --p-color-green-50: #e8ffea;
+  --p-color-green-100: #aff0b5;
+  --p-color-green-500: #00b42a;
+  --p-color-green-600: #009a29;
+  --p-color-orange-50: #fff7e8;
+  --p-color-orange-100: #ffe4ba;
+  --p-color-orange-500: #ff7d00;
+  --p-color-orange-600: #d25f00;
+  --p-color-red-50: #ffece8;
+  --p-color-red-100: #fdcdc5;
+  --p-color-red-500: #f53f3f;
+  --p-color-red-600: #cb2634;
+  --p-color-info-500: #3491fa;
+  --p-color-night-100: #e5e8ee;
+  --p-color-night-200: #c9cdd4;
+  --p-color-night-300: #a9b2c0;
+  --p-color-night-400: #727d8f;
+  --p-color-night-500: #5c6675;
+  --p-color-night-600: #26313f;
+  --p-color-night-650: #1b2530;
+  --p-color-night-700: #1a212c;
+  --p-color-night-725: #171e28;
+  --p-color-night-750: #162033;
+  --p-color-night-775: #12161f;
+  --p-color-night-800: #0f141c;
+  --p-color-night-850: #0b1018;
+  --p-color-night-875: #10161e;
+  --p-color-night-900: #1d2940;
+  --p-color-emerald-25: #1fc78f;
+  --p-color-emerald-35: #143126;
+  --p-color-emerald-45: #1a3d32;
+  --p-color-emerald-100: #e8fff8;
+  --p-color-emerald-200: #adf5e0;
+  --p-color-emerald-300: #71e8c8;
+  --p-color-emerald-400: #40d6b1;
+  --p-color-emerald-500: #19bf97;
+  --p-color-emerald-600: #007f56;
+  --p-color-emerald-700: #006c4a;
+  --p-color-emerald-800: #00583e;
+  --p-color-emerald-900: #004230;
+  --p-color-emerald-950: #002925;
+  --p-color-violet-25: #a378f4;
+  --p-color-violet-35: #22193b;
+  --p-color-violet-45: #2c2350;
+  --p-color-violet-100: #f7edff;
+  --p-color-violet-200: #e5c6ff;
+  --p-color-violet-300: #d19eff;
+  --p-color-violet-400: #ba77ff;
+  --p-color-violet-500: #9752f7;
+  --p-color-violet-600: #722ed1;
+  --p-color-violet-700: #551da6;
+  --p-color-violet-800: #3b107a;
+  --p-color-violet-900: #25064d;
+  --p-color-violet-950: #14002e;
+  --p-color-slate-25: #8796ae;
+  --p-color-slate-35: #182235;
+  --p-color-slate-45: #243148;
+  --p-color-slate-100: #f1f5f9;
+  --p-color-slate-200: #e2e8f0;
+  --p-color-slate-300: #cbd5e1;
+  --p-color-slate-400: #94a3b8;
+  --p-color-slate-500: #64748b;
+  --p-color-slate-600: #334155;
+  --p-color-slate-700: #1e293b;
+  --p-color-slate-800: #0f172a;
+  --p-color-slate-900: #080f1d;
+  --p-color-slate-950: #020617;
+  --p-space-0: 0px;
+  --p-space-1: 4px;
+  --p-space-2: 8px;
+  --p-space-3: 12px;
+  --p-space-4: 16px;
+  --p-space-6: 24px;
+  --p-space-8: 32px;
+  --p-space-10: 40px;
+  --p-space-12: 48px;
+  --p-space-16: 64px;
+  --p-radius-none: 0px;
+  --p-radius-sm: 4px;
+  --p-radius-md: 6px;
+  --p-radius-lg: 8px;
+  --p-radius-xl: 12px;
+  --p-radius-full: 999px;
+  --p-font-family-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --p-font-family-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --p-font-size-display: 24px;
+  --p-font-size-page-title: 20px;
+  --p-font-size-section-title: 16px;
+  --p-font-size-body: 14px;
+  --p-font-size-small: 13px;
+  --p-font-size-caption: 12px;
+  --p-font-size-code: 13px;
+  --p-line-height-display: 32px;
+  --p-line-height-page-title: 28px;
+  --p-line-height-section-title: 24px;
+  --p-line-height-body: 22px;
+  --p-line-height-small: 20px;
+  --p-line-height-caption: 18px;
+  --p-line-height-code: 20px;
+  --p-font-weight-regular: 400;
+  --p-font-weight-medium: 500;
+  --p-font-weight-semibold: 600;
+  --p-font-weight-bold: 700;
+  --p-elevation-none: none;
+  --p-elevation-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 18px rgba(15, 23, 42, 0.03);
+  --p-elevation-md: 0 12px 28px rgba(15, 23, 42, 0.055);
+  --p-elevation-lg: 0 18px 42px rgba(15, 23, 42, 0.14);
+  --p-motion-duration-fast: 120ms;
+  --p-motion-duration-base: 200ms;
+  --p-motion-duration-slow: 320ms;
+  --p-motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --p-motion-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --p-z-base: 1;
+  --p-z-sticky: 100;
+  --p-z-dropdown: 1000;
+  --p-z-overlay: 1200;
+  --p-z-modal: 1300;
+  --p-z-notification: 1400;
+  --ds-shell-sidebar-width: 224px;
+  --ds-shell-sidebar-collapsed-width: 64px;
+  --ds-shell-header-height: 52px;
+  --ds-shell-brand-height: 52px;
+  --ds-shell-page-gap: 16px;
+  --ds-shell-page-header-gap: 12px;
+  --ds-shell-panel-body-padding: 18px;
+  --ds-shell-panel-head-min-height: 56px;
+  --ds-shell-page-split-gap: 16px;
+  --ds-shell-page-main-gap: 16px;
+  --ds-shell-page-side-gap: 12px;
+  --ds-shell-list-actions-gap: 8px 12px;
+  --ds-shell-action-bar-gap: 8px 12px;
+  --ds-shell-action-bar-min-height: 32px;
+  --ds-shell-governance-select-width: 200px;
+  --ds-table-row-height: 40px;
+  --ds-table-header-height: 44px;
+  --ds-table-cell-padding-y: 10px;
+  --ds-table-cell-padding-x: 14px;
+  --ds-table-header-gap: 8px 12px;
+  --ds-table-action-min-height: 32px;
+  --ds-table-card-padding: 12px 14px 6px;
+  --ds-table-pagination-padding: 12px 14px 2px;
+  --ds-form-control-height: 32px;
+  --ds-form-filter-control-height: 34px;
+  --ds-form-control-radius: var(--p-radius-md);
+  --ds-form-action-radius: var(--p-radius-sm);
+  --ds-form-filter-body-padding: 14px 16px 6px;
+  --ds-form-filter-form-item-margin-bottom: 12px;
+  --ds-form-filter-label-padding-bottom: 4px;
+  --ds-form-label-line-height: 22px;
+  --ds-form-item-gap: 16px;
+  --ds-dialog-width-sm: 560px;
+  --ds-dialog-width-md: 640px;
+  --ds-dialog-width-lg: 760px;
+  --ds-dialog-width-xl: 920px;
+  --ds-dialog-width-detail: 880px;
+  --ds-drawer-width-sm: 560px;
+  --ds-drawer-width-md: 720px;
+  --ds-drawer-width-lg: 860px;
+  --ds-drawer-width-xl: 1000px;
+  --ds-drawer-width-detail: 960px;
+  --ds-graph-node-width: 240px;
+  --ds-graph-node-height: 96px;
+  --ds-graph-stage-height: 34rem;
+  --ds-graph-stage-min-height: 24rem;
+  --ds-graph-node-radius: var(--p-radius-lg);
+  --ds-graph-toolbar-height: 36px;
+  --ds-log-row-height: 28px;
+  --ds-log-row-padding-y: 4px;
+  --ds-log-row-padding-x: 8px;
+  --ds-log-max-height: 420px;
+  --ds-log-font-size: var(--p-font-size-code);
+  --ds-log-line-height: 20px;
+  --ds-log-toolbar-height: 36px;
+}
+
+/* Semantic tokens: Light mode (default indigo brand). */
+:root,
+:root[data-pantheon-theme='indigo'] {
+  --ds-surface-canvas: var(--p-color-gray-50);
+  --ds-surface-base: var(--p-color-white);
+  --ds-surface-subtle: var(--p-color-gray-50);
+  --ds-surface-elevated: var(--p-color-white);
+  --ds-surface-overlay: var(--p-color-white);
+  --ds-surface-inverse: var(--p-color-night-750);
+  --ds-surface-control: var(--p-color-white);
+  --ds-text-primary: var(--p-color-gray-800);
+  --ds-text-secondary: var(--p-color-gray-500);
+  --ds-text-tertiary: var(--p-color-gray-400);
+  --ds-text-disabled: var(--p-color-gray-300);
+  --ds-text-inverse: var(--p-color-white);
+  --ds-text-link: var(--ds-action-primary);
+  --ds-border-default: rgba(229, 230, 235, 0.82);
+  --ds-border-strong: rgba(209, 213, 219, 0.78);
+  --ds-border-focus: var(--ds-action-primary);
+  --ds-border-disabled: var(--p-color-gray-200);
+  --ds-action-primary: var(--p-color-blue-600);
+  --ds-action-primary-hover: var(--p-color-blue-500);
+  --ds-action-primary-active: var(--p-color-blue-700);
+  --ds-action-primary-soft: rgba(22, 93, 255, 0.12);
+  --ds-action-primary-muted: rgba(22, 93, 255, 0.08);
+  --ds-action-on-primary: var(--p-color-white);
+  --ds-action-danger: var(--p-color-red-500);
+  --ds-status-success: var(--p-color-green-500);
+  --ds-status-success-soft: rgba(0, 180, 42, 0.12);
+  --ds-status-warning: var(--p-color-orange-500);
+  --ds-status-warning-soft: rgba(255, 125, 0, 0.12);
+  --ds-status-error: var(--p-color-red-500);
+  --ds-status-error-soft: rgba(245, 63, 63, 0.12);
+  --ds-status-info: var(--p-color-info-500);
+  --ds-status-info-soft: rgba(52, 145, 250, 0.12);
+  --ds-status-neutral: var(--p-color-gray-400);
+  --ds-sidebar-bg: var(--p-color-night-750);
+  --ds-sidebar-elevated: var(--p-color-night-900);
+  --ds-elevation-low: var(--p-elevation-sm);
+  --ds-elevation-medium: var(--p-elevation-md);
+  --ds-elevation-high: var(--p-elevation-lg);
+}
+
+/* Brand theme (Light): emerald. Status semantics are not overridden. */
+:root[data-pantheon-theme='emerald'] {
+  --ds-surface-canvas: #f6faf8;
+  --ds-action-primary: #007f56;
+  --ds-action-primary-hover: var(--p-color-emerald-500);
+  --ds-action-primary-active: var(--p-color-emerald-700);
+  --ds-action-primary-soft: rgba(0, 127, 86, 0.13);
+  --ds-action-primary-muted: rgba(0, 127, 86, 0.08);
+  --ds-sidebar-bg: var(--p-color-emerald-35);
+  --ds-sidebar-elevated: var(--p-color-emerald-45);
+}
+
+/* Brand theme (Light): violet. Status semantics are not overridden. */
+:root[data-pantheon-theme='violet'] {
+  --ds-surface-canvas: #f7f6fb;
+  --ds-action-primary: #722ed1;
+  --ds-action-primary-hover: var(--p-color-violet-500);
+  --ds-action-primary-active: var(--p-color-violet-700);
+  --ds-action-primary-soft: rgba(114, 46, 209, 0.13);
+  --ds-action-primary-muted: rgba(114, 46, 209, 0.08);
+  --ds-sidebar-bg: var(--p-color-violet-35);
+  --ds-sidebar-elevated: var(--p-color-violet-45);
+}
+
+/* Brand theme (Light): slate. Status semantics are not overridden. */
+:root[data-pantheon-theme='slate'] {
+  --ds-surface-canvas: #f6f8fb;
+  --ds-action-primary: #334155;
+  --ds-action-primary-hover: var(--p-color-slate-500);
+  --ds-action-primary-active: var(--p-color-slate-700);
+  --ds-action-primary-soft: rgba(51, 65, 85, 0.12);
+  --ds-action-primary-muted: rgba(51, 65, 85, 0.08);
+  --ds-sidebar-bg: var(--p-color-slate-35);
+  --ds-sidebar-elevated: var(--p-color-slate-45);
+}
+
+/* Semantic tokens: Dark mode. */
+:root[data-color-mode='dark'] {
+  --ds-surface-canvas: var(--p-color-night-800);
+  --ds-surface-base: var(--p-color-night-725);
+  --ds-surface-subtle: var(--p-color-night-650);
+  --ds-surface-elevated: var(--p-color-night-600);
+  --ds-surface-overlay: var(--p-color-night-725);
+  --ds-surface-inverse: var(--p-color-gray-50);
+  --ds-surface-control: var(--p-color-night-875);
+  --ds-text-primary: var(--p-color-night-100);
+  --ds-text-secondary: var(--p-color-night-300);
+  --ds-text-tertiary: var(--p-color-night-400);
+  --ds-text-disabled: var(--p-color-night-500);
+  --ds-text-inverse: var(--p-color-night-800);
+  --ds-text-link: var(--ds-action-primary);
+  --ds-border-default: rgba(255, 255, 255, 0.1);
+  --ds-border-strong: rgba(255, 255, 255, 0.18);
+  --ds-border-focus: var(--ds-action-primary);
+  --ds-border-disabled: rgba(255, 255, 255, 0.06);
+  --ds-action-primary: var(--p-color-blue-400);
+  --ds-action-primary-hover: var(--p-color-blue-300);
+  --ds-action-primary-active: var(--p-color-blue-500);
+  --ds-action-primary-soft: rgba(91, 136, 255, 0.22);
+  --ds-action-primary-muted: rgba(91, 136, 255, 0.14);
+  --ds-action-on-primary: var(--p-color-night-850);
+  --ds-action-danger: var(--p-color-red-500);
+  --ds-status-success: var(--p-color-green-500);
+  --ds-status-success-soft: rgba(0, 180, 42, 0.2);
+  --ds-status-warning: var(--p-color-orange-500);
+  --ds-status-warning-soft: rgba(255, 125, 0, 0.2);
+  --ds-status-error: var(--p-color-red-500);
+  --ds-status-error-soft: rgba(245, 63, 63, 0.2);
+  --ds-status-info: var(--p-color-info-500);
+  --ds-status-info-soft: rgba(52, 145, 250, 0.2);
+  --ds-status-neutral: var(--p-color-night-400);
+  --ds-sidebar-bg: var(--p-color-night-775);
+  --ds-sidebar-elevated: var(--p-color-night-700);
+  --ds-elevation-low: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.32);
+  --ds-elevation-medium: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --ds-elevation-high: 0 18px 42px rgba(0, 0, 0, 0.58);
+}
+
+/* Brand theme (Dark): indigo. Status semantics are not overridden. */
+:root[data-color-mode='dark'][data-pantheon-theme='indigo'],
+:root[data-color-mode='dark']:not([data-pantheon-theme]) {
+  --ds-action-primary: #5b88ff;
+  --ds-action-primary-hover: #7aa0ff;
+  --ds-action-primary-active: #4775eb;
+  --ds-action-primary-soft: rgba(91, 136, 255, 0.22);
+  --ds-action-primary-muted: rgba(91, 136, 255, 0.14);
+}
+
+/* Brand theme (Dark): emerald. Status semantics are not overridden. */
+:root[data-color-mode='dark'][data-pantheon-theme='emerald'] {
+  --ds-action-primary: #1fc78f;
+  --ds-action-primary-hover: #3dd9a3;
+  --ds-action-primary-active: #12a878;
+  --ds-action-primary-soft: rgba(31, 199, 143, 0.22);
+  --ds-action-primary-muted: rgba(31, 199, 143, 0.14);
+}
+
+/* Brand theme (Dark): violet. Status semantics are not overridden. */
+:root[data-color-mode='dark'][data-pantheon-theme='violet'] {
+  --ds-action-primary: #a378f4;
+  --ds-action-primary-hover: #b692f7;
+  --ds-action-primary-active: #8d5ee8;
+  --ds-action-primary-soft: rgba(163, 120, 244, 0.22);
+  --ds-action-primary-muted: rgba(163, 120, 244, 0.14);
+}
+
+/* Brand theme (Dark): slate. Status semantics are not overridden. */
+:root[data-color-mode='dark'][data-pantheon-theme='slate'] {
+  --ds-action-primary: #8796ae;
+  --ds-action-primary-hover: #9aa8bd;
+  --ds-action-primary-active: #74839b;
+  --ds-action-primary-soft: rgba(135, 150, 174, 0.24);
+  --ds-action-primary-muted: rgba(135, 150, 174, 0.16);
+}
+
+/* Density: compact overrides for component tokens. */
+:root[data-pantheon-density='compact'] {
+  --ds-shell-page-gap: 12px;
+  --ds-shell-page-header-gap: 10px;
+  --ds-shell-panel-body-padding: 14px;
+  --ds-shell-panel-head-min-height: 52px;
+  --ds-shell-page-split-gap: 12px;
+  --ds-shell-page-main-gap: 12px;
+  --ds-shell-page-side-gap: 10px;
+  --ds-shell-list-actions-gap: 6px 10px;
+  --ds-shell-action-bar-gap: 6px 10px;
+  --ds-shell-action-bar-min-height: 28px;
+  --ds-table-cell-padding-y: 8px;
+  --ds-table-cell-padding-x: 12px;
+  --ds-table-header-gap: 6px 10px;
+  --ds-table-action-min-height: 28px;
+  --ds-table-card-padding: 10px 12px 2px;
+  --ds-table-pagination-padding: 8px 12px 0;
+  --ds-form-control-height: 30px;
+  --ds-form-filter-control-height: 32px;
+  --ds-form-filter-body-padding: 12px 14px 4px;
+  --ds-form-filter-form-item-margin-bottom: 10px;
+  --ds-form-filter-label-padding-bottom: 2px;
+}

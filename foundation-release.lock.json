@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
   "baseRepo": "duanxldragon/pantheon-base",
-  "releaseLine": "release/0.24",
-  "releaseVersion": "pantheon-base-v0.24.2",
-  "baseCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98",
+  "releaseLine": "release/0.25",
+  "releaseVersion": "pantheon-base-v0.25.0",
+  "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
   "consumerMode": "foundation-release-consumer",
   "releaseArtifact": {
     "githubRepo": "duanxldragon/pantheon-base",
-    "assetName": "foundation-release-pantheon-base-v0.24.2.tgz",
-    "localPath": ".foundation/releases/pantheon-base-v0.24.2",
-    "checksum": "8c2f402173d317f13a356b3b2eb710b1e52c285fa6dec12ea0d553faece8cfbe"
+    "assetName": "foundation-release-pantheon-base-v0.25.0.tgz",
+    "localPath": ".foundation/releases/pantheon-base-v0.25.0",
+    "checksum": "6b25c7b577845d0cf43aa6f43201ea2219f2870dc2689718f2cf9c0e9de7fefc"
   },
   "repoSnapshot": {
     "assetName": "repo.tar",
-    "sha256": "87bf1dffb28c3c1a32b19c023444696ed4f18a9a4d97b0276c2f7e8059d69b82",
-    "baseCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98",
+    "sha256": "9f868bac2eaa0793e7c363d89ce5dc6f5d15c4a1a2cdb6ac8e8a29fa389a5efd",
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
     "generatedFrom": "git-archive"
   },
   "sharedPaths": {
@@ -29,9 +29,11 @@
       "frontend/src/main.tsx",
       "frontend/src/vite-env.d.ts",
       "frontend/src/api",
+      "frontend/src/assets",
       "frontend/src/hooks",
       "frontend/src/components",
       "frontend/src/core",
+      "frontend/src/design-system",
       "frontend/src/store",
       "frontend/src/modules/auth",
       "frontend/src/modules/lowcode",
@@ -47,10 +49,13 @@
       "frontend/playwright.master-detail.config.ts",
       "frontend/scripts/cleanup-generated-modules.mjs",
       "frontend/scripts/cleanup-smoke-fixtures.mjs",
+      "frontend/scripts/check-contrast.mjs",
+      "frontend/scripts/check-design-tokens.mjs",
       "frontend/scripts/check-menu-contract.mjs",
       "frontend/scripts/check-smoke-web-base.mjs",
       "frontend/scripts/database-import-qa-setup.mjs",
       "frontend/scripts/export-generated-module.mjs",
+      "frontend/scripts/generate-design-tokens.mjs",
       "frontend/scripts/go-module.test.mjs",
       "frontend/scripts/lib/auth-cookie-session.mjs",
       "frontend/scripts/lib/cleanup-fixture-cache.mjs",
@@ -78,6 +83,6 @@
       "docs/designs/WORKFLOW.md"
     ]
   },
-  "lockedAt": "2026-12-15T08:42:29.270Z",
+  "lockedAt": "2026-12-16T02:21:31.338Z",
   "lockedBy": "github-foundation-release-consumer"
 }

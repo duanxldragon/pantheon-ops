@@ -1,0 +1,6 @@
+/* P3-07 feedback layout helpers. */
+.page-empty__action {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--p-space-2);
+}

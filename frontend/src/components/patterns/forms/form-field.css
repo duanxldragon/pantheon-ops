@@ -1,0 +1,114 @@
+/* P3-04 unified form field & control tokens. */
+.ds-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-1);
+  min-width: 0;
+}
+
+.ds-form-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-space-1);
+  color: var(--ds-text-primary);
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+  font-weight: var(--p-font-weight-medium);
+}
+
+.ds-form-field__required {
+  color: var(--ds-status-error);
+}
+
+.ds-form-field__description,
+.ds-form-field__help,
+.ds-form-field__dependency,
+.ds-form-field__reason {
+  color: var(--ds-text-secondary);
+  font-size: var(--p-font-size-caption);
+  line-height: var(--p-line-height-caption);
+}
+
+.ds-form-field__error {
+  color: var(--ds-status-error);
+  font-size: var(--p-font-size-caption);
+  line-height: var(--p-line-height-caption);
+}
+
+.ds-form-field__control {
+  position: relative;
+  min-width: 0;
+}
+
+.ds-form-field__control .arco-input-wrapper,
+.ds-form-field__control .arco-textarea-wrapper,
+.ds-form-field__control .arco-select-view,
+.ds-form-field__control .arco-tree-select-view,
+.ds-form-field__control .arco-picker,
+.ds-form-field__control .arco-input-number,
+.ds-form-field__control .arco-input-tag,
+.ds-form-field__control .arco-input-password {
+  border-radius: var(--ds-form-control-radius);
+}
+
+.ds-form-field__control .arco-input-wrapper,
+.ds-form-field__control .arco-select-view,
+.ds-form-field__control .arco-tree-select-view,
+.ds-form-field__control .arco-picker,
+.ds-form-field__control .arco-input-number,
+.ds-form-field__control .arco-checkbox,
+.ds-form-field__control .arco-radio,
+.ds-form-field__control .arco-switch {
+  min-height: var(--ds-form-control-height);
+}
+
+.ds-form-field__control .arco-checkbox,
+.ds-form-field__control .arco-radio,
+.ds-form-field__control .arco-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ds-form-field--error .ds-form-field__control .arco-input-wrapper,
+.ds-form-field--error .ds-form-field__control .arco-textarea-wrapper,
+.ds-form-field--error .ds-form-field__control .arco-select-view,
+.ds-form-field--error .ds-form-field__control .arco-tree-select-view,
+.ds-form-field--error .ds-form-field__control .arco-picker,
+.ds-form-field--error .ds-form-field__control .arco-input-number,
+.ds-form-field--error .ds-form-field__control .arco-input-tag,
+.ds-form-field--error .ds-form-field__control .arco-input-password {
+  border-color: var(--ds-status-error);
+}
+
+.ds-form-field--disabled .ds-form-field__control {
+  opacity: 0.65;
+}
+
+.ds-form-field--loading .ds-form-field__control .arco-input-wrapper,
+.ds-form-field--loading .ds-form-field__control .arco-select-view,
+.ds-form-field--loading .ds-form-field__control .arco-tree-select-view,
+.ds-form-field--loading .ds-form-field__control .arco-picker,
+.ds-form-field--loading .ds-form-field__control .arco-input-number,
+.ds-form-field--loading .ds-form-field__control > input {
+  padding-right: var(--p-space-6);
+}
+
+.ds-form-field__spinner {
+  position: absolute;
+  top: 50%;
+  right: var(--p-space-2);
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  border: 2px solid var(--ds-text-tertiary);
+  border-top-color: transparent;
+  border-radius: var(--p-radius-full);
+  animation: ds-form-field-spin 0.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes ds-form-field-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,25 +1,16 @@
 import React from 'react';
-import SubmitBar from './SubmitBar';
+import SubmitBar, { type SubmitBarProps } from './SubmitBar';
 
-interface FormModalFooterProps {
-  onCancel: () => void;
-  onSubmit: () => void;
-  loading?: boolean;
+export interface FormModalFooterProps extends Omit<SubmitBarProps, 'submitText'> {
   submitText: React.ReactNode;
 }
 
-const FormModalFooter: React.FC<FormModalFooterProps> = ({
-  onCancel,
-  onSubmit,
-  loading,
-  submitText,
-}) => (
-  <SubmitBar
-    onCancel={onCancel}
-    onSubmit={onSubmit}
-    loading={loading}
-    submitText={submitText}
-  />
+/**
+ * Unified Modal/Drawer footer (P3-06): delegates to SubmitBar so cancel,
+ * confirm, loading, disabled, status and error summary follow one contract.
+ */
+const FormModalFooter: React.FC<FormModalFooterProps> = ({ submitText, ...rest }) => (
+  <SubmitBar {...rest} submitText={submitText} />
 );
 
 export default FormModalFooter;

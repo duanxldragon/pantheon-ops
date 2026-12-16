@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98",
+  "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "c2781e49d763f037d9b4ee5e4c9c05f8408085db084e80c44c4f036a8f809ee3"
+      "sha256": "a2cec7b0ccebbf3155655b398bfa6b14a430965eb626207fd9dd04541e9f26d5"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "6beb0eda1bc592d6bee5425793c56f4d70944633efd5192c7eeb21b3ceb6ecd4"
+      "sha256": "885747c0c4f5e8b7533f3ec9285757ba9bee588baa47270ec2e53e75771de34a"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14571,6 +14571,30 @@
       "sha256": "6d810aaba03cfc12e0bbeb8e2f7d9b537ad338c29d2f22d3f5ec365c5386cb60"
     },
     {
+      "path": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/commands.json",
+      "sha256": "3c259b6ea9bd845870ea0b683311912275e0146cc218f5dfbcc6d404d1e044aa"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/review.md",
+      "sha256": "4b1697ee7a3f290f47ce48c960f593d7af715a44815d191c386e9faa3598bd83"
+    },
+    {
+      "path": ".harness/evidence/2026-12-15-ops-v0242-foundation-consumption/summary.md",
+      "sha256": "d7e68dced1af7aa384a7ee751afed19697260a5fd9e572ce52ea5730c70b5ad5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
+      "sha256": "ed8415782726cf040e575e9dcbd7520eab8edd4ddf929c77e6d019a3bcac3617"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
+      "sha256": "38b03d071d6cc3dbbfbb14d1425ffc074c13a2cfc9a5c09b46f4e664bdf2fd33"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
+      "sha256": "2fc41457c926cf6ea62284776f6476a9c266cef7376f5191de7bac3455bbd542"
+    },
+    {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
       "sha256": "22e136bc2ae442bc675f9fa631e4c5e6d74e0121fc1634017ddf40ce6dfddda6"
     },
@@ -15877,6 +15901,14 @@
     {
       "path": ".harness/tasks/2026-12-15-ops-v0241-graphstage-fit/manifest.json",
       "sha256": "4c0af105bd5ab9e65bf0ead25983a2e19840382b026dae217270efcc04db9606"
+    },
+    {
+      "path": ".harness/tasks/2026-12-15-ops-v0242-foundation-consumption/manifest.json",
+      "sha256": "89b739532a4ab302011eb068a471ec65a685fd897d37cfe6d5e6329215d1966f"
+    },
+    {
+      "path": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
+      "sha256": "8c682eb0a8c88dc60118ac577df8a73cc445c8d1c4e0e9c6389e812761db0cf2"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -18276,11 +18308,11 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.en.md",
-      "sha256": "65ef0ed419f305a28e9f4256101db2baa7f365d96ca10e7a9dcb6da2481f6540"
+      "sha256": "eaecf428c88fac8d8acbab7e65df02f222529368549c5ac86f42425d8dabed33"
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "d3e3b01daf335c53023003997d73751295768cf5fd3f59410f24e0db4912df4b"
+      "sha256": "b418266e87de42aa8933770953af408ca91475120e83311fdb636b3ddcac7223"
     },
     {
       "path": "docs/README.en.md",
@@ -19239,6 +19271,14 @@
       "sha256": "0af52e59d0e2b2f8d62393c68c6d3952ebd497c33cdaabc252cc8b2c3ed66079"
     },
     {
+      "path": "docs/harness/tasks/2026-12-15-ops-v0242-foundation-consumption.task.md",
+      "sha256": "af7cc53bc476e5c7449d387f170d97f7583b58b89856b9e460d0701b3252604c"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
+      "sha256": "2e6eded97b33b0641ffaa872ef12cc6852b948d6f4a87f842c7b805400bd28b0"
+    },
+    {
       "path": "docs/harness/tasks/README.md",
       "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
@@ -19536,7 +19576,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "dc777fdaac25eed680e1eb4989ec54fb99589c1a589da2df7b5c6af2851dd827"
+      "sha256": "f613133cf9fa10b3a2869407cfa08d29e8f4e0ce37507174dea1d3962a1aefb0"
     },
     {
       "path": "frontend/README.en.md",
@@ -19544,7 +19584,7 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "44113380b07a84f81b9f786d5475d88948cdc9352adecbef41a6ea99794f1ecd"
+      "sha256": "326c7ba788092e4e39b26c09b2b7c2d78c833cf3e49b2a860deb08962fbf1c0d"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
