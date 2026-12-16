@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-ui-regression",
+  "title": "Ops v0.26.0 real-data UI regression matrix and final acceptance evidence",
+  "goal": "Execute the task book stage 4 real-data UI regression for Base and Ops v0.26.0 core pages: capture 8-state Light/Dark multi-viewport screenshots with structured real/mock data, verify interactions against real backend, retain before/after evidence, and publish final cross-repo acceptance reports without changing product behavior.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-17-ops-v0260-foundation-and-design-contract"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-17-ops-ui-regression.task.md",
+  "baseline": {
+    "mainCommit": "a0e6dceb4cb572a322909ce6950963f3b50b5e87",
+    "foundationVersion": "pantheon-base-v0.26.0",
+    "foundationCommit": "0845e088589d51a555055302480b9f8f1e220be8"
+  },
+  "scope": {
+    "in": [
+      "Capture 17 Base/Ops core pages across 8 states (Loading/Empty/Normal/Large/Long/Error/Forbidden/Partial Failure), Light/Dark and 4 viewports (255 screenshots + manifest)",
+      "Use real backend data for Base, CMDB, Deploy template/task and seeded Service Catalog app/service records; use documented stable route mocks with real DTO shapes for K8s workload/cluster, ArgoCD resource flow, Prometheus query and Loki logs",
+      "Exercise page interactions (ArgoCD detail resource flow tree, Prometheus query range chart, Loki log query histogram/table) and run existing Ops real-backend smoke suites for tables/filter/pagination/drawer/modal interactions",
+      "Compare governance-before Phase 7 screenshots and governance-after screenshots structurally, record pre-existing console warnings/gaps honestly",
+      "Publish Ops task packet/manifest/evidence/review/STATUS/TASK_INDEX and final cross-repo reports under Base docs/reports/frontend-directory-governance/"
+    ],
+    "out": [
+      "Product code, API, permission, menu, i18n, database or business behavior changes",
+      "Rewriting theme runtime/layout/shared components/business pages",
+      "Blindly updating stale theme-baseline snapshots or hiding contrast/external CI exceptions",
+      "Modifying Base release assets or published tags"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-17-ops-ui-regression/manifest.json",
+      "docs/harness/tasks/2026-12-17-ops-ui-regression.task.md",
+      ".harness/evidence/2026-12-17-ops-ui-regression/capture.spec.ts",
+      ".harness/evidence/2026-12-17-ops-ui-regression/compare-pre-post.py",
+      ".harness/evidence/2026-12-17-ops-ui-regression/analyze-final-matrix.mjs",
+      ".harness/evidence/2026-12-17-ops-ui-regression/pr-body.md",
+      ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/**",
+      ".harness/evidence/2026-12-17-ops-ui-regression/summary.md",
+      ".harness/evidence/2026-12-17-ops-ui-regression/commands.json",
+      ".harness/evidence/2026-12-17-ops-ui-regression/review.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "frontend/src/** product source except no changes required in this task",
+      "backend/**",
+      "pantheon-base/** (reports published separately in Base closure PR)"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 17 core pages x 8 states x Light/Dark x 4 viewports captured with zero overflowX/pageErrors and manifest records.",
+    "A2 Real-data pages (Base, CMDB, Deploy template/task, seeded Service Catalog) and documented stable route mocks (K8s, ArgoCD flow, Prometheus metrics, Loki logs) cover actual business DTO structures; no generic placeholder rows.",
+    "A3 Interactions verified: ArgoCD detail resource-tree flow graph, Prometheus range chart, Loki log histogram/table, plus existing Ops real-backend smoke suites.",
+    "A4 Before/after evidence retained and compared; known exceptions (Base contrast advisories, stale theme-baseline, external non-required CI failures) explicitly recorded.",
+    "A5 Task evidence/review/STATUS/TASK_INDEX and cross-repo final acceptance reports complete; no product behavior or credential changes."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npx playwright test tests/__ui_regression_capture_v2.spec.ts --config playwright.config.ts --reporter=line (17-page matrix)",
+      "npm run test:smoke:business:cmdb",
+      "npm run test:smoke:business:service",
+      "npm run test:smoke:business:k8s",
+      "npm run test:smoke:business:observability",
+      "npm run test:smoke:platform:contracts",
+      "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:inheritance-contract && npm run check:shared-design-contract"
+    ],
+    "runtimeEvidence": [
+      "Ops .harness/evidence/2026-12-17-ops-ui-regression/screenshots/*.png + manifest.json",
+      "Base .harness/evidence/2026-12-16-base-frontend-directory-governance/visual/*",
+      "Smoke suite outputs recorded in commands.json/summary.md"
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "read-only product behavior; capture evidence, run smoke suites, write reports and closure bookkeeping only",
+    "reviewerPosture": [
+      "verify real vs mock data provenance is truthful and structurally valid",
+      "verify 8-state/multi-theme/viewport matrix completeness, overflow and console issue handling",
+      "verify no product code/behavior/credential changes and reports match evidence"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: complete Pantheon frontend directory convergence and Design System governance task book including PR-5 real-data UI regression and final acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-ui-regression/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-ui-regression.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-ui-regression/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-ui-regression/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-ui-regression/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}
