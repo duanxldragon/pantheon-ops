@@ -31,12 +31,16 @@ Branch: `fix/ops-sonarcloud-zero-issues` (base `main` `235c92ff429516cce25eab2b9
 - `npm run type-check`: PASS
 - `npm run lint`: PASS
 - `npm run build`: PASS (exit 0; Vite built in 20.55s)
+- Full `VITEST_MAX_WORKERS=4 npm run test:unit`: PASS — 78 files / 538 tests
 - Targeted Vitest (`deploy-template-form.test.ts`, `ops-workbench.test.tsx`): PASS — 2 files / 5 tests
 - `npm run check:business-ui-contract`: PASS — 0 blocking findings across 149 files
 - `npm run check:ui-tokens`: PASS with 18 advisory warnings / 0 errors
 - `npm run check:ui-quality-gate`: PASS — strict 0 findings
-- `npm run check:docs-frontmatter`: PASS
-- PR CI SonarCloud scan and unresolved issue count: pending verification.
+- `npm run check:structure`: PASS — 0 findings across 6968 tracked files
+- `npm run check:encoding`: PASS — 0 findings across 5712 files
+- `npm run check:shared-drift`: PASS — 955/945/10/459/36
+- `npm run check:business-overlay` / `check:inheritance-contract`: PASS — 54 declared paths / 0 findings 0 warnings
+- PR #277 CI SonarCloud scan: PASS; SonarCloud `/api/issues/search?componentKeys=duanxldragon_pantheon-ops&resolved=false&pullRequest=277` reports **0 unresolved issues**, Quality Gate OK.
 
 ## Boundary and Evidence Notes
 

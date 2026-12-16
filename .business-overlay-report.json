@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "1ee446274ed332ab3215bfb0211780540dfcfd8bf170e88f20fe745b25beb22e"
+      "sha256": "45ed37974a0654a18b19698b7667f092088ef8d0a4dbe2a049b6a3b505a798bc"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "ee205756b7ae185c90f23caf913bb6955d394a9866d45bb6a587f3623ae6a471"
+      "sha256": "f0260e664dd030d4c629d07b5b220d317514ed5ed9125665f29941d818e43e24"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14808,11 +14808,15 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/commands.json",
-      "sha256": "901c45b2d712075311b83cdcd82eb7272630b1a804252a79374121649888fdad"
+      "sha256": "4c96d7e27c1fef63916a4933f99d5c32e9a92ffc16420d864c43ebd382e38e6c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/review.md",
+      "sha256": "742cb503c4c4253edd20ad693cf77475fc3824ff8a0e72a63107abfa1175c93f"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-sonarcloud-zero-issues/summary.md",
-      "sha256": "c371a605b7b9712106d9f6e0ab0e8c04de6513abe0900135c6f13a87c8118715"
+      "sha256": "54deff12f5f51c89057eff0f11d40ec077808ed29d769b87c5dba2dc4049205a"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
@@ -16160,7 +16164,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-16-ops-sonarcloud-zero-issues/manifest.json",
-      "sha256": "c5081f03ed7c788097a82beb9a1f8b2ad0fb615964ec31423c02aef3fb63ed75"
+      "sha256": "a22ebb8fca7f93c9f6d5cf38dbda9b5ff13ca5ccd8a9b7882f5f4262b648a4db"
     },
     {
       "path": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
@@ -19756,7 +19760,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-16-ops-sonarcloud-zero-issues.task.md",
-      "sha256": "f286b9fba13e8b081244cb9d772c61f514ef434e95fb0abf6b6e8f402b868510"
+      "sha256": "69c8ca64fb74c4bedb213e04f4291425c52654ea67f008e878981542b2fec0ac"
     },
     {
       "path": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",

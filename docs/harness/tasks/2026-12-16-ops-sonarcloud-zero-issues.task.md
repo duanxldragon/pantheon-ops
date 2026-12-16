@@ -122,7 +122,7 @@ business/*
 - [x] Layer and boundary declared
 - [x] Contract anchors read
 - [x] Implementation complete
-- [ ] Verification run or exception recorded
-- [ ] Evidence saved or summarized
-- [ ] Review completed
-- [ ] STATUS/TASK_INDEX/overlay report refreshed
+- [x] Verification run or exception recorded
+- [x] Evidence saved or summarized
+- [x] Review completed
+- [x] STATUS/TASK_INDEX/overlay report refreshed

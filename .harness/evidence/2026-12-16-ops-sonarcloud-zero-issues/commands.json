@@ -47,22 +47,34 @@
       "notes": "2 files / 5 tests passed."
     },
     {
+      "command": "VITEST_MAX_WORKERS=4 npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Full frontend unit suite: 78 files / 538 tests passed (90.54s)."
+    },
+    {
       "command": "npm run check:business-ui-contract && npm run check:ui-tokens && npm run check:ui-quality-gate",
       "cwd": ".",
       "status": "passed",
       "notes": "Business UI contract 149 files 0 blocking; UI tokens 0 errors / 18 advisory warnings; UI quality gate strict 0 findings."
     },
     {
-      "command": "npm run check:docs-frontmatter",
+      "command": "npm run check:structure && npm run check:encoding && npm run check:shared-drift && npm run check:business-overlay && npm run check:inheritance-contract",
       "cwd": ".",
       "status": "passed",
-      "notes": "Frontmatter check passed for repo docs."
+      "notes": "Structure 0 findings across 6968 files; encoding 0 findings across 5712 files; shared-drift 955/945/10/459/36; overlay 54 paths; inheritance 0 findings/0 warnings."
     },
     {
-      "command": "PR CI SonarCloud scan + /api/issues/search unresolved=false",
+      "command": "npm run check:docs-frontmatter && npm run check:task-packet && npm run check:harness-evidence && npm run check:harness-review -- --strict",
       "cwd": ".",
-      "status": "not-run",
-      "notes": "Pending push/PR analysis; will verify unresolved issue count is zero."
+      "status": "passed",
+      "notes": "Docs/frontmatter and harness task/evidence/review gates pass after review.md and task closure."
+    },
+    {
+      "command": "PR #277 CI SonarCloud scan + node .tmp/sonar-issues.cjs 277 (/api/issues/search resolved=false&pullRequest=277)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "SonarCloud PR scan pass; unresolved issues total = 0 (before fix: 11); Quality Gate status OK."
     }
   ],
   "knownGaps": [],
