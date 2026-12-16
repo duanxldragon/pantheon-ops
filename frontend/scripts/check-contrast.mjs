@@ -2,16 +2,18 @@
  * WCAG contrast self-check for Pantheon design tokens across all 4 built-in themes
  * (`indigo`, `emerald`, `violet`, `slate`) and both color modes (`light`, `dark`).
  *
- * Parses real token values from `src/index.css` and asserts that primary/secondary
- * text, brand link text, and primary button foreground (`--brand-on-primary` on
- * `--brand-primary`) meet WCAG AA (4.5:1).
+ * Reads the generated canonical token CSS (Primitive -> Semantic -> Component),
+ * resolves var() references, and asserts that semantic foreground/background
+ * pairs meet WCAG AA thresholds.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-const cssPath = path.join(process.cwd(), 'src', 'index.css');
-const css = fs.readFileSync(cssPath, 'utf8');
+const root = process.cwd();
+const tokenCssPath = path.join(root, 'src', 'design-system', 'tokens', 'tokens.generated.css');
+const fallbackCssPath = path.join(root, 'src', 'index.css');
+const css = fs.readFileSync(fs.existsSync(tokenCssPath) ? tokenCssPath : fallbackCssPath, 'utf8');
 
 function extractBlock(selectorRegex) {
   const match = css.match(selectorRegex);
@@ -20,14 +22,25 @@ function extractBlock(selectorRegex) {
   const end = css.indexOf('}', start);
   const body = css.slice(start, end);
   const vars = {};
-  for (const line of body.split('\n')) {
-    const m = line.match(/^\s*(--[\w-]+):\s*(#[0-9a-fA-F]{3,8})\s*;/);
-    if (m) vars[m[1]] = m[2];
+  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    vars[m[1]] = m[2].trim();
   }
   return vars;
 }
 
-const lightBase = extractBlock(/:root,\s*\n?\s*:root\[data-pantheon-theme='indigo'\]\s*\{/);
+function resolveValue(value, vars, depth = 0) {
+  if (!value || depth > 8) return value;
+  return value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^)]+))?\)/g, (_, name, fallback) => {
+    const resolved = vars[name] ?? fallback?.trim() ?? '';
+    return resolveValue(resolved, vars, depth + 1);
+  });
+}
+
+const primitives = extractBlock(/:root\s*\{/);
+const lightBase = {
+  ...primitives,
+  ...extractBlock(/:root,\s*\n?\s*:root\[data-pantheon-theme='indigo'\]\s*\{/),
+};
 const darkNeutral = extractBlock(/:root\[data-color-mode='dark'\]\s*\{/);
 
 const THEMES = ['indigo', 'emerald', 'violet', 'slate'];
@@ -37,13 +50,18 @@ function getThemeVars(theme, mode) {
     theme === 'indigo'
       ? {}
       : extractBlock(new RegExp(`:root\\[data-pantheon-theme='${theme}'\\]\\s*\\{`));
+  let merged;
   if (mode === 'light') {
-    return { ...lightBase, ...lightTheme };
+    merged = { ...lightBase, ...lightTheme };
+  } else {
+    const darkTheme = extractBlock(
+      new RegExp(`:root\\[data-color-mode='dark'\\]\\[data-pantheon-theme='${theme}'\\][^{]*\\{`),
+    );
+    merged = { ...lightBase, ...lightTheme, ...darkNeutral, ...darkTheme };
   }
-  const darkTheme = extractBlock(
-    new RegExp(`:root\\[data-color-mode='dark'\\]\\[data-pantheon-theme='${theme}'\\][^{]*\\{`),
-  );
-  return { ...lightBase, ...lightTheme, ...darkNeutral, ...darkTheme };
+  const resolved = {};
+  for (const [key, value] of Object.entries(merged)) resolved[key] = resolveValue(value, merged);
+  return resolved;
 }
 
 function hexToRgb(hex) {
@@ -73,13 +91,17 @@ function contrast(a, b) {
 
 // [label, fg token, bg token, threshold, hard(fail)|soft(warn)]
 const PAIRS = [
-  ['primary text / panel', '--text-primary', '--panel-bg-solid', 4.5, true],
-  ['primary text / app bg', '--text-primary', '--app-bg', 4.5, true],
-  ['secondary text / panel', '--text-secondary', '--panel-bg-solid', 4.5, true],
-  ['brand link / panel', '--brand-primary', '--panel-bg-solid', 4.5, true],
-  ['brand link / app bg', '--brand-primary', '--app-bg', 4.5, true],
-  ['primary button fg / brand bg', '--brand-on-primary', '--brand-primary', 4.5, true],
-  ['tertiary text / panel', '--text-tertiary', '--panel-bg-solid', 3.0, false],
+  ['primary text / panel', '--ds-text-primary', '--ds-surface-base', 4.5, true],
+  ['primary text / app bg', '--ds-text-primary', '--ds-surface-canvas', 4.5, true],
+  ['secondary text / panel', '--ds-text-secondary', '--ds-surface-base', 4.5, true],
+  ['brand action / panel', '--ds-action-primary', '--ds-surface-base', 4.5, true],
+  ['brand action / app bg', '--ds-action-primary', '--ds-surface-canvas', 4.5, true],
+  ['primary button fg / action bg', '--ds-action-on-primary', '--ds-action-primary', 4.5, true],
+  ['tertiary text / panel', '--ds-text-tertiary', '--ds-surface-base', 3.0, false],
+  ['status success / panel', '--ds-status-success', '--ds-surface-base', 3.0, false],
+  ['status warning / panel', '--ds-status-warning', '--ds-surface-base', 3.0, false],
+  ['status error / panel', '--ds-status-error', '--ds-surface-base', 3.0, false],
+  ['status info / panel', '--ds-status-info', '--ds-surface-base', 3.0, false],
 ];
 
 let failed = 0;
@@ -90,8 +112,11 @@ for (const mode of ['light', 'dark']) {
     for (const [label, fgKey, bgKey, threshold, hard] of PAIRS) {
       const fg = vars[fgKey];
       const bg = vars[bgKey];
-      if (!fg || !bg) {
-        console.log(`  ? ${label}: missing token (${fgKey}/${bgKey})`);
+      const isHex = (value) => typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value);
+      if (!isHex(fg) || !isHex(bg)) {
+        console.log(
+          `  ? ${label}: non-hex or missing token (${fgKey}=${fg ?? 'missing'}/${bgKey}=${bg ?? 'missing'})`,
+        );
         if (hard) failed += 1;
         continue;
       }
@@ -113,4 +138,6 @@ if (failed > 0) {
   console.error(`\nContrast check FAILED: ${failed} pair(s) below AA.`);
   process.exit(1);
 }
-console.log('\nContrast check passed (AA across 4 themes x light/dark, including primary buttons).');
+console.log(
+  '\nContrast check passed (AA across 4 themes x light/dark, including primary buttons).',
+);

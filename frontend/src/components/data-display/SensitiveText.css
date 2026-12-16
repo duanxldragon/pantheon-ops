@@ -1,7 +1,7 @@
 .sensitive-text {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--p-space-1);
   max-width: 100%;
   min-width: 0;
 }
@@ -19,18 +19,18 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--ds-text-tertiary);
   cursor: pointer;
   flex-shrink: 0;
   line-height: 1;
 }
 
 .sensitive-text__toggle:hover {
-  color: var(--brand-primary);
+  color: var(--ds-action-primary);
 }
 
 .sensitive-text__toggle:focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: 2px solid var(--ds-action-primary);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--p-radius-sm);
 }

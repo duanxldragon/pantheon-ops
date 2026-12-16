@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import { useTranslation } from 'react-i18next';
 import PageEmpty from '../feedback/PageEmpty';
+import PageError from '../feedback/PageError';
 import PageLoading from '../feedback/PageLoading';
 import './ChartBox.css';
 
@@ -10,6 +11,9 @@ export interface ChartBoxProps {
   loading?: boolean;
   empty?: boolean;
   emptyDescription?: React.ReactNode;
+  /** Error state (P5-05): shows a recovery state with onRetry. */
+  error?: boolean | React.ReactNode;
+  onRetry?: () => void;
   height?: number | string;
   ariaLabel?: string;
   summary?: string;
@@ -34,7 +38,13 @@ let echartsRuntimePromise: Promise<EChartsRuntime> | null = null;
 
 async function loadEChartsRuntime(): Promise<EChartsRuntime> {
   echartsRuntimePromise ??= import('./echartsRuntime').then((mod) => mod.getEChartsRuntime());
-  return echartsRuntimePromise;
+  try {
+    return await echartsRuntimePromise;
+  } catch (error) {
+    // Do not cache a rejected promise; a retry must be able to reload the runtime.
+    echartsRuntimePromise = null;
+    throw error;
+  }
 }
 
 function readCssToken(style: CSSStyleDeclaration | null, name: string, fallback: string) {
@@ -58,16 +68,16 @@ function readChartThemeTokens(): ChartThemeTokens {
   const style = globalThis.getComputedStyle(root);
   return {
     isDark,
-    textPrimary: readCssToken(style, '--text-primary', isDark ? '#f2f3f5' : '#1d2129'),
-    textSecondary: readCssToken(style, '--text-secondary', isDark ? '#c9cdd4' : '#4e5969'),
-    border: readCssToken(style, '--panel-border', isDark ? '#2e3340' : '#e5e6eb'),
-    panelBg: readCssToken(style, '--panel-bg-solid', isDark ? '#1c202a' : '#ffffff'),
+    textPrimary: readCssToken(style, '--ds-text-primary', isDark ? '#f2f3f5' : '#1d2129'),
+    textSecondary: readCssToken(style, '--ds-text-secondary', isDark ? '#c9cdd4' : '#4e5969'),
+    border: readCssToken(style, '--ds-border-default', isDark ? '#2e3340' : '#e5e6eb'),
+    panelBg: readCssToken(style, '--ds-surface-base', isDark ? '#1c202a' : '#ffffff'),
     palette: [
-      readCssToken(style, '--brand-primary', '#4f46e5'),
-      readCssToken(style, '--color-success', '#059669'),
-      readCssToken(style, '--color-warning', '#d97706'),
-      readCssToken(style, '--color-error', '#dc2626'),
-      readCssToken(style, '--color-info', '#0284c7'),
+      readCssToken(style, '--ds-action-primary', '#4f46e5'),
+      readCssToken(style, '--ds-status-success', '#059669'),
+      readCssToken(style, '--ds-status-warning', '#d97706'),
+      readCssToken(style, '--ds-status-error', '#dc2626'),
+      readCssToken(style, '--ds-status-info', '#0284c7'),
       '#7c3aed',
     ],
   };
@@ -77,10 +87,7 @@ function isJsdomEnvironment() {
   return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 }
 
-function buildThemedOption(
-  option: EChartsCoreOption,
-  tokens: ChartThemeTokens,
-): EChartsCoreOption {
+function buildThemedOption(option: EChartsCoreOption, tokens: ChartThemeTokens): EChartsCoreOption {
   const baseTooltip =
     option.tooltip && typeof option.tooltip === 'object' && !Array.isArray(option.tooltip)
       ? option.tooltip
@@ -128,6 +135,8 @@ const ChartBox: React.FC<ChartBoxProps> = ({
   loading = false,
   empty = false,
   emptyDescription,
+  error = false,
+  onRetry,
   height = 280,
   ariaLabel,
   summary,
@@ -143,6 +152,10 @@ const ChartBox: React.FC<ChartBoxProps> = ({
   const nodeClickRef = useRef(onNodeClick);
   const summaryId = useId();
   const [themeRevision, setThemeRevision] = useState(0);
+  const [failedOption, setFailedOption] = useState<{
+    option: EChartsCoreOption | null | undefined;
+  } | null>(null);
+  const runtimeError = failedOption !== null && failedOption.option === option;
 
   useEffect(() => {
     readyCallbackRef.current = onChartReady;
@@ -166,7 +179,8 @@ const ChartBox: React.FC<ChartBoxProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  const hasChartData = !loading && !empty && Boolean(option);
+  const showError = Boolean(error) || runtimeError;
+  const hasChartData = !loading && !empty && !showError && Boolean(option);
 
   useEffect(() => {
     if (!hasChartData || !option || isJsdomEnvironment()) {
@@ -209,6 +223,8 @@ const ChartBox: React.FC<ChartBoxProps> = ({
         }
       } catch {
         // Canvas rendering may be unavailable in constrained headless environments.
+        // Surface a recoverable error instead of silently showing an empty box.
+        if (!disposed) setFailedOption({ option });
       }
     };
 
@@ -253,7 +269,22 @@ const ChartBox: React.FC<ChartBoxProps> = ({
           <PageLoading />
         </div>
       ) : null}
-      {!loading && (empty || !option) ? (
+      {!loading && showError ? (
+        <div className="chart-box__overlay" style={{ height: resolvedHeight }}>
+          <PageError
+            description={typeof error === 'boolean' ? undefined : error}
+            onRetry={
+              runtimeError || onRetry
+                ? () => {
+                    setFailedOption(null);
+                    onRetry?.();
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : null}
+      {!loading && !showError && (empty || !option) ? (
         <div className="chart-box__overlay" style={{ height: resolvedHeight }}>
           <PageEmpty description={emptyDescription ?? t('common.chart.empty')} />
         </div>

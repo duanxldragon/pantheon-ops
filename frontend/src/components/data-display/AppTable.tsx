@@ -278,18 +278,15 @@ function useAppTableViewPreferences(
   defaultDensity: AppTableDensity,
 ) {
   const canPersistView = Boolean(viewKey && columnMeta.length > 0);
-  const persistedPreferences = useMemo(
-    () => {
-      if (!canPersistView || !viewKey) {
-        return null;
-      }
-      return (
-        readAppTablePreferences(getStorage(), viewKey, columnMeta) ||
-        createDefaultAppTablePreferences(viewKey, columnMeta, defaultDensity)
-      );
-    },
-    [canPersistView, viewKey, defaultDensity, columnMeta],
-  );
+  const persistedPreferences = useMemo(() => {
+    if (!canPersistView || !viewKey) {
+      return null;
+    }
+    return (
+      readAppTablePreferences(getStorage(), viewKey, columnMeta) ||
+      createDefaultAppTablePreferences(viewKey, columnMeta, defaultDensity)
+    );
+  }, [canPersistView, viewKey, defaultDensity, columnMeta]);
   const [localPreferences, setLocalPreferences] = useState<{
     viewKey: string;
     preferences: AppTablePreferences;
@@ -382,7 +379,9 @@ function AppTableViewSettings<T>({
   resetPreferences,
 }: Readonly<AppTableViewSettingsProps<T>>) {
   const { t } = useTranslation();
-  const orderedPreferences = [...preferences.columns].sort((left, right) => left.order - right.order);
+  const orderedPreferences = [...preferences.columns].sort(
+    (left, right) => left.order - right.order,
+  );
 
   return (
     <Menu className="app-table__view-menu">
@@ -552,7 +551,9 @@ function AppTableContent<T>({
       {viewportWidth <= 768 ? (
         <div className="app-table__mobile-hint">
           <span>{t('common.tableRecordSummary', { count: rows.length })}</span>
-          {needsHorizontalScroll(responsiveColumns) ? <span>{t('common.tableSwipeHint')}</span> : null}
+          {needsHorizontalScroll(responsiveColumns) ? (
+            <span>{t('common.tableSwipeHint')}</span>
+          ) : null}
         </div>
       ) : null}
       {!loading && rows.length === 0 ? (
@@ -592,6 +593,16 @@ function AppTable<T>(props: Readonly<AppTableProps<T>>) {
   } = props;
   const { t } = useTranslation();
   const rows = Array.isArray(data) ? data : [];
+  if (import.meta.env.DEV && rows.length > 5000) {
+    console.warn(
+      '[AppTable] Large dataset (>5000 rows) detected. Use server pagination/sorting/filtering (see DATA_GRID_DECISION.md); do not load 100k rows into the DOM at once.',
+    );
+  }
+  if (import.meta.env.DEV && pagination === false && rows.length > 500) {
+    console.warn(
+      '[AppTable] pagination={false} with a large dataset (>500 rows). Prefer server pagination or a future DataGrid.',
+    );
+  }
   const tableColumns = columns as AppTableColumnProps<T>[] | undefined;
   const columnMeta = getAppTableColumnMeta(tableColumns);
   const {

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Radio, Space, Switch, Tag } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
+import PageError from '../feedback/PageError';
+import PageLoading from '../feedback/PageLoading';
 import {
   computeLineDiff,
   DEFAULT_SENSITIVE_KEY_PATTERN,
@@ -36,6 +38,10 @@ export interface CodeDiffViewerProps {
   height?: number | string;
   className?: string;
   labels?: CodeDiffViewerLabels;
+  /** P5-07: explicit loading/error states for large or remote diffs. */
+  loading?: boolean;
+  error?: boolean | React.ReactNode;
+  onRetry?: () => void;
 }
 
 function isJsdomEnvironment() {
@@ -105,9 +111,7 @@ function DiffFallbackView({
               <span className="code-diff-viewer__lineno">
                 {row.kind !== 'added' ? (row.originalLine ?? '') : ''}
               </span>
-              <span className="code-diff-viewer__text">
-                {row.kind !== 'added' ? row.text : ''}
-              </span>
+              <span className="code-diff-viewer__text">{row.kind !== 'added' ? row.text : ''}</span>
             </div>
             <div className="code-diff-viewer__split-cell">
               <span className="code-diff-viewer__lineno">
@@ -154,6 +158,9 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
   height = 320,
   className,
   labels,
+  loading = false,
+  error = false,
+  onRetry,
 }) => {
   const { t } = useTranslation();
   const [localMode, setLocalMode] = useState<CodeDiffMode>('unified');
@@ -181,11 +188,13 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
 
   const maskedToken = labels?.masked ?? '***';
   const safeOriginal = useMemo(
-    () => (maskSensitive ? maskSensitiveText(original, sensitiveKeyPattern, maskedToken) : original),
+    () =>
+      maskSensitive ? maskSensitiveText(original, sensitiveKeyPattern, maskedToken) : original,
     [maskSensitive, maskedToken, original, sensitiveKeyPattern],
   );
   const safeModified = useMemo(
-    () => (maskSensitive ? maskSensitiveText(modified, sensitiveKeyPattern, maskedToken) : modified),
+    () =>
+      maskSensitive ? maskSensitiveText(modified, sensitiveKeyPattern, maskedToken) : modified,
     [maskSensitive, maskedToken, modified, sensitiveKeyPattern],
   );
 
@@ -198,10 +207,7 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
     [activeOnlyChanges, allRows],
   );
 
-  const addedCount = useMemo(
-    () => allRows.filter((row) => row.kind === 'added').length,
-    [allRows],
-  );
+  const addedCount = useMemo(() => allRows.filter((row) => row.kind === 'added').length, [allRows]);
   const removedCount = useMemo(
     () => allRows.filter((row) => row.kind === 'removed').length,
     [allRows],
@@ -325,62 +331,75 @@ const CodeDiffViewer: React.FC<CodeDiffViewerProps> = ({
 
   const showCmHost = cmMounted && !activeOnlyChanges;
 
+  const busy = loading || Boolean(error);
+
   return (
     <section
       className={['operational-primitive code-diff-viewer', className].filter(Boolean).join(' ')}
       data-diff-mode={activeMode}
     >
       <div className="operational-primitive__header">
-        <div className="operational-primitive__title">
-          {title ?? t('common.codeDiff.title')}
-        </div>
-        <div className="operational-primitive__controls">
-          <Space size={6}>
-            <Tag size="small" color="green">
-              +{addedCount}
-            </Tag>
-            <Tag size="small" color="red">
-              -{removedCount}
-            </Tag>
-          </Space>
-          <Radio.Group
-            type="button"
-            size="mini"
-            value={activeMode}
-            onChange={(nextMode) => handleModeChange(nextMode as CodeDiffMode)}
-          >
-            <Radio value="unified">{unifiedLabel}</Radio>
-            <Radio value="split">{splitLabel}</Radio>
-          </Radio.Group>
-          <label className="code-diff-viewer__toggle">
-            <Switch
-              size="small"
-              checked={activeOnlyChanges}
-              onChange={handleOnlyChangesToggle}
-              aria-label={onlyChangesLabel}
-            />
-            <span>{onlyChangesLabel}</span>
-          </label>
-        </div>
+        <div className="operational-primitive__title">{title ?? t('common.codeDiff.title')}</div>
+        {!busy ? (
+          <div className="operational-primitive__controls">
+            <Space size={6}>
+              <Tag size="small" color="green">
+                +{addedCount}
+              </Tag>
+              <Tag size="small" color="red">
+                -{removedCount}
+              </Tag>
+            </Space>
+            <Radio.Group
+              type="button"
+              size="mini"
+              value={activeMode}
+              onChange={(nextMode) => handleModeChange(nextMode as CodeDiffMode)}
+            >
+              <Radio value="unified">{unifiedLabel}</Radio>
+              <Radio value="split">{splitLabel}</Radio>
+            </Radio.Group>
+            <label className="code-diff-viewer__toggle">
+              <Switch
+                size="small"
+                checked={activeOnlyChanges}
+                onChange={handleOnlyChangesToggle}
+                aria-label={onlyChangesLabel}
+              />
+              <span>{onlyChangesLabel}</span>
+            </label>
+          </div>
+        ) : null}
       </div>
 
       <div className="code-diff-viewer__body" style={{ maxHeight: resolvedHeight }}>
-        <div
-          ref={cmHostRef}
-          className="code-diff-viewer__cm-host"
-          style={{ display: showCmHost ? 'block' : 'none' }}
-        />
-        {!showCmHost ? (
-          <DiffFallbackView
-            rows={visibleRows}
-            mode={activeMode}
-            noChangesLabel={noChangesLabel}
-            unifiedLabel={unifiedLabel}
-            splitLabel={splitLabel}
-            originalLabel={originalLabel}
-            modifiedLabel={modifiedLabel}
+        {loading ? <PageLoading /> : null}
+        {!loading && error ? (
+          <PageError
+            description={typeof error === 'boolean' ? undefined : error}
+            onRetry={onRetry}
           />
         ) : null}
+        {/* Keep the CodeMirror host mounted across loading/error transitions so
+            the view is never orphaned and can remount cleanly (P5-07). */}
+        <div className="code-diff-viewer__content" style={{ display: busy ? 'none' : 'block' }}>
+          <div
+            ref={cmHostRef}
+            className="code-diff-viewer__cm-host"
+            style={{ display: showCmHost ? 'block' : 'none' }}
+          />
+          {!showCmHost ? (
+            <DiffFallbackView
+              rows={visibleRows}
+              mode={activeMode}
+              noChangesLabel={noChangesLabel}
+              unifiedLabel={unifiedLabel}
+              splitLabel={splitLabel}
+              originalLabel={originalLabel}
+              modifiedLabel={modifiedLabel}
+            />
+          ) : null}
+        </div>
       </div>
     </section>
   );

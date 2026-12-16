@@ -2,8 +2,8 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  border-radius: var(--radius-md);
-  background: var(--panel-bg-solid);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-base);
 }
 
 .chart-box__figure {

@@ -1,0 +1,68 @@
+/*
+ * P1-06 Typography and data-display utilities.
+ * Components and pages should compose these classes with the primitive
+ * typography tokens instead of hard-coding font sizes or line heights.
+ */
+.ds-text-display {
+  font-size: var(--p-font-size-display);
+  line-height: var(--p-line-height-display);
+}
+
+.ds-text-page-title {
+  font-size: var(--p-font-size-page-title);
+  line-height: var(--p-line-height-page-title);
+}
+
+.ds-text-section-title {
+  font-size: var(--p-font-size-section-title);
+  line-height: var(--p-line-height-section-title);
+}
+
+.ds-text-body {
+  font-size: var(--p-font-size-body);
+  line-height: var(--p-line-height-body);
+}
+
+.ds-text-small {
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+}
+
+.ds-text-caption {
+  font-size: var(--p-font-size-caption);
+  line-height: var(--p-line-height-caption);
+}
+
+.ds-text-code {
+  font-family: var(--p-font-family-mono);
+  font-size: var(--p-font-size-code);
+  line-height: var(--p-line-height-code);
+}
+
+.ds-text-data {
+  font-size: var(--p-font-size-code);
+  line-height: var(--p-line-height-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-mono {
+  font-family: var(--p-font-family-mono);
+}
+
+.ds-id {
+  font-family: var(--p-font-family-mono);
+  font-size: var(--p-font-size-code);
+  line-height: var(--p-line-height-code);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-table-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,107 @@
+/* P3-05 unified status visuals (semantic tokens only). */
+.app-status {
+  --app-status-color: var(--ds-status-neutral);
+  --app-status-soft: var(--ds-surface-subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-space-1);
+  max-width: 100%;
+  color: var(--app-status-color);
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+  font-weight: var(--p-font-weight-medium);
+  white-space: nowrap;
+}
+
+.app-status--small {
+  font-size: var(--p-font-size-caption);
+  line-height: var(--p-line-height-caption);
+  font-weight: var(--p-font-weight-regular);
+}
+
+.app-status--success {
+  --app-status-color: var(--ds-status-success);
+  --app-status-soft: var(--ds-status-success-soft);
+}
+
+.app-status--warning,
+.app-status--pending {
+  --app-status-color: var(--ds-status-warning);
+  --app-status-soft: var(--ds-status-warning-soft);
+}
+
+.app-status--error {
+  --app-status-color: var(--ds-status-error);
+  --app-status-soft: var(--ds-status-error-soft);
+}
+
+.app-status--info,
+.app-status--running {
+  --app-status-color: var(--ds-status-info);
+  --app-status-soft: var(--ds-status-info-soft);
+}
+
+.app-status--neutral {
+  --app-status-color: var(--ds-text-secondary);
+  --app-status-soft: var(--ds-surface-subtle);
+}
+
+.app-status__dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--p-radius-full);
+  background: var(--app-status-color);
+}
+
+.app-status--running .app-status__dot {
+  animation: app-status-pulse 1.4s ease-in-out infinite;
+}
+
+.app-status__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Keep label text on the high-contrast primary text token; tone colors are
+     carried by the dot/border/soft background so status text meets AA. */
+  color: var(--ds-text-primary);
+}
+
+.app-status--badge {
+  min-height: 22px;
+  padding: 0 var(--p-space-2);
+  border: 1px solid color-mix(in srgb, var(--app-status-color) 28%, transparent);
+  border-radius: var(--p-radius-full);
+  background: var(--app-status-soft);
+}
+
+.app-status--tag {
+  min-height: 22px;
+  padding: 0 var(--p-space-2);
+  border: 1px solid color-mix(in srgb, var(--app-status-color) 28%, transparent);
+  border-radius: var(--p-radius-sm);
+  background: var(--ds-surface-base);
+}
+
+.app-status--dot {
+  color: var(--ds-text-primary);
+}
+
+.app-status--inline {
+  color: var(--ds-text-primary);
+  font-weight: var(--p-font-weight-regular);
+}
+
+.app-status--inline .app-status__label {
+  color: var(--ds-text-primary);
+}
+
+@keyframes app-status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}

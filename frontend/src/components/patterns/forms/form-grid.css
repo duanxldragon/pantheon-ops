@@ -1,0 +1,102 @@
+/* P4-06 responsive form grid and change summary. */
+.ds-form-grid {
+  display: grid;
+  gap: var(--p-space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.ds-form-grid--cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ds-form-grid--cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ds-form-grid--cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ds-change-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-2);
+  min-width: 0;
+}
+
+.ds-change-summary__title {
+  margin: 0;
+  color: var(--ds-text-primary);
+  font-size: var(--p-font-size-section-title);
+  line-height: var(--p-line-height-section-title);
+  font-weight: var(--p-font-weight-semibold);
+}
+
+.ds-change-summary__list {
+  display: grid;
+  gap: var(--p-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-change-summary__item {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  gap: var(--p-space-2);
+  padding: var(--p-space-2);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-subtle);
+}
+
+.ds-change-summary__label {
+  color: var(--ds-text-secondary);
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+}
+
+.ds-change-summary__values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--p-space-2);
+  min-width: 0;
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+}
+
+.ds-change-summary__before {
+  color: var(--ds-text-tertiary);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+
+.ds-change-summary__after {
+  color: var(--ds-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ds-change-summary__empty {
+  display: block;
+  color: var(--ds-text-secondary);
+  font-size: var(--p-font-size-small);
+  line-height: var(--p-line-height-small);
+}
+
+@media (max-width: 1280px) {
+  .ds-form-grid--cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ds-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-change-summary__item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

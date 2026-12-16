@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-v0250-foundation-consumption",
+  "title": "Consume pantheon-base-v0.25.0 Design System 1.0 Foundation release",
+  "goal": "Consume the official pantheon-base-v0.25.0 Foundation release (58caed654bd2c04b24809152a88f8cb75c333b96) in pantheon-ops: verify downloaded assets, rebuild the overlay, update VERSION/lock/inheritance anchors, sync shared Design System 1.0 frontend and script files, and pass shared-drift/overlay/inheritance/frontend checks while preserving uncommitted opsinit work.",
+  "status": "completed",
+  "closedAt": "2026-12-16",
+  "disposition": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "inheritance-sync",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-16-base-v0250-release"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
+  "baseline": {
+    "mainCommit": "1af44e6e",
+    "foundationVersion": "pantheon-base-v0.24.2",
+    "foundationCommit": "3f78ec03770c509b76cfa354f3ae115dd71e7d98"
+  },
+  "scope": {
+    "in": [
+      "Verify and lock official pantheon-base-v0.25.0 assets at 58caed654bd2c04b24809152a88f8cb75c333b96",
+      "Rebuild clean Ops overlay and apply shared Design System 1.0 source, script, dependency manifest, VERSION and generated report updates from the official release",
+      "Update docs/PROJECT_INHERITANCE anchors to v0.25.0 and verify shared drift, overlay, inheritance contract and frontend checks",
+      "Preserve and restore uncommitted opsinit/doc design-system work unchanged"
+    ],
+    "out": [
+      "Business domain behavior, backend API, database migrations, permissions, menus, i18n or audit contract changes",
+      "Modifying pantheon-base release assets or historical tags",
+      "Committing opsinit or docs/design-system baseline work",
+      "Phase 7 page remediation (follows after this consumption)"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
+      "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
+      ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
+      ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
+      ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "frontend/package.json",
+      "frontend/src/index.css",
+      "frontend/src/assets/**",
+      "frontend/src/design-system/**",
+      "frontend/src/components/**",
+      "frontend/src/core/**",
+      "frontend/src/modules/auth/**",
+      "frontend/src/modules/lowcode/**",
+      "frontend/src/modules/platform/**",
+      "frontend/src/modules/system/**",
+      "frontend/scripts/**",
+      "frontend/tests/smoke/platform/**",
+      "frontend/tests/smoke/system/**",
+      ".business-overlay-report.json",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "business source, API, migrations, permissions, menus, i18n and audit contracts",
+      "uncommitted opsinit work (frontend/src/core/router/businessOverlayComponentRegistry.ts, frontend/src/modules/businessOverlay.ts, frontend/src/modules/business/opsinit/)",
+      "uncommitted docs/design-system baseline evidence",
+      "pantheon-base release assets and historical tags"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Official pantheon-base-v0.25.0 assets are verified and pinned in foundation-release.lock.json at 58caed654bd2c04b24809152a88f8cb75c333b96.",
+    "A2 VERSION is 0.25.0 and Ops tree is rebuilt from the verified official snapshot with shared Design System 1.0 assets/scripts applied.",
+    "A3 Shared drift, business overlay, inheritance contract and business-overlay tests pass.",
+    "A4 Frontend type-check, lint, build and unit tests pass.",
+    "A5 Uncommitted opsinit work and docs/design-system baseline remain preserved and excluded from the consumption commit; no business source changed."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run fetch:base-release -- --release pantheon-base-v0.25.0",
+      "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "npm run check:business-overlay",
+      "npm run test:business-overlay",
+      "npm run check:inheritance-contract",
+      "frontend npm run type-check",
+      "frontend npm run lint",
+      "frontend npm run build",
+      "frontend npm run test:unit"
+    ],
+    "runtimeEvidence": []
+  },
+  "executionRoles": {
+    "implementerPosture": "consume official Foundation v0.25.0 assets without manual shared-source editing",
+    "reviewerPosture": [
+      "release lock/version/checksum binding",
+      "shared drift/overlay/inheritance contract integrity",
+      "opsinit/docs preservation and business boundary"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction 2026-12-16 authorizes consuming Design System 1.0 Foundation release in pantheon-ops after gates pass."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

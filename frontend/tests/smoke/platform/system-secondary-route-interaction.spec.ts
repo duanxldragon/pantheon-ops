@@ -2,12 +2,7 @@ import { test } from '../../fixtures/coverage';
 import { expect, type Page, type Route } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  apiBaseUrl,
-  authHeaders,
-  installOperationToken,
-  signInAsAdmin,
-} from '../helpers/auth';
+import { apiBaseUrl, authHeaders, installOperationToken, signInAsAdmin } from '../helpers/auth';
 import { expectOnlyAllowedRuntimeErrors } from '../helpers/runtime-errors';
 
 const artifactDir = join(process.cwd(), 'test-results', 'backoffice-ui');
@@ -76,7 +71,9 @@ async function expectNoPageError(page: Page) {
 async function expectNoViewportOverflow(page: Page) {
   await expect
     .poll(async () =>
-      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
     )
     .toBeLessThanOrEqual(1);
 }
@@ -153,19 +150,16 @@ test.describe('system secondary route interaction states', () => {
         await saveButton.click({ noWaitAfter: true });
 
         await expect.poll(() => intercepted).toBeTruthy();
-        await expect(saveButton).toHaveClass(/arco-btn-loading/);
+        await expect(saveButton).toHaveClass(/arco-btn-loading|app-button--loading/);
         await expect(page.locator('.submit-bar')).toBeVisible();
         await expectNoViewportOverflow(page);
         await page.screenshot({
-          path: join(
-            artifactDir,
-            `system-profile-save-interaction${viewport.suffix}`,
-          ),
+          path: join(artifactDir, `system-profile-save-interaction${viewport.suffix}`),
           fullPage: true,
         });
 
         submitGate.resolve();
-        await expect(saveButton).not.toHaveClass(/arco-btn-loading/);
+        await expect(saveButton).not.toHaveClass(/arco-btn-loading|app-button--loading/);
         await expect(nicknameInput).toHaveValue(nextNickname);
       } finally {
         await page.unroute(/\/api\/v1\/system\/profile$/);
@@ -185,22 +179,23 @@ test.describe('system secondary route interaction states', () => {
       await expectNoPageError(page);
       await page.getByRole('button', { name: /返回|Back/ }).click();
       await expect(page).toHaveURL(/\/system\/user$/);
-      await expect(page.locator('[role="tab"][aria-selected="true"]').first()).toContainText('用户管理');
+      await expect(page.locator('[role="tab"][aria-selected="true"]').first()).toContainText(
+        '用户管理',
+      );
       await expect(page.locator('.filter-panel')).toBeVisible();
       await expect(page.locator('.app-table')).toBeVisible();
       await expectNoViewportOverflow(page);
       await page.screenshot({
-        path: join(
-          artifactDir,
-          `system-user-detail-back-interaction${viewport.suffix}`,
-        ),
+        path: join(artifactDir, `system-user-detail-back-interaction${viewport.suffix}`),
         fullPage: true,
       });
 
       expectOnlyAllowedRuntimeErrors(runtimeErrors);
     });
 
-    test(`/system/setting overview keeps single-tab group switching stable at ${viewport.width}w`, async ({ page }) => {
+    test(`/system/setting overview keeps single-tab group switching stable at ${viewport.width}w`, async ({
+      page,
+    }) => {
       const runtimeErrors = collectRuntimeErrors(page);
       await signInAsAdmin(page);
 
@@ -215,32 +210,41 @@ test.describe('system secondary route interaction states', () => {
       const nav = page.locator('.setting-overview-page__anchor-strip');
       await expect(nav).toBeVisible();
 
-      const securityItem = nav.locator('.setting-overview-page__anchor-item').filter({ hasText: '安全策略' }).first();
+      const securityItem = nav
+        .locator('.setting-overview-page__anchor-item')
+        .filter({ hasText: '安全策略' })
+        .first();
       await securityItem.click();
       await expect(page).toHaveURL(/\/system\/setting\?group=security$/);
       await expect(page.locator('#setting-group-section-security')).toBeVisible();
-      await expect(page.locator('.setting-overview-page__anchor-item--active')).toContainText('安全策略');
+      await expect(page.locator('.setting-overview-page__anchor-item--active')).toContainText(
+        '安全策略',
+      );
       await expect(page.locator('.setting-group-workspace')).toHaveCount(1);
 
-      const auditItem = nav.locator('.setting-overview-page__anchor-item').filter({ hasText: '日志治理' }).first();
+      const auditItem = nav
+        .locator('.setting-overview-page__anchor-item')
+        .filter({ hasText: '日志治理' })
+        .first();
       await auditItem.click();
       await expect(page).toHaveURL(/\/system\/setting\?group=audit$/);
       await expect(page.locator('#setting-group-section-audit')).toBeVisible();
-      await expect(page.locator('.setting-overview-page__anchor-item--active')).toContainText('日志治理');
+      await expect(page.locator('.setting-overview-page__anchor-item--active')).toContainText(
+        '日志治理',
+      );
       await expect(page.locator('.setting-page__audit-card')).toBeVisible();
       await expectNoViewportOverflow(page);
       await page.screenshot({
-        path: join(
-          artifactDir,
-          `system-setting-route-switch-interaction${viewport.suffix}`,
-        ),
+        path: join(artifactDir, `system-setting-route-switch-interaction${viewport.suffix}`),
         fullPage: true,
       });
 
       expectOnlyAllowedRuntimeErrors(runtimeErrors);
     });
 
-    test(`/system/setting/security keeps save interaction stable at ${viewport.width}w`, async ({ page }) => {
+    test(`/system/setting/security keeps save interaction stable at ${viewport.width}w`, async ({
+      page,
+    }) => {
       const runtimeErrors = collectRuntimeErrors(page);
       const accessToken = await signInAsAdmin(page);
       const submitGate = createDeferred<void>();
@@ -276,20 +280,17 @@ test.describe('system secondary route interaction states', () => {
         await saveButton.click({ noWaitAfter: true });
 
         await expect.poll(() => intercepted).toBeTruthy();
-        await expect(saveButton).toHaveClass(/arco-btn-loading/);
+        await expect(saveButton).toHaveClass(/arco-btn-loading|app-button--loading/);
         await expect(page.locator('.submit-bar')).toBeVisible();
         await expect(refreshButton).toBeVisible();
         await expectNoViewportOverflow(page);
         await page.screenshot({
-          path: join(
-            artifactDir,
-            `system-setting-security-save-interaction${viewport.suffix}`,
-          ),
+          path: join(artifactDir, `system-setting-security-save-interaction${viewport.suffix}`),
           fullPage: true,
         });
 
         submitGate.resolve();
-        await expect(saveButton).not.toHaveClass(/arco-btn-loading/);
+        await expect(saveButton).not.toHaveClass(/arco-btn-loading|app-button--loading/);
       } finally {
         await page.unroute(/\/api\/v1\/system\/setting\/group\/security$/);
       }

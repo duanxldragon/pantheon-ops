@@ -1,6 +1,28 @@
 export { default as AppTable } from './data-display/AppTable';
 export { default as ChartBox, type ChartBoxProps } from './data-display/ChartBox';
 export { default as DateTimeMeta } from './data-display/DateTimeMeta';
+export { default as IdentifierText, type IdentifierTextProps } from './data-display/IdentifierText';
+export {
+  default as Status,
+  type StatusProps,
+  type StatusSize,
+  type StatusTone,
+  type StatusVariant,
+} from './data-display/Status';
+export {
+  default as AppButton,
+  type AppButtonProps,
+  type AppButtonSize,
+  type AppButtonVariant,
+} from './patterns/actions/AppButton';
+export { default as FormField, type FormFieldProps } from './patterns/forms/FormField';
+export { default as FormGrid, type FormGridProps } from './patterns/forms/FormGrid';
+export {
+  default as FormChangeSummary,
+  type FormChangeSummaryProps,
+  type FormChangeSummaryItem,
+} from './patterns/forms/FormChangeSummary';
+export { default as PasswordInput } from './patterns/forms/PasswordInput';
 export { default as SensitiveText, type SensitiveTextProps } from './data-display/SensitiveText';
 export { maskSensitiveValue, type SensitiveTextType } from './data-display/sensitiveTextHelpers';
 export {
@@ -12,7 +34,36 @@ export {
   getUserInitial,
   shouldShowIdentityLabel,
 } from './data-display/userIdentityHelpers';
-export { default as PageContainer } from './patterns/layout/PageContainer';
+export { default as PageContainer, type PageContainerWidth } from './patterns/layout/PageContainer';
+export { default as PageHeader, type PageHeaderProps } from './patterns/layout/PageHeader';
+export {
+  default as StandardListPage,
+  type StandardListPageProps,
+} from './patterns/layout/StandardListPage';
+export {
+  default as DetailPage,
+  DetailSection,
+  type DetailPageProps,
+  type DetailSectionProps,
+} from './patterns/layout/DetailPage';
+export {
+  default as MasterDetailLayout,
+  type MasterDetailLayoutProps,
+  type MasterDetailKey,
+  type MasterDetailRenderArgs,
+} from './patterns/layout/MasterDetailLayout';
+export {
+  default as SplitWorkspace,
+  type SplitWorkspaceProps,
+  type SplitWorkspacePane,
+  type SplitWorkspaceLayoutState,
+  type SplitWorkspaceLabels,
+  type SplitWorkspaceSide,
+} from './patterns/layout/SplitWorkspace';
+export {
+  default as FullscreenWorkbench,
+  type FullscreenWorkbenchProps,
+} from './patterns/layout/FullscreenWorkbench';
 export { default as FilterPanel } from './patterns/FilterPanel';
 export { default as SearchToolbar, type SearchToolbarProps } from './patterns/SearchToolbar';
 export { default as PageActions } from './patterns/actions/PageActions';
@@ -72,9 +123,21 @@ export {
   getPagedItems,
   STANDARD_PAGINATION_SIZE_OPTIONS,
 } from './table/standardPagination';
+export {
+  formatTableCell,
+  getTableColumnFormatProps,
+  TABLE_FORMATTER_BOUNDARIES,
+  type FormattedTableCell,
+  type TableColumnFormatOptions,
+  type TableColumnValueKind,
+  type TableFormatterBoundaryNote,
+} from './table/columnFormatters';
 export { default as FormSection } from './patterns/feedback/FormSection';
 export { default as SubmitBar } from './patterns/actions/SubmitBar';
-export { default as FormModalFooter } from './patterns/actions/FormModalFooter';
+export {
+  default as FormModalFooter,
+  type FormModalFooterProps,
+} from './patterns/actions/FormModalFooter';
 export {
   ChangeDiff,
   CodeDiffViewer,
@@ -111,6 +174,7 @@ export type {
   TaskLogChunk,
 } from './operational';
 export { default as AppModal } from './patterns/modals/AppModal';
+export type { AppModalProps, AppModalSize } from './patterns/modals/AppModal.shared';
 export {
   showAppModalConfirm,
   showAppModalSuccess,
@@ -132,7 +196,20 @@ export { default as PageSkeleton } from './feedback/PageSkeleton';
 export { default as Sparkline } from './data-display/Sparkline';
 export { default as RouteContentFallback } from './feedback/RouteContentFallback';
 export { default as RouteErrorBoundary } from './feedback/RouteErrorBoundary';
-export { default as PageEmpty } from './feedback/PageEmpty';
+export {
+  default as PageEmpty,
+  type PageEmptyProps,
+  type PageEmptyReason,
+} from './feedback/PageEmpty';
+export { SecondaryVerifyModal } from './feedback/SecondaryVerifyModal';
+export { message } from './feedback/message';
+export { notification } from './feedback/notification';
+export {
+  default as AsyncTaskFeedback,
+  type AsyncTaskFeedbackProps,
+  type AsyncTaskFeedbackLabels,
+  type AsyncTaskState,
+} from './feedback/AsyncTaskFeedback';
 export { default as PageError } from './feedback/PageError';
 export { default as PageRequestError } from './feedback/PageRequestError';
 export { default as PageForbidden } from './feedback/PageForbidden';

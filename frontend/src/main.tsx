@@ -10,6 +10,19 @@ import { initializePantheonTheme } from './core/theme/theme';
 import { initializePantheonColorMode } from './core/theme/colorMode';
 import { initializePublicSettings } from './core/setting/publicSettings';
 import OperationalWorkbenchVisualFixture from './components/operational/OperationalWorkbenchVisualFixture';
+import DesignSystemLayoutsVisualFixture from './components/patterns/layout/DesignSystemLayoutsVisualFixture';
+
+function resolveRootContent() {
+  if (import.meta.env.DEV) {
+    if (globalThis.location.pathname === '/__visual/operational-workbench') {
+      return <OperationalWorkbenchVisualFixture />;
+    }
+    if (globalThis.location.pathname === '/__visual/design-system-layouts') {
+      return <DesignSystemLayoutsVisualFixture />;
+    }
+  }
+  return <App />;
+}
 
 initializePantheonColorMode();
 
@@ -19,12 +32,7 @@ await Promise.allSettled([initializePublicSettings(), initializePantheonTheme()]
 try {
   await initI18n();
 } finally {
-  const content =
-    import.meta.env.DEV && globalThis.location.pathname === '/__visual/operational-workbench' ? (
-      <OperationalWorkbenchVisualFixture />
-    ) : (
-      <App />
-    );
+  const content = resolveRootContent();
   root.render(
     <React.StrictMode>
       <BrowserRouter>{content}</BrowserRouter>

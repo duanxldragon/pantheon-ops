@@ -33,13 +33,14 @@ const DateTimeMeta: React.FC<DateTimeMetaProps> = ({
   }
 
   const formatted = formatDateTime(value, { withSeconds, showTimeZone });
+  const classes = className ? `ds-tabular-nums ${className}` : 'ds-tabular-nums';
 
   if (!showRelative) {
-    return <Typography.Text className={className}>{formatted}</Typography.Text>;
+    return <Typography.Text className={classes}>{formatted}</Typography.Text>;
   }
 
   return (
-    <Space direction={direction} size={direction === 'vertical' ? 2 : 6} className={className}>
+    <Space direction={direction} size={direction === 'vertical' ? 2 : 6} className={classes}>
       <Typography.Text>{formatted}</Typography.Text>
       <Typography.Text type="secondary">{formatRelativeTime(value)}</Typography.Text>
     </Space>

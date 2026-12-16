@@ -1,3 +1,6 @@
+@import './design-system/tokens/tokens.generated.css';
+@import './design-system/utilities.css';
+
 :root,
 :root[data-pantheon-theme='indigo'] {
   color: #1f2329;
@@ -13,39 +16,39 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --radius-xs: 4px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-overlay: 8px;
-  --radius-control: var(--radius-md);
-  --radius-action: var(--radius-sm);
-  --radius-pill: 999px;
-  --app-bg: #f7f8fa;
-  --app-shell-overlay: #ffffff;
-  --panel-bg: #ffffff;
-  --panel-bg-solid: #ffffff;
-  --panel-muted: #f7f8fa;
-  --control-bg: #ffffff;
+  --radius-xs: var(--p-radius-sm);
+  --radius-sm: var(--p-radius-sm);
+  --radius-md: var(--p-radius-md);
+  --radius-lg: var(--p-radius-lg);
+  --radius-xl: var(--p-radius-xl);
+  --radius-overlay: var(--p-radius-lg);
+  --radius-control: var(--p-radius-md);
+  --radius-action: var(--p-radius-sm);
+  --radius-pill: var(--p-radius-full);
+  --app-bg: var(--ds-surface-canvas);
+  --app-shell-overlay: var(--ds-surface-overlay);
+  --panel-bg: var(--ds-surface-base);
+  --panel-bg-solid: var(--ds-surface-base);
+  --panel-muted: var(--ds-surface-subtle);
+  --control-bg: var(--ds-surface-control);
   /* surface-lift = the "elevate toward" color used by color-mix surfaces.
      #ffffff in light (zero change) → a lifted dark surface in dark mode. */
-  --surface-lift: #ffffff;
-  --panel-border: rgba(229, 230, 235, 0.82);
-  --panel-border-strong: rgba(209, 213, 219, 0.78);
-  --panel-shadow: 0 12px 28px rgba(15, 23, 42, 0.055);
-  --panel-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 18px rgba(15, 23, 42, 0.03);
-  --panel-shadow-strong: 0 18px 42px rgba(15, 23, 42, 0.14);
-  --text-primary: #1f2329;
-  --text-secondary: #4e5969;
-  --text-tertiary: #86909c;
-  --brand-primary: #165dff;
-  --brand-on-primary: #ffffff;
-  --brand-primary-soft: rgba(22, 93, 255, 0.12);
-  --brand-primary-muted: rgba(22, 93, 255, 0.08);
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --shell-sider-bg: #162033;
-  --shell-sider-elevated: #1d2940;
+  --surface-lift: var(--ds-surface-elevated);
+  --panel-border: var(--ds-border-default);
+  --panel-border-strong: var(--ds-border-strong);
+  --panel-shadow: var(--ds-elevation-medium);
+  --panel-shadow-soft: var(--ds-elevation-low);
+  --panel-shadow-strong: var(--ds-elevation-high);
+  --text-primary: var(--ds-text-primary);
+  --text-secondary: var(--ds-text-secondary);
+  --text-tertiary: var(--ds-text-tertiary);
+  --brand-primary: var(--ds-action-primary);
+  --brand-on-primary: var(--ds-action-on-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
+  --font-mono: var(--p-font-family-mono);
+  --shell-sider-bg: var(--ds-sidebar-bg);
+  --shell-sider-elevated: var(--ds-sidebar-elevated);
   --shell-sider-border: rgba(255, 255, 255, 0.1);
   --shell-sider-text: rgba(255, 255, 255, 0.92);
   --shell-sider-text-muted: rgba(255, 255, 255, 0.72);
@@ -62,18 +65,18 @@
     var(--surface-lift) 14%
   );
   --shell-sider-menu-divider: rgba(255, 255, 255, 0.08);
-  --color-success: #00b42a;
-  --color-success-bg: rgba(0, 180, 42, 0.12);
-  --color-warning: #ff7d00;
-  --color-warning-bg: rgba(255, 125, 0, 0.12);
-  --color-error: #f53f3f;
-  --color-error-bg: rgba(245, 63, 63, 0.12);
-  --color-info: #3491fa;
-  --color-info-bg: rgba(52, 145, 250, 0.12);
-  --danger-soft: var(--color-error-bg);
-  --danger-border: color-mix(in srgb, var(--color-error) 32%, transparent);
-  --status-success-soft: var(--color-success-bg);
-  --status-warning-soft: var(--color-warning-bg);
+  --color-success: var(--ds-status-success);
+  --color-success-bg: var(--ds-status-success-soft);
+  --color-warning: var(--ds-status-warning);
+  --color-warning-bg: var(--ds-status-warning-soft);
+  --color-error: var(--ds-status-error);
+  --color-error-bg: var(--ds-status-error-soft);
+  --color-info: var(--ds-status-info);
+  --color-info-bg: var(--ds-status-info-soft);
+  --danger-soft: var(--ds-status-error-soft);
+  --danger-border: color-mix(in srgb, var(--ds-status-error) 32%, transparent);
+  --status-success-soft: var(--ds-status-success-soft);
+  --status-warning-soft: var(--ds-status-warning-soft);
   /* Graph canvas tokens. GraphStage consumes these; business CSS must not
      hard-code node/edge colors. Values derive from the theme tokens so light
      and dark modes stay consistent. */
@@ -115,76 +118,76 @@
   --pantheon-primary-8: 7, 44, 166;
   --pantheon-primary-9: 3, 26, 121;
   --pantheon-primary-10: 0, 13, 77;
-  --shell-page-gap: 16px;
-  --shell-page-header-gap: 12px;
-  --shell-panel-body-padding: 18px;
-  --shell-panel-head-min-height: 56px;
-  --shell-page-split-gap: 16px;
-  --shell-page-main-gap: 16px;
-  --shell-page-side-gap: 12px;
-  --shell-table-cell-padding-y: 10px;
-  --shell-table-cell-padding-x: 14px;
-  --shell-table-card-padding: 12px 14px 6px;
-  --shell-table-pagination-padding: 12px 14px 2px;
-  --shell-table-action-min-height: 32px;
-  --shell-control-min-height: 32px;
-  --shell-filter-body-padding: 14px 16px 6px;
-  --shell-filter-control-min-height: 34px;
-  --shell-filter-form-item-margin-bottom: 12px;
-  --shell-filter-label-padding-bottom: 4px;
-  --shell-list-actions-gap: 8px 12px;
-  --shell-action-bar-gap: 8px 12px;
-  --shell-action-bar-min-height: 32px;
-  --shell-table-head-gap: 8px 12px;
-  --shell-governance-select-width: 200px;
+  --shell-page-gap: var(--ds-shell-page-gap);
+  --shell-page-header-gap: var(--ds-shell-page-header-gap);
+  --shell-panel-body-padding: var(--ds-shell-panel-body-padding);
+  --shell-panel-head-min-height: var(--ds-shell-panel-head-min-height);
+  --shell-page-split-gap: var(--ds-shell-page-split-gap);
+  --shell-page-main-gap: var(--ds-shell-page-main-gap);
+  --shell-page-side-gap: var(--ds-shell-page-side-gap);
+  --shell-table-cell-padding-y: var(--ds-table-cell-padding-y);
+  --shell-table-cell-padding-x: var(--ds-table-cell-padding-x);
+  --shell-table-card-padding: var(--ds-table-card-padding);
+  --shell-table-pagination-padding: var(--ds-table-pagination-padding);
+  --shell-table-action-min-height: var(--ds-table-action-min-height);
+  --shell-control-min-height: var(--ds-form-control-height);
+  --shell-filter-body-padding: var(--ds-form-filter-body-padding);
+  --shell-filter-control-min-height: var(--ds-form-filter-control-height);
+  --shell-filter-form-item-margin-bottom: var(--ds-form-filter-form-item-margin-bottom);
+  --shell-filter-label-padding-bottom: var(--ds-form-filter-label-padding-bottom);
+  --shell-list-actions-gap: var(--ds-shell-list-actions-gap);
+  --shell-action-bar-gap: var(--ds-shell-action-bar-gap);
+  --shell-action-bar-min-height: var(--ds-shell-action-bar-min-height);
+  --shell-table-head-gap: var(--ds-table-header-gap);
+  --shell-governance-select-width: var(--ds-shell-governance-select-width);
   /* P2-2 通用阶梯 token —— 供浮层与业务页优先消费；壳层专用变量继续保留 */
   --space-2xs: 2px;
   --space-3xs: 3px;
-  --space-xs: 4px;
+  --space-xs: var(--p-space-1);
   --space-xs-plus: 6px;
-  --space-sm: 8px;
+  --space-sm: var(--p-space-2);
   --space-sm-alt: 9px;
   --space-sm-plus: 10px;
   --space-sm-large: 11px;
-  --space-md: 12px;
+  --space-md: var(--p-space-3);
   --space-md-alt: 13px;
   --space-md-plus: 14px;
-  --space-lg: 16px;
+  --space-lg: var(--p-space-4);
   --space-lg-alt: 18px;
   --space-lg-plus: 20px;
   --space-lg-large: 22px;
-  --space-xl: 24px;
+  --space-xl: var(--p-space-6);
   --space-xl-alt: 26px;
   --space-xl-plus: 28px;
-  --space-2xl: 32px;
+  --space-2xl: var(--p-space-8);
   --space-2xl-alt: 34px;
   --space-2xl-plus: 36px;
-  --space-3xl: 48px;
+  --space-3xl: var(--p-space-12);
   --space-3xl-alt: 56px;
-  --space-3xl-plus: 64px;
+  --space-3xl-plus: var(--p-space-16);
   --space-4xl: 84px;
   --space-4xl-plus: 88px;
-  --font-size-caption: 12px;
-  --font-size-body-sm: 13px;
-  --font-size-body: 14px;
-  --font-size-body-lg: 16px;
+  --font-size-caption: var(--p-font-size-caption);
+  --font-size-body-sm: var(--p-font-size-small);
+  --font-size-body: var(--p-font-size-body);
+  --font-size-body-lg: var(--p-font-size-section-title);
   --font-size-heading-sm: 18px;
-  --font-size-heading: 20px;
-  --font-size-display: 24px;
+  --font-size-heading: var(--p-font-size-page-title);
+  --font-size-display: var(--p-font-size-display);
   --line-height-tight: 1.3;
   --line-height-base: 1.5;
   --line-height-relaxed: 1.7;
-  --motion-duration-fast: 120ms;
-  --motion-duration-base: 200ms;
-  --motion-duration-slow: 320ms;
-  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --motion-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --z-base: 1;
-  --z-sticky: 100;
-  --z-dropdown: 1000;
-  --z-overlay: 1200;
-  --z-modal: 1300;
-  --z-notification: 1400;
+  --motion-duration-fast: var(--p-motion-duration-fast);
+  --motion-duration-base: var(--p-motion-duration-base);
+  --motion-duration-slow: var(--p-motion-duration-slow);
+  --motion-ease-standard: var(--p-motion-ease-standard);
+  --motion-ease-emphasized: var(--p-motion-ease-emphasized);
+  --z-base: var(--p-z-base);
+  --z-sticky: var(--p-z-sticky);
+  --z-dropdown: var(--p-z-dropdown);
+  --z-overlay: var(--p-z-overlay);
+  --z-modal: var(--p-z-modal);
+  --z-notification: var(--p-z-notification);
   /* 容器分类 - 交互容器（需要用户操作的元素） */
   --container-interactive-bg: var(--panel-bg-solid);
   --container-interactive-border: var(--panel-border);
@@ -198,12 +201,12 @@
 }
 
 :root[data-pantheon-theme='emerald'] {
-  --app-bg: #f6faf8;
-  --brand-primary: #007f56;
-  --brand-primary-soft: rgba(0, 127, 86, 0.13);
-  --brand-primary-muted: rgba(0, 127, 86, 0.08);
-  --shell-sider-bg: #143126;
-  --shell-sider-elevated: #1a3d32;
+  --app-bg: var(--ds-surface-canvas);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
+  --shell-sider-bg: var(--ds-sidebar-bg);
+  --shell-sider-elevated: var(--ds-sidebar-elevated);
   --primary-1: 232, 255, 248;
   --primary-2: 173, 245, 224;
   --primary-3: 113, 232, 200;
@@ -227,12 +230,12 @@
 }
 
 :root[data-pantheon-theme='violet'] {
-  --app-bg: #f7f6fb;
-  --brand-primary: #722ed1;
-  --brand-primary-soft: rgba(114, 46, 209, 0.13);
-  --brand-primary-muted: rgba(114, 46, 209, 0.08);
-  --shell-sider-bg: #22193b;
-  --shell-sider-elevated: #2c2350;
+  --app-bg: var(--ds-surface-canvas);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
+  --shell-sider-bg: var(--ds-sidebar-bg);
+  --shell-sider-elevated: var(--ds-sidebar-elevated);
   --primary-1: 247, 237, 255;
   --primary-2: 229, 198, 255;
   --primary-3: 209, 158, 255;
@@ -256,12 +259,12 @@
 }
 
 :root[data-pantheon-theme='slate'] {
-  --app-bg: #f6f8fb;
-  --brand-primary: #334155;
-  --brand-primary-soft: rgba(51, 65, 85, 0.12);
-  --brand-primary-muted: rgba(51, 65, 85, 0.08);
-  --shell-sider-bg: #182235;
-  --shell-sider-elevated: #243148;
+  --app-bg: var(--ds-surface-canvas);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
+  --shell-sider-bg: var(--ds-sidebar-bg);
+  --shell-sider-elevated: var(--ds-sidebar-elevated);
   --primary-1: 241, 245, 249;
   --primary-2: 226, 232, 240;
   --primary-3: 203, 213, 225;
@@ -292,30 +295,30 @@
 :root[data-color-mode='dark'] {
   color: #e5e8ee;
   background: #0d1118;
-  --app-bg: #0f141c;
-  --app-shell-overlay: #171e28;
-  --panel-bg: #171e28;
-  --panel-bg-solid: #171e28;
-  --panel-muted: #1b2530;
-  --panel-border: rgba(255, 255, 255, 0.1);
-  --panel-border-strong: rgba(255, 255, 255, 0.18);
-  --panel-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  --panel-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px rgba(0, 0, 0, 0.32);
-  --panel-shadow-strong: 0 18px 42px rgba(0, 0, 0, 0.58);
-  --text-primary: #e5e8ee;
-  --text-secondary: #a9b2c0;
-  --text-tertiary: #727d8f;
-  --control-bg: #10161e;
-  --surface-lift: #26313f;
-  --brand-on-primary: #0b1018;
+  --app-bg: var(--ds-surface-canvas);
+  --app-shell-overlay: var(--ds-surface-overlay);
+  --panel-bg: var(--ds-surface-base);
+  --panel-bg-solid: var(--ds-surface-base);
+  --panel-muted: var(--ds-surface-subtle);
+  --panel-border: var(--ds-border-default);
+  --panel-border-strong: var(--ds-border-strong);
+  --panel-shadow: var(--ds-elevation-medium);
+  --panel-shadow-soft: var(--ds-elevation-low);
+  --panel-shadow-strong: var(--ds-elevation-high);
+  --text-primary: var(--ds-text-primary);
+  --text-secondary: var(--ds-text-secondary);
+  --text-tertiary: var(--ds-text-tertiary);
+  --control-bg: var(--ds-surface-control);
+  --surface-lift: var(--ds-surface-elevated);
+  --brand-on-primary: var(--ds-action-on-primary);
   /* 软背景在暗色下略提高透明度，保证语义色可辨 */
-  --color-success-bg: rgba(0, 180, 42, 0.2);
-  --color-warning-bg: rgba(255, 125, 0, 0.2);
-  --color-error-bg: rgba(245, 63, 63, 0.2);
-  --color-info-bg: rgba(52, 145, 250, 0.2);
+  --color-success-bg: var(--ds-status-success-soft);
+  --color-warning-bg: var(--ds-status-warning-soft);
+  --color-error-bg: var(--ds-status-error-soft);
+  --color-info-bg: var(--ds-status-info-soft);
   /* 侧栏在暗色下与内容区统一为深表面，弱化边界差 */
-  --shell-sider-bg: #12161f;
-  --shell-sider-elevated: #1a212c;
+  --shell-sider-bg: var(--ds-sidebar-bg);
+  --shell-sider-elevated: var(--ds-sidebar-elevated);
   --shell-sider-border: rgba(255, 255, 255, 0.08);
   /* 容器分类 - 暗色模式 */
   --container-interactive-bg: var(--panel-bg-solid);
@@ -331,51 +334,51 @@
 /* 品牌色在暗色下提亮、略降饱和、保持色相 */
 :root[data-color-mode='dark'][data-pantheon-theme='indigo'],
 :root[data-color-mode='dark']:not([data-pantheon-theme]) {
-  --brand-primary: #5b88ff;
-  --brand-primary-soft: rgba(91, 136, 255, 0.22);
-  --brand-primary-muted: rgba(91, 136, 255, 0.14);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
 }
 
 :root[data-color-mode='dark'][data-pantheon-theme='emerald'] {
-  --brand-primary: #1fc78f;
-  --brand-primary-soft: rgba(31, 199, 143, 0.22);
-  --brand-primary-muted: rgba(31, 199, 143, 0.14);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
 }
 
 :root[data-color-mode='dark'][data-pantheon-theme='violet'] {
-  --brand-primary: #a378f4;
-  --brand-primary-soft: rgba(163, 120, 244, 0.22);
-  --brand-primary-muted: rgba(163, 120, 244, 0.14);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
 }
 
 :root[data-color-mode='dark'][data-pantheon-theme='slate'] {
-  --brand-primary: #8796ae;
-  --brand-primary-soft: rgba(135, 150, 174, 0.24);
-  --brand-primary-muted: rgba(135, 150, 174, 0.16);
+  --brand-primary: var(--ds-action-primary);
+  --brand-primary-soft: var(--ds-action-primary-soft);
+  --brand-primary-muted: var(--ds-action-primary-muted);
 }
 
 :root[data-pantheon-density='compact'] {
-  --shell-page-gap: 12px;
-  --shell-page-header-gap: 10px;
-  --shell-panel-body-padding: 14px;
-  --shell-panel-head-min-height: 52px;
-  --shell-page-split-gap: 12px;
-  --shell-page-main-gap: 12px;
-  --shell-page-side-gap: 10px;
-  --shell-table-cell-padding-y: 8px;
-  --shell-table-cell-padding-x: 12px;
-  --shell-table-card-padding: 10px 12px 2px;
-  --shell-table-pagination-padding: 8px 12px 0;
-  --shell-table-action-min-height: 28px;
-  --shell-control-min-height: 30px;
-  --shell-filter-body-padding: 12px 14px 4px;
-  --shell-filter-control-min-height: 32px;
-  --shell-filter-form-item-margin-bottom: 10px;
-  --shell-filter-label-padding-bottom: 2px;
-  --shell-list-actions-gap: 6px 10px;
-  --shell-action-bar-gap: 6px 10px;
-  --shell-action-bar-min-height: 28px;
-  --shell-table-head-gap: 6px 10px;
+  --shell-page-gap: var(--ds-shell-page-gap);
+  --shell-page-header-gap: var(--ds-shell-page-header-gap);
+  --shell-panel-body-padding: var(--ds-shell-panel-body-padding);
+  --shell-panel-head-min-height: var(--ds-shell-panel-head-min-height);
+  --shell-page-split-gap: var(--ds-shell-page-split-gap);
+  --shell-page-main-gap: var(--ds-shell-page-main-gap);
+  --shell-page-side-gap: var(--ds-shell-page-side-gap);
+  --shell-table-cell-padding-y: var(--ds-table-cell-padding-y);
+  --shell-table-cell-padding-x: var(--ds-table-cell-padding-x);
+  --shell-table-card-padding: var(--ds-table-card-padding);
+  --shell-table-pagination-padding: var(--ds-table-pagination-padding);
+  --shell-table-action-min-height: var(--ds-table-action-min-height);
+  --shell-control-min-height: var(--ds-form-control-height);
+  --shell-filter-body-padding: var(--ds-form-filter-body-padding);
+  --shell-filter-control-min-height: var(--ds-form-filter-control-height);
+  --shell-filter-form-item-margin-bottom: var(--ds-form-filter-form-item-margin-bottom);
+  --shell-filter-label-padding-bottom: var(--ds-form-filter-label-padding-bottom);
+  --shell-list-actions-gap: var(--ds-shell-list-actions-gap);
+  --shell-action-bar-gap: var(--ds-shell-action-bar-gap);
+  --shell-action-bar-min-height: var(--ds-shell-action-bar-min-height);
+  --shell-table-head-gap: var(--ds-table-header-gap);
 }
 
 html,

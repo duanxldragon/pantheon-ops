@@ -291,6 +291,11 @@ async function readSurfaceChrome(surface: Locator) {
 
 async function readTreeSelectLayoutContract(root: Locator) {
   await root.scrollIntoViewIfNeeded();
+  // Arco renders the measuring mirror only while the search input is focused
+  // (or while the value is empty); focus it first so the hidden-mirror contract
+  // is observable regardless of the current value.
+  await root.locator('.arco-tree-select-view-input').first().focus();
+  await expect(root.locator('.arco-tree-select-view-value-mirror')).toHaveCount(1);
   return root.evaluate((node) => {
     const selector = node.querySelector('.arco-tree-select-view-selector');
     const input = node.querySelector('.arco-tree-select-view-input');
@@ -719,7 +724,10 @@ test.describe('backoffice UI visual acceptance', () => {
 
         await openSystemListPage(page, path);
         const filterToolbar = page.getByRole('main').getByRole('search', { name: '筛选' });
-        await expect(filterToolbar.getByRole('textbox').first(), `${path} filter controls`).toBeVisible();
+        await expect(
+          filterToolbar.getByRole('textbox').first(),
+          `${path} filter controls`,
+        ).toBeVisible();
         const filterChromes = await readVisibleSurfaceChromes(filterToolbar);
         expect(filterChromes.length, `${path} rendered filter controls`).toBeGreaterThan(0);
         for (const controlChrome of filterChromes) {
