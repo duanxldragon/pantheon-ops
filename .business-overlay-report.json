@@ -14584,7 +14584,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
-      "sha256": "e6f2f09eee2a1916be2af5548ce47f08f7706f768419c3ec69fe78c96596e5b6"
+      "sha256": "ed8415782726cf040e575e9dcbd7520eab8edd4ddf929c77e6d019a3bcac3617"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/review.md",
@@ -14592,7 +14592,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
-      "sha256": "e806f2e6e9746c4e687f13e537a1f6617f2ff5ee3dc66a7cc741f2a01d8a3037"
+      "sha256": "2fc41457c926cf6ea62284776f6476a9c266cef7376f5191de7bac3455bbd542"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",

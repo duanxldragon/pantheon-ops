@@ -100,6 +100,12 @@
       "notes": "Frontmatter check passed (593 docs)."
     },
     {
+      "command": "npm run check:structure",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure contract check (strict): 0 finding(s) across 6831 tracked files after adding frontend/src/design-system to the Ops frontend layout whitelist."
+    },
+    {
       "command": "npm run check:task-packet",
       "cwd": ".",
       "status": "passed",

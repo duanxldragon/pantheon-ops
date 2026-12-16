@@ -50,7 +50,7 @@ function printHelp() {
 const BACKEND_TOP_DIRS = new Set(['cmd', 'internal', 'modules', 'pkg', 'tests']);
 const BACKEND_TOP_FILES = new Set(['go.mod', 'go.sum', 'start-dev.sh', 'start-dev.bat', 'DEV_DB_INIT_GUIDE.md', '.golangci.yml']);
 const BACKEND_MODULE_DOMAINS = new Set(['auth', 'business', 'lowcode', 'platform', 'system']);
-const FRONTEND_SRC_DIRS = new Set(['api', 'assets', 'components', 'core', 'hooks', 'i18n', 'modules', 'store']);
+const FRONTEND_SRC_DIRS = new Set(['api', 'assets', 'components', 'core', 'design-system', 'hooks', 'i18n', 'modules', 'store']);
 const FRONTEND_SRC_FILES = new Set(['App.tsx', 'index.css', 'index.ts', 'main.tsx', 'vite-env.d.ts']);
 const FRONTEND_MODULE_DOMAINS = new Set(['auth', 'business', 'generated', 'lowcode', 'platform', 'system']);
 const FRONTEND_TOP_DIRS = new Set(['config', 'public', 'scripts', 'src', 'tests']);

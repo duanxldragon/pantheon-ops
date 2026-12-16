@@ -15,6 +15,7 @@
 - Design System 1.0 Phase 0-5 shared foundations: `frontend/src/design-system/**` token source/generated CSS/utilities, `frontend/src/components/**` layout/component/form/feedback/data-display primitives and formatters, updated `frontend/src/index.css`, `frontend/src/assets/list-page.css`, `frontend/src/main.tsx`, `frontend/package.json` token scripts and `frontend/scripts/{check-contrast,check-design-tokens,generate-design-tokens}.mjs`, plus stabilized smoke assertions.
 - Foundation release manifest shared-frontend ownership now includes `frontend/src/design-system`, `frontend/src/assets` and design-token/contrast scripts; official bundle materialization was verified through `fetch:base-release` and `rebuild:from-base`.
 - `VERSION` updated to `0.25.0`; `foundation-release.lock.json` and `docs/PROJECT_INHERITANCE*.md` anchors updated to `pantheon-base-v0.25.0` / `58caed65`.
+- Ops `scripts/harness/check-structure-contract.mjs` frontend layout whitelist updated to accept the inherited `frontend/src/design-system/` directory (matching Base's contract update), so Docs Governance `check:structure` passes with the consumed files.
 
 ## Verification
 
@@ -27,7 +28,7 @@
 - Frontend `npm run type-check`, `npm run lint`, `npm run build` — pass.
 - Backend CGO race (`D:\msys64\mingw64\bin`, `CGO_ENABLED=1`, `go test -race ./...`) with Redis test env loaded and DB DSN unset — all packages pass.
 - Frontend `VITEST_MAX_WORKERS=4 npm run test:unit` — 76 files / 532 tests pass (rerun standalone; an initial run concurrently with Go race hit 1 jsdom 5s timeout due CPU contention, and the affected test passed standalone before full rerun).
-- `npm run check:docs-frontmatter` (593 docs), `npm run check:task-packet`, task index regeneration and `git diff --check` — pass after adding the consumption task packet. A separate `check:harness-docs` pre-existing VERSION_MANAGEMENT_GUIDE link finding remains out of scope.
+- `npm run check:docs-frontmatter` (593 docs), `check:structure` (0 findings across 6831 tracked files), `check:task-packet`, task index regeneration and `git diff --check` — pass after adding the consumption task packet and structure whitelist update. A separate `check:harness-docs` pre-existing VERSION_MANAGEMENT_GUIDE link finding remains out of scope.
 
 ## Preserved Work
 
