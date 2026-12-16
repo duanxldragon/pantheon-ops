@@ -185,6 +185,11 @@ function DagNodeHeader({
 }>) {
   const { t } = useTranslation();
   const titleText = `${nodeIndex + 1}. ${label}`;
+  const statusLabel = runtime
+    ? t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })
+    : '';
+  const durationSuffix = runtime?.durationSec === undefined ? '' : ` · ${runtime.durationSec}s`;
+  const runtimeLabel = `${statusLabel}${durationSuffix}`;
   return (
     <div className="deploy-dag__node-head">
       {useStretchedTrigger ? (
@@ -197,7 +202,7 @@ function DagNodeHeader({
       {runtime ? (
         <Status
           status={runtimeStatusTone(runtime.status)}
-          label={`${t(`business.deploy.task.status.${runtime.status}`, { defaultValue: runtime.status })}${runtime.durationSec === undefined ? '' : ` · ${runtime.durationSec}s`}`}
+          label={runtimeLabel}
           size="small"
         />
       ) : null}

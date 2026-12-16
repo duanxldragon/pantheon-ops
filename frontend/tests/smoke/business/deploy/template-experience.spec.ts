@@ -571,12 +571,29 @@ test.describe('Deploy template experience', () => {
         }
         return true;
       };
+      const canvasLayoutSignature = () =>
+        canvas.evaluate((element) =>
+          Array.from(
+            element.querySelectorAll(
+              '.react-flow__node[data-id], .react-flow__handle, .react-flow__edge[data-id]',
+            ),
+          )
+            .map((item) => {
+              const rect = item.getBoundingClientRect();
+              const id = item.getAttribute('data-id') || item.tagName;
+              return `${id}:${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`;
+            })
+            .join('|'),
+        );
       const waitForCanvasSettled = async () => {
+        let previousSignature = '';
         await expect.poll(async () => {
           if (!(await handlesInsideCanvas())) return false;
-          await page.waitForTimeout(220);
-          return handlesInsideCanvas();
-        }, { timeout: 5000 }).toBe(true);
+          const signature = await canvasLayoutSignature();
+          const stable = signature.length > 0 && signature === previousSignature;
+          previousSignature = signature;
+          return stable;
+        }, { timeout: 5000, intervals: [220] }).toBe(true);
       };
       const connect = async (from: string, to: string) => {
         await waitForCanvasSettled();
