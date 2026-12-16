@@ -103,6 +103,7 @@ business/*
 - Ops allowed-drift 文件（`business.go`/`component_registry.go`/`componentRegistry.ts`/`modules.ts`/`package.json`/`cleanup-generated-modules.mjs`/smoke README）必须以 clean rebuild 合并后的版本为准，不能直接用 Base 快照覆盖 Ops overlay 钩子。
 - 旧 Token 迁移保持数值等价：fine-tuned spacing 使用 `calc(var(--p-space-*) ± ...)`，`--danger-border` 展开为 index.css 同值 `color-mix`，`--border-subtle` 为原本未定义变量按当前无边框 computed 表现映射为 `none`；K8sSyncCenter fallback 使用 `core/theme` 类型化 `primitiveTokens` 的具体十六进制色值（运行态优先读取 computed canonical CSS 变量），保持 ECharts canvas 颜色有效。
 - 共享门禁脚本/测试不能包含与自身检测规则冲突的 legacy 路径字面量（使用组合常量避免架构门禁自匹配）。
+- Ops overlay `frontend/.prettierignore` 同步排除 `src/core/theme/tokens/tokens.generated.css`，避免 pre-commit lint-staged Prettier 改写生成 CSS 导致 `tokens:check` 失配；生成 CSS 保持由 TS Token 源直接生成。
 
 ## Verification Plan
 

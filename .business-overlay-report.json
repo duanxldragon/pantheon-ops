@@ -14844,7 +14844,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/commands.json",
-      "sha256": "93fcd8a88a00bdd3bd00f5a12160ced0a57be04200cdda0d0e2200e4d6ee1067"
+      "sha256": "0d0ff057bfb985fd70ff9c7a718b4e5a9ffb0772aa7162b400cd5ab4927a7225"
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/pr-body.md",
@@ -14852,11 +14852,11 @@
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/review.md",
-      "sha256": "b867fc3fcd44c5ea2e434a39f2c360ce7f5e2d08bbb7df6a72da2a0f694fd4ee"
+      "sha256": "02c48b2b010bc60d9686ede3d0d942dc49f5608c4e9345f1dd9a4b734aba6788"
     },
     {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
-      "sha256": "5727b75ce08afdd6acf3f37f5e3b8bfe43e497805a33daa3f9ccd05b307cae66"
+      "sha256": "eb6d12415f9bc23eec257b23a211b5fca0e5c60cdc0be98736ef5d1aaac57784"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -19792,7 +19792,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
-      "sha256": "d9ac3b23d9b5824e2ea7487b6f39ca88d0daf665e8c2fde8c60c9cb3583a5a10"
+      "sha256": "a90e169028e49db729a4400642d82a767d1424ad1a1ec9886147e481e94d7854"
     },
     {
       "path": "docs/harness/tasks/README.md",

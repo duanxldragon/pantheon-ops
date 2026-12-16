@@ -17,6 +17,7 @@ Branch: `feat/ops-v0260-foundation-and-design-contract` (base main `e4ad51e1`, p
 ## Consumed Changes
 
 - `VERSION` is now `0.26.0`; `foundation-release.lock.json` pins v0.26.0 and Base commit `0845e088...` with official asset checksums.
+- Aligned `frontend/.prettierignore` with Base v0.26.0 so generated `src/core/theme/tokens/tokens.generated.css` is excluded from lint-staged Prettier formatting; regenerated the CSS from TypeScript token source (`npm run tokens:generate`) so `npm run tokens:check` passes on committed content.
 - Shared Base design assets synced from verified official snapshot: `frontend/src/core/theme/{index.ts,utilities.css,tokens/**}` (including `semantic/semanticMode.ts` shared layout), strict `frontend/scripts/{check-design-tokens,check-frontend-architecture,check-contrast,generate-design-tokens}.mjs`, `frontend/config/design-token-baseline.json`, `frontend/src/index.css` canonical import order, `frontend/package.json` prebuild/scripts, `scripts/harness/check-structure-contract.mjs` and `graph-stage.css` canonical `--ds-graph-*` default variables.
 - Legacy `frontend/src/design-system/**` removed from Ops; no active Ops source/scripts/config/tests reference the old path.
 - Ops-specific allowed-drift overlay hooks preserved/merged via clean overlay rebuild (`business.go` overlay init, component registry keys, frontend component/router registry hooks, `frontend/package.json` business smoke scripts, `cleanup-generated-modules` overlay preservation, smoke README business index).

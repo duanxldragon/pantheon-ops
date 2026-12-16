@@ -85,6 +85,12 @@
       "notes": "Business UI contract 0 blocking findings across 149 files; UI tokens exit 0 (0 errors / 6 advisory warnings); checker-wiring 37 checkers / 36 wired / 1 exception / 0 unwired."
     },
     {
+      "command": "frontend/.prettierignore + tokens.generated.css regenerated",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ops overlay .prettierignore now excludes src/core/theme/tokens/tokens.generated.css like Base v0.26.0; regenerated CSS from TS source; npm run tokens:check PASS."
+    },
+    {
       "command": "cd frontend && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:contrast && npm run check:ui-contract",
       "cwd": ".",
       "status": "passed",
