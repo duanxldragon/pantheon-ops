@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "03ea84f1c2d279fb892c42472c15c65d8456c15dad7060ef1a8310962e8b722e"
+      "sha256": "1ee446274ed332ab3215bfb0211780540dfcfd8bf170e88f20fe745b25beb22e"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "e529ff7960a6430ecbe741350a3f85f596890341df81686ecb0f74b7d841f2fa"
+      "sha256": "ee205756b7ae185c90f23caf913bb6955d394a9866d45bb6a587f3623ae6a471"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14584,7 +14584,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase7/commands.json",
-      "sha256": "9eb24d7bbb707f4017543d94efe22202ae233459fcdd7161794cb5f5e377b122"
+      "sha256": "0ab6addeea685871713ea7953c56bc1dd0c1c6a5e0ddd358432be3b7feb17608"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase7/phase7-shots-manifest.json",
@@ -14592,7 +14592,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase7/review.md",
-      "sha256": "26e9646f3dc6e09b823a324461cd8064e9ad80c6c01a84c6d87b25d070cb85b3"
+      "sha256": "1832f47aa4f799ef59ea0e3a2724a50ee87382ffaa4216c47f3d6c7743e01a48"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase7/screenshots/cmdb-resource-list/dark-1280.png",
@@ -14796,11 +14796,11 @@
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/commands.json",
-      "sha256": "a6c4ac3cf71bd06d0710b71d569e27e33479bba524b72a9ef5bc6d4a9de5198d"
+      "sha256": "ba2d6a7adc2d16c51c7f1967c37d54677d13130b7b6d08cf727a8ad878d2f15c"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/review.md",
-      "sha256": "85edaf0fc865df479d48022774378512b26b6dce36740d2945c6dc15cf23ebbd"
+      "sha256": "707dcf2231add75c651dc470bc7cd3f820fa2f26134f384d2e52515370df3071"
     },
     {
       "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/summary.md",
@@ -14817,6 +14817,18 @@
     {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/summary.md",
       "sha256": "c658a94e62050c464941ff98ae18f191b2f38fb7775f1d146578ea20fe668448"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/commands.json",
+      "sha256": "af277b6fabb60bf52321b0952ede85630f9172c86834d075711ebd2bb64ecb99"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md",
+      "sha256": "c0b2327d0972d9472b4ce12ed1ee6f9debf9f0fbc600c31951640184951a17c7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/summary.md",
+      "sha256": "2f8ccc9436a759ba68b38ca775cabc0fe300d51db6cfeb1fd9d90710f552feaa"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -16141,6 +16153,10 @@
     {
       "path": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
       "sha256": "8c682eb0a8c88dc60118ac577df8a73cc445c8d1c4e0e9c6389e812761db0cf2"
+    },
+    {
+      "path": ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
+      "sha256": "7d76a977f5e921b83a1a36d6238c4d7e43fe220b75a3786228d712e279e86911"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -18199,8 +18215,16 @@
       "sha256": "d5c8145c0a613f79b2abbf5dc27273ea7c8536980c85a25327907e740f823dac"
     },
     {
+      "path": "backend/modules/business/opsinit/module.go",
+      "sha256": "e62d9d42f30a48bd72e706cc7c18f3e9c2c131f75e288c0b545f455fb3e54e89"
+    },
+    {
+      "path": "backend/modules/business/opsinit/module_test.go",
+      "sha256": "ebf06b8733e6c516778deaa80daca54e7578b95bd60dbce9ab3a28c231a023f8"
+    },
+    {
       "path": "backend/modules/business/opsinit/opsinit.go",
-      "sha256": "b7b186c55ca5c2c5ae69b86a6abaea58e170807ef453466a2db9e8309c08c255"
+      "sha256": "97b241fc9f586450d80c7f9bd289974a54aa68446586e2b69a5569735f737231"
     },
     {
       "path": "backend/modules/business/retired_modules_overlay.go",
@@ -18364,7 +18388,7 @@
     },
     {
       "path": "backend/modules/system/iam/menu/business_overlay_component_registry.go",
-      "sha256": "b42b72d256708fed8839266be5ccdca5e0399dd3c4ce93018f8e541c6c50eae5"
+      "sha256": "0399e9f4833bdc006b848f00a70ced96a5fae31934852449ba7003ec966e3a8f"
     },
     {
       "path": "backend/modules/system/iam/menu/component_registry.go",
@@ -18516,7 +18540,7 @@
     },
     {
       "path": "business-overlay.json",
-      "sha256": "ab07d24b838baea6d746f622f8ac83432e923e0b30f3b58c09b7b60597680137"
+      "sha256": "9b85dc1b32a9d925388927b6c8506b4f53c095fb4687e28757446369528bd712"
     },
     {
       "path": "config/business-ui-contract-baseline.json",
@@ -18673,6 +18697,210 @@
     {
       "path": "docs/audits/v1.0/pantheon-ops_v1.0冻结前综合评审报告.md",
       "sha256": "d6d0d50ea6f4f460c48a0197d0f88bbf47f22bd61dc944246ec0321e7c811bdf"
+    },
+    {
+      "path": "docs/design-system/audit/OPS_UI_INVENTORY.md",
+      "sha256": "6a5554e06236564e5ecd6002eb3993f2d142e6822a8a83c6e061af00478a8d8b"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/README.md",
+      "sha256": "adbb03713c2841eba21eaa1288e025c153207f7369d6e032d07bdd97c2f9d579"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/baseline-manifest.json",
+      "sha256": "6ca341484056edc8389de273f75ec2fa4fd6946dc9e06437002ffe08626d8c10"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/dark-1280.png",
+      "sha256": "8c4d715fe7b795f2afc0976981cfb251425f0156485c453e75e2b453c3281170"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/dark-1440.png",
+      "sha256": "fc9db9853f8f51d48230a6af9325c0c06e1ee32fa625d6ca68b4eb8e7a8d0e2c"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/dark-390.png",
+      "sha256": "04526963d11966be34c9a883e1c8625c465c0c1435ac3ce415c175af4364062d"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/dark-768.png",
+      "sha256": "7ff3866dfd63784705474a2981429c1d0f69643d5e42789c77e46a3d91f989fb"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/light-1280.png",
+      "sha256": "dacab463a948f36bbbb4d65c314c6d158b0cfac47c75a6b5fa4f710a705993cd"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/light-1440.png",
+      "sha256": "85b19bcb84c792d72e6b629c1afd0b1ae9a0ab92e0251f9ac3196cf645f8511c"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/light-390.png",
+      "sha256": "4b63ec4e9dade5fedde19164e0d08fd7298bb78da4b8490ef3533035350eb85f"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/cmdb-resource-list/light-768.png",
+      "sha256": "6387bb3bedfef85ebbc8e72e2df61c535131ca7e7552fa8be21de4ff09895f9e"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/dark-1280.png",
+      "sha256": "7f8a5d806e507317ea2029ace11e654cde6b3775f6be0fae7ceb9c4827686710"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/dark-1440.png",
+      "sha256": "e649431bed18ce815eb717f37a48dcf1e0b55cab651adfe513103ae26153d305"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/dark-390.png",
+      "sha256": "f69cfa26d08a051613d190a311fef1596b7005ff8c138ce6bf4b72bb93b04fed"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/dark-768.png",
+      "sha256": "c4e92bd4eb9b16eb07e267bf294c97a4298044c9ba0a2565b634c4d591eedb6b"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/light-1280.png",
+      "sha256": "974807e8ca2fbdab23914d54ee4f813fa8f99acd3924318405dec3774f589651"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/light-1440.png",
+      "sha256": "1fe8dfa2d8451c33a333a39adc463f8e7d71c10d1113a5e540d1dd8b49844705"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/light-390.png",
+      "sha256": "b4e87e5fab49062c7e4901b9a7e27afba3ed60ed8da4c02063bb4d7a84153133"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-execution/light-768.png",
+      "sha256": "0a7fb4684fcb6805a6b8e08d5f5361df9fd131c7f9f4797a787a490e74fce986"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/dark-1280.png",
+      "sha256": "a095ace5d884c84aab76299c2377babaa76ac0a567afbdced0c977fe4e151c6f"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/dark-1440.png",
+      "sha256": "7203ceba19f4ef5ecad6e55bed2d9dc850d3464934c4f7bfa6576e8f89ded540"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/dark-390.png",
+      "sha256": "3c186e74d0250fd36972a65c56f5ad0dcc483b1323e06a7dcf4650f9900256ad"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/dark-768.png",
+      "sha256": "882900fbe72d926abf028d8242e4431b6e5aac4663c57a11a92bac70c2014235"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/light-1280.png",
+      "sha256": "90734d1b4d2e115034102f2a8b05c238ae05e05fe2becc593fc99e0404f706fa"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/light-1440.png",
+      "sha256": "c00077f6cc59e5d1151fcc9ce56d5cd35e5856176283f8f99ff2b022a18830cf"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/light-390.png",
+      "sha256": "6300c3a1a6b3b6e53bba646e6dae0defed449b505524bf9eaf8e64b407e19575"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/deploy-template/light-768.png",
+      "sha256": "f1683072e0ba13513099ab09db81dcbf0774d9ba8e26a959ef8a264f3dbd870f"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/dark-1280.png",
+      "sha256": "17bb9bab62603ab8f9da20f7aee54b0758a7d433dd1a9deff9db11f200b1d95b"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/dark-1440.png",
+      "sha256": "6857dad80bd75d22c70de9f6dc764ed068389b1537bb3dedfd4d2d4b4d6c002a"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/dark-390.png",
+      "sha256": "854f1be5ad82c104187ce5b071e7e36f1900650165821a31aa96a2401c678d93"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/dark-768.png",
+      "sha256": "2f7139ac396f81defcf694619929ae1a5e06d4f78ff85200c1eeab92f1048962"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/light-1280.png",
+      "sha256": "c2e1608bf99b494596532c4dcce4ab9648a4def320b62f876401562312b7f0a9"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/light-1440.png",
+      "sha256": "3641d63f9387f37ac35e1c87fc805b17c9f411ee99357b5bb8fd516c7e70a0ee"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/light-390.png",
+      "sha256": "fcf36c8109bd07a37bebc7136ec97291e03ca40f0c4c3eb08ce4ca1ee26940a0"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/k8s-workload/light-768.png",
+      "sha256": "eafd894db062af3a109c341573f1792d370c6dd9be0040bf9864e9223fc68253"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/dark-1280.png",
+      "sha256": "f83c1cc2f9b8567c375e06d16c460405a1e5c33cba42129e3c808e64ca154334"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/dark-1440.png",
+      "sha256": "fdd72aa38df8d9feb7ceb8cc5336652d0f57f7cede71d2f00bfeb3527116fd0e"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/dark-390.png",
+      "sha256": "05ead7cd7309b3dadf49fe2109d2f92a0ab1a1e08d82a1bedcfb0f9d0e1b45e8"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/dark-768.png",
+      "sha256": "b58e996b7dfc844a4e5647421ef4ab18268a9012d0f0ca1dd7055e455dba22f6"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/light-1280.png",
+      "sha256": "2bfcefe6796597eb8ee02fc7b5539db3d9dfb49c69b6566b1a4d2bb0fed9e41d"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/light-1440.png",
+      "sha256": "7f86152401146c6d984a0bcca696ea513b21aa469fcd897f0f2ab377717c2cd0"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/light-390.png",
+      "sha256": "1978fd658c613d091909cac09407797a8298705b5ee882dbaf59616121fcbb64"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/observability-center/light-768.png",
+      "sha256": "40e8d5645a1b988184696825a590fdd9e097e12faa852185dc8620a831a01b9b"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/dark-1280.png",
+      "sha256": "7537b828174e2c95e4e521bd3c8f17f060041c56aa71e5b872f6ec9bc683ccf9"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/dark-1440.png",
+      "sha256": "588b91145a0fb49efee821ad1b2ef955d15e2f5b329c99da1356d9f98e94a651"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/dark-390.png",
+      "sha256": "982f6f706f036cfcb8cf09596f71ed9ecfc9001296a35a19cb34603ea0a04b87"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/dark-768.png",
+      "sha256": "bec2bb02dff55274035591f6e7f5dfe81509acfda4e93aa150b079dacd74d89e"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/light-1280.png",
+      "sha256": "9f3e33bcab178cdb05061a9b76ebee93fe30d8256bdd04353d91f17883c2e38b"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/light-1440.png",
+      "sha256": "ae05212184e44161f82700a604da0be08686de0e0edc516f1a917450dc500f2d"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/light-390.png",
+      "sha256": "7900d92bfe926f9da356f86e45ca33a988b46691c85bed1a8a798faaa3c3f685"
+    },
+    {
+      "path": "docs/design-system/evidence/baseline/service-catalog/light-768.png",
+      "sha256": "1b7967e01124881a492d4c49584366642ebba1294508441a0fbd57beaad67c3f"
     },
     {
       "path": "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.en.md",
@@ -19519,6 +19747,10 @@
       "sha256": "2e6eded97b33b0641ffaa872ef12cc6852b948d6f4a87f842c7b805400bd28b0"
     },
     {
+      "path": "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
+      "sha256": "5bdb6be4599f0326965aaea87755dd638ac43dab0c52de9bfbdd74df1bcdd9d9"
+    },
+    {
       "path": "docs/harness/tasks/README.md",
       "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
@@ -19832,7 +20064,7 @@
     },
     {
       "path": "frontend/src/core/router/businessOverlayComponentRegistry.ts",
-      "sha256": "c3c7d8635358947b1cdb0ebdecad3787fb5983bea501a47aa70cf2faf4613a11"
+      "sha256": "5e7a5fe77eb63dcab40afafaf45877f4da055bf370cd39ecf6e7be305ec2bcc8"
     },
     {
       "path": "frontend/src/core/router/componentRegistry.ts",
@@ -19844,23 +20076,23 @@
     },
     {
       "path": "frontend/src/i18n/resources/business/en-US.ts",
-      "sha256": "c5e42d6cd63f19c797008550f15faffb7d45b9ff2f1e0eb38bc20fc39d84d58e"
+      "sha256": "b2fbef1674bdceecfb10a24de382d6ed4c6b4be6af8da302c443969957c48a88"
     },
     {
       "path": "frontend/src/i18n/resources/business/fr-FR.ts",
-      "sha256": "a645df2d1d680499468ad467da1d2e1758eb433f1139d0530af69f9c50cfabb1"
+      "sha256": "2bd02bd73bd024b58e815e26d89f7ce3606ca8a9323728ca718e2803a50e4ea3"
     },
     {
       "path": "frontend/src/i18n/resources/business/ja-JP.ts",
-      "sha256": "d53b08582fe406fdc87c96b89e21ca847c0498a4664d92c63b5520363b825441"
+      "sha256": "e87d3131bad85b80c96998cc9998fa8ceddc95cc4cf08ed35d6eadf0842fa8f6"
     },
     {
       "path": "frontend/src/i18n/resources/business/ko-KR.ts",
-      "sha256": "5c7d0da95512d2879f59b54f468f317cc15fb16996e246d1a3d601f285d70010"
+      "sha256": "6c4453e41b43925d6cea0f02a4a241d5aef534ecace06abaf3d6c533816eed77"
     },
     {
       "path": "frontend/src/i18n/resources/business/zh-CN.ts",
-      "sha256": "d238716e9a39fbc2e0723383fea2d1287a42ab303352101f7a73aca772365d88"
+      "sha256": "2dc3a96b27ad83bbd4e1cb96ddf0e408396fa52f7a200efdd7b858a20f42b803"
     },
     {
       "path": "frontend/src/i18n/resources/en-US.ts",
@@ -20459,6 +20691,42 @@
       "sha256": "93ce3c8e545fe43807f769d854b1c85fbc7751b64d1514f21b9aef9b3508f222"
     },
     {
+      "path": "frontend/src/modules/business/opsinit/OpsWorkbench.tsx",
+      "sha256": "b8ca060f3e394ab6ce6d86e4b535d740837f8e53f0c9684c0b519d9e33918319"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/api.ts",
+      "sha256": "e084a30830e83c05bc6848871bf8d46ba51cefa1d51a87830b875ade7c245540"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/index.ts",
+      "sha256": "354e581bbfdde45a556443d8c83faf7d9506935bea63c31074bf75fa49076117"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/locales/en-US.json",
+      "sha256": "7a8502ddd3b9d92b8168ad4c4ad1b2ac7f8478c58fbd126566657aa3f49556f2"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/locales/fr-FR.json",
+      "sha256": "6ef0808d0b36385209ebdd0bb911a70283a835719e09e02a01baf28075b336d3"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/locales/ja-JP.json",
+      "sha256": "3080a76f7242e5590a710b29c41b73f3fd6ce76df57b7fe955efe5e202182d2d"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/locales/ko-KR.json",
+      "sha256": "d5eebf9a5b6be11a5ec804022acb756deeea84d09902abb4114730228afe8597"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/locales/zh-CN.json",
+      "sha256": "eade8345edba7278e2f01facbe0e283ff02a044c029916edb16fba5a8e69cf6f"
+    },
+    {
+      "path": "frontend/src/modules/business/opsinit/ops-workbench.css",
+      "sha256": "511a85952dfc27a2415eafd506a8633d905ce722ff6ebbc91c0b1671d391ccdb"
+    },
+    {
       "path": "frontend/src/modules/business/service/ServiceCatalog.tsx",
       "sha256": "e390ed184a26b979ab66f0e836eceddfc73d1dddf83d6951d2a4d27c095e695f"
     },
@@ -20608,7 +20876,7 @@
     },
     {
       "path": "frontend/src/modules/businessOverlay.ts",
-      "sha256": "aba90c3f0d3667ccc5e7fb0fa7f42e394f8273290277e400a738422258797b28"
+      "sha256": "a34ee4a7866f8ba75b3b40c132f6140a9c5d5b83164a888786021c986d2439de"
     },
     {
       "path": "frontend/tests/smoke/README.md",
@@ -20793,6 +21061,10 @@
     {
       "path": "frontend/tests/unit/business/operational/tempo-query-state.test.tsx",
       "sha256": "ef512dd6e3ce506f729b1f774956dbf4acdadcef8196588e07343454471f9431"
+    },
+    {
+      "path": "frontend/tests/unit/business/opsinit/ops-workbench.test.tsx",
+      "sha256": "7fa47a7e897a5f3e9b547b77265326fe30b15ca1d96d51022f244dea67b85c45"
     },
     {
       "path": "frontend/tests/unit/business/remediation-regressions.test.tsx",

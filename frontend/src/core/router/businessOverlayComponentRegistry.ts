@@ -44,4 +44,5 @@ export const businessOverlayComponentRegistry = {
   'business/filedist/DistributionTaskList': defineRegistryEntry(() => import('../../modules/business/filedist/DistributionTaskList')),
   'business/filedist/FiledistDetail': defineRegistryEntry(() => import('../../modules/business/filedist/FiledistDetail')),
   'business/cicd/argocd/ArgoCDList': defineRegistryEntry(() => import('../../modules/business/cicd/argocd/ArgoCDList')),
+  'business/opsinit/OpsWorkbench': defineRegistryEntry(() => import('../../modules/business/opsinit/OpsWorkbench')),
 } satisfies Record<string, RegistryEntry>;

@@ -116,6 +116,8 @@
     "docs/designs/PLATFORM_SRE_EVOLUTION_PLAN.md",
     "docs/harness/failure-registry.md",
     "docs/harness/tasks",
+    "docs/design-system/audit/OPS_UI_INVENTORY.md",
+    "docs/design-system/evidence/baseline",
     "scripts/address-github-feedback.mjs",
     "scripts/business-overlay",
     "scripts/check-duplication.mjs",
@@ -206,6 +208,10 @@
     {
       "export": "ObservabilityModule",
       "importPath": "./business/observability"
+    },
+    {
+      "export": "OpsInitModule",
+      "importPath": "./business/opsinit"
     }
   ],
   "components": [
@@ -336,6 +342,10 @@
     {
       "key": "business/cicd/argocd/ArgoCDList",
       "importPath": "../../modules/business/cicd/argocd/ArgoCDList"
+    },
+    {
+      "key": "business/opsinit/OpsWorkbench",
+      "importPath": "../../modules/business/opsinit/OpsWorkbench"
     }
   ],
   "businessSmokeScripts": [

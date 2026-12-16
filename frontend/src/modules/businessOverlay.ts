@@ -7,6 +7,7 @@ import { FiledistModule } from './business/filedist';
 import { K8sModule } from './business/k8s';
 import { CICDModule } from './business/cicd';
 import { ObservabilityModule } from './business/observability';
+import { OpsInitModule } from './business/opsinit';
 
 export const overlayBusinessModules: ModuleConfig[] = [
   CmdbModule,
@@ -17,4 +18,5 @@ export const overlayBusinessModules: ModuleConfig[] = [
   K8sModule,
   CICDModule,
   ObservabilityModule,
+  OpsInitModule,
 ];

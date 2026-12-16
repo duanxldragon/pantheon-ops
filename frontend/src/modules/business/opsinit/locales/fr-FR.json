@@ -1,0 +1,23 @@
+{
+  "app.workspace.ops": "Console d’exploitation",
+  "business.opsinit.workbench.title": "Poste de travail exploitation",
+  "business.opsinit.workbench.subtitle": "Voir les déploiements en échec à traiter et les entrées d’exploitation autorisées.",
+  "business.opsinit.workbench.refresh": "Actualiser",
+  "business.opsinit.workbench.failedTasks": "Déploiements en échec",
+  "business.opsinit.workbench.failedTasksDesc": "Déploiements récemment échoués ; ouvrir la même tâche et le nœud en échec",
+  "business.opsinit.workbench.failedTasksEmpty": "Aucune tâche de déploiement en échec",
+  "business.opsinit.workbench.failedBadge": "Échec",
+  "business.opsinit.workbench.openTask": "Ouvrir la tâche",
+  "business.opsinit.workbench.unassignedService": "Aucune instance de service",
+  "business.opsinit.workbench.unassignedScope": "Aucun domaine métier",
+  "business.opsinit.workbench.loadError": "Échec du chargement des déploiements. Réessayez plus tard.",
+  "business.opsinit.workbench.emptyEntries": "Aucune entrée d’exploitation disponible. Demandez les permissions métier à un administrateur.",
+  "business.opsinit.entry.deploy": "Tâches de déploiement",
+  "business.opsinit.entry.deployDesc": "Suivre la progression et récupérer les échecs",
+  "business.opsinit.entry.k8s": "Charges de travail Kubernetes",
+  "business.opsinit.entry.k8sDesc": "Repérer les charges anormales par espace de noms",
+  "business.opsinit.entry.alerts": "Centre d’alertes",
+  "business.opsinit.entry.alertsDesc": "Traiter les alertes actives et les silences",
+  "business.opsinit.entry.cmdb": "Inventaire des hôtes",
+  "business.opsinit.entry.cmdbDesc": "Voir les actifs et la couverture de collecte"
+}

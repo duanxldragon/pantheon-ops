@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-wip-opsinit-and-design-system",
+  "title": "Integrate Ops WIP: opsinit workbench module, overlay registry and Ops design-system baseline evidence",
+  "goal": "Integrate the remaining uncommitted pantheon-ops WIP without losing user work: register and seed the opsinit Operations Workbench frontend/backend module across menu, i18n and component contracts; commit the overlay registry wiring; preserve Ops UI inventory and 48-shot baseline evidence with valid documentation metadata; refresh overlay/harness bookkeeping and pass all Ops gates.",
+  "status": "completed",
+  "closedAt": "2026-12-16",
+  "disposition": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/*",
+    "platform"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-16-ops-design-system-phase8"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
+  "baseline": {
+    "mainCommit": "16e676f35a8fb3cb9c7e9b210023679a5efa4579",
+    "foundationVersion": "pantheon-base-v0.25.0",
+    "foundationCommit": "58caed654bd2c04b24809152a88f8cb75c333b96"
+  },
+  "scope": {
+    "in": [
+      "Register the opsinit frontend module (Operations Workbench) with menu/i18n/route/component contracts and permission-gated entries",
+      "Add the backend opsinit menu/i18n seed module, admin bindings, component whitelist entry and idempotent seed tests",
+      "Regenerate Ops business i18n fallbacks for all five locales from module locale JSON",
+      "Preserve and declare the Ops UI inventory and 48-shot baseline evidence under docs/design-system",
+      "Refresh STATUS/TASK_INDEX/.business-overlay-report.json, task packet, verification evidence and independent review"
+    ],
+    "out": [
+      "Changes to pantheon-base shared product source, new Foundation Release or lock updates",
+      "Replacing AppDrawer deep-link contracts with inline master-detail layouts",
+      "Removing or rewriting historical Phase 7/8 evidence or Ops baseline screenshots",
+      "Changing database migrations, API endpoints or deploy task contracts beyond menu/i18n seed registration"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/opsinit/module.go",
+      "backend/modules/business/opsinit/module_test.go",
+      "frontend/tests/unit/business/opsinit/ops-workbench.test.tsx",
+      ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
+      "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
+      ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/summary.md",
+      ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/commands.json",
+      ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/opsinit/opsinit.go",
+      "backend/modules/system/iam/menu/business_overlay_component_registry.go",
+      "frontend/src/modules/business/opsinit/index.ts",
+      "frontend/src/modules/business/opsinit/OpsWorkbench.tsx",
+      "frontend/src/modules/business/opsinit/ops-workbench.css",
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "frontend/src/modules/businessOverlay.ts",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "docs/design-system/audit/OPS_UI_INVENTORY.md",
+      "docs/design-system/evidence/baseline/README.md",
+      "business-overlay.json",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/commands.json",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/review.md",
+      ".harness/evidence/2026-12-16-ops-design-system-phase8/commands.json",
+      ".harness/evidence/2026-12-16-ops-design-system-phase8/review.md"
+    ],
+    "doNotTouch": [
+      "backend/modules/system/i18n/builtin_locale_resources.json",
+      "foundation-release.lock.json",
+      "frontend/src/modules/system/**",
+      "backend/pkg/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 opsinit frontend module is fully wired: route/menu/component key/namespace/permission and action gating follow existing Ops contracts and use shared Base primitives.",
+    "A2 Backend opsinit menu/i18n seed module registers through contracts.RegisterBackendModules, seeds idempotently, and binds the admin permission; menu/i18n/component whitelist fields match frontend and pass menu contract.",
+    "A3 All five generated business fallback locale files include opsinit keys; i18n scope/hardcode/generated checks pass.",
+    "A4 docs/design-system inventory and all 48 baseline PNGs plus manifest are preserved; doc metadata passes check:docs-frontmatter; business-overlay manifest/report include the files.",
+    "A5 Frontend type-check/lint/unit/build, backend Go tests (including opsinit/menu), shared-drift, overlay, inheritance, docs/structure/harness gates pass; independent read-only review recorded and WIP has no leftovers."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd frontend && npm run check:menu-contract && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run check:ui-contract && npm run check:shell-visual-contract && npm run check:import-path-case",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "cd backend && go test ./modules/business/opsinit/... ./modules/system/iam/menu/...",
+      "npm run check:shared-drift && npm run check:business-overlay && npm run test:business-overlay && npm run check:inheritance-contract",
+      "npm run check:docs-frontmatter && npm run check:structure && npm run check:encoding && npm run check:ui-tokens",
+      "npm run check:task-packet && npm run check:harness-evidence && npm run check:harness-review && npm run check:harness-encoding"
+    ],
+    "runtimeEvidence": [
+      "Reuse preserved Phase 7 48-shot live screenshot evidence referenced by docs/design-system/evidence/baseline (identical baseline set); no new UI runtime capture required beyond Phase 7 evidence."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "Integrate existing user WIP faithfully; minimal contract/i18n/bookkeeping fixes only.",
+    "reviewerPosture": [
+      "verify no user WIP was lost and all 48 baseline PNGs + manifest remain",
+      "verify menu/permission/i18n/component contracts between frontend, backend and generated fallbacks",
+      "verify Go seed idempotency and admin bindings, frontend shared primitive usage, gates and bookkeeping"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: process uncommitted Ops WIP (opsinit/, overlay registry changes, docs/design-system/) and ensure pantheon-ops has no omissions."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-wip-opsinit-and-design-system/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "none"
+  }
+}
