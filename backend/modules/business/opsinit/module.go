@@ -55,7 +55,7 @@ var opsInitMenuSeeds = []opsInitMenuSeed{
 		Icon:      "dashboard",
 		RouteName: opsInitWorkbenchRouteKey,
 		Module:    opsInitModuleKey,
-		Sort:      1,
+		Sort:      100,
 	},
 }
 

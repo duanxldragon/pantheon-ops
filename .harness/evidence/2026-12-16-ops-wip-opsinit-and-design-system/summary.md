@@ -31,6 +31,8 @@ Branch: `feat/ops-wip-opsinit-design-system` (base `main` `16e676f35a8fb3cb9c7e9
   - P1: `business-overlay.json` now declares `OpsInitModule` in `frontendModules` and `business/opsinit/OpsWorkbench` in `components`; clean rebuild regenerates matching registry files and report includes all new docs/opsinit paths.
   - P1: opsinit admin seed now uses `tenant.PlatformGlobalTenantID` and `rbacbind` tenant-scoped join-table helpers; test DDL uses composite tenant keys and asserts tenant isolation.
   - P2/P3: historical review verdicts normalized, harness gates recorded, final bookkeeping refreshed after review, and failed-task detail navigation gated on `business:deploy:task:detail` with read-only fallback.
+- **CI Smoke Sanity follow-up (system menu ordering)**:
+  - PR #276 CI `Smoke Sanity` failed in `tests/smoke/system/system-iam.spec.ts` because the new top-level `/ops/workbench` menu with `Sort: 1` shifted the paged `/system/access` row off page 1 of the IAM menu table. Changed the opsinit menu seed `Sort` to `100` so it appends after existing top-level system/business menus; re-ran opsinit real-MySQL tests and full CGO `go test -race ./...`; pushed follow-up commit to rerun CI.
 
 ## Verification Results
 

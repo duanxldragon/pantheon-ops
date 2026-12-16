@@ -68,7 +68,7 @@
       "command": "go test -count=1 ./modules/business/opsinit/... (PANTHEON_TEST_DSN_REQUIRED=true, local MySQL from .env.local)",
       "cwd": "backend",
       "status": "passed",
-      "notes": "opsinit package passed with real MySQL after tenant-scoping follow-up (1.865s), including TestSeedOpsInitModuleIsIdempotent and dashboard provider tests."
+      "notes": "opsinit package passed with real MySQL after tenant-scoping and sort=100 follow-ups (9.221s final), including TestSeedOpsInitModuleIsIdempotent and dashboard provider tests."
     },
     {
       "command": "go test -count=1 ./modules/system/iam/menu/... (PANTHEON_TEST_DSN_REQUIRED=true)",
