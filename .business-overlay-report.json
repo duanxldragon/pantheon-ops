@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "96d64ca4d5bbc74cbbbb99664399cd9aa55444de5872987e91343095cfa6fd95"
+      "sha256": "03ea84f1c2d279fb892c42472c15c65d8456c15dad7060ef1a8310962e8b722e"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "468150a0793d1a365043b4b8fa98e63874023090948ecfb5a6ae930f6d5778c0"
+      "sha256": "e529ff7960a6430ecbe741350a3f85f596890341df81686ecb0f74b7d841f2fa"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14791,6 +14791,22 @@
       "sha256": "3d2eccd10ce7cfc0e1ae6f385009f7fe78ed635833d13b3c66904b6f89b93dda"
     },
     {
+      "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/acceptance-matrix.md",
+      "sha256": "a243339c718b1a52eaf7361d860fe1bd8ce2a4ca917c9482eba84c10c224f8c8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/commands.json",
+      "sha256": "a6c4ac3cf71bd06d0710b71d569e27e33479bba524b72a9ef5bc6d4a9de5198d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/review.md",
+      "sha256": "85edaf0fc865df479d48022774378512b26b6dce36740d2945c6dc15cf23ebbd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-16-ops-design-system-phase8/summary.md",
+      "sha256": "2f45273173db37bc0d466525f17569b53de41018fd7ef4eeca46bca60abd3611"
+    },
+    {
       "path": ".harness/evidence/2026-12-16-ops-v0250-foundation-consumption/commands.json",
       "sha256": "91e893cb33ee7c5029f1d4f970fd3de92432126ec073d1b2ce559c8bebd1d5ef"
     },
@@ -16117,6 +16133,10 @@
     {
       "path": ".harness/tasks/2026-12-16-ops-design-system-phase7/manifest.json",
       "sha256": "8604710ecd00f1663b65759e625262c71ecca6db793c54dae6f6f615fa1e9cdf"
+    },
+    {
+      "path": ".harness/tasks/2026-12-16-ops-design-system-phase8/manifest.json",
+      "sha256": "b34b3f6faae34109d013e0d100a4c6ca61be0ee99a449a7e937b43a38612358f"
     },
     {
       "path": ".harness/tasks/2026-12-16-ops-v0250-foundation-consumption/manifest.json",
@@ -19489,6 +19509,10 @@
     {
       "path": "docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md",
       "sha256": "6536165a0c85d4aed91180355517b51fb826947579a431b31652d566eefc393a"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-16-ops-design-system-phase8.task.md",
+      "sha256": "b0e1b38f22db2ee1d428b250784b861aa032eb80ca16917eb761a5c8d5f3d1cc"
     },
     {
       "path": "docs/harness/tasks/2026-12-16-ops-v0250-foundation-consumption.task.md",

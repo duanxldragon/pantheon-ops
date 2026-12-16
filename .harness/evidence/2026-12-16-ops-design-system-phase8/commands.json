@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-design-system-phase8",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.25.0",
+    "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+    "phase7MergeCommit": "02cfea32501566b76b30fb5a6203a7c6e4d1706c",
+    "branch": "feat/ops-design-system-phase8"
+  },
+  "commands": [
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "955 shared files compared, 945 identical, 10 allowlisted drift, 457 business-overlay skipped, 36 migrations verified."
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared overlay paths verified."
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61/61 overlay tests passed."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm run check:ui-tokens",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Exit 0 with 0 errors and 18 advisory warnings (6 Modal.confirm direct usage, 12 hardcoded rgb() color literals in pre-existing business code)."
+    },
+    {
+      "command": "npm run check:ui-quality-gate",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict UI quality gate: 0 findings."
+    },
+    {
+      "command": "npm run check:structure",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure contract: 0 findings across 6889 tracked files."
+    },
+    {
+      "command": "Read-only Phase 7 manifest/file verification",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "48 shots, 6 pages, 2 modes, 4 widths, 48 unique, 0 missing, 0 empty, 0 overflowX, 0 console errors, 0 color mode mismatch."
+    },
+    {
+      "command": "Base npm run tokens:check / check:design-tokens / check:contrast / check:ui-contract / check:shell-visual-contract / check:ui-quality-gate",
+      "cwd": "pantheon-base (frontend or root)",
+      "status": "passed",
+      "notes": "Token sync pass; design-token report mode pass (advisory findings); AA contrast pass 4 themes x light/dark; UI contract 336 files 0 findings; shell visual contract pass; strict UI quality gate 0 findings."
+    },
+    {
+      "command": "Base targeted Vitest (tokens/layoutPrimitives/ChartBox/CodeDiffViewer/forms/columnFormatters)",
+      "cwd": "pantheon-base/frontend",
+      "status": "passed",
+      "notes": "7 files / 38 tests passed with VITEST_MAX_WORKERS=4."
+    },
+    {
+      "command": "Base npm run check:docs-frontmatter / check:task-packet / check:structure",
+      "cwd": "pantheon-base",
+      "status": "passed",
+      "notes": "Frontmatter pass (542 docs); task packet pass (review.md pending until independent review); structure 0 findings across 5130 tracked files."
+    }
+  ]
+}
