@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-ui-regression",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.0",
+    "baseCommit": "0845e088589d51a555055302480b9f8f1e220be8",
+    "branch": "feat/ops-v0260-ui-regression",
+    "consumptionMainCommit": "a0e6dceb4cb572a322909ce6950963f3b50b5e87",
+    "matrixRecords": 255,
+    "screenshotFiles": 255
+  },
+  "commands": [
+    {
+      "command": "npx playwright test tests/__ui_regression_capture_v2.spec.ts --config playwright.config.ts --reporter=line (17-page matrix)",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "1 passed (18.8m), exit 0; 17 pages x 8 states x Light/Dark x 4 viewports = 255 records / 255 PNG; failures=[]; overflowX>1=0; pageErrors=0; consoleErrors=0; resolved theme/mode mismatches=0; Service Catalog real backend app/service seeded and cleaned up."
+    },
+    {
+      "command": "python .harness/evidence/2026-12-17-ops-ui-regression/compare-pre-post.py (Phase 7 pre-migration 48 PNG vs final 255 PNG at 1440x900 Light/Dark)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "12 overlapping page/mode pairs compared; changed% 5.72-21.69, meanDiff% 1.51-5.42 (Service Catalog after clean recapture 13.66/1.85 light and 6.10/1.38 dark); differences explained by data/time/refresh updates and normalized normal states (pre Service Catalog skeleton, pre Observability 403, post K8s normal data, ArgoCD flow graph); pre screenshots preserved untouched."
+    },
+    {
+      "command": "npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "10 passed (43.7s); real backend host/group lifecycle, relations, labels/status/members cleanup, mobile viewport."
+    },
+    {
+      "command": "npm run test:smoke:business:service",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "22 passed (3.5m); catalog desktop/mobile, lifecycle, filters/pagination, forms, permissions, deep links."
+    },
+    {
+      "command": "npm run test:smoke:business:observability",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "5 passed (42.7s); target/datasource/rule lifecycle, mobile centers, file dist flows, synthetic host CMDB/bizscope/deploy task."
+    },
+    {
+      "command": "npm run test:smoke:platform:contracts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "21 passed (2.1m); shell visual contract, filter/governance rhythm, dialogs, narrow mobile layout/pagination."
+    },
+    {
+      "command": "npm run test:smoke:business:k8s",
+      "cwd": "frontend",
+      "status": "failed",
+      "notes": "7 passed / 13 failed (1.4m); all 13 failures are the same pre-existing expectNoVisibleK8sI18nKeys assertion matching sidebar raw key operations.k8s.pod.menu, missing in Ops zh-CN resources at pre-migration e4ad51e1 and visible in pre-migration Phase 7 screenshot k8s-workload/light-1440.png. Unrelated to v0.26 directory/token governance; no i18n edit made."
+    },
+    {
+      "command": "npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "764 files scanned / 190 business files / lock pantheon-base-v0.26.0; 4/4 tests pass."
+    },
+    {
+      "command": "npm run check:inheritance-contract && npm run check:encoding && npm run check:docs-frontmatter && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Inheritance 0 findings/0 warnings; encoding 0 findings across 5733 scanned files; docs frontmatter 600 docs; business overlay 54 declared paths."
+    },
+    {
+      "command": "npm run check:structure && npm run check:task-packet && node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-ui-regression/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-ui-regression/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final staging/review materialization executed: structure 0 findings across 7245 tracked files; task packet PASS; evidence/review strict PASS."
+    }
+  ],
+  "knownGaps": [
+    "test:smoke:business:k8s has 13 pre-existing failures caused solely by missing Ops zh-CN key operations.k8s.pod.menu present in sidebar menu seed before v0.26 migration (also visible in pre-migration Phase 7 screenshot k8s-workload/light-1440.png); unrelated to this governance task and not edited here.",
+    "Local DB lacks K8s/ArgoCD/Observability seed data; capture uses documented stable route mocks with real DTO shapes for those 5 pages, marked per page in manifest dataSource/dataNote.",
+    "Inherited Base exceptions unchanged: stale theme-baseline snapshot (2026-09-24 vs 2026-10-26 UI copy) and 36 status-color contrast advisory warnings with 2027-03-31 deadline.",
+    "Non-required external Automate Solo PR workflow fails due missing RELEASE_GATE_TOKEN (pre-existing external; required checks unaffected)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-ui-regression/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-ui-regression.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-ui-regression/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-ui-regression/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-ui-regression/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
+}

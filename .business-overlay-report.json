@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "8cd71652e6820947699b5bd0205bfc84e24d5851e68fa7e0f40ad0f2647fb964"
+      "sha256": "ce3f73c6078bda77fc2b8cde542499d50e799b5ab3bb5ece4737bdf6dfb41814"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "bfd6e8810200922fe12af30f483e71916fcb67dd6daf288b56f86ce6c6b691f9"
+      "sha256": "5095a2722c80b208ac8db3854d8c98162210944d9d4afab7450a864c3997eba5"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14843,6 +14843,1058 @@
       "sha256": "2f8ccc9436a759ba68b38ca775cabc0fe300d51db6cfeb1fd9d90710f552feaa"
     },
     {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/analyze-final-matrix.mjs",
+      "sha256": "2d3afd2a83de5beae199be16658fc7a151a30526e67ae1123930737a93d45c12"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/capture.spec.ts",
+      "sha256": "037dce69a4fa492ccba690b8162763f2cfe5bd2f0892a0db37e6769493056251"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/commands.json",
+      "sha256": "69505a1dfb00c3d11d82a27145ba0ddf51b81d3765664266dcbdac5619654d02"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/compare-pre-post.py",
+      "sha256": "f6a31fb19e3711ffb16735c8663ea9d9a5cf83a129308c6d24520c752c046aed"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/pr-body.md",
+      "sha256": "dd0dedb37d321bf71980842d2b15da7228af6b00742329926ce76022f67107eb"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/review.md",
+      "sha256": "fad2f3195dab81fd60340673b95f98f063e20c87b5c3487cd7059644a6901f3b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/empty-light-1440x900.png",
+      "sha256": "6f34f70738cde35bf7923577eafcde67f4c9b2a194129b659543705fc862f955"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/error-light-1440x900.png",
+      "sha256": "eda924c9f18ec76992094b5b9b9a1ed5cce08fb8159afe3071ef28378a7a359f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/forbidden-light-1440x900.png",
+      "sha256": "b692f73c419c33982fc027dc28043d9a76a044fef1288d47e977c3fdc7860165"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/large-light-1440x900.png",
+      "sha256": "fc14dbb9af49ee2cb79fd09d7262aa4509c491fc636009ffab0e0188443e7f71"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/loading-light-1440x900.png",
+      "sha256": "367d0b23fff42d6f903c8ce36e9df2268ffbe94a6bf45916cfd130614d42c613"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/long-light-1440x900.png",
+      "sha256": "86e5a866b8bc86fd11923c6e1aff05ef2fafceec9b76ce0ffece70c48f158bb4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-dark-1024x768.png",
+      "sha256": "90fe1d0ed5e7bbd59c2c493ed0410103774b2f394034ad4de9165877d1d27471"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-dark-1440x900.png",
+      "sha256": "236a70fc175dc44029e33d8d891c555da13cccc9b99f37b91d969589badc7f8b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-dark-1920x1080.png",
+      "sha256": "0edcde896f4dc23d574032439b3ace171f22094d3059eeb9d0ed6ad8e46e6d38"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-dark-390x844.png",
+      "sha256": "1ca0843c2d5e9a52ec57e96fc902d3d23b66ba228bc66a1a4bea4526e7a55c75"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-light-1024x768.png",
+      "sha256": "be78f366cd062177657d3677768e42ed1cab80227a736d32bc09ea72c6040e7c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-light-1440x900.png",
+      "sha256": "86e5a866b8bc86fd11923c6e1aff05ef2fafceec9b76ce0ffece70c48f158bb4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-light-1920x1080.png",
+      "sha256": "ea8abc7f680456a1009fd1efcbeb1e66dbe1d821a77185bdf40cd7ab6a58821f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/normal-light-390x844.png",
+      "sha256": "96ba1d87f9a3704aa7e277ed0b1a427b812292e8ad74fcffd711b1cd7da97fa5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dashboard/partial-light-1440x900.png",
+      "sha256": "505bbd5f16bd914d8249cfba9febe1cbf8f78f6267391e405f656068be3e29a8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/empty-light-1440x900.png",
+      "sha256": "ac8056b821e94ae2bc22954fea1fffebe021274a4e7b633179e63e5ef19330c0"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/error-light-1440x900.png",
+      "sha256": "796f1e21ef8f895bc692c02ce8c4385d9f24aecbbab9d7267bd6dbea2528d249"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/forbidden-light-1440x900.png",
+      "sha256": "9eae7b77340c3b82b0f031fe30fd5dd26cfd1435b9077bef902913da0aecd652"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/large-light-1440x900.png",
+      "sha256": "45677a8d2942d2a0f3fe064a6b4977e8172fdd3297b6382aab5d5cb92ceb7095"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/loading-light-1440x900.png",
+      "sha256": "7ee320297d47decf298a99f22eae6967003047226e5791f5950716a03555dea4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/long-light-1440x900.png",
+      "sha256": "303ce6fd7c0908f1ab23452722abaf0f3adedfc5399d6919bd28c3655ab53159"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-dark-1024x768.png",
+      "sha256": "0bc63525b06e45d99c4e54527e2a1dd8e10ee780e2e653ada491f51fb92ca124"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-dark-1440x900.png",
+      "sha256": "fcc55c2e0be95e01aefe8441b0d3a81b279a65227a904023b4037971c527826b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-dark-1920x1080.png",
+      "sha256": "c69b85cf6507fec32b11840aba6ff11457255f5cfe70632517e62e01547f717b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-dark-390x844.png",
+      "sha256": "5a62aaa188a26e7402e87d1fa02e724f9cf9a0c05f16aec27290e9a56945e7f2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-light-1024x768.png",
+      "sha256": "574b54264f78e78809ddf61e80a450b775e924294a7ffa48405cfac322112937"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-light-1440x900.png",
+      "sha256": "127912b3b78413ec007cb7bb1142d890961f794379e88f016eb7ac3a68fa1d9c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-light-1920x1080.png",
+      "sha256": "19fde0854fec386e3b38a94371920edb97f06c42b54b16347c864f78e32f91c7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/normal-light-390x844.png",
+      "sha256": "e7e994a2e526420bc9fa88934ddb4d98bda76261a9edd86244c7dff96672a741"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-dept-list/partial-light-1440x900.png",
+      "sha256": "fa205961552f3cb668fd4e049e1ffa1ae15245563c12c5348f2f3470adb5bc39"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/empty-light-1440x900.png",
+      "sha256": "b395ce97388efe177305e00336c5737476b471fee5d1d5ff805cfa634bd349cd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/error-light-1440x900.png",
+      "sha256": "b243e23feec9d89d1d47c25452ea3bbb07443209f5dd1095dcbcdb8f3b92c195"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/forbidden-light-1440x900.png",
+      "sha256": "4a0a3d4f12f6acd96fe1a6ec8a2d4a2f3ff38dfd8d164df2c768fc36c5d93ff4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/large-light-1440x900.png",
+      "sha256": "679ca699b822afd4a252d5f8f27ffa9e4a7734eccc40f8347e25a1e7c5d35868"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/loading-light-1440x900.png",
+      "sha256": "7eb8d8460e1585b1b1602b2b40d5172a05f6e5d751462a54f76232af7bec0540"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/long-light-1440x900.png",
+      "sha256": "ba0439cd46659c6cc633d2d0823fb3c86d85a551c4b520ce77c5a14eec634673"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-dark-1024x768.png",
+      "sha256": "a506af3ff037f2bc6b8ed771996e8cb9223d1aaed8c423142b7e29338873d536"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-dark-1440x900.png",
+      "sha256": "e88c35e657d1cb78b3851e961885c58acd65f96841032e8dfea5de5543d44a52"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-dark-1920x1080.png",
+      "sha256": "defec9f92592f3b445675d65cd2497545aac539dfcb2307eb208f9cb66bbcb8a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-dark-390x844.png",
+      "sha256": "e9bba38a9de3bb0d30e0788ceeb60c060569f1e9c4ded695b8108cb4b0512c86"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-light-1024x768.png",
+      "sha256": "01500b94cbb4138588530fe5648ea78ad19c69243f41ec494da258c68bf8c706"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-light-1440x900.png",
+      "sha256": "250d9e060d97c90476bfcebd07c9d9abda568ea5de7b426e3b5335796cba541c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-light-1920x1080.png",
+      "sha256": "4b9644fd8138c7ca944af53376b39589d9c854a5d5f6d70e9cba86ce45bf2266"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/normal-light-390x844.png",
+      "sha256": "e5e95cd7f5d1674d4c18a6a7ece49a10dc5a9f7d2015896d2cf79e8673bcadf0"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-generic-list/partial-light-1440x900.png",
+      "sha256": "981a0f79636fb9c0d11cc21a016981cf384dc2b5bffd522a02c6ca7b58af04d4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/empty-light-1440x900.png",
+      "sha256": "8aaf6a586eb7f25f5d261d77c86ed4e43a3b8a2c819e016ce1bb87084adbfb46"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/error-light-1440x900.png",
+      "sha256": "14e4a52116875ca304d69a65e173067731d0792526dab550d1080af6d6c0a288"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/forbidden-light-1440x900.png",
+      "sha256": "f1541de56358bf256f20c4ddab13c9e37866d954008563ac0fbc82637cc1b7e4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/large-light-1440x900.png",
+      "sha256": "4f5f2aa851d2301df63791432bcbadb485b6817e774b511188f65c2a970709ea"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/loading-light-1440x900.png",
+      "sha256": "7c0b7f21e821b995e791c251582a2292a47274eff220bafb46c0e3b5fef824b1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/long-light-1440x900.png",
+      "sha256": "e467432f1349585b031b1f19da0fcf854697ff51eec559f27db64f695bba37a7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-dark-1024x768.png",
+      "sha256": "5567fc75de860fe7849148ac9893dfa92952dcb0336f6d40b87bc0bd43437a7c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-dark-1440x900.png",
+      "sha256": "6d78e5352d0027c6a6762765675ea756ee98c3ced1ec91781fdbea1b2e91a7f9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-dark-1920x1080.png",
+      "sha256": "1b1dbd9e29e0344fd84217c84960668080099794a20c247d8a12eb436d88316c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-dark-390x844.png",
+      "sha256": "38d2261efdbbbb03bcaf323b3f15e54efe33e4c775cec92b50d138742db196e1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-light-1024x768.png",
+      "sha256": "0f40967127ab38a5ac502b78043b81ecb6daa1608a3e5bf559abbb1531ff794d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-light-1440x900.png",
+      "sha256": "b28517cd3026ed0b18c551eea37260ea601a87f1f12133ccf924551cfc1ad4f2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-light-1920x1080.png",
+      "sha256": "5d21ee6b0cc1c19c46117d516f5558ecf8297fda954ecf1c4245dd290ef3c3b2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/normal-light-390x844.png",
+      "sha256": "840bff1a5e45095046833556184b2143bdf3ac3c4bf485b09fbb02bc539b3192"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-menu-list/partial-light-1440x900.png",
+      "sha256": "4ead1ce5e78072f466fce5252b3112d3db691e40478afbd447f0882b56024758"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/empty-light-1440x900.png",
+      "sha256": "7e6b6de47b1c597fe43a45a67e61ff15c37831f5e3580876744877a7ea28a094"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/error-light-1440x900.png",
+      "sha256": "63ebb298c13c4f762c7f30b659c88d6782a2c15fc950888452e96d133b9ba737"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/forbidden-light-1440x900.png",
+      "sha256": "3002bff45690aa11cee8a4a788fc7561d0d8ec11c139f10bd5142e852fd40a11"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/large-light-1440x900.png",
+      "sha256": "7916543914b78a44c3213c6d3af3ef9ae27a6ea75ff29782eedba295c7858c94"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/loading-light-1440x900.png",
+      "sha256": "f3a3a0cf5c547bd4764c3b383c453e3e169be375c660f06a6991344595c68176"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/long-light-1440x900.png",
+      "sha256": "e8e700f4aa0e18badc5f80d588e0135e694321fbf6050ac0b51e1b474f279c9a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-dark-1024x768.png",
+      "sha256": "b600d072c0786deef2751e5a88927782f99f1fc77adcc0778d45a290705f207e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-dark-1440x900.png",
+      "sha256": "669614c2e24177349677797fb0a43f037c14b7c12d4c9ce5ed6c284b24c07356"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-dark-1920x1080.png",
+      "sha256": "6d3d4c8b70c076cd101a6cd3b4c295ac6ddb13650996a2204aea78f842ba762e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-dark-390x844.png",
+      "sha256": "ab47efff7dd7de50d0c1b0d417dc9eab6055fa4550ba41f2f11455078afe63dd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-light-1024x768.png",
+      "sha256": "0eaa411aa7a216c96c962aef06efe1f23bdec3ff88dcf3ccb72acf3af47eb866"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-light-1440x900.png",
+      "sha256": "0b332887ab1d814b8945c698a270929ddefecbffc8ea0f8d5b3fcc56ee03dec3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-light-1920x1080.png",
+      "sha256": "c59b3b9ab5b49b59e31b013a484372d1705664d3343ce9d8ad70c235178320ff"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/normal-light-390x844.png",
+      "sha256": "2ca8e24432378e61253ba2b00374354015d74afd92b3eb119e9a2604bee74b5b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-role-list/partial-light-1440x900.png",
+      "sha256": "61943876290626f244efa815987840fc3df5107d88b05c58fabf7b855a7edb36"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/empty-light-1440x900.png",
+      "sha256": "e2276d60579381231d1bc9a07db5ed7a0d47a74c96c9b9a2520942589f7c0c03"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/error-light-1440x900.png",
+      "sha256": "7e287d07b08041dcbee66de519bd6a0665e483b18abbfce4131efb57539db840"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/forbidden-light-1440x900.png",
+      "sha256": "b1c985b001918e1da9a960ccaa6860bf156248800c33c1acd184871ec85cd0d8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/large-light-1440x900.png",
+      "sha256": "3dc0861f4395e6a4a642dc4305fe0daf4be31969c0705ee6bc5a51a8018108a7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/loading-light-1440x900.png",
+      "sha256": "7cfb31a7403d6d071f96bb9178e5a186e125c188c8b18a3b32c388fef2b590d6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/long-light-1440x900.png",
+      "sha256": "bc1be325db4f019364fbbe1fe821226aaab3b4f0915faad8674102dc0634a3e3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-dark-1024x768.png",
+      "sha256": "cbd3f4503274e3057f646ca5298ec00503a3f8777214b455078464c8fae1f8df"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-dark-1440x900.png",
+      "sha256": "4c16875417ad5de447bb83e8e24e16ea7d88f0cb794977f12c5b46e4b0d5b244"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-dark-1920x1080.png",
+      "sha256": "8eee71afbba400c76607df1285fdd8518fd6139825939b4ec10de2fe870f30f9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-dark-390x844.png",
+      "sha256": "4578dc93f0f6cb2c270daccfbd0848ef859e61e2076a9322bfb83bb545efe7c1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-light-1024x768.png",
+      "sha256": "16058888c84b09dc1c768068dc222ea747a230a6e5a4cf9b3e54d80fde7e8001"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-light-1440x900.png",
+      "sha256": "a0e042320465a890cee0c6e49b765130ffc9939f215b8fcdc6322b1707ddfd7c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-light-1920x1080.png",
+      "sha256": "7905312602f234a42b18db1345dc8cbed0536b861e42493e2f7e5d33124e170e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/normal-light-390x844.png",
+      "sha256": "1d76b842653c2fb31b8544469bfa870a53099f2e9b345dbfb53922ab82668fab"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-detail/partial-light-1440x900.png",
+      "sha256": "f809e2ccd1cafe25dc75322262ac04aaf4bbdb97092bdf59e7c73ee647b11935"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/empty-light-1440x900.png",
+      "sha256": "7e93ecf52c1aa081e02eecaf79c5f387ec189ca125b13043031f61f04c09d1e7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/error-light-1440x900.png",
+      "sha256": "1faa8a38aad28dc1d8de295cc4a085731fc67da770067c781e4480ec3e668eae"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/forbidden-light-1440x900.png",
+      "sha256": "1f5f882266b042877862fb2e4e64716bd85edad8ff6370fdc5bb4149c04e8633"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/large-light-1440x900.png",
+      "sha256": "9ef232ed29d468c1bc3f6f1aec5aa138b50899d66c03495925968bf54bbb3059"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/loading-light-1440x900.png",
+      "sha256": "e1e6f4d97c7036eb432d5eb4d23f56db5e71d35271c4b4ff271c5d09996e77c7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/long-light-1440x900.png",
+      "sha256": "1419d2ef860153fd20f3cf7cb799237e46cdf990c0b77fe5e6a234e8f34bb5aa"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-dark-1024x768.png",
+      "sha256": "74f38074f77af2a313c62a6942b1c9ea99dd2b33b1e90b39527202dfb5c383ca"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-dark-1440x900.png",
+      "sha256": "0d6b7e756ddb507ef55f663b4cab729797986a49fffe33aeebf4ea172f73564b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-dark-1920x1080.png",
+      "sha256": "7a7f1ce81d3d653289c6c5f6ca576af8cdfb58f87935b64acd1b3fa58ddacec4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-dark-390x844.png",
+      "sha256": "fa649f3985583c748a0e7d41d29f492bda13463be660ac21ec5bec1935ea8d18"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-light-1024x768.png",
+      "sha256": "0714690a7cfaece0e7a57330534a0587d6d8e68df0f2695a00df78115250f4bc"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-light-1440x900.png",
+      "sha256": "a7ec43bd0b4cdf19f6365000ed1bad7d6b41b0977f39d8945cb5ba74ce8b403a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-light-1920x1080.png",
+      "sha256": "fd47b2ff39690088e5e4c396bf12c8e6df994bdb2718b604bafd50ed021c4001"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/normal-light-390x844.png",
+      "sha256": "0ccb4f3fd1fb18c060d2c18cbc99b3b39b51681ae715fb862100e43ce7e7916b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/base-user-list/partial-light-1440x900.png",
+      "sha256": "28369baf6e30372a748081319b3efcc06ae4be205d8190ac3c4ff6dcf273a843"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/manifest.json",
+      "sha256": "4a90b4af1243bf4d3a0a228eec378b34944c2c3734400b59e475c178f13c02f1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/empty-light-1440x900.png",
+      "sha256": "0c31011b620ec9abafa6aea8d345d1068ee461cf8b0261078ad41448ce839da2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/error-light-1440x900.png",
+      "sha256": "d1fedb6c354b48264d7db7bf7335d2a5f74b150f2f070091a9807cf2b1c7e578"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/forbidden-light-1440x900.png",
+      "sha256": "c9a270db7fcd8af0ff37651864eed5dca8897d4f95cd4268e678f74409ac4ab1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/large-light-1440x900.png",
+      "sha256": "f8bfbb062afbdd0da83fecc516cfb199f6b2a60aaad8708b6adae8c629a69108"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/loading-light-1440x900.png",
+      "sha256": "3d8a74cc25ba79034f93c6981d5010af85f0edf6be8cb0deda6af7608bf4e45d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/long-light-1440x900.png",
+      "sha256": "64c19061fe2c76e1d9daa537f513d056a9f49df06ebfa9a3efc55fd06a5cfd98"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-dark-1024x768.png",
+      "sha256": "716a4a69d3d0c6a1a29abe55014656c4065b85a61cb69e30e6d19efb02e51b46"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-dark-1440x900.png",
+      "sha256": "94ea76370cedda4a9fbdb5264af29fba04293806ee7d9ff73388ef94030e8ed1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-dark-1920x1080.png",
+      "sha256": "101c41f4c1bcacd4ab0faee01243e397e87a28b69e253ae3655eb811a58c5cb9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-dark-390x844.png",
+      "sha256": "515396956d9bcce8c3b4d26f8e56885fad20a3213a997b29000adea5b75c19d8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-light-1024x768.png",
+      "sha256": "4b54c94f2f09f861d32b8097d509454af0f5faf06ee6ab902065f21d3d41b041"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-light-1440x900.png",
+      "sha256": "7b9019d2460f8f6104498510cf6c0a6221805c28713f823ac6fcceb689d81f24"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-light-1920x1080.png",
+      "sha256": "e869a898039ff8d23121e2b633bc442da8abe60594bb3d13adaed61585556b24"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/normal-light-390x844.png",
+      "sha256": "574e213b4ccb347445edad9b623901c5edd638476aba79f155c70db0208290e5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-argocd-flow/partial-light-1440x900.png",
+      "sha256": "58f6d23f9f4eb88619037b509a664382bcc5397e3a3b0239d2ade874799db215"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/empty-light-1440x900.png",
+      "sha256": "ac1ce322ed5d631af90c316aa90b587bb7b45b791ecd5959f940bf37029eb0ff"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/error-light-1440x900.png",
+      "sha256": "3aa3bee7b7d28d2ec23c5d217ce28a2ed4f6f0d2df34dbd211e7af260bcd97ca"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/forbidden-light-1440x900.png",
+      "sha256": "63f574b5d3187eec80299844e9f53449ecfa0adbcabf807de3607136bc4e2475"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/large-light-1440x900.png",
+      "sha256": "a55950f11678753c819a0ca3cfadd5bddb43eeaa54220fd358aafb7e274d49ce"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/loading-light-1440x900.png",
+      "sha256": "34e9e4d551e21b705691b1773df2d95b1fc8141afb30a97c8c0cb332aaf2dc36"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/long-light-1440x900.png",
+      "sha256": "98c8a995340bfd8d2e8cbed1c6e37903886e87888b9a49fa9ddf3d5979df9e83"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-dark-1024x768.png",
+      "sha256": "390933ebb3f43a7d05c3d5c3c449786294a44e57f9dd3a7cb3ab8fe254938674"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-dark-1440x900.png",
+      "sha256": "aff0ba1b583127e334a508ed7961c5b446dba28fa431b0be896daa730078f5d9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-dark-1920x1080.png",
+      "sha256": "3dd57bef87ad39c4b2622e88f912b77cbcbad50410fd7cb572479357779b3d54"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-dark-390x844.png",
+      "sha256": "49f03031b7a1b2b4a2c27d155b837746b8294f637f3275583234a6821f6b52bd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-light-1024x768.png",
+      "sha256": "ec57a2414c5818f70620b39e16c2b77f4500cb4b0f0acc8f9933138c24566d23"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-light-1440x900.png",
+      "sha256": "d2462b4236d4b5b1c6e2e3b9127c5da54c6a3ab270e56c464085605485d15e7a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-light-1920x1080.png",
+      "sha256": "ca292f75a5ee833397c590881bbe0db13d2a3369115e8ac31610e1d4696c0e97"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/normal-light-390x844.png",
+      "sha256": "774c7dbf45c25f169d426ede6a3bb10bdf1703aaf2b2e2d3a35c41925914ae1c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-detail/partial-light-1440x900.png",
+      "sha256": "0568a35f1c96ed5b646174bc12c96ba2c14cca849ca551af4a402dde45e11a14"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/empty-light-1440x900.png",
+      "sha256": "85a1a09c68587f984f3dda18c9f0da7427a591db3fea594fdcb0cd9738192517"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/error-light-1440x900.png",
+      "sha256": "bcbe82f95145c6eafa770423eb6a6eb2f1e57c1b1a6451e1b1981df567cbf2b5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/forbidden-light-1440x900.png",
+      "sha256": "018db1bfee50a07a7e0075c11e646635098840592abc248ede54967fc5d2fc5b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/large-light-1440x900.png",
+      "sha256": "37bdecff55e89f5638275f1df55f2e5f746f8a5232559836f3c2a76fc6550326"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/loading-light-1440x900.png",
+      "sha256": "70c08f0569a746480fca5481602ab360cd0400b0a7c77979ada19726f328933e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/long-light-1440x900.png",
+      "sha256": "edf654a1f454878bdd503cfc997a36339606f7bda0c2811f58e689e55f44c9b6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-dark-1024x768.png",
+      "sha256": "be77a0517ef24bf395cf329a2b686ff7c621597b6d80e662ab077bf9983347fd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-dark-1440x900.png",
+      "sha256": "f96cee1ab4f6b2b3652f9ecd57eadc546bcf1a0691234a656f981f4fe692d476"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-dark-1920x1080.png",
+      "sha256": "6a95b62e1c514dbb35ae25160339cc76090d8e869af005ae80969c3717084c6c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-dark-390x844.png",
+      "sha256": "4a6b705837061d97bf6921255ac4ff1e3f07d00e50430dbf42024febe12872f9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-light-1024x768.png",
+      "sha256": "613979c337a2be6060719497ed394dd8f80963046069a882164b149428470c6c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-light-1440x900.png",
+      "sha256": "1572a1ba1b6f4e144788b94dcba0bd79aae5aede069ffc5adf0178d0e639c010"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-light-1920x1080.png",
+      "sha256": "7e60866ff7a68c484c7b1bc75a701224836bba78f79ff512f10665616a681f55"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/normal-light-390x844.png",
+      "sha256": "30266537dcd15ef9cae607a5c64efe2427920730952a74e6a7708cc6eac8e276"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-cmdb-host-list/partial-light-1440x900.png",
+      "sha256": "8282c2955815923733e389e210e84cba3f0c0adad97a719dd60094042c636aa6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/empty-light-1440x900.png",
+      "sha256": "bdc3eb550859df6a859ebb5aa881bfc61703ff211d03199a5b8899a8549aba60"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/error-light-1440x900.png",
+      "sha256": "8088b7667f98b4ab5b3ac8949ca59920463d9455fe4ade4952226758c31d10f4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/forbidden-light-1440x900.png",
+      "sha256": "3cb5fb0ff624cf36a4cc2ce26fbb1e1f9f0aac08ef55d039b8146542eaa049d5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/large-light-1440x900.png",
+      "sha256": "f3c80f72069d03aeef161b00a729d62d8e21566d21b88eafc74bb352e94cee89"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/loading-light-1440x900.png",
+      "sha256": "b03d92db177b8261355a1ea22e8c65820cb5e9ec227ef13544b54a4312e91310"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/long-light-1440x900.png",
+      "sha256": "6c8c5e86c2f80858c80c0d94e2fefc4f135b973ce569811ec5522d24e20560ec"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-dark-1024x768.png",
+      "sha256": "d00a7aeb5bd3d16477928bd504408bd1525b54130a73df3a0ea08a0989cd8976"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-dark-1440x900.png",
+      "sha256": "4faa5df9f5426d6f06e6589facc38e6ff5010929d2c29bc53599ecc6275e3645"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-dark-1920x1080.png",
+      "sha256": "848bc1d01629bf537e27685d283879f3900684767f2ea94a189e9e4104505d62"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-dark-390x844.png",
+      "sha256": "7cd1db19ca9ba98921209dd3f380e2f721244d4c0b43abaff1422ddeaaa52907"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-light-1024x768.png",
+      "sha256": "31626d878a0331da4907e3a7f2f783a176b114ffbc26e21c9fbd020171dbf1b8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-light-1440x900.png",
+      "sha256": "b5646f626a1a6c2d6a4ecf17f45e51020ad4a45d34ebc2e77e6f2ca134c3cf1a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-light-1920x1080.png",
+      "sha256": "027af212cb6208d2eb4ca2147a13306f6a85868fe12bb5053546e732c0ecd58c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/normal-light-390x844.png",
+      "sha256": "351c5ac1db46e2f2551740b916dd419dbf1d48e879acf90467c009f27f2799ba"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-task-detail/partial-light-1440x900.png",
+      "sha256": "fb4f88bdba5fc0bb55f74d1152047984f5bf9ab1645ffc9b8055bbe7c2ffaca8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/empty-light-1440x900.png",
+      "sha256": "844d953f1fd211f71241aef40f8a08c42437a2568d924fccfb76583fc54cd301"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/error-light-1440x900.png",
+      "sha256": "686ef1771e32b074d4711a516b4f5c48a15f45b5347511557ce5001b48380387"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/forbidden-light-1440x900.png",
+      "sha256": "c19d2edcdb9c5cc89ea40c361f19bd7295d596dbf454eae4e897aa00132d69b8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/large-light-1440x900.png",
+      "sha256": "99b82379c5cf6ca99ce35160de9c90e774d05f4cb690e5e702dbbf8b247fb8f7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/loading-light-1440x900.png",
+      "sha256": "a1a46d9fe3823b63a36050952c8ad9a32b2cb9bc3cadc8dc6e0a2daa9a1671a1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/long-light-1440x900.png",
+      "sha256": "820bfe2685ea1d809b4954980a55d62d1f4a3e80ea81a98a7ba06489ec902429"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-dark-1024x768.png",
+      "sha256": "2c5271038372684a5f4f2b3e8dbdff265c29f84ec10440e30d0ae6a8b0eea209"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-dark-1440x900.png",
+      "sha256": "cf57edb571231636893c221c96fecdb909124d65c1e0597bc7d7d1feb38aecfd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-dark-1920x1080.png",
+      "sha256": "3c9e34a970eb1168be6e2d6b704cb68a4670cdbce8614caeb7688a87e87cf909"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-dark-390x844.png",
+      "sha256": "54dd7a66b7ea5c0ab4fa9923c67b7744b1d3ae8c02aa89265666b19325e953ca"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-light-1024x768.png",
+      "sha256": "605c170667efaad7f6b25be0ee2c7da5202644d826de60b53b9f44890cde6616"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-light-1440x900.png",
+      "sha256": "0be45b87b7c38bf3c53e53f4841a215a1354926ee1b2088e7891accf72ca5e2b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-light-1920x1080.png",
+      "sha256": "ca6e0c9fb12ad7716a50ebc06b6118af538569556118950ec3eed7c3d6decded"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/normal-light-390x844.png",
+      "sha256": "2af90270976b19b3b089a694e0bccb95d209a25d605713cb6ddaee4c654b4e4b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-deploy-template/partial-light-1440x900.png",
+      "sha256": "92d418353a69e097fc89f9928a753d66ca16055ed47e87a5564b95ad5cb37bd9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/empty-light-1440x900.png",
+      "sha256": "6b07b1a8d8c1a182c2b93fd42edc65bfca67d30fc00a9505fef51848d4b27405"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/error-light-1440x900.png",
+      "sha256": "fd1fcb412f13b8a5bfc6e7b3dd64830ea921cc80addaaa93c331a70951e53ee2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/forbidden-light-1440x900.png",
+      "sha256": "155855954fca8a8805c0561a03746ffb51f030390d2df22ad495ed983f7552d2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/large-light-1440x900.png",
+      "sha256": "72a584e734889fe727516e76bcff9327fa9c1754a0b4dd7548ae6dd34582e0e3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/loading-light-1440x900.png",
+      "sha256": "6195114bbab62fb0f5fe705522452964c6aea6fe694be8773a5007534c47bafc"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/long-light-1440x900.png",
+      "sha256": "6aacf8192484a487c3edff8ee3e0c68ce1adc521a266bb58bef21d390d8dd264"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-dark-1024x768.png",
+      "sha256": "aebddb3dd428e196dedf96a145c056e6271bc242abecdeea39c000344b28b58e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-dark-1440x900.png",
+      "sha256": "3f97d46355371b467185d820bbe4198f49e4e0744f96c1acd451ed7be8900573"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-dark-1920x1080.png",
+      "sha256": "aca1e1b61c62d836842c18e6edaf064547c6fd9fac0f50f96b124999c8241b29"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-dark-390x844.png",
+      "sha256": "5313563ca70621f1b2a3a4d79ad16f9b9597761e07342ed9f7ae21e0921edf27"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-light-1024x768.png",
+      "sha256": "038013d149e5860c44b15ef88ca3b9a47b992875b1a4adbd15c14e5ed5335fa9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-light-1440x900.png",
+      "sha256": "5be22c66b4320a606f9b5e684523cb535d0e9033302a15fd32266a1bfed237fd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-light-1920x1080.png",
+      "sha256": "0044410e54547573a7fc32f8e62407fad24de4e81367f4dc7918d5f46dd9d4d6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/normal-light-390x844.png",
+      "sha256": "1596d16011b20a6bc3a997e181327b693d1110de06a2a506766d9d54993df933"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-cluster-detail/partial-light-1440x900.png",
+      "sha256": "fd1fcb412f13b8a5bfc6e7b3dd64830ea921cc80addaaa93c331a70951e53ee2"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/empty-light-1440x900.png",
+      "sha256": "e2e414143ec0a9ec8be8f330111a66cb4c46ba13b386237f0dd49990032066ac"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/error-light-1440x900.png",
+      "sha256": "394cd5c8b7343fe597259ebd0509c6c39acef7e240ff9ec414e205f47933d8f9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/forbidden-light-1440x900.png",
+      "sha256": "b4a4af82eb0f39f7258a5032b4b7e28b32c572f26cf4cbb3d35b772dd80ec4fe"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/large-light-1440x900.png",
+      "sha256": "2d01f79f8883a6f09cd803f357bc1c8aa0a02108eb62800ca087e88672602b59"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/loading-light-1440x900.png",
+      "sha256": "78a738baa92400c6c80d3083b2da1127fa9f760aa21f3a840821beb5c18eb7e7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/long-light-1440x900.png",
+      "sha256": "2bda82d903a06583b4b58f67ded4f1984dcfb1e92a772566eead6f99394a5f80"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-dark-1024x768.png",
+      "sha256": "8d08e3fe2442fa0f5af5ff11d463a9641f74d8770ceda85056a5fd7c47f417f7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-dark-1440x900.png",
+      "sha256": "6d1f5cd17d1cb808582cdab8072ae5152d249a70cf7054c27cf93a0b619d5e7c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-dark-1920x1080.png",
+      "sha256": "f3022d432ea4dbbb3a6643df3e0ee6fa0d3d6ff1c88da5f87088af329bbc9451"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-dark-390x844.png",
+      "sha256": "a40141f74c96700fd4fb90941c96592e6f59f0f66983da595b729c88ffcde159"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-light-1024x768.png",
+      "sha256": "a12116c5c39d3aa7afaf80531779f513512522536f7bc4cf982fafaf8659976e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-light-1440x900.png",
+      "sha256": "c6aeb14b5cdd1085ffd5bc644f36b0eb9f47be33445f88a7fc3fdf51ae330758"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-light-1920x1080.png",
+      "sha256": "6a86d1926fe9e1fcefbd091946cb60d873ad046088b580862b0daaccd55cc8d7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/normal-light-390x844.png",
+      "sha256": "fa07f49b192a70292f2219d7879abe292017f0531c3dd9f3dc3d2376ab2e72b6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-k8s-workload/partial-light-1440x900.png",
+      "sha256": "c7dd34ca1319659460361955d7e0489d25b1f4992d4090bc4751b4a9d01b4d03"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/empty-light-1440x900.png",
+      "sha256": "19282517dfda2768920d957b821accd4ed08029bece508a580cd88bc81db66b4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/error-light-1440x900.png",
+      "sha256": "3b2ca66933ede53fcae8c584bbad90758a9163829140bbe3781bdb0b00a0b247"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/forbidden-light-1440x900.png",
+      "sha256": "55bda4d60a2421b0e53af10aa52d2afd2882dc17280ed0763a15010a75f7c7a6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/large-light-1440x900.png",
+      "sha256": "e15699aa323f77249d9b4c555c4b00497b516dc135437f522ceef478f236a421"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/loading-light-1440x900.png",
+      "sha256": "70c08f0569a746480fca5481602ab360cd0400b0a7c77979ada19726f328933e"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/long-light-1440x900.png",
+      "sha256": "fcf3687c741a7b3916049b2346abb03f8e4b232ae2fb3ce9137e03be72152ef9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-dark-1024x768.png",
+      "sha256": "736ccecb7a7892a94aea249e9e1cb475180bda4fb99ea95a9e96fcfda3fced67"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-dark-1440x900.png",
+      "sha256": "22df8d1acd8b093c19b9fb4c7c6ecc09d96dcb0177b94d9ef5b0235c6bebbd1a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-dark-1920x1080.png",
+      "sha256": "d967c8b196f18abc9796128b11cb4092f801079360627f22cd879c4dfa11bcab"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-dark-390x844.png",
+      "sha256": "979fe133c8ee06013d99689ae82caacfef3eb95bf120ac1f93f34a4f555721cb"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-light-1024x768.png",
+      "sha256": "a7f673bb0b8d3dd65ad88bc12ed79f3c4e82ae7e477aec935b5c36bc16172796"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-light-1440x900.png",
+      "sha256": "038509570125a0f7bb7bad26102a4a4158068175aa9f4caa57e6a8ceeb8a85d3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-light-1920x1080.png",
+      "sha256": "81b78c1b63ecb1b0014b0fd3facf98cf97b2378694bdb393010b8d360e76c13b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/normal-light-390x844.png",
+      "sha256": "e865131e789b860c6ef328aeace575b115cff437c0f13a983381bf885943ac4f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-log-query/partial-light-1440x900.png",
+      "sha256": "94c0b575b203f6b2f9e0cb4d2a2be717b44169e16286e7d4eda62b4af22fb1a5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/empty-light-1440x900.png",
+      "sha256": "bf168df76e09264358065beab35362e0cc5dbb5cf90a3b4443c90546797ad871"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/error-light-1440x900.png",
+      "sha256": "c1cd0b80a975fa829c2d9ca0120bc02560ce6bc637ae9fcc0569f638dcd5b466"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/forbidden-light-1440x900.png",
+      "sha256": "79389271dc7a1155345af5acf66864ef68fa95bd1ae38a54983c8400ba5545e8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/large-light-1440x900.png",
+      "sha256": "5e3fcb2ee06b0a22332a7a72e5067be3d8aa07947c78f5b77649cc48a954da0d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/loading-light-1440x900.png",
+      "sha256": "d17204727d2eb3a10349231b71c6b472d73204a7ddbd233f69465297d139b940"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/long-light-1440x900.png",
+      "sha256": "299a7f18248ffe7e60fb169b1ecd347e43433d4bbad3e209a36dffad6b3ff6a6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-dark-1024x768.png",
+      "sha256": "33b30b7eed8ec5e98c604f871433958a24617961759a83bc736b1fe2526b7be3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-dark-1440x900.png",
+      "sha256": "36041e2e347c0f5e589a1d6bcf45f8fc2e62dad173b3afe4cdbc1ae1d3a231bd"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-dark-1920x1080.png",
+      "sha256": "8ca37e4561444b662343537fb7082ff120d2be3c0cfb2df78298a15d6927a981"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-dark-390x844.png",
+      "sha256": "0c5c98208758aac302d3a703e5aa1e82c926137e32dd82376dc82c47d9d9e19f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-light-1024x768.png",
+      "sha256": "27feafbe0be4ff03c14af5f4fceb9255a86d52b4acce83052261e9cb8e16ef0c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-light-1440x900.png",
+      "sha256": "564f9d38b6b0bdc5ffbb912673a456fe780540a846ed003839389e1ccceeec3b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-light-1920x1080.png",
+      "sha256": "7e939b230e56f2c167cbb5a6e57797bb968a088857026d53b0e67ee634b21d0a"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/normal-light-390x844.png",
+      "sha256": "1260ee233c6a69788ffd036572225cad6dc1cef29bdf2e5b37c94dfae37ebab3"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-observability-dashboard/partial-light-1440x900.png",
+      "sha256": "75f76b0abea6f514af3a8b2440ae82c545a19b80c9b458b1eba4d63acaf8974c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/empty-light-1440x900.png",
+      "sha256": "6a94059916f45f0a0a728a54451b71fd509aef6e76075168c568cfb26f6375f9"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/error-light-1440x900.png",
+      "sha256": "9a78f705ffd45a6a023ac975663d6020c79d13441b89aff2682bfecc0d39d647"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/forbidden-light-1440x900.png",
+      "sha256": "9e5a9324d49700d29d29eed5dac5d1e32b0cd0491542909341f5ab25d32efc2b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/large-light-1440x900.png",
+      "sha256": "25ec2f80e58cc28b503d50d293785c307e2e38c850eb4227485a8ccd1793f1e7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/loading-light-1440x900.png",
+      "sha256": "2f15cf383ecb2d2c2f23a76d281409d89bbf0080ecf051aea7d888475f5324b8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/long-light-1440x900.png",
+      "sha256": "fa076634bfba51bad7d440e7a11e38ced7f70b4e791e29a3dbf66fffee524817"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-dark-1024x768.png",
+      "sha256": "81329e12b5bdcf378bc9570be1bd23820ec72f0ab48667dbb196e555dd48dec5"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-dark-1440x900.png",
+      "sha256": "4a1343f1905d740ab6ce2a6c1f56d2a2160be6ee8f3c5066cf62c6b12f35e01d"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-dark-1920x1080.png",
+      "sha256": "11f7409f14d22b5c5a90e75c445c4f96916c5bc5eb267e4c72cf74fe6cbf048f"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-dark-390x844.png",
+      "sha256": "a9f8f89eb1a0cbfe2ba4ee44fc5a1d17e0f483d9cc02d8dd6602aafd27dbfbd7"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-light-1024x768.png",
+      "sha256": "08e4b4cb433cb2a971cf8c32d003ee7b22027ec81ca97b6b32420dad5be8a22c"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-light-1440x900.png",
+      "sha256": "8c8083d301c6199a150465a929570d4fe71a788d1369df89bd6e0aed2499d7e6"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-light-1920x1080.png",
+      "sha256": "1b68b8fa3b30efa96b4bc7d27ef607ee509bd142d94a1fc9a2a1a1cce2dad370"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/normal-light-390x844.png",
+      "sha256": "ddfd3a71c828d709b369ffe9e1c84d66547f949d7bd301ec92366fbf0d1250cf"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/screenshots/ops-service-catalog/partial-light-1440x900.png",
+      "sha256": "016a71e921b15cd633b2a07112f5a9ea098afbefcf07b2809cbbd7efd3b4da27"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-ui-regression/summary.md",
+      "sha256": "f1ff9208f9516f4b2bdd51a95ce88de06808c7c41c16049a9beea397bff879ee"
+    },
+    {
       "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/commands.json",
       "sha256": "0d0ff057bfb985fd70ff9c7a718b4e5a9ffb0772aa7162b400cd5ab4927a7225"
     },
@@ -16189,6 +17241,10 @@
     {
       "path": ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
       "sha256": "7d76a977f5e921b83a1a36d6238c4d7e43fe220b75a3786228d712e279e86911"
+    },
+    {
+      "path": ".harness/tasks/2026-12-17-ops-ui-regression/manifest.json",
+      "sha256": "2f67316540b3311633071a7f9b1b46411f431562509f430140854c8ccc95c0b0"
     },
     {
       "path": ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
@@ -19789,6 +20845,10 @@
     {
       "path": "docs/harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system.task.md",
       "sha256": "5bdb6be4599f0326965aaea87755dd638ac43dab0c52de9bfbdd74df1bcdd9d9"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-17-ops-ui-regression.task.md",
+      "sha256": "66e72da62c97fcded2446c7aa76eaf57972c3f6f343c53f03c8909b46f30ef7d"
     },
     {
       "path": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
