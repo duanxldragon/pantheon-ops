@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0260-foundation-and-design-contract",
+  "title": "Consume pantheon-base-v0.26.0 and enforce Ops shared design contract gates",
+  "goal": "Consume official pantheon-base-v0.26.0 Foundation release in pantheon-ops: verify and lock four assets at commit 0845e088589d51a555055302480b9f8f1e220be8, sync shared frontend/core theme assets and remove legacy frontend/src/design-system, migrate Ops business legacy token aliases/literal colors to canonical tokens, add Ops shared design contract gate with test/CI/overlay/docs updates, and pass all inheritance/overlay/frontend/backend gates.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "inheritance-sync",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-16-base-v0260-release"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
+  "baseline": {
+    "mainCommit": "e4ad51e1",
+    "foundationVersion": "pantheon-base-v0.25.0",
+    "foundationCommit": "58caed654bd2c04b24809152a88f8cb75c333b96"
+  },
+  "scope": {
+    "in": [
+      "Verify and lock official pantheon-base-v0.26.0 assets (tag pantheon-base-v0.26.0, commit 0845e088589d51a555055302480b9f8f1e220be8, Release Gate run 49838823273, Full Smoke run 49838823339, SonarCloud QG OK / unresolved 0)",
+      "Apply Base shared frontend/core theme assets (frontend/src/core/theme/**, frontend/config/design-token-baseline.json, check-frontend-architecture script, strict token scripts, prebuild) and remove legacy frontend/src/design-system from Ops",
+      "Migrate Ops business module legacy token aliases and literal rgb color fallbacks to canonical tokens with zero remaining deprecated/undefined token references",
+      "Add scripts/check-shared-design-contract.mjs and tests/scripts/check-shared-design-contract.test.mjs, wire into package scripts and quality.yml, and declare Ops-owned files in business-overlay.json",
+      "Update docs/PROJECT_INHERITANCE.md and EN doc with v0.26.0 anchors and shared design contract boundary, refresh .business-overlay-report.json, task/evidence/review/STATUS/TASK_INDEX"
+    ],
+    "out": [
+      "Business API/backend behavior, database migrations, permissions, menus, i18n resources or audit contract changes",
+      "Modifying pantheon-base release assets/tags or applying Base patches in Ops",
+      "Creating a parallel Ops global Token/Theme system or consumer token baseline",
+      "Real-data UI regression capture/final acceptance report (follow-up PR-5 task)"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "scripts/check-shared-design-contract.mjs",
+      "tests/scripts/check-shared-design-contract.test.mjs",
+      "frontend/config/design-token-baseline.json",
+      "frontend/scripts/check-frontend-architecture.mjs",
+      "frontend/src/core/theme/**",
+      ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
+      "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
+      ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
+      ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/commands.json",
+      ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/review.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "frontend/package.json",
+      "frontend/src/index.css",
+      "frontend/scripts/check-contrast.mjs",
+      "frontend/scripts/check-design-tokens.mjs",
+      "frontend/scripts/generate-design-tokens.mjs",
+      "frontend/src/components/**",
+      "frontend/src/modules/business/**",
+      "frontend/tests/smoke/README.md",
+      "scripts/harness/check-structure-contract.mjs",
+      "package.json",
+      "business-overlay.json",
+      ".github/workflows/quality.yml",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "Pantheon Base repository source, lock or release assets",
+      "Backend API/migration/permission/menu/i18n/audit behavior",
+      "Public Base shared component APIs and app page business logic beyond token alias migration",
+      "Historical release notes and archived evidence"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Official pantheon-base-v0.26.0 assets verified and pinned in foundation-release.lock.json at 0845e088589d51a555055302480b9f8f1e220be8; VERSION=0.26.0.",
+    "A2 Shared Base v0.26.0 frontend/core theme and gate files applied; legacy frontend/src/design-system removed; structure contract and prebuild aligned; Ops package business scripts preserved.",
+    "A3 Ops business legacy token aliases and literal color fallbacks migrated to canonical tokens; shared strict check:design-tokens and check:frontend-architecture pass with zero new/excess violations.",
+    "A4 scripts/check-shared-design-contract.mjs gate and test added, wired into package scripts/quality.yml/check:business-foundation and overlay manifest; docs/PROJECT_INHERITANCE anchors updated to v0.26.0; .business-overlay-report.json refreshed.",
+    "A5 shared-drift (clean rebuilt tree and live), overlay checks/tests (61/61), inheritance contract, frontend type-check/lint/build/unit (78 files/538 tests), Windows CGO Go race pass; task evidence and independent review complete with no credential leakage."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run fetch:base-release -- --release pantheon-base-v0.26.0",
+      "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "npm run check:business-overlay && npm run test:business-overlay",
+      "npm run check:shared-drift -- --root .tmp/clean-base-overlay && npm run check:shared-drift",
+      "npm run check:inheritance-contract && npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "npm run check:business-ui-contract && npm run check:ui-tokens && npm run check:structure && npm run check:docs-frontmatter && npm run check:encoding",
+      "cd frontend && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:contrast && npm run check:ui-contract && npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cd backend && (PATH=D:\\msys64\\mingw64\\bin; CGO_ENABLED=1; redis test env loaded) go test -race ./..."
+    ],
+    "runtimeEvidence": [
+      "Local frontend production build with full prebuild strict token/architecture gates passed; backend Go race passed; shared drift 959/948? reported exact counts in evidence."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "official Foundation consumption, Ops-only token alias/style cleanup, shared design contract gate/tests/docs, no Base or business behavior edits",
+    "reviewerPosture": [
+      "verify lock/version/assets and absence of Base shared drift",
+      "verify business token migration preserves values/appearance and introduces no global token/theme bypass",
+      "verify gate/test/CI/overlay/docs integrity and evidence truthfulness"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: execute frontend directory convergence and Design System governance task book Base -> Ops through release, shared contract gates and real-data UI acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

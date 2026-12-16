@@ -236,6 +236,9 @@ jobs:
       - name: Check business UI contract
         run: npm run check:business-ui-contract
 
+      - name: Check shared design contract
+        run: npm run check:shared-design-contract
+
   frontend-contract:
     name: Frontend Contract
     needs:

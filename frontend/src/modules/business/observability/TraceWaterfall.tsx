@@ -6,10 +6,10 @@ import { extractWaterfallSpans, type WaterfallSpan } from './traceWaterfallUtils
 import '../shared/ops-shared.css';
 
 const SERVICE_BAR_TONES = [
-  'var(--brand-primary)',
-  'var(--color-info)',
-  'var(--color-success)',
-  'var(--color-warning)',
+  'var(--ds-action-primary)',
+  'var(--ds-status-info)',
+  'var(--ds-status-success)',
+  'var(--ds-status-warning)',
 ];
 
 function computeSpanBounds(spans: WaterfallSpan[]): { minStart: number; totalMs: number } {
@@ -189,7 +189,7 @@ export default function TraceWaterfall({ detail }: Readonly<TraceWaterfallProps>
             );
             const isSelected = selectedSpan?.spanId === span.spanId;
             const barTone = span.isError
-              ? 'var(--color-error)'
+              ? 'var(--ds-status-error)'
               : serviceColorMap.get(span.serviceName);
             return (
               <li key={span.spanId} data-span-id={span.spanId}>

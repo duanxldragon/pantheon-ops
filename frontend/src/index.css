@@ -1,5 +1,5 @@
-@import './design-system/tokens/tokens.generated.css';
-@import './design-system/utilities.css';
+@import './core/theme/tokens/tokens.generated.css';
+@import './core/theme/utilities.css';
 
 :root,
 :root[data-pantheon-theme='indigo'] {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generates src/design-system/tokens/tokens.generated.css from the TypeScript
+ * Generates src/core/theme/tokens/tokens.generated.css from the TypeScript
  * token source (Primitive -> Semantic -> Component). The TS modules are the
  * single source of truth for design tokens; run with --check in CI/validation.
  */
@@ -11,11 +11,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendRoot = path.resolve(__dirname, '..');
-const tokensEntry = path.join(frontendRoot, 'src', 'design-system', 'tokens', 'index.ts');
+const tokensEntry = path.join(frontendRoot, 'src', 'core', 'theme', 'tokens', 'index.ts');
 const outputPath = path.join(
   frontendRoot,
   'src',
-  'design-system',
+  'core',
+  'theme',
   'tokens',
   'tokens.generated.css',
 );
@@ -165,7 +166,7 @@ const header = [
   '/* eslint-disable */',
   '/*',
   ' * GENERATED FILE — DO NOT EDIT BY HAND.',
-  ' * Source: frontend/src/design-system/tokens/ (TypeScript modules)',
+  ' * Source: frontend/src/core/theme/tokens/ (TypeScript modules)',
   ' * Regenerate: npm run tokens:generate (from frontend/)',
   ' */',
 ].join('\n');

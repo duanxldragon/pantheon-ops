@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0260-foundation-and-design-contract",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.0",
+    "baseCommit": "0845e088589d51a555055302480b9f8f1e220be8",
+    "baseTagObject": "821bc6f09afcac8b5fadcaebf3d75dbc9ea6e044",
+    "branch": "feat/ops-v0260-foundation-and-design-contract",
+    "verifiedAssets": {
+      "bundle": "foundation-release-pantheon-base-v0.26.0.tgz",
+      "bundleSha256": "df6c407ca901dc7ef7c809ab1823f2d8031daaefe8a01996649a2d4fcdcbfca8",
+      "repoTarSha256": "560b24bbd142be377e9a64a1db4ad6ecd97bf2269516768e3b754733ec2466d2"
+    },
+    "baseReleaseGateRun": "49838823273",
+    "baseFullSmokeRun": "49838823339",
+    "baseSonarCloudAnalysis": "dde4e16a-d377-4781-b440-4ca7f049b0c7"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.26.0",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official GitHub release v0.26.0 at 0845e088589d51a555055302480b9f8f1e220be8; four assets checksum/tag/manifest verified."
+    },
+    {
+      "command": "apply verified shared files from .foundation/releases/pantheon-base-v0.26.0/repo + preserve allowed-drift overlay files from clean rebuild",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Copied 958 shared files; removed legacy frontend/src/design-system; allowed-drift overlay hooks and Ops package business scripts preserved from rebuild clean overlay."
+    },
+    {
+      "command": "node .tmp/cleanup-business-tokens.mjs (Ops business legacy token alias + literal color migration)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "12 Ops business files changed, 450 replacements (438 legacy alias refs + 12 literal rgb fallbacks), 0 leftover legacy names; strict design token gate passes."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Rebuilt clean Ops tree from official locked snapshot; business overlay and generated files verified."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK business overlay contract (54 declared paths, rebuilt tree)."
+    },
+    {
+      "command": "npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "959 shared files compared, 949 identical to base, 10 allowlisted drift, 459 business-overlay files skipped, 36 derived business migrations verified."
+    },
+    {
+      "command": "npm run check:business-overlay && npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "54 declared paths pass; 61/61 overlay tests pass."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract check: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "New Ops gate passes (live 764 files scanned / 190 business files / clean rebuilt overlay 776 files / lock v0.26.0); 4/4 tests pass."
+    },
+    {
+      "command": "npm run check:business-ui-contract && npm run check:ui-tokens && npm run check:checker-wiring",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business UI contract 0 blocking findings across 149 files; UI tokens exit 0 (0 errors / 6 advisory warnings); checker-wiring 37 checkers / 36 wired / 1 exception / 0 unwired."
+    },
+    {
+      "command": "cd frontend && npm run tokens:check && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:contrast && npm run check:ui-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tokens:check PASS; strict design-token ratchet PASS; architecture gate PASS (905 files / 451 TS/TSX); contrast hard AA PASS (36 documented advisory warnings); UI contract 0 findings across 535 files."
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b PASS; eslint PASS; production build PASS (full prebuild + Vite, 22.10s final run); Vitest 78 files / 538 tests PASS."
+    },
+    {
+      "command": "cd backend && (PATH=D:\\msys64\\mingw64\\bin; CGO_ENABLED=1; Redis test env loaded; DSN unset) go test -race ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All backend packages pass with race detector (exit 0)."
+    },
+    {
+      "command": "npm run check:docs-frontmatter && npm run check:structure && npm run check:encoding && npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter 600 docs; structure 0 findings across 6976 tracked files; encoding 0 findings across 5720 files; task packet passes with review file warning pending materialization."
+    },
+    {
+      "command": "npm run check:shared-drift (live tree)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "959 shared files compared, 949 identical to base, 10 allowlisted drift, 459 business-overlay files skipped, 36 derived business migrations verified."
+    },
+    {
+      "command": "npm run check:shared-drift (clean rebuilt tree) + final report refresh + independent review",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean overlay rebuild regenerated 5336 files and report; clean shared drift passes 959/949/10/459/36; clean overlay npm run check:business-foundation passes after adding shared-design-contract scripts to opsOnlyScripts; rebuild-from-base test 15/15; .business-overlay-report.json verified 0 missing/mismatch across 5336 owned files."
+    }
+  ],
+  "knownGaps": [
+    "Inherited Base exceptions unchanged: stale theme-baseline snapshots (2026-09-24 vs 2026-10-26 login UI) and 36 status-color contrast advisory warnings with 2027-03-31 deadline.",
+    "Real-data UI regression 8-state/theme/viewport evidence and final cross-repo acceptance report are tracked in follow-up PR-5 task."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
+}

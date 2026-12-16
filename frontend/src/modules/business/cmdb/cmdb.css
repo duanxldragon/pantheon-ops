@@ -1,7 +1,7 @@
 .cmdb-page__split {
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: var(--space-lg);
+  gap: var(--p-space-4);
   align-items: start;
 }
 
@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
+  gap: var(--p-space-2);
   min-width: 0;
   width: 100%;
 }
@@ -30,12 +30,12 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-2xs);
+  gap: calc(var(--p-space-1) / 2);
 }
 
 .cmdb-page__tree-node-title {
   overflow: hidden;
-  color: var(--text-primary);
+  color: var(--ds-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
@@ -43,10 +43,10 @@
 
 .cmdb-page__tree-node-subtitle {
   overflow: hidden;
-  color: var(--text-tertiary);
+  color: var(--ds-text-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-size-caption);
+  font-size: var(--p-font-size-caption);
 }
 
 .cmdb-page__content-stack {
@@ -58,11 +58,11 @@
 }
 
 .cmdb-page__group-row--active .arco-table-td {
-  background: color-mix(in srgb, var(--brand-primary) 8%, var(--panel-bg-solid));
+  background: color-mix(in srgb, var(--ds-action-primary) 8%, var(--ds-surface-base));
 }
 
 .cmdb-page__group-row--active:hover .arco-table-td {
-  background: color-mix(in srgb, var(--brand-primary) 14%, var(--panel-bg-solid));
+  background: color-mix(in srgb, var(--ds-action-primary) 14%, var(--ds-surface-base));
 }
 
 @media (max-width: 1280px) {

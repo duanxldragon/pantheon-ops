@@ -1,4 +1,4 @@
-import type { PantheonThemeKey } from '../../../core/theme/theme.ts';
+import type { PantheonThemeKey } from '../../theme.ts';
 
 /**
  * Brand themes override only brand-owned semantic tokens (primary action,

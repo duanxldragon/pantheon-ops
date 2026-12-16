@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "58caed654bd2c04b24809152a88f8cb75c333b96",
+  "baseCommit": "0845e088589d51a555055302480b9f8f1e220be8",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -128,7 +128,7 @@
     },
     {
       "path": ".github/workflows/quality.yml",
-      "sha256": "a825bf6b63aca1e2b302e1471ef57d4f378e32fd64362de50b17095bb0fb2d46"
+      "sha256": "0ab47d1282e92491102c6da3d39bdf9207dba6be8049e4bc93ffc2bfbf3aac7c"
     },
     {
       "path": ".github/workflows/security.yml",
@@ -156,11 +156,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "45ed37974a0654a18b19698b7667f092088ef8d0a4dbe2a049b6a3b505a798bc"
+      "sha256": "8cd71652e6820947699b5bd0205bfc84e24d5851e68fa7e0f40ad0f2647fb964"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "f0260e664dd030d4c629d07b5b220d317514ed5ed9125665f29941d818e43e24"
+      "sha256": "bfd6e8810200922fe12af30f483e71916fcb67dd6daf288b56f86ce6c6b691f9"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -14843,6 +14843,22 @@
       "sha256": "2f8ccc9436a759ba68b38ca775cabc0fe300d51db6cfeb1fd9d90710f552feaa"
     },
     {
+      "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/commands.json",
+      "sha256": "93fcd8a88a00bdd3bd00f5a12160ced0a57be04200cdda0d0e2200e4d6ee1067"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/pr-body.md",
+      "sha256": "c736b9b0ee9af5c7a9409dd288c4ea4f25941d14b4daa2c30f9995690f623c80"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/review.md",
+      "sha256": "b867fc3fcd44c5ea2e434a39f2c360ce7f5e2d08bbb7df6a72da2a0f694fd4ee"
+    },
+    {
+      "path": ".harness/evidence/2026-12-17-ops-v0260-foundation-and-design-contract/summary.md",
+      "sha256": "5727b75ce08afdd6acf3f37f5e3b8bfe43e497805a33daa3f9ccd05b307cae66"
+    },
+    {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
       "sha256": "22e136bc2ae442bc675f9fa631e4c5e6d74e0121fc1634017ddf40ce6dfddda6"
     },
@@ -16173,6 +16189,10 @@
     {
       "path": ".harness/tasks/2026-12-16-ops-wip-opsinit-and-design-system/manifest.json",
       "sha256": "7d76a977f5e921b83a1a36d6238c4d7e43fe220b75a3786228d712e279e86911"
+    },
+    {
+      "path": ".harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract/manifest.json",
+      "sha256": "29bcfdfd18bb9b9e4c57f8092282c8ce6e946066c1ee8f79ac3a30a78922b66d"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -18556,7 +18576,7 @@
     },
     {
       "path": "business-overlay.json",
-      "sha256": "9b85dc1b32a9d925388927b6c8506b4f53c095fb4687e28757446369528bd712"
+      "sha256": "04cb28d6203a7387fa4f04202a8b3d010b81a629d68ea037944637c2f545ede8"
     },
     {
       "path": "config/business-ui-contract-baseline.json",
@@ -18580,11 +18600,11 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.en.md",
-      "sha256": "eaecf428c88fac8d8acbab7e65df02f222529368549c5ac86f42425d8dabed33"
+      "sha256": "e4d303c7058c2fc0decf56dadb7eb9e22df7db2f464c76b136618931ce9cada1"
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "b418266e87de42aa8933770953af408ca91475120e83311fdb636b3ddcac7223"
+      "sha256": "75a2f8561fd7d5c1d4c1eb67a24766fab72e89a9e3571e38ce1e63ccea887066"
     },
     {
       "path": "docs/README.en.md",
@@ -19771,6 +19791,10 @@
       "sha256": "5bdb6be4599f0326965aaea87755dd638ac43dab0c52de9bfbdd74df1bcdd9d9"
     },
     {
+      "path": "docs/harness/tasks/2026-12-17-ops-v0260-foundation-and-design-contract.task.md",
+      "sha256": "d9ac3b23d9b5824e2ea7487b6f39ca88d0daf665e8c2fde8c60c9cb3583a5a10"
+    },
+    {
       "path": "docs/harness/tasks/README.md",
       "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
@@ -20068,7 +20092,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "f613133cf9fa10b3a2869407cfa08d29e8f4e0ce37507174dea1d3962a1aefb0"
+      "sha256": "c94442ac54a54ec9d4cfbffb168eaab2059e366845eccaedbc66115732428588"
     },
     {
       "path": "frontend/README.en.md",
@@ -20076,7 +20100,7 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "326c7ba788092e4e39b26c09b2b7c2d78c833cf3e49b2a860deb08962fbf1c0d"
+      "sha256": "d9d3a11c4dea26ea5090348e315d921cd71ce06a1a951ecd30da688447318b83"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
@@ -20216,7 +20240,7 @@
     },
     {
       "path": "frontend/src/modules/business/cmdb/cmdb.css",
-      "sha256": "534d18014ba6da3d1fbef9dd6bf5ee471df99af81f09e13fab82062997197efb"
+      "sha256": "7ce26f67ba73eb7600a53081b2f2e91a426e7699585cb1714006b1340e618996"
     },
     {
       "path": "frontend/src/modules/business/cmdb/group/CmdbGroupForm.tsx",
@@ -20316,7 +20340,7 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/deploy.css",
-      "sha256": "5b6a7c5a6ad0facec2632ca71142e3c7e11d83eb3534b724e6d59038d9e07eec"
+      "sha256": "adfd78bcf4d79a00ac6695eca202c0df680b14611b69df66d67925255b6b5873"
     },
     {
       "path": "frontend/src/modules/business/deploy/index.ts",
@@ -20444,7 +20468,7 @@
     },
     {
       "path": "frontend/src/modules/business/deploy/template/deploy-template-workbench.css",
-      "sha256": "7f8dd62306f26985c7fa8c46dfdabe6d98dd9de68629dcb7e2e09f6fe12b2fd5"
+      "sha256": "37bf2abbd9adbea6b72a197d22457d1e80c0e19f70106e24927b75abe8d9023f"
     },
     {
       "path": "frontend/src/modules/business/deploy/template/deployTemplateListForm.tsx",
@@ -20480,7 +20504,7 @@
     },
     {
       "path": "frontend/src/modules/business/filedist/filedist.css",
-      "sha256": "8d04f3babf328cb6317d7f95e736e4883420e4e6daf3cde6672a1f61941b5298"
+      "sha256": "049ddd353587cf6be9066935c135adaf0e3f3d38e69e4dd91a4e5e9103603f61"
     },
     {
       "path": "frontend/src/modules/business/filedist/fingerprintReview.ts",
@@ -20596,7 +20620,7 @@
     },
     {
       "path": "frontend/src/modules/business/k8s/service/service-editor.css",
-      "sha256": "e4365e2e6929efeb3dd7b160cb4a4faf2d69902a90e3768066b053ca5bca030a"
+      "sha256": "1e2f2b8aa6ff0d87b0036ea4f2c8e2ab529764a7c2ff0f0b8439577a93c5da6e"
     },
     {
       "path": "frontend/src/modules/business/k8s/service/serviceDraft.ts",
@@ -20608,7 +20632,7 @@
     },
     {
       "path": "frontend/src/modules/business/k8s/sync/K8sSyncCenter.tsx",
-      "sha256": "c7aa64b83310ec61adcf423d3496161ddbbf3c22ba52d050b32da121fd4d5819"
+      "sha256": "f9b6dc234a92ff1c7efe8ab453030c4d6a26c53a76e3d38a6b975e0137ee2b0f"
     },
     {
       "path": "frontend/src/modules/business/k8s/sync/K8sSyncPage.tsx",
@@ -20632,7 +20656,7 @@
     },
     {
       "path": "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
-      "sha256": "b5be20891efd63867766de4d12b948130582a507d15a60a0d765e1ada1d04305"
+      "sha256": "bf7885342a9553fbf7b85c22a24a99bfb11ee17b374bfee82b87a637f7122f7a"
     },
     {
       "path": "frontend/src/modules/business/observability/LogExplorer.tsx",
@@ -20656,7 +20680,7 @@
     },
     {
       "path": "frontend/src/modules/business/observability/TraceWaterfall.tsx",
-      "sha256": "ede2c5c369fbd62827b30e696027a6cfffb168009728ab5b435b894e7f6666a9"
+      "sha256": "f057af6c0a2ab6d1dc8e099813fba0ef3410e4b87712e710eb82a74691d79ea9"
     },
     {
       "path": "frontend/src/modules/business/observability/alertCenterColumns.tsx",
@@ -20692,7 +20716,7 @@
     },
     {
       "path": "frontend/src/modules/business/observability/log-explorer.css",
-      "sha256": "28432d3acbfceb29eb3717e98688a81e4bb59c8384ef14421711ce4a81273580"
+      "sha256": "b2da1f9b50fea1d735014f0b6e8265aa8fe7a99a0c557df89051508eef3fe861"
     },
     {
       "path": "frontend/src/modules/business/observability/logResults.ts",
@@ -20836,11 +20860,11 @@
     },
     {
       "path": "frontend/src/modules/business/shared/operational-log.css",
-      "sha256": "c70853f2a4ee4a52442f8af5250719528c2e1de773e998924bc63f4ea2e503e1"
+      "sha256": "c936888a3947d16cba2e2054e2b143b4eb1bf9a960b4332daad039e716fc05e1"
     },
     {
       "path": "frontend/src/modules/business/shared/ops-shared.css",
-      "sha256": "47ff4ad141b50f275db183b52cb446265fe6ef5c303346af0032fc9ed4ed5b94"
+      "sha256": "e41c8baeac271cf55a360e0634278f1d36fe17d1685e0d70bf958947c3830a71"
     },
     {
       "path": "frontend/src/modules/business/shared/opsCommandPalette.ts",
@@ -20852,7 +20876,7 @@
     },
     {
       "path": "frontend/src/modules/business/shared/secret-text-area.css",
-      "sha256": "ad494bbec8e5660954da64ab6d05ed89c45cfd1ecd00e36a297a19bcd3fb0706"
+      "sha256": "42f0fe736920349205eaefe7fcdc2328e58637de3f10fea227260b593f2dd8ad"
     },
     {
       "path": "frontend/src/modules/business/shared/targetSelector.ts",
@@ -21112,7 +21136,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "4e8ddc5b2bfea915485057654010a472b574ec9170fb964d63fed03aa358e156"
+      "sha256": "b5ed19ee85149be918cff5a6b8931e29571639e0cdd2e99d3007f7940cfb6eb4"
     },
     {
       "path": "scripts/address-github-feedback.mjs",
@@ -21140,7 +21164,7 @@
     },
     {
       "path": "scripts/business-overlay/rebuild-from-base.mjs",
-      "sha256": "0731ea4b3a21da6f822e44ca429fbf89e021dabfba5c72e2b1cef57327e9f61c"
+      "sha256": "cb9a5d85ac0fe1f13a3ed9f48f74d98ea5424c72f70727d4cd10cb76fc33afda"
     },
     {
       "path": "scripts/check-business-module-boundaries.mjs",
@@ -21165,6 +21189,10 @@
     {
       "path": "scripts/check-pr-governance.mjs",
       "sha256": "034209883d40887e3c9a7c208f0d68b063d682bcf52d070960bdd00b4de014f1"
+    },
+    {
+      "path": "scripts/check-shared-design-contract.mjs",
+      "sha256": "838dce1f0eeb8f6d80b959cf1973c19e3cac0179d3319339f1d3afa25012d80d"
     },
     {
       "path": "scripts/check-task-packet-template.mjs",
@@ -21252,7 +21280,7 @@
     },
     {
       "path": "tests/scripts/business-overlay/rebuild-from-base.test.mjs",
-      "sha256": "d4fb12ded464bd5d65c8521439a4984b29ca71e7c19a7499ce74e7a188a4abc6"
+      "sha256": "27af1ce9c4c029e36b493e1747426d32af19aefdb646064499081ec88870e9e9"
     },
     {
       "path": "tests/scripts/check-business-module-boundaries.test.mjs",
@@ -21273,6 +21301,10 @@
     {
       "path": "tests/scripts/check-inheritance-contract.test.mjs",
       "sha256": "8bf4efac33b5a177579551d4f6ad99233b4f1a7e6ee9be638a3e159596b0ea59"
+    },
+    {
+      "path": "tests/scripts/check-shared-design-contract.test.mjs",
+      "sha256": "57978fc1f6bcae3904ce1da1656284ab63a253868aa6f758bab11e5d7dd60f8c"
     },
     {
       "path": "tests/scripts/check-task-packet-template.test.mjs",

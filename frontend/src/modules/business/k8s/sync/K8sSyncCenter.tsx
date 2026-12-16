@@ -32,6 +32,7 @@ import {
   SubmitBar,
 } from '../../../../components';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { primitiveTokens } from '../../../../core/theme';
 import { usePermission } from '../../../../hooks/usePermission';
 import MetricCardGrid from '../../shared/MetricCardGrid';
 import StatusBadge, { type StatusTone } from '../../shared/StatusBadge';
@@ -73,26 +74,28 @@ const LIFECYCLE_TONES: Record<string, StatusTone> = {
   Deleted: 'neutral',
 };
 
+const LIFECYCLE_FALLBACK_COLORS = {
+  Managed: primitiveTokens.color.green[500],
+  Discovered: primitiveTokens.color.info[500],
+  Drifted: primitiveTokens.color.orange[500],
+  Unreachable: primitiveTokens.color.red[500],
+  Deleted: primitiveTokens.color.gray[400],
+  fallback: primitiveTokens.color.blue[600],
+} as const;
+
 function readLifecycleNodeColors(): Record<string, string> {
   if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') {
-    return {
-      Managed: 'rgb(0, 180, 42)',
-      Discovered: 'rgb(52, 145, 250)',
-      Drifted: 'rgb(255, 125, 0)',
-      Unreachable: 'rgb(245, 63, 63)',
-      Deleted: 'rgb(134, 144, 156)',
-      fallback: 'rgb(22, 93, 255)',
-    };
+    return { ...LIFECYCLE_FALLBACK_COLORS };
   }
   const style = getComputedStyle(document.documentElement);
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return {
-    Managed: token('--color-success', 'rgb(0, 180, 42)'),
-    Discovered: token('--color-info', 'rgb(52, 145, 250)'),
-    Drifted: token('--color-warning', 'rgb(255, 125, 0)'),
-    Unreachable: token('--color-error', 'rgb(245, 63, 63)'),
-    Deleted: token('--text-tertiary', 'rgb(134, 144, 156)'),
-    fallback: token('--brand-primary', 'rgb(22, 93, 255)'),
+    Managed: token('--ds-status-success', LIFECYCLE_FALLBACK_COLORS.Managed),
+    Discovered: token('--ds-status-info', LIFECYCLE_FALLBACK_COLORS.Discovered),
+    Drifted: token('--ds-status-warning', LIFECYCLE_FALLBACK_COLORS.Drifted),
+    Unreachable: token('--ds-status-error', LIFECYCLE_FALLBACK_COLORS.Unreachable),
+    Deleted: token('--ds-text-tertiary', LIFECYCLE_FALLBACK_COLORS.Deleted),
+    fallback: token('--ds-action-primary', LIFECYCLE_FALLBACK_COLORS.fallback),
   };
 }
 

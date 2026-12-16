@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 24rem;
-  height: var(--graph-stage-height, 34rem);
+  height: var(--ds-graph-stage-height, 34rem);
   border: 1px solid var(--ds-border-default);
   border-radius: var(--p-radius-md);
   background: var(--graph-bg);
@@ -154,7 +154,7 @@
 }
 
 .pantheon-graph-stage .react-flow__node-pantheon {
-  width: var(--graph-node-width, 240px);
+  width: var(--ds-graph-node-width, 240px);
 }
 
 .pantheon-graph-node {
