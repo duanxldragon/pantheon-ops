@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0261-exception-closure-and-consume",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.1",
+    "baseCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8",
+    "baseTagObject": "cb225c293ec768419810f5799e33a26489107feb",
+    "previousBaseVersion": "pantheon-base-v0.26.0",
+    "previousBaseCommit": "0845e088589d51a555055302480b9f8f1e220be8",
+    "branch": "feat/ops-v0261-exception-closure-and-consume",
+    "consumerMainCommit": "0d3f7755231bf4cdcf5e7d6df63ca93de3a5d2da",
+    "productVersion": "0.26.1",
+    "verifiedAssets": {
+      "bundle": "foundation-release-pantheon-base-v0.26.1.tgz",
+      "bundleSha256": "8d9184e297269bdd08ab19659f73b52f0477132ec150a353dc4eb2f7046a219a",
+      "repoTarSha256": "57445ed1f6f2f1ef459179a508b437ffcb011a71e42f741ccf58820d4b6538cb"
+    },
+    "baseReleaseGateRun": "49910510980",
+    "baseFullSmokeRun": "49910511223",
+    "baseFoundationReleaseCutRun": "49914846738",
+    "baseSonarCloudAnalysis": "09e4f690-2971-446d-9d99-29735208a9dc"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.26.1",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official GitHub release v0.26.1 at bb295111d4b20337fbd1b4d4376b6f95978bb8a8; four assets checksum/tag/manifest verified (bundle SHA256 8d9184e2..., repo.tar SHA256 57445ed1..., tag object cb225c29...)."
+    },
+    {
+      "command": "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.1/repo",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Copied 958 shared files from verified official snapshot; Ops overlay hooks preserved (10 allowed-drift files restored from HEAD/clean rebuild). Git diff contains only expected shared token/gate/lock/version/anchor and business locale changes."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final clean rebuilt consumer tree generated 5608 owned files / 62 generated files with .business-overlay-report.json baseCommit bb295111...; report refreshed from final working tree and all 5608 owned-file SHA-256 hashes match (0 missing/mismatch). Generated locale fallbacks reproduce common.copy from tracked v12locales sources."
+    },
+    {
+      "command": "edit tracked generator source frontend/src/modules/business/v12locales/{zh-CN,en-US,fr-FR,ja-JP,ko-KR}.json with common.copy (复制/Copy/Copier/コピー/복사) and regenerate fallback TS from clean rebuild",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All five tracked v12locales JSON sources and generated frontend/src/i18n/resources/business/{zh-CN,en-US,fr-FR,ja-JP,ko-KR}.ts fallbacks define common.copy; clean overlay reproduce the key so rebuild does not drop it; no other i18n contract behavior changed."
+    },
+    {
+      "command": "node .tmp/cleanup-stale-menu.mjs (local MySQL stale menu cleanup)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Removed stale local DB system_menu row id 349 (path /business/k8s/pod, module business.k8s, parent 145, title_key operations.k8s.pod.menu) leftover from unmerged branch codex/o06-k8s-workload and its 1 system_role_menu link; final stale-row query = 0. No source seed/route/migration changed. Sanitized before/after query summary recorded in local-db-cleanup.md."
+    },
+    {
+      "command": "cd frontend && npm run tokens:check && npm run check:contrast && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:ui-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tokens:check in sync; check:contrast 15 pairs x 4 themes x Light/Dark = 120 hard checks PASS / 0 advisory (AA hard blocking); strict design-token ratchet PASS; architecture PASS (905 files / 451 TS/TSX); ui-contract 0 findings across 535 files."
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b PASS; eslint PASS; production build PASS (full prebuild gates + Vite); Vitest 78 files / 538 tests PASS."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:k8s",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "20 passed (1.7m); prior 13 expectNoVisibleK8sI18nKeys failures for raw operations.k8s.pod.menu eliminated after stale local DB row cleanup and common.copy translations."
+    },
+    {
+      "command": "npm run check:shared-drift && npm run check:business-overlay && npm run test:business-overlay && npm run check:inheritance-contract && npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Live shared drift PASS (959 shared files compared, 949 identical, 10 allowlisted drift, 459 business-overlay files skipped, 36 derived migrations verified; clean overlay same counts); business overlay 54 declared paths; business-overlay tests 61/61; inheritance contract 0 findings/0 warnings; shared design contract PASS (764 files / 190 business files / lock v0.26.1); shared-design tests 4/4."
+    },
+    {
+      "command": "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure 0 findings across 7245 tracked files; encoding 0 findings across 5733 files; docs frontmatter PASS across 602 docs; task packet PASS after review materialization."
+    },
+    {
+      "command": "cd backend && (MinGW PATH, CGO_ENABLED=1, .env.local Redis test env loaded, PANTHEON_DSN/PANTHEON_TEST_DSN unset) go test -race ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Full backend race suite PASS (exit 0). Initial run failed only because local shell lacked PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR (default 127.0.0.1:26316 refused); rerun with .env.local Redis test environment loaded passed all packages."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness --allow-descendant",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Method consumption verified: 1.5.0, 7 policies, entrypoints AGENTS.md/CLAUDE.md; pinned sourceCommit ancestor accepted and receipt not modified."
+    },
+    {
+      "command": "node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/review.md && npm run check:task-packet",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final evidence/review/task-packet validation passed after review materialization, local DB evidence file addition, TASK_INDEX render and final overlay report refresh."
+    }
+  ],
+  "knownGaps": [
+    "Local DB has no real K8s cluster, ArgoCD server or Prometheus/Loki data; prior real-data UI regression uses stable route mocks for those 5 pages and unchanged by this task.",
+    "Non-required external workflow Automate Solo PR remains failed due missing RELEASE_GATE_TOKEN (pre-existing external infrastructure constraint; required CI checks unaffected).",
+    "Non-blocking pre-existing ServiceWriteFeedback React key console warning observed during K8s smoke; assertions pass and it is outside this exception-closure scope."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
+}

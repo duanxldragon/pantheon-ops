@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0261-exception-closure-and-consume",
+  "title": "Close Ops v0.26.0 retained exceptions and consume pantheon-base-v0.26.1",
+  "goal": "Fix the Ops business common.copy i18n key, clear the stale local menu row that caused raw operations.k8s.pod.menu text, consume official pantheon-base-v0.26.1 (accessible status colors and hard-blocking contrast gate), sync shared assets/lock/docs, verify K8s smoke and gates, and record final exception-closure evidence.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-17-base-v0261-exception-closure",
+    "2026-12-17-ops-ui-regression"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md",
+  "baseline": {
+    "mainCommit": "0d3f7755231bf4cdcf5e7d6df63ca93de3a5d2da",
+    "foundationVersion": "pantheon-base-v0.26.0",
+    "foundationCommit": "0845e088589d51a555055302480b9f8f1e220be8"
+  },
+  "scope": {
+    "in": [
+      "Add missing common.copy translations to Ops business locale resources across zh-CN/en-US/fr-FR/ja-JP/ko-KR",
+      "Root-cause operations.k8s.pod.menu raw key to stale local DB menu row from unmerged codex branch; remove row/role link from local DB without adding dead route/source seed changes; document evidence",
+      "Consume official pantheon-base-v0.26.1 via fetch:base-release + clean overlay rebuild; lock baseCommit, VERSION=0.26.1, shared core/theme tokens, hard-blocking check-contrast and docs/structure contract sync; preserve Ops overlay hooks and business locale edits",
+      "Verify contrast gate hard PASS / 0 advisory, tokens/architecture/strict token gates, frontend type-check/lint/build/unit, K8s smoke 20/20, core business smoke and overlay/inheritance gates",
+      "Update Ops task evidence/STATUS/TASK_INDEX and record cross-repo exception closure in final acceptance reports"
+    ],
+    "out": [
+      "Backend/API/permission/menu/i18n contract behavior changes beyond missing common.copy translations and stale local DB cleanup",
+      "Creating a parallel Token/Theme source or consumer contrast advisory",
+      "Editing Base repository/release assets from Ops"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume/manifest.json",
+      "docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md",
+      ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/{summary.md,commands.json,review.md,pr-body.md,local-db-cleanup.md}"
+    ],
+    "modify": [
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,fr-FR,ja-JP,ko-KR}.ts",
+      "frontend/src/modules/business/v12locales/{zh-CN,en-US,fr-FR,ja-JP,ko-KR}.json",
+      "foundation-release.lock.json",
+      "VERSION",
+      "frontend/src/core/theme/tokens/tokens.generated.css",
+      "frontend/src/core/theme/tokens/primitive/color.ts",
+      "frontend/src/core/theme/tokens/semantic/{light,dark}.ts",
+      "frontend/scripts/check-contrast.mjs",
+      "frontend/config/design-token-baseline.json",
+      "scripts/harness/check-structure-contract.mjs",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "pantheon-base release assets/tags/history",
+      "backend/modules/business/** except existing overlay allowed drift",
+      "Public business page/API/permission/menu/i18n contracts beyond common.copy resource keys",
+      "Archived historical evidence"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Ops locale resources define common.copy in all 5 locales; stale local DB pods menu row removed; K8s smoke 20/20 PASS.",
+    "A2 Official pantheon-base-v0.26.1 assets verified/locked at release commit; VERSION=0.26.1; shared tokens/contrast hard gate/docs/structure synced with Ops overlay hooks preserved.",
+    "A3 Ops check:contrast 120 hard checks PASS / 0 advisory; tokens:check, strict design-tokens, architecture, type-check, lint, build, unit tests, inheritance/shared-drift/overlay gates PASS.",
+    "A4 Ops task packet/manifest/evidence/review/STATUS/TASK_INDEX and cross-repo reports updated; no secrets/unrelated runtime changes."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run fetch:base-release -- --release pantheon-base-v0.26.1 && npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cd frontend && npm run tokens:check && npm run check:contrast && npm run check:design-tokens && npm run check:frontend-architecture && npm run check:ui-contract && npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cd frontend && npm run test:smoke:business:k8s",
+      "npm run check:shared-design-contract && npm run test:shared-design-contract && npm run check:inheritance-contract && npm run check:business-overlay && npm run test:business-overlay && npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:shared-drift",
+      "npm run check:task-packet && node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/review.md"
+    ],
+    "runtimeEvidence": [
+      "Ops check:contrast 120 PASS / 0 advisory on v0.26.1 tokens; K8s smoke 20/20 PASS after common.copy translations and stale local menu row cleanup; full frontend build/538 unit tests and backend Go race unaffected."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "consume official Base v0.26.1, fix Ops business common.copy locale key, clean stale local DB row, verify hard contrast gate and K8s smoke",
+    "reviewerPosture": [
+      "verify v0.26.1 assets/lock/tokens/contrast gate sync and no parallel token/theme",
+      "verify common.copy translations all 5 locales and stale DB cleanup explanation without source menu/route regression",
+      "verify smoke honesty, gates, evidence and no secrets"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: handle the explicitly retained pre-existing exceptions from the frontend directory convergence and Design System governance acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0261-exception-closure-and-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0261-exception-closure-and-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

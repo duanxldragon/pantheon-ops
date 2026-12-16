@@ -1874,6 +1874,7 @@ const generatedfrFRFallback = {
   "business.cicd.argocd.syncFailed": "Échec de la synchronisation",
   "business.observability.planning": "Fonctionnalité planifiée",
   "common.active": "Actif",
+  "common.copy": "Copier",
   "common.inactive": "Inactif",
   "common.required": "Ce champ est obligatoire",
   "common.createFailed": "Échec de la création",

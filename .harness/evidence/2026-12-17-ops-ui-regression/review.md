@@ -34,6 +34,10 @@ Scope: task book stage 4 real-data UI regression matrix, pre/post evidence, inte
 
 **Approved.** Initial P1/P2 documentation/closure findings are resolved; matrix evidence itself was accepted by reviewer without re-capture. Pre-existing K8s i18n gap and Base inherited exceptions remain explicitly documented and non-blocking for this governance acceptance.
 
+## Post-Closure Addendum (2026-12-17)
+
+K8s smoke 7 passed / 13 failed retained exception was resolved by task `2026-12-17-ops-v0261-exception-closure-and-consume`: stale local DB `system_menu` row id 349 (`/business/k8s/pod`, leftover from unmerged branch `codex/o06-k8s-workload`) and its `system_role_menu` link were removed from local DB only, five business locales received `common.copy`, and `test:smoke:business:k8s` passed 20/20 after consuming official `pantheon-base-v0.26.1` (hard-blocking 120-check contrast gate, refreshed theme-baseline snapshots). Original report above remains historical.
+
 ## Machine Readable
 
 ```json

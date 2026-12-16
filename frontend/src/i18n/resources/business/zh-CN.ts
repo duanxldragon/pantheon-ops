@@ -1874,6 +1874,7 @@ const generatedzhCNFallback = {
   "business.cicd.argocd.syncFailed": "同步失败",
   "business.observability.planning": "功能规划中",
   "common.active": "启用",
+  "common.copy": "复制",
   "common.inactive": "停用",
   "common.required": "此字段为必填项",
   "common.createFailed": "创建失败",
