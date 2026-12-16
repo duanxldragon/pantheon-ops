@@ -440,6 +440,8 @@ function mergePackages(baseRoot, opsRoot, targetRoot, manifest) {
     'check:business-foundation',
     'check:gorm-sql-literal',
     'test:gorm-sql-literal',
+    'check:shared-design-contract',
+    'test:shared-design-contract',
   ];
   for (const scriptName of opsOnlyScripts) {
     if (opsPackage.scripts?.[scriptName] && !basePackage.scripts[scriptName]) {

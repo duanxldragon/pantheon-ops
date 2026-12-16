@@ -1,0 +1,1043 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-16",
+  "expiresAt": "2027-03-31",
+  "undefinedVarRefs": {
+    "--ds-master-detail-master-width": {
+      "total": 1,
+      "files": {
+        "src/components/patterns/layout/layout.css": 1
+      }
+    },
+    "--ds-split-main-min-width": {
+      "total": 2,
+      "files": {
+        "src/components/patterns/layout/layout.css": 2
+      }
+    },
+    "--ds-split-pane-width": {
+      "total": 2,
+      "files": {
+        "src/components/patterns/layout/layout.css": 2
+      }
+    },
+    "--z-popover": {
+      "total": 1,
+      "files": {
+        "src/components/governance/GovernanceCleanupBar.tsx": 1
+      }
+    }
+  },
+  "legacyRefs": {
+    "--app-bg": {
+      "total": 5,
+      "files": {
+        "src/core/layout/index.css": 1,
+        "src/index.css": 3,
+        "src/modules/auth/login/components/Login.css": 1
+      }
+    },
+    "--app-status-color": {
+      "total": 4,
+      "files": {
+        "src/components/data-display/Status.css": 4
+      }
+    },
+    "--app-status-soft": {
+      "total": 1,
+      "files": {
+        "src/components/data-display/Status.css": 1
+      }
+    },
+    "--brand-on-primary": {
+      "total": 9,
+      "files": {
+        "src/core/layout/index.css": 3,
+        "src/index.css": 6
+      }
+    },
+    "--brand-primary": {
+      "total": 183,
+      "files": {
+        "src/assets/list-page.css": 21,
+        "src/components/data-display/Sparkline.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 79,
+        "src/index.css": 63,
+        "src/modules/auth/login/components/Login.css": 8,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 2,
+        "src/modules/platform/Dashboard.css": 8
+      }
+    },
+    "--brand-primary-muted": {
+      "total": 8,
+      "files": {
+        "src/assets/list-page.css": 3,
+        "src/core/layout/index.css": 2,
+        "src/modules/platform/Dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1
+      }
+    },
+    "--color-error": {
+      "total": 22,
+      "files": {
+        "src/assets/list-page.css": 4,
+        "src/core/layout/index.css": 8,
+        "src/index.css": 7,
+        "src/modules/platform/Dashboard.css": 2,
+        "src/modules/system/iam/tenant/QuotaRatio.css": 1
+      }
+    },
+    "--color-error-bg": {
+      "total": 21,
+      "files": {
+        "src/assets/list-page.css": 1,
+        "src/core/layout/index.css": 4,
+        "src/index.css": 14,
+        "src/modules/platform/Dashboard.css": 2
+      }
+    },
+    "--color-info": {
+      "total": 4,
+      "files": {
+        "src/index.css": 4
+      }
+    },
+    "--color-success": {
+      "total": 6,
+      "files": {
+        "src/core/layout/index.css": 1,
+        "src/index.css": 2,
+        "src/modules/platform/Dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1
+      }
+    },
+    "--color-success-bg": {
+      "total": 7,
+      "files": {
+        "src/index.css": 4,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 2
+      }
+    },
+    "--color-warning": {
+      "total": 8,
+      "files": {
+        "src/index.css": 2,
+        "src/modules/platform/Dashboard.css": 5,
+        "src/modules/system/iam/tenant/QuotaRatio.css": 1
+      }
+    },
+    "--color-warning-bg": {
+      "total": 16,
+      "files": {
+        "src/core/layout/index.css": 2,
+        "src/index.css": 10,
+        "src/modules/platform/Dashboard.css": 4
+      }
+    },
+    "--container-display-bg": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--container-display-border": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--container-display-elevated": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--container-interactive-bg": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--container-interactive-border": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--container-interactive-focus-border": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--container-interactive-hover-bg": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--control-bg": {
+      "total": 16,
+      "files": {
+        "src/index.css": 15,
+        "src/modules/auth/login/components/Login.css": 1
+      }
+    },
+    "--font-mono": {
+      "total": 1,
+      "files": {
+        "src/core/layout/index.css": 1
+      }
+    },
+    "--font-size-body": {
+      "total": 8,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 6
+      }
+    },
+    "--font-size-body-lg": {
+      "total": 6,
+      "files": {
+        "src/assets/list-page.css": 1,
+        "src/core/layout/index.css": 2,
+        "src/modules/platform/Dashboard.css": 3
+      }
+    },
+    "--font-size-body-sm": {
+      "total": 39,
+      "files": {
+        "src/assets/list-page.css": 4,
+        "src/core/layout/index.css": 14,
+        "src/index.css": 9,
+        "src/modules/platform/Dashboard.css": 12
+      }
+    },
+    "--font-size-caption": {
+      "total": 2,
+      "files": {
+        "src/core/layout/index.css": 2
+      }
+    },
+    "--font-size-display": {
+      "total": 1,
+      "files": {
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--font-size-heading": {
+      "total": 1,
+      "files": {
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--font-size-heading-sm": {
+      "total": 1,
+      "files": {
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--graph-bg": {
+      "total": 2,
+      "files": {
+        "src/components/graph/graph-stage.css": 2
+      }
+    },
+    "--graph-edge": {
+      "total": 2,
+      "files": {
+        "src/components/graph/graph-stage.css": 2
+      }
+    },
+    "--graph-edge-active": {
+      "total": 3,
+      "files": {
+        "src/components/graph/graph-stage.css": 3
+      }
+    },
+    "--graph-edge-error": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-grid": {
+      "total": 1,
+      "files": {
+        "src/components/graph/GraphStage.tsx": 1
+      }
+    },
+    "--graph-minimap-bg": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-minimap-mask": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-bg": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-border": {
+      "total": 2,
+      "files": {
+        "src/components/graph/graph-stage.css": 2
+      }
+    },
+    "--graph-node-border-strong": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-selected-border": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-selected-ring": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-status-danger": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-status-muted": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-status-running": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-status-success": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--graph-node-status-warning": {
+      "total": 1,
+      "files": {
+        "src/components/graph/graph-stage.css": 1
+      }
+    },
+    "--motion-duration-base": {
+      "total": 43,
+      "files": {
+        "src/core/layout/index.css": 22,
+        "src/index.css": 16,
+        "src/modules/platform/Dashboard.css": 5
+      }
+    },
+    "--motion-duration-fast": {
+      "total": 4,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 1,
+        "src/index.css": 1
+      }
+    },
+    "--motion-ease-standard": {
+      "total": 41,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 23,
+        "src/index.css": 11,
+        "src/modules/platform/Dashboard.css": 5
+      }
+    },
+    "--panel-bg-solid": {
+      "total": 70,
+      "files": {
+        "src/assets/list-page.css": 7,
+        "src/components/operational/CodeDiffViewer.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 12,
+        "src/index.css": 39,
+        "src/modules/auth/auth.css": 1,
+        "src/modules/auth/login/components/Login.css": 6,
+        "src/modules/platform/Dashboard.css": 2,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--panel-border": {
+      "total": 146,
+      "files": {
+        "src/assets/list-page.css": 21,
+        "src/components/operational/CodeDiffViewer.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 33,
+        "src/index.css": 61,
+        "src/modules/auth/auth.css": 3,
+        "src/modules/auth/login/components/Login.css": 8,
+        "src/modules/lowcode/components/CodePreview.css": 3,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 4,
+        "src/modules/platform/Dashboard.css": 4,
+        "src/modules/platform/operational-dashboard.css": 1,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 2,
+        "src/modules/system/iam/user/UserList.css": 3
+      }
+    },
+    "--panel-border-strong": {
+      "total": 31,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 1,
+        "src/index.css": 26,
+        "src/modules/auth/login/components/Login.css": 1,
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--panel-muted": {
+      "total": 46,
+      "files": {
+        "src/assets/list-page.css": 9,
+        "src/components/operational/CodeDiffViewer.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 5,
+        "src/index.css": 16,
+        "src/modules/auth/auth.css": 2,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/lowcode/components/CodePreview.css": 1,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 5,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--panel-shadow": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--panel-shadow-soft": {
+      "total": 13,
+      "files": {
+        "src/core/layout/index.css": 4,
+        "src/index.css": 7,
+        "src/modules/auth/login/components/Login.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--panel-shadow-strong": {
+      "total": 3,
+      "files": {
+        "src/index.css": 3
+      }
+    },
+    "--pantheon-primary-1": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-10": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-2": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-3": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-4": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-5": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-6": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-7": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-8": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--pantheon-primary-9": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--primary-1": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--radius-action": {
+      "total": 8,
+      "files": {
+        "src/assets/list-page.css": 3,
+        "src/index.css": 3,
+        "src/modules/auth/login/components/Login.css": 2
+      }
+    },
+    "--radius-control": {
+      "total": 13,
+      "files": {
+        "src/index.css": 9,
+        "src/modules/auth/login/components/Login.css": 4
+      }
+    },
+    "--radius-lg": {
+      "total": 19,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 8,
+        "src/index.css": 2,
+        "src/modules/auth/login/components/Login.css": 1,
+        "src/modules/platform/Dashboard.css": 6
+      }
+    },
+    "--radius-md": {
+      "total": 50,
+      "files": {
+        "src/assets/list-page.css": 9,
+        "src/core/layout/index.css": 11,
+        "src/index.css": 19,
+        "src/modules/auth/auth.css": 2,
+        "src/modules/lowcode/components/CodePreview.css": 1,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 3,
+        "src/modules/platform/operational-dashboard.css": 1,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--radius-overlay": {
+      "total": 3,
+      "files": {
+        "src/index.css": 3
+      }
+    },
+    "--radius-pill": {
+      "total": 8,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/core/layout/index.css": 1,
+        "src/index.css": 3,
+        "src/modules/auth/login/components/Login.css": 2
+      }
+    },
+    "--radius-sm": {
+      "total": 17,
+      "files": {
+        "src/assets/list-page.css": 6,
+        "src/core/layout/index.css": 2,
+        "src/index.css": 5,
+        "src/modules/auth/auth.css": 1,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--radius-xl": {
+      "total": 2,
+      "files": {
+        "src/core/layout/index.css": 2
+      }
+    },
+    "--radius-xs": {
+      "total": 3,
+      "files": {
+        "src/core/layout/index.css": 2,
+        "src/index.css": 1
+      }
+    },
+    "--shell-action-bar-gap": {
+      "total": 2,
+      "files": {
+        "src/assets/list-page.css": 2
+      }
+    },
+    "--shell-action-bar-min-height": {
+      "total": 7,
+      "files": {
+        "src/assets/list-page.css": 4,
+        "src/index.css": 3
+      }
+    },
+    "--shell-control-min-height": {
+      "total": 4,
+      "files": {
+        "src/index.css": 3,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--shell-filter-body-padding": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--shell-filter-control-min-height": {
+      "total": 9,
+      "files": {
+        "src/index.css": 9
+      }
+    },
+    "--shell-filter-form-item-margin-bottom": {
+      "total": 3,
+      "files": {
+        "src/index.css": 3
+      }
+    },
+    "--shell-filter-label-padding-bottom": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-governance-select-width": {
+      "total": 2,
+      "files": {
+        "src/assets/list-page.css": 2
+      }
+    },
+    "--shell-list-actions-gap": {
+      "total": 3,
+      "files": {
+        "src/assets/list-page.css": 2,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--shell-page-gap": {
+      "total": 3,
+      "files": {
+        "src/core/layout/index.css": 1,
+        "src/index.css": 2
+      }
+    },
+    "--shell-page-header-gap": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-page-main-gap": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-page-side-gap": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-page-split-gap": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-panel-body-padding": {
+      "total": 2,
+      "files": {
+        "src/index.css": 1,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1
+      }
+    },
+    "--shell-panel-head-min-height": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-sider-bg": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--shell-table-action-min-height": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--shell-table-card-padding": {
+      "total": 3,
+      "files": {
+        "src/assets/list-page.css": 3
+      }
+    },
+    "--shell-table-cell-padding-x": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--shell-table-cell-padding-y": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--shell-table-head-gap": {
+      "total": 2,
+      "files": {
+        "src/assets/list-page.css": 2
+      }
+    },
+    "--shell-table-pagination-padding": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--space-2xl": {
+      "total": 3,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 3
+      }
+    },
+    "--space-2xl-alt": {
+      "total": 1,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 1
+      }
+    },
+    "--space-2xl-plus": {
+      "total": 1,
+      "files": {
+        "src/assets/list-page.css": 1
+      }
+    },
+    "--space-2xs": {
+      "total": 15,
+      "files": {
+        "src/assets/list-page.css": 5,
+        "src/components/graph/graph-stage.css": 5,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 3,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--space-3xl": {
+      "total": 2,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 2
+      }
+    },
+    "--space-3xl-alt": {
+      "total": 3,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 3
+      }
+    },
+    "--space-3xl-plus": {
+      "total": 2,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 2
+      }
+    },
+    "--space-3xs": {
+      "total": 4,
+      "files": {
+        "src/assets/list-page.css": 3,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--space-lg": {
+      "total": 36,
+      "files": {
+        "src/assets/list-page.css": 8,
+        "src/core/layout/index.css": 2,
+        "src/modules/auth/auth.css": 2,
+        "src/modules/auth/login/components/Login.css": 4,
+        "src/modules/lowcode/components/CodePreview.css": 5,
+        "src/modules/lowcode/components/FieldEditor.css": 2,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 4,
+        "src/modules/platform/Dashboard.css": 6,
+        "src/modules/platform/operational-dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1
+      }
+    },
+    "--space-lg-alt": {
+      "total": 8,
+      "files": {
+        "src/assets/list-page.css": 4,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/system/iam/user/UserList.css": 2
+      }
+    },
+    "--space-lg-large": {
+      "total": 2,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 2
+      }
+    },
+    "--space-lg-plus": {
+      "total": 2,
+      "files": {
+        "src/modules/platform/Dashboard.css": 2
+      }
+    },
+    "--space-md": {
+      "total": 46,
+      "files": {
+        "src/assets/list-page.css": 18,
+        "src/core/layout/index.css": 4,
+        "src/modules/auth/auth.css": 1,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 4,
+        "src/modules/platform/Dashboard.css": 11,
+        "src/modules/platform/operational-dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantOverview.css": 2,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--space-md-alt": {
+      "total": 1,
+      "files": {
+        "src/assets/list-page.css": 1
+      }
+    },
+    "--space-md-plus": {
+      "total": 18,
+      "files": {
+        "src/assets/list-page.css": 10,
+        "src/modules/auth/login/components/Login.css": 4,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 2,
+        "src/modules/platform/Dashboard.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--space-sm": {
+      "total": 42,
+      "files": {
+        "src/assets/list-page.css": 18,
+        "src/core/layout/index.css": 4,
+        "src/modules/auth/auth.css": 3,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 3,
+        "src/modules/platform/Dashboard.css": 3,
+        "src/modules/platform/operational-dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantMemberList.css": 2,
+        "src/modules/system/iam/tenant/TenantOverview.css": 3,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 2,
+        "src/modules/system/iam/user/UserList.css": 2
+      }
+    },
+    "--space-sm-alt": {
+      "total": 3,
+      "files": {
+        "src/assets/list-page.css": 3
+      }
+    },
+    "--space-sm-large": {
+      "total": 1,
+      "files": {
+        "src/assets/list-page.css": 1
+      }
+    },
+    "--space-sm-plus": {
+      "total": 21,
+      "files": {
+        "src/assets/list-page.css": 16,
+        "src/components/graph/graph-stage.css": 1,
+        "src/core/layout/index.css": 1,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--space-xl": {
+      "total": 11,
+      "files": {
+        "src/assets/list-page.css": 1,
+        "src/core/layout/index.css": 5,
+        "src/modules/auth/login/components/Login.css": 3,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 1
+      }
+    },
+    "--space-xl-alt": {
+      "total": 1,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 1
+      }
+    },
+    "--space-xl-plus": {
+      "total": 5,
+      "files": {
+        "src/modules/auth/login/components/Login.css": 5
+      }
+    },
+    "--space-xs": {
+      "total": 11,
+      "files": {
+        "src/assets/list-page.css": 6,
+        "src/modules/auth/auth.css": 1,
+        "src/modules/auth/login/components/Login.css": 1,
+        "src/modules/platform/Dashboard.css": 1,
+        "src/modules/system/iam/user/UserList.css": 2
+      }
+    },
+    "--space-xs-plus": {
+      "total": 7,
+      "files": {
+        "src/assets/list-page.css": 4,
+        "src/core/layout/index.css": 1,
+        "src/modules/platform/Dashboard.css": 1,
+        "src/modules/system/iam/user/UserList.css": 1
+      }
+    },
+    "--surface-lift": {
+      "total": 100,
+      "files": {
+        "src/assets/list-page.css": 15,
+        "src/core/layout/index.css": 33,
+        "src/index.css": 41,
+        "src/modules/auth/login/components/Login.css": 2,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 2,
+        "src/modules/platform/Dashboard.css": 7
+      }
+    },
+    "--text-primary": {
+      "total": 98,
+      "files": {
+        "src/assets/list-page.css": 17,
+        "src/components/operational/CodeDiffViewer.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 24,
+        "src/index.css": 30,
+        "src/modules/auth/auth.css": 3,
+        "src/modules/auth/login/components/Login.css": 6,
+        "src/modules/lowcode/components/CodePreview.css": 1,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 7,
+        "src/modules/system/iam/tenant/QuotaRatio.css": 1,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 2,
+        "src/modules/system/iam/user/UserList.css": 3
+      }
+    },
+    "--text-secondary": {
+      "total": 86,
+      "files": {
+        "src/assets/list-page.css": 7,
+        "src/core/layout/index.css": 28,
+        "src/index.css": 28,
+        "src/modules/auth/auth.css": 1,
+        "src/modules/auth/login/components/Login.css": 6,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 10,
+        "src/modules/system/iam/tenant/TenantOverview.css": 2,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 1,
+        "src/modules/system/iam/user/UserList.css": 2
+      }
+    },
+    "--text-tertiary": {
+      "total": 46,
+      "files": {
+        "src/assets/list-page.css": 13,
+        "src/components/operational/CodeDiffViewer.tsx": 1,
+        "src/components/operational/CodeEditor.tsx": 1,
+        "src/core/layout/index.css": 12,
+        "src/index.css": 9,
+        "src/modules/auth/login/components/Login.css": 3,
+        "src/modules/lowcode/components/CodePreview.css": 1,
+        "src/modules/lowcode/generator/pages/ModuleWizard.css": 1,
+        "src/modules/platform/Dashboard.css": 2,
+        "src/modules/system/iam/tenant/TenantOverview.css": 1,
+        "src/modules/system/iam/tenant/TenantPlanMatrix.css": 2
+      }
+    },
+    "--z-base": {
+      "total": 1,
+      "files": {
+        "src/index.css": 1
+      }
+    },
+    "--z-notification": {
+      "total": 1,
+      "files": {
+        "src/core/layout/index.css": 1
+      }
+    },
+    "--z-overlay": {
+      "total": 2,
+      "files": {
+        "src/index.css": 2
+      }
+    },
+    "--z-popover": {
+      "total": 1,
+      "files": {
+        "src/components/governance/GovernanceCleanupBar.tsx": 1
+      }
+    }
+  },
+  "cssHardcodedColors": {
+    "src/core/layout/index.css": 4,
+    "src/index.css": 22,
+    "src/modules/lowcode/generator/pages/ModuleWizard.css": 1
+  },
+  "moduleHardcodedColors": {
+    "src/modules/system/i18n/I18nList.tsx": 1
+  },
+  "nonStandardSpacing": [
+    "src/components/data-display/ChartBox.css: margin: -1px;",
+    "src/components/graph/graph-stage.css: padding: 1px 6px;",
+    "src/components/patterns/filters/TimeRangeFilter.css: gap: 5px;",
+    "src/core/layout/index.css: margin-bottom: 1px;",
+    "src/core/layout/index.css: margin-top: 7px;",
+    "src/index.css: margin-bottom: -1px;",
+    "src/index.css: margin-bottom: -1px;",
+    "src/index.css: padding: 30px 22px;",
+    "src/modules/lowcode/generator/pages/ModuleWizard.css: gap: 5px;",
+    "src/modules/system/iam/user/UserList.css: gap: 5px;"
+  ]
+}

@@ -351,7 +351,7 @@ function AlertEventTimelineSection({
       </Typography.Title>
       {eventDetailLoading ? <PageLoading /> : null}
       <Timeline>
-        <Timeline.Item label={formatDateTime(selectedEvent.firedAt)} dotColor="var(--color-error)">
+        <Timeline.Item label={formatDateTime(selectedEvent.firedAt)} dotColor="var(--ds-status-error)">
           {t('business.observability.alertCenter.eventDetail.timelineFired', {
             value: formatTriggerValue(selectedEvent.value),
           })}
@@ -360,7 +360,7 @@ function AlertEventTimelineSection({
           <Timeline.Item
             key={`${entry.action}-${entry.at}-${idx}`}
             label={formatDateTime(entry.at)}
-            dotColor={entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'}
+            dotColor={entry.action === 'handled' ? 'var(--ds-status-success)' : 'var(--ds-status-info)'}
           >
             <Space direction="vertical" size={2}>
               <Status
@@ -375,7 +375,7 @@ function AlertEventTimelineSection({
         {selectedEvent.resolvedAt ? (
           <Timeline.Item
             label={formatDateTime(selectedEvent.resolvedAt)}
-            dotColor="var(--color-success)"
+            dotColor="var(--ds-status-success)"
           >
             {t('business.observability.alertCenter.eventDetail.timelineResolved')}
           </Timeline.Item>

@@ -5,3 +5,4 @@ coverage
 public
 *.min.js
 *.min.css
+src/core/theme/tokens/tokens.generated.css

@@ -17,7 +17,7 @@ English version: [PROJECT_INHERITANCE.en.md](./PROJECT_INHERITANCE.en.md)
 仓库中并存多套版本字段，含义不同、不能相互替代：
 
 - `foundation-release.lock.json`：唯一权威继承基线。`releaseVersion`、`baseCommit` 与资产 SHA256 决定重建内容与 CI policy。
-- `VERSION`：继承自锁定 Base 快照的产品版本，必须与 lock 的 `releaseVersion` 数值一致（当前 `0.25.0`）。方法更新不改它；与 lock 不一致即视为继承漂移。
+- `VERSION`：继承自锁定 Base 快照的产品版本，必须与 lock 的 `releaseVersion` 数值一致（当前 `0.26.0`）。方法更新不改它；与 lock 不一致即视为继承漂移。
 - `SHELL_VERSION.json`：锁定快照内 consumer shell 的 pin（`1.5.0`，`compatibleMethodKit` 1.5.0）。它描述 Base 仓库外壳，不等于 Ops 直接消费的方法版本。
 - `.harness/method-consumption.json`：Ops 直接消费的方法 kit 版本（`methodVersion`，当前 `1.5.0`）与规范化文本哈希；方法更新只改这里与 receipt。
 - `frontend/package.json` 的 `name`/`version`：Base UI 包身份（`@duanxldragon/pantheon-base-ui` `0.11.2`），随 Base release 变化，与 `VERSION` 无关。
@@ -47,6 +47,13 @@ Ops 的 `quality.yml` 单独配置跨层边界与 checker wiring 检查；`check
 
 Base 的菜单契约门禁（`check-menu-contract.mjs`）按命名约定发现组件注册表文件（前端 `*Registry.ts`、后端 `*registry.go`），因此 `businessOverlayComponentRegistry.ts` / `business_overlay_component_registry.go` 会被门禁自动纳入一致性校验，无需在 base 侧登记文件清单。
 
+## 2.1 Design System 继承与共享设计契约
+
+- Base 是 Design Token、主题运行时、公共 UI 组件和页面模式的唯一权威来源；Token 权威路径为 `frontend/src/core/theme/tokens/`，主题运行时为 `frontend/src/core/theme/theme.ts` / `colorMode.ts`，旧的 `frontend/src/design-system/` 已删除且不得恢复。
+- Ops 只通过官方 Foundation Release 继承共享设计资产（含 `frontend/config/design-token-baseline.json` 与 `frontend/scripts/check-frontend-architecture.mjs`），不在 `business/*` 中维护第二套全局 Token/Theme，不私自定义全局 `--ds-*` / `--p-*` Token，不手写 `data-pantheon-theme` / `data-color-mode` 主题状态。
+- 业务模块可使用 Base 公共组件/布局模式与 canonical Token（`--ds-*` / `--p-*`）；旧 Token 别名在 Ops 业务代码中已迁移清零，后续新增违规由共享 `check:design-tokens` 严格基线与 `check:frontend-architecture` 阻断。
+- Ops 业务共享设计契约门禁：`npm run check:shared-design-contract`（校验锁/VERSION 一致、canonical 设计文件存在、旧目录/旧路径清理、CSS 入口顺序、全局 Token 声明边界、业务模块主题绕过和 overlay 不得占用 Base 设计路径）；CI `quality.yml` 与 `check:business-foundation` 均执行。
+
 ## 3. 升级流程
 
 以下命令在 Ops 仓库根目录执行：
@@ -54,8 +61,8 @@ Base 的菜单契约门禁（`check-menu-contract.mjs`）按命名约定发现�
 ```powershell
 # 1. 从 GitHub 查询最新稳定的正式 Base release，下载四个资产，校验 SHA256、
 # manifest 和不可变 tag，全部成功后才更新 Ops 锁文件。
-# 本次锁定 GitHub 正式发布的 v0.25.0。
-npm run fetch:base-release -- --release pantheon-base-v0.25.0
+# 本次锁定 GitHub 正式发布的 v0.26.0。
+npm run fetch:base-release -- --release pantheon-base-v0.26.0
 
 # 2. 从该正式锁定版本重建暂存树，不覆盖当前 Ops。
 npm run rebuild:from-base -- --target .tmp/clean-base-overlay
@@ -86,6 +93,7 @@ npm run check:shared-drift -- --root .tmp/clean-base-overlay
 
 - `npm run test:business-overlay`
 - `npm run check:business-overlay`
+- `npm run check:shared-design-contract`
 - Windows `go test -race ./...`（在 `backend/` 执行并启用 CGO）
 - `frontend`: lint、type-check、build
 - business smoke
@@ -98,7 +106,7 @@ npm run check:shared-drift -- --root .tmp/clean-base-overlay
 > 以下英文 marker 供 `../pantheon-base/scripts/harness/check-inheritance-contract.mjs` 机械校验，请勿翻译或删除；版本变化时必须与 `foundation-release.lock.json` 同步更新。
 
 - Base repository: `../pantheon-base`
-- Base version: `pantheon-base-v0.25.0` (`58caed654bd2c04b24809152a88f8cb75c333b96`)
+- Base version: `pantheon-base-v0.26.0` (`0845e088589d51a555055302480b9f8f1e220be8`)
 - If a foundation rule must change, update `pantheon-base` first
 
 ## 8. 业务数据迁移

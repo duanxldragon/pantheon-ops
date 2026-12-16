@@ -3,7 +3,7 @@
   width: 100%;
 }
 .business-log-panel__toolbar {
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--p-space-2);
 }
 .business-log-panel__toolbar .arco-select {
   width: 140px;

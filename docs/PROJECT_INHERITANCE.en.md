@@ -18,7 +18,7 @@ From Ops run `node ../pantheon-harness/scripts/harness/check-method-consumption.
 Several version fields coexist in this repository; they mean different things and are not interchangeable:
 
 - `foundation-release.lock.json`: the single authoritative inheritance baseline. `releaseVersion`, `baseCommit`, and asset SHA256 decide rebuild content and CI policy.
-- `VERSION`: the product version inherited from the locked Base snapshot; it must match the lock's `releaseVersion` (currently `0.25.0`). Method updates do not change it; any mismatch is inheritance drift.
+- `VERSION`: the product version inherited from the locked Base snapshot; it must match the lock's `releaseVersion` (currently `0.26.0`). Method updates do not change it; any mismatch is inheritance drift.
 - `SHELL_VERSION.json`: the consumer-shell pin inside the locked snapshot (`1.5.0`, `compatibleMethodKit` 1.5.0). It describes the Base repository shell, not the method kit Ops consumes directly.
 - `.harness/method-consumption.json`: the directly consumed method-kit version (`methodVersion`, currently `1.5.0`) and normalized-text hashes; method updates change only this file and the receipt.
 - `frontend/package.json` `name`/`version`: Base UI package identity (`@duanxldragon/pantheon-base-ui` `0.11.2`), moving with Base releases and unrelated to `VERSION`.
@@ -46,6 +46,13 @@ The rebuilder wires these static registries into Base aggregation points. Base `
 
 Base's menu-contract gate (`check-menu-contract.mjs`) discovers component registry files by name convention (frontend `*Registry.ts`, backend `*registry.go`), so `businessOverlayComponentRegistry.ts` / `business_overlay_component_registry.go` are automatically included in the consistency check without registering a file list on the base side.
 
+## 2.1 Design System inheritance and shared design contract
+
+- Base is the sole authority for design tokens, theme runtime, shared UI components and page patterns. Canonical tokens live under `frontend/src/core/theme/tokens/`, theme runtime under `frontend/src/core/theme/theme.ts` / `colorMode.ts`, and legacy `frontend/src/design-system/` is removed and must not be recreated.
+- Ops consumes shared design assets only through official Foundation releases (including `frontend/config/design-token-baseline.json` and `frontend/scripts/check-frontend-architecture.mjs`). It must not maintain a second global token/theme system in `business/*`, declare global `--ds-*` / `--p-*` tokens, or hand-write `data-pantheon-theme` / `data-color-mode` theme state.
+- Business modules consume Base shared components/layout patterns and canonical tokens (`--ds-*` / `--p-*`). Legacy token aliases in Ops business code are migrated to zero; new violations are blocked by the shared strict `check:design-tokens` baseline and `check:frontend-architecture`.
+- Ops shared design contract gate: `npm run check:shared-design-contract` (verifies lock/VERSION alignment, canonical design files, removed legacy directory/paths, CSS import order, global token declaration boundary, business theme bypass, and that the overlay never claims Base design paths); it runs in CI `quality.yml` and `check:business-foundation`.
+
 ## Upgrade
 
 Run these commands from the Ops repository root:
@@ -53,8 +60,8 @@ Run these commands from the Ops repository root:
 ```powershell
 # Query GitHub for the latest stable official Base release, download four assets,
 # verify SHA256, manifest and immutable tag, then update the Ops lock.
-# This handoff pins the official v0.25.0 release.
-npm run fetch:base-release -- --release pantheon-base-v0.25.0
+# This handoff pins the official v0.26.0 release.
+npm run fetch:base-release -- --release pantheon-base-v0.26.0
 
 # Rebuild and verify a temporary consumer from the pinned official release.
 npm run rebuild:from-base -- --target .tmp/clean-base-overlay
