@@ -1,8 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Space, Tag, Typography } from '@arco-design/web-react';
+import { Button, Space, Typography } from '@arco-design/web-react';
 import { IconLaunch } from '@arco-design/web-react/icon';
+import { Status } from '../../../../components';
 import type { ArgoCDApplicationRow, ArgoCDResourceTreeNode } from './api';
+import { argoStatusTone } from './statusTone';
 import './ArgoCDResourceFlowGraph.css';
 
 interface FlowNode {
@@ -43,15 +45,6 @@ function resolveTone(health?: string, syncStatus?: string): FlowEdge['tone'] {
   if (s === 'outofsync' || h === 'suspended') return 'warning';
   if (h === 'healthy' || s === 'synced' || s === 'succeeded') return 'healthy';
   return 'neutral';
-}
-
-function tagColorForStatus(status?: string): string {
-  const lower = (status ?? '').toLowerCase();
-  if (lower === 'synced' || lower === 'healthy' || lower === 'succeeded') return 'green';
-  if (lower === 'outofsync' || lower === 'degraded' || lower === 'suspended') return 'orange';
-  if (lower === 'error' || lower === 'failed' || lower === 'missing') return 'red';
-  if (lower === 'progressing' || lower === 'running') return 'arcoblue';
-  return 'gray';
 }
 
 export interface ArgoCDResourceFlowGraphProps {
@@ -166,7 +159,11 @@ function buildArgoCDFlowLayout(
   return { layers, edges };
 }
 
-function buildFlowNodeClassName(tone: FlowEdge['tone'], isRoot: boolean | undefined, clickable: boolean): string {
+function buildFlowNodeClassName(
+  tone: FlowEdge['tone'],
+  isRoot: boolean | undefined,
+  clickable: boolean,
+): string {
   const parts = [`ops-flow-node is-${tone}`];
   if (isRoot) parts.push('is-root');
   if (clickable) parts.push('is-clickable');
@@ -182,22 +179,24 @@ function FlowNodeMeta({
   onOpenWorkload?: (node: ArgoCDResourceTreeNode) => void;
   openWorkloadLabel: string;
 }>) {
-  const isWorkload = !item.isRoot && ['deployment', 'statefulset', 'daemonset'].includes(item.kind.toLowerCase());
+  const isWorkload =
+    !item.isRoot && ['deployment', 'statefulset', 'daemonset'].includes(item.kind.toLowerCase());
   const rawNode = item.raw;
   return (
     <Space size={4} wrap className="ops-flow-node__meta">
       {item.health && item.health !== '-' ? (
-        <Tag size="small" color={tagColorForStatus(item.health)}>
-          {item.health}
-        </Tag>
+        <Status status={argoStatusTone(item.health)} label={item.health} size="small" />
       ) : null}
       {item.syncStatus && item.syncStatus !== '-' ? (
-        <Tag size="small" color={tagColorForStatus(item.syncStatus)}>
-          {item.syncStatus}
-        </Tag>
+        <Status status={argoStatusTone(item.syncStatus)} label={item.syncStatus} size="small" />
       ) : null}
       {isWorkload && rawNode && onOpenWorkload ? (
-        <Button type="text" size="mini" icon={<IconLaunch />} onClick={() => onOpenWorkload(rawNode)}>
+        <Button
+          type="text"
+          size="mini"
+          icon={<IconLaunch />}
+          onClick={() => onOpenWorkload(rawNode)}
+        >
           {openWorkloadLabel}
         </Button>
       ) : null}
@@ -225,9 +224,13 @@ function FlowNodeCard({
   const headerAndName = (
     <>
       <div className="ops-flow-node__head">
-        <Tag size="small" color={item.isRoot ? 'purple' : 'arcoblue'}>
-          {item.kind}
-        </Tag>
+        <Status
+          status={item.isRoot ? 'info' : 'neutral'}
+          label={item.kind}
+          variant="tag"
+          size="small"
+          showDot={false}
+        />
         {item.namespace ? (
           <Typography.Text type="secondary" className="ops-text-caption">
             {item.namespace}
@@ -277,7 +280,10 @@ export default function ArgoCDResourceFlowGraph({
   const containerRef = useRef<HTMLElement | null>(null);
   const nodeRefs = useRef<Map<string, HTMLElement | null>>(new Map());
   const [curves, setCurves] = useState<CurveSpec[]>([]);
-  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
 
   const { layers, edges } = useMemo(
     () => buildArgoCDFlowLayout(app, nodes, syncStatus, healthStatus),
@@ -330,9 +336,18 @@ export default function ArgoCDResourceFlowGraph({
   };
 
   return (
-    <section ref={containerRef} className="ops-flow-canvas" aria-label={t('business.cicd.argocd.detail.tabResourceTree')}>
+    <section
+      ref={containerRef}
+      className="ops-flow-canvas"
+      aria-label={t('business.cicd.argocd.detail.tabResourceTree')}
+    >
       {curves.length > 0 && canvasSize.width > 0 ? (
-        <svg className="ops-flow-canvas__svg" width={canvasSize.width} height={canvasSize.height} aria-hidden="true">
+        <svg
+          className="ops-flow-canvas__svg"
+          width={canvasSize.width}
+          height={canvasSize.height}
+          aria-hidden="true"
+        >
           <defs>
             {(['healthy', 'warning', 'danger', 'progressing', 'neutral'] as const).map((tone) => (
               <marker

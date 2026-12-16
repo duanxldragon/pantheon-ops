@@ -235,3 +235,22 @@
     border-inline-start: 0;
   }
 }
+
+@media (max-width: 640px) {
+  .deploy-template-workbench .page-header__extra,
+  .deploy-template-workbench .page-header__extra > .arco-space {
+    width: 100%;
+  }
+
+  .deploy-template-workbench .page-header__extra .arco-btn {
+    flex: 1 1 auto;
+  }
+
+  .deploy-template-workbench__palette {
+    max-height: 11rem;
+  }
+
+  .deploy-template-workbench__inspector-content {
+    padding: var(--space-sm);
+  }
+}

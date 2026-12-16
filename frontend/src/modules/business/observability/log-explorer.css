@@ -95,9 +95,25 @@
   min-width: 0;
 }
 @media (max-width: 640px) {
+  .observability-log-range {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .observability-log-range label {
+    flex-basis: auto;
+    width: 100%;
+  }
+
+  .observability-workspace-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .observability-workspace-controls > .arco-space {
     width: 100%;
   }
+
   .observability-workspace-row {
     align-items: flex-start;
   }

@@ -48,6 +48,7 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  Status,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
   TABLE_COLUMN_WIDTH,
@@ -123,11 +124,6 @@ const SETTINGS_BUTTON_ID = 'deploy-template-settings-button';
 const STEP_BUTTON_ID = 'deploy-template-step-button';
 
 type InspectorPanel = 'template' | 'step';
-
-const templateStatusColorMap: Record<string, string> = {
-  enabled: 'green',
-  disabled: 'gray',
-};
 
 const templateStepTypeColorMap: Record<string, string> = {
   package: 'arcoblue',
@@ -488,9 +484,11 @@ function buildDeployTemplateColumns({
       dataIndex: 'status',
       width: 100,
       render: (_: unknown, row) => (
-        <Tag color={templateStatusColorMap[row.status] || 'gray'}>
-          {t(`business.deploy.package.status.${row.status}`)}
-        </Tag>
+        <Status
+          status={row.status === 'enabled' ? 'success' : 'neutral'}
+          label={t(`business.deploy.package.status.${row.status}`)}
+          size="small"
+        />
       ),
     },
     { title: t('business.deploy.template.description'), dataIndex: 'description', ellipsis: true },

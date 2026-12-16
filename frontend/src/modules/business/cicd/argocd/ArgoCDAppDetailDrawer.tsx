@@ -22,7 +22,7 @@ import {
 import type { TreeDataType } from '@arco-design/web-react/es/Tree/interface';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconLaunch, IconRefresh, IconSync, IconUndo } from '@arco-design/web-react/icon';
-import { AppDrawer, AppTable, PageEmpty, PageLoading } from '../../../../components';
+import { AppDrawer, AppTable, PageEmpty, PageLoading, Status } from '../../../../components';
 import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
@@ -45,14 +45,7 @@ import '../../shared/ops-shared.css';
 
 const key = (suffix: string) => `business.cicd.argocd.${suffix}`;
 
-function statusTagColor(status?: string): string {
-  const lower = (status ?? '').toLowerCase();
-  if (lower === 'synced' || lower === 'healthy' || lower === 'succeeded') return 'green';
-  if (lower === 'outofsync' || lower === 'degraded' || lower === 'suspended') return 'orange';
-  if (lower === 'error' || lower === 'failed' || lower === 'missing') return 'red';
-  if (lower === 'progressing' || lower === 'running') return 'arcoblue';
-  return 'gray';
-}
+import { argoStatusTone } from './statusTone';
 
 function prettyManifest(raw?: string): string {
   if (!raw) return '';
@@ -156,11 +149,15 @@ function ArgoTreeNodeTitle({
 
   return (
     <Space size={6} wrap>
-      <Tag color="arcoblue" size="small">{node.kind}</Tag>
+      <Tag color="arcoblue" size="small">
+        {node.kind}
+      </Tag>
       <Typography.Text className="ops-text-strong">{node.name}</Typography.Text>
       {node.namespace ? <Tag size="small">{node.namespace}</Tag> : null}
-      <Tag color={statusTagColor(health)} size="small">{health}</Tag>
-      {node.syncStatus ? <Tag color={statusTagColor(node.syncStatus)} size="small">{node.syncStatus}</Tag> : null}
+      <Status status={argoStatusTone(health)} label={health} size="small" />
+      {node.syncStatus ? (
+        <Status status={argoStatusTone(node.syncStatus)} label={node.syncStatus} size="small" />
+      ) : null}
       {isWorkload && canViewK8sWorkload ? (
         <Button
           type="text"
@@ -278,9 +275,14 @@ function buildArgoHistoryColumns(
       title: t(key('field.status')),
       dataIndex: 'status',
       width: 110,
-      render: (val: string) => <Tag color={statusTagColor(val)}>{val}</Tag>,
+      render: (val: string) => <Status status={argoStatusTone(val)} label={val} size="small" />,
     },
-    { title: t(key('field.message')), dataIndex: 'message', ellipsis: true, render: (v?: string) => v || '-' },
+    {
+      title: t(key('field.message')),
+      dataIndex: 'message',
+      ellipsis: true,
+      render: (v?: string) => v || '-',
+    },
     {
       title: t(key('field.startedAt')),
       dataIndex: 'startedAt',
@@ -321,7 +323,8 @@ function resolveArgoTabAutoLoads(opts: {
   return {
     shouldLoadTree: opts.activeTab === 'tree' && opts.treeCount === 0 && !opts.treeLoading,
     shouldLoadDiff: needsDiff && opts.diffLoadedAppId !== opts.appId && !opts.diffLoading,
-    shouldLoadHistory: needsHistory && opts.historyLoadedAppId !== opts.appId && !opts.historyLoading,
+    shouldLoadHistory:
+      needsHistory && opts.historyLoadedAppId !== opts.appId && !opts.historyLoading,
   };
 }
 
@@ -348,11 +351,17 @@ function ArgoOverviewPipelineSection({
         <Typography.Text className="ops-text-strong" ellipsis={{ showTooltip: true }}>
           {app.sourceTargetRev || 'HEAD'}
         </Typography.Text>
-        <Typography.Text type="secondary" className="ops-text-caption" ellipsis={{ showTooltip: true }}>
+        <Typography.Text
+          type="secondary"
+          className="ops-text-caption"
+          ellipsis={{ showTooltip: true }}
+        >
           {app.sourcePath || app.sourceRepoUrl}
         </Typography.Text>
       </div>
-      <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+      <span className="ops-gitops-pipeline__connector" aria-hidden="true">
+        →
+      </span>
       <div className="ops-gitops-pipeline__stage">
         <Typography.Text type="secondary" className="ops-text-caption">
           {t(key('flow.stageController'))}
@@ -364,7 +373,9 @@ function ArgoOverviewPipelineSection({
           {app.project || 'default'}
         </Typography.Text>
       </div>
-      <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+      <span className="ops-gitops-pipeline__connector" aria-hidden="true">
+        →
+      </span>
       <div className="ops-gitops-pipeline__stage">
         <Typography.Text type="secondary" className="ops-text-caption">
           {t(key('flow.stageTarget'))}
@@ -376,18 +387,16 @@ function ArgoOverviewPipelineSection({
           {t(key('detail.tabResourceTree'))}: {treeCount || '-'}
         </Typography.Text>
       </div>
-      <span className="ops-gitops-pipeline__connector" aria-hidden="true">→</span>
+      <span className="ops-gitops-pipeline__connector" aria-hidden="true">
+        →
+      </span>
       <div className="ops-gitops-pipeline__stage">
         <Typography.Text type="secondary" className="ops-text-caption">
           {t(key('flow.stageState'))}
         </Typography.Text>
         <Space size={4} wrap>
-          <Tag size="small" color={statusTagColor(effectiveSync)}>
-            {effectiveSync}
-          </Tag>
-          <Tag size="small" color={statusTagColor(effectiveHealth)}>
-            {effectiveHealth}
-          </Tag>
+          <Status status={argoStatusTone(effectiveSync)} label={effectiveSync} size="small" />
+          <Status status={argoStatusTone(effectiveHealth)} label={effectiveHealth} size="small" />
         </Space>
       </div>
     </section>
@@ -432,31 +441,41 @@ function ArgoOverviewFeedbackSection({
         content={
           <Space direction="vertical" size={8} className="ops-full-width">
             <Space size={6} wrap>
-              <Tag size="small" color={statusTagColor(effectiveSync)}>
-                {`${t(key('field.status'))}: ${effectiveSync}`}
-              </Tag>
-              <Tag size="small" color={statusTagColor(effectiveHealth)}>
-                {`${t(key('field.health'))}: ${effectiveHealth}`}
-              </Tag>
+              <Status
+                status={argoStatusTone(effectiveSync)}
+                label={`${t(key('field.status'))}: ${effectiveSync}`}
+                size="small"
+              />
+              <Status
+                status={argoStatusTone(effectiveHealth)}
+                label={`${t(key('field.health'))}: ${effectiveHealth}`}
+                size="small"
+              />
               {operationPhase ? (
-                <Tag size="small" color={statusTagColor(operationPhase)}>
-                  {`${t(key('detail.operationPhase'))}: ${operationPhase}`}
-                </Tag>
+                <Status
+                  status={argoStatusTone(operationPhase)}
+                  label={`${t(key('detail.operationPhase'))}: ${operationPhase}`}
+                  size="small"
+                />
               ) : null}
               {modifiedDiffCount > 0 ? (
-                <Tag size="small" color="orange">
-                  {t(key('feedback.modifiedCount'), { count: modifiedDiffCount })}
-                </Tag>
+                <Status
+                  status="warning"
+                  label={t(key('feedback.modifiedCount'), { count: modifiedDiffCount })}
+                  size="small"
+                />
               ) : null}
               {latestHistory?.revision ? (
-                <Tag size="small">
-                  {`Rev: ${latestHistory.revision} (${latestHistory.status})`}
-                </Tag>
+                <Status
+                  status="neutral"
+                  label={`Rev: ${latestHistory.revision} (${latestHistory.status})`}
+                  variant="tag"
+                  size="small"
+                  showDot={false}
+                />
               ) : null}
             </Space>
-            <Typography.Text className="ops-text-caption">
-              {feedbackMessage}
-            </Typography.Text>
+            <Typography.Text className="ops-text-caption">{feedbackMessage}</Typography.Text>
             <Space size={8} wrap>
               {showViewDiff ? (
                 <Button size="mini" type="primary" onClick={onViewDiff}>
@@ -574,11 +593,19 @@ function ArgoOverviewTabPanel({
           { label: t(key('field.destinationNamespace')), value: app.destinationNamespace || '-' },
           {
             label: t(key('field.status')),
-            value: <Tag color={statusTagColor(effectiveSync)}>{effectiveSync}</Tag>,
+            value: (
+              <Status status={argoStatusTone(effectiveSync)} label={effectiveSync} size="small" />
+            ),
           },
           {
             label: t(key('field.health')),
-            value: <Tag color={statusTagColor(effectiveHealth)}>{effectiveHealth}</Tag>,
+            value: (
+              <Status
+                status={argoStatusTone(effectiveHealth)}
+                label={effectiveHealth}
+                size="small"
+              />
+            ),
           },
           {
             label: t(key('field.lastSyncedAt')),
@@ -674,7 +701,9 @@ function ArgoResourceTreeTabPanel({
         </Radio.Group>
       </Space>
       {treeLoading ? <PageLoading /> : null}
-      {!treeLoading && treeNodes.length === 0 ? <PageEmpty description={t(key('detail.treeEmpty'))} /> : null}
+      {!treeLoading && treeNodes.length === 0 ? (
+        <PageEmpty description={t(key('detail.treeEmpty'))} />
+      ) : null}
       {showFlow ? (
         <ArgoCDResourceFlowGraph
           app={app}
@@ -793,9 +822,18 @@ function ArgoHistoryTabPanel({
         {t('common.refresh')}
       </Button>
       {historyLoading ? <PageLoading /> : null}
-      {!historyLoading && historyItems.length === 0 ? <PageEmpty description={t(key('historyEmpty'))} /> : null}
+      {!historyLoading && historyItems.length === 0 ? (
+        <PageEmpty description={t(key('historyEmpty'))} />
+      ) : null}
       {!historyLoading && historyItems.length > 0 ? (
-        <AppTable className="system-list__table" rowKey="id" columns={historyColumns} data={historyItems} pagination={false} scroll={{ x: 'max-content' }} />
+        <AppTable
+          className="system-list__table"
+          rowKey="id"
+          columns={historyColumns}
+          data={historyItems}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+        />
       ) : null}
     </Space>
   );
@@ -897,10 +935,7 @@ function useArgoDiffState(app: ArgoCDApplicationRow | null) {
     }
   }, [app]);
 
-  const modifiedDiffCount = useMemo(
-    () => diffItems.filter(isDiffModified).length,
-    [diffItems],
-  );
+  const modifiedDiffCount = useMemo(() => diffItems.filter(isDiffModified).length, [diffItems]);
   const visibleDiffItems = useMemo(
     () => (onlyModifiedDiff ? diffItems.filter(isDiffModified) : diffItems),
     [diffItems, onlyModifiedDiff],
@@ -1041,7 +1076,18 @@ function useArgoSyncActions(opts: {
     } finally {
       setSyncing(false);
     }
-  }, [app, dryRun, loadDiff, loadHistory, onChanged, pollStatusOnce, prune, revision, setPollingAppId, t]);
+  }, [
+    app,
+    dryRun,
+    loadDiff,
+    loadHistory,
+    onChanged,
+    pollStatusOnce,
+    prune,
+    revision,
+    setPollingAppId,
+    t,
+  ]);
 
   const handleInlineRollback = useCallback(
     async (rev: string) => {
@@ -1259,7 +1305,10 @@ export default function ArgoCDAppDetailDrawer({
             />
           </Tabs.TabPane>
 
-          <Tabs.TabPane key="tree" title={`${t(key('detail.tabResourceTree'))} (${treeNodes.length})`}>
+          <Tabs.TabPane
+            key="tree"
+            title={`${t(key('detail.tabResourceTree'))} (${treeNodes.length})`}
+          >
             <ArgoResourceTreeTabPanel
               app={app}
               treeNodes={treeNodes}
@@ -1281,7 +1330,10 @@ export default function ArgoCDAppDetailDrawer({
             />
           </Tabs.TabPane>
 
-          <Tabs.TabPane key="diff" title={`${t(key('detail.tabManifestDiff'))} (${diffItems.length})`}>
+          <Tabs.TabPane
+            key="diff"
+            title={`${t(key('detail.tabManifestDiff'))} (${diffItems.length})`}
+          >
             <ArgoManifestDiffTabPanel
               diffItems={diffItems}
               visibleDiffItems={visibleDiffItems}
@@ -1295,7 +1347,10 @@ export default function ArgoCDAppDetailDrawer({
             />
           </Tabs.TabPane>
 
-          <Tabs.TabPane key="history" title={`${t(key('detail.tabHistory'))} (${historyItems.length})`}>
+          <Tabs.TabPane
+            key="history"
+            title={`${t(key('detail.tabHistory'))} (${historyItems.length})`}
+          >
             <ArgoHistoryTabPanel
               historyItems={historyItems}
               historyLoading={historyLoading}

@@ -17,11 +17,18 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import { IconLeft, IconCode, IconTool } from '@arco-design/web-react/icon';
-import { AppModal, AppTable, PageEmpty, PageError, PageLoading } from '../../../../components';
+import {
+  AppModal,
+  AppTable,
+  DetailPage,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  Status,
+} from '../../../../components';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import type { FormInstance } from '@arco-design/web-react/es/Form';
 import PageContainer from '../../../../components/patterns/layout/PageContainer';
-import BusinessPageHeader from '../../shared/BusinessPageHeader';
 import BusinessDetailError from '../../shared/BusinessDetailError';
 import MetricCardGrid from '../../shared/MetricCardGrid';
 import { isMissingDetail } from '../../shared/detailRequestError';
@@ -43,19 +50,18 @@ import {
 import { isRequestError } from '../../../../api/request';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
-import { hostReliability, type HostReliabilityTone } from './reliability';
+import { hostReliability } from './reliability';
+import {
+  deployTaskStatusTone,
+  hostKeyStatusTone,
+  hostStatusTone,
+  reliabilityStatusTone,
+} from './statusTone';
 import PasswordInput from '../../../../components/patterns/forms/PasswordInput';
 import SecretTextArea from '../../shared/SecretTextArea';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
 import '../cmdb.css';
-
-const reliabilityColorMap: Record<HostReliabilityTone, string> = {
-  success: 'green',
-  warning: 'orange',
-  danger: 'red',
-  gray: 'gray',
-};
 
 const hostFingerprintStorageKey = (hostId: number) => `pantheon.cmdb.host.fingerprint.${hostId}`;
 
@@ -235,7 +241,13 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
             { label: t('business.cmdb.host.os'), value: t(`business.cmdb.host.os.${host.os}`) },
             {
               label: t('business.cmdb.host.status'),
-              value: t(`business.cmdb.host.status.${host.status}`),
+              value: (
+                <Status
+                  status={hostStatusTone(host.status)}
+                  label={t(`business.cmdb.host.status.${host.status}`)}
+                  size="small"
+                />
+              ),
             },
             {
               label: t('business.cmdb.host.businessScope'),
@@ -244,9 +256,11 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
             {
               label: t('business.cmdb.host.reliability'),
               value: (
-                <Tag color={reliabilityColorMap[reliability.tone] || 'gray'}>
-                  {t(`business.cmdb.host.reliability.${reliability.level}`)}
-                </Tag>
+                <Status
+                  status={reliabilityStatusTone(reliability.tone)}
+                  label={t(`business.cmdb.host.reliability.${reliability.level}`)}
+                  size="small"
+                />
               ),
             },
             {
@@ -255,14 +269,22 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
             },
             {
               label: t('business.cmdb.host.lastObserved'),
-              value: host.connectivityObservedAt ? formatDateTime(host.connectivityObservedAt) : '-',
+              value: host.connectivityObservedAt
+                ? formatDateTime(host.connectivityObservedAt)
+                : '-',
             },
             {
               label: t('business.cmdb.collect.hostKeyStatus'),
-              value: host.sshHostFingerprint ? (
-                <Tag color="green">{t('business.cmdb.collect.hostKeyPinned')}</Tag>
-              ) : (
-                <Tag color="arcoblue">{t('business.cmdb.collect.hostKeyAutoPin')}</Tag>
+              value: (
+                <Status
+                  status={hostKeyStatusTone(Boolean(host.sshHostFingerprint))}
+                  label={
+                    host.sshHostFingerprint
+                      ? t('business.cmdb.collect.hostKeyPinned')
+                      : t('business.cmdb.collect.hostKeyAutoPin')
+                  }
+                  size="small"
+                />
               ),
             },
             { label: t('business.cmdb.host.owner'), value: host.owner || '-' },
@@ -295,10 +317,7 @@ function HostRelatedInstancesCard({
     content = <PageLoading />;
   } else if (error) {
     content = (
-      <PageError
-        description={t('business.cmdb.host.relatedInstancesFailed')}
-        onRetry={onRetry}
-      />
+      <PageError description={t('business.cmdb.host.relatedInstancesFailed')} onRetry={onRetry} />
     );
   } else if (instances.length === 0) {
     content = <PageEmpty description={t('business.cmdb.host.relatedInstancesEmpty')} />;
@@ -351,7 +370,11 @@ function HostRecentDeploysCard({
           <div key={task.id} className="ops-divided-list__item">
             <Space wrap>
               <Link to={`/business/deploy/task/${task.id}`}>{task.name}</Link>
-              <Tag>{t(`business.deploy.task.status.${task.status}`)}</Tag>
+              <Status
+                status={deployTaskStatusTone(task.status)}
+                label={t(`business.deploy.task.status.${task.status}`)}
+                size="small"
+              />
               <span className="ops-text-caption">
                 {task.finishedAt ? formatDateTime(task.finishedAt) : '-'}
               </span>
@@ -498,16 +521,18 @@ function HostMonitoringTargetsStrip({
 }: Readonly<HostMonitoringTargetsStripProps>) {
   const { t } = useTranslation();
   let targetsNode: ReactNode = (
-    <Tag color="gray">{t('business.cmdb.host.monitoringNotManaged')}</Tag>
+    <Status status="neutral" label={t('business.cmdb.host.monitoringNotManaged')} size="small" />
   );
   if (monitoringTargets.length > 0) {
     targetsNode = monitoringTargets.map((target) => {
       const healthy = target.healthStatus === 'up' || target.healthStatus === 'healthy';
       return (
         <Space key={target.id} size={6} wrap>
-          <Tag color={healthy ? 'green' : 'orange'}>
-            {`${target.endpoint}${target.metricsPath || '/metrics'} · ${target.healthStatus || target.status}`}
-          </Tag>
+          <Status
+            status={healthy ? 'success' : 'warning'}
+            label={`${target.endpoint}${target.metricsPath || '/metrics'} · ${target.healthStatus || target.status}`}
+            size="small"
+          />
           {canProbeMonitoring ? (
             <Button
               size="mini"
@@ -1154,8 +1179,8 @@ function HostDetailHeaderExtra({
   const { t } = useTranslation();
   const canDirectDeploy = Boolean(
     host.businessScopeId &&
-      host.businessScopeId > 0 &&
-      (host.status === 'online' || host.status === 'assigned'),
+    host.businessScopeId > 0 &&
+    (host.status === 'online' || host.status === 'assigned'),
   );
   const deployBtnType = canDirectDeploy ? 'primary' : 'secondary';
   const handleDeployFromHost = () => {
@@ -1213,27 +1238,30 @@ export default function CmdbHostDetail() {
 
   const hostStats = useMemo(() => buildHostStats(host, t), [host, t]);
 
-  const loadDetail = useCallback(async (signal?: AbortSignal) => {
-    if (!validId || signal?.aborted) {
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getHostDetail(hostId, signal, true);
-      if (signal?.aborted) return;
-      setHost(result);
-    } catch (err) {
-      if (!signal?.aborted) {
-        setError(err);
-        setHost(null);
+  const loadDetail = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!validId || signal?.aborted) {
+        return;
       }
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await getHostDetail(hostId, signal, true);
+        if (signal?.aborted) return;
+        setHost(result);
+      } catch (err) {
+        if (!signal?.aborted) {
+          setError(err);
+          setHost(null);
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
-    }
-  }, [hostId, validId]);
+    },
+    [hostId, validId],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1322,10 +1350,19 @@ export default function CmdbHostDetail() {
   }
 
   return (
-    <PageContainer>
-      <BusinessPageHeader
+    <>
+      <DetailPage
+        width="fluid"
+        className="system-page-template"
         title={host.hostname}
-        extra={
+        status={
+          <Status
+            status={hostStatusTone(host.status)}
+            label={t(`business.cmdb.host.status.${host.status}`)}
+            size="small"
+          />
+        }
+        actions={
           <HostDetailHeaderExtra
             host={host}
             canCreateDeploy={canCreateDeploy}
@@ -1334,41 +1371,42 @@ export default function CmdbHostDetail() {
             onNavigate={navigate}
           />
         }
-      />
-      <Space direction="vertical" size={16} className="system-page-template">
-        <MetricCardGrid items={hostStats} />
-        <HostBaseInfoCard host={host} />
-        {canViewInstances ? (
-          <HostRelatedInstancesCard
-            loading={relations.instancesLoading}
-            error={relations.instancesError}
-            instances={relations.instances}
-            columns={instanceColumns}
-            onRetry={() => void relations.loadRelations()}
+        summary={<MetricCardGrid items={hostStats} />}
+      >
+        <Space direction="vertical" size={16} className="system-page-template">
+          <HostBaseInfoCard host={host} />
+          {canViewInstances ? (
+            <HostRelatedInstancesCard
+              loading={relations.instancesLoading}
+              error={relations.instancesError}
+              instances={relations.instances}
+              columns={instanceColumns}
+              onRetry={() => void relations.loadRelations()}
+            />
+          ) : null}
+          {canViewTasks ? (
+            <HostRecentDeploysCard
+              loading={relations.tasksLoading}
+              error={relations.tasksError}
+              tasks={relations.recentTasks}
+              onRetry={() => void relations.loadRelations()}
+            />
+          ) : null}
+          <HostSystemAndLabelsCards host={host} />
+          <HostInstalledComponentsCard host={host} canViewTaskDetail={canViewTaskDetail} />
+          <HostMatchedGroupsCard host={host} />
+          <HostObservabilityCard
+            host={host}
+            canViewMonitoring={canViewMonitoring}
+            canCreateMonitoring={canCreateMonitoring}
+            canProbeMonitoring={canProbeMonitoring}
+            monitoringTargets={monitoringCtrl.monitoringTargets}
+            probingTargetId={monitoringCtrl.probingTargetId}
+            onProbeTarget={(targetId) => void monitoringCtrl.handleProbeTarget(targetId)}
+            onOpenEnrollModal={monitoringCtrl.openMonitoringModal}
           />
-        ) : null}
-        {canViewTasks ? (
-          <HostRecentDeploysCard
-            loading={relations.tasksLoading}
-            error={relations.tasksError}
-            tasks={relations.recentTasks}
-            onRetry={() => void relations.loadRelations()}
-          />
-        ) : null}
-        <HostSystemAndLabelsCards host={host} />
-        <HostInstalledComponentsCard host={host} canViewTaskDetail={canViewTaskDetail} />
-        <HostMatchedGroupsCard host={host} />
-        <HostObservabilityCard
-          host={host}
-          canViewMonitoring={canViewMonitoring}
-          canCreateMonitoring={canCreateMonitoring}
-          canProbeMonitoring={canProbeMonitoring}
-          monitoringTargets={monitoringCtrl.monitoringTargets}
-          probingTargetId={monitoringCtrl.probingTargetId}
-          onProbeTarget={(targetId) => void monitoringCtrl.handleProbeTarget(targetId)}
-          onOpenEnrollModal={monitoringCtrl.openMonitoringModal}
-        />
-      </Space>
+        </Space>
+      </DetailPage>
       <HostCollectModal
         visible={collectCtrl.collectVisible}
         host={host}
@@ -1395,6 +1433,6 @@ export default function CmdbHostDetail() {
         onSubmit={() => void monitoringCtrl.handleCreateHostMonitoring()}
         onCancel={() => monitoringCtrl.setMonitoringModalVisible(false)}
       />
-    </PageContainer>
+    </>
   );
 }

@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-16-ops-design-system-phase7",
+  "title": "Design System Phase 7: Ops business page remediation and live rendered evidence",
+  "goal": "Apply the consumed pantheon-base-v0.25.0 Design System 1.0 primitives to pantheon-ops business pages (P7-01..P7-10): delegate shared StatusBadge and BusinessPageHeader to Base, replace page-local status Tag maps with shared Status primitives, adopt DetailPage for CMDB host detail, harmonize workbench/observability responsive behavior and produce 48 live rendered evidence screenshots across light/dark and 1440/1280/768/390.",
+  "status": "completed",
+  "closedAt": "2026-12-16",
+  "disposition": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/*",
+    "platform"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-16-ops-v0250-foundation-consumption"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md",
+  "baseline": {
+    "mainCommit": "841a76f6",
+    "foundationVersion": "pantheon-base-v0.25.0",
+    "foundationCommit": "58caed654bd2c04b24809152a88f8cb75c333b96"
+  },
+  "scope": {
+    "in": [
+      "P7-09 delegate shared StatusBadge to Base Status and BusinessPageHeader to Base PageHeader while preserving legacy CSS selectors",
+      "P7-01 adopt Base Status tone mapping in CMDB host list/detail and DetailPage layout for host identity/summary",
+      "P7-02/P7-05/P7-06/P7-07/P7-08 replace page-local status Tag maps in ServiceCatalog, K8s Workload, ArgoCD Flow/Detail, Observability/Log/Trace with shared Status primitives",
+      "P7-03/P7-04/P7-06/P7-07/P7-08 harden responsive CSS and ArgoCD Flow token/ARIA boundaries for 1440/1280/768/390",
+      "P7-10 capture and summarize 48 live rendered screenshots (6 baseline pages x light/dark x 4 viewports) with zero overflow and zero console errors",
+      "Task packet, evidence summary/commands, independent read-only review, STATUS/TASK_INDEX and overlay report bookkeeping"
+    ],
+    "out": [
+      "Backend code, API contracts, database migrations, permissions, menus, i18n keys or audit behavior",
+      "Modifying pantheon-base shared source or hand-copying Base files into Ops",
+      "Changing existing WIP files (businessOverlayComponentRegistry.ts, businessOverlay.ts, business/opsinit/, docs/design-system/)",
+      "Phase 8 final acceptance/report and Phase 6 Figma/Pencil (deferred)"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-16-ops-design-system-phase7/manifest.json",
+      "docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/summary.md",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/commands.json",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/review.md",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/phase7-shots-manifest.json",
+      ".harness/evidence/2026-12-16-ops-design-system-phase7/screenshots/**",
+      "frontend/src/modules/business/cmdb/host/statusTone.ts",
+      "frontend/src/modules/business/cicd/argocd/statusTone.ts",
+      "frontend/src/modules/business/shared/taskStatusTone.ts",
+      "frontend/tests/unit/business/cmdb/statusTone.test.ts"
+    ],
+    "modify": [
+      "frontend/src/modules/business/shared/StatusBadge.tsx",
+      "frontend/src/modules/business/shared/BusinessPageHeader.tsx",
+      "frontend/src/modules/business/shared/ops-shared.css",
+      "frontend/src/modules/business/cmdb/host/CmdbHostList.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/service/ServiceCatalog.tsx",
+      "frontend/src/modules/business/service/ServiceInstanceDetails.tsx",
+      "frontend/src/modules/business/deploy/template/DeployTemplateList.tsx",
+      "frontend/src/modules/business/deploy/template/TemplateDagCanvas.tsx",
+      "frontend/src/modules/business/deploy/template/deploy-template-workbench.css",
+      "frontend/src/modules/business/deploy/task/DeployExecutionWorkbench.tsx",
+      "frontend/src/modules/business/deploy/deploy.css",
+      "frontend/src/modules/business/k8s/workload/WorkloadList.tsx",
+      "frontend/src/modules/business/k8s/workload/WorkloadDetailDrawer.tsx",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDResourceFlowGraph.tsx",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDResourceFlowGraph.css",
+      "frontend/src/modules/business/cicd/argocd/ArgoCDAppDetailDrawer.tsx",
+      "frontend/src/modules/business/observability/MonitoringCenter.tsx",
+      "frontend/src/modules/business/observability/alertCenterColumns.tsx",
+      "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
+      "frontend/src/modules/business/observability/LogExplorer.tsx",
+      "frontend/src/modules/business/observability/log-explorer.css",
+      "frontend/src/modules/business/observability/TraceWaterfall.tsx",
+      "frontend/tests/unit/business/shared/shared-ui-primitives.test.tsx",
+      "frontend/tests/unit/business/filedist/FiledistLifetime.test.ts",
+      "frontend/tests/unit/business/remediation-regressions.test.tsx",
+      "frontend/tests/unit/business/operational/*.test.tsx",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "frontend/src/modules/businessOverlay.ts",
+      "frontend/src/modules/business/opsinit/",
+      "docs/design-system/",
+      "pantheon-base/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 StatusBadge delegates visuals/accessibility to Base Status while keeping ops-status-badge compatibility, and BusinessPageHeader delegates to Base PageHeader with page-header compatibility.",
+    "A2 CMDB, ServiceCatalog, Deploy, K8s, ArgoCD and Observability status displays use shared Status/StatusBadge tones; remaining Arco Tags are non-status categorical/filter labels only.",
+    "A3 CMDB host detail adopts Base DetailPage identity header and summary with existing page-panel/structure preserved; ArgoCD Flow uses design tokens and shared Status with accessible region/labels.",
+    "A4 Responsive CSS covers workbench, observability and filter controls at 768/390; 48 live screenshots across 6 pages x light/dark x 1440/1280/768/390 report zero horizontal overflow and zero console errors.",
+    "A5 Frontend type-check/lint/build/unit tests and shared-drift/overlay/inheritance checks pass; existing WIP files stay unchanged and excluded from commits."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "frontend npm run type-check",
+      "frontend npm run lint",
+      "frontend npm run build",
+      "frontend VITEST_MAX_WORKERS=4 npm run test:unit",
+      "npm run check:shared-drift",
+      "npm run check:business-overlay",
+      "npm run test:business-overlay",
+      "npm run check:inheritance-contract"
+    ],
+    "runtimeEvidence": [
+      "Playwright live capture against local preview-server on 8080 and Vite on 5173: 48 screenshots, 6 pages x light/dark x 4 viewports"
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "Use consumed Base design-system primitives in Ops business UI without modifying Base source or WIP.",
+    "reviewerPosture": [
+      "verify Base Status/PageHeader delegation and remaining status tag inventory",
+      "verify responsive/render evidence truthfulness and zero overflow/console errors",
+      "verify WIP preservation, overlay report parity and business boundary"
+    ]
+  },
+  "humanGates": [
+    "Maintainer authorized Phase 7 start on 2026-12-16 after v0.25.0 consumption closed."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-16-ops-design-system-phase7/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-16-ops-design-system-phase7.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-16-ops-design-system-phase7/",
+    "summaryFile": ".harness/evidence/2026-12-16-ops-design-system-phase7/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-16-ops-design-system-phase7/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import {
-  Button,
-  Card,
-  InputNumber,
-  Message,
-  Select,
-  Space,
-  Tag,
-} from '@arco-design/web-react';
+import { Button, Card, InputNumber, Message, Select, Space, Tag } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { IconRefresh, IconEye, IconInfoCircle, IconCode } from '@arco-design/web-react/icon';
 import {
@@ -21,6 +13,7 @@ import {
   PageEmpty,
   PageError,
   PageLoading,
+  Status,
   SystemRowActions,
   TABLE_ACTION_COLUMN_WIDTH,
   TABLE_COLUMN_WIDTH,
@@ -38,12 +31,6 @@ import K8sContextBar from '../components/K8sContextBar';
 import WorkloadDetailDrawer, { type WorkloadDetailTab } from './WorkloadDetailDrawer';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
-
-const kindColor: Record<string, string> = {
-  Deployment: 'arcoblue',
-  StatefulSet: 'purple',
-  DaemonSet: 'cyan',
-};
 
 const WORKLOAD_PAGE_SIZE = 100;
 
@@ -85,9 +72,7 @@ function WorkloadTablePanel({
   );
   return (
     <Card className="page-panel system-list__table-card">
-      {!clusterId ? (
-        <PageEmpty description={t('business.k8s.workload.selectClusterHint')} />
-      ) : null}
+      {!clusterId ? <PageEmpty description={t('business.k8s.workload.selectClusterHint')} /> : null}
       {clusterId && loading ? <PageLoading /> : null}
       {clusterId && error && !loading ? <PageError onRetry={onRetry} /> : null}
       {clusterId && !loading && !error && data.length === 0 && !hasMore ? (
@@ -124,7 +109,9 @@ export default function WorkloadList() {
   const linkedClusterId = Number(searchParams.get('clusterId')) || undefined;
   const linkedNamespace = searchParams.get('namespace') ?? '';
   const linkedKindRaw = (searchParams.get('kind') ?? '').toLowerCase();
-  const linkedKind = ['deployment', 'statefulset', 'daemonset'].includes(linkedKindRaw) ? linkedKindRaw : '';
+  const linkedKind = ['deployment', 'statefulset', 'daemonset'].includes(linkedKindRaw)
+    ? linkedKindRaw
+    : '';
   const linkedStatusRaw = (searchParams.get('status') ?? '').toLowerCase();
   const linkedStatus = ['abnormal', 'ready', 'progressing', 'scaled_down', 'degraded'].includes(
     linkedStatusRaw,
@@ -141,8 +128,13 @@ export default function WorkloadList() {
     status: linkedStatus,
     keyword: linkedKeyword,
   });
-  const clusterId = (selection.signature === linkSignature ? selection.clusterId : linkedClusterId) ?? opsContext.clusterId;
-  const namespace = selection.signature === linkSignature ? selection.namespace : (linkedNamespace || opsContext.namespace || '');
+  const clusterId =
+    (selection.signature === linkSignature ? selection.clusterId : linkedClusterId) ??
+    opsContext.clusterId;
+  const namespace =
+    selection.signature === linkSignature
+      ? selection.namespace
+      : linkedNamespace || opsContext.namespace || '';
   const kind = selection.signature === linkSignature ? selection.kind : linkedKind;
   const statusFilter = selection.signature === linkSignature ? selection.status : linkedStatus;
   const keyword = selection.signature === linkSignature ? selection.keyword : linkedKeyword;
@@ -193,7 +185,10 @@ export default function WorkloadList() {
   const [scaleTarget, setScaleTarget] = useState<K8sWorkloadRow | null>(null);
   const [scaleReplicas, setScaleReplicas] = useState<number>(1);
   const [scaling, setScaling] = useState(false);
-  const [detailTarget, setDetailTarget] = useState<{ workload: K8sWorkloadRow; tab: WorkloadDetailTab } | null>(null);
+  const [detailTarget, setDetailTarget] = useState<{
+    workload: K8sWorkloadRow;
+    tab: WorkloadDetailTab;
+  } | null>(null);
 
   const canScale = hasPerm('business:k8s:workload:scale');
   const canRestart = hasPerm('business:k8s:workload:restart');
@@ -239,7 +234,9 @@ export default function WorkloadList() {
       });
       const known = new Set(data.map((item) => `${item.kind}/${item.namespace}/${item.name}`));
       setData((current) =>
-        current.concat(result.items.filter((item) => !known.has(`${item.kind}/${item.namespace}/${item.name}`))),
+        current.concat(
+          result.items.filter((item) => !known.has(`${item.kind}/${item.namespace}/${item.name}`)),
+        ),
       );
       setContinueToken(result.continueToken || '');
     } catch {
@@ -279,7 +276,9 @@ export default function WorkloadList() {
     () => [
       {
         key: 'total',
-        label: t(hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total'),
+        label: t(
+          hasMore ? 'business.k8s.workload.hero.loaded' : 'business.k8s.workload.hero.total',
+        ),
         value: keywordFilteredData.length,
       },
       {
@@ -339,19 +338,35 @@ export default function WorkloadList() {
         title: t('business.k8s.workload.field.kind'),
         dataIndex: 'kind',
         width: TABLE_COLUMN_WIDTH.sm,
-        render: (_: unknown, row) => <Tag color={kindColor[row.kind] || 'gray'}>{row.kind}</Tag>,
+        render: (_: unknown, row) => (
+          <Status
+            status={row.kind === 'DaemonSet' ? 'info' : 'neutral'}
+            label={row.kind}
+            variant="tag"
+            size="small"
+            showDot={false}
+          />
+        ),
       },
       {
         title: t('business.k8s.workload.field.name'),
         dataIndex: 'name',
         width: TABLE_COLUMN_WIDTH.lg,
         render: (_: unknown, row) => (
-          <Button type="text" size="small" onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}>
+          <Button
+            type="text"
+            size="small"
+            onClick={() => setDetailTarget({ workload: row, tab: 'overview' })}
+          >
             {row.name}
           </Button>
         ),
       },
-      { title: t('business.k8s.workload.field.namespace'), dataIndex: 'namespace', width: TABLE_COLUMN_WIDTH.name },
+      {
+        title: t('business.k8s.workload.field.namespace'),
+        dataIndex: 'namespace',
+        width: TABLE_COLUMN_WIDTH.name,
+      },
       {
         title: t('business.k8s.workload.field.replicas'),
         dataIndex: 'replicas',
@@ -360,9 +375,11 @@ export default function WorkloadList() {
           const shortfall = row.replicas > 0 && row.readyReplicas < row.replicas;
           if (shortfall) {
             return (
-              <Tag color="orange" size="small">
-                {`${row.readyReplicas}/${row.replicas} · ${t('business.k8s.workload.replicaShortfall')}`}
-              </Tag>
+              <Status
+                status="warning"
+                label={`${row.readyReplicas}/${row.replicas} · ${t('business.k8s.workload.replicaShortfall')}`}
+                size="small"
+              />
             );
           }
           return `${row.readyReplicas}/${row.replicas}`;
@@ -374,7 +391,9 @@ export default function WorkloadList() {
         render: (_: unknown, row) => (
           <Space direction="vertical" size={2}>
             {row.images.map((image) => (
-              <Tag key={image} color="gray">{image}</Tag>
+              <Tag key={image} color="gray">
+                {image}
+              </Tag>
             ))}
           </Space>
         ),
@@ -390,7 +409,11 @@ export default function WorkloadList() {
           />
         ),
       },
-      { title: t('business.k8s.workload.field.age'), dataIndex: 'age', width: TABLE_COLUMN_WIDTH.status },
+      {
+        title: t('business.k8s.workload.field.age'),
+        dataIndex: 'age',
+        width: TABLE_COLUMN_WIDTH.status,
+      },
       {
         title: t('common.action'),
         width: TABLE_ACTION_COLUMN_WIDTH.medium,

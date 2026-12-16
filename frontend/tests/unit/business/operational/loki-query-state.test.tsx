@@ -23,7 +23,7 @@ vi.mock('@arco-design/web-react', () => {
 });
 vi.mock('../../../../src/components', () => {
  const Box = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
- return { PageContainer: Box, GovernanceSummaryBar: () => null, AppTable: ({columns, data}: {columns: {dataIndex: string; render?: (value: unknown, row: {id: string; labels: Record<string,string>}) => ReactNode}[]; data: {id: string; labels: Record<string,string>}[]}) => <section data-testid="label-rows">{data.map((row) => <div key={row.id}>{columns.find((column) => column.dataIndex === 'labels')?.render?.(undefined, row)}</div>)}</section>, buildStandardPagination: () => ({}),
+ return { PageContainer: Box, Status: ({ label }: { label: ReactNode }) => <span className="app-status">{label}</span>, GovernanceSummaryBar: () => null, AppTable: ({columns, data}: {columns: {dataIndex: string; render?: (value: unknown, row: {id: string; labels: Record<string,string>}) => ReactNode}[]; data: {id: string; labels: Record<string,string>}[]}) => <section data-testid="label-rows">{data.map((row) => <div key={row.id}>{columns.find((column) => column.dataIndex === 'labels')?.render?.(undefined, row)}</div>)}</section>, buildStandardPagination: () => ({}),
   PageLoading: () => <p>loading</p>, PageEmpty: ({ description }: {description: string}) => <p>{description}</p>, PageError: () => <p>query-error</p>,
   SearchToolbar: ({ keyword, onKeywordChange, inlineFilters, extra }: {keyword: string; onKeywordChange: (value: string) => void; inlineFilters: ReactNode; extra: ReactNode}) => <div><input aria-label="expression" value={keyword} onChange={(event) => onKeywordChange(event.target.value)} />{inlineFilters}{extra}</div> };
 });

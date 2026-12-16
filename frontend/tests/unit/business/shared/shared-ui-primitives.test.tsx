@@ -14,11 +14,27 @@ afterEach(() => {
 });
 
 describe('business shared UI primitives', () => {
-  it('renders StatusBadge with non-color dot and semantic label', () => {
+  it('renders StatusBadge with shared Status semantics and non-color dot', () => {
     const { container } = render(<StatusBadge tone="danger" label="Failed" />);
     expect(screen.getByText('Failed')).toBeTruthy();
-    expect(container.querySelector('.ops-status-badge')).toBeTruthy();
-    expect(container.querySelector('.ops-status-badge__dot')).toBeTruthy();
+    const status = container.querySelector('.ops-status-badge');
+    expect(status).toBeTruthy();
+    expect(status?.classList.contains('app-status')).toBe(true);
+    expect(status?.getAttribute('data-status')).toBe('error');
+    expect(container.querySelector('.app-status__dot')).toBeTruthy();
+  });
+
+  it('derives StatusBadge tone from common business status values', () => {
+    const { container, rerender } = render(<StatusBadge status="healthy" label="Healthy" />);
+    expect(container.querySelector('.ops-status-badge')?.getAttribute('data-status')).toBe(
+      'success',
+    );
+    rerender(<StatusBadge status="outOfSync" label="Out of sync" />);
+    expect(container.querySelector('.ops-status-badge')?.getAttribute('data-status')).toBe(
+      'warning',
+    );
+    rerender(<StatusBadge status="failed" label="Failed" />);
+    expect(container.querySelector('.ops-status-badge')?.getAttribute('data-status')).toBe('error');
   });
 
   it('renders MetricCardGrid items with responsive column modifier', () => {
@@ -137,9 +153,7 @@ describe('business shared UI primitives', () => {
     }
     vi.stubGlobal('WebSocket', FakeWebSocket);
 
-    const { container } = render(
-      <PodLogViewer clusterId={1} namespace="prod" podName="api-0" />,
-    );
+    const { container } = render(<PodLogViewer clusterId={1} namespace="prod" podName="api-0" />);
     await act(async () => {
       await Promise.resolve();
     });

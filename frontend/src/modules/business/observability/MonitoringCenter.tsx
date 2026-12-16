@@ -16,6 +16,7 @@ import {
   PageError,
   PageLoading,
   SearchToolbar,
+  Status,
 } from '../../../components';
 import ChartBox from '../../../components/data-display/ChartBox';
 import TimeRangeFilter, { type TimeRangePreset } from '../../../components/patterns/filters/TimeRangeFilter';
@@ -67,30 +68,16 @@ interface TargetFormValues {
   remark?: string;
 }
 
-function datasourceTypeColor(value: string): string {
-  if (value === 'loki') {
-    return 'cyan';
-  }
-  if (value === 'tempo') {
-    return 'purple';
-  }
-  return 'arcoblue';
+function targetHealthStatus(health: string): 'success' | 'error' | 'warning' {
+  if (health === 'up' || health === 'healthy') return 'success';
+  if (health === 'down' || health === 'unhealthy') return 'error';
+  return 'warning';
 }
 
-function targetHealthColor(health: string): string {
-  if (health === 'up' || health === 'healthy') return 'green';
-  if (health === 'down' || health === 'unhealthy') return 'red';
-  return 'orange';
-}
-
-function datasourceStatusColor(value: string): string {
-  if (value === 'healthy') {
-    return 'green';
-  }
-  if (value === 'unhealthy') {
-    return 'red';
-  }
-  return 'gray';
+function datasourceStatus(health: string): 'success' | 'error' | 'neutral' {
+  if (health === 'healthy') return 'success';
+  if (health === 'unhealthy') return 'error';
+  return 'neutral';
 }
 
 interface MetricResultRow { id: number; series: string; timestamp: string; value: string }
@@ -960,7 +947,7 @@ export default function MonitoringCenter() {
         width: 120,
         render: (_: unknown, row) => {
           const health = row.healthStatus || row.status;
-          return <Tag color={targetHealthColor(health)}>{health}</Tag>;
+          return <Status status={targetHealthStatus(health)} label={health} size="small" />;
         },
       },
       {
@@ -1000,10 +987,10 @@ export default function MonitoringCenter() {
   const datasourceColumns = useMemo<ColumnProps<DatasourceRow>[]>(
     () => [
       { title: t('business.observability.monitoring.field.name'), dataIndex: 'name', width: 180 },
-      { title: t('business.observability.monitoring.field.type'), dataIndex: 'type', width: 140, render: (value: string) => <Tag color={datasourceTypeColor(value)}>{value}</Tag> },
+      { title: t('business.observability.monitoring.field.type'), dataIndex: 'type', width: 140, render: (value: string) => <Status status={value === 'loki' ? 'info' : 'neutral'} label={value} variant="tag" size="small" showDot={false} /> },
       { title: t('business.observability.monitoring.field.url'), dataIndex: 'url', width: 300, ellipsis: true },
-      { title: t('business.observability.monitoring.field.status'), dataIndex: 'status', width: 120, render: (value: string) => <Tag color={datasourceStatusColor(value)}>{value}</Tag> },
-      { title: t('business.observability.monitoring.field.default'), dataIndex: 'isDefault', width: 100, render: (value: boolean) => value ? <Tag color="arcoblue">{t('common.yes')}</Tag> : '-' },
+      { title: t('business.observability.monitoring.field.status'), dataIndex: 'status', width: 120, render: (value: string) => <Status status={datasourceStatus(value)} label={value} size="small" /> },
+      { title: t('business.observability.monitoring.field.default'), dataIndex: 'isDefault', width: 100, render: (value: boolean) => value ? <Status status="info" label={t('common.yes')} variant="tag" size="small" showDot={false} /> : '-' },
       {
         title: t('common.action'),
         width: 180,

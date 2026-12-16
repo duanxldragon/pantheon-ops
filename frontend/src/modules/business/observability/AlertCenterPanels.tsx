@@ -27,23 +27,19 @@ import {
   PageEmpty,
   PageLoading,
   SearchToolbar,
+  Status,
   buildStandardPagination,
 } from '../../../components';
 import PasswordInput from '../../../components/patterns/forms/PasswordInput';
 import { formatDateTime } from '../../../core/format/dateTime';
-import type {
-  AlertEventRow,
-  AlertRuleRow,
-  DatasourceRow,
-  NotificationChannelRow,
-} from './api';
+import type { AlertEventRow, AlertRuleRow, DatasourceRow, NotificationChannelRow } from './api';
 import {
   ALERT_PAGE_SIZE,
-  eventStatusTagColor,
+  eventStatusTone,
   formatTriggerValue,
   requiredText,
   RULE_PRESETS,
-  severityTagColor,
+  severityStatusTone,
   type AlertDispositionAction,
   type AlertDispositionEntry,
   type ChannelFormValues,
@@ -107,21 +103,25 @@ function AlertEventMetadataSection({
           {
             label: t('observability.alert_record.severity'),
             value: (
-              <Tag color={severityTagColor(selectedEvent.severity)}>
-                {t(`business.observability.alertCenter.severity.${selectedEvent.severity}`, {
+              <Status
+                status={severityStatusTone(selectedEvent.severity)}
+                label={t(`business.observability.alertCenter.severity.${selectedEvent.severity}`, {
                   defaultValue: selectedEvent.severity,
                 })}
-              </Tag>
+                size="small"
+              />
             ),
           },
           {
             label: t('observability.alert_record.status'),
             value: (
-              <Tag color={eventStatusTagColor(selectedStatus)}>
-                {t(`business.observability.alertCenter.eventStatus.${selectedStatus}`, {
+              <Status
+                status={eventStatusTone(selectedStatus)}
+                label={t(`business.observability.alertCenter.eventStatus.${selectedStatus}`, {
                   defaultValue: selectedStatus,
                 })}
-              </Tag>
+                size="small"
+              />
             ),
           },
           {
@@ -281,9 +281,7 @@ function AlertEventDispositionSection({
         <Alert
           type="info"
           className="ops-mb-md"
-          content={t(
-            'business.observability.alertCenter.eventDetail.dispositionPersistedHint',
-          )}
+          content={t('business.observability.alertCenter.eventDetail.dispositionPersistedHint')}
         />
         <Space direction="vertical" size={8} className="ops-full-width">
           <Input
@@ -353,10 +351,7 @@ function AlertEventTimelineSection({
       </Typography.Title>
       {eventDetailLoading ? <PageLoading /> : null}
       <Timeline>
-        <Timeline.Item
-          label={formatDateTime(selectedEvent.firedAt)}
-          dotColor="var(--color-error)"
-        >
+        <Timeline.Item label={formatDateTime(selectedEvent.firedAt)} dotColor="var(--color-error)">
           {t('business.observability.alertCenter.eventDetail.timelineFired', {
             value: formatTriggerValue(selectedEvent.value),
           })}
@@ -365,17 +360,15 @@ function AlertEventTimelineSection({
           <Timeline.Item
             key={`${entry.action}-${entry.at}-${idx}`}
             label={formatDateTime(entry.at)}
-            dotColor={
-              entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'
-            }
+            dotColor={entry.action === 'handled' ? 'var(--color-success)' : 'var(--color-info)'}
           >
             <Space direction="vertical" size={2}>
-              <Tag color={eventStatusTagColor(entry.action)}>
-                {t(`business.observability.alertCenter.eventStatus.${entry.action}`)}
-              </Tag>
-              {entry.note ? (
-                <Typography.Text type="secondary">{entry.note}</Typography.Text>
-              ) : null}
+              <Status
+                status={eventStatusTone(entry.action)}
+                label={t(`business.observability.alertCenter.eventStatus.${entry.action}`)}
+                size="small"
+              />
+              {entry.note ? <Typography.Text type="secondary">{entry.note}</Typography.Text> : null}
             </Space>
           </Timeline.Item>
         ))}
@@ -925,9 +918,7 @@ export function AlertChannelFormModal({
             <FormItem
               field="password"
               label={t('business.observability.alertCenter.field.smtpPassword')}
-              extra={
-                editing ? t('business.observability.alertCenter.field.secretKeep') : undefined
-              }
+              extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}
             >
               <PasswordInput />
             </FormItem>
@@ -953,9 +944,7 @@ export function AlertChannelFormModal({
               field="webhookUrl"
               label={t('business.observability.alertCenter.field.webhookUrl')}
               rules={[{ required: true, type: 'url' }]}
-              extra={
-                editing ? t('business.observability.alertCenter.field.secretKeep') : undefined
-              }
+              extra={editing ? t('business.observability.alertCenter.field.secretKeep') : undefined}
             >
               <Input />
             </FormItem>
