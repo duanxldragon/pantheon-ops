@@ -1,0 +1,469 @@
+{
+  "runId": "live115-1797464690466",
+  "startedAt": "2026-12-16T23:44:50.466Z",
+  "candidate": {
+    "repo": "pantheon-ops",
+    "branch": "main",
+    "head": "f9d7bc0eea9b1f1273e774bd598cf6893fd2fe68",
+    "version": "0.26.1",
+    "foundation": "pantheon-base-v0.26.1",
+    "localApi": "http://127.0.0.1:8080"
+  },
+  "environment": "local dev backend + local MySQL/Redis + real machine 115 as SSH target",
+  "cases": [
+    {
+      "id": "preflight",
+      "title": "Local backend health, admin login + CSRF, CMDB host lookup and 115 SSH readiness",
+      "status": "PASS",
+      "details": {
+        "healthHttpStatus": 200,
+        "healthStatus": "ok",
+        "login": {
+          "httpStatus": 200,
+          "code": 200,
+          "cookieCount": 3,
+          "hasAccessCookie": true,
+          "hasRefreshCookie": true,
+          "csrfLength": 64
+        },
+        "ssh115": {
+          "sshOk": true,
+          "hostIs115": true,
+          "remoteUname": "Linux 6.8.0-138-generic x86_64",
+          "remoteToolingLines": [
+            "/usr/bin/curl",
+            "active",
+            "/usr/local/bin/kubectl"
+          ],
+          "exporterPortSet": true,
+          "exporterMetricsPathSet": true,
+          "pinnedFingerprintSet": true
+        },
+        "targetHost": {
+          "id": 1,
+          "hostname": "火山开发服务器",
+          "ip": "115-target",
+          "sshPort": 22,
+          "os": "linux",
+          "osVersion": "Ubuntu 24.04 LTS",
+          "cpuCores": 4,
+          "memoryGb": 3.8,
+          "diskGb": 40,
+          "status": "pending",
+          "lifecycleState": "pending",
+          "connectivityState": "reachable",
+          "businessScopeId": 0,
+          "defaultCredentialRefId": 0,
+          "sshHostFingerprintSet": true,
+          "stateVersion": 14,
+          "labelCount": 0,
+          "matchedGroupCount": 0,
+          "installedComponents": []
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "cmdb-collect-wrong-fingerprint",
+      "title": "CMDB real SSH collect rejects mismatched host fingerprint without mutation",
+      "status": "PASS",
+      "details": {
+        "httpStatus": 200,
+        "code": 500,
+        "message": "cmdbhost.ssh_host_key_mismatch",
+        "rejected": true,
+        "stateUnchanged": true,
+        "secretEchoed": false,
+        "before": {
+          "stateVersion": 14,
+          "connectivityState": "reachable",
+          "fingerprintSet": true
+        },
+        "after": {
+          "stateVersion": 14,
+          "connectivityState": "reachable",
+          "fingerprintSet": true
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "cmdb-collect-real-115",
+      "title": "CMDB SSH collection against real 115 with pinned fingerprint updates real system info",
+      "status": "PASS",
+      "details": {
+        "httpStatus": 200,
+        "code": 200,
+        "message": "success",
+        "secretEchoed": false,
+        "collected": {
+          "os": "linux",
+          "osVersion": "Ubuntu 24.04 LTS",
+          "cpuCores": 4,
+          "memoryGb": 3.8,
+          "diskGb": 40,
+          "status": "pending",
+          "lifecycleState": "pending",
+          "connectivityState": "reachable",
+          "connectivityObservedAtSet": true,
+          "sshHostFingerprintMatches": true,
+          "stateVersion": 15
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "cmdb-host-crud-and-group",
+      "title": "CMDB host create/list/update/detail and label-condition host group membership",
+      "status": "PASS",
+      "details": {
+        "httpStatus": {
+          "create": 200,
+          "update": 200,
+          "list": 200,
+          "members": 200,
+          "groupUpdate": 200
+        },
+        "code": {
+          "create": 200,
+          "group": 200,
+          "update": 200,
+          "list": 200,
+          "members": 200,
+          "groupUpdate": 200,
+          "detail": 200
+        },
+        "hostId": 92,
+        "groupId": 3,
+        "listMatchCount": 1,
+        "updatedRemarkMatches": true,
+        "groupMembersContainsHost": true
+      },
+      "error": null
+    },
+    {
+      "id": "bizscope-credential-collect",
+      "title": "Bind real 115 host into BizScope, create encrypted deploy credential, then collect via credential with saved default",
+      "status": "PASS",
+      "details": {
+        "scopeId": 132,
+        "hostId": 1,
+        "bind": {
+          "httpStatus": 200,
+          "code": 200,
+          "hostScopeMatched": true
+        },
+        "credential": {
+          "httpStatus": 200,
+          "code": 200,
+          "id": 24,
+          "name": "live115-1797464690466-cred",
+          "usernameSet": true,
+          "authMode": "password",
+          "version": 1,
+          "status": "active",
+          "secretEchoed": false,
+          "containsSecretField": false,
+          "listed": true
+        },
+        "credentialCollect": {
+          "httpStatus": 200,
+          "code": 200,
+          "connectivityState": "reachable",
+          "defaultCredentialRefId": 24,
+          "defaultCredentialMatches": true,
+          "fingerprintMatches": true,
+          "secretEchoed": false
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "service-catalog-115-instance",
+      "title": "Service catalog application/service/vm instance linked to real 115 CMDB host",
+      "status": "PASS",
+      "details": {
+        "applicationId": 15,
+        "serviceId": 14,
+        "instanceId": 10,
+        "createCodes": {
+          "app": 200,
+          "service": 200,
+          "instance": 200
+        },
+        "listCode": 200,
+        "detailCode": 200,
+        "detail": {
+          "id": 10,
+          "serviceId": 14,
+          "hostId": 1,
+          "environment": "prod",
+          "targetType": "vm",
+          "desiredVersion": "1.0.0",
+          "status": "active"
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "deploy-ssh-real-115-install",
+      "title": "Deploy task preview/start executes harmless install command over real SSH on 115",
+      "status": "PASS",
+      "details": {
+        "packageId": 135,
+        "taskId": 92,
+        "httpStatus": {
+          "create": 200,
+          "preview": 200,
+          "start": 200
+        },
+        "code": {
+          "create": 200,
+          "preview": 200,
+          "start": 200
+        },
+        "preview": {
+          "targetCount": 1,
+          "intentId": "deploy:92",
+          "intentVersionSet": true
+        },
+        "task": {
+          "id": 92,
+          "name": "live115-1797464690466-install",
+          "status": "success",
+          "action": "install",
+          "executorType": "ssh",
+          "hostCount": 1,
+          "hostStatus": "success",
+          "stdoutContainsMarker": true,
+          "errorMessage": "",
+          "tracePhases": [
+            "start",
+            "connect",
+            "step_start",
+            "script",
+            "step_success",
+            "writeback",
+            "result"
+          ]
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "deploy-ssh-real-115-uninstall-cleanup",
+      "title": "Uninstall task on real 115 removes temporary installed component writeback",
+      "status": "PASS",
+      "details": {
+        "taskId": 93,
+        "code": {
+          "preview": 200,
+          "start": 200
+        },
+        "task": {
+          "status": "success",
+          "action": "uninstall",
+          "hostStatus": "success",
+          "stdoutContainsMarker": true,
+          "errorMessage": ""
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "filedist-local-upload-download-delete",
+      "title": "File distribution upload/list/download/delete through local default storage",
+      "status": "PASS",
+      "details": {
+        "storageId": 1,
+        "upload": {
+          "httpStatus": 200,
+          "code": 200,
+          "fileId": 4,
+          "name": "live115-1797464690466.txt",
+          "size": 73
+        },
+        "list": {
+          "code": 200,
+          "containsUploaded": true
+        },
+        "download": {
+          "httpStatus": 200,
+          "contentMatches": true,
+          "bytes": 73
+        },
+        "delete": {
+          "httpStatus": 200,
+          "code": 200
+        }
+      },
+      "error": null
+    },
+    {
+      "id": "observability-datasource-test-query",
+      "title": "Observability datasource list, connectivity test and PromQL query execute",
+      "status": "PASS",
+      "details": {
+        "datasourceCount": 1,
+        "datasource": {
+          "id": 1,
+          "name": "测试监控",
+          "type": "prometheus",
+          "status": "healthy"
+        },
+        "list": {
+          "httpStatus": 200,
+          "code": 200
+        },
+        "test": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success",
+          "data": {
+            "healthy": true
+          }
+        },
+        "query": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success",
+          "status": "success",
+          "resultType": "vector",
+          "resultCount": 2,
+          "historyUnavailable": false
+        }
+      },
+      "error": null
+    }
+  ],
+  "cleanup": {
+    "actions": [
+      {
+        "label": "delete uninstall task",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete install task",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete package",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete service instance",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete service",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete application",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "unbind real 115 host from test scope",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete deploy credential",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete bizscope",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete cmdb host group",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      },
+      {
+        "label": "delete fake cmdb host",
+        "ok": true,
+        "detail": {
+          "httpStatus": 200,
+          "code": 200,
+          "message": "success"
+        }
+      }
+    ],
+    "gaps": [],
+    "residual": {
+      "targetHost": {
+        "id": 1,
+        "businessScopeId": 0,
+        "defaultCredentialRefId": 0,
+        "status": "pending",
+        "lifecycleState": "pending",
+        "connectivityState": "reachable",
+        "installedComponents": []
+      },
+      "fakeHostsRemaining": 0,
+      "scopesRemaining": 30,
+      "tasksRemaining": 0,
+      "filesRemaining": 0
+    }
+  },
+  "notes": [],
+  "finishedAt": "2026-12-16T23:45:03.433Z",
+  "verdict": "PASS",
+  "summary": {
+    "totalCases": 10,
+    "pass": 10,
+    "partial": 0,
+    "fail": 0,
+    "cleanupActions": 11,
+    "cleanupGaps": 0
+  }
+}
