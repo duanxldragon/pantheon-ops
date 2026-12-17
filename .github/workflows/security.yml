@@ -18,7 +18,6 @@ permissions:
 jobs:
   dependency-vulnerabilities:
     name: Dependency Vulnerabilities
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -80,19 +79,6 @@ jobs:
           path: security-reports/
           if-no-files-found: warn
 
-      - name: Enforce OSV call analysis
-        id: osv-call-analysis
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          # OSV returns non-zero for all findings, including Go advisories it has
-          # proven unreachable. Keep it blocking for any finding without a
-          # `called:false` result, but do not fail an unreachable import path.
-          # OSV v2.3.3 stores analyses in an advisory-ID keyed object.
-          jq -e '[.results[]?.packages[]?.groups[]?.experimental_analysis? // {} | to_entries[]? | select(.value.called != false)] | length == 0' \
-            security-reports/osv-scanner.json
-
       - name: Enforce dependency vulnerability gate
         if: always()
         shell: bash
@@ -100,18 +86,8 @@ jobs:
           GOVULNCHECK_RESULT: ${{ steps.govulncheck.outcome }}
           NPM_AUDIT_ROOT_RESULT: ${{ steps.npm-audit-root.outcome }}
           NPM_AUDIT_FRONTEND_RESULT: ${{ steps.npm-audit-frontend.outcome }}
-          OSV_CALL_ANALYSIS_RESULT: ${{ steps.osv-call-analysis.outcome }}
-        run: |
-          echo "govulncheck: ${GOVULNCHECK_RESULT}"
-          echo "npm audit (root): ${NPM_AUDIT_ROOT_RESULT}"
-          echo "npm audit (frontend): ${NPM_AUDIT_FRONTEND_RESULT}"
-          echo "osv call analysis: ${OSV_CALL_ANALYSIS_RESULT}"
-          if [ "${GOVULNCHECK_RESULT}" != "success" ] || \
-             [ "${NPM_AUDIT_ROOT_RESULT}" != "success" ] || \
-             [ "${NPM_AUDIT_FRONTEND_RESULT}" != "success" ] || \
-             [ "${OSV_CALL_ANALYSIS_RESULT}" != "success" ]; then
-            exit 1
-          fi
+          OSV_SCANNER_RESULT: ${{ steps.osv-scanner.outcome }}
+        run: node scripts/check-security-reports.mjs --reports-dir security-reports
 
   secret-scan:
     name: Secret Scan
@@ -324,20 +300,21 @@ jobs:
           WORKFLOW_POSTURE_RESULT: ${{ needs.workflow-posture.result }}
           CODEQL_SECURITY_SCAN_RESULT: ${{ needs.codeql-security.result }}
           CODEQL_ALERT_RESULT: ${{ needs.codeql-alerts.result }}
-          EXPECTED_RESULT: success
         run: |
-          echo "Dependency Vulnerabilities: ${DEPENDENCY_VULNERABILITIES_RESULT}"
-          echo "Secret Scan: ${SECRET_SCAN_RESULT}"
-          echo "Workflow Posture: ${WORKFLOW_POSTURE_RESULT}"
-          echo "CodeQL Security Scan: ${CODEQL_SECURITY_SCAN_RESULT}"
-          echo "CodeQL Alert Gate: ${CODEQL_ALERT_RESULT}"
-          if [ "${DEPENDENCY_VULNERABILITIES_RESULT}" != "success" ] && \
-             [ "${DEPENDENCY_VULNERABILITIES_RESULT}" != "skipped" ]; then
-            exit 1
-          fi
-          if [ "${SECRET_SCAN_RESULT}" != "${EXPECTED_RESULT}" ] || \
-             [ "${WORKFLOW_POSTURE_RESULT}" != "${EXPECTED_RESULT}" ] || \
-             [ "${CODEQL_SECURITY_SCAN_RESULT}" != "${EXPECTED_RESULT}" ] || \
-             [ "${CODEQL_ALERT_RESULT}" != "${EXPECTED_RESULT}" ]; then
-            exit 1
-          fi
+          set -euo pipefail
+          failed=0
+          check_required() {
+            name="$1"
+            result="$2"
+            echo "${name}: ${result}"
+            if [ "${result}" != "success" ]; then
+              echo "::error::Required security job '${name}' result '${result}' is not success"
+              failed=1
+            fi
+          }
+          check_required "Dependency Vulnerabilities" "${DEPENDENCY_VULNERABILITIES_RESULT}"
+          check_required "Secret Scan" "${SECRET_SCAN_RESULT}"
+          check_required "Workflow Posture" "${WORKFLOW_POSTURE_RESULT}"
+          check_required "CodeQL Security Scan" "${CODEQL_SECURITY_SCAN_RESULT}"
+          check_required "CodeQL Alert Gate" "${CODEQL_ALERT_RESULT}"
+          exit "${failed}"

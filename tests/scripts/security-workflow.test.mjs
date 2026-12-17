@@ -6,25 +6,84 @@ import test from 'node:test';
 const workflowPath = path.resolve('.github/workflows/security.yml');
 const workflowSource = fs.readFileSync(workflowPath, 'utf8');
 
-test('security gates aggregate dependency vulnerability results without blocking skipped PR runs', () => {
-  assert.match(
-    workflowSource,
-    /dependency-vulnerabilities:\s*\n[\s\S]*name:\s*Dependency Vulnerabilities/i,
-    'security workflow should keep the dependency vulnerability job',
-  );
-  assert.match(
-    workflowSource,
-    /security-gates:[\s\S]*needs:[\s\S]*-\s*dependency-vulnerabilities/i,
-    'security gates should aggregate dependency vulnerability results',
-  );
-  assert.match(
-    workflowSource,
-    /DEPENDENCY_VULNERABILITIES_RESULT:\s*\$\{\{\s*needs\.dependency-vulnerabilities\.result\s*\}\}/i,
-    'security gates should read the dependency vulnerability job result',
-  );
-  assert.match(
-    workflowSource,
-    /if\s+\[\s*"\$\{DEPENDENCY_VULNERABILITIES_RESULT\}"\s*!=\s*"success"\s*\]\s*&&\s*\\[\s\S]*\[\s*"\$\{DEPENDENCY_VULNERABILITIES_RESULT\}"\s*!=\s*"skipped"\s*\]/i,
-    'security gates should allow skipped dependency scans on PR and merge-group events',
-  );
+function jobSource(jobKey) {
+  const marker = `  ${jobKey}:\n`;
+  const start = workflowSource.indexOf(marker);
+  assert.ok(start >= 0, `missing workflow job: ${jobKey}`);
+  const rest = workflowSource.slice(start + marker.length);
+  const nextJob = rest.search(/^  [a-z][a-z0-9-]*:\s*$/m);
+  return nextJob >= 0 ? rest.slice(0, nextJob) : rest;
+}
+
+test('security workflow keeps all required triggers and no dependency path/event skip', () => {
+  for (const trigger of ['pull_request:', 'merge_group:', 'push:', 'schedule:', 'workflow_dispatch:']) {
+    assert.match(workflowSource, new RegExp(`^  ${trigger}`, 'm'), `security workflow should keep ${trigger}`);
+  }
+  assert.match(workflowSource, /^  push:\n    branches:\n      - main\n      - release\/\*\*/mu);
+  assert.match(workflowSource, /^  schedule:\n    - cron: "23 2 \* \* 1"/mu);
+  assert.doesNotMatch(workflowSource, /^\s*paths:\s*$/m, 'security workflow must not use path filters to skip scans');
+  const job = jobSource('dependency-vulnerabilities');
+  assert.match(job, /name:\s*Dependency Vulnerabilities/u);
+  assert.doesNotMatch(job, /^\s{4}if:\s*/m, 'dependency job must not skip pull_request or merge_group');
+  assert.match(job, /go run golang\.org\/x\/vuln\/cmd\/govulncheck@v1\.3\.0 -json \.\/\.\.\./u);
+  assert.match(job, /npm audit --registry=https:\/\/registry\.npmjs\.org --json --audit-level=high/u);
+  assert.match(job, /go run github\.com\/google\/osv-scanner\/v2\/cmd\/osv-scanner@v2\.3\.3 scan --recursive --call-analysis=go/u);
+  assert.match(job, /Upload dependency reports[\s\S]*?if:\s*always\(\)/u);
+  assert.match(job, /name:\s*security-dependency-reports/u);
+});
+
+test('security workflow enforces dependency reports with the checked-in strict gate', () => {
+  const job = jobSource('dependency-vulnerabilities');
+  assert.match(job, /Enforce dependency vulnerability gate[\s\S]*?if:\s*always\(\)/u);
+  assert.match(job, /GOVULNCHECK_RESULT:\s*\$\{\{\s*steps\.govulncheck\.outcome/u);
+  assert.match(job, /NPM_AUDIT_ROOT_RESULT:\s*\$\{\{\s*steps\.npm-audit-root\.outcome/u);
+  assert.match(job, /NPM_AUDIT_FRONTEND_RESULT:\s*\$\{\{\s*steps\.npm-audit-frontend\.outcome/u);
+  assert.match(job, /OSV_SCANNER_RESULT:\s*\$\{\{\s*steps\.osv-scanner\.outcome/u);
+  assert.match(job, /run:\s*node scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
+  assert.doesNotMatch(job, /Enforce OSV call analysis/u);
+  assert.doesNotMatch(job, /\bjq\s+-e\b/u, 'workflow must not rely on the incomplete inline jq filter');
+  assert.doesNotMatch(job, /^    continue-on-error:/m, 'no job-level continue-on-error');
+});
+
+test('security gates requires success from every required job including dependency scans', () => {
+  const summary = jobSource('security-gates');
+  assert.match(workflowSource, /^  security-gates:\n    name:\s*Security Gates/mu);
+  assert.match(summary, /if:\s*always\(\)/u);
+  for (const dependency of [
+    'dependency-vulnerabilities',
+    'secret-scan',
+    'workflow-posture',
+    'codeql-security',
+    'codeql-alerts',
+  ]) {
+    assert.match(summary, new RegExp(`-\\s*${dependency}\\b`, 'u'), `Security Gates should need ${dependency}`);
+  }
+  assert.match(summary, /DEPENDENCY_VULNERABILITIES_RESULT:\s*\$\{\{\s*needs\.dependency-vulnerabilities\.result/u);
+  assert.match(summary, /SECRET_SCAN_RESULT:\s*\$\{\{\s*needs\.secret-scan\.result/u);
+  assert.match(summary, /WORKFLOW_POSTURE_RESULT:\s*\$\{\{\s*needs\.workflow-posture\.result/u);
+  assert.match(summary, /CODEQL_SECURITY_SCAN_RESULT:\s*\$\{\{\s*needs\.codeql-security\.result/u);
+  assert.match(summary, /CODEQL_ALERT_RESULT:\s*\$\{\{\s*needs\.codeql-alerts\.result/u);
+  assert.match(summary, /if \[ "\$\{result\}" != "success" \]; then/u);
+  assert.doesNotMatch(summary, /"skipped"/u, 'required jobs must not be allowed to skip');
+  for (const label of [
+    'Dependency Vulnerabilities',
+    'Secret Scan',
+    'Workflow Posture',
+    'CodeQL Security Scan',
+    'CodeQL Alert Gate',
+  ]) {
+    assert.match(summary, new RegExp(`check_required "${label}"`, 'u'));
+  }
+});
+
+test('artifact upload failure cannot mask dependency scan results', () => {
+  const job = jobSource('dependency-vulnerabilities');
+  const uploadStart = job.indexOf('      - name: Upload dependency reports');
+  const enforceStart = job.indexOf('      - name: Enforce dependency vulnerability gate');
+  assert.ok(uploadStart >= 0 && enforceStart > uploadStart, 'expected upload step before enforcement step');
+  const upload = job.slice(uploadStart, enforceStart);
+  assert.match(upload, /if:\s*always\(\)/u);
+  assert.doesNotMatch(upload, /continue-on-error/u);
+  assert.match(job, /Enforce dependency vulnerability gate[\s\S]*?if:\s*always\(\)/u);
+  assert.doesNotMatch(job, /UPLOAD_RESULT|steps\.upload/u);
 });
