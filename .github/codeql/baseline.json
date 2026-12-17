@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "branch": "main",
+  "baseCommit": "c97b53e42a876f8e5489854a9038417e08f73b83",
+  "toolVersions": [
+    "CodeQL@2.27.7"
+  ],
+  "querySuite": "security-extended",
+  "sarifCategory": "/language:go,typescript",
+  "languages": [
+    "go",
+    "typescript"
+  ],
+  "rulesCount": 138,
+  "resultsCount": 11,
+  "openAlerts": 0,
+  "dismissedHighCritical": 8,
+  "fixedAlerts": 32,
+  "historicalIdentities": []
+}

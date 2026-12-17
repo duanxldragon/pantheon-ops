@@ -223,60 +223,264 @@ jobs:
           queries: security-extended
 
       - name: Perform CodeQL Analysis
+        id: codeql-analyze
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
         with:
           category: "/language:go,typescript"
 
-  codeql-alerts:
-    name: CodeQL Alert Gate
-    needs:
-      - codeql-security
-    if: always()
+      - name: Upload CodeQL SARIF artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: codeql-sarif
+          path: ${{ steps.codeql-analyze.outputs.sarif-output }}
+          if-no-files-found: error
+          retention-days: 30
+
+  codeql-base-snapshot:
+    name: CodeQL Base Snapshot
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
-      security-events: read
     steps:
-      - name: Prepare report directory
-        run: mkdir -p security-reports
+      - name: Resolve base and head SHAs
+        id: shas
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+            head_sha="${RUN_SHA}"
+          else
+            base_sha="${MG_BASE_SHA}"
+            head_sha="${MG_HEAD_SHA}"
+          fi
+          if ! [[ "${base_sha}" =~ ^[a-f0-9]{40}$ ]] || ! [[ "${head_sha}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Missing or invalid base/head commit SHA"
+            exit 1
+          fi
+          if [ "${EVENT_NAME}" = "merge_group" ] && [ "${head_sha}" != "${RUN_SHA}" ]; then
+            echo "::error::merge_group head SHA does not match checked out commit"
+            exit 1
+          fi
+          echo "base_sha=${base_sha}" >> "$GITHUB_OUTPUT"
+          echo "head_sha=${head_sha}" >> "$GITHUB_OUTPUT"
 
-      - name: Check open CodeQL alerts
-        id: codeql-alerts
+      - name: Try existing main base SARIF artifact
+        id: lookup
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ steps.shas.outputs.base_sha }}
         run: |
           set -euo pipefail
-          if ! gh api "repos/${GITHUB_REPOSITORY}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100" > security-reports/codeql-alerts.json; then
-            if [ "${EVENT_NAME}" = "pull_request" ] || [ "${EVENT_NAME}" = "merge_group" ]; then
-              echo '{"apiError":"code-scanning alerts were not readable for this event"}' > security-reports/codeql-alerts.json
-              echo "CodeQL alert API unavailable for ${EVENT_NAME}; recording report-only gap."
+          mkdir -p base-sarif
+          if ! gh run list --repo "${REPO}" --workflow security.yml --branch main --status success --limit 30 --json databaseId,headSha,conclusion > runs.json 2>lookup.err; then
+            cat lookup.err >&2 || true
+            echo "::error::GitHub Actions API lookup failed while searching base SARIF artifact"
+            exit 1
+          fi
+          run_id="$(jq -r --arg sha "${BASE_SHA}" '[.[] | select(.headSha == $sha and .conclusion == "success")][0].databaseId // empty' runs.json)"
+          if [ -n "${run_id}" ]; then
+            if gh run download "${run_id}" --repo "${REPO}" -n codeql-sarif -D base-sarif >/dev/null 2>&1 && find base-sarif -type f -name '*.sarif' | grep -q .; then
+              echo "need_scan=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
+            echo "Base SARIF artifact unavailable from run ${run_id}; falling back to base snapshot scan."
+          else
+            echo "No successful main Security Gates run found for base commit ${BASE_SHA}; falling back to base snapshot scan."
+          fi
+          rm -rf base-sarif && mkdir -p base-sarif
+          echo "need_scan=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout base commit for snapshot scan
+        if: steps.lookup.outputs.need_scan == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.shas.outputs.base_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Initialize CodeQL for base snapshot
+        if: steps.lookup.outputs.need_scan == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          languages: go, typescript
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis for base snapshot
+        id: base-analyze
+        if: steps.lookup.outputs.need_scan == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          category: "/language:go,typescript"
+          upload: never
+
+      - name: Upload downloaded base SARIF artifact
+        if: steps.lookup.outputs.need_scan != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: codeql-base-sarif
+          path: base-sarif
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload scanned base SARIF artifact
+        if: steps.lookup.outputs.need_scan == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: codeql-base-sarif
+          path: ${{ steps.base-analyze.outputs.sarif-output }}
+          if-no-files-found: error
+          retention-days: 30
+
+  codeql-delta:
+    name: CodeQL Delta Gate
+    needs:
+      - codeql-security
+      - codeql-base-snapshot
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: read
+    steps:
+      - name: Check upstream CodeQL results
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CODEQL_SECURITY_RESULT: ${{ needs.codeql-security.result }}
+          BASE_SNAPSHOT_RESULT: ${{ needs.codeql-base-snapshot.result }}
+        run: |
+          set -euo pipefail
+          echo "CodeQL Security Scan: ${CODEQL_SECURITY_RESULT}"
+          echo "CodeQL Base Snapshot: ${BASE_SNAPSHOT_RESULT}"
+          if [ "${CODEQL_SECURITY_RESULT}" != "success" ]; then
+            echo "::error::CodeQL Security Scan did not succeed"
+            exit 1
+          fi
+          if { [ "${EVENT_NAME}" = "pull_request" ] || [ "${EVENT_NAME}" = "merge_group" ]; } && [ "${BASE_SNAPSHOT_RESULT}" != "success" ]; then
+            echo "::error::CodeQL Base Snapshot did not succeed"
             exit 1
           fi
 
-          high_or_critical_count="$(jq '[.[] | select((.rule.security_severity_level // "") == "high" or (.rule.security_severity_level // "") == "critical")] | length' security-reports/codeql-alerts.json)"
-          total_count="$(jq 'length' security-reports/codeql-alerts.json)"
-          echo "open CodeQL alerts: ${total_count}"
-          echo "open high/critical CodeQL alerts: ${high_or_critical_count}"
-
-          if [ "${EVENT_NAME}" = "pull_request" ] || [ "${EVENT_NAME}" = "merge_group" ]; then
-            echo "CodeQL open-alert baseline is report-only for PR and merge_group until existing alerts are remediated."
-            exit 0
+      - name: Resolve event SHAs
+        id: shas
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+            head_sha="${RUN_SHA}"
+          elif [ "${EVENT_NAME}" = "merge_group" ]; then
+            base_sha="${MG_BASE_SHA}"
+            head_sha="${MG_HEAD_SHA}"
+          else
+            base_sha="${RUN_SHA}"
+            head_sha="${RUN_SHA}"
           fi
-
-          if [ "${high_or_critical_count}" != "0" ]; then
+          if ! [[ "${base_sha}" =~ ^[a-f0-9]{40}$ ]] || ! [[ "${head_sha}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Missing or invalid base/head commit SHA"
             exit 1
           fi
+          if [ "${EVENT_NAME}" = "merge_group" ] && [ "${head_sha}" != "${RUN_SHA}" ]; then
+            echo "::error::merge_group head SHA does not match checked out commit"
+            exit 1
+          fi
+          echo "base_sha=${base_sha}" >> "$GITHUB_OUTPUT"
+          echo "head_sha=${head_sha}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload CodeQL alert report
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Checkout base policy
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.shas.outputs.base_sha }}
+          path: base-policy
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download head SARIF artifact
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: codeql-sarif
+          path: sarif/head
+
+      - name: Download base SARIF artifact
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: codeql-base-sarif
+          path: sarif/base
+
+      - name: Run CodeQL PR delta gate
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ steps.shas.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.shas.outputs.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p security-reports
+          node scripts/check-codeql-pr-delta.mjs \
+            --mode pr-delta \
+            --base-sarif sarif/base \
+            --head-sarif sarif/head \
+            --base-sha "${BASE_SHA}" \
+            --head-sha "${HEAD_SHA}" \
+            --pr-head-sha "${PR_HEAD_SHA}" \
+            --repo "${REPO}" \
+            --event "${EVENT_NAME}" \
+            --pr-number "${PR_NUMBER:-}" \
+            --policy-base base-policy \
+            --policy-head . \
+            --report security-reports/codeql-pr-delta-report.json
+
+      - name: Run CodeQL main alert gate
+        if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p security-reports
+          node scripts/check-codeql-pr-delta.mjs \
+            --mode main \
+            --repo "${REPO}" \
+            --policy-base . \
+            --report security-reports/codeql-main-report.json
+
+      - name: Upload CodeQL delta report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: security-codeql-alert-report
-          path: security-reports/codeql-alerts.json
+          name: security-codeql-delta-report
+          path: security-reports/
           if-no-files-found: warn
 
   security-gates:
@@ -286,7 +490,7 @@ jobs:
       - secret-scan
       - workflow-posture
       - codeql-security
-      - codeql-alerts
+      - codeql-delta
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -299,7 +503,7 @@ jobs:
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
           WORKFLOW_POSTURE_RESULT: ${{ needs.workflow-posture.result }}
           CODEQL_SECURITY_SCAN_RESULT: ${{ needs.codeql-security.result }}
-          CODEQL_ALERT_RESULT: ${{ needs.codeql-alerts.result }}
+          CODEQL_DELTA_RESULT: ${{ needs.codeql-delta.result }}
         run: |
           set -euo pipefail
           failed=0
@@ -316,5 +520,5 @@ jobs:
           check_required "Secret Scan" "${SECRET_SCAN_RESULT}"
           check_required "Workflow Posture" "${WORKFLOW_POSTURE_RESULT}"
           check_required "CodeQL Security Scan" "${CODEQL_SECURITY_SCAN_RESULT}"
-          check_required "CodeQL Alert Gate" "${CODEQL_ALERT_RESULT}"
+          check_required "CodeQL Delta Gate" "${CODEQL_DELTA_RESULT}"
           exit "${failed}"

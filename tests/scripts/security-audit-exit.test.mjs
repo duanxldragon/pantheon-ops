@@ -93,7 +93,7 @@ const summarySuccessEnv = {
   SECRET_SCAN_RESULT: 'success',
   WORKFLOW_POSTURE_RESULT: 'success',
   CODEQL_SECURITY_SCAN_RESULT: 'success',
-  CODEQL_ALERT_RESULT: 'success',
+  CODEQL_DELTA_RESULT: 'success',
 };
 
 function runSummary(overrides = {}) {
@@ -115,7 +115,7 @@ test('security gates summary passes only when all required jobs succeed', () => 
   const result = runSummary();
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /Dependency Vulnerabilities: success/u);
-  assert.match(result.stdout, /CodeQL Alert Gate: success/u);
+  assert.match(result.stdout, /CodeQL Delta Gate: success/u);
 });
 
 test('security gates summary fails for skipped, cancelled, failed, neutral or missing required jobs', () => {
@@ -124,7 +124,7 @@ test('security gates summary fails for skipped, cancelled, failed, neutral or mi
     ['SECRET_SCAN_RESULT', 'Secret Scan'],
     ['WORKFLOW_POSTURE_RESULT', 'Workflow Posture'],
     ['CODEQL_SECURITY_SCAN_RESULT', 'CodeQL Security Scan'],
-    ['CODEQL_ALERT_RESULT', 'CodeQL Alert Gate'],
+    ['CODEQL_DELTA_RESULT', 'CodeQL Delta Gate'],
   ];
   for (const [envName, label] of required) {
     for (const resultValue of ['failure', 'skipped', 'cancelled', 'neutral', '']) {
