@@ -8,7 +8,7 @@ import {
   adminCredentials,
   loginByApi,
 } from '../../helpers/auth';
-import { liveEnv, readLiveKubeconfigText, resolveLivePath, rewriteLiveKubeconfigServer } from '../../helpers/live-env';
+import { liveEnv, readLiveKubeconfigText, resolveLivePath, rewriteLiveKubeconfigServer } from '../helpers/live-env';
 
 type ApiEnvelope<T> = { code: number; data: T; message?: string };
 
