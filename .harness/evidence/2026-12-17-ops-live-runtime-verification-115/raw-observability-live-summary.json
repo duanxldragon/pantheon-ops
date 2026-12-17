@@ -1,0 +1,35 @@
+{
+  "runId": "obs-live-1797469823205",
+  "datasource": {
+    "id": 1,
+    "name": "测试监控",
+    "type": "prometheus",
+    "status": "healthy",
+    "default": false
+  },
+  "verdict": "PASS",
+  "connectionTestHealthy": true,
+  "catalog": {
+    "sourceKind": "prometheus",
+    "fieldCount": 1,
+    "resultModes": [
+      "table"
+    ]
+  },
+  "instantQuery": {
+    "status": "success",
+    "resultType": "vector",
+    "resultCount": 2
+  },
+  "rangeQuery": {
+    "status": "success",
+    "resultType": "matrix",
+    "seriesCount": 2,
+    "maxPointCount": 16
+  },
+  "discovery": {
+    "labelCount": 66,
+    "hasNameLabel": true,
+    "metricNameValueCount": 476
+  }
+}

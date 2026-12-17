@@ -1,0 +1,35 @@
+{
+  "runId": "k8s-live-1797469845898",
+  "verdict": "PASS",
+  "cluster": {
+    "status": "healthy",
+    "version": "v1.37.2+k3s1",
+    "totalNodes": 1,
+    "readyNodes": 1,
+    "totalPods": 24,
+    "runningPods": 21,
+    "credentialVersion": 1,
+    "credentialStatus": "active"
+  },
+  "reads": {
+    "nodesTotal": 1,
+    "namespacesTotal": 1,
+    "namespaceBound": "k8s-live-1797469845898-ns",
+    "workloadsTotal": 1,
+    "workloadKind": "Deployment",
+    "workloadReadyReplicas": 1,
+    "podsTotal": 1,
+    "eventsTotal": 6,
+    "workloadYamlBytes": 1926,
+    "configMapsTotal": 2,
+    "configMapDetailKeyCount": 2,
+    "servicesTotal": 1,
+    "serviceType": "ClusterIP",
+    "servicePortCount": 1
+  },
+  "cleanup": {
+    "namespaceDeleted": true,
+    "clusterDeleted": true,
+    "scopeDeleted": true
+  }
+}

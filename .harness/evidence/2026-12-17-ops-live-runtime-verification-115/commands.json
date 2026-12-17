@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-live-runtime-verification-115",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.1",
+    "baseCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8",
+    "branch": "main",
+    "consumerMainCommit": "f9d7bc0eea9b1f1273e774bd598cf6893fd2fe68",
+    "productVersion": "0.26.1",
+    "liveTarget": "115"
+  },
+  "commands": [
+    {
+      "command": "python .tmp/ssh_probe.py",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Historical one-off SSH readiness probe (Linux 6.8.0-138-generic x86_64; curl/kubectl present; k3s service active; credentials loaded from .env.local and not printed). Probe script was removed and is superseded by reusable Playwright live smoke specs; do not reuse this temporary command."
+    },
+    {
+      "command": "node .tmp/live-run.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Historical one-shot live API harness: 10/10 cases PASS (backend/login/CSRF preflight; CMDB wrong-fingerprint rejection; CMDB real 115 collect; CMDB host CRUD + label group; BizScope + redacted deploy credential + credential-based collect; Service Catalog app/service/VM instance; Deploy SSH install with harmless stdout marker; host-only uninstall; FileDist local upload/list/download/delete; Observability datasource test + PromQL up query). Cleanup 11 actions, 0 gaps; target host restored scope 0/default credential 0/installedComponents []. Evidence: .harness/evidence/2026-12-17-ops-live-runtime-verification-115/live-result.json. This was an ignored one-off harness, not the long-term repeatable suite; repeatable coverage is existing CMDB UI/API smoke plus the new opt-in K8s/Observability Playwright live specs. Converting the full multi-step CMDB SSH/Deploy/FileDist live chain into a single opt-in spec is documented as follow-up."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "10 passed (43.8s); CMDB host list/detail/relations/group/bizscope bind-unbind/label/mobile/API lifecycle; zero console errors and zero raw i18n keys; runner-managed Vite + local backend 8080."
+    },
+    {
+      "command": "cd frontend && node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/cmdb/__live115_verify.spec.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Historical temporary Playwright rendered verification spec 1 passed (10.8s); screenshots saved to evidence ui/ with IPv4 text masked; desktop 1440 light/dark + mobile 390 light host detail and host list captured; no raw i18n keys, no console errors, no mobile horizontal overflow. Temp spec removed after run."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:observability",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "5 passed (42.2s on final rerun; initial run 5 passed / 42.4s); observability/filedist pages smoke with local backend."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:service",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "22 passed (3.4m); service catalog UI smoke with local backend."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:k8s",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "20 passed (2.3m on final rerun; initial run 20 passed / 1.4m); K8s/ArgoCD pages UI smoke with local backend."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:deploy:api",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "5 passed (6.7s); deploy API smoke with local backend."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:k8s:live",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Reusable opt-in Playwright live K8s spec (final rerun after review hardening): 1 passed (16.2s; test duration 15.3s). Registers real 115 k3s cluster with temporary BizScope, sync healthy v1.37.2+k3s1 (1 node/1 ready, 24 pods/21 running), reads nodes, creates bound temp namespace, kubectl temp Deployment/ClusterIP Service and temp namespace RoleBinding for impersonated subject read access; product API reads workloads (Deployment readyReplicas 1), pods (1), events (6), YAML (1926 bytes), creates+lists+gets ConfigMap (2 keys), and lists+gets Service (ClusterIP, 1 port). finally cleans temp namespace (wait delete)/cluster/BizScope; extra residual check found 0 matching temp namespaces, 0 matching RoleBindings and 0 temp kubectl kubeconfigs. Supports path or base64 kubeconfig; kubectl error output sanitized to mask kubeconfig/API server/IPv4. Raw summary: .harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-k8s-live-summary.json; normalized merged summary: live-smoke-summary.json"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:observability:live",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Reusable Playwright live Prometheus spec (final rerun after review hardening): 1 passed (4.1s; test duration 3.1s). Discovers existing healthy Prometheus datasource id=1 ('测试监控'): /test healthy=true; /query-fields sourceKind=prometheus/fieldCount=1/resultModes=[table]; instant query up success vector 2 results; range query up success matrix 2 series max 16 points; labels count 66 includes __name__; label-values __name__ count 476. No datasource URL/token printed. Raw summary: .harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-observability-live-summary.json; normalized merged summary: live-smoke-summary.json"
+    },
+    {
+      "command": "cd frontend && npx eslint tests/smoke/business/k8s/k8s-live.spec.ts tests/smoke/business/observability-live.spec.ts tests/smoke/helpers/live-env.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "ESLint passed with no findings."
+    },
+    {
+      "command": "cd frontend && npm run type-check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b passed."
+    },
+    {
+      "command": "cd frontend && npm run check:smoke-coverage-contract && npm run check:smoke-web-base",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Updated README smoke coverage matrix/entry map for new live scripts: smoke coverage contract passed for 50 smoke specs and 32 script entries; smoke web-base check passed for 118 files."
+    },
+    {
+      "command": "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet && node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-live-runtime-verification-115/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-live-runtime-verification-115/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Executed after final evidence/review/STATUS/TASK_INDEX updates including reusable K8s + Prometheus live specs."
+    }
+  ],
+  "knownGaps": [
+    "K8s live spec requires local kubectl plus a kubeconfig/API server configured in ignored .env.local (or process env); product API has no workload creation endpoint, so temp Deployment/Service and a temp namespace RoleBinding to built-in view are created with kubectl and fully removed with the temp namespace. Existing namespaces such as kube-system are not rebound or modified.",
+    "Real K8s Service read requests carry the server-derived impersonation identity and require a K8s RBAC binding (the spec grants built-in view to that subject only inside the temp namespace via kubectl); without a binding service list returns 403 k8s.rbac.permission_denied while some other handlers without request-identity context still read. Recorded as a runtime observation; product permission implementation was not changed in this verification task.",
+    "ACCEPT_ARGOCD_URL/ACCEPT_PROMETHEUS_URL/ACCEPT_LOKI_URL/ACCEPT_TEMPO_URL are empty in .env.local; Observability live spec used existing healthy Prometheus datasource id=1 for test, catalog, instant/range query and label discovery.",
+    "The full multi-step CMDB SSH/Deploy/FileDist live chain evidence came from an earlier one-off ignored harness; long-term repeatable coverage is existing CMDB UI/API smoke plus the new opt-in K8s/Observability Playwright live specs. Converting that full multi-step CMDB/Deploy/FileDist live chain into one opt-in spec remains a follow-up.",
+    "Rendered screenshot evidence covers desktop 1440 light/dark and mobile 390 light for CMDB host list/detail; loading/empty/error/forbidden states were not re-probed in the dedicated visual spec and rely on existing smoke coverage."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-live-runtime-verification-115/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-live-runtime-verification-115.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+    ]
+  }
+}

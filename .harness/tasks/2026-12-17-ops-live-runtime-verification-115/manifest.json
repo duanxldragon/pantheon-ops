@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-live-runtime-verification-115",
+  "title": "Verify pantheon-ops live functionality from CMDB onward with local dev stack and real machine 115",
+  "goal": "Using the local development stack (backend/MySQL/Redis/frontend) and real machine 115 as SSH target, verify pantheon-ops business functionality starting from CMDB: host CRUD/group/labels, pinned-fingerprint SSH collection, BizScope ownership, deploy credential encryption metadata, Service Catalog VM instance, Deploy SSH install/uninstall task, FileDist local upload/download/delete, Observability test/query, plus CMDB and related business UI smoke suites with rendered evidence and cleanup; also add reusable Playwright opt-in live smoke specs for the real K8s cluster (nodes/bound namespace/workloads/pods/events/YAML/ConfigMap/Service) and real Prometheus datasource (test/catalog/instant/range/labels/label-values); no product code changes.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-17-ops-v0261-exception-closure-and-consume"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-17-ops-live-runtime-verification-115.task.md",
+  "baseline": {
+    "mainCommit": "f9d7bc0eea9b1f1273e774bd598cf6893fd2fe68",
+    "foundationVersion": "pantheon-base-v0.26.1",
+    "foundationCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8"
+  },
+  "scope": {
+    "in": [
+      "Preflight local backend health, admin login/CSRF cookies, local MySQL/Redis readiness and real machine 115 SSH readiness",
+      "CMDB live verification: existing 115 host detail, wrong-fingerprint rejection without mutation, real SSH collect updating OS/CPU/memory/disk/fingerprint/connectivity, host create/list/update/detail/delete and label-condition group membership",
+      "Downstream live flow: BizScope create/bind/unbind, deploy credential create (redacted metadata, secret never echoed), credential-based CMDB collect with saved default credential, Service Catalog application/service/VM instance on 115, Deploy SSH install and host-only uninstall tasks with real stdout marker, FileDist local storage upload/download/delete, Observability datasource list/test and PromQL query",
+      "Reusable opt-in Playwright live K8s smoke: create temporary BizScope and cluster with businessScopeId, register/sync real 115 k3s, read nodes, create bound temp namespace, read real workloads/pods/events/YAML, create/list/detail ConfigMap, list/detail Service backed by temp Deployment, and clean up temp namespace/cluster/BizScope in finally",
+      "Reusable opt-in Playwright live Observability smoke against real Prometheus datasource: connection /test, /query-fields catalog, instant query up, range query up, /labels and /label-values",
+      "UI verification: CMDB smoke suite (10 tests), live 115 host list/detail screenshots in desktop light/dark and mobile with IP masked, plus observability/service/k8s/deploy-api smoke suites as available",
+      "Cleanup of all task-created fixtures and residual checks on real 115 host state plus temp K8s namespaces/rolebindings; evidence summary/commands/review under .harness/evidence/2026-12-17-ops-live-runtime-verification-115/"
+    ],
+    "out": [
+      "Product code, API, permission, menu, i18n, database migration or contract changes (frontend/src/** and backend/** untouched)",
+      "Modifying existing non-task local DB records, existing K8s namespaces (e.g. kube-system) or deleting unrelated data",
+      "Using temporary Python probe scripts as long-term tests; committed live specs use existing Playwright API framework and config",
+      "Committing credentials, tokens, SSH target address, password, private key paths, or kubeconfig contents into evidence/logs/commits",
+      "External production operations or persistent remote changes beyond harmless read-only checks, echo marker commands and cleanable temp-namespace fixtures on 115"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-17-ops-live-runtime-verification-115/manifest.json",
+      "docs/harness/tasks/2026-12-17-ops-live-runtime-verification-115.task.md",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/live-result.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/live-smoke-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-k8s-live-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-observability-live-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/ui/*.png",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/summary.md",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/commands.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/review.md",
+      "frontend/tests/smoke/business/k8s/k8s-live.spec.ts",
+      "frontend/tests/smoke/business/observability-live.spec.ts",
+      "frontend/tests/smoke/helpers/live-env.ts"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      "frontend/package.json",
+      "frontend/tests/smoke/README.md"
+    ],
+    "doNotTouch": [
+      "frontend/src/** product source",
+      "backend/** product source",
+      "foundation-release.lock.json",
+      "pantheon-base/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Local dev backend/DB/Redis and real 115 SSH readiness confirmed; admin login/cookies/CSRF work without credential leakage.",
+    "A2 CMDB live cases pass: wrong fingerprint rejected without mutation, real 115 collect updates OS/CPU/memory/disk/fingerprint/connectivity, host CRUD/group label membership pass.",
+    "A3 Downstream flow passes: BizScope bind + deploy credential + credential-based collect, Service Catalog VM instance on 115, Deploy SSH install/uninstall tasks with harmless markers, FileDist local upload/download/delete, Observability datasource test + PromQL query.",
+    "A4 CMDB UI smoke passes and rendered desktop light/dark + mobile screenshots of real 115 host detail/list exist with target IP masked; related business smoke suites recorded with actual results.",
+    "A5 All task-created fixtures cleaned up; real 115 host residual restored (scope 0, default credential 0, no temporary installed components) and temp K8s namespaces/rolebindings have no residue; evidence/commands/review complete and no secrets in evidence.",
+    "A6 Reusable Playwright opt-in live specs added and passing for real 115 K8s cluster (register/sync, bound namespace, workloads/pods/events/YAML, ConfigMap create/list/detail, Service list/detail) and real Prometheus datasource (test/catalog/instant/range/labels/label-values), with lint/type-check passing and no temporary Python probe script dependency."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd frontend && npm run test:smoke:business:k8s:live",
+      "cd frontend && npm run test:smoke:business:observability:live",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "cd frontend && npm run test:smoke:business:observability && npm run test:smoke:business:service && npm run test:smoke:business:k8s && npm run test:smoke:business:deploy:api",
+      "cd frontend && npx eslint tests/smoke/business/k8s/k8s-live.spec.ts tests/smoke/business/observability-live.spec.ts tests/smoke/helpers/live-env.ts && npm run type-check && npm run check:smoke-coverage-contract && npm run check:smoke-web-base",
+      "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet && node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-live-runtime-verification-115/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-live-runtime-verification-115/review.md"
+    ],
+    "runtimeEvidence": [
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/live-result.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/live-smoke-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-k8s-live-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/raw-observability-live-summary.json",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/ui/cmdb-host-list-1440-light.png",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/ui/cmdb-host-115-detail-1440-light.png",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/ui/cmdb-host-115-detail-1440-dark.png",
+      ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/ui/cmdb-host-115-detail-390-light.png"
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "read-only verification against local dev stack, 115 and temp-namespace cleanable fixtures; create only task/evidence files, test-only live specs/helper and package scripts, then clean up own fixtures",
+    "reviewerPosture": [
+      "verify evidence claims match live-result, live-smoke-summary and smoke logs; target IP/secrets masked",
+      "verify cleanup/residual host and temp K8s state and real 115 commands are harmless",
+      "verify no product source changes were introduced and live specs are reusable Playwright tests without temporary Python probes"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: use local development environment and 115 as real machine to verify pantheon-ops functionality starting from CMDB; tests must reuse existing smoke/Playwright framework and be reusable long-term."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-live-runtime-verification-115/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-live-runtime-verification-115.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-live-runtime-verification-115/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

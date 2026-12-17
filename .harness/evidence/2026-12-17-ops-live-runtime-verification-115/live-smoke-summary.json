@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-live-runtime-verification-115",
+  "date": "2026-12-17",
+  "verdict": "PASS",
+  "provenance": "Normalized merged summary of the raw Playwright per-test outputs (raw-k8s-live-summary.json, raw-observability-live-summary.json) plus post-run residual checks.",
+  "k8s": {
+    "command": "cd frontend && npm run test:smoke:business:k8s:live",
+    "spec": "frontend/tests/smoke/business/k8s/k8s-live.spec.ts",
+    "result": "1 passed (16.2s); test duration 15.3s",
+    "runId": "k8s-live-1797469845898",
+    "rawSummary": "raw-k8s-live-summary.json",
+    "cluster": {
+      "status": "healthy",
+      "version": "v1.37.2+k3s1",
+      "totalNodes": 1,
+      "readyNodes": 1,
+      "totalPods": 24,
+      "runningPods": 21,
+      "credentialVersion": 1,
+      "credentialStatus": "active"
+    },
+    "reads": {
+      "nodesTotal": 1,
+      "namespacesTotal": 1,
+      "namespaceBound": "k8s-live-1797469845898-ns",
+      "workloadsTotal": 1,
+      "workloadKind": "Deployment",
+      "workloadReadyReplicas": 1,
+      "podsTotal": 1,
+      "eventsTotal": 6,
+      "workloadYamlBytes": 1926,
+      "configMapsTotal": 2,
+      "configMapDetailKeyCount": 2,
+      "servicesTotal": 1,
+      "serviceType": "ClusterIP",
+      "servicePortCount": 1
+    },
+    "cleanup": {
+      "namespaceDeleted": true,
+      "clusterDeleted": true,
+      "scopeDeleted": true,
+      "residualTempNamespacesChecked": 0,
+      "residualTempRoleBindingsChecked": 0,
+      "tempKubectlKubeconfigResidual": 0
+    },
+    "fixtureNotes": [
+      "Temp BizScope and cluster are created with unique k8s-live-* token and removed in finally.",
+      "Temp namespace binding allows writes; a namespace-scoped RoleBinding to built-in view ClusterRole grants the impersonated subject read-only access inside the temp namespace and is removed with the namespace.",
+      "Optional local kubectl creates the temp Deployment and ClusterIP Service fixture; no product source or persistent cluster configuration is modified.",
+      "Kubeconfig can come from a local ignored file or PANTHEON_LIVE_K8S_KUBECONFIG_BASE64; base64-only mode materializes a temporary runtime file inside the Playwright output dir and removes it in finally. Failure output from kubectl is sanitized to avoid printing kubeconfig paths or target IPs."
+    ]
+  },
+  "observability": {
+    "command": "cd frontend && npm run test:smoke:business:observability:live",
+    "spec": "frontend/tests/smoke/business/observability-live.spec.ts",
+    "result": "1 passed (4.1s); test duration 3.1s",
+    "runId": "obs-live-1797469823205",
+    "rawSummary": "raw-observability-live-summary.json",
+    "datasource": {
+      "id": 1,
+      "name": "测试监控",
+      "type": "prometheus",
+      "status": "healthy",
+      "default": false
+    },
+    "checks": {
+      "connectionTestHealthy": true,
+      "catalog": {
+        "sourceKind": "prometheus",
+        "fieldCount": 1,
+        "resultModes": [
+          "table"
+        ]
+      },
+      "instantQuery": {
+        "status": "success",
+        "resultType": "vector",
+        "resultCount": 2
+      },
+      "rangeQuery": {
+        "status": "success",
+        "resultType": "matrix",
+        "seriesCount": 2,
+        "maxPointCount": 16
+      },
+      "discovery": {
+        "labelCount": 66,
+        "hasNameLabel": true,
+        "metricNameValueCount": 476
+      }
+    }
+  }
+}
