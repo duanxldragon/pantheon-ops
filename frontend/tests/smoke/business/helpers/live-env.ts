@@ -8,7 +8,7 @@ let fileEnvCache: Record<string, string> | undefined;
 function candidateEnvFiles(): string[] {
   const candidates: string[] = [];
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  // frontend/tests/smoke/helpers -> repo root .env.local
+  // Walk up from the helper directory to repo root .env.local
   for (let depth = 0; depth <= 5; depth += 1) {
     const base = moduleDir.split(path.sep).length > depth ? path.resolve(moduleDir, ...Array(depth).fill('..')) : '';
     if (base) candidates.push(path.join(base, '.env.local'));

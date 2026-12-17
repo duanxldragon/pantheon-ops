@@ -7,7 +7,7 @@ import {
   adminCredentials,
   loginByApi,
 } from '../helpers/auth';
-import { liveEnv } from '../helpers/live-env';
+import { liveEnv } from './helpers/live-env';
 
 type ApiEnvelope<T> = { code: number; data: T; message?: string };
 

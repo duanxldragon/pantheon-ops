@@ -58,6 +58,7 @@
     "backend/modules/business/shared",
     "backend/modules/business/opsinit",
     "frontend/tests/smoke/business/k8s",
+    "frontend/tests/smoke/business/helpers",
     "frontend/tests/smoke/business/service",
     "frontend/tests/smoke/business/observability-filedist-pages.spec.ts",
     "frontend/tests/smoke/business/observability-menu.spec.ts",
@@ -359,9 +360,11 @@
     "test:smoke:business:deploy:acceptance",
     "test:smoke:business:deploy:experience",
     "test:smoke:business:observability",
+    "test:smoke:business:observability:live",
     "test:smoke:business:service",
     "test:smoke:business:k8s",
-    "test:smoke:business:k8s:backup"
+    "test:smoke:business:k8s:backup",
+    "test:smoke:business:k8s:live"
   ],
   "businessMigrations": [
     "backend/modules/business/bizscope/migrations/000040_biz_business_environment.down.sql",

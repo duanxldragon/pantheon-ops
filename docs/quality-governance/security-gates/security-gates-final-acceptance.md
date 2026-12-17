@@ -132,3 +132,11 @@ Job 状态：
 ## 8. L5 结论
 
 **PASS（远端 PR 验证通过，PR 保持 OPEN 待用户授权合并）**。真实 `pull_request` 下 `Dependency Vulnerabilities` 已执行并成功，OSV Call Analysis/依赖门禁实际使用严格报告校验，0 findings，Artifact 可获取并校验通过；`Security Gates` 与 `Quality Gates` required checks 全部通过；Merge Queue 当前 `NOT_APPLICABLE`，未擅自合并 PR。
+
+## 9. 2026-12-17 合并与 Base-first 回收补充（v0.26.2 消费）
+
+- PR #282 已合并至 `pantheon-ops` `main`：`287d4aa27d07b6f1a04f67bbf68341264f54b686`；原第 6 节第 1 项关闭。
+- Base-first 回收：Base PR #580 已合并至 `pantheon-base` `main`：`be15c0750a9b67f95ffe5a4588104abbfd7c285b`；严格 Security Gates（所有事件执行依赖扫描、共享 `scripts/check-security-reports.mjs`、`security-workflow.test.mjs`/`security-gates-reports.test.mjs`/`security-audit-exit.test.mjs` 与汇总仅接受 success）及共享依赖安全升级（Go 1.26.12、`golang.org/x/net v0.64.0`、`golang.org/x/crypto v0.60.0`、frontend `semver 6.3.2/7.8.6`）已落入 Base。
+- 正式 Foundation 发布：`pantheon-base-v0.26.2`（Release Gate run `50059958174` success；Foundation Release Cut run `50063109792` success；annotated tag object `72d263845657ff9016547bf7d87b181daf865a74`；bundle SHA-256 `668307048d6a4a8c86ff40c07c31b6622862ccab3e1b08554c24f5d32af1776c`；repo.tar SHA-256 `08f4f5493eb59688e4deb0a267aeb096e34c9683223320cf526b1135e8283fb6`）。
+- Ops 消费：分支 `feat/ops-v0262-security-gates-consume` 通过官方 `fetch:base-release --release pantheon-base-v0.26.2` 锁定，保留 Ops `.github/workflows/security.yml` overlay 与 `github.com/pkg/sftp v1.13.13`，并将 Ops-only `live-env.ts` 归入 `businessPaths` 的 `frontend/tests/smoke/business/helpers` 以消除 shared drift；clean rebuild 55 declared paths / 5629 owned / 62 generated，live/clean shared drift PASS；原第 6 节第 2 项关闭。
+- 任务证据：`.harness/evidence/2026-12-17-ops-v0262-foundation-consume/`（`summary.md`、`commands.json`、`review.md`、`pr-body.md`）。

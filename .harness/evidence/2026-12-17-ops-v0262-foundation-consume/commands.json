@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0262-foundation-consume",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.2",
+    "baseCommit": "be15c0750a9b67f95ffe5a4588104abbfd7c285b",
+    "baseTagObject": "72d263845657ff9016547bf7d87b181daf865a74",
+    "previousBaseVersion": "pantheon-base-v0.26.1",
+    "previousBaseCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8",
+    "branch": "feat/ops-v0262-security-gates-consume",
+    "consumerMainCommit": "287d4aa27d07b6f1a04f67bbf68341264f54b686",
+    "productVersion": "0.26.2",
+    "verifiedAssets": {
+      "bundle": "foundation-release-pantheon-base-v0.26.2.tgz",
+      "bundleSha256": "668307048d6a4a8c86ff40c07c31b6622862ccab3e1b08554c24f5d32af1776c",
+      "bundleBytes": 49698339,
+      "repoTarSha256": "08f4f5493eb59688e4deb0a267aeb096e34c9683223320cf526b1135e8283fb6",
+      "repoTarBytes": 82524160
+    },
+    "baseReleaseGateRun": "50059958174",
+    "baseFullSmokeRun": "50059958343",
+    "baseFoundationReleaseCutRun": "50063109792"
+  },
+  "commands": [
+    {
+      "command": "npm run fetch:base-release -- --release pantheon-base-v0.26.2",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official GitHub release v0.26.2 at be15c0750a9b67f95ffe5a4588104abbfd7c285b; four assets verified against lock/sidecars/GitHub digests; annotated tag object 72d263845657ff9016547bf7d87b181daf865a74."
+    },
+    {
+      "command": "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.2/repo && git checkout HEAD -- $(node -e \"const a=require('./.foundation/allowed-drift.json'); console.log(Object.keys(a).filter(k=>!k.startsWith('$')).join(' '))\")",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Copied 958 shared files from verified official snapshot; restored all 10 existing Ops allowed-drift overlay files from HEAD (business hook/registries, frontend package scripts, cleanup script, smoke README, router hooks); Ops .github/workflows/security.yml and sftp v1.13.13 untouched."
+    },
+    {
+      "command": "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean rebuilt consumer tree generated with Base commit be15c075...: 5629 declared/generated Ops owned files, 62 generated files; Ops-only live-env moved under declared businessPaths and live smoke scripts declared in businessSmokeScripts so clean tree includes helper/specs/scripts/README rows."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business overlay contract PASS on rebuilt tree: 55 declared paths."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Live shared drift PASS: 959 shared files compared, 949 identical, 10 allowlisted drift, 459 business-overlay files skipped, 36 derived business migrations verified (base=be15c075...)."
+    },
+    {
+      "command": "npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean rebuilt tree shared drift PASS: 959/949/10/459/36. Ephemeral .tmp clean-tree release cache download was initially interrupted/truncated by concurrent verification and a later download was slow; replaced with the checksum-verified cache assets and reran with registry/GitHub digest validation to PASS; no repository file affected."
+    },
+    {
+      "command": "npm run check:business-overlay && npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Source overlay contract PASS (55 declared paths); business overlay tests PASS 61/61."
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract PASS: 0 findings, 0 warnings; VERSION 0.26.2 and lock/baseCommit anchors synchronized."
+    },
+    {
+      "command": "npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Shared design contract PASS (767 files scanned, 190 business files, lock pantheon-base-v0.26.2); shared design tests PASS 4/4."
+    },
+    {
+      "command": "node --test tests/scripts/security-workflow.test.mjs tests/scripts/security-gates-reports.test.mjs tests/scripts/security-audit-exit.test.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Shared strict Security Gates tests PASS 17/17; Ops security workflow remains overlay and shared scripts/tests match Base v0.26.2."
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run lint && npm run build && npm run test:unit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Type-check PASS; eslint PASS; production build PASS (Vite built in 22.43s); Vitest 78 files / 538 tests PASS."
+    },
+    {
+      "command": "cd backend && (Windows MinGW PATH, CGO_ENABLED=1, .env.local test env loaded in-process, PANTHEON_DSN/PANTHEON_TEST_DSN unset) go test -race ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Full backend race suite PASS exit 0; no credentials printed."
+    },
+    {
+      "command": "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure 0 findings across 7276 tracked files; encoding 0 findings across 5760 scanned files; docs frontmatter PASS 610 docs."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-method-consumption.mjs --root . --source ../pantheon-harness --allow-descendant",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md; pinned sourceCommit ancestor accepted."
+    },
+    {
+      "command": "refresh .business-overlay-report.json from final working tree and verify all owned-file SHA-256 hashes",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Report baseCommit be15c075..., all owned files match final working tree 0 missing/mismatch."
+    },
+    {
+      "command": "npm run check:task-packet && node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-v0262-foundation-consume/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-v0262-foundation-consume/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final task packet, evidence, review and overlay report checks PASS after review materialization."
+    }
+  ],
+  "knownGaps": [
+    "Non-required external workflow Automate Solo PR remains dependent on RELEASE_GATE_TOKEN and does not block required Quality Gates/Security Gates.",
+    "No product UI/API/menu/permission/i18n/migration/seed behavior changed; live K8s/Prometheus smoke credentials remain external/ignored and were not needed for this lock sync."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0262-foundation-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0262-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-17-ops-v0262-foundation-consume",
+  "title": "Consume pantheon-base-v0.26.2 Security Gates shared sync",
+  "goal": "Consume official pantheon-base-v0.26.2 so Ops locks the Base-first strict Security Gates shared workflow/scripts/tests and dependency security updates, preserve Ops overlay workflows and business Go dependencies, resolve the Ops-only live smoke helper drift, and verify every shared/overlay/inheritance/security gate.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-17-ops-v0261-exception-closure-and-consume",
+    "2026-12-17-base-v0262-security-gates-sync"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0262-foundation-consume.task.md",
+  "baseline": {
+    "mainCommit": "287d4aa27d07b6f1a04f67bbf68341264f54b686",
+    "foundationVersion": "pantheon-base-v0.26.1",
+    "foundationCommit": "bb295111d4b20337fbd1b4d4376b6f95978bb8a8"
+  },
+  "scope": {
+    "in": [
+      "Consume official pantheon-base-v0.26.2 via fetch:base-release, verify immutable tag object and four release assets, and update foundation-release.lock.json / VERSION / inheritance anchors",
+      "Keep Ops repository overlay .github/workflows/security.yml and business Go dependency overlay (github.com/pkg/sftp v1.13.13) while locking Base's strict shared Security Gates script/tests and secure shared dependencies",
+      "Move Ops-only live smoke helper frontend/tests/smoke/helpers/live-env.ts under business overlay path frontend/tests/smoke/business/helpers, update live spec imports, and declare the two live smoke scripts in businessSmokeScripts so live and clean rebuild drift checks both pass",
+      "Run clean overlay rebuild, overlay/shared drift/inheritance/design contract checks, shared security workflow/report/audit tests, and relevant docs/structure/encoding gates",
+      "Record task packet, evidence, independent review, STATUS/TASK_INDEX, and open/merge the Ops consumption PR"
+    ],
+    "out": [
+      "Editing Base repository/release assets/tags/history from Ops",
+      "Changing business product behavior, UI, API, permission, menu, i18n, migrations or seeds",
+      "Removing Ops-specific security workflow pins/concurrency or relaxing dependency scan gates",
+      "Downgrading Ops frontend lockfile packages or introducing secrets"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-17-ops-v0262-foundation-consume/manifest.json",
+      "docs/harness/tasks/2026-12-17-ops-v0262-foundation-consume.task.md",
+      ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/{summary.md,commands.json,review.md,pr-body.md}"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "business-overlay.json",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "backend/go.mod",
+      "backend/go.sum",
+      "frontend/tests/smoke/business/k8s/k8s-live.spec.ts",
+      "frontend/tests/smoke/business/observability-live.spec.ts",
+      "docs/quality-governance/security-gates/security-gates-final-acceptance.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base release assets/tags/history",
+      "backend/modules/business/** product behavior except existing overlay hooks",
+      "frontend/src/modules/business/** and business UI/i18n behavior",
+      "Archive historical evidence"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Official pantheon-base-v0.26.2 assets, annotated tag, manifest and lock verified; VERSION=0.26.2 and inheritance anchors updated.",
+    "A2 Strict Security Gates shared script/tests and secure dependency versions locked with Ops overlay workflow and sftp v1.13.13 preserved.",
+    "A3 Live and clean-rebuilt shared drift, business overlay, inheritance contract, shared design contract and shared security tests all pass with no secret leakage.",
+    "A4 Task packet, commands/summary/review evidence, STATUS/TASK_INDEX and Ops consumption PR completed and merged."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run fetch:base-release -- --release pantheon-base-v0.26.2",
+      "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.2/repo",
+      "npm run rebuild:from-base -- --target .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "npm run check:shared-drift && npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "npm run check:business-overlay && npm run test:business-overlay",
+      "npm run check:inheritance-contract && npm run check:shared-design-contract && npm run test:shared-design-contract",
+      "node --test tests/scripts/security-workflow.test.mjs tests/scripts/security-gates-reports.test.mjs tests/scripts/security-audit-exit.test.mjs",
+      "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet",
+      "node scripts/harness/check-evidence.mjs --root . .harness/evidence/2026-12-17-ops-v0262-foundation-consume/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-17-ops-v0262-foundation-consume/review.md"
+    ],
+    "runtimeEvidence": [
+      "Official v0.26.2 asset checksums and lock; live and clean overlay drift counts; security tests; overlay/inheritance/design gates; Ops PR required Security Gates and quality checks."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "consume official Base v0.26.2, preserve Ops overlay, resolve Ops-only helper ownership, verify gates and record evidence",
+    "reviewerPosture": [
+      "verify v0.26.2 asset/tag/lock integrity and inheritance anchors",
+      "verify strict Security Gates workflow/scripts/tests and dependencies retained without relaxed scans",
+      "verify Ops overlay and live-env drift resolution do not weaken boundaries",
+      "verify evidence authenticity, no secrets and clean diff"
+    ]
+  },
+  "humanGates": [
+    "Maintainer request: handle Base-first sync of shared Security Gates dependencies and shared tests in pantheon-base, publish a new Foundation release, and consume the official release in pantheon-ops."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-17-ops-v0262-foundation-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-17-ops-v0262-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/",
+    "summaryFile": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-17-ops-v0262-foundation-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "required",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}
