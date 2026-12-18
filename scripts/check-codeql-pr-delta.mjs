@@ -195,6 +195,10 @@ function extractMessage(result, label) {
   return text;
 }
 
+function buildWeakKey({ ruleId, path: locationPath, startLine, endLine, startColumn, endColumn, messageDigest }) {
+  return `${ruleId}|path=${locationPath}|lines=${startLine}-${endLine}|cols=${startColumn}-${endColumn}|msg=${messageDigest}`;
+}
+
 function registerRules(component, prefix, ruleById, rules, ruleIds) {
   if (!isRecord(component)) return;
   if (component.rules === undefined) return;
@@ -295,7 +299,15 @@ function parseSarifDocument(document, filePath) {
       const messageDigest = sha256(messageText);
       const ruleId = result.ruleId;
       const strongKey = fingerprintDigest ? `${ruleId}|fp=${fingerprintDigest}` : null;
-      const weakKey = `${ruleId}|path=${location.path}|lines=${location.startLine}-${location.endLine}|cols=${location.startColumn}-${location.endColumn}|msg=${messageDigest}`;
+      const weakKey = buildWeakKey({
+        ruleId,
+        path: location.path,
+        startLine: location.startLine,
+        endLine: location.endLine,
+        startColumn: location.startColumn,
+        endColumn: location.endColumn,
+        messageDigest,
+      });
       results.push({
         ruleId,
         severity,
@@ -463,6 +475,36 @@ export function parseExceptionsFile(filePath, now = new Date(), label = 'excepti
     });
   }
   return exceptions;
+}
+
+function createExceptionTracker(exceptions) {
+  const usedExceptionIds = new Set();
+  const appliedIds = [];
+  return {
+    match({ ruleId, fingerprint, path: targetPath }) {
+      if (typeof ruleId !== 'string' || !ruleId || typeof fingerprint !== 'string' || !fingerprint || typeof targetPath !== 'string' || !targetPath) {
+        return null;
+      }
+      const matchingException = exceptions.find(
+        (exception) => !usedExceptionIds.has(exception.id) &&
+          exception.ruleId === ruleId &&
+          exception.fingerprint === fingerprint &&
+          exception.path === targetPath,
+      );
+      if (!matchingException) return null;
+      usedExceptionIds.add(matchingException.id);
+      appliedIds.push(matchingException.id);
+      return matchingException;
+    },
+    summary() {
+      return {
+        total: exceptions.length,
+        applied: usedExceptionIds.size,
+        appliedIds: [...appliedIds],
+        unmatched: exceptions.length - usedExceptionIds.size,
+      };
+    },
+  };
 }
 
 function loadPolicyFiles({ policyBase, policyHead, mode, now }) {
@@ -646,24 +688,18 @@ export function evaluatePrDelta({
     if (!entry.matched) report.counts.fixed += 1;
   }
 
-  const usedExceptionIds = new Set();
+  const exceptionTracker = createExceptionTracker(policy.exceptions);
   for (const entry of newResults) {
     const { result } = entry;
     let classification = 'new';
     if (result.strongKey && policy.baseline.historicalIdentities.has(result.strongKey)) classification = 'reintroduced';
     if (!result.strongKey && policy.baseline.historicalIdentities.has(result.weakKey)) classification = 'reintroduced';
-    const matchingException = policy.exceptions.find(
-      (exception) => !usedExceptionIds.has(exception.id) &&
-        exception.ruleId === result.ruleId &&
-        exception.fingerprint === result.fingerprintDigest &&
-        exception.path === result.path,
-    );
-    let exempt = false;
-    if (matchingException) {
-      exempt = true;
-      usedExceptionIds.add(matchingException.id);
-      report.exceptions.appliedIds.push(matchingException.id);
-    }
+    const matchingException = exceptionTracker.match({
+      ruleId: result.ruleId,
+      fingerprint: result.fingerprintDigest,
+      path: result.path,
+    });
+    const exempt = Boolean(matchingException);
     if (classification === 'reintroduced') {
       if (result.severity === 'critical') report.counts.reintroducedCritical += 1;
       if (result.severity === 'high') report.counts.reintroducedHigh += 1;
@@ -680,8 +716,7 @@ export function evaluatePrDelta({
       report.failureReasons.push(reason);
     }
   }
-  report.exceptions.applied = usedExceptionIds.size;
-  report.exceptions.unmatched = policy.exceptions.length - usedExceptionIds.size;
+  report.exceptions = exceptionTracker.summary();
   if (report.failureReasons.length > 0) report.outcome = 'FAIL';
   return report;
 }
@@ -777,9 +812,56 @@ export async function fetchAllOpenAlerts({
   return { alerts, pages };
 }
 
+function buildAlertWeakKey(alert, number) {
+  const ruleId = alert.rule.id;
+  if (typeof ruleId !== 'string' || !ruleId.trim()) {
+    throw new GateError(`Open CodeQL alert ${number} has no rule id for exception matching`, 'schema');
+  }
+  const instance = alert.most_recent_instance;
+  if (!isRecord(instance)) {
+    throw new GateError(`Open CodeQL alert ${number} is missing most_recent_instance for exception matching`, 'schema');
+  }
+  const location = instance.location;
+  if (!isRecord(location)) {
+    throw new GateError(`Open CodeQL alert ${number} is missing most_recent_instance.location`, 'schema');
+  }
+  if (typeof location.path !== 'string' || !location.path.trim()) {
+    throw new GateError(`Open CodeQL alert ${number} is missing most_recent_instance.location.path`, 'schema');
+  }
+  const normalizedPath = normalizePath(location.path);
+  const startLine = location.start_line;
+  const endLine = location.end_line ?? startLine;
+  if (!Number.isInteger(startLine) || startLine <= 0 || !Number.isInteger(endLine) || endLine < startLine) {
+    throw new GateError(`Open CodeQL alert ${number} has invalid location lines`, 'schema');
+  }
+  const startColumn = location.start_column ?? 0;
+  const endColumn = location.end_column ?? startColumn;
+  if (!Number.isInteger(startColumn) || startColumn < 0 || !Number.isInteger(endColumn) || endColumn < 0) {
+    throw new GateError(`Open CodeQL alert ${number} has invalid location columns`, 'schema');
+  }
+  if (!isRecord(instance.message) || typeof instance.message.text !== 'string') {
+    throw new GateError(`Open CodeQL alert ${number} is missing most_recent_instance.message.text`, 'schema');
+  }
+  const messageDigest = sha256(instance.message.text);
+  return {
+    ruleId,
+    path: normalizedPath,
+    weakKey: buildWeakKey({
+      ruleId,
+      path: normalizedPath,
+      startLine,
+      endLine,
+      startColumn,
+      endColumn,
+      messageDigest,
+    }),
+  };
+}
+
 export async function checkMainOpenAlerts({
   repo,
   policyBase,
+  sarifPath = null,
   token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN,
   apiBase,
   fetchImpl = globalThis.fetch,
@@ -791,6 +873,19 @@ export async function checkMainOpenAlerts({
   if (!policyBase) throw new GateError('policy-base is required', 'input');
   const baseline = parseBaselineFile(path.join(policyBase, BASELINE_RELATIVE_PATH), 'baseline');
   const exceptions = parseExceptionsFile(path.join(policyBase, EXCEPTIONS_RELATIVE_PATH), now, 'exceptions');
+  const exceptionTracker = createExceptionTracker(exceptions);
+  let sarifByWeakKey = null;
+  if (sarifPath) {
+    const sarif = parseSarifArtifact(sarifPath);
+    sarifByWeakKey = new Map();
+    for (const result of sarif.results) {
+      if (!result.weakKey) continue;
+      if (!sarifByWeakKey.has(result.weakKey)) sarifByWeakKey.set(result.weakKey, []);
+      sarifByWeakKey.get(result.weakKey).push(result);
+    }
+  } else if (exceptions.length > 0) {
+    throw new GateError('SARIF artifact is required to evaluate configured exceptions in main mode', 'input');
+  }
   const { alerts, pages } = await fetchAllOpenAlerts({ repo, token, apiBase, fetchImpl, sleepImpl, retryDelaysMs, timeoutMs });
   const counts = {
     openTotal: alerts.length,
@@ -816,7 +911,28 @@ export async function checkMainOpenAlerts({
     else if (severity === 'high') counts.openHigh += 1;
     else if (severity === 'medium') counts.openMedium += 1;
     else counts.openLow += 1;
-    if (FAILURE_SEVERITIES.has(severity)) {
+    let exempt = false;
+    if (exceptions.length > 0) {
+      const identity = buildAlertWeakKey(alert, number);
+      const sarifMatches = sarifByWeakKey.get(identity.weakKey) ?? [];
+      let fingerprint = null;
+      if (sarifMatches.length > 0) {
+        if (sarifMatches.some((result) => !result.fingerprintDigest)) {
+          throw new GateError(`Open CodeQL alert ${number} matches a SARIF result without a fingerprint`, 'schema');
+        }
+        const fingerprints = new Set(sarifMatches.map((result) => result.fingerprintDigest));
+        if (fingerprints.size > 1) {
+          throw new GateError(`Open CodeQL alert ${number} matches multiple SARIF fingerprints`, 'schema');
+        }
+        fingerprint = [...fingerprints][0];
+      }
+      exempt = Boolean(exceptionTracker.match({
+        ruleId: identity.ruleId,
+        fingerprint,
+        path: identity.path,
+      }));
+    }
+    if (!exempt && FAILURE_SEVERITIES.has(severity)) {
       const ruleId = typeof alert.rule.id === 'string' ? alert.rule.id : 'unknown-rule';
       failureReasons.push(`Open ${severity} CodeQL alert on main: number=${number} rule=${ruleId}`);
     }
@@ -833,7 +949,7 @@ export async function checkMainOpenAlerts({
       generatedAt: baseline.document.generatedAt,
       baseCommit: baseline.document.baseCommit,
     },
-    exceptions: { total: exceptions.length, applied: 0, appliedIds: [], unmatched: exceptions.length },
+    exceptions: exceptionTracker.summary(),
     counts,
     outcome: failureReasons.length > 0 ? 'FAIL' : 'PASS',
     failureReasons,
@@ -862,7 +978,7 @@ function usage() {
   return [
     'Usage:',
     '  node scripts/check-codeql-pr-delta.mjs --mode pr-delta --base-sarif <dir> --head-sarif <dir> --base-sha <sha> --head-sha <sha> --repo <owner/name> --event <pull_request|merge_group> --pr-number <n> --policy-base <dir> --policy-head <dir> [--pr-head-sha <sha>] [--report <file>] [--now <iso>]',
-    '  node scripts/check-codeql-pr-delta.mjs --mode main --repo <owner/name> --policy-base <dir> [--report <file>] [--now <iso>]',
+    '  node scripts/check-codeql-pr-delta.mjs --mode main --repo <owner/name> --policy-base <dir> [--sarif <dir>] [--report <file>] [--now <iso>]',
   ].join('\n');
 }
 
@@ -902,6 +1018,7 @@ async function main() {
     report = await checkMainOpenAlerts({
       repo: args.repo,
       policyBase: args['policy-base'],
+      sarifPath: args.sarif ?? null,
       now,
     });
   }

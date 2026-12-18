@@ -99,7 +99,8 @@ test('security workflow publishes CodeQL SARIF and runs the fail-closed delta ga
   assert.match(delta, /if:\s*always\(\)/u);
   assert.match(delta, /needs:\n      - codeql-security\n      - codeql-base-snapshot/u);
   assert.match(delta, /--mode pr-delta[\s\S]*?--base-sarif sarif\/base[\s\S]*?--head-sarif sarif\/head/u);
-  assert.match(delta, /--mode main/u);
+  assert.match(delta, /name:\s*Download main SARIF artifact[\s\S]*?name:\s*codeql-sarif[\s\S]*?path:\s*sarif\/main/u);
+  assert.match(delta, /--mode main[\s\S]*?--sarif sarif\/main/u);
   assert.match(delta, /--policy-base base-policy[\s\S]*?--policy-head \./u);
   assert.match(delta, /trusted_checker="base-policy\/scripts\/check-codeql-pr-delta\.mjs"/u);
   assert.match(delta, /bootstrap_base_sha="[a-f0-9]{40}"/u);

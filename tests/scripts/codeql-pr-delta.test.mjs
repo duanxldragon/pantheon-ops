@@ -10,6 +10,7 @@ import {
   checkMainOpenAlerts,
   classifyAlertSeverity,
   classifySeverity,
+  evaluatePrDelta,
   fetchAllOpenAlerts,
   parseSarifArtifact,
 } from '../../scripts/check-codeql-pr-delta.mjs';
@@ -201,6 +202,79 @@ function validException(overrides = {}) {
     _weak: weak,
     ...overrides,
   };
+}
+
+function exceptionForResult(result, overrides = {}) {
+  const fingerprint = result.fingerprint ?? 'fp-default';
+  return validException({
+    ruleId: result.ruleId,
+    fingerprint: sha256(`partialFingerprints:primaryLocationLineHash=${fingerprint}`),
+    path: result.file ?? 'src/app.ts',
+    ...overrides,
+  });
+}
+
+function alertForResult(result, { number = 1, severityLevel } = {}) {
+  const line = result.line ?? 10;
+  const level = severityLevel ?? (result.score >= 9 ? 'critical' : result.score >= 7 ? 'high' : result.score >= 4 ? 'medium' : 'low');
+  return {
+    number,
+    state: 'open',
+    rule: {
+      id: result.ruleId,
+      security_severity_level: level,
+    },
+    most_recent_instance: {
+      state: 'open',
+      location: {
+        path: result.file ?? 'src/app.ts',
+        start_line: line,
+        end_line: result.endLine ?? line,
+        start_column: result.column ?? 1,
+        end_column: result.endColumn ?? 5,
+      },
+      message: {
+        text: result.message ?? `message for ${result.ruleId}`,
+      },
+    },
+  };
+}
+
+function alertsResponse(alerts) {
+  return async () => ({
+    ok: true,
+    status: 200,
+    headers: new Headers({ link: '' }),
+    json: async () => alerts,
+  });
+}
+
+function runPrDelta(fixture) {
+  return evaluatePrDelta({
+    baseSarif: fixture.baseDir,
+    headSarif: fixture.headDir,
+    baseSha: BASE_SHA,
+    headSha: HEAD_SHA,
+    prHeadSha: HEAD_SHA,
+    repo: 'owner/repo',
+    event: 'pull_request',
+    prNumber: 42,
+    policyBase: fixture.policyBase,
+    policyHead: fixture.policyHead,
+    now: new Date(NOW),
+  });
+}
+
+async function runMainAlerts(fixture, alerts, options = {}) {
+  return checkMainOpenAlerts({
+    repo: 'owner/repo',
+    policyBase: fixture.policyBase,
+    sarifPath: 'sarifPath' in options ? options.sarifPath : fixture.headDir,
+    token: 'test-token',
+    fetchImpl: options.fetchImpl ?? alertsResponse(alerts),
+    retryDelaysMs: [],
+    now: new Date(NOW),
+  });
 }
 
 test('severity classification is numeric-only for SARIF and label-only for alerts API', () => {
@@ -606,6 +680,212 @@ test('main alert API fails closed on 403, 429 exhaustion, 5xx exhaustion, unknow
         );
       }
     }
+  } finally {
+    fs.rmSync(policyRoot, { recursive: true, force: true });
+  }
+});
+
+test('main alert gate applies valid High and Critical exceptions', async () => {
+  for (const [label, result, severityLevel, countKey] of [
+    ['EX-MAIN-HIGH', { ruleId: 'js/test', score: 8.0, fingerprint: 'fp-main-high', file: 'src/app.ts', line: 10 }, 'high', 'openHigh'],
+    ['EX-MAIN-CRITICAL', { ruleId: 'js/critical', score: 9.8, fingerprint: 'fp-main-critical', file: 'src/critical.ts', line: 20 }, 'critical', 'openCritical'],
+  ]) {
+    const fixture = makeFixture();
+    try {
+      fixture.writeBase([]);
+      fixture.writeHead([result]);
+      const exception = exceptionForResult(result, { id: label });
+      writeException(fixture.policyBase, [exception]);
+      writeException(fixture.policyHead, [exception]);
+
+      const prReport = runPrDelta(fixture);
+      assert.equal(prReport.outcome, 'PASS', label);
+      assert.equal(prReport.exceptions.applied, 1, label);
+      assert.deepEqual(prReport.exceptions.appliedIds, [label], label);
+
+      const mainReport = await runMainAlerts(fixture, [alertForResult(result, { severityLevel })]);
+      assert.equal(mainReport.outcome, 'PASS', label);
+      assert.equal(mainReport.counts[countKey], 1, label);
+      assert.equal(mainReport.exceptions.applied, 1, label);
+      assert.deepEqual(mainReport.exceptions.appliedIds, [label], label);
+    } finally {
+      fixture.cleanup();
+    }
+  }
+});
+
+test('cross-mode exception parity matches per-alert outcomes for the same alerts', async () => {
+  const fixture = makeFixture();
+  try {
+    const results = [
+      { ruleId: 'js/test', score: 8.0, fingerprint: 'fp-cross-1', file: 'src/app.ts', line: 10 },
+      { ruleId: 'js/critical', score: 9.8, fingerprint: 'fp-cross-2', file: 'src/other.ts', line: 22, column: 2, endColumn: 7 },
+    ];
+    const alerts = results.map((result, index) => alertForResult(result, { number: index + 1 }));
+    fixture.writeBase([]);
+    fixture.writeHead(results);
+
+    const firstException = exceptionForResult(results[0], { id: 'EX-CROSS-1' });
+    writeException(fixture.policyBase, [firstException]);
+    writeException(fixture.policyHead, [firstException]);
+    const prPartial = runPrDelta(fixture);
+    const mainPartial = await runMainAlerts(fixture, alerts);
+    assert.deepEqual(prPartial.exceptions, {
+      total: 1,
+      applied: 1,
+      appliedIds: ['EX-CROSS-1'],
+      unmatched: 0,
+    });
+    assert.deepEqual(mainPartial.exceptions, prPartial.exceptions);
+    assert.equal(prPartial.outcome, 'FAIL');
+    assert.equal(mainPartial.outcome, 'FAIL');
+    assert.match(prPartial.failureReasons.join('\n'), /js\/critical/u);
+    assert.doesNotMatch(prPartial.failureReasons.join('\n'), /js\/test/u);
+    assert.match(mainPartial.failureReasons.join('\n'), /rule=js\/critical/u);
+    assert.doesNotMatch(mainPartial.failureReasons.join('\n'), /rule=js\/test/u);
+
+    const secondException = exceptionForResult(results[1], { id: 'EX-CROSS-2' });
+    writeException(fixture.policyBase, [firstException, secondException]);
+    writeException(fixture.policyHead, [firstException, secondException]);
+    const prAll = runPrDelta(fixture);
+    const mainAll = await runMainAlerts(fixture, alerts);
+    assert.deepEqual(prAll.exceptions, {
+      total: 2,
+      applied: 2,
+      appliedIds: ['EX-CROSS-1', 'EX-CROSS-2'],
+      unmatched: 0,
+    });
+    assert.deepEqual(mainAll.exceptions, prAll.exceptions);
+    assert.equal(prAll.outcome, 'PASS');
+    assert.equal(mainAll.outcome, 'PASS');
+    assert.equal(prAll.counts.newHigh, 1);
+    assert.equal(prAll.counts.newCritical, 1);
+    assert.equal(mainAll.counts.openHigh, 1);
+    assert.equal(mainAll.counts.openCritical, 1);
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('main alert gate blocks mismatch, expired and unapproved exceptions consistently', async () => {
+  const fixture = makeFixture();
+  try {
+    const result = { ruleId: 'js/test', score: 8.0, fingerprint: 'fp-approval', file: 'src/app.ts', line: 10 };
+    fixture.writeBase([]);
+    fixture.writeHead([result]);
+    const alert = alertForResult(result, { severityLevel: 'high' });
+
+    const mismatch = exceptionForResult(result, {
+      id: 'EX-MISMATCH',
+      fingerprint: sha256('partialFingerprints:primaryLocationLineHash=other-fp'),
+    });
+    writeException(fixture.policyBase, [mismatch]);
+    writeException(fixture.policyHead, [mismatch]);
+    const prMismatch = runPrDelta(fixture);
+    const mainMismatch = await runMainAlerts(fixture, [alert]);
+    assert.equal(prMismatch.outcome, 'FAIL');
+    assert.equal(mainMismatch.outcome, 'FAIL');
+    assert.deepEqual(prMismatch.exceptions.appliedIds, []);
+    assert.deepEqual(mainMismatch.exceptions.appliedIds, []);
+    assert.match(prMismatch.failureReasons.join('\n'), /New high CodeQL alert/u);
+    assert.match(mainMismatch.failureReasons.join('\n'), /Open high CodeQL alert on main/u);
+
+    for (const [label, overrides, pattern] of [
+      ['expired', { expiresAt: '2026-12-17T00:00:00Z' }, /expired/u],
+      ['unapproved', { approver: '   ' }, /approver is required/u],
+      ['wildcard', { fingerprint: '*' }, /wildcard|fingerprint/u],
+    ]) {
+      const badException = exceptionForResult(result, { id: `EX-${label.toUpperCase()}`, ...overrides });
+      writeException(fixture.policyBase, [badException]);
+      writeException(fixture.policyHead, [badException]);
+      assert.throws(() => runPrDelta(fixture), pattern, `${label}: PR delta must fail closed`);
+      await assert.rejects(() => runMainAlerts(fixture, [alert]), pattern, `${label}: Main alert gate must fail closed`);
+    }
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('main alert gate fails closed on exception format, SARIF and API failures', async () => {
+  const fixture = makeFixture();
+  try {
+    const result = { ruleId: 'js/test', score: 8.0, fingerprint: 'fp-fail-closed', file: 'src/app.ts', line: 10 };
+    const alert = alertForResult(result, { severityLevel: 'high' });
+    const exception = exceptionForResult(result, { id: 'EX-FAIL-CLOSED' });
+    fixture.writeBase([]);
+    fixture.writeHead([result]);
+    writeException(fixture.policyBase, [exception]);
+    writeException(fixture.policyHead, [exception]);
+
+    const exceptionsPath = path.join(fixture.policyBase, '.github', 'codeql', 'exceptions.json');
+    const headExceptionsPath = path.join(fixture.policyHead, '.github', 'codeql', 'exceptions.json');
+    const validExceptions = fs.readFileSync(exceptionsPath, 'utf8');
+    fs.writeFileSync(exceptionsPath, '{"schemaVersion":1,"exceptions":[');
+    fs.writeFileSync(headExceptionsPath, '{"schemaVersion":1,"exceptions":[');
+    assert.throws(() => runPrDelta(fixture), /not valid JSON/u);
+    await assert.rejects(() => runMainAlerts(fixture, [alert]), /not valid JSON/u);
+    fs.writeFileSync(exceptionsPath, validExceptions);
+    fs.writeFileSync(headExceptionsPath, validExceptions);
+
+    await assert.rejects(
+      () => runMainAlerts(fixture, [alert], { sarifPath: null }),
+      /SARIF artifact is required/u,
+    );
+
+    const badSarif = path.join(fixture.root, 'invalid.sarif');
+    fs.writeFileSync(badSarif, '{');
+    await assert.rejects(
+      () => runMainAlerts(fixture, [alert], { sarifPath: badSarif }),
+      /invalid SARIF JSON/u,
+    );
+
+    await assert.rejects(
+      () => runMainAlerts(fixture, [alert], {
+        fetchImpl: async () => ({ ok: false, status: 403, headers: new Headers(), json: async () => ({}) }),
+      }),
+      /HTTP 403/u,
+    );
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test('main alert gate preserves unconfigured legacy behavior without exceptions', async () => {
+  const policyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-codeql-main-legacy-'));
+  try {
+    writePolicy(policyRoot);
+    const mediumAlert = {
+      number: 7,
+      state: 'open',
+      rule: { id: 'js/medium', security_severity_level: 'medium' },
+    };
+    const mediumReport = await checkMainOpenAlerts({
+      repo: 'owner/repo',
+      policyBase: policyRoot,
+      token: 'test-token',
+      fetchImpl: alertsResponse([mediumAlert]),
+      retryDelaysMs: [],
+      now: new Date(NOW),
+    });
+    assert.equal(mediumReport.outcome, 'PASS');
+    assert.equal(mediumReport.counts.openMedium, 1);
+    assert.deepEqual(mediumReport.exceptions, { total: 0, applied: 0, appliedIds: [], unmatched: 0 });
+
+    const highAlert = {
+      number: 8,
+      state: 'open',
+      rule: { id: 'js/test', security_severity_level: 'high' },
+    };
+    const highReport = await checkMainOpenAlerts({
+      repo: 'owner/repo',
+      policyBase: policyRoot,
+      token: 'test-token',
+      fetchImpl: alertsResponse([highAlert]),
+      retryDelaysMs: [],
+      now: new Date(NOW),
+    });
+    assert.equal(highReport.outcome, 'FAIL');
+    assert.equal(highReport.counts.openHigh, 1);
   } finally {
     fs.rmSync(policyRoot, { recursive: true, force: true });
   }

@@ -478,6 +478,13 @@ jobs:
             --policy-head . \
             --report security-reports/codeql-pr-delta-report.json
 
+      - name: Download main SARIF artifact
+        if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: codeql-sarif
+          path: sarif/main
+
       - name: Run CodeQL main alert gate
         if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         shell: bash
@@ -490,6 +497,7 @@ jobs:
           node scripts/check-codeql-pr-delta.mjs \
             --mode main \
             --repo "${REPO}" \
+            --sarif sarif/main \
             --policy-base . \
             --report security-reports/codeql-main-report.json
 
