@@ -10,18 +10,18 @@
 - `merge_group`：base = `github.event.merge_group.base_sha`，head = `github.event.merge_group.head_sha`；若 head 与当前 checkout SHA 不一致则失败。
 - 现有 `codeql-security` 继续使用仓库 pin 的 `github/codeql-action/init` / `analyze`（`go, typescript`、`security-extended`、category `/language:go,typescript`），额外保存 SARIF 目录为 `codeql-sarif` artifact；两个扫描 job 均设置 `CODEQL_ACTION_DIFF_INFORMED_QUERIES=false`，确保 base/head 都是全仓分析而非 PR diff 过滤结果。
 - base SARIF 优先从 `main` 上精确 base commit 的成功 Security Gates 运行下载 `codeql-sarif` artifact；不存在/不可用时，`CodeQL Base Snapshot` job checkout 精确 base commit，以同一 CodeQL action pin/查询配置运行并设置 `upload: never`（不污染 Code Scanning 状态），上传 `codeql-base-sarif`；失败则 Fail Closed，不回退到更新的 main。
-- 身份匹配：首选 `ruleId +` SARIF `fingerprints`/`partialFingerprints` 规范化 SHA-256 摘要；路径、行号变化不会误判为新告警。无 fingerprint 时仅在精确规范化路径 + location + message 唯一匹配 base 时允许为弱匹配；无法唯一匹配则 Fail Closed。分类为 `existing`、`new`、`fixed`、`reintroduced`（命中基线 `historicalIdentities`）、`unknown`；`new`/`reintroduced` 的 Critical/High 阻断。base/head 均通过 action `tools` 固定 CodeQL bundle `v2.27.7`，并比较 tool/query pack/规则集/category 配置一致性。
-- 等级：以 SARIF rule `properties["security-severity"]`（缺失时回退 result 同名字段）数值映射：`>=9.0` Critical、`>=7.0` High、`>=4.0` Medium、`>0` Low；`defaultConfiguration.level` 仅报告，不降低安全等级；缺失/非法等未知等级 Fail Closed。Critical/High 阻断，Medium/Low 仅报告。
+- 身份匹配：首选 `ruleId +` SARIF `fingerprints`/`partialFingerprints` 规范化 SHA-256 摘要；路径、行号变化不会误判为新告警。无 fingerprint 时仅在精确规范化路径 + location + message 唯一匹配 base 时允许为弱匹配；无法唯一匹配则 Fail Closed。分类为 `existing`、`new`、`fixed`、`reintroduced`（命中基线 `historicalIdentities`）、`unknown`；`new`/`reintroduced` 的 Critical/High 阻断。base/head 均通过 action `tools` 固定 CodeQL bundle `v2.27.7`，并比较非空且一致的 tool/query pack/规则元数据摘要/category 配置；任一缺失或不一致 Fail Closed。
+- 等级：以 SARIF rule `properties["security-severity"]`（缺失时回退 result 同名字段）**严格数值**映射：`>=9.0` Critical、`>=7.0` High、`>=4.0` Medium、`>0` Low；SARIF 中任意非数值标签均按 `unknown` 拒绝（main API 模式仅接受 GitHub 规范化 `security_severity_level` 标签 `critical`/`high`/`medium`/`low`）；`defaultConfiguration.level` 仅报告，不降低安全等级；缺失/非法等未知等级 Fail Closed。Critical/High 阻断，Medium/Low 仅报告。
 
 ## 基线与例外
 
 - 仓库独立维护 `.github/codeql/baseline.json` 与 `.github/codeql/exceptions.json`；Ops 与 Base 不共用基线。
 - 例外条目必须精确包含 `id`、`ruleId`、64 位小写 SHA-256 `fingerprint`、规范化 `path`、`reason`、`owner`、`approver`、`issueUrl`、`createdAt`、`expiresAt`；禁止通配、重复 id、无效时间和过期例外；例外不能掩盖 API/SARIF/SHA/配置/匹配异常。
-- `pr-delta` 比较 base commit 与 head 的基线/例外文件；普通 PR 改动/删除基线或例外会失败。首次上线允许创建有效 baseline 和空 exceptions 的 bootstrap；之后仅通过独立 `workflow_dispatch` 的 `CodeQL Baseline Refresh` 流程（`codeql-baseline-approval` 保护环境 + 管理员权限校验 + 审计记录）更新基线。
+- `pr-delta` 比较 base commit 与 head 的基线/例外文件；普通 PR 改动/删除基线或例外会失败。首次上线允许创建有效 baseline 和空 exceptions 的 bootstrap；之后基线元数据仅通过独立 `workflow_dispatch` 的 `CodeQL Baseline Refresh` 流程（`codeql-baseline-approval` 保护环境需具备 `required_reviewers` + `prevent_self_review=true`，触发者须为 admin，且只从 main 触发并核对当前 commit）更新。该流程不新增 exceptions 或 historicalIdentities；精确例外与历史身份变更需单独由维护者经受保护分支/CODEOWNERS 审查流程提交，普通 PR 仍被 base/head 策略差异门禁阻断。
 
 ## Workflow 与权限
 
-- `CodeQL Delta Gate` 覆盖 `pull_request`、`merge_group`、`push`、`schedule`、`workflow_dispatch`：PR/merge_group 运行 `pr-delta`；其余事件运行 `main` 模式，分页读取 GitHub Code Scanning open alerts（Link header 完整分页、超时/重试、HTTP/schema 异常 Fail Closed）。
+- `CodeQL Delta Gate` 覆盖 `pull_request`、`merge_group`、`push`、`schedule`、`workflow_dispatch`：PR/merge_group 运行 `pr-delta`，且从 `base-policy/scripts/check-codeql-pr-delta.mjs` 执行受信任 base checker；仅首个已批准上线的 base commit 允许窄范围 bootstrap 回退到候选 checker，后续缺失 base checker 必须失败。其余事件运行 `main` 模式，分页读取 GitHub Code Scanning open alerts（Link header 完整分页、超时/重试、HTTP/schema 异常 Fail Closed）。管理员分支保护必须对 `.github/**` 与 `scripts/**` 启用 CODEOWNERS/非作者审查，避免候选分支改写工作流或 checker。
 - `Security Gates` 汇总要求 `Dependency Vulnerabilities`、`Secret Scan`、`Workflow Posture`、`CodeQL Security Scan`、`CodeQL Delta Gate` 全部 `success`，skipped/cancelled/neutral/pending 均失败。
 - 最小权限：delta job 仅需 `contents: read`、`actions: read`、`security-events: read`；无 secrets；fork PR 走只读 token 边界，不使用 `pull_request_target`。
 - 返回 JSON 报告 artifact `security-codeql-delta-report`，不输出原始 API 响应、Token 或源码片段。

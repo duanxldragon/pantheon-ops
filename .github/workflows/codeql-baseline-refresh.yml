@@ -39,8 +39,13 @@ jobs:
           REPO: ${{ github.repository }}
           APPROVED_BY: ${{ inputs.approved_by }}
           ACTOR: ${{ github.actor }}
+          REF_NAME: ${{ github.ref }}
         run: |
           set -euo pipefail
+          if [ "${REF_NAME}" != "refs/heads/main" ]; then
+            echo "::error::Baseline refresh must be dispatched from main"
+            exit 1
+          fi
           if [ "${APPROVED_BY}" != "${ACTOR}" ]; then
             echo "::error::approved_by must match the workflow dispatcher"
             exit 1
@@ -49,9 +54,14 @@ jobs:
             echo "::error::approved_by must be a valid GitHub login"
             exit 1
           fi
-          rules="$(gh api "repos/${REPO}/environments/codeql-baseline-approval" --jq '.protection_rules | length')"
-          if [ -z "${rules}" ] || [ "${rules}" -lt 1 ]; then
-            echo "::error::Environment codeql-baseline-approval must have protection rules before refreshing baseline"
+          reviewer_rules="$(gh api "repos/${REPO}/environments/codeql-baseline-approval" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')"
+          if [ -z "${reviewer_rules}" ] || [ "${reviewer_rules}" -lt 1 ]; then
+            echo "::error::Environment codeql-baseline-approval must have required_reviewers protection"
+            exit 1
+          fi
+          prevent_self="$(gh api "repos/${REPO}/environments/codeql-baseline-approval" --jq '[.protection_rules[] | select(.type == "required_reviewers") | (.prevent_self_review // false)] | any')"
+          if [ "${prevent_self}" != "true" ]; then
+            echo "::error::Environment codeql-baseline-approval must enable prevent_self_review"
             exit 1
           fi
           permission="$(gh api "repos/${REPO}/collaborators/${APPROVED_BY}/permission" --jq '.permission')"
@@ -60,12 +70,22 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout main
+      - name: Checkout main commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Verify checkout matches dispatched main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "${actual}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Checked out commit ${actual} does not match dispatched commit ${GITHUB_SHA}"
+            exit 1
+          fi
 
       - name: Run main CodeQL gate before refresh
         shell: bash
@@ -88,8 +108,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh api "repos/${REPO}/code-scanning/analyses?ref=refs/heads/main&per_page=1" > security-reports/baseline-analysis.json
-          jq '.[0]' security-reports/baseline-analysis.json > security-reports/baseline-analysis-latest.json
+          gh api "repos/${REPO}/code-scanning/analyses?ref=refs/heads/main&per_page=20" > security-reports/baseline-analysis.json
+          jq --arg sha "${GITHUB_SHA}" --arg category "/language:go,typescript" '[.[] | select(.commit_sha == $sha and .category == $category and ((.error // "") == ""))] | sort_by(.created_at) | last // empty' security-reports/baseline-analysis.json > security-reports/baseline-analysis-latest.json
           test "$(jq -r '.commit_sha // empty' security-reports/baseline-analysis-latest.json)" = "${GITHUB_SHA}"
 
       - name: Update baseline metadata

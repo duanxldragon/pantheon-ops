@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import {
   checkMainOpenAlerts,
+  classifyAlertSeverity,
   classifySeverity,
   fetchAllOpenAlerts,
   parseSarifArtifact,
@@ -26,53 +27,73 @@ function strongKey(ruleId, fingerprint) {
   return `${ruleId}|fp=${sha256(`partialFingerprints:primaryLocationLineHash=${fingerprint}`)}`;
 }
 
-function makeSarif(results, { toolVersion = '2.27.7', extraRuleIds = [] } = {}) {
+function makeSarif(results, { toolVersion = '2.27.7', extraRuleIds = [], includeExtension = true, category = '/language:go,typescript' } = {}) {
   const rulesById = new Map();
-  for (const ruleId of ['js/test', 'go/test']) {
-    rulesById.set(ruleId, { id: ruleId, name: ruleId, defaultConfiguration: { level: 'error' }, properties: {} });
+  const defaultRules = {
+    'js/test': '8.0',
+    'go/test': '7.5',
+    'js/critical': '9.8',
+    'js/medium': '5.0',
+    'js/no-severity': null,
+  };
+  for (const [ruleId, score] of Object.entries(defaultRules)) {
+    const properties = {};
+    if (score !== null) properties['security-severity'] = score;
+    rulesById.set(ruleId, { id: ruleId, name: ruleId, defaultConfiguration: { level: 'error' }, properties });
   }
   for (const result of results) {
-    const properties = {};
-    if (result.score !== undefined) properties['security-severity'] = String(result.score);
-    rulesById.set(result.ruleId, {
-      id: result.ruleId,
-      name: result.ruleId,
-      defaultConfiguration: { level: result.level ?? 'error' },
-      properties,
-    });
+    if (!rulesById.has(result.ruleId)) {
+      const properties = {};
+      if (result.score !== undefined) properties['security-severity'] = String(result.score);
+      rulesById.set(result.ruleId, {
+        id: result.ruleId,
+        name: result.ruleId,
+        defaultConfiguration: { level: result.level ?? 'error' },
+        properties,
+      });
+    }
   }
   for (const ruleId of extraRuleIds) {
     if (!rulesById.has(ruleId)) rulesById.set(ruleId, { id: ruleId, name: ruleId, defaultConfiguration: { level: 'warning' }, properties: {} });
   }
   const rules = [...rulesById.values()];
   const ruleIndex = new Map(rules.map((rule, index) => [rule.id, index]));
+  const tool = { driver: { name: 'CodeQL', semanticVersion: toolVersion, rules } };
+  if (includeExtension) {
+    tool.extensions = [{
+      name: 'codeql/test-queries',
+      semanticVersion: '1.0.0',
+      rules: [{ id: 'test/placeholder', name: 'test/placeholder', defaultConfiguration: { level: 'warning' }, properties: {} }],
+    }];
+  }
+  const run = {
+    tool,
+    results: results.map((result) => {
+      const entry = {
+        ruleId: result.ruleId,
+        ruleIndex: ruleIndex.get(result.ruleId),
+        message: { text: result.message ?? `message for ${result.ruleId}` },
+        locations: [{
+          physicalLocation: {
+            artifactLocation: { uri: result.file ?? 'src/app.ts' },
+            region: {
+              startLine: result.line ?? 10,
+              endLine: result.endLine ?? result.line ?? 10,
+              startColumn: result.column ?? 1,
+              endColumn: result.endColumn ?? 5,
+            },
+          },
+        }],
+      };
+      if (result.fingerprint !== null) entry.partialFingerprints = { primaryLocationLineHash: result.fingerprint ?? 'fp-default' };
+      if (result.resultScore !== undefined) entry.properties = { 'security-severity': String(result.resultScore) };
+      return entry;
+    }),
+  };
+  if (category) run.automationDetails = { id: category };
   return {
     version: '2.1.0',
-    runs: [{
-      tool: { driver: { name: 'CodeQL', semanticVersion: toolVersion, rules } },
-      automationDetails: { id: '/language:go,typescript' },
-      results: results.map((result) => {
-        const entry = {
-          ruleId: result.ruleId,
-          ruleIndex: ruleIndex.get(result.ruleId),
-          message: { text: result.message ?? `message for ${result.ruleId}` },
-          locations: [{
-            physicalLocation: {
-              artifactLocation: { uri: result.file ?? 'src/app.ts' },
-              region: {
-                startLine: result.line ?? 10,
-                endLine: result.endLine ?? result.line ?? 10,
-                startColumn: result.column ?? 1,
-                endColumn: result.endColumn ?? 5,
-              },
-            },
-          }],
-        };
-        if (result.fingerprint !== null) entry.partialFingerprints = { primaryLocationLineHash: result.fingerprint ?? 'fp-default' };
-        if (result.resultScore !== undefined) entry.properties = { 'security-severity': String(result.resultScore) };
-        return entry;
-      }),
-    }],
+    runs: [run],
   };
 }
 
@@ -130,6 +151,7 @@ function makeFixture() {
         '--head-sarif', overrides.headSarif ?? headDir,
         '--base-sha', overrides.baseSha ?? BASE_SHA,
         '--head-sha', overrides.headSha ?? HEAD_SHA,
+        '--pr-head-sha', overrides.prHeadSha ?? HEAD_SHA,
         '--repo', 'owner/repo',
         '--event', overrides.event ?? 'pull_request',
         '--pr-number', overrides.prNumber ?? '42',
@@ -181,16 +203,23 @@ function validException(overrides = {}) {
   };
 }
 
-test('severity classification maps critical/high/medium/low and rejects unknown', () => {
+test('severity classification is numeric-only for SARIF and label-only for alerts API', () => {
   assert.equal(classifySeverity('9.8'), 'critical');
   assert.equal(classifySeverity(9), 'critical');
   assert.equal(classifySeverity('7.0'), 'high');
   assert.equal(classifySeverity('4.0'), 'medium');
   assert.equal(classifySeverity('0.1'), 'low');
-  assert.equal(classifySeverity('critical'), 'critical');
+  assert.equal(classifySeverity('critical'), 'unknown');
+  assert.equal(classifySeverity('high'), 'unknown');
+  assert.equal(classifySeverity('note'), 'unknown');
+  assert.equal(classifySeverity('0x10'), 'unknown');
   assert.equal(classifySeverity(''), 'unknown');
   assert.equal(classifySeverity('not-a-severity'), 'unknown');
   assert.equal(classifySeverity(undefined), 'unknown');
+  assert.equal(classifyAlertSeverity('critical'), 'critical');
+  assert.equal(classifyAlertSeverity('HIGH'), 'high');
+  assert.equal(classifyAlertSeverity('9.8'), 'unknown');
+  assert.equal(classifyAlertSeverity(undefined), 'unknown');
 });
 
 test('SARIF parser rejects malformed, empty and non-CodeQL input', () => {
@@ -280,11 +309,11 @@ test('no new alerts passes and reports existing/fixed counts', () => {
 });
 
 test('new High and Critical findings fail independently', () => {
-  for (const [score, label] of [[8.0, 'high'], [9.8, 'critical']]) {
+  for (const [ruleId, score, label] of [['js/test', 8.0, 'high'], ['js/critical', 9.8, 'critical']]) {
     const fixture = makeFixture();
     try {
       fixture.writeBase([]);
-      fixture.writeHead([{ ruleId: 'js/test', score, fingerprint: `fp-${label}` }]);
+      fixture.writeHead([{ ruleId, score, fingerprint: `fp-${label}` }]);
       const { result, report } = fixture.run();
       assert.equal(result.status, 1, `${label}: ${result.stdout}`);
       assert.equal(report.outcome, 'FAIL');
@@ -338,7 +367,7 @@ test('new Medium passes but reports count', () => {
   const fixture = makeFixture();
   try {
     fixture.writeBase([]);
-    fixture.writeHead([{ ruleId: 'js/test', score: 5.0, fingerprint: 'medium-fp' }]);
+    fixture.writeHead([{ ruleId: 'js/medium', score: 5.0, fingerprint: 'medium-fp' }]);
     const { result, report } = fixture.run();
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.equal(report.outcome, 'PASS');
@@ -372,7 +401,7 @@ test('unknown/missing security severity fails closed', () => {
   const fixture = makeFixture();
   try {
     fixture.writeBase([]);
-    fixture.writeHead([{ ruleId: 'js/test', score: undefined, fingerprint: 'unknown-sev' }]);
+    fixture.writeHead([{ ruleId: 'js/no-severity', score: undefined, fingerprint: 'unknown-sev' }]);
     const { result, report } = fixture.run();
     assert.equal(result.status, 1);
     assert.equal(report.outcome, 'FAIL');
@@ -383,13 +412,14 @@ test('unknown/missing security severity fails closed', () => {
   }
 });
 
-test('missing base/head SHA, malformed SARIF and tool/rule mismatch fail closed', () => {
+test('missing base/head SHA, malformed SARIF and tool/rule/config metadata mismatch fail closed', () => {
   const fixture = makeFixture();
   try {
     fixture.writeBase([{ ruleId: 'js/test', score: 8.0, fingerprint: 'fp-1' }]);
     fixture.writeHead([{ ruleId: 'js/test', score: 8.0, fingerprint: 'fp-1' }]);
     assert.equal(fixture.run({ baseSha: '' }).result.status, 1);
     assert.equal(fixture.run({ headSha: 'not-a-sha' }).result.status, 1);
+    assert.equal(fixture.run({ prHeadSha: 'not-a-sha' }).result.status, 1);
 
     fs.writeFileSync(path.join(fixture.headDir, 'head.sarif'), '{"version":');
     assert.equal(fixture.run().result.status, 1);
@@ -403,6 +433,16 @@ test('missing base/head SHA, malformed SARIF and tool/rule mismatch fail closed'
     const ruleMismatch = fixture.run();
     assert.equal(ruleMismatch.result.status, 1);
     assert.match(String(ruleMismatch.result.stderr), /rule set differs/u);
+
+    fixture.writeHead([{ ruleId: 'js/test', score: 8.0, fingerprint: 'fp-1' }], { includeExtension: false });
+    const extensionMissing = fixture.run();
+    assert.equal(extensionMissing.result.status, 1);
+    assert.match(String(extensionMissing.result.stderr), /query pack\/extension version metadata is missing/u);
+
+    fixture.writeHead([{ ruleId: 'js/test', score: 8.0, fingerprint: 'fp-1' }], { category: null });
+    const categoryMissing = fixture.run();
+    assert.equal(categoryMissing.result.status, 1);
+    assert.match(String(categoryMissing.result.stderr), /category metadata is missing/u);
   } finally {
     fixture.cleanup();
   }

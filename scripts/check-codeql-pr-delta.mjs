@@ -104,22 +104,27 @@ export function normalizePath(raw) {
   return value;
 }
 
-export function classifySeverity(raw) {
-  if (raw === undefined || raw === null || raw === '') return 'unknown';
-  if (typeof raw === 'number') {
-    if (!Number.isFinite(raw)) return 'unknown';
-    if (raw >= 9) return 'critical';
-    if (raw >= 7) return 'high';
-    if (raw >= 4) return 'medium';
-    if (raw > 0) return 'low';
-    return 'unknown';
-  }
-  const normalized = String(raw).trim().toLowerCase();
-  if (KNOWN_SECURITY_SEVERITIES.has(normalized)) return normalized;
-  if (normalized === 'note') return 'low';
-  const numeric = Number(normalized);
-  if (Number.isFinite(numeric)) return classifySeverity(numeric);
+function severityFromScore(score) {
+  if (!Number.isFinite(score)) return 'unknown';
+  if (score >= 9) return 'critical';
+  if (score >= 7) return 'high';
+  if (score >= 4) return 'medium';
+  if (score > 0) return 'low';
   return 'unknown';
+}
+
+export function classifySeverity(raw) {
+  if (raw === undefined || raw === null || typeof raw === 'boolean') return 'unknown';
+  if (typeof raw === 'number') return severityFromScore(raw);
+  const normalized = String(raw).trim();
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/u.test(normalized)) return 'unknown';
+  return severityFromScore(Number(normalized));
+}
+
+export function classifyAlertSeverity(raw) {
+  if (raw === undefined || raw === null) return 'unknown';
+  const normalized = String(raw).trim().toLowerCase();
+  return KNOWN_SECURITY_SEVERITIES.has(normalized) ? normalized : 'unknown';
 }
 
 function collectSarifFiles(inputPath) {
@@ -340,23 +345,30 @@ export function parseSarifArtifact(inputPath) {
     results.push(...entry.results);
   }
   const sortedRuleIds = [...rules.keys()].sort();
+  const ruleSetDigest = sha256(sortedRuleIds.map((id) => `${id}:${sha256(JSON.stringify(rules.get(id)))}`).join('\n'));
   return {
     files,
     toolVersions,
     extensionVersions,
     categories,
-    ruleSetDigest: sha256(sortedRuleIds.join('\n')),
+    ruleSetDigest,
     ruleCount: sortedRuleIds.length,
     results,
   };
 }
 
 function assertSignatureMatches(base, head) {
+  if (base.toolVersions.length === 0 || head.toolVersions.length === 0) {
+    throw new GateError('CodeQL tool version metadata is missing from base or head SARIF', 'config');
+  }
   if (JSON.stringify(base.toolVersions) !== JSON.stringify(head.toolVersions)) {
     throw new GateError(
       `CodeQL tool versions differ between base (${base.toolVersions.join(', ')}) and head (${head.toolVersions.join(', ')})`,
       'config',
     );
+  }
+  if (base.extensionVersions.length === 0 || head.extensionVersions.length === 0) {
+    throw new GateError('CodeQL query pack/extension version metadata is missing from base or head SARIF', 'config');
   }
   if (JSON.stringify(base.extensionVersions) !== JSON.stringify(head.extensionVersions)) {
     throw new GateError(
@@ -370,7 +382,10 @@ function assertSignatureMatches(base, head) {
       'config',
     );
   }
-  if (base.categories.length > 0 && head.categories.length > 0 && JSON.stringify(base.categories) !== JSON.stringify(head.categories)) {
+  if (base.categories.length === 0 || head.categories.length === 0) {
+    throw new GateError('CodeQL SARIF category metadata is missing from base or head', 'config');
+  }
+  if (JSON.stringify(base.categories) !== JSON.stringify(head.categories)) {
     throw new GateError(`CodeQL SARIF categories differ between base (${base.categories.join(', ')}) and head (${head.categories.join(', ')})`, 'config');
   }
 }
@@ -518,6 +533,12 @@ export function evaluatePrDelta({
   if (!SHA_PATTERN.test(headSha ?? '')) throw new GateError('head_sha must be a 40-character lowercase commit SHA', 'input');
   if (typeof repo !== 'string' || !repo.includes('/')) throw new GateError('repo must be owner/name', 'input');
   if (!['pull_request', 'merge_group'].includes(event)) throw new GateError('event must be pull_request or merge_group', 'input');
+  if (prHeadSha !== null && prHeadSha !== undefined && prHeadSha !== '' && !SHA_PATTERN.test(prHeadSha)) {
+    throw new GateError('pr_head_sha must be a 40-character lowercase commit SHA', 'input');
+  }
+  if (event === 'pull_request' && !SHA_PATTERN.test(prHeadSha ?? '')) {
+    throw new GateError('pull_request event requires a valid pr-head-sha', 'input');
+  }
   if (event === 'pull_request' && !/^[1-9][0-9]*$/u.test(String(prNumber ?? ''))) {
     throw new GateError('pull_request event requires a numeric pr-number', 'input');
   }
@@ -787,7 +808,7 @@ export async function checkMainOpenAlerts({
       throw new GateError(`Open CodeQL alert at index ${index} reported unexpected state`, 'schema');
     }
     const number = Number.isInteger(alert.number) ? alert.number : `#${index}`;
-    const severity = classifySeverity(alert.rule.security_severity_level);
+    const severity = classifyAlertSeverity(alert.rule.security_severity_level);
     if (severity === 'unknown') {
       throw new GateError(`Open CodeQL alert ${number} has missing or unsupported security severity`, 'schema');
     }

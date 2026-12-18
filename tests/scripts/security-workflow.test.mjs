@@ -101,6 +101,9 @@ test('security workflow publishes CodeQL SARIF and runs the fail-closed delta ga
   assert.match(delta, /--mode pr-delta[\s\S]*?--base-sarif sarif\/base[\s\S]*?--head-sarif sarif\/head/u);
   assert.match(delta, /--mode main/u);
   assert.match(delta, /--policy-base base-policy[\s\S]*?--policy-head \./u);
+  assert.match(delta, /trusted_checker="base-policy\/scripts\/check-codeql-pr-delta\.mjs"/u);
+  assert.match(delta, /bootstrap_base_sha="[a-f0-9]{40}"/u);
+  assert.match(delta, /Trusted base checker is missing/u);
   assert.match(delta, /if-no-files-found:\s*warn/u);
   assert.doesNotMatch(delta, /continue-on-error/u);
   assert.doesNotMatch(delta, /secrets\./u);
@@ -123,7 +126,10 @@ test('CodeQL baseline refresh is a protected manual workflow with audited update
   assert.match(refresh, /^on:\n  workflow_dispatch:/mu);
   assert.doesNotMatch(refresh, /^  pull_request:/mu, 'baseline refresh must not be triggered by ordinary PRs');
   assert.match(refresh, /environment:\s*codeql-baseline-approval/u);
-  assert.match(refresh, /Verify approved environment protection[\s\S]*?protection_rules \| length/u);
+  assert.match(refresh, /Verify approved environment protection[\s\S]*?required_reviewers/u);
+  assert.match(refresh, /prevent_self_review/u);
+  assert.match(refresh, /refs\/heads\/main/u);
+  assert.match(refresh, /Verify checkout matches dispatched main commit/u);
   assert.match(refresh, /collaborators\/\$\{APPROVED_BY\}\/permission[\s\S]*?admin/u);
   assert.match(refresh, /scripts\/refresh-codeql-baseline\.mjs/u);
   assert.match(refresh, /contents:\s*write/u);

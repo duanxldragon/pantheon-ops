@@ -452,7 +452,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p security-reports
-          node scripts/check-codeql-pr-delta.mjs \
+          trusted_checker="base-policy/scripts/check-codeql-pr-delta.mjs"
+          bootstrap_base_sha="c97b53e42a876f8e5489854a9038417e08f73b83"
+          if [ -f "${trusted_checker}" ]; then
+            checker="${trusted_checker}"
+          elif [ "${BASE_SHA}" = "${bootstrap_base_sha}" ] && [ -f "scripts/check-codeql-pr-delta.mjs" ]; then
+            echo "::warning::Bootstrap rollout: base commit has no trusted checker; using candidate checker for the initial approved rollout PR."
+            checker="scripts/check-codeql-pr-delta.mjs"
+          else
+            echo "::error::Trusted base checker is missing: ${trusted_checker}"
+            exit 1
+          fi
+          node "${checker}" \
             --mode pr-delta \
             --base-sarif sarif/base \
             --head-sarif sarif/head \

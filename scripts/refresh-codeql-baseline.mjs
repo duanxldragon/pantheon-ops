@@ -91,6 +91,12 @@ function main() {
   if (analysis.commit_sha !== args['base-commit']) {
     throw new GateError(`latest main CodeQL analysis commit ${analysis.commit_sha ?? '<missing>'} does not match main commit`, 'policy');
   }
+  if (analysis.category !== baseline.document.sarifCategory) {
+    throw new GateError(`latest main CodeQL analysis category ${analysis.category ?? '<missing>'} does not match baseline category`, 'policy');
+  }
+  if (analysis.ref !== undefined && analysis.ref !== 'refs/heads/main') {
+    throw new GateError(`latest main CodeQL analysis ref ${analysis.ref ?? '<missing>'} is not refs/heads/main`, 'policy');
+  }
   if (!Number.isInteger(analysis.results_count) || analysis.results_count < 0 || !Number.isInteger(analysis.rules_count) || analysis.rules_count < 0) {
     throw new GateError('latest main CodeQL analysis counts are invalid', 'schema');
   }
