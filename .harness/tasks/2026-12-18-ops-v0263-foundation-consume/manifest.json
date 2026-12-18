@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-18-ops-v0263-foundation-consume",
+  "title": "Consume pantheon-base-v0.26.3 Foundation release",
+  "goal": "Consume official pantheon-base-v0.26.3 so Ops locks shared upload hardening, shared shell workspace menu filtering and Security Gates sync, preserves Ops overlay and allowed drift, and verifies clean rebuild and shared/overlay/inheritance/frontend/backend gates.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-17-ops-v0262-foundation-consume", "2026-12-18-base-v0263-upload-and-shell-hardening"],
+  "taskDoc": "docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md",
+  "baseline": {
+    "mainCommit": "f57adc07b005fb063cca6a859be7824f8298e9d1",
+    "foundationVersion": "pantheon-base-v0.26.2",
+    "foundationCommit": "be15c0750a9b67f95ffe5a4588104abbfd7c285b"
+  },
+  "scope": {
+    "in": [
+      "Consume official pantheon-base-v0.26.3 via fetch:base-release, verify immutable tag and four release assets, and update foundation-release.lock.json / VERSION / inheritance anchors",
+      "Apply 959 shared files from the verified snapshot, restore all 10 allowed-drift Ops overlay files, and preserve Ops repository overlay and business configuration",
+      "Run clean overlay rebuild, active/clean shared drift, overlay/inheritance/shared design/Security Gates checks, frontend and backend verification, and docs/structure/encoding gates",
+      "Record task packet, evidence, review, overlay report, STATUS/TASK_INDEX and open the Ops consumption PR"
+    ],
+    "out": [
+      "Editing Base repository/release assets/tags/history from Ops",
+      "Changing business product behavior, UI, API, permission, menu, i18n, migrations or seeds",
+      "Removing Ops overlay or weakening dependency/security gates",
+      "Introducing secrets or credentials"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-18-ops-v0263-foundation-consume/manifest.json",
+      "docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md",
+      ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/{summary.md,commands.json,review.md,pr-body.md}",
+      "backend/internal/middleware/body_limit_middleware_test.go"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "backend/internal/middleware/body_limit_middleware.go",
+      "backend/modules/system/config/setting/setting_handler.go",
+      "backend/pkg/upload/service.go",
+      "backend/pkg/upload/service_test.go",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base release assets/tags/history",
+      "backend/modules/business/** product behavior",
+      "frontend/src/modules/business/** and business UI/i18n behavior",
+      "Archive historical evidence"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": ["behaviour", "maintainability", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 Official pantheon-base-v0.26.3 assets, annotated tag, manifest and lock verified; VERSION=0.26.3 and inheritance anchors updated.",
+    "A2 Shared upload, middleware, setting and shell fixes synced from official snapshot; all 10 allowed-drift overlay files preserved; no shared drift.",
+    "A3 Overlay/shared drift/inheritance/shared design/security/frontend/backend/structure/encoding/docs gates pass with no secret leakage.",
+    "A4 Task packet, evidence, overlay report, STATUS/TASK_INDEX and Ops consumption PR completed."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.3",
+      "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.3/repo && git checkout HEAD -- <allowed-drift files>",
+      "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "check-shared-drift live and clean",
+      "check:business-overlay and test:business-overlay",
+      "check:inheritance-contract, check:shared-design-contract and test:shared-design-contract",
+      "shared Security Gates tests, frontend type-check/lint/build/unit, backend shared packages and go build",
+      "check:structure, check:encoding and check:docs-frontmatter",
+      "final task-packet/evidence/review and overlay report checks"
+    ],
+    "runtimeEvidence": [
+      "Official v0.26.3 asset checksums and lock; clean rebuild counts; active/clean shared drift; overlay/inheritance/design/security tests; frontend build/unit; backend tests/build; Ops PR required checks."
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "consume official Base v0.26.3, preserve Ops overlay, verify gates and record evidence",
+    "reviewerPosture": [
+      "verify v0.26.3 asset/tag/lock integrity and inheritance anchors",
+      "verify 10 allowed-drift overlay files and no unintended shared drift",
+      "verify evidence authenticity, no secrets and clean scope"
+    ]
+  },
+  "humanGates": [
+    "Maintainer request: consume the latest pantheon-base release (v0.26.3) in pantheon-ops."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-18-ops-v0263-foundation-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/",
+    "summaryFile": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/review.md",
+    "changeRef": "none",
+    "planRefs": ["docs/PROJECT_INHERITANCE.md"]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "completed",
+    "releaseRequirement": "consumer-lock-update"
+  }
+}

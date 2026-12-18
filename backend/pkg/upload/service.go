@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+	"gorm.io/gorm"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 )
@@ -136,8 +138,11 @@ func (s *Service) LoadConfig() (*Config, error) {
 	}
 
 	for _, field := range loadConfigStringFields {
-		raw, ok := readSetting(s.reader, field.key)
-		if ok && (field.emptyAllowed || strings.TrimSpace(raw) != "") {
+		raw, found, err := readSetting(s.reader, field.key)
+		if err != nil {
+			return nil, errors.New("upload.config.unavailable")
+		}
+		if found && (field.emptyAllowed || strings.TrimSpace(raw) != "") {
 			field.apply(cfg, strings.TrimSpace(raw))
 		}
 	}
@@ -218,21 +223,28 @@ var loadConfigStringFields = []configStringField{
 	},
 }
 
-// readSetting reads a raw setting value and reports whether the reader succeeded.
-// The error guard (err == nil) is preserved by the ok result; callers apply their own trimming.
-func readSetting(reader ConfigReader, key string) (string, bool) {
+// readSetting reads a raw setting value and distinguishes a missing row from a
+// storage failure. Missing rows keep defaults; any other read error fails closed
+// so a broken configuration store cannot silently drop upload limits.
+func readSetting(reader ConfigReader, key string) (string, bool, error) {
 	value, err := reader.GetByKey(key)
 	if err != nil {
-		return "", false
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
 	}
-	return value, true
+	return value, true, nil
 }
 
-// applyMaxFileSize resolves upload.max_file_size, preserving the original error semantics:
-// a parse failure or a non-positive value reports upload.config.invalid_max_file_size.
+// applyMaxFileSize resolves upload.max_file_size; a storage read failure fails
+// closed and a parse failure or non-positive value reports upload.config.invalid_max_file_size.
 func applyMaxFileSize(cfg *Config, reader ConfigReader) error {
-	raw, ok := readSetting(reader, "upload.max_file_size")
-	if !ok || strings.TrimSpace(raw) == "" {
+	raw, found, err := readSetting(reader, "upload.max_file_size")
+	if err != nil {
+		return errors.New("upload.config.unavailable")
+	}
+	if !found || strings.TrimSpace(raw) == "" {
 		return nil
 	}
 	size, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -243,11 +255,14 @@ func applyMaxFileSize(cfg *Config, reader ConfigReader) error {
 	return nil
 }
 
-// applyAllowedTypes resolves upload.allowed_types, preserving the original error semantics:
-// a JSON decode failure reports upload.config.invalid_allowed_types.
+// applyAllowedTypes resolves upload.allowed_types; a storage read failure fails
+// closed and a JSON decode failure reports upload.config.invalid_allowed_types.
 func applyAllowedTypes(cfg *Config, reader ConfigReader) error {
-	raw, ok := readSetting(reader, "upload.allowed_types")
-	if !ok || strings.TrimSpace(raw) == "" {
+	raw, found, err := readSetting(reader, "upload.allowed_types")
+	if err != nil {
+		return errors.New("upload.config.unavailable")
+	}
+	if !found || strings.TrimSpace(raw) == "" {
 		return nil
 	}
 	var items []string
@@ -296,7 +311,7 @@ func (s *Service) StoreWithContext(ctx context.Context, fileHeader *multipart.Fi
 	if len(cfg.AllowedTypes) > 0 && !containsString(cfg.AllowedTypes, extension) {
 		return nil, errors.New("upload.file.type_not_allowed")
 	}
-	if err := verifyImageContent(fileHeader, extension); err != nil {
+	if err := verifyFileContent(fileHeader, extension); err != nil {
 		return nil, err
 	}
 
@@ -330,7 +345,13 @@ func (s *Service) storeLocal(cfg *Config, fileHeader *multipart.FileHeader, obje
 	if err != nil {
 		return nil, errors.New("upload.path.invalid")
 	}
-	if err := os.MkdirAll(filepath.Dir(absolutePath), 0o750); err != nil {
+	if _, err := os.Lstat(absolutePath); err == nil {
+		return nil, errors.New("upload.file.exists")
+	} else if !os.IsNotExist(err) {
+		return nil, errors.New("upload.file.save.error")
+	}
+	targetDir := filepath.Dir(absolutePath)
+	if err := os.MkdirAll(targetDir, 0o750); err != nil {
 		return nil, errors.New("upload.file.save.error")
 	}
 
@@ -342,18 +363,38 @@ func (s *Service) storeLocal(cfg *Config, fileHeader *multipart.FileHeader, obje
 		_ = source.Close()
 	}()
 
-	// #nosec G304 -- absolutePath has been normalized by secureJoin.
-	target, err := os.Create(absolutePath)
+	// Write to a sibling temporary file first, then commit atomically so a
+	// failed upload never leaves a partial or overwritten target behind.
+	temp, err := os.CreateTemp(targetDir, ".upload-*.tmp")
 	if err != nil {
 		return nil, errors.New("upload.file.save.error")
 	}
+	tempPath := temp.Name()
+	committed := false
 	defer func() {
-		_ = target.Close()
+		if !committed {
+			_ = temp.Close()
+			_ = os.Remove(tempPath)
+		}
 	}()
-
-	if _, err := target.ReadFrom(source); err != nil {
+	if _, err := io.Copy(temp, source); err != nil {
 		return nil, errors.New("upload.file.save.error")
 	}
+	if err := temp.Sync(); err != nil {
+		return nil, errors.New("upload.file.save.error")
+	}
+	if err := temp.Close(); err != nil {
+		return nil, errors.New("upload.file.save.error")
+	}
+	if _, err := os.Lstat(absolutePath); err == nil {
+		return nil, errors.New("upload.file.exists")
+	} else if !os.IsNotExist(err) {
+		return nil, errors.New("upload.file.save.error")
+	}
+	if err := os.Rename(tempPath, absolutePath); err != nil {
+		return nil, errors.New("upload.file.save.error")
+	}
+	committed = true
 
 	return &StoredFile{
 		FileName:     filepath.Base(objectKey),
@@ -533,18 +574,10 @@ func BuildFileURL(publicBaseURL, requestBaseURL, objectKey string) string {
 }
 
 func buildS3FileURL(cfg *Config, objectKey string) string {
-	if strings.TrimSpace(cfg.PublicBaseURL) != "" {
-		return BuildFileURL(cfg.PublicBaseURL, "", objectKey)
-	}
-
-	rawEndpoint := strings.TrimSpace(cfg.S3Endpoint)
-	if rawEndpoint == "" {
-		return "/" + strings.TrimLeft(filepath.ToSlash(filepath.Join(cfg.S3Bucket, objectKey)), "/")
-	}
-	if !strings.HasPrefix(rawEndpoint, schemeHTTP) && !strings.HasPrefix(rawEndpoint, schemeHTTPS) {
-		rawEndpoint = schemeHTTPS + rawEndpoint
-	}
-	return strings.TrimRight(rawEndpoint, "/") + "/" + strings.TrimLeft(filepath.ToSlash(filepath.Join(cfg.S3Bucket, objectKey)), "/")
+	// Private objects always resolve through the platform download proxy so the
+	// object-store endpoint/bucket never leaks and every read is authorized.
+	// Only an explicitly configured public base URL selects a public URL.
+	return BuildFileURL(cfg.PublicBaseURL, "", objectKey)
 }
 
 func newS3Client(cfg *Config) (objectStorageClient, error) {
@@ -596,6 +629,38 @@ func secureJoin(rootPath, relativePath string) (string, error) {
 	}
 	prefix := absRoot + string(os.PathSeparator)
 	if absTarget != absRoot && !strings.HasPrefix(absTarget, prefix) {
+		return "", errors.New("upload.path.invalid")
+	}
+
+	// Resolve symlinks on the root and the deepest existing ancestor of the
+	// target so a symlink inside the store cannot escape the storage root.
+	realRoot := absRoot
+	if resolved, evalErr := filepath.EvalSymlinks(absRoot); evalErr == nil {
+		realRoot = resolved
+	}
+	probe := absTarget
+	var suffix []string
+	for {
+		if _, statErr := os.Lstat(probe); statErr == nil {
+			break
+		}
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			break
+		}
+		suffix = append([]string{filepath.Base(probe)}, suffix...)
+		probe = parent
+	}
+	resolvedProbe := probe
+	if evaluated, evalErr := filepath.EvalSymlinks(probe); evalErr == nil {
+		resolvedProbe = evaluated
+	}
+	finalPath := resolvedProbe
+	if len(suffix) > 0 {
+		finalPath = filepath.Join(append([]string{resolvedProbe}, suffix...)...)
+	}
+	realPrefix := realRoot + string(os.PathSeparator)
+	if finalPath != realRoot && !strings.HasPrefix(finalPath, realPrefix) {
 		return "", errors.New("upload.path.invalid")
 	}
 	return absTarget, nil
@@ -699,22 +764,66 @@ func containsString(items []string, target string) bool {
 	return false
 }
 
-// imageSniffPrefixes 图片扩展名与内容嗅探（http.DetectContentType）结果的对应关系。
-var imageSniffPrefixes = map[string][]string{
+const (
+	mimeApplicationZip           = "application/zip"
+	mimeApplicationZipCompressed = "application/x-zip-compressed"
+	mimeTextPlain                = "text/plain"
+)
+
+// fileSniffTypes maps an allowed extension to the content-type prefixes that
+// http.DetectContentType (or the custom signature checks below) must report.
+var fileSniffTypes = map[string][]string{
 	"jpg":  {"image/jpeg"},
 	"jpeg": {"image/jpeg"},
 	"png":  {"image/png"},
 	"gif":  {"image/gif"},
 	"webp": {"image/webp"},
+	"pdf":  {"application/pdf"},
+	"zip":  {mimeApplicationZip, mimeApplicationZipCompressed},
+	"docx": {mimeApplicationZip, mimeApplicationZipCompressed},
+	"xlsx": {mimeApplicationZip, mimeApplicationZipCompressed},
+	"gz":   {"application/x-gzip", "application/gzip"},
+	"tgz":  {"application/x-gzip", "application/gzip"},
+	"txt":  {mimeTextPlain},
+	"csv":  {mimeTextPlain},
+	"json": {mimeTextPlain},
 }
 
-// verifyImageContent 对图片类扩展做 magic-bytes 内容嗅探，拒绝“伪装成图片”的任意内容。
-// 非图片扩展（pdf/zip 等）不做嗅探——这些类型内容多样，靠 serve 端 nosniff + attachment 兜底。
-func verifyImageContent(fileHeader *multipart.FileHeader, extension string) error {
-	expected, isImage := imageSniffPrefixes[extension]
-	if !isImage {
-		return nil
+var (
+	oleMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
+	tarUstar = []byte("ustar")
+)
+
+// verifyFileContent validates the real bytes of an upload against its extension.
+// It never trusts the browser-supplied Content-Type and fails closed for an
+// extension without a known signature.
+func verifyFileContent(fileHeader *multipart.FileHeader, extension string) error {
+	if extension == "doc" || extension == "xls" {
+		return verifyMagic(fileHeader, func(head []byte) bool {
+			return len(head) >= len(oleMagic) && bytes.Equal(head[:len(oleMagic)], oleMagic)
+		})
 	}
+	if extension == "tar" {
+		return verifyMagic(fileHeader, func(head []byte) bool {
+			return len(head) >= 262 && bytes.Equal(head[257:262], tarUstar)
+		})
+	}
+	expected, known := fileSniffTypes[extension]
+	if !known {
+		return errors.New("upload.file.type_not_allowed")
+	}
+	return verifyMagic(fileHeader, func(head []byte) bool {
+		detected := http.DetectContentType(head)
+		for _, prefix := range expected {
+			if strings.HasPrefix(detected, prefix) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func verifyMagic(fileHeader *multipart.FileHeader, match func(head []byte) bool) error {
 	source, err := fileHeader.Open()
 	if err != nil {
 		return errors.New("upload.file.open.error")
@@ -727,11 +836,8 @@ func verifyImageContent(fileHeader *multipart.FileHeader, extension string) erro
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return errors.New("upload.file.open.error")
 	}
-	detected := http.DetectContentType(head[:n])
-	for _, prefix := range expected {
-		if strings.HasPrefix(detected, prefix) {
-			return nil
-		}
+	if !match(head[:n]) {
+		return errors.New("upload.file.type_not_allowed")
 	}
-	return errors.New("upload.file.type_not_allowed")
+	return nil
 }

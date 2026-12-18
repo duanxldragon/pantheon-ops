@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -9,6 +10,10 @@ import (
 const (
 	// DefaultMaxBodyBytes is the default maximum request body size (10 MB).
 	DefaultMaxBodyBytes int64 = 10 << 20 // 10 MB
+	// uploadBodyLimitExemptPath is the unified upload endpoint. Its handler
+	// enforces the configured upload.max_file_size limit before reading the
+	// body, so the generic request cap must not silently lower that limit.
+	uploadBodyLimitExemptPath = "/api/v1/system/upload"
 )
 
 // BodySizeLimit returns a Gin middleware that limits the size of request bodies.
@@ -20,6 +25,10 @@ func BodySizeLimit(maxBytes int64) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
+		if strings.TrimRight(c.Request.URL.Path, "/") == uploadBodyLimitExemptPath {
+			c.Next()
+			return
+		}
 		if c.Request.ContentLength > maxBytes {
 			c.JSON(http.StatusRequestEntityTooLarge, gin.H{
 				"code":    413,
