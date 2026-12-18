@@ -221,6 +221,7 @@ jobs:
         with:
           languages: go, typescript
           queries: security-extended
+          tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz
 
       - name: Perform CodeQL Analysis
         id: codeql-analyze
@@ -315,6 +316,7 @@ jobs:
         with:
           languages: go, typescript
           queries: security-extended
+          tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz
 
       - name: Perform CodeQL Analysis for base snapshot
         id: base-analyze

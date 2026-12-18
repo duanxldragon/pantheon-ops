@@ -213,6 +213,49 @@ test('SARIF parser rejects malformed, empty and non-CodeQL input', () => {
   }
 });
 
+test('SARIF parser resolves CodeQL extension rules via toolComponent index', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pantheon-codeql-extension-'));
+  try {
+    const file = path.join(root, 'javascript.sarif');
+    fs.writeFileSync(file, JSON.stringify({
+      version: '2.1.0',
+      runs: [{
+        tool: {
+          driver: { name: 'CodeQL', semanticVersion: '2.27.7', rules: [] },
+          extensions: [
+            { name: 'codeql-action/pr-diff-range', semanticVersion: '0.0.0' },
+            {
+              name: 'codeql/javascript-queries',
+              semanticVersion: '2.5.2',
+              rules: [{
+                id: 'js/file-system-race',
+                defaultConfiguration: { level: 'warning' },
+                properties: { 'security-severity': '7.7' },
+              }],
+            },
+          ],
+        },
+        automationDetails: { id: '/language:go,typescript/' },
+        results: [{
+          ruleId: 'js/file-system-race',
+          rule: { id: 'js/file-system-race', index: 0, toolComponent: { index: 1 } },
+          message: { text: 'race' },
+          locations: [{ physicalLocation: { artifactLocation: { uri: 'scripts/check.mjs' }, region: { startLine: 10, startColumn: 1, endColumn: 9 } } }],
+          partialFingerprints: { primaryLocationLineHash: 'hash:1' },
+        }],
+      }],
+    }));
+    const parsed = parseSarifArtifact(file);
+    assert.equal(parsed.ruleCount, 1);
+    assert.equal(parsed.results.length, 1);
+    assert.equal(parsed.results[0].severity, 'high');
+    assert.equal(parsed.results[0].path, 'scripts/check.mjs');
+    assert.ok(parsed.extensionVersions.includes('codeql/javascript-queries@2.5.2'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('no new alerts passes and reports existing/fixed counts', () => {
   const fixture = makeFixture();
   try {

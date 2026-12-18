@@ -58,21 +58,29 @@ function normalizeText(value) {
 }
 
 function readJsonFile(filePath, label) {
-  if (!fs.existsSync(filePath)) throw new GateError(`${label} is missing: ${filePath}`, 'input');
-  if (!fs.statSync(filePath).isFile()) throw new GateError(`${label} is not a regular file: ${filePath}`, 'input');
-  const raw = normalizeText(fs.readFileSync(filePath, 'utf8')).trim();
-  if (!raw) throw new GateError(`${label} is empty: ${filePath}`, 'schema');
+  let raw;
   try {
-    return JSON.parse(raw);
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') throw new GateError(`${label} is missing: ${filePath}`, 'input');
+    throw new GateError(`${label} is not readable: ${filePath}`, 'input');
+  }
+  const trimmed = normalizeText(raw).trim();
+  if (!trimmed) throw new GateError(`${label} is empty: ${filePath}`, 'schema');
+  try {
+    return JSON.parse(trimmed);
   } catch (error) {
     throw new GateError(`${label} is not valid JSON: ${errorMessage(error)}`, 'schema');
   }
 }
 
 function readTextIfExists(filePath) {
-  if (!fs.existsSync(filePath)) return null;
-  if (!fs.statSync(filePath).isFile()) throw new GateError(`Expected regular file: ${filePath}`, 'input');
-  return normalizeText(fs.readFileSync(filePath, 'utf8'));
+  try {
+    return normalizeText(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') return null;
+    throw new GateError(`Unable to read file: ${filePath}`, 'input');
+  }
 }
 
 function writeJson(filePath, data) {
@@ -182,6 +190,48 @@ function extractMessage(result, label) {
   return text;
 }
 
+function registerRules(component, prefix, ruleById, rules, ruleIds) {
+  if (!isRecord(component)) return;
+  if (component.rules === undefined) return;
+  if (!Array.isArray(component.rules)) throw new GateError(`${prefix}: rules must be an array`, 'schema');
+  for (const rule of component.rules) {
+    if (!isRecord(rule) || typeof rule.id !== 'string' || !rule.id.trim()) {
+      throw new GateError(`${prefix}: rule id is missing`, 'schema');
+    }
+    if (!ruleById.has(rule.id)) {
+      ruleById.set(rule.id, rule);
+      ruleIds.add(rule.id);
+      rules.push(rule);
+    }
+  }
+}
+
+function resolveRuleForResult(run, result, ruleById) {
+  const ruleRef = result.rule;
+  if (isRecord(ruleRef)) {
+    const componentIndex = ruleRef.toolComponent?.index;
+    const index = ruleRef.index;
+    if (Number.isInteger(componentIndex) && Number.isInteger(index)) {
+      const component = Array.isArray(run.tool.extensions) ? run.tool.extensions[componentIndex] : undefined;
+      const candidate = component?.rules?.[index];
+      if (isRecord(candidate) && candidate.id === result.ruleId) return candidate;
+      if (componentIndex === 0 && Array.isArray(run.tool.driver?.rules)) {
+        const driverCandidate = run.tool.driver.rules[index];
+        if (isRecord(driverCandidate) && driverCandidate.id === result.ruleId) return driverCandidate;
+      }
+    }
+    if (typeof ruleRef.id === 'string' && ruleById.has(ruleRef.id)) return ruleById.get(ruleRef.id);
+  }
+  if (Number.isInteger(result.ruleIndex)) {
+    const components = [run.tool.driver, ...(Array.isArray(run.tool.extensions) ? run.tool.extensions : [])];
+    for (const component of components) {
+      const candidate = component?.rules?.[result.ruleIndex];
+      if (isRecord(candidate) && candidate.id === result.ruleId) return candidate;
+    }
+  }
+  return ruleById.get(result.ruleId) ?? null;
+}
+
 function parseSarifDocument(document, filePath) {
   if (!isRecord(document) || document.version !== '2.1.0' || !Array.isArray(document.runs) || document.runs.length === 0) {
     throw new GateError(`${filePath}: expected SARIF 2.1.0 with at least one run`, 'schema');
@@ -190,6 +240,7 @@ function parseSarifDocument(document, filePath) {
   const results = [];
   const ruleIds = new Set();
   const toolVersions = new Set();
+  const extensionVersions = new Set();
   const categories = new Set();
 
   for (const [runIndex, run] of document.runs.entries()) {
@@ -204,27 +255,30 @@ function parseSarifDocument(document, filePath) {
     toolVersions.add(`CodeQL@${version.trim()}`);
     const category = typeof run.automationDetails?.id === 'string' ? run.automationDetails.id.trim() : '';
     if (category) categories.add(category);
-
-    if (!Array.isArray(driver.rules) || driver.rules.length === 0) {
-      throw new GateError(`${prefix}: tool.driver.rules must be a non-empty array`, 'schema');
+    if (run.tool.extensions !== undefined && !Array.isArray(run.tool.extensions)) {
+      throw new GateError(`${prefix}: tool.extensions must be an array`, 'schema');
+    }
+    const extensions = Array.isArray(run.tool.extensions) ? run.tool.extensions : [];
+    for (const [extensionIndex, extension] of extensions.entries()) {
+      if (!isRecord(extension)) throw new GateError(`${prefix}: tool.extensions[${extensionIndex}] is malformed`, 'schema');
+      if (typeof extension.name === 'string' && extension.name.trim()) {
+        const extensionVersion = extension.semanticVersion ?? extension.version;
+        if (typeof extensionVersion === 'string' && extensionVersion.trim()) {
+          extensionVersions.add(`${extension.name.trim()}@${extensionVersion.trim()}`);
+        }
+      }
     }
     const ruleById = new Map();
-    for (const rule of driver.rules) {
-      if (!isRecord(rule) || typeof rule.id !== 'string' || !rule.id.trim()) {
-        throw new GateError(`${prefix}: rule id is missing`, 'schema');
-      }
-      if (ruleById.has(rule.id)) throw new GateError(`${prefix}: duplicate rule id ${rule.id}`, 'schema');
-      ruleById.set(rule.id, rule);
-      ruleIds.add(rule.id);
-      rules.push(rule);
-    }
+    registerRules(driver, `${prefix}#driver`, ruleById, rules, ruleIds);
+    for (const extension of extensions) registerRules(extension, `${prefix}#extension`, ruleById, rules, ruleIds);
+    if (ruleById.size === 0) throw new GateError(`${prefix}: no SARIF rules found in driver or extensions`, 'schema');
     if (!Array.isArray(run.results)) throw new GateError(`${prefix}: results must be an array`, 'schema');
     for (const [resultIndex, result] of run.results.entries()) {
       const resultPrefix = `${prefix}#result${resultIndex}`;
       if (!isRecord(result) || typeof result.ruleId !== 'string' || !result.ruleId.trim()) {
         throw new GateError(`${resultPrefix}: ruleId is missing`, 'schema');
       }
-      const rule = Number.isInteger(result.ruleIndex) ? driver.rules[result.ruleIndex] : ruleById.get(result.ruleId);
+      const rule = resolveRuleForResult(run, result, ruleById);
       if (!isRecord(rule) || rule.id !== result.ruleId) {
         throw new GateError(`${resultPrefix}: rule metadata not found for ${result.ruleId}`, 'schema');
       }
@@ -255,6 +309,7 @@ function parseSarifDocument(document, filePath) {
   return {
     filePath,
     toolVersions: [...toolVersions].sort(),
+    extensionVersions: [...extensionVersions].sort(),
     categories: [...categories].sort(),
     ruleSetDigest: sha256(sortedRuleIds.join('\n')),
     ruleCount: sortedRuleIds.length,
@@ -276,6 +331,7 @@ export function parseSarifArtifact(inputPath) {
     parsed.push(parseSarifDocument(document, filePath));
   }
   const toolVersions = [...new Set(parsed.flatMap((entry) => entry.toolVersions))].sort();
+  const extensionVersions = [...new Set(parsed.flatMap((entry) => entry.extensionVersions))].sort();
   const categories = [...new Set(parsed.flatMap((entry) => entry.categories))].sort();
   const rules = new Map();
   const results = [];
@@ -287,6 +343,7 @@ export function parseSarifArtifact(inputPath) {
   return {
     files,
     toolVersions,
+    extensionVersions,
     categories,
     ruleSetDigest: sha256(sortedRuleIds.join('\n')),
     ruleCount: sortedRuleIds.length,
@@ -298,6 +355,12 @@ function assertSignatureMatches(base, head) {
   if (JSON.stringify(base.toolVersions) !== JSON.stringify(head.toolVersions)) {
     throw new GateError(
       `CodeQL tool versions differ between base (${base.toolVersions.join(', ')}) and head (${head.toolVersions.join(', ')})`,
+      'config',
+    );
+  }
+  if (JSON.stringify(base.extensionVersions) !== JSON.stringify(head.extensionVersions)) {
+    throw new GateError(
+      `CodeQL query pack/extension versions differ between base and head; approved baseline/config alignment required`,
       'config',
     );
   }
@@ -476,6 +539,7 @@ export function evaluatePrDelta({
     dataSource: 'sarif-artifacts',
     pagination: { complete: true },
     toolVersions: head.toolVersions,
+    queryPackVersions: head.extensionVersions,
     ruleSetDigest: head.ruleSetDigest,
     ruleCount: head.ruleCount,
     baseline: {

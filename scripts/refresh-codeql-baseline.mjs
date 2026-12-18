@@ -41,9 +41,16 @@ function parseArgs(argv) {
 }
 
 function readJson(filePath, label) {
-  if (!filePath || !fs.existsSync(filePath)) throw new GateError(`${label} is missing: ${filePath}`, 'input');
+  if (!filePath) throw new GateError(`${label} path is missing`, 'input');
+  let raw;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') throw new GateError(`${label} is missing: ${filePath}`, 'input');
+    throw new GateError(`${label} is not readable: ${filePath}`, 'input');
+  }
+  try {
+    return JSON.parse(raw);
   } catch (error) {
     throw new GateError(`${label} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, 'schema');
   }
