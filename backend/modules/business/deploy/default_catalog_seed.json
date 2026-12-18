@@ -1,0 +1,257 @@
+{
+  "packages": [
+    {
+      "name": "Nginx",
+      "version": "1.31.9",
+      "description": "预置 Nginx 源码包与 systemd 固定模板，安装到 /data/nginx 并注册为独立 systemd 服务。",
+      "executionMode": "fixed",
+      "templateCode": "nginx_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "nginx-1.31.9.tar.gz",
+      "sourceUrl": "https://nginx.org/download/nginx-1.31.9.tar.gz",
+      "status": "enabled"
+    },
+    {
+      "name": "Redis",
+      "version": "7.4.12",
+      "description": "预置 Redis 源码包与 systemd 固定模板，支持自定义端口、数据目录和访问密码。",
+      "executionMode": "fixed",
+      "templateCode": "redis_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "redis-7.4.12.tar.gz",
+      "sourceUrl": "https://download.redis.io/releases/redis-7.4.12.tar.gz",
+      "status": "enabled"
+    },
+    {
+      "name": "JDK 17",
+      "version": "17.0.15",
+      "description": "预置 OpenJDK 17 压缩包与 jdk_systemd 固定模板，可直接安装运行时或注册 Java 应用服务。",
+      "executionMode": "fixed",
+      "templateCode": "jdk_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "OpenJDK17U-jdk_x64_linux_hotspot_17.0.15_6.tar.gz",
+      "sourceUrl": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.15%2B6/OpenJDK17U-jdk_x64_linux_hotspot_17.0.15_6.tar.gz",
+      "status": "enabled"
+    },
+    {
+      "name": "Prometheus",
+      "version": "3.16.0",
+      "description": "预置 Prometheus 3.16.0 二进制包与 systemd 固定模板，用于主机与集群指标采集。",
+      "executionMode": "fixed",
+      "templateCode": "prometheus_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "prometheus-3.16.0.linux-amd64.tar.gz",
+      "sourceUrl": "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-3.16.0.linux-amd64.tar.gz",
+      "status": "enabled"
+    },
+    {
+      "name": "MinIO",
+      "version": "RELEASE.2025-03-29T19-13-44Z",
+      "description": "预置 MinIO 服务端二进制与 systemd 固定模板，用于对象存储和 Velero 备份后端。",
+      "executionMode": "fixed",
+      "templateCode": "minio_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "minio",
+      "sourceUrl": "https://dl.minio.org.cn/server/minio/release/linux-amd64/minio",
+      "status": "enabled"
+    },
+    {
+      "name": "MySQL",
+      "version": "8.0.36",
+      "description": "MySQL 8.0.36 固定模板组件；仓库未附带二进制包，执行前请上传离线安装包并补充可访问的下载地址。",
+      "executionMode": "fixed",
+      "templateCode": "mysql_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "sourceFileName": "mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz",
+      "status": "disabled"
+    },
+    {
+      "name": "Harbor",
+      "version": "2.11.0",
+      "description": "Harbor 2.11.0 离线安装包与 harbor_offline 固定模板；目标主机需预先安装 Docker/Compose。",
+      "executionMode": "fixed",
+      "templateCode": "harbor_offline",
+      "templateConfig": { "scenario": "offline" },
+      "sourceFileName": "harbor-offline-installer-v2.11.0.tgz",
+      "sourceUrl": "https://github.com/goharbor/harbor/releases/download/v2.11.0/harbor-offline-installer-v2.11.0.tgz",
+      "status": "enabled"
+    }
+  ],
+  "templates": [
+    {
+      "name": "Nginx 安装",
+      "version": "1.0.0",
+      "description": "使用预置 Nginx 固定模板安装源码版 Nginx 并注册 systemd 服务。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "Nginx",
+      "packageVersion": "1.31.9",
+      "templateCode": "nginx_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "version": "1.31.9",
+        "installRoot": "/data/nginx",
+        "serviceName": "nginx"
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "Redis 安装",
+      "version": "1.0.0",
+      "description": "使用预置 Redis 固定模板安装 Redis 并注册 systemd 服务。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "Redis",
+      "packageVersion": "7.4.12",
+      "templateCode": "redis_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "version": "7.4.12",
+        "installRoot": "/data/redis",
+        "dataRoot": "/data/redis/data",
+        "serviceName": "redis",
+        "port": "6379",
+        "requirePassword": ""
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "JDK 17 安装",
+      "version": "1.0.0",
+      "description": "使用预置 OpenJDK 17 固定模板安装 JDK，可选注册 Java 应用为 systemd 服务。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "JDK 17",
+      "packageVersion": "17.0.15",
+      "templateCode": "jdk_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "installRoot": "/data/jdk17",
+        "serviceName": "jdk-app",
+        "mainClass": "",
+        "appArgs": "",
+        "javaOpts": "-Xms512m -Xmx512m"
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "Prometheus 安装",
+      "version": "1.0.0",
+      "description": "使用预置 Prometheus 固定模板安装指标服务并注册 systemd 服务。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "Prometheus",
+      "packageVersion": "3.16.0",
+      "templateCode": "prometheus_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "installRoot": "/data/prometheus",
+        "dataRoot": "/data/prometheus/data",
+        "serviceName": "prometheus",
+        "webPort": "9090",
+        "storageRetentionPolicy": "30d",
+        "scrapeConfigFile": ""
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "MinIO 安装",
+      "version": "1.0.0",
+      "description": "使用预置 MinIO 固定模板安装对象存储服务并注册 systemd 服务。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "MinIO",
+      "packageVersion": "RELEASE.2025-03-29T19-13-44Z",
+      "templateCode": "minio_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "installRoot": "/data/minio",
+        "dataRoot": "/data/minio/data",
+        "serviceName": "minio",
+        "apiPort": "9000",
+        "consolePort": "9001",
+        "rootUser": "minioadmin",
+        "rootPassword": ""
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "MySQL 安装",
+      "version": "1.0.0",
+      "description": "使用 MySQL 固定模板安装并初始化数据目录；需先完善软件组件的离线包地址。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "MySQL",
+      "packageVersion": "8.0.36",
+      "templateCode": "mysql_systemd",
+      "templateConfig": { "scenario": "systemd" },
+      "parameterSchema": {
+        "installRoot": "/data/mysql",
+        "dataRoot": "/data/mysql/data",
+        "serviceName": "mysqld",
+        "port": "3306",
+        "rootPassword": ""
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "Harbor 离线安装",
+      "version": "1.0.0",
+      "description": "使用 Harbor 离线安装包固定模板部署 Harbor；目标主机需提供 Docker 与 Compose。",
+      "category": "组件安装",
+      "executionMode": "fixed",
+      "defaultAction": "install",
+      "packageName": "Harbor",
+      "packageVersion": "2.11.0",
+      "templateCode": "harbor_offline",
+      "templateConfig": { "scenario": "offline" },
+      "parameterSchema": {
+        "installRoot": "/data/harbor",
+        "dataRoot": "/data/harbor/data",
+        "hostname": "harbor.local",
+        "httpPort": "8088",
+        "adminPassword": ""
+      },
+      "status": "enabled"
+    },
+    {
+      "name": "Linux 主机基础巡检",
+      "version": "1.0.0",
+      "description": "免组件依赖的只读巡检模板：通过 SSH 收集主机、系统、CPU、内存和磁盘使用情况。",
+      "category": "运维巡检",
+      "executionMode": "orchestrated",
+      "defaultAction": "install",
+      "parameterSchema": {},
+      "status": "enabled",
+      "steps": [
+        {
+          "stepCode": "host-info",
+          "stepName": "主机与系统信息",
+          "stepType": "script",
+          "action": "install",
+          "stepConfig": {
+            "script": "set -e\necho \"PANTHEON_ACCEPTANCE_HOST=$(hostname)\"\necho \"PANTHEON_ACCEPTANCE_OS=$(uname -s)\"\necho \"PANTHEON_ACCEPTANCE_KERNEL=$(uname -r)\"\necho \"PANTHEON_ACCEPTANCE_UPTIME=$(uptime -p 2>/dev/null || uptime)\""
+          },
+          "sort": 1
+        },
+        {
+          "stepCode": "resource-check",
+          "stepName": "资源使用检查",
+          "stepType": "script",
+          "action": "install",
+          "stepConfig": {
+            "script": "set -e\necho \"PANTHEON_ACCEPTANCE_CPU=$(nproc)\"\necho \"PANTHEON_ACCEPTANCE_MEM=$(free -m | awk 'NR==2 {print $3 \"/\" $2 \"MB\"}')\"\necho \"PANTHEON_ACCEPTANCE_DISK=$(df -Pk / | awk 'NR==2 {print $5}')\"",
+            "dependencies": ["host-info"]
+          },
+          "sort": 2
+        }
+      ]
+    }
+  ]
+}

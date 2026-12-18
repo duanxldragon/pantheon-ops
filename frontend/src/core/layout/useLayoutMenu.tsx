@@ -5,6 +5,7 @@ import { renderMenuIcon } from '../menu/icon';
 import { findRouteByPath } from '../router/modules';
 import { preloadRouteComponent } from '../router/prefetch';
 import type { TFunction } from 'i18next';
+import { filterMenuTreeByMatchPaths } from '../workspace/registry';
 
 export interface LayoutBreadcrumbItem {
   path: string;
@@ -304,6 +305,8 @@ function filterMenuTreeByCapabilities(
 
 export interface UseLayoutMenuOptions {
   menuTree: MenuNode[];
+  /** Path prefixes of the active shell workspace. Empty shows the full tree. */
+  workspaceMatchPaths?: string[];
   orgEnabled: boolean;
   tenantEnabled: boolean;
   tenantScoped: boolean;
@@ -320,7 +323,10 @@ export interface UseLayoutMenuOptions {
 }
 
 export interface UseLayoutMenuResult {
+  /** Workspace-filtered tree used by the sidebar and command palette. */
   visibleMenuTree: MenuNode[];
+  /** Capability/access-filtered tree from every workspace, for shell access checks. */
+  accessibleMenuTree: MenuNode[];
   currentMenuTitleKey?: string;
   menuTrail: MenuNode[];
   selectedMenuPath: string;
@@ -332,6 +338,7 @@ export interface UseLayoutMenuResult {
 export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResult {
   const {
     menuTree,
+    workspaceMatchPaths,
     orgEnabled,
     tenantEnabled,
     tenantScoped,
@@ -347,7 +354,7 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
 
   const canNavigateToPath = isPathAccessible ?? isPathEntitled;
 
-  const visibleMenuTree = useMemo(
+  const accessibleMenuTree = useMemo(
     () =>
       filterMenuTreeByCapabilities(
         menuTree,
@@ -355,6 +362,11 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
         canNavigateToPath,
       ),
     [menuTree, orgEnabled, tenantEnabled, tenantScoped, canNavigateToPath],
+  );
+
+  const visibleMenuTree = useMemo(
+    () => filterMenuTreeByMatchPaths(accessibleMenuTree, workspaceMatchPaths),
+    [accessibleMenuTree, workspaceMatchPaths],
   );
 
   const currentMenuTitleKey = useMemo(
@@ -442,6 +454,7 @@ export function useLayoutMenu(options: UseLayoutMenuOptions): UseLayoutMenuResul
 
   return {
     visibleMenuTree,
+    accessibleMenuTree,
     currentMenuTitleKey,
     menuTrail,
     selectedMenuPath,

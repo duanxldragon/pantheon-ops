@@ -84,6 +84,9 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 	}
 
 	contracts.RegisterBackendModules(r, db, modules...)
+	if err := SeedDefaultCatalog(db); err != nil {
+		slog.Warn("deploy default catalog seed error", "error", err)
+	}
 	return svc
 }
 

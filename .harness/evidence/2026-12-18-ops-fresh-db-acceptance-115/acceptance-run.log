@@ -1,0 +1,28 @@
+
+> @duanxldragon/pantheon-base-ui@0.11.2 test:smoke:business:acceptance-115
+> node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5174 --config playwright.acceptance.config.ts -- tests/smoke/business/acceptance/ops-acceptance-115.spec.ts --workers=1
+
+[generated-modules] cleanup complete
+{
+  "modules": 0,
+  "schemas": 1,
+  "registries": 4,
+  "i18n": 5
+}
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:32:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+Smoke Vite ready at http://127.0.0.1:5174/
+
+Running 1 test using 1 worker
+
+  ok 1 tests\smoke\business\acceptance\ops-acceptance-115.spec.ts:402:3 鈥?Ops 115 fresh-db acceptance E2E 鈥?CMDB hosts/groups/labels 鈫?BizScope host binding/environments/credential 鈫?Service 鈫?Deploy 鈫?FileDist 鈫?K8s workload/service/ingress 鈫?Monitoring with retained data (1.3m)
+
+  1 passed (1.3m)
+[generated-modules] cleanup complete
+{
+  "modules": 0,
+  "schemas": 1,
+  "registries": 4,
+  "i18n": 5
+}

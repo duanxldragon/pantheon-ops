@@ -382,6 +382,8 @@ const generatedfrFRFallback = {
   "business.deploy.package.templateCode.redis_systemd": "Redis + systemd",
   "business.deploy.package.templateCode.minio_systemd": "MinIO + systemd",
   "business.deploy.package.templateCode.harbor_offline": "Harbor hors ligne",
+  "business.deploy.package.templateCode.jdk_systemd": "JDK + systemd",
+  "business.deploy.package.templateCode.prometheus_systemd": "Prometheus + systemd",
   "business.deploy.package.templateSummary": "Résumé du modèle",
   "business.deploy.package.templateSummary.nginx_systemd": "Installe Nginx compilé depuis les sources dans le répertoire cible et l'enregistre comme service systemd.",
   "business.deploy.package.templateSummary.mysql_systemd": "Installe un paquet binaire MySQL hors ligne, initialise le répertoire de données et enregistre un service systemd.",

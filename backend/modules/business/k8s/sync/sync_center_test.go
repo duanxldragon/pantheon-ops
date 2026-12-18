@@ -46,6 +46,8 @@ func TestDistributedLeaseMutualExclusionAndTakeover(t *testing.T) {
 		t.Fatalf("AutoMigrate SyncLease: %v", err)
 	}
 	mgr := NewLeaseManager(db, nil)
+	clock := time.Now().UTC()
+	mgr.now = func() time.Time { return clock }
 	key := ClusterLeaseKey(5, 1, 100)
 
 	// Concurrent acquisition across 12 replicas: strictly ONE wins!
@@ -81,7 +83,7 @@ func TestDistributedLeaseMutualExclusionAndTakeover(t *testing.T) {
 	if _, ok2, err := mgr.Acquire(context.Background(), key2, "node-b", time.Second); err != nil || ok2 {
 		t.Fatalf("node-b must be blocked while node-a holds live lease: ok=%v err=%v", ok2, err)
 	}
-	time.Sleep(220 * time.Millisecond)
+	clock = clock.Add(220 * time.Millisecond)
 	tok2, ok3, err := mgr.Acquire(context.Background(), key2, "node-b", time.Second)
 	if err != nil || !ok3 || tok2 <= tok1 {
 		t.Fatalf("node-b should take over expired lease with higher fencing token: tok1=%d tok2=%d ok=%v err=%v", tok1, tok2, ok3, err)

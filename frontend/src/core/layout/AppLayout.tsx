@@ -1158,8 +1158,14 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
     [hasPerm, isPathEntitled],
   );
   const accessibleTabs = selectAccessibleTabs(openedTabs, isPathAccessible);
+  const shellWorkspaces = useMemo(() => collectShellWorkspaces(registeredModules), []);
+  const pathWorkspace = useMemo(
+    () => resolveWorkspaceForPath(shellWorkspaces, location.pathname),
+    [location.pathname, shellWorkspaces],
+  );
   const {
     visibleMenuTree,
+    accessibleMenuTree,
     currentMenuTitleKey,
     selectedMenuPath,
     breadcrumbItems,
@@ -1167,6 +1173,7 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
     renderedMenuItems,
   } = useLayoutMenu({
     menuTree,
+    workspaceMatchPaths: pathWorkspace?.matchPaths,
     orgEnabled: publicSettings.orgEnabled,
     tenantEnabled: publicSettings.tenantMode === 'multi',
     tenantScoped: isTenantScopedSession(tenantSession),
@@ -1204,24 +1211,23 @@ const BaseLayout: React.FC<BaseLayoutProps> = ({ homePath = getShellHomePath() }
   const sessionIdleMs = sessionIdleMinutes * 60 * 1000;
   const backgroundNetworkEnabled = shouldPollServerRefreshState();
   const hasDashboardEntry = useMemo(
-    () => Boolean(findMenuNodeByPath(visibleMenuTree, homePath)),
-    [homePath, visibleMenuTree],
+    () => Boolean(findMenuNodeByPath(accessibleMenuTree, homePath)),
+    [homePath, accessibleMenuTree],
   );
   const { canAccessDashboard, canViewNoticeSummary } = resolveShellAccess({
     hasDashboardEntry,
     hasPerm,
     isAdmin,
   });
-  const shellWorkspaces = useMemo(() => collectShellWorkspaces(registeredModules), []);
   const accessibleWorkspaces = useMemo(
     () =>
       resolveAccessibleWorkspaces(shellWorkspaces, {
         isAdmin,
         hasPerm,
-        hasMenuEntry: (path) => hasMenuPath(visibleMenuTree, path),
+        hasMenuEntry: (path) => hasMenuPath(accessibleMenuTree, path),
         isPathAccessible,
       }),
-    [hasPerm, isAdmin, isPathAccessible, shellWorkspaces, visibleMenuTree],
+    [hasPerm, isAdmin, isPathAccessible, shellWorkspaces, accessibleMenuTree],
   );
   const activeWorkspace = useMemo(
     () => resolveWorkspaceForPath(accessibleWorkspaces, location.pathname),

@@ -606,7 +606,7 @@ export function AlertTabs({
         />
         <Card className="page-panel system-list__table-card">
           {!loading && events.length === 0 ? (
-            <PageEmpty description={t('observability.alertRecord.empty')} />
+            <PageEmpty description={t('business.observability.alertRecord.empty')} />
           ) : (
             <AppTable
               className="system-list__table"

@@ -188,3 +188,46 @@ function findMenuNode(nodes: MenuNode[], path: string): MenuNode | undefined {
 export function hasMenuPath(nodes: MenuNode[], path: string): boolean {
   return Boolean(findMenuNode(nodes, path));
 }
+
+function normalizeMatchPaths(matchPaths: string[]): string[] {
+  return Array.from(new Set(matchPaths.map(normalizePath).filter(Boolean)));
+}
+
+/**
+ * Keep only menu branches owned by the active workspace. A directory or
+ * routable parent is retained when any descendant path belongs to the
+ * workspace, so workspace switching changes the navigation tree together with
+ * the landing page.
+ */
+export function filterMenuTreeByMatchPaths(
+  nodes: MenuNode[],
+  matchPaths?: string[],
+): MenuNode[] {
+  if (!matchPaths || matchPaths.length === 0) {
+    return nodes;
+  }
+  const prefixes = normalizeMatchPaths(matchPaths);
+  const belongs = (path: string | undefined) => {
+    if (!path) return false;
+    const normalized = normalizePath(path);
+    return prefixes.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`));
+  };
+  const visit = (items: MenuNode[]): MenuNode[] => {
+    const filtered: MenuNode[] = [];
+    items.forEach((item) => {
+      const children = item.children?.length ? visit(item.children) : [];
+      if (belongs(item.path) || children.length > 0) {
+        filtered.push({ ...item, children });
+      }
+    });
+    return filtered;
+  };
+  return visit(nodes);
+}
+
+export function filterMenuTreeByWorkspace(
+  nodes: MenuNode[],
+  workspace?: Pick<ShellWorkspaceEntry, 'matchPaths'>,
+): MenuNode[] {
+  return filterMenuTreeByMatchPaths(nodes, workspace?.matchPaths);
+}

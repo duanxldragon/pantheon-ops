@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-18-ops-fresh-db-acceptance-115",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": false,
+    "baseVersion": "pantheon-base-v0.26.2",
+    "baseCommit": "be15c0750a9b67f95ffe5a4588104abbfd7c285b",
+    "branch": "main",
+    "consumerMainCommit": "f85805304f049669c8f53e7bba8d7233d889894e",
+    "productVersion": "0.26.2",
+    "liveTarget": "115"
+  },
+  "commands": [
+    {
+      "command": "node D:/workspace/go/pantheon-platform/.tmp/reset-db.cjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Backed up the current default pantheon_ops database to ignored local workspace storage (.tmp/db-backup/) and recreated pantheon_ops as an empty utf8mb4 database (tables_after_reset=0). Credentials loaded from .env/.env.local without printing values. Final clean reset preceded the final acceptance run."
+    },
+    {
+      "command": "cd backend && go build -o D:/workspace/go/pantheon-platform/.tmp/pantheon-ops-server.exe ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Backend rebuilt after K8s Service namespaced-list fix; BUILD_OK."
+    },
+    {
+      "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File D:/workspace/go/pantheon-platform/.tmp/start-ops-backend.ps1",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Started backend hidden on port 8080 in development mode with versioned migrations (PANTHEON_AUTO_MIGRATE=false). GET /api/v1/health returned 200 with database/migrations/redis all ok; frontend Vite remained running on 127.0.0.1:5173 and proxied health returned 200."
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:acceptance-115",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Final clean-database acceptance after reviewer closure reset: runner started Vite on 5174 and Playwright spec passed 1/1 (1 passed, 1.3m). Covered seeded catalog, real 115 CMDB SSH collect/fingerprint rejection plus host label create/update/options/assign/filter and temp label delete, host group create/update/members/reverse matching and temp group delete, BizScope explicit bind -> unbind -> available-list/scope-cleared -> rebind -> list/detail checks, BizScope environment create/disable/enable/options/temp-delete flow, encrypted credential, Service Catalog instance, seeded Deploy inspection task over SSH, FileDist upload/download, real 115 k3s cluster/namespace/workload/configmap/service/ingress, workspace switch menu filtering, Prometheus datasource/query, monitoring target and alert rule; retained one primary record per flow and archived 22 masked screenshots. Run ID acceptance-115-1797590174965."
+    },
+    {
+      "command": "cd backend && go test ./modules/business/k8s/service -count=1",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Full K8s Service package tests passed (ok, 0.729s), including the new TestK8sServiceListScopesProviderRequestsToReadableNamespaces regression plus mutation admission/cancellation contracts; earlier targeted run also passed (0.568s)."
+    },
+    {
+      "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File D:/workspace/go/pantheon-platform/.tmp/run-ops-go-test.ps1 -Packages './modules/business/deploy' -ExtraArgs '-run TestSeedDefaultCatalog|TestSeedDeploy|TestFixedTemplate|TestDeployPackageFixedTemplateRoundTrip|TestDeployTemplateTaskSSHExecutorRunsScriptStepsWithChecks'",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Deploy seed/fixed-template/task targeted Go tests passed (ok, 28.791s; TestSeedDefaultCatalog re-run 3.973s including soft-delete and all-fixed-template schema checks). Deploy code unchanged after this run."
+    },
+    {
+      "command": "cd frontend && npx eslint src/core/layout/AppLayout.tsx src/core/layout/useLayoutMenu.tsx src/core/workspace/registry.ts tests/unit/core/layout/useLayoutMenu.test.tsx tests/smoke/business/acceptance/ops-acceptance-115.spec.ts src/modules/business/deploy/catalog.ts src/modules/business/observability/AlertCenterPanels.tsx playwright.acceptance.config.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "ESLint exited 0 with no findings for all changed frontend/spec files."
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/core/layout/useLayoutMenu.test.tsx --reporter=dot",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "Ops Vitest passed 12/12 tests including 3 new workspace menu-filter tests (system vs ops tree, accessible full tree retained, ancestor directory retention)."
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run audit:i18n-locales && npm run check:smoke-coverage-contract && npm run check:smoke-web-base",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "type-check (tsc -b) passed; i18n hardcode scan passed; generated scope check passed; i18n locale audit exit 0; smoke coverage contract passed; smoke web-base check passed."
+    },
+    {
+      "command": "cd ../pantheon-base && npx eslint frontend/src/core/layout/AppLayout.tsx frontend/src/core/layout/useLayoutMenu.tsx frontend/src/core/workspace/registry.ts frontend/tests/unit/core/layout/useLayoutMenu.test.tsx && cd frontend && npx vitest run tests/unit/core/layout/useLayoutMenu.test.tsx --reporter=dot && npm run type-check",
+      "cwd": "../pantheon-base",
+      "status": "passed",
+      "notes": "Sibling Base working tree carries the same shared shell workspace menu-filter fix; ESLint passed, Vitest 12/12 passed (including 3 new workspace-filter tests), and type-check (tsc -b) passed. Local Base commit 36607d6b8cc62815e27166badaa31285041cd8fe created per maintainer request; official foundation release push/publication/consumption remains explicitly deferred."
+    },
+    {
+      "command": "npm run check:business-overlay && npm run check:business-boundaries && npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business overlay contract OK (55 declared paths); business module boundaries passed; overlay script tests 61/61 passed (46.2s)."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Expected explicit deferred-sync gap: reports 3 DRIFT_MODIFIED shared shell files (frontend/src/core/layout/AppLayout.tsx, frontend/src/core/layout/useLayoutMenu.tsx, frontend/src/core/workspace/registry.ts) because the workspace menu-filter fix lives in the sibling Base working tree pending a formal foundation release. All other shared files remain identical to pantheon-base-v0.26.2; no other drift."
+    },
+    {
+      "command": "node D:/workspace/go/pantheon-platform/.tmp/scan-evidence-leaks.cjs D:/workspace/go/pantheon-platform/pantheon-ops/.harness/evidence/2026-12-18-ops-fresh-db-acceptance-115",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Scanned non-binary evidence files for .env/.env.local target host, user, password, token and key values; leak_count=0. acceptance-summary.json masks target as <target-host>."
+    },
+    {
+      "command": "npm run check:method-consumption",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Method consumption verified: 1.5.0, 7 policies, AGENTS.md, CLAUDE.md (package script uses --allow-descendant to match the local harness checkout)."
+    },
+    {
+      "command": "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet && node scripts/harness/check-evidence.mjs .harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/commands.json && node scripts/harness/check-review.mjs --strict .harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final harness structure/encoding/docs-frontmatter/task-packet/evidence/review gates recorded after final evidence rewrite; runtime-evidence strict check has 0 errors/warnings for this task file."
+    }
+  ],
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-run.log: Playwright acceptance 1 passed (1.3m) through runner-managed Vite 5174 and backend 127.0.0.1:8080 on a freshly recreated database; retained task stdout includes real 115 host/kernel/CPU/memory/disk markers.",
+    "Backend startup log .tmp/ops-backend-acceptance-final.out.log: versioned migrations applied to fresh pantheon_ops, deploy catalog seed succeeded, /api/v1/health returned 200 with database/migrations/redis ok.",
+    "Kubernetes live state: 115 k3s v1.37.2+k3s1 healthy 1/1 ready node; retained namespace pantheon-acceptance has deployment acceptance-demo 1/1, service acceptance-demo-svc, ingress acceptance-web, configmap acceptance-info and rolebinding acceptance-viewer. Unspecified-namespace service list returns 200 total=1; workload list returns 200 total=1; ingress list returns 200 total=1.",
+    "Workspace switch UI check: system workspace sidebar rendered only system menus and hid CMDB/Kubernetes/运维工作台; ops workspace sidebar rendered only business menus and hid system menus; switching back restored system menus."
+  ],
+  "runtimeMetrics": [
+    ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-summary.json: seeded packageCount=7 templateCount=8; Prometheus instant up vector 2 rows, range up matrix 2 series, labels 66, metric name values 476; retained primary data IDs host/scope/credential/application/service/instance/task/file/cluster/datasource/target/alertRule all 1, labelSchemaId=7, groupId=1, environmentId=1 (environmentCode=prod), k8sIngress=acceptance-web; flags hostBindingVerified/environmentCrudVerified/workspaceMenusSwitched all true; runId=acceptance-115-1797590174965.",
+    "Screenshots: 22 PNG files under .harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ (workspace switch 2, CMDB host/group/label 3, BizScope detail/host binding/environments 3, Deploy 4, Service instance/FileDist 2, K8s cluster/workload/service/ingress/storage 5, Observability 3)."
+  ],
+  "knownGaps": [
+    "Shared shell workspace menu-filter fix is committed locally in sibling pantheon-base (36607d6b8cc62815e27166badaa31285041cd8fe) and mirrored in the Ops working tree for runtime acceptance, but push and a formal foundation release publication/consumption are out of scope; check:shared-drift reports those 3 expected shared core files until the next official foundation release sync.",
+    "Monitoring target probe was not executed: node_exporter listens on *:9100 inside 115, but outbound access from the local workstation to 9100 is blocked by network policy; Prometheus 9090 datasource connectivity and queries passed, and the target is retained with status unknown.",
+    "No real component install task was executed against 115 to avoid replacing/restarting existing Nginx/Redis/Prometheus services; seeded fixed component templates are validated by seed/unit tests and UI rendering, while the executed seeded task is the read-only Linux host inspection template. The MySQL package stays disabled because the repository does not ship an offline binary.",
+    "Retained K8s demo resources remain in 115 namespace pantheon-acceptance (deployment acceptance-demo, service acceptance-demo-svc, ingress acceptance-web, configmap acceptance-info, rolebinding acceptance-viewer) for visual review; they can be removed by deleting the namespace when no longer needed. Soft-deleted temporary rows (temp label schema, temp host group and acceptance-temp-delete environment) remain in DB history by design after the CRUD delete-flow checks; active list APIs exclude them.",
+    "Rendered screenshots cover desktop 1440 light workbench surfaces; mobile, dark theme, loading/empty/error/forbidden states were not re-captured in this task and rely on existing baseline evidence. Existing K8s cluster table column compression at 1440 and Deploy task-list action header clipping were observed but not refactored in this acceptance task.",
+    "Local commits were created per maintainer request in pantheon-base (36607d6b8cc62815e27166badaa31285041cd8fe) and pantheon-ops; no push, PR or merge was performed. Three unrelated pre-existing Base backend upload-config edits remain uncommitted in the Base working tree."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-18-ops-fresh-db-acceptance-115/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-18-ops-fresh-db-acceptance-115.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/",
+    "summaryFile": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md"
+    ]
+  }
+}
