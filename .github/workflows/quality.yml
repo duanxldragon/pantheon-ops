@@ -245,7 +245,6 @@ jobs:
     name: Frontend Contract
     needs:
       - change-scope
-    if: ${{ github.event_name != 'pull_request' || needs.change-scope.outputs.frontend_contract == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -621,7 +620,6 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           CHANGE_SCOPE_RESULT: ${{ needs.change-scope.result }}
-          FRONTEND_CONTRACT_SCOPE: ${{ needs.change-scope.outputs.frontend_contract }}
           SMOKE_SANITY_SCOPE: ${{ needs.change-scope.outputs.smoke_sanity }}
           DOCS_GOVERNANCE_RESULT: ${{ needs.docs-governance.result }}
           FRONTEND_CONTRACT_RESULT: ${{ needs.frontend-contract.result }}
@@ -631,11 +629,7 @@ jobs:
           SMOKE_SANITY_RESULT: ${{ needs.smoke-sanity.result }}
           EXPECTED_RESULT: success
         run: |
-          FRONTEND_CONTRACT_REQUIRED=true
           SMOKE_SANITY_REQUIRED=true
-          if [ "${EVENT_NAME}" = "pull_request" ] && [ "${FRONTEND_CONTRACT_SCOPE}" = "false" ]; then
-            FRONTEND_CONTRACT_REQUIRED=false
-          fi
           if [ "${EVENT_NAME}" = "pull_request" ] && [ "${SMOKE_SANITY_SCOPE}" = "false" ]; then
             SMOKE_SANITY_REQUIRED=false
           fi
@@ -645,18 +639,12 @@ jobs:
           echo "Go Lint: ${GO_LINT_RESULT}"
           echo "Duplication Gate: ${DUPLICATION_RESULT}"
           echo "Smoke Sanity: ${SMOKE_SANITY_RESULT}"
-          echo "Frontend Contract Required: ${FRONTEND_CONTRACT_REQUIRED}"
           echo "Smoke Sanity Required: ${SMOKE_SANITY_REQUIRED}"
           if [ "${CHANGE_SCOPE_RESULT}" != "${EXPECTED_RESULT}" ] || \
              [ "${DOCS_GOVERNANCE_RESULT}" != "${EXPECTED_RESULT}" ] || \
              [ "${DUPLICATION_RESULT}" != "${EXPECTED_RESULT}" ] || \
-             [ "${BACKEND_TESTS_RESULT}" != "${EXPECTED_RESULT}" ]; then
-            exit 1
-          fi
-          if [ "${FRONTEND_CONTRACT_REQUIRED}" = "true" ] && [ "${FRONTEND_CONTRACT_RESULT}" != "${EXPECTED_RESULT}" ]; then
-            exit 1
-          fi
-          if [ "${FRONTEND_CONTRACT_REQUIRED}" = "false" ] && [ "${FRONTEND_CONTRACT_RESULT}" != "${EXPECTED_RESULT}" ] && [ "${FRONTEND_CONTRACT_RESULT}" != "skipped" ]; then
+             [ "${BACKEND_TESTS_RESULT}" != "${EXPECTED_RESULT}" ] || \
+             [ "${FRONTEND_CONTRACT_RESULT}" != "${EXPECTED_RESULT}" ]; then
             exit 1
           fi
           if [ "${EVENT_NAME}" != "push" ] && [ "${GO_LINT_RESULT}" != "${EXPECTED_RESULT}" ]; then

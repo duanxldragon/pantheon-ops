@@ -178,12 +178,10 @@ test('every checkout is pinned to the resolved candidate commit', () => {
   }
 });
 
-test('frontend contract and smoke sanity gate on pull-request scope only', () => {
-  assert.match(
-    workflowSource,
-    /frontend-contract:[\s\S]*?if:\s*\$\{\{\s*github\.event_name !=\s*'pull_request'\s*\|\|\s*needs\.change-scope\.outputs\.frontend_contract ==\s*'true'\s*\}\}/,
-    'frontend contract should run on every non-PR event and on scope-relevant pull requests',
-  );
+test('frontend contract always runs as required check while smoke sanity follows PR scope', () => {
+  const frontend = workflowSource.split(/^  frontend-contract:$/m)[1].split(/^  [a-z][a-z-]*:$/m)[0];
+  assert.match(frontend, /needs:\s*\n\s*- change-scope/, 'frontend contract should wait for change-scope');
+  assert.doesNotMatch(frontend, /^\s*if:\s*/m, 'frontend contract is a required check and must not be skipped by event/scope');
   assert.match(
     workflowSource,
     /smoke-sanity:[\s\S]*?if:\s*\$\{\{\s*github\.event_name !=\s*'pull_request'\s*\|\|\s*needs\.change-scope\.outputs\.smoke_sanity ==\s*'true'\s*\}\}/,
@@ -344,13 +342,13 @@ test('quality gates aggregate every runtime job and enforce them in real bash', 
     assert.equal(r.status, 1, `${label} failure must fail closed regardless of scope: ${r.stderr}`);
   }
 
-  // Frontend contract is required on non-PR and on scope-relevant PRs, optional otherwise.
-  const feNeeded = runBash(body, {...base, EVENT_NAME: 'pull_request', FRONTEND_CONTRACT_SCOPE: 'true', FRONTEND_CONTRACT_RESULT: 'failure'});
+  // Frontend contract is an always-run required check; skipped/failure must fail closed.
+  const feNeeded = runBash(body, {...base, EVENT_NAME: 'pull_request', FRONTEND_CONTRACT_RESULT: 'failure'});
   assert.ifError(feNeeded.error);
-  assert.equal(feNeeded.status, 1, 'frontend contract failure must fail closed when scope requires it: ' + feNeeded.stderr);
-  const feSkipped = runBash(body, {...base, EVENT_NAME: 'pull_request', FRONTEND_CONTRACT_SCOPE: 'false', FRONTEND_CONTRACT_RESULT: 'skipped'});
+  assert.equal(feNeeded.status, 1, 'frontend contract failure must fail closed: ' + feNeeded.stderr);
+  const feSkipped = runBash(body, {...base, EVENT_NAME: 'pull_request', FRONTEND_CONTRACT_RESULT: 'skipped'});
   assert.ifError(feSkipped.error);
-  assert.equal(feSkipped.status, 0, 'an out-of-scope pull request may skip frontend contract: ' + feSkipped.stderr);
+  assert.equal(feSkipped.status, 1, 'a skipped frontend contract must fail closed: ' + feSkipped.stderr);
 
   // Go-lint is enforced off push; push keeps it report-only (the job already exits 0).
   const goPr = runBash(body, {...base, EVENT_NAME: 'pull_request', GO_LINT_RESULT: 'failure'});

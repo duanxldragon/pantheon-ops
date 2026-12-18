@@ -80,6 +80,36 @@ jobs:
           path: security-reports/
           if-no-files-found: warn
 
+      - name: Resolve trusted base commit for dependency gate
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        id: dependency-base-sha
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+          else
+            base_sha="${MG_BASE_SHA}"
+          fi
+          if ! [[ "${base_sha}" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::Missing or invalid base commit SHA"
+            exit 1
+          fi
+          echo "base_sha=${base_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout trusted base policy for dependency gate
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.dependency-base-sha.outputs.base_sha }}
+          path: base-policy
+          persist-credentials: false
+          fetch-depth: 1
+
       - name: Enforce dependency vulnerability gate
         if: always()
         shell: bash
@@ -88,7 +118,19 @@ jobs:
           NPM_AUDIT_ROOT_RESULT: ${{ steps.npm-audit-root.outcome }}
           NPM_AUDIT_FRONTEND_RESULT: ${{ steps.npm-audit-frontend.outcome }}
           OSV_SCANNER_RESULT: ${{ steps.osv-scanner.outcome }}
-        run: node scripts/check-security-reports.mjs --reports-dir security-reports
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ] || [ "${EVENT_NAME}" = "merge_group" ]; then
+            checker="base-policy/scripts/check-security-reports.mjs"
+            if [ ! -f "${checker}" ]; then
+              echo "::error::Trusted base dependency security checker is missing: ${checker}"
+              exit 1
+            fi
+            node base-policy/scripts/check-security-reports.mjs --reports-dir security-reports
+          else
+            node scripts/check-security-reports.mjs --reports-dir security-reports
+          fi
 
   secret-scan:
     name: Secret Scan
