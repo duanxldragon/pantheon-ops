@@ -24,22 +24,93 @@
     }
   },
   "commands": [
-    { "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.3", "cwd": ".", "status": "passed", "notes": "Locked official GitHub release v0.26.3 at f6ed744c...; four assets verified; annotated tag object aac0bc52...; npm shell wrapper hit local WSL relay error and was bypassed with direct node invocation." },
-    { "command": "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.3/repo && git checkout HEAD -- <10 allowed-drift files>", "cwd": ".", "status": "passed", "notes": "Copied 959 shared files from verified snapshot; restored all 10 allowed-drift Ops overlay files from HEAD." },
-    { "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay", "cwd": ".", "status": "passed", "notes": "Clean rebuilt tree with Base commit f6ed744c...: 5664 declared/generated Ops owned files." },
-    { "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay", "cwd": ".", "status": "passed", "notes": "Business overlay contract PASS: 55 declared paths." },
-    { "command": "node scripts/business-overlay/check-shared-drift.mjs", "cwd": ".", "status": "passed", "notes": "Live shared drift PASS: 960/950/10/462/36." },
-    { "command": "node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay", "cwd": ".", "status": "passed", "notes": "Clean tree shared drift PASS: 960/950/10/462/36. Ephemeral cache download was truncated; replaced with checksum-verified official cache assets and reran." },
-    { "command": "npm.cmd run check:business-overlay && npm.cmd run test:business-overlay", "cwd": ".", "status": "passed", "notes": "Active overlay 55 paths PASS; overlay tests 61/61 PASS." },
-    { "command": "npm.cmd run check:inheritance-contract", "cwd": ".", "status": "passed", "notes": "Strict inheritance contract PASS: 0 findings, 0 warnings." },
-    { "command": "npm.cmd run check:shared-design-contract && npm.cmd run test:shared-design-contract", "cwd": ".", "status": "passed", "notes": "Shared design contract PASS: 768 files/190 business/lock v0.26.3; tests 4/4." },
-    { "command": "node --test tests/scripts/security-workflow.test.mjs tests/scripts/security-gates-reports.test.mjs tests/scripts/security-audit-exit.test.mjs", "cwd": ".", "status": "passed", "notes": "Shared Security Gates tests PASS 19/19." },
-    { "command": "cd frontend && npm.cmd run type-check && npm.cmd run lint && npm.cmd run build && npm.cmd run test:unit", "cwd": ".", "status": "passed", "notes": "Type-check/eslint/build PASS (21.78s); Vitest 78 files / 541 tests PASS." },
-    { "command": "cd backend && go test -count=1 ./pkg/upload ./modules/system/config/setting ./internal/middleware && go build ./...", "cwd": ".", "status": "passed", "notes": "Changed shared backend packages PASS; go build ./... PASS." },
-    { "command": "npm.cmd run check:structure && npm.cmd run check:encoding && npm.cmd run check:docs-frontmatter", "cwd": ".", "status": "passed", "notes": "Structure 0/7327; encoding 0/5788; docs frontmatter 615 PASS." },
-    { "command": "npm.cmd run check:task-packet && check-evidence && check-review", "cwd": ".", "status": "passed", "notes": "Final task/evidence/review checks run after evidence materialization." }
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.3",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Locked official GitHub release v0.26.3 at f6ed744c...; four assets verified; annotated tag object aac0bc52...; npm shell wrapper hit local WSL relay error and was bypassed with direct node invocation."
+    },
+    {
+      "command": "node .tmp/apply-base-shared.mjs . .foundation/releases/pantheon-base-v0.26.3/repo && git checkout HEAD -- <10 allowed-drift files>",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Copied 959 shared files from verified snapshot; restored all 10 allowed-drift Ops overlay files from HEAD."
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean rebuilt tree with Base commit f6ed744c...: 5664 declared/generated Ops owned files."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Business overlay contract PASS: 55 declared paths."
+    },
+    {
+      "command": "node scripts/business-overlay/check-shared-drift.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Live shared drift PASS: 960/950/10/462/36."
+    },
+    {
+      "command": "node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean tree shared drift PASS: 960/950/10/462/36. Ephemeral cache download was truncated; replaced with checksum-verified official cache assets and reran."
+    },
+    {
+      "command": "npm.cmd run check:business-overlay && npm.cmd run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Active overlay 55 paths PASS; overlay tests 61/61 PASS."
+    },
+    {
+      "command": "npm.cmd run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Strict inheritance contract PASS: 0 findings, 0 warnings."
+    },
+    {
+      "command": "npm.cmd run check:shared-design-contract && npm.cmd run test:shared-design-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Shared design contract PASS: 768 files/190 business/lock v0.26.3; tests 4/4."
+    },
+    {
+      "command": "node --test tests/scripts/security-workflow.test.mjs tests/scripts/security-gates-reports.test.mjs tests/scripts/security-audit-exit.test.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Shared Security Gates tests PASS 19/19."
+    },
+    {
+      "command": "cd frontend && npm.cmd run type-check && npm.cmd run lint && npm.cmd run build && npm.cmd run test:unit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Type-check/eslint/build PASS (21.78s); Vitest 78 files / 541 tests PASS."
+    },
+    {
+      "command": "cd backend && go test -count=1 ./pkg/upload ./modules/system/config/setting ./internal/middleware && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Changed shared backend packages PASS; go build ./... PASS."
+    },
+    {
+      "command": "npm.cmd run check:structure && npm.cmd run check:encoding && npm.cmd run check:docs-frontmatter",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Structure 0/7327; encoding 0/5788; docs frontmatter 615 PASS."
+    },
+    {
+      "command": "npm.cmd run check:task-packet && check-evidence && check-review",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Final task/evidence/review checks run after evidence materialization."
+    }
   ],
   "knownGaps": [
+    "PR #294 first Smoke Sanity run 50339548043 failed deploy-api upload fixture (HTTP 500) because pseudo .tar.gz text failed the new shared content signature check; deploy-api/deploy-pages fixtures were changed to real gzip bytes and PR CI must be re-run.",
     "Full backend CGO race suite and business browser smoke were not rerun locally in this consumption pass; PR CI required checks cover repository gates.",
     "Independent read-only reviewer was not invoked; review.md is primary-agent verification and records this gap.",
     "Non-required external workflow Automate Solo PR remains dependent on RELEASE_GATE_TOKEN."

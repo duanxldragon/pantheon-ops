@@ -10,7 +10,10 @@
   "dependencyLayers": ["platform", "business/*"],
   "runtimeSensitive": true,
   "activation": "core",
-  "dependencies": ["2026-12-17-ops-v0262-foundation-consume", "2026-12-18-base-v0263-upload-and-shell-hardening"],
+  "dependencies": [
+    "2026-12-17-ops-v0262-foundation-consume",
+    "2026-12-18-base-v0263-upload-and-shell-hardening"
+  ],
   "taskDoc": "docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md",
   "baseline": {
     "mainCommit": "f57adc07b005fb063cca6a859be7824f8298e9d1",
@@ -47,6 +50,8 @@
       "backend/pkg/upload/service_test.go",
       "docs/PROJECT_INHERITANCE.md",
       "docs/PROJECT_INHERITANCE.en.md",
+      "frontend/tests/smoke/business/deploy/deploy-api.spec.ts",
+      "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts",
       ".business-overlay-report.json",
       ".harness/STATUS.md",
       ".harness/TASK_INDEX.md"

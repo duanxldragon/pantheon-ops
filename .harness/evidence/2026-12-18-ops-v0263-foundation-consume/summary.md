@@ -32,6 +32,10 @@
 - Structure：0 findings / 7327 tracked files；encoding：0 findings / 5788 scanned files；docs frontmatter：615 docs PASS。
 - Overlay report 按最终工作树刷新，owned-file SHA-256 全部匹配。
 
+## CI 回归修复
+
+- PR #294 首次 Smoke Sanity 发现 `deploy-api.spec.ts` 上传夹具仍用文本伪装 `.tar.gz`，被 Base v0.26.3 的真实内容签名校验拒绝（HTTP 500）。已将 `deploy-api.spec.ts` 与 `deploy-pages.spec.ts` 的测试夹具改为 `node:zlib` 真实 gzip 字节，不放宽产品校验。
+
 ## 已知缺口
 
 - 本地未重跑完整后端 CGO race 与业务浏览器 smoke；由 Ops PR 的 CI 与 required checks 覆盖。

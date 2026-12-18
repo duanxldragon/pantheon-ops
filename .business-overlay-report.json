@@ -168,7 +168,7 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "a4d4a827b463c1fac758dc09e49731a0c56a9a8879c655d536edbdd7eed57b94"
+      "sha256": "a1dc31973b7dd91140ea9004f72cfba8cb0f8a7f5af9f3938fa5aefd3d371f4d"
     },
     {
       "path": ".harness/TASK_INDEX.md",
@@ -16112,7 +16112,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/commands.json",
-      "sha256": "300f1c3eb590fe7ef00fd6a6d04b7bcf1c2e779f8c2eaada0b1e8ce168563df4"
+      "sha256": "0d6c02e9e643068eaa5c771ac9f0de7e9c7253a68c625961b496b3e18b3f6b0e"
     },
     {
       "path": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/pr-body.md",
@@ -16120,11 +16120,11 @@
     },
     {
       "path": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/review.md",
-      "sha256": "22d96fef9d1841a83a2bdb50662293156d3bf19828cdb8f23063746a2f9fbffa"
+      "sha256": "c83b9422c980754f8f7efbc0dc25cb883477b9dc1c001df3a3a12b1d3cafc8f0"
     },
     {
       "path": ".harness/evidence/2026-12-18-ops-v0263-foundation-consume/summary.md",
-      "sha256": "540f6037ba9c60703b9d260e7bb4c3a3da5be8138a61952f17cb822fd25035c0"
+      "sha256": "9262117105865c0bd1174b7653912d708681a26fa2dc08cf9edfa11c83477801"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -17484,7 +17484,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-18-ops-v0263-foundation-consume/manifest.json",
-      "sha256": "43cc4eac2b2451e31f4ba92d2ba49cc0681f3db2b12f4cb375b63ae473a4d308"
+      "sha256": "761bc6f94bb100b2fd4feb2c940d9828361ff8fa7de71baae1c35b3c68104c4d"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -17868,7 +17868,7 @@
     },
     {
       "path": "backend/go.sum",
-      "sha256": "8c994b4b99d3616140a1edd38c5b7ecf23d6161814a71a801a2571c8a238d0e9"
+      "sha256": "6578d50e7d758394359e5e993597001b4c68460ec5c3f7f20cd7f6431a5e0d29"
     },
     {
       "path": "backend/modules/business/bizscope/bizscope_dto.go",
@@ -21120,7 +21120,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-18-ops-v0263-foundation-consume.task.md",
-      "sha256": "981bbcc8d225e33d9559bddd5da7c9debe267dbb1a18e975eb26c83219538bc1"
+      "sha256": "4ffb9e58336d5307f793d73c6e8be028a2a43ff4b444eb4b23a37629e85e012f"
     },
     {
       "path": "docs/harness/tasks/README.md",
@@ -21428,7 +21428,7 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "59e5362b3cfc35fd2862e137bb4a034bcbb181a0cdd065d1779196e400ef574c"
+      "sha256": "8fa5d58d4caa2ee8bef19ca8023eeef4a4e195ef2cc4237a326108733f0c93cc"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
@@ -22252,7 +22252,7 @@
     },
     {
       "path": "frontend/tests/smoke/README.md",
-      "sha256": "e15301b319e0dc4177394388053b1c3751277565b3ae5d4f8587308765101f94"
+      "sha256": "3a4f450fc399fee816f4772be4aa5f98e1a9c7fe43cdafd83d963c37e64e2bee"
     },
     {
       "path": "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
@@ -22272,7 +22272,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-api.spec.ts",
-      "sha256": "90247ce44b03eaa6b9cc036450b425524ec4c76234ab2f1f5cf382289a7b993f"
+      "sha256": "8f69f7b75f0b20e45f33460d0958083007c1f811bbddb5abce496b11d693b54a"
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-credential-pages.spec.ts",
@@ -22280,7 +22280,7 @@
     },
     {
       "path": "frontend/tests/smoke/business/deploy/deploy-pages.spec.ts",
-      "sha256": "90291166e1422c0bb18ff0ae07e06bf9a1e2ab03bacc3c0bb70fa78e554c8f67"
+      "sha256": "808a576ab71ae33fe84e4f2711b92916e0de937fb69af628fc2606ba1f4908ed"
     },
     {
       "path": "frontend/tests/smoke/business/deploy/template-experience.spec.ts",

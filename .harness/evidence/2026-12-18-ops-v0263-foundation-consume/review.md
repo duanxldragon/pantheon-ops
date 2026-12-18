@@ -8,6 +8,7 @@ Primary-agent verification review of the Ops consumption diff for `pantheon-base
 
 - P2（resolved）：`docs/PROJECT_INHERITANCE.md` 与 `.en.md` 的版本/commit 锚点已同步到 `0.26.3` / `f6ed744cf7ea2a067e894e6f1c6a5f0a96229498`。
 - P2（resolved）：clean rebuild 的临时 release 缓存下载被截断，已替换为 checksum-verified 官方缓存并重跑 shared drift 至 PASS。
+- P1（resolved）：远端 Smoke Sanity 暴露 deploy smoke 夹具使用伪 `.tar.gz` 文本，已改为真实 gzip 字节以符合共享上传内容签名校验。
 - P2（resolved）：`.business-overlay-report.json` 已在最终工作树重新生成并校验。
 
 ## Verified

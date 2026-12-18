@@ -82,6 +82,7 @@ business/*
 - `backend/modules/system/config/setting/setting_handler.go`
 - `backend/pkg/upload/service.go`、`backend/pkg/upload/service_test.go`
 - `docs/PROJECT_INHERITANCE.md`、`docs/PROJECT_INHERITANCE.en.md`
+- `frontend/tests/smoke/business/deploy/deploy-api.spec.ts`、`deploy-pages.spec.ts`（真实 gzip 夹具）
 - `.business-overlay-report.json`
 - `.harness/STATUS.md`、`.harness/TASK_INDEX.md`
 
