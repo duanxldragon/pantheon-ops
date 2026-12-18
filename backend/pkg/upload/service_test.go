@@ -545,12 +545,56 @@ func TestBuildFileURLFallsBackToDefaultServePath(t *testing.T) {
 	}
 }
 
-func TestBuildS3FileURLUsesEndpointWhenPublicBaseNotConfigured(t *testing.T) {
+func TestBuildS3FileURLUsesProtectedProxyWhenPublicBaseNotConfigured(t *testing.T) {
 	url := buildS3FileURL(&Config{
 		S3Endpoint: "https://minio.example.com",
 		S3Bucket:   "pantheon",
 	}, "profile/a.png")
-	if url != "https://minio.example.com/pantheon/profile/a.png" {
+	if url != "/api/v1/system/upload/files/profile/a.png" {
 		t.Fatalf("unexpected s3 fallback url: %s", url)
+	}
+}
+
+type failingConfigReader struct{}
+
+func (failingConfigReader) GetByKey(string) (string, error) {
+	return "", errors.New("settings store unavailable")
+}
+
+func TestServiceLoadConfigFailsClosedWhenSettingsReadFails(t *testing.T) {
+	service := NewService(failingConfigReader{})
+	if _, err := service.LoadConfig(); err == nil || err.Error() != "upload.config.unavailable" {
+		t.Fatalf("expected upload.config.unavailable, got %v", err)
+	}
+	if _, err := service.MaxBytes(); err == nil {
+		t.Fatal("expected MaxBytes to fail closed when config read fails")
+	}
+}
+
+func TestServiceStoreRejectsSpoofedContentType(t *testing.T) {
+	service := NewService(stubConfigReader{values: map[string]string{
+		"upload.storage_driver": "local",
+		"upload.local_path":     t.TempDir(),
+	}})
+	fileHeader := buildFileHeader(t, "fake.pdf", "application/pdf", pngPayload([]byte("not-a-pdf")))
+	if _, err := service.Store(fileHeader, "profile", "http://localhost:8080"); err == nil || err.Error() != "upload.file.type_not_allowed" {
+		t.Fatalf("expected upload.file.type_not_allowed, got %v", err)
+	}
+}
+
+func TestServiceStoreBlocksSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "linked")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	service := NewService(stubConfigReader{values: map[string]string{
+		"upload.storage_driver": "local",
+		"upload.local_path":     root,
+		"upload.allowed_types":  `["png"]`,
+	}})
+	fileHeader := buildFileHeader(t, "avatar.png", "image/png", pngPayload([]byte("avatar")))
+	if _, err := service.Store(fileHeader, "linked/escape", "http://localhost:8080"); err == nil {
+		t.Fatal("expected symlink escape to be rejected")
 	}
 }

@@ -18,7 +18,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const errUploadFileNotFound = "upload.file.not_found"
+const (
+	errUploadFileNotFound      = "upload.file.not_found"
+	errUploadConfigUnavailable = "upload.config.unavailable"
+)
 
 type SettingHandler struct {
 	service       *SettingService
@@ -171,14 +174,18 @@ func (h *SettingHandler) ExportSettingAudit(c *gin.Context) {
 func (h *SettingHandler) UploadFile(c *gin.Context) {
 	common.SetAuditMetadata(c, "upload.file.title", common.BusinessImport)
 	if h.uploadService == nil {
-		common.Fail(c, common.CodeError, "upload.config.unavailable")
+		common.Fail(c, common.CodeError, errUploadConfigUnavailable)
 		return
 	}
 
 	maxBytes, err := h.uploadService.MaxBytes()
-	if err == nil && maxBytes > 0 {
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+	if err != nil || maxBytes <= 0 {
+		// Fail closed before reading the body: a broken limit configuration
+		// must never disable the upload size cap.
+		common.Fail(c, common.CodeError, errUploadConfigUnavailable)
+		return
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
@@ -200,7 +207,7 @@ func (h *SettingHandler) UploadFile(c *gin.Context) {
 
 func (h *SettingHandler) ServeUploadedFile(c *gin.Context) {
 	if h.uploadService == nil {
-		common.Fail(c, common.CodeError, "upload.config.unavailable")
+		common.Fail(c, common.CodeError, errUploadConfigUnavailable)
 		return
 	}
 

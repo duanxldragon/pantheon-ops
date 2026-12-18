@@ -1,6 +1,17 @@
-import { expect, test, type APIRequestContext, type APIResponse, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import type { DeployTaskPreviewResponse, StartDeployTaskPayload } from '../../../../src/modules/business/deploy/api';
+import { gzipSync } from 'node:zlib';
+import type {
+  DeployTaskPreviewResponse,
+  StartDeployTaskPayload,
+} from '../../../../src/modules/business/deploy/api';
 import {
   apiBaseUrl,
   apiRequestHeaders,
@@ -54,7 +65,7 @@ type TaskRow = {
 
 async function expectSuccess<T>(response: APIResponse): Promise<T> {
   expect(response.ok()).toBeTruthy();
-  const payload = await response.json() as ApiEnvelope<T>;
+  const payload = (await response.json()) as ApiEnvelope<T>;
   expect(payload.code).toBe(200);
   return payload.data;
 }
@@ -68,32 +79,55 @@ const wizardTest = test.extend<{
     const headers = apiRequestHeaders(login);
     const token = `deploy-wizard-${randomUUID().slice(0, 8)}`;
     const ip = `10.249.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
-    const scope = await expectSuccess<BizScopeRow>(await request.post(`${apiBaseUrl}/business/bizscope`, {
-      headers,
-      data: { code: token, name: `${token}-scope`, environment: 'dev', status: 'active' },
-    }));
-    const host = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
-      headers,
-      data: { hostname: `${token}-host`, ip, os: 'linux', status: 'online', businessScopeId: scope.id, labels: [{ key: 'biz', val: token }] },
-    }));
-    const pkg = await expectSuccess<PackageRow>(await request.post(`${apiBaseUrl}/business/deploy/packages`, {
-      headers,
-      data: { name: token, version: '1.0.0', installCommand: 'echo install', status: 'enabled' },
-    }));
+    const scope = await expectSuccess<BizScopeRow>(
+      await request.post(`${apiBaseUrl}/business/bizscope`, {
+        headers,
+        data: { code: token, name: `${token}-scope`, environment: 'dev', status: 'active' },
+      }),
+    );
+    const host = await expectSuccess<HostRow>(
+      await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+        headers,
+        data: {
+          hostname: `${token}-host`,
+          ip,
+          os: 'linux',
+          status: 'online',
+          businessScopeId: scope.id,
+          labels: [{ key: 'biz', val: token }],
+        },
+      }),
+    );
+    const pkg = await expectSuccess<PackageRow>(
+      await request.post(`${apiBaseUrl}/business/deploy/packages`, {
+        headers,
+        data: { name: token, version: '1.0.0', installCommand: 'echo install', status: 'enabled' },
+      }),
+    );
 
     try {
       await provideTarget({ token, scope, host, headers });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
     }
   },
 });
 
 async function pickSelectOption(page: Page, container: Locator, label: string, option: string) {
   // Arco Select inputs are not labelable, so drive them through the form item.
-  await container.locator(`.arco-form-item:has(label:text-is("${label}"))`).locator('.arco-select-view').first().click();
+  await container
+    .locator(`.arco-form-item:has(label:text-is("${label}"))`)
+    .locator('.arco-select-view')
+    .first()
+    .click();
   await page.locator('.arco-select-option').filter({ hasText: option }).click();
 }
 
@@ -154,7 +188,10 @@ test.describe('Deploy business module smoke', () => {
     await expect(page.locator('.table-batch-action-bar')).toBeVisible();
     await expect(page.locator('.filter-panel')).toBeVisible();
     await expect(page.locator('.system-list__table-card')).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('deploy-template-list.png'), fullPage: true });
+    await page.screenshot({
+      path: testInfo.outputPath('deploy-template-list.png'),
+      fullPage: true,
+    });
 
     await page.goto('/business/deploy/task', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
@@ -169,7 +206,10 @@ test.describe('Deploy business module smoke', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('deploy task detail action navigates to the task detail page', async ({ page, request }, testInfo) => {
+  test('deploy task detail action navigates to the task detail page', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -231,10 +271,13 @@ test.describe('Deploy business module smoke', () => {
       expect(started.hosts).toHaveLength(1);
 
       await expectSuccess(
-        await request.post(`${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`, {
-          headers,
-          data: { status: 'success', stdout: 'installed via modal smoke' },
-        }),
+        await request.post(
+          `${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`,
+          {
+            headers,
+            data: { status: 'success', stdout: 'installed via modal smoke' },
+          },
+        ),
       );
 
       await page.goto('/business/deploy/task', { waitUntil: 'networkidle' });
@@ -243,25 +286,42 @@ test.describe('Deploy business module smoke', () => {
       await expect(taskKeywordInput).toBeVisible();
       await taskKeywordInput.fill(token);
 
-      const row = page.getByRole('row').filter({ hasText: `${token}-task` }).first();
+      const row = page
+        .getByRole('row')
+        .filter({ hasText: `${token}-task` })
+        .first();
       await expect(row).toBeVisible();
       await row.getByRole('button', { name: '详情' }).click();
 
       await expect(page).toHaveURL(new RegExp(`/business/deploy/task/${task.id}$`));
-      const container = page.locator('.page-container:not([data-testid="route-content-fallback"]):visible');
+      const container = page.locator(
+        '.page-container:not([data-testid="route-content-fallback"]):visible',
+      );
       await expect(container).toBeVisible();
       await expect(container).toContainText(`${token}-task`);
       await expect(container).toContainText(token);
       await expect(container).toContainText(`${token}-host`);
-      await page.screenshot({ path: testInfo.outputPath('deploy-task-detail-route.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-detail-route.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy package detail action opens a modal without leaving the list page', async ({ page, request }, testInfo) => {
+  test('deploy package detail action opens a modal without leaving the list page', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -295,13 +355,21 @@ test.describe('Deploy business module smoke', () => {
       await expect(modal).toContainText('nginx-1.30.2.tar.gz');
       await expect(modal).toContainText('模板说明');
       await expect(page).toHaveURL(/\/business\/deploy\/package$/);
-      await page.screenshot({ path: testInfo.outputPath('deploy-package-detail-modal.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-package-detail-modal.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy template detail action opens a modal without leaving the list page', async ({ page, request }, testInfo) => {
+  test('deploy template detail action opens a modal without leaving the list page', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -376,14 +444,24 @@ test.describe('Deploy business module smoke', () => {
       await expect(modal).toContainText('安装组件');
       await expect(modal).toContainText('/data/nginx');
       await expect(page).toHaveURL(/\/business\/deploy\/template$/);
-      await page.screenshot({ path: testInfo.outputPath('deploy-template-detail-modal.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-template-detail-modal.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/deploy/templates/${template.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/templates/${template.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy detail page loads with summary and host table', async ({ page, request }, testInfo) => {
+  test('deploy detail page loads with summary and host table', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -442,7 +520,9 @@ test.describe('Deploy business module smoke', () => {
 
     try {
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'networkidle' });
-      await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
+      await expect(
+        page.locator('.page-container:not([data-testid="route-content-fallback"]):visible'),
+      ).toBeVisible();
       await expect(page.locator('.ops-kpi-grid')).toBeVisible();
       await expect(page.locator('.system-list__table-card')).toBeVisible();
       await expect(page.locator('.page-header')).toBeVisible();
@@ -450,15 +530,25 @@ test.describe('Deploy business module smoke', () => {
       await expect(page.locator('.deploy-page__status-flow')).toBeVisible();
       await expect(page.getByRole('button', { name: '编辑' })).toBeVisible();
       await expect(page.getByText('主机执行明细', { exact: true })).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('deploy-task-detail.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-detail.png'),
+        fullPage: true,
+      });
     } finally {
       await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers });
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy detail requires a reason when marking host failure', async ({ page, request }, testInfo) => {
+  test('deploy detail requires a reason when marking host failure', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -532,15 +622,27 @@ test.describe('Deploy business module smoke', () => {
       await modal.getByRole('button', { name: '保存' }).click();
       await expect(modal).toBeHidden();
       await expect(page.getByText('manual smoke failure reason').first()).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('deploy-mark-failed-reason-required.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-mark-failed-reason-required.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy template supports script steps and task params render in detail', async ({ page, request }, testInfo) => {
+  test('deploy template supports script steps and task params render in detail', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -647,22 +749,39 @@ test.describe('Deploy business module smoke', () => {
       await page.goto('/business/deploy/template', { waitUntil: 'networkidle' });
       await page.locator('.search-toolbar input').first().fill(token);
       await expect(page.getByText(token, { exact: true }).first()).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('deploy-script-template-list.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-script-template-list.png'),
+        fullPage: true,
+      });
 
       await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'networkidle' });
       await expect(page.getByText('configRoot', { exact: true })).toBeVisible();
       await expect(page.getByText('/data/nginx-custom/conf', { exact: true })).toBeVisible();
       await expect(page.getByText('/data/nginx-custom', { exact: true })).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('deploy-script-template-task-detail.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-script-template-task-detail.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/templates/${template.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/templates/${template.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('deploy detail edit action routes back to list and opens edit modal', async ({ page, request }, testInfo) => {
+  test('deploy detail edit action routes back to list and opens edit modal', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
@@ -745,22 +864,34 @@ test.describe('Deploy business module smoke', () => {
         await request.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`, { headers }),
       );
       expect(detail.remark).toBe('detail edit smoke updated');
-      await page.screenshot({ path: testInfo.outputPath('deploy-task-detail-edit-modal.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-detail-edit-modal.png'),
+        fullPage: true,
+      });
     } finally {
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
-  test('targeted smoke closes cmdb, bizscope, deploy with uploaded source package and visible task trace', async ({ page, request }, testInfo) => {
+  test('targeted smoke closes cmdb, bizscope, deploy with uploaded source package and visible task trace', async ({
+    page,
+    request,
+  }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
     const token = `deploy-closed-loop-${Date.now()}`;
     // Keep the synthetic SSH target unique across retries; CMDB enforces IP uniqueness.
     const smokeIp = `127.0.0.${Math.floor(Math.random() * 200) + 20}`;
-    const sourceBuffer = Buffer.from('fake nginx source archive for smoke', 'utf8');
+    const sourceBuffer = gzipSync(Buffer.from('fake nginx source archive for smoke', 'utf8'));
 
     const scope = await expectSuccess<BizScopeRow>(
       await request.post(`${apiBaseUrl}/business/bizscope`, {
@@ -803,7 +934,11 @@ test.describe('Deploy business module smoke', () => {
         },
       },
     });
-    const uploadPayload = await expectSuccess<{ objectKey: string; originalName: string; url: string }>(uploadResponse);
+    const uploadPayload = await expectSuccess<{
+      objectKey: string;
+      originalName: string;
+      url: string;
+    }>(uploadResponse);
     expect(uploadPayload.originalName).toBe('nginx-1.30.2.tar.gz');
 
     const pkg = await expectSuccess<PackageRow>(
@@ -862,11 +997,18 @@ test.describe('Deploy business module smoke', () => {
       credentialRefId: credential.id,
       hostFingerprint: 'SHA256:test',
     });
-    await expect.poll(async () => {
-      const response = await request.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`, { headers });
-      const payload = await response.json() as ApiEnvelope<TaskRow>;
-      return payload.data.status;
-    }, { timeout: 10_000 }).toBe('failed');
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`, {
+            headers,
+          });
+          const payload = (await response.json()) as ApiEnvelope<TaskRow>;
+          return payload.data.status;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe('failed');
 
     const detail = await expectSuccess<TaskRow>(
       await request.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`, { headers }),
@@ -885,7 +1027,9 @@ test.describe('Deploy business module smoke', () => {
     );
 
     await page.goto(`/business/deploy/task/${task.id}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
+    await expect(
+      page.locator('.page-container:not([data-testid="route-content-fallback"]):visible'),
+    ).toBeVisible();
     await expect(page.locator('.ops-kpi-grid')).toContainText('目标主机');
     await expect(page.getByRole('cell', { name: '业务域' })).toBeVisible();
     await expect(page.getByText('安装路径', { exact: true })).toBeVisible();
@@ -893,117 +1037,188 @@ test.describe('Deploy business module smoke', () => {
     await expect(page.getByRole('cell', { name: 'SSH 执行' })).toBeVisible();
     await expect(page.locator('.system-list__table-card')).toContainText('失败');
     await expect(page.locator('.system-list__table-card')).toContainText('SSH 连接失败');
-    await expect(page.locator('.system-list__table-card')).not.toContainText('business.deploy.task.sshConnectFailed');
-    await page.screenshot({ path: testInfo.outputPath('deploy-closed-loop-task-detail.png'), fullPage: true });
+    await expect(page.locator('.system-list__table-card')).not.toContainText(
+      'business.deploy.task.sshConnectFailed',
+    );
+    await page.screenshot({
+      path: testInfo.outputPath('deploy-closed-loop-task-detail.png'),
+      fullPage: true,
+    });
 
     const hostDetail = await expectSuccess<HostRow>(
       await request.get(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }),
     );
     expect(hostDetail.status).toBe('assigned');
 
-    await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-    await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
-    await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
-    await request.delete(`${apiBaseUrl}/business/deploy/credentials/${credential.id}`, { headers }).catch(() => undefined);
+    await request
+      .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+      .catch(() => undefined);
+    await request
+      .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+      .catch(() => undefined);
+    await request
+      .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+      .catch(() => undefined);
+    await request
+      .delete(`${apiBaseUrl}/business/deploy/credentials/${credential.id}`, { headers })
+      .catch(() => undefined);
   });
 
-  wizardTest('deploy task wizard validates, resets context, and returns to the saved draft', async ({ page, target }, testInfo) => {
-    test.setTimeout(60_000);
-    const { token } = target;
+  wizardTest(
+    'deploy task wizard validates, resets context, and returns to the saved draft',
+    async ({ page, target }, testInfo) => {
+      test.setTimeout(60_000);
+      const { token } = target;
 
-    await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: '新增', exact: true }).click();
-    const modal = page.locator('.arco-modal:visible').last();
-    await expect(modal).toContainText('新增任务');
-    await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
+      await page.goto('/business/deploy/task', { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: '新增', exact: true }).click();
+      const modal = page.locator('.arco-modal:visible').last();
+      await expect(modal).toContainText('新增任务');
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
 
-    // Step 1 gates the form: an empty required field keeps the workbench here.
-    await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
-    await expect(modal.getByLabel('任务名称')).toBeVisible();
-    await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
+      // Step 1 gates the form: an empty required field keeps the workbench here.
+      await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
+      await expect(modal.getByLabel('任务名称')).toBeVisible();
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('目标与版本');
 
-    await modal.getByLabel('任务名称').fill(`${token}-task`);
-    await pickSelectOption(page, modal, '任务来源', '软件组件');
-    await pickSelectOption(page, modal, '软件组件', `${token} 1.0.0`);
+      await modal.getByLabel('任务名称').fill(`${token}-task`);
+      await pickSelectOption(page, modal, '任务来源', '软件组件');
+      await pickSelectOption(page, modal, '软件组件', `${token} 1.0.0`);
 
-    await pickSelectOption(page, modal, '业务域', `${token}-scope`);
-    await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
-    await modal.getByRole('button', { name: '解析并核对目标' }).click();
-    await expect(modal.getByRole('status')).toContainText('1');
+      await pickSelectOption(page, modal, '业务域', `${token}-scope`);
+      await modal
+        .locator('.context-selector__option')
+        .filter({ hasText: `${token}-host` })
+        .getByRole('button', { name: '添加' })
+        .click();
+      await modal.getByRole('button', { name: '解析并核对目标' }).click();
+      await expect(modal.getByRole('status')).toContainText('1');
 
-    // Switching context clears the stale resolution instead of carrying it over.
-    await pickSelectOption(page, modal, '目标来源', '分组');
-    await expect(modal.getByRole('status')).toHaveCount(0);
-    await expect(modal.locator('.context-selector')).toBeHidden();
-    await pickSelectOption(page, modal, '目标来源', '主机');
-    await pickSelectOption(page, modal, '业务域', `${token}-scope`);
-    await modal.locator('.context-selector__option').filter({ hasText: `${token}-host` }).getByRole('button', { name: '添加' }).click();
-    await modal.getByRole('button', { name: '解析并核对目标' }).click();
-    await expect(modal.getByRole('status')).toContainText('1');
+      // Switching context clears the stale resolution instead of carrying it over.
+      await pickSelectOption(page, modal, '目标来源', '分组');
+      await expect(modal.getByRole('status')).toHaveCount(0);
+      await expect(modal.locator('.context-selector')).toBeHidden();
+      await pickSelectOption(page, modal, '目标来源', '主机');
+      await pickSelectOption(page, modal, '业务域', `${token}-scope`);
+      await modal
+        .locator('.context-selector__option')
+        .filter({ hasText: `${token}-host` })
+        .getByRole('button', { name: '添加' })
+        .click();
+      await modal.getByRole('button', { name: '解析并核对目标' }).click();
+      await expect(modal.getByRole('status')).toContainText('1');
 
-    // Saving enters real server pre-execution confirmation without forcing return to the task list.
-    await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
-    await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
-    await expect(modal).toContainText(`${token}-host`);
-    await expect(modal).toContainText(`${token}-scope`);
-    await expect(modal.getByRole('button', { name: '确认部署' })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-1440.png'), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-review-390.png'), fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
+      // Saving enters real server pre-execution confirmation without forcing return to the task list.
+      await modal.getByRole('button', { name: '保存并进入执行前确认' }).click();
+      await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
+      await expect(modal).toContainText(`${token}-host`);
+      await expect(modal).toContainText(`${token}-scope`);
+      await expect(modal.getByRole('button', { name: '确认部署' })).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-wizard-review-1440.png'),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect
+        .poll(async () =>
+          page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
+        )
+        .toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-wizard-review-390.png'),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Back navigation keeps the form values and persisted task ID.
-    await modal.getByRole('button', { name: '返回修改配置' }).click();
-    await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-task`);
-    await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-step-source.png'), fullPage: true });
-    await modal.getByRole('button', { name: '取消' }).click();
-    await expect(modal).toBeHidden();
-  });
+      // Back navigation keeps the form values and persisted task ID.
+      await modal.getByRole('button', { name: '返回修改配置' }).click();
+      await expect(modal.getByLabel('任务名称')).toHaveValue(`${token}-task`);
+      await page.screenshot({
+        path: testInfo.outputPath('deploy-task-wizard-step-source.png'),
+        fullPage: true,
+      });
+      await modal.getByRole('button', { name: '取消' }).click();
+      await expect(modal).toBeHidden();
+    },
+  );
 
-  wizardTest('deploy task wizard prefills a service instance deep link', async ({ page, request, target }, testInfo) => {
-    test.setTimeout(60_000);
-    const { token, scope, host, headers } = target;
-    const application = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/applications`, {
-      headers,
-      data: { code: `${token}-app`, name: `${token}-application`, businessScopeId: scope.id },
-    }));
-    const service = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/services`, {
-      headers,
-      data: { applicationId: application.id, code: `${token}-svc`, name: `${token}-service`, runtimeType: 'vm' },
-    }));
-    const instance = await expectSuccess<{ id: number }>(await request.post(`${apiBaseUrl}/business/service/instances`, {
-      headers,
-      data: { serviceId: service.id, environment: 'prod', targetType: 'vm', hostId: host.id, desiredVersion: '1.0.0' },
-    }));
-
-    try {
-      // Service instance deep link prefills scope, host intent, and task name.
-      await page.addInitScript(() => globalThis.localStorage?.setItem('pantheon_color_mode', 'dark'));
-      await page.goto(
-        `/business/deploy/task?createFor=service-instance&serviceId=${service.id}&serviceInstanceId=${instance.id}`
-        + `&businessScopeId=${scope.id}&hostId=${host.id}&serviceName=${encodeURIComponent(`${token}-service`)}`,
-        { waitUntil: 'domcontentloaded' },
+  wizardTest(
+    'deploy task wizard prefills a service instance deep link',
+    async ({ page, request, target }, testInfo) => {
+      test.setTimeout(60_000);
+      const { token, scope, host, headers } = target;
+      const application = await expectSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/business/service/applications`, {
+          headers,
+          data: { code: `${token}-app`, name: `${token}-application`, businessScopeId: scope.id },
+        }),
       );
-      const linked = page.locator('.arco-modal:visible').last();
-      await expect(linked).toContainText(`已关联服务实例 #${instance.id}`);
-      await expect(linked.getByLabel('任务名称')).toHaveValue(`${token}-service 部署`);
-      await expect(linked.getByText(`${token}-scope`).first()).toBeVisible();
-      await pickSelectOption(page, linked, '任务来源', '软件组件');
-      await pickSelectOption(page, linked, '软件组件', `${token} 1.0.0`);
-      await linked.getByRole('button', { name: '解析并核对目标' }).click();
-      await expect(linked.getByRole('status')).toContainText('1');
-      await page.screenshot({ path: testInfo.outputPath('deploy-task-wizard-deep-link.png'), fullPage: true });
-      await linked.getByRole('button', { name: '取消' }).click();
-      await expect(linked).toBeHidden();
-    } finally {
-      await request.delete(`${apiBaseUrl}/business/service/instances/${instance.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/service/services/${service.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/service/applications/${application.id}`, { headers }).catch(() => undefined);
-    }
-  });
+      const service = await expectSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/business/service/services`, {
+          headers,
+          data: {
+            applicationId: application.id,
+            code: `${token}-svc`,
+            name: `${token}-service`,
+            runtimeType: 'vm',
+          },
+        }),
+      );
+      const instance = await expectSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/business/service/instances`, {
+          headers,
+          data: {
+            serviceId: service.id,
+            environment: 'prod',
+            targetType: 'vm',
+            hostId: host.id,
+            desiredVersion: '1.0.0',
+          },
+        }),
+      );
 
-  test('CMDB host deploy entry validates context, previews without list return, and returns to host', async ({ page, request }, testInfo) => {
+      try {
+        // Service instance deep link prefills scope, host intent, and task name.
+        await page.addInitScript(() =>
+          globalThis.localStorage?.setItem('pantheon_color_mode', 'dark'),
+        );
+        await page.goto(
+          `/business/deploy/task?createFor=service-instance&serviceId=${service.id}&serviceInstanceId=${instance.id}` +
+            `&businessScopeId=${scope.id}&hostId=${host.id}&serviceName=${encodeURIComponent(`${token}-service`)}`,
+          { waitUntil: 'domcontentloaded' },
+        );
+        const linked = page.locator('.arco-modal:visible').last();
+        await expect(linked).toContainText(`已关联服务实例 #${instance.id}`);
+        await expect(linked.getByLabel('任务名称')).toHaveValue(`${token}-service 部署`);
+        await expect(linked.getByText(`${token}-scope`).first()).toBeVisible();
+        await pickSelectOption(page, linked, '任务来源', '软件组件');
+        await pickSelectOption(page, linked, '软件组件', `${token} 1.0.0`);
+        await linked.getByRole('button', { name: '解析并核对目标' }).click();
+        await expect(linked.getByRole('status')).toContainText('1');
+        await page.screenshot({
+          path: testInfo.outputPath('deploy-task-wizard-deep-link.png'),
+          fullPage: true,
+        });
+        await linked.getByRole('button', { name: '取消' }).click();
+        await expect(linked).toBeHidden();
+      } finally {
+        await request
+          .delete(`${apiBaseUrl}/business/service/instances/${instance.id}`, { headers })
+          .catch(() => undefined);
+        await request
+          .delete(`${apiBaseUrl}/business/service/services/${service.id}`, { headers })
+          .catch(() => undefined);
+        await request
+          .delete(`${apiBaseUrl}/business/service/applications/${application.id}`, { headers })
+          .catch(() => undefined);
+      }
+    },
+  );
+
+  test('CMDB host deploy entry validates context, previews without list return, and returns to host', async ({
+    page,
+    request,
+  }, testInfo) => {
     test.setTimeout(60_000);
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);
@@ -1012,22 +1227,36 @@ test.describe('Deploy business module smoke', () => {
     const ip1 = `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
     const ip2 = `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
 
-    const scope = await expectSuccess<BizScopeRow>(await request.post(`${apiBaseUrl}/business/bizscope`, {
-      headers,
-      data: { code: token, name: `${token}-scope`, environment: 'prod', status: 'active' },
-    }));
-    const host = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
-      headers,
-      data: { hostname: `${token}-host`, ip: ip1, os: 'linux', status: 'online', businessScopeId: scope.id },
-    }));
-    const unassignedHost = await expectSuccess<HostRow>(await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
-      headers,
-      data: { hostname: `${token}-unassigned`, ip: ip2, os: 'linux', status: 'online' },
-    }));
-    const pkg = await expectSuccess<PackageRow>(await request.post(`${apiBaseUrl}/business/deploy/packages`, {
-      headers,
-      data: { name: token, version: '2.0.0', installCommand: 'echo install', status: 'enabled' },
-    }));
+    const scope = await expectSuccess<BizScopeRow>(
+      await request.post(`${apiBaseUrl}/business/bizscope`, {
+        headers,
+        data: { code: token, name: `${token}-scope`, environment: 'prod', status: 'active' },
+      }),
+    );
+    const host = await expectSuccess<HostRow>(
+      await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+        headers,
+        data: {
+          hostname: `${token}-host`,
+          ip: ip1,
+          os: 'linux',
+          status: 'online',
+          businessScopeId: scope.id,
+        },
+      }),
+    );
+    const unassignedHost = await expectSuccess<HostRow>(
+      await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+        headers,
+        data: { hostname: `${token}-unassigned`, ip: ip2, os: 'linux', status: 'online' },
+      }),
+    );
+    const pkg = await expectSuccess<PackageRow>(
+      await request.post(`${apiBaseUrl}/business/deploy/packages`, {
+        headers,
+        data: { name: token, version: '2.0.0', installCommand: 'echo install', status: 'enabled' },
+      }),
+    );
 
     try {
       await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'domcontentloaded' });
@@ -1050,33 +1279,51 @@ test.describe('Deploy business module smoke', () => {
       await expect(modal.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
       await expect(modal).toContainText('草稿已持久化');
       await expect(modal.getByRole('button', { name: '确认部署' })).toBeEnabled();
-      await page.screenshot({ path: testInfo.outputPath('cmdb-deploy-confirm.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-deploy-confirm.png'),
+        fullPage: true,
+      });
 
       // Reload recovers the same persisted draft ID directly in Step 2 confirmation.
       await page.reload({ waitUntil: 'domcontentloaded' });
       const recovered = page.locator('.arco-modal:visible').last();
-      await expect(recovered.locator('.deploy-wizard-steps li.is-active')).toContainText('执行前确认');
+      await expect(recovered.locator('.deploy-wizard-steps li.is-active')).toContainText(
+        '执行前确认',
+      );
       await expect(recovered.getByRole('button', { name: '确认部署' })).toBeEnabled();
 
       await recovered.getByRole('button', { name: '确认部署' }).click();
       await expect(page).toHaveURL(/\/business\/deploy\/task\/\d+/);
       await expect(page.getByRole('button', { name: `回到原主机 ${token}-host` })).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath('cmdb-deploy-result.png'), fullPage: true });
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-deploy-result.png'),
+        fullPage: true,
+      });
 
       await page.getByRole('button', { name: `回到原主机 ${token}-host` }).click();
       await expect(page).toHaveURL(new RegExp(`/business/cmdb/host/${host.id}$`));
 
       // Unassigned host guides manual target selection and blocks direct start.
-      await page.goto(`/business/deploy/task?createFor=cmdb-host&hostId=${unassignedHost.id}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`/business/deploy/task?createFor=cmdb-host&hostId=${unassignedHost.id}`, {
+        waitUntil: 'domcontentloaded',
+      });
       const blocked = page.locator('.arco-modal:visible').last();
       await expect(blocked).toContainText('主机尚未归属业务域');
       await expect(blocked.getByRole('button', { name: '保存并进入执行前确认' })).toBeDisabled();
       await blocked.getByRole('button', { name: '取消' }).click();
     } finally {
-      await request.delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${unassignedHost.id}`, { headers }).catch(() => undefined);
-      await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers }).catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/deploy/packages/${pkg.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/cmdb/hosts/${unassignedHost.id}`, { headers })
+        .catch(() => undefined);
+      await request
+        .delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers })
+        .catch(() => undefined);
     }
   });
 
@@ -1086,28 +1333,31 @@ test.describe('Deploy business module smoke', () => {
     await page.goto('/business/deploy/package', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await expect
-      .poll(async () =>
-        page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
-      )
+      .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('deploy-package-list-mobile.png'), fullPage: true });
+    await page.screenshot({
+      path: testInfo.outputPath('deploy-package-list-mobile.png'),
+      fullPage: true,
+    });
 
     await page.goto('/business/deploy/template', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await expect
-      .poll(async () =>
-        page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
-      )
+      .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('deploy-template-list-mobile.png'), fullPage: true });
+    await page.screenshot({
+      path: testInfo.outputPath('deploy-template-list-mobile.png'),
+      fullPage: true,
+    });
 
     await page.goto('/business/deploy/task', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await expect
-      .poll(async () =>
-        page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
-      )
+      .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
       .toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('deploy-task-list-mobile.png'), fullPage: true });
+    await page.screenshot({
+      path: testInfo.outputPath('deploy-task-list-mobile.png'),
+      fullPage: true,
+    });
   });
 });

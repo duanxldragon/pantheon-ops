@@ -1,6 +1,16 @@
-import { expect, request as playwrightRequest, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import {
+  expect,
+  request as playwrightRequest,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+} from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import type { DeployTaskPreviewResponse, StartDeployTaskPayload } from '../../../../src/modules/business/deploy/api';
+import { gzipSync } from 'node:zlib';
+import type {
+  DeployTaskPreviewResponse,
+  StartDeployTaskPayload,
+} from '../../../../src/modules/business/deploy/api';
 import {
   adminCredentials,
   apiBaseUrl,
@@ -65,8 +75,11 @@ type UploadResult = {
 };
 
 async function expectSuccess<T>(response: APIResponse): Promise<T> {
-  const payload = await response.json() as ApiEnvelope<T>;
-  expect(response.ok(), `HTTP ${response.status()}: ${payload.message ?? 'no error key'}`).toBeTruthy();
+  const payload = (await response.json()) as ApiEnvelope<T>;
+  expect(
+    response.ok(),
+    `HTTP ${response.status()}: ${payload.message ?? 'no error key'}`,
+  ).toBeTruthy();
   expect(payload.code).toBe(200);
   return payload.data;
 }
@@ -105,7 +118,10 @@ test.describe.serial('Deploy business api smoke', () => {
   let apiContext: APIRequestContext;
   const createdFixtures: Array<{ resource: FixtureResource; id: number }> = [];
 
-  async function createFixture<T extends { id: number }>(resource: FixtureResource, response: APIResponse): Promise<T> {
+  async function createFixture<T extends { id: number }>(
+    resource: FixtureResource,
+    response: APIResponse,
+  ): Promise<T> {
     const fixture = await expectSuccess<T>(response);
     createdFixtures.push({ resource, id: fixture.id });
     return fixture;
@@ -116,9 +132,9 @@ test.describe.serial('Deploy business api smoke', () => {
     login = await loginByApi(loginContext, adminCredentials);
     apiContext = await playwrightRequest.newContext({
       extraHTTPHeaders: {
-        Authorization: `Bearer ${login.accessToken}`,
+        'Authorization': `Bearer ${login.accessToken}`,
         'X-CSRF-Token': login.csrfToken,
-        Cookie: `pantheon_csrf_token=${login.csrfToken}`,
+        'Cookie': `pantheon_csrf_token=${login.csrfToken}`,
       },
     });
     await loginContext.dispose();
@@ -139,12 +155,14 @@ test.describe.serial('Deploy business api smoke', () => {
       'deploy/credentials',
       'bizscope',
     ];
-    const fixtures = createdFixtures.splice(0).sort((a, b) => priority.indexOf(a.resource) - priority.indexOf(b.resource));
+    const fixtures = createdFixtures
+      .splice(0)
+      .sort((a, b) => priority.indexOf(a.resource) - priority.indexOf(b.resource));
     const gaps: string[] = [];
     for (const { resource, id } of fixtures) {
       try {
         const response = await apiContext.delete(`${apiBaseUrl}/business/${resource}/${id}`);
-        const payload = await response.json() as ApiEnvelope<unknown>;
+        const payload = (await response.json()) as ApiEnvelope<unknown>;
         if (payload.code !== 200 && payload.code !== 404) {
           gaps.push(`${resource}/${id}: HTTP ${response.status()}, code ${payload.code}`);
         }
@@ -152,12 +170,16 @@ test.describe.serial('Deploy business api smoke', () => {
         gaps.push(`${resource}/${id}: cleanup request failed`);
       }
     }
-    expect(gaps, 'Cleanup only addresses IDs created by this test; unresolved fixtures remain explicit').toEqual([]);
+    expect(
+      gaps,
+      'Cleanup only addresses IDs created by this test; unresolved fixtures remain explicit',
+    ).toEqual([]);
   });
 
   test('deploy api creates starts and marks a manual task', async () => {
     const token = `deploy-smoke-${Date.now()}`;
-    const scope = await createFixture<BizScopeRow>('bizscope',
+    const scope = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: {
           code: token,
@@ -168,7 +190,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const host = await createFixture<HostRow>('cmdb/hosts',
+    const host = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: token,
@@ -181,7 +204,8 @@ test.describe.serial('Deploy business api smoke', () => {
     );
     expect(host.status).toBe('assigned');
 
-    const pkg = await createFixture<PackageRow>('deploy/packages',
+    const pkg = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: {
           name: token,
@@ -192,7 +216,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const task = await createFixture<TaskRow>('deploy/tasks',
+    const task = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: token,
@@ -211,9 +236,12 @@ test.describe.serial('Deploy business api smoke', () => {
     expect(started.hosts).toHaveLength(1);
 
     await expectSuccess(
-      await apiContext.post(`${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`, {
-        data: { status: 'success', stdout: 'installed' },
-      }),
+      await apiContext.post(
+        `${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`,
+        {
+          data: { status: 'success', stdout: 'installed' },
+        },
+      ),
     );
 
     const detail = await expectSuccess<TaskRow>(
@@ -225,17 +253,18 @@ test.describe.serial('Deploy business api smoke', () => {
       await apiContext.get(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`),
     );
     expect(hostDetail.status).toBe('online');
-
   });
 
   test('deploy api links a task to a service instance and filters by the instance', async () => {
     const token = `deploy-link-${Date.now()}`;
-    const scope = await createFixture<BizScopeRow>('bizscope',
+    const scope = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: { code: token, name: token, environment: 'prod', status: 'active' },
       }),
     );
-    const host = await createFixture<HostRow>('cmdb/hosts',
+    const host = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: token,
@@ -246,28 +275,44 @@ test.describe.serial('Deploy business api smoke', () => {
         },
       }),
     );
-    const application = await createFixture<{ id: number }>('service/applications',
+    const application = await createFixture<{ id: number }>(
+      'service/applications',
       await apiContext.post(`${apiBaseUrl}/business/service/applications`, {
         data: { code: `${token}-app`, name: `${token}-application`, businessScopeId: scope.id },
       }),
     );
-    const service = await createFixture<{ id: number }>('service/services',
+    const service = await createFixture<{ id: number }>(
+      'service/services',
       await apiContext.post(`${apiBaseUrl}/business/service/services`, {
-        data: { applicationId: application.id, code: `${token}-svc`, name: `${token}-service`, runtimeType: 'vm' },
+        data: {
+          applicationId: application.id,
+          code: `${token}-svc`,
+          name: `${token}-service`,
+          runtimeType: 'vm',
+        },
       }),
     );
-    const instance = await createFixture<{ id: number }>('service/instances',
+    const instance = await createFixture<{ id: number }>(
+      'service/instances',
       await apiContext.post(`${apiBaseUrl}/business/service/instances`, {
-        data: { serviceId: service.id, environment: 'prod', targetType: 'vm', hostId: host.id, desiredVersion: '1.2.0' },
+        data: {
+          serviceId: service.id,
+          environment: 'prod',
+          targetType: 'vm',
+          hostId: host.id,
+          desiredVersion: '1.2.0',
+        },
       }),
     );
-    const pkg = await createFixture<PackageRow>('deploy/packages',
+    const pkg = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: { name: token, version: '1.0.0', installCommand: 'echo install', status: 'enabled' },
       }),
     );
 
-    const task = await createFixture<TaskRow>('deploy/tasks',
+    const task = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: token,
@@ -285,7 +330,9 @@ test.describe.serial('Deploy business api smoke', () => {
     expect(task.serviceInstanceId).toBe(instance.id);
 
     const filtered = await expectSuccess<{ items: Array<{ id: number }>; total: number }>(
-      await apiContext.get(`${apiBaseUrl}/business/deploy/tasks?serviceInstanceId=${instance.id}&page=1&pageSize=20`),
+      await apiContext.get(
+        `${apiBaseUrl}/business/deploy/tasks?serviceInstanceId=${instance.id}&page=1&pageSize=20`,
+      ),
     );
     expect(filtered.items.map((item) => item.id)).toContain(task.id);
 
@@ -304,8 +351,12 @@ test.describe.serial('Deploy business api smoke', () => {
     );
     expect(preview.targetCount).toBe(1);
 
-    const instances = await expectSuccess<{ items: Array<{ id: number; currentVersion?: string }> }>(
-      await apiContext.get(`${apiBaseUrl}/business/service/instances?serviceId=${service.id}&page=1&pageSize=20`),
+    const instances = await expectSuccess<{
+      items: Array<{ id: number; currentVersion?: string }>;
+    }>(
+      await apiContext.get(
+        `${apiBaseUrl}/business/service/instances?serviceId=${service.id}&page=1&pageSize=20`,
+      ),
     );
     expect(instances.items.map((item) => item.id)).toContain(instance.id);
   });
@@ -313,7 +364,8 @@ test.describe.serial('Deploy business api smoke', () => {
   test('deploy api updates a draft task before execution', async () => {
     const token = `deploy-update-${Date.now()}`;
 
-    const scopeA = await createFixture<BizScopeRow>('bizscope',
+    const scopeA = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: {
           code: `${token}-a`,
@@ -323,7 +375,8 @@ test.describe.serial('Deploy business api smoke', () => {
         },
       }),
     );
-    const scopeB = await createFixture<BizScopeRow>('bizscope',
+    const scopeB = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: {
           code: `${token}-b`,
@@ -334,7 +387,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const hostA = await createFixture<HostRow>('cmdb/hosts',
+    const hostA = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: `${token}-host-a`,
@@ -345,7 +399,8 @@ test.describe.serial('Deploy business api smoke', () => {
         },
       }),
     );
-    const hostB = await createFixture<HostRow>('cmdb/hosts',
+    const hostB = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: `${token}-host-b`,
@@ -362,7 +417,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const pkgA = await createFixture<PackageRow>('deploy/packages',
+    const pkgA = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: {
           name: `${token}-pkg-a`,
@@ -372,7 +428,8 @@ test.describe.serial('Deploy business api smoke', () => {
         },
       }),
     );
-    const pkgB = await createFixture<PackageRow>('deploy/packages',
+    const pkgB = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: {
           name: `${token}-pkg-b`,
@@ -383,7 +440,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const task = await createFixture<TaskRow>('deploy/tasks',
+    const task = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: `${token}-task`,
@@ -434,7 +492,8 @@ test.describe.serial('Deploy business api smoke', () => {
   test('deploy api deletes draft and terminal tasks but rejects active execution', async () => {
     const token = `deploy-delete-${Date.now()}`;
 
-    const scope = await createFixture<BizScopeRow>('bizscope',
+    const scope = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: {
           code: token,
@@ -445,7 +504,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const host = await createFixture<HostRow>('cmdb/hosts',
+    const host = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: `${token}-host`,
@@ -457,7 +517,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const pkg = await createFixture<PackageRow>('deploy/packages',
+    const pkg = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: {
           name: token,
@@ -468,7 +529,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const draftTask = await createFixture<TaskRow>('deploy/tasks',
+    const draftTask = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: `${token}-draft`,
@@ -486,11 +548,14 @@ test.describe.serial('Deploy business api smoke', () => {
       await apiContext.delete(`${apiBaseUrl}/business/deploy/tasks/${draftTask.id}`),
     );
 
-    const draftDetailResponse = await apiContext.get(`${apiBaseUrl}/business/deploy/tasks/${draftTask.id}`);
-    const draftDetailPayload = await draftDetailResponse.json() as ApiEnvelope<unknown>;
+    const draftDetailResponse = await apiContext.get(
+      `${apiBaseUrl}/business/deploy/tasks/${draftTask.id}`,
+    );
+    const draftDetailPayload = (await draftDetailResponse.json()) as ApiEnvelope<unknown>;
     expect(draftDetailPayload.code).not.toBe(200);
 
-    const runningTask = await createFixture<TaskRow>('deploy/tasks',
+    const runningTask = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: `${token}-running`,
@@ -507,33 +572,40 @@ test.describe.serial('Deploy business api smoke', () => {
     const started = await previewAndStartTask(apiContext, runningTask.id);
     expect(started.status).toBe('running');
 
-    const deleteRunningResponse = await apiContext.delete(`${apiBaseUrl}/business/deploy/tasks/${runningTask.id}`);
-    const deleteRunningPayload = await deleteRunningResponse.json() as ApiEnvelope<unknown>;
+    const deleteRunningResponse = await apiContext.delete(
+      `${apiBaseUrl}/business/deploy/tasks/${runningTask.id}`,
+    );
+    const deleteRunningPayload = (await deleteRunningResponse.json()) as ApiEnvelope<unknown>;
     expect(deleteRunningPayload.code).not.toBe(200);
     expect(deleteRunningPayload.message || '').toContain('business.deploy.task.invalidDeleteState');
 
     await expectSuccess(
-      await apiContext.post(`${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`, {
-        data: { status: 'success', stdout: 'completed after delete lock assertion' },
-      }),
+      await apiContext.post(
+        `${apiBaseUrl}/business/deploy/task-hosts/${started.hosts[0].id}/result`,
+        {
+          data: { status: 'success', stdout: 'completed after delete lock assertion' },
+        },
+      ),
     );
 
     await expectSuccess<null>(
       await apiContext.delete(`${apiBaseUrl}/business/deploy/tasks/${runningTask.id}`),
     );
-    const terminalDetailResponse = await apiContext.get(`${apiBaseUrl}/business/deploy/tasks/${runningTask.id}`);
-    const terminalDetailPayload = await terminalDetailResponse.json() as ApiEnvelope<unknown>;
+    const terminalDetailResponse = await apiContext.get(
+      `${apiBaseUrl}/business/deploy/tasks/${runningTask.id}`,
+    );
+    const terminalDetailPayload = (await terminalDetailResponse.json()) as ApiEnvelope<unknown>;
     expect(terminalDetailPayload.code).not.toBe(200);
-
   });
 
   test('deploy api records uploaded package metadata and failed ssh trace', async () => {
     const token = `deploy-api-trace-${Date.now()}`;
     // Keep the SSH fixture isolated from leftovers from interrupted runs.
     const smokeIp = `127.0.0.${Math.floor(Math.random() * 200) + 20}`;
-    const sourceBuffer = Buffer.from('fake nginx source archive for api smoke', 'utf8');
+    const sourceBuffer = gzipSync(Buffer.from('fake nginx source archive for api smoke', 'utf8'));
 
-    const scope = await createFixture<BizScopeRow>('bizscope',
+    const scope = await createFixture<BizScopeRow>(
+      'bizscope',
       await apiContext.post(`${apiBaseUrl}/business/bizscope`, {
         data: {
           code: token,
@@ -544,7 +616,8 @@ test.describe.serial('Deploy business api smoke', () => {
       }),
     );
 
-    const host = await createFixture<HostRow>('cmdb/hosts',
+    const host = await createFixture<HostRow>(
+      'cmdb/hosts',
       await apiContext.post(`${apiBaseUrl}/business/cmdb/hosts`, {
         data: {
           hostname: `${token}-host`,
@@ -575,7 +648,8 @@ test.describe.serial('Deploy business api smoke', () => {
     );
     expect(uploadPayload.originalName).toBe('nginx-1.30.2.tar.gz');
 
-    const pkg = await createFixture<PackageRow>('deploy/packages',
+    const pkg = await createFixture<PackageRow>(
+      'deploy/packages',
       await apiContext.post(`${apiBaseUrl}/business/deploy/packages`, {
         data: {
           name: `${token}-nginx`,
@@ -593,7 +667,8 @@ test.describe.serial('Deploy business api smoke', () => {
     );
     expect(pkg.sourceFileName).toBe('nginx-1.30.2.tar.gz');
 
-    const task = await createFixture<TaskRow>('deploy/tasks',
+    const task = await createFixture<TaskRow>(
+      'deploy/tasks',
       await apiContext.post(`${apiBaseUrl}/business/deploy/tasks`, {
         data: {
           name: `${token}-task`,
@@ -612,7 +687,8 @@ test.describe.serial('Deploy business api smoke', () => {
     );
     expect(task.status).toBe('draft');
 
-    const credential = await createFixture<{ id: number }>('deploy/credentials',
+    const credential = await createFixture<{ id: number }>(
+      'deploy/credentials',
       await apiContext.post(`${apiBaseUrl}/business/deploy/credentials`, {
         data: {
           name: `${token}-credential`,
@@ -628,11 +704,16 @@ test.describe.serial('Deploy business api smoke', () => {
       credentialRefId: credential.id,
       hostFingerprint: 'SHA256:test',
     });
-    await expect.poll(async () => {
-      const response = await apiContext.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`);
-      const payload = await response.json() as ApiEnvelope<TaskRow>;
-      return payload.data.status;
-    }, { timeout: 10_000 }).toBe('failed');
+    await expect
+      .poll(
+        async () => {
+          const response = await apiContext.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`);
+          const payload = (await response.json()) as ApiEnvelope<TaskRow>;
+          return payload.data.status;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe('failed');
 
     const failedTask = await expectSuccess<TaskRow>(
       await apiContext.get(`${apiBaseUrl}/business/deploy/tasks/${task.id}`),
@@ -648,7 +729,9 @@ test.describe.serial('Deploy business api smoke', () => {
     expect(failedHost.traceSteps?.map((step) => step.phase)).toEqual(
       expect.arrayContaining(['start', 'result']),
     );
-    expect(failedHost.traceSteps).toContainEqual(expect.objectContaining({ phase: 'result', message: 'status=failed' }));
+    expect(failedHost.traceSteps).toContainEqual(
+      expect.objectContaining({ phase: 'result', message: 'status=failed' }),
+    );
     expect(JSON.stringify(failedTask)).not.toContain('smoke-secret');
     await test.info().attach('failed-ssh-result', {
       body: JSON.stringify({
@@ -666,6 +749,5 @@ test.describe.serial('Deploy business api smoke', () => {
       await apiContext.get(`${apiBaseUrl}/business/cmdb/hosts/${host.id}`),
     );
     expect(hostDetail.status).toBe('assigned');
-
   });
 });
