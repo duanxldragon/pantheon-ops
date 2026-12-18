@@ -39,7 +39,11 @@ test('security workflow enforces dependency reports with the checked-in strict g
   assert.match(job, /NPM_AUDIT_ROOT_RESULT:\s*\$\{\{\s*steps\.npm-audit-root\.outcome/u);
   assert.match(job, /NPM_AUDIT_FRONTEND_RESULT:\s*\$\{\{\s*steps\.npm-audit-frontend\.outcome/u);
   assert.match(job, /OSV_SCANNER_RESULT:\s*\$\{\{\s*steps\.osv-scanner\.outcome/u);
-  assert.match(job, /run:\s*node scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
+  assert.match(job, /Resolve trusted base commit for dependency gate[\s\S]*?steps\.dependency-base-sha\.outputs\.base_sha/u);
+  assert.match(job, /Checkout trusted base policy for dependency gate[\s\S]*?ref:\s*\$\{\{\s*steps\.dependency-base-sha\.outputs\.base_sha \}\}[\s\S]*?path:\s*base-policy/u);
+  assert.match(job, /checker="base-policy\/scripts\/check-security-reports\.mjs"[\s\S]*?Trusted base dependency security checker is missing/u);
+  assert.match(job, /node base-policy\/scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
+  assert.match(job, /else[\s\S]*?node scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
   assert.doesNotMatch(job, /Enforce OSV call analysis/u);
   assert.doesNotMatch(job, /\bjq\s+-e\b/u, 'workflow must not rely on the incomplete inline jq filter');
   assert.doesNotMatch(job, /^    continue-on-error:/m, 'no job-level continue-on-error');

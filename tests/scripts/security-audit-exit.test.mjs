@@ -139,7 +139,9 @@ test('dependency enforcement step invokes checked-in report gate and keeps diagn
   const job = source.split(/^  dependency-vulnerabilities:$/m)[1].split(/^  [a-z][a-z-]*:$/m)[0];
   assert.ok(job, 'missing dependency-vulnerabilities job');
   assert.match(job, /Enforce dependency vulnerability gate[\s\S]*?if:\s*always\(\)/u);
-  assert.match(job, /run:\s*node scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
+  assert.match(job, /checker="base-policy\/scripts\/check-security-reports\.mjs"/u);
+  assert.match(job, /node base-policy\/scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
+  assert.match(job, /node scripts\/check-security-reports\.mjs --reports-dir security-reports/u);
   assert.match(job, /Upload dependency reports[\s\S]*?if:\s*always\(\)/u);
   assert.match(job, /name:\s*security-dependency-reports/u);
 });
