@@ -24,6 +24,8 @@
   "business.deploy.package.templateCode.redis_systemd": "Redis + systemd",
   "business.deploy.package.templateCode.minio_systemd": "MinIO + systemd",
   "business.deploy.package.templateCode.harbor_offline": "Harbor オフライン導入",
+  "business.deploy.package.templateCode.jdk_systemd": "JDK + systemd",
+  "business.deploy.package.templateCode.prometheus_systemd": "Prometheus + systemd",
   "business.deploy.package.templateSummary": "テンプレート概要",
   "business.deploy.package.templateSummary.nginx_systemd": "ソースビルド版 Nginx を指定ディレクトリに配置し、systemd サービスとして登録します。",
   "business.deploy.package.templateSummary.mysql_systemd": "オフライン MySQL バイナリパッケージを導入し、データディレクトリを初期化して systemd サービスとして登録します。",

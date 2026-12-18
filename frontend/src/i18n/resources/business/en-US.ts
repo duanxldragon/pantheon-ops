@@ -391,6 +391,8 @@ const generatedenUSFallback = {
   "business.deploy.package.templateCode.redis_systemd": "Redis + systemd",
   "business.deploy.package.templateCode.minio_systemd": "MinIO + systemd",
   "business.deploy.package.templateCode.harbor_offline": "Harbor Offline",
+  "business.deploy.package.templateCode.jdk_systemd": "JDK + systemd",
+  "business.deploy.package.templateCode.prometheus_systemd": "Prometheus + systemd",
   "business.deploy.package.templateSummary": "Template Summary",
   "business.deploy.package.templateSummary.nginx_systemd": "Install source-built Nginx, place it in the target directory, and register a systemd service.",
   "business.deploy.package.templateSummary.mysql_systemd": "Install an offline MySQL binary package, initialize the data directory, and register a systemd service.",

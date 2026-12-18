@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -136,35 +137,42 @@ func (s *ServiceService) ListWithContext(ctx context.Context, clusterID uint64, 
 	if s.namespaceSvc == nil {
 		return nil, errors.New("k8s.namespace.binding_required")
 	}
-	var readable map[string]struct{}
+	var namespaces []string
 	if query.Namespace == "" {
-		var err error
-		readable, err = s.namespaceSvc.ReadableNamespaces(ctx, clusterID, dataScope)
+		readable, err := s.namespaceSvc.ReadableNamespaces(ctx, clusterID, dataScope)
 		if err != nil {
 			return nil, err
 		}
 		if len(readable) == 0 {
 			return &ServiceListResponse{Items: []ServiceItem{}, Total: 0}, nil
 		}
-	} else if err := s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, query.Namespace, dataScope); err != nil {
-		return nil, err
-	}
-	list, err := clientset.CoreV1().Services(query.Namespace).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return nil, classifyProviderError(err)
-	}
-	items := make([]ServiceItem, 0, len(list.Items))
-	for i := range list.Items {
-		svc := &list.Items[i]
-		if query.Name != "" && svc.Name != query.Name {
-			continue
+		namespaces = make([]string, 0, len(readable))
+		for namespace := range readable {
+			namespaces = append(namespaces, namespace)
 		}
-		if readable != nil {
-			if _, ok := readable[svc.Namespace]; !ok {
+		sort.Strings(namespaces)
+	} else {
+		if err := s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, query.Namespace, dataScope); err != nil {
+			return nil, err
+		}
+		namespaces = []string{query.Namespace}
+	}
+	items := make([]ServiceItem, 0)
+	for _, namespace := range namespaces {
+		// Query each bound namespace explicitly: impersonated credentials may
+		// only hold namespace-scoped RBAC and must never issue a cluster-wide
+		// list.
+		list, err := clientset.CoreV1().Services(namespace).List(ctx, metav1.ListOptions{})
+		if err != nil {
+			return nil, classifyProviderError(err)
+		}
+		for i := range list.Items {
+			svc := &list.Items[i]
+			if query.Name != "" && svc.Name != query.Name {
 				continue
 			}
+			items = append(items, toItem(svc))
 		}
-		items = append(items, toItem(svc))
 	}
 	return &ServiceListResponse{Items: items, Total: len(items)}, nil
 }

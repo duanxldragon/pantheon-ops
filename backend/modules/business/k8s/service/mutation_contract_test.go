@@ -572,6 +572,22 @@ func TestK8sServiceMutationCanceledBeforeProvider(t *testing.T) {
 	}
 }
 
+func TestK8sServiceListScopesProviderRequestsToReadableNamespaces(t *testing.T) {
+	f := newServiceMutationFixture(t)
+	resp, err := f.manager.ListWithContext(context.Background(), f.cluster.ID, ServiceListQuery{}, nil)
+	if err != nil {
+		t.Fatalf("cluster-wide list must use readable namespace requests: %v", err)
+	}
+	if resp.Total != 1 || len(resp.Items) != 1 || resp.Items[0].Name != "catalog-api" || resp.Items[0].Namespace != "owned" {
+		t.Fatalf("unexpected readable service list: %+v", resp)
+	}
+	f.provider.mu.Lock()
+	defer f.provider.mu.Unlock()
+	if f.provider.requests != 1 {
+		t.Fatalf("expected one namespaced provider request, got %d", f.provider.requests)
+	}
+}
+
 func TestK8sServiceMutationAllowedCreateControl(t *testing.T) {
 	f := newServiceMutationFixture(t)
 	response, payload := f.request(t, http.MethodPost, "?namespace=owned", `{"name":"new-api","type":"ClusterIP","selector":{"app":"new"},"ports":[{"port":80,"targetPort":8080,"protocol":"TCP"}]}`, nil)

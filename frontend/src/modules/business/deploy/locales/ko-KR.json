@@ -24,6 +24,8 @@
   "business.deploy.package.templateCode.redis_systemd": "Redis + systemd",
   "business.deploy.package.templateCode.minio_systemd": "MinIO + systemd",
   "business.deploy.package.templateCode.harbor_offline": "Harbor 오프라인 설치",
+  "business.deploy.package.templateCode.jdk_systemd": "JDK + systemd",
+  "business.deploy.package.templateCode.prometheus_systemd": "Prometheus + systemd",
   "business.deploy.package.templateSummary": "템플릿 설명",
   "business.deploy.package.templateSummary.nginx_systemd": "소스 빌드 Nginx를 설치하고 지정 디렉터리에 배치한 뒤 systemd 서비스로 등록합니다.",
   "business.deploy.package.templateSummary.mysql_systemd": "오프라인 MySQL 바이너리 패키지를 설치하고 데이터 디렉터리를 초기화한 뒤 systemd 서비스로 등록합니다.",

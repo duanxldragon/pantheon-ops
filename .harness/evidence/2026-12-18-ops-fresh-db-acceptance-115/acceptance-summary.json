@@ -1,0 +1,48 @@
+{
+  "verdict": "PASS",
+  "runId": "acceptance-115-1797590174965",
+  "target": "<target-host>",
+  "retainedData": {
+    "hostId": 1,
+    "labelSchemaId": 7,
+    "labelKey": "acceptance_tier",
+    "groupId": 1,
+    "groupName": "115 验收主机分组",
+    "scopeId": 1,
+    "environmentId": 1,
+    "environmentCode": "prod",
+    "hostBindingVerified": true,
+    "environmentCrudVerified": true,
+    "workspaceMenusSwitched": true,
+    "credentialId": 1,
+    "applicationId": 1,
+    "serviceId": 1,
+    "instanceId": 1,
+    "templateId": 8,
+    "taskId": 1,
+    "fileId": 1,
+    "fileDownloadVerified": true,
+    "clusterId": 1,
+    "namespace": "pantheon-acceptance",
+    "workload": "acceptance-demo",
+    "configMap": "acceptance-info",
+    "k8sService": "acceptance-demo-svc",
+    "k8sIngress": "acceptance-web",
+    "datasourceId": 1,
+    "monitoringTargetId": 1,
+    "alertRuleId": 1
+  },
+  "seededCatalog": {
+    "packageCount": 7,
+    "templateCount": 8
+  },
+  "queries": {
+    "instantStatus": "success",
+    "instantResultType": "vector",
+    "instantRows": 2,
+    "rangeStatus": "success",
+    "rangeSeries": 2,
+    "labelCount": 66,
+    "metricNameCount": 476
+  }
+}

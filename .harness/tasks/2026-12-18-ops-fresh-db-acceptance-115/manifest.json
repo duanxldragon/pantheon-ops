@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-18-ops-fresh-db-acceptance-115",
+  "title": "Fresh-database Ops acceptance with seeded deploy catalog, real 115 CMDB-to-monitoring flow, CMDB groups/labels, BizScope host binding/environments, workspace menu switching and K8s workload/service/ingress fixes",
+  "goal": "Reset the default pantheon-ops database to a clean database, restart backend/frontend, add separately maintained idempotent initialization for common Deploy components and task templates, fix the displayed raw i18n keys and follow-up acceptance defects (workspace menu switching and K8s namespaced Service list 403), and add a repeatable Playwright E2E acceptance script that runs the complete CMDB (hosts/groups/labels) -> BizScope (host binding/environments/credential) -> Service Catalog -> Deploy -> FileDist -> K8s (workload/service/ingress) -> Observability flow against real machine 115 while retaining the acceptance data and rendered visual evidence.",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-17-ops-live-runtime-verification-115"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-18-ops-fresh-db-acceptance-115.task.md",
+  "baseline": {
+    "mainCommit": "f85805304f049669c8f53e7bba8d7233d889894e",
+    "foundationVersion": "pantheon-base-v0.26.2",
+    "foundationCommit": "be15c0750a9b67f95ffe5a4588104abbfd7c285b"
+  },
+  "scope": {
+    "in": [
+      "Back up the previous default pantheon_ops database into ignored local workspace storage, stop the running services and recreate pantheon_ops as an empty database; start the backend from fresh versioned migrations and restart the frontend",
+      "Maintain the default Deploy component and task-template catalog in a separate JSON seed file and seed it idempotently on backend startup: seven fixed component packages (Nginx, Redis, JDK 17, Prometheus, MinIO, MySQL, Harbor) and eight task templates including the dependency-free Linux host inspection template",
+      "Add and expand a repeatable Playwright acceptance spec and npm script that covers health/auth, seeded catalog validation, real 115 CMDB host registration with auto-pinned SSH host-key, wrong-fingerprint rejection and real collection, CMDB label schema CRUD/options/host assignment/filter, CMDB host group CRUD/members/reverse host matching, BizScope scope create, host binding unbind/available/bind/list/detail checks, environment create/update/disable/enable/options/temp-delete checks, encrypted credential collection, Service Catalog application/service/VM instance, seeded Deploy task execution over real SSH, FileDist upload/list/download, real 115 k3s cluster/sync/bound namespace/workload/pods/YAML/ConfigMap/Service/Ingress, workspace system/ops menu switching, and 115 Prometheus datasource/query/monitoring target/alert rule",
+      "Retain the acceptance dataset (host, label schema, host group, scope, environment, credential, application, service, instance, deploy task, file, cluster, namespace/ingress resources, datasource, target and alert rule) for manual visual review, and capture 22 rendered desktop evidence screenshots with target address and secrets masked",
+      "Resolve acceptance-surfaced UI raw i18n keys for JDK/Prometheus deploy template codes and the alert-center empty state, keep the deploy default version catalog aligned with shipped assets, and fix follow-up acceptance defects: workspace switching must filter sidebar/command menus with the home page, and K8s Service list without namespace must query readable namespaces instead of issuing a forbidden cluster-wide list under namespace-scoped impersonation",
+      "Targeted Go/frontend/overlay checks, sibling Base working-tree fix for shared shell behavior with explicit deferred foundation-release sync gap, task packet, summary, commands evidence and independent read-only review"
+    ],
+    "out": [
+      "Creating a GitHub Organization, migrating repositories, enabling GitHub Merge Queue, pushing/publishing a new foundation release, or opening/merging a PR in this task (local commits are allowed per maintainer request)",
+      "Committing credentials, tokens, target IP/host/password, SSH private keys, kubeconfig contents or database backups into the repository or evidence",
+      "Deleting or mutating unrelated data or existing services on 115; running real install tasks for existing 115 components (the executed seeded task is read-only host inspection)",
+      "Providing a runnable MySQL binary asset that the repository does not ship; the seeded MySQL package stays disabled with an explicit operator-package description"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/deploy/default_catalog_seed.json",
+      "backend/modules/business/deploy/deploy_default_seed.go",
+      "backend/modules/business/deploy/deploy_default_seed_test.go",
+      "frontend/playwright.acceptance.config.ts",
+      "frontend/tests/smoke/business/acceptance/ops-acceptance-115.spec.ts",
+      ".harness/tasks/2026-12-18-ops-fresh-db-acceptance-115/manifest.json",
+      "docs/harness/tasks/2026-12-18-ops-fresh-db-acceptance-115.task.md",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-summary.json",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-run.log",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/*.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/summary.md",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/commands.json",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/review.md"
+    ],
+    "modify": [
+      "backend/modules/business/deploy/deploy.go",
+      "backend/modules/business/k8s/service/service.go",
+      "backend/modules/business/k8s/service/mutation_contract_test.go",
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.en.md",
+      "frontend/package.json",
+      "frontend/tests/smoke/README.md",
+      "frontend/src/modules/business/deploy/catalog.ts",
+      "frontend/src/modules/business/deploy/locales/zh-CN.json",
+      "frontend/src/modules/business/deploy/locales/en-US.json",
+      "frontend/src/modules/business/deploy/locales/ja-JP.json",
+      "frontend/src/modules/business/deploy/locales/ko-KR.json",
+      "frontend/src/modules/business/deploy/locales/fr-FR.json",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/src/modules/business/observability/AlertCenterPanels.tsx",
+      "frontend/src/core/layout/AppLayout.tsx",
+      "frontend/src/core/layout/useLayoutMenu.tsx",
+      "frontend/src/core/workspace/registry.ts",
+      "frontend/tests/unit/core/layout/useLayoutMenu.test.tsx",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "foundation-release.lock.json",
+      "backend/modules/system/**",
+      "backend/modules/business/deploy/migrations/**",
+      "Other frontend/src/core/** and pantheon-base/** files outside the three shared shell workspace-menu filter files; the equivalent shared fix lives in sibling pantheon-base working tree pending a formal foundation release"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "deliveryTier": "L2",
+    "coverageDimensions": [
+      "behaviour",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Default pantheon_ops database is backed up (ignored local backup), recreated empty, migrated cleanly from scratch with schema_migrations healthy, and backend/frontend are restarted and healthy.",
+    "A2 Backend startup auto-seeds 7 pinned deploy packages and 8 task templates from the separate JSON catalog idempotently without overwriting existing edits; fresh DB requires no manual Deploy data assembly.",
+    "A3 The repeatable Playwright acceptance command `cd frontend && npm run test:smoke:business:acceptance-115` passes against real 115 and covers health/auth, seeded catalog, CMDB real SSH collect + wrong fingerprint rejection + host label schema CRUD/assign/filter + host group CRUD/members/reverse matching, BizScope host binding unbind/available/bind checks + environment CRUD/disable-enable/options/temp-delete, encrypted credential, Service Catalog, seeded Deploy SSH task, FileDist, K8s namespace/workload/configmap/service/ingress, workspace menu switching, Prometheus datasource/query, monitoring target and alert rule.",
+    "A4 Acceptance primary data is retained (one clean record per flow) for visual confirmation and 22 rendered UI screenshots are archived in evidence with target address and secrets masked; K8s workload/service/ingress/storage UI checks assert no permission failure.",
+    "A5 Acceptance-surfaced raw i18n keys are fixed (JDK/Prometheus template codes and alert center empty state), generated business fallback locales are synchronized, and frontend lint/type-check/i18n/smoke contract checks pass.",
+    "A6 Task packet, summary, commands evidence and independent read-only review are complete; no secrets or target address appear in evidence; runtime services remain available for manual review.",
+    "A7 Workspace switching (系统管理 <-> 运维控制台) swaps the sidebar/command menu tree with the landing page; K8s Service list without namespace succeeds for namespace-scoped impersonated access by querying readable bindings per namespace; sibling Base working tree carries the shared shell fix and the foundation-release synchronization gap is explicit."
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node D:/workspace/go/pantheon-platform/.tmp/reset-db.cjs",
+      "cd backend && go build -o D:/workspace/go/pantheon-platform/.tmp/pantheon-ops-server.exe ./cmd/server",
+      "pwsh -NoProfile -ExecutionPolicy Bypass -File D:/workspace/go/pantheon-platform/.tmp/start-ops-backend.ps1",
+      "cd frontend && npm run test:smoke:business:acceptance-115",
+      "cd backend && go test ./modules/business/k8s/service -run 'TestK8sServiceListScopesProviderRequestsToReadableNamespaces|TestK8sServiceMutationAdmissionBeforeProvider|TestK8sServiceMutationCanceledBeforeProvider' -count=1",
+      "pwsh -NoProfile -ExecutionPolicy Bypass -File D:/workspace/go/pantheon-platform/.tmp/run-ops-go-test.ps1 -Packages './modules/business/deploy' -ExtraArgs '-run TestSeedDefaultCatalog|TestSeedDeploy|TestFixedTemplate|TestDeployPackageFixedTemplateRoundTrip|TestDeployTemplateTaskSSHExecutorRunsScriptStepsWithChecks'",
+      "cd frontend && npx eslint src/core/layout/AppLayout.tsx src/core/layout/useLayoutMenu.tsx src/core/workspace/registry.ts tests/unit/core/layout/useLayoutMenu.test.tsx tests/smoke/business/acceptance/ops-acceptance-115.spec.ts && npx vitest run tests/unit/core/layout/useLayoutMenu.test.tsx --reporter=dot && npm run type-check && npm run check:i18n-hardcode && npm run check:i18n-generated-scope && npm run audit:i18n-locales && npm run check:smoke-coverage-contract && npm run check:smoke-web-base",
+      "cd ../pantheon-base/frontend && npx eslint src/core/layout/AppLayout.tsx src/core/layout/useLayoutMenu.tsx src/core/workspace/registry.ts tests/unit/core/layout/useLayoutMenu.test.tsx && npx vitest run tests/unit/core/layout/useLayoutMenu.test.tsx --reporter=dot",
+      "npm run check:business-overlay && npm run check:business-boundaries",
+      "npm run check:structure && npm run check:encoding && npm run check:docs-frontmatter && npm run check:task-packet && node scripts/harness/check-evidence.mjs .harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/commands.json && node scripts/harness/check-review.mjs --strict .harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/review.md"
+    ],
+    "runtimeEvidence": [
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-summary.json",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/acceptance-run.log",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-workspace-ops.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-workspace-system.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-cmdb-host-list.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-cmdb-group-list.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-cmdb-label-list.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-bizscope-detail.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-bizscope-host-binding.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-bizscope-environments.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-deploy-packages.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-deploy-templates.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-deploy-tasks.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-deploy-task-detail.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-service-instances.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-filedist-files.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-k8s-clusters.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-k8s-workloads.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-k8s-services.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-k8s-ingress.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-k8s-storage.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-observability-monitoring-targets.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-observability-datasources.png",
+      ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/ui/ui-observability-alerts.png"
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "Apply minimal business-layer seed/acceptance/K8s-service changes, mirror the shared shell workspace-menu fix in Base, reset local DB after backup, run real 115 acceptance, fix acceptance-surfaced defects, and keep retained data for manual review.",
+    "reviewerPosture": [
+      "Verify seed idempotency/no-overwrite behavior and that the separately maintained catalog is picked up on a fresh database without manual data assembly",
+      "Verify expanded acceptance coverage (CMDB groups/labels, BizScope host binding/environments, workspace menu switching, K8s workload/service/ingress), cleanup-preserving retained dataset, screenshot masking and evidence truthfulness",
+      "Verify K8s service namespaced-list fix preserves impersonation boundary and succeeds without 403 for readable namespaces",
+      "Verify boundary compliance, explicit Base release sync gap, no secret/IP leaks, minimal product changes and that the running stack matches the retained data"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: clear the default pantheon-ops database, restart frontend/backend with a fresh database, run the acceptance flow using real machine 115 from CMDB to monitoring, keep the smoke data for visual review, pin common Deploy components/task templates as separately maintained initialization data, and persist a repeatable acceptance smoke/E2E script.",
+    "Maintainer follow-up: individually exercise CMDB host groups/labels, BizScope host binding/environment management, fix workspace switcher so menus switch together with the home page, fix K8s workload/service/network permission errors, and cover them in the acceptance script before claiming completion."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-18-ops-fresh-db-acceptance-115/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-18-ops-fresh-db-acceptance-115.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/",
+    "summaryFile": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-18-ops-fresh-db-acceptance-115/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+      "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md"
+    ]
+  },
+  "workspaceContext": {
+    "targetRepository": "pantheon-ops",
+    "repositoryRole": "business-consumer",
+    "contextSyncExpectation": "deferred-foundation-release-sync-for-shared-shell-workspace-menu-filter",
+    "releaseRequirement": "none"
+  }
+}

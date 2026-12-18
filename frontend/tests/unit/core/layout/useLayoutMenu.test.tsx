@@ -212,6 +212,84 @@ afterEach(() => {
   cleanup();
 });
 
+function renderMenuWithWorkspace(
+  tree: MenuNode[],
+  workspaceMatchPaths: string[],
+  currentPath: string,
+) {
+  const { result } = renderHook(() =>
+    useLayoutMenu({
+      menuTree: tree,
+      workspaceMatchPaths,
+      orgEnabled: true,
+      tenantEnabled: true,
+      tenantScoped: false,
+      currentPath,
+      activeMenuPath: currentPath,
+      isPathEntitled: () => true,
+      isPathAccessible: () => true,
+      t: ((key: string) => key) as never,
+      handleMenuNavigation: () => undefined,
+    }),
+  );
+  return result.current;
+}
+
+describe('useLayoutMenu workspace filtering', () => {
+  const tree = [lowcodeGroup, cmdbDirectoryGroup, bizScopeGroup, serviceCatalogGroup];
+
+  it('shows only system menus in the system workspace and keeps the full accessible tree for shell access', () => {
+    const menu = renderMenuWithWorkspace(tree, ['/dashboard', '/system', '/auth'], '/dashboard');
+
+    expect(menu.visibleMenuTree.map((item) => item.path)).toEqual(['/system/lowcode']);
+    expect(menu.accessibleMenuTree.map((item) => item.path)).toEqual([
+      '/system/lowcode',
+      '/business/cmdb',
+      '/business/business-scope',
+      '/business/service-catalog',
+    ]);
+  });
+
+  it('switches the sidebar tree to ops menus when the path enters the ops workspace', () => {
+    const menu = renderMenuWithWorkspace(tree, ['/ops', '/business'], '/ops/workbench');
+
+    expect(menu.visibleMenuTree.map((item) => item.path)).toEqual([
+      '/business/cmdb',
+      '/business/business-scope',
+      '/business/service-catalog',
+    ]);
+    expect(menu.currentMenuTitleKey).toBeUndefined();
+  });
+
+  it('keeps ancestor directories whose descendant routes belong to the active workspace', () => {
+    const opsOnly = menuNode({
+      id: 600,
+      path: '/business/ops-root',
+      titleKey: 'Ops Root',
+      type: 'M',
+      children: [
+        menuNode({
+          id: 601,
+          parentId: 600,
+          path: '/business/ops-root/workload',
+          titleKey: 'Workload',
+        }),
+      ],
+    });
+    const menu = renderMenuWithWorkspace(
+      [lowcodeGroup, opsOnly],
+      ['/ops', '/business'],
+      '/ops/workbench',
+    );
+
+    expect(menu.visibleMenuTree).toHaveLength(1);
+    expect(menu.visibleMenuTree[0].path).toBe('/business/ops-root');
+    expect(menu.visibleMenuTree[0].children?.map((item) => item.path)).toEqual([
+      '/business/ops-root/workload',
+    ]);
+  });
+});
+
 describe('useLayoutMenu plan filtering', () => {
   it('drops a group when every child is plan-gated and the group has no route', () => {
     expect(visibleTree(() => false)).toEqual([]);

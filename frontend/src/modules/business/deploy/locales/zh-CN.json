@@ -24,6 +24,8 @@
   "business.deploy.package.templateCode.redis_systemd": "Redis + systemd",
   "business.deploy.package.templateCode.minio_systemd": "MinIO + systemd",
   "business.deploy.package.templateCode.harbor_offline": "Harbor 离线安装",
+  "business.deploy.package.templateCode.jdk_systemd": "JDK + systemd",
+  "business.deploy.package.templateCode.prometheus_systemd": "Prometheus + systemd",
   "business.deploy.package.templateSummary": "模板说明",
   "business.deploy.package.templateSummary.nginx_systemd": "安装源码版 Nginx，写入指定目录并注册为 systemd 服务。",
   "business.deploy.package.templateSummary.mysql_systemd": "安装离线 MySQL 二进制包，初始化数据目录并注册为 systemd 服务。",
