@@ -205,6 +205,8 @@ jobs:
   codeql-security:
     name: CodeQL Security Scan
     runs-on: ubuntu-latest
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     permissions:
       actions: read
       contents: read
@@ -241,6 +243,8 @@ jobs:
     name: CodeQL Base Snapshot
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     permissions:
       actions: read
       contents: read

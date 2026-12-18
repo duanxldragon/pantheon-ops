@@ -251,6 +251,7 @@ test('SARIF parser resolves CodeQL extension rules via toolComponent index', () 
     assert.equal(parsed.results[0].severity, 'high');
     assert.equal(parsed.results[0].path, 'scripts/check.mjs');
     assert.ok(parsed.extensionVersions.includes('codeql/javascript-queries@2.5.2'));
+    assert.ok(!parsed.extensionVersions.some((entry) => entry.startsWith('codeql-action/pr-diff-range')));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

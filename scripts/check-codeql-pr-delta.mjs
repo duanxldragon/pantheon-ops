@@ -261,7 +261,7 @@ function parseSarifDocument(document, filePath) {
     const extensions = Array.isArray(run.tool.extensions) ? run.tool.extensions : [];
     for (const [extensionIndex, extension] of extensions.entries()) {
       if (!isRecord(extension)) throw new GateError(`${prefix}: tool.extensions[${extensionIndex}] is malformed`, 'schema');
-      if (typeof extension.name === 'string' && extension.name.trim()) {
+      if (typeof extension.name === 'string' && extension.name.trim() && Array.isArray(extension.rules) && extension.rules.length > 0) {
         const extensionVersion = extension.semanticVersion ?? extension.version;
         if (typeof extensionVersion === 'string' && extensionVersion.trim()) {
           extensionVersions.add(`${extension.name.trim()}@${extensionVersion.trim()}`);

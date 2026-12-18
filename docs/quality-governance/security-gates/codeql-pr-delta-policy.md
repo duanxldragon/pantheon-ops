@@ -8,7 +8,7 @@
 
 - `pull_request`：base = `github.event.pull_request.base.sha`，head = 当前 `codeql-security` 分析提交（PR merge commit，`github.sha`），并报告 PR head SHA。
 - `merge_group`：base = `github.event.merge_group.base_sha`，head = `github.event.merge_group.head_sha`；若 head 与当前 checkout SHA 不一致则失败。
-- 现有 `codeql-security` 继续使用仓库 pin 的 `github/codeql-action/init` / `analyze`（`go, typescript`、`security-extended`、category `/language:go,typescript`），额外保存 SARIF 目录为 `codeql-sarif` artifact。
+- 现有 `codeql-security` 继续使用仓库 pin 的 `github/codeql-action/init` / `analyze`（`go, typescript`、`security-extended`、category `/language:go,typescript`），额外保存 SARIF 目录为 `codeql-sarif` artifact；两个扫描 job 均设置 `CODEQL_ACTION_DIFF_INFORMED_QUERIES=false`，确保 base/head 都是全仓分析而非 PR diff 过滤结果。
 - base SARIF 优先从 `main` 上精确 base commit 的成功 Security Gates 运行下载 `codeql-sarif` artifact；不存在/不可用时，`CodeQL Base Snapshot` job checkout 精确 base commit，以同一 CodeQL action pin/查询配置运行并设置 `upload: never`（不污染 Code Scanning 状态），上传 `codeql-base-sarif`；失败则 Fail Closed，不回退到更新的 main。
 - 身份匹配：首选 `ruleId +` SARIF `fingerprints`/`partialFingerprints` 规范化 SHA-256 摘要；路径、行号变化不会误判为新告警。无 fingerprint 时仅在精确规范化路径 + location + message 唯一匹配 base 时允许为弱匹配；无法唯一匹配则 Fail Closed。分类为 `existing`、`new`、`fixed`、`reintroduced`（命中基线 `historicalIdentities`）、`unknown`；`new`/`reintroduced` 的 Critical/High 阻断。base/head 均通过 action `tools` 固定 CodeQL bundle `v2.27.7`，并比较 tool/query pack/规则集/category 配置一致性。
 - 等级：以 SARIF rule `properties["security-severity"]`（缺失时回退 result 同名字段）数值映射：`>=9.0` Critical、`>=7.0` High、`>=4.0` Medium、`>0` Low；`defaultConfiguration.level` 仅报告，不降低安全等级；缺失/非法等未知等级 Fail Closed。Critical/High 阻断，Medium/Low 仅报告。

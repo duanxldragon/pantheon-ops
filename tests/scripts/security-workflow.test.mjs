@@ -79,6 +79,7 @@ test('security gates requires success from every required job including dependen
 test('security workflow publishes CodeQL SARIF and runs the fail-closed delta gate on all events', () => {
   const scan = jobSource('codeql-security');
   assert.match(scan, /id:\s*codeql-analyze/u);
+  assert.match(scan, /CODEQL_ACTION_DIFF_INFORMED_QUERIES:\s*"false"/u);
   assert.match(scan, /Upload CodeQL SARIF artifact[\s\S]*?steps\.codeql-analyze\.outputs\.sarif-output/u);
   assert.match(scan, /name:\s*codeql-sarif/u);
   assert.match(scan, /if-no-files-found:\s*error/u);
@@ -86,6 +87,7 @@ test('security workflow publishes CodeQL SARIF and runs the fail-closed delta ga
 
   const snapshot = jobSource('codeql-base-snapshot');
   assert.match(snapshot, /if:\s*github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'/u);
+  assert.match(snapshot, /CODEQL_ACTION_DIFF_INFORMED_QUERIES:\s*"false"/u);
   assert.match(snapshot, /upload:\s*never/u);
   assert.match(snapshot, /tools:\s*https:\/\/github\.com\/github\/codeql-action\/releases\/download\/codeql-bundle-v2\.27\.7\/codeql-bundle-linux64\.tar\.gz/u);
   assert.match(snapshot, /name:\s*codeql-base-sarif/u);
