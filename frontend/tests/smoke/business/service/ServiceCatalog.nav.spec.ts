@@ -10,6 +10,14 @@ import { adminCredentials, signInWithUi } from '../../helpers/auth';
 const sider = (page: Page) => page.locator('.app-shell__sider');
 const siderLabel = (page: Page) => sider(page).locator('.app-shell__menu-entry-label');
 
+async function openOpsWorkspace(page: Page) {
+  const switcher = page.locator('.app-shell__workspace-switch');
+  await expect(switcher).toBeVisible({ timeout: 15000 });
+  await switcher.getByText('运维控制台', { exact: true }).click();
+  await expect(page).toHaveURL(/\/ops\/workbench$/, { timeout: 15000 });
+  await expect(siderLabel(page).first()).toBeVisible({ timeout: 20000 });
+}
+
 // A compact plan of the business tree: each row is [path, expected body regex]. The
 // body regex is a distinctive string the rendered main content must contain after
 // the entry finishes loading (mirrors the MenuContract /Codex probe expectations).
@@ -158,9 +166,9 @@ async function walkEntry(
   roots: MenuNodeRow[],
   expectBody: RegExp,
 ) {
-  // Start from a known idle state so group expansion does not stack.
-  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-  await page.getByText('高频管理入口', { exact: true }).waitFor({ timeout: 20000 });
+  // Start from a known idle state in the ops workspace so group expansion does not stack.
+  await page.goto('/ops/workbench', { waitUntil: 'domcontentloaded' });
+  await expect(siderLabel(page).first()).toBeVisible({ timeout: 20000 });
 
   // Expand each ancestor level-0 group first.
   for (let index = 0; index < ancestors.length; index += 1) {
@@ -194,6 +202,7 @@ async function walkEntry(
 test.describe.serial('Business navigation repair', () => {
   test('sidebar business block is contiguous, one 服务目录, distinct ArgoCD label', async ({ page }) => {
     await signInWithUi(page, adminCredentials);
+    await openOpsWorkspace(page);
     await expect(siderLabel(page).first()).toBeVisible({ timeout: 15000 });
 
     // Exactly one 服务目录 entry: the legacy id159 duplicate was merged into it.
@@ -241,8 +250,9 @@ test.describe.serial('Business navigation repair', () => {
   });
 
   test('every business parent/leaf entry loads the expected main content', async ({ page }) => {
-    test.setTimeout(180000);
+    test.setTimeout(300000);
     await signInWithUi(page, adminCredentials);
+    await openOpsWorkspace(page);
     const tree = await businessTree(page);
     const businessRoots = tree.filter((node) => node.path?.startsWith('/business/'));
     // Index live rows by path and record each node's parent path so the walk can
@@ -294,6 +304,7 @@ test.describe.serial('Business navigation repair', () => {
 
     test.setTimeout(90000);
     await signInWithUi(page, adminCredentials);
+    await openOpsWorkspace(page);
     // Sidebar shows the service catalog group with its three direct children.
     await expect(sider(page).getByText('服务目录', { exact: true })).toHaveCount(1);
     await sider(page).getByText('服务目录', { exact: true }).first().click({ timeout: 8000 });
