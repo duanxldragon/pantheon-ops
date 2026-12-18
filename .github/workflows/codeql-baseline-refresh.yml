@@ -1,0 +1,147 @@
+name: CodeQL Baseline Refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      approved_by:
+        description: "Maintainer login approving this baseline refresh (must match the dispatcher and have admin permission)"
+        required: true
+      reason:
+        description: "Audit reason for refreshing baseline metadata"
+        required: true
+      issue_url:
+        description: "HTTPS issue or risk-acceptance record URL"
+        required: true
+
+concurrency:
+  group: codeql-baseline-refresh
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+  security-events: read
+
+jobs:
+  refresh-baseline:
+    name: Refresh CodeQL Baseline Metadata
+    runs-on: ubuntu-latest
+    environment: codeql-baseline-approval
+    permissions:
+      actions: read
+      contents: write
+      security-events: read
+    steps:
+      - name: Verify approved environment protection
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          APPROVED_BY: ${{ inputs.approved_by }}
+          ACTOR: ${{ github.actor }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "${REF_NAME}" != "refs/heads/main" ]; then
+            echo "::error::Baseline refresh must be dispatched from main"
+            exit 1
+          fi
+          if [ "${APPROVED_BY}" != "${ACTOR}" ]; then
+            echo "::error::approved_by must match the workflow dispatcher"
+            exit 1
+          fi
+          if ! [[ "${APPROVED_BY}" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "::error::approved_by must be a valid GitHub login"
+            exit 1
+          fi
+          reviewer_rules="$(gh api "repos/${REPO}/environments/codeql-baseline-approval" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')"
+          if [ -z "${reviewer_rules}" ] || [ "${reviewer_rules}" -lt 1 ]; then
+            echo "::error::Environment codeql-baseline-approval must have required_reviewers protection"
+            exit 1
+          fi
+          prevent_self="$(gh api "repos/${REPO}/environments/codeql-baseline-approval" --jq '[.protection_rules[] | select(.type == "required_reviewers") | (.prevent_self_review // false)] | any')"
+          if [ "${prevent_self}" != "true" ]; then
+            echo "::error::Environment codeql-baseline-approval must enable prevent_self_review"
+            exit 1
+          fi
+          permission="$(gh api "repos/${REPO}/collaborators/${APPROVED_BY}/permission" --jq '.permission')"
+          if [ "${permission}" != "admin" ]; then
+            echo "::error::approved_by must have admin permission on the repository"
+            exit 1
+          fi
+
+      - name: Checkout main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify checkout matches dispatched main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "${actual}" != "${GITHUB_SHA}" ]; then
+            echo "::error::Checked out commit ${actual} does not match dispatched commit ${GITHUB_SHA}"
+            exit 1
+          fi
+
+      - name: Run main CodeQL gate before refresh
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p security-reports
+          node scripts/check-codeql-pr-delta.mjs \
+            --mode main \
+            --repo "${REPO}" \
+            --policy-base . \
+            --report security-reports/baseline-refresh-main.json
+
+      - name: Fetch latest main CodeQL analysis
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/code-scanning/analyses?ref=refs/heads/main&per_page=20" > security-reports/baseline-analysis.json
+          jq --arg sha "${GITHUB_SHA}" --arg category "/language:go,typescript" '[.[] | select(.commit_sha == $sha and .category == $category and ((.error // "") == ""))] | sort_by(.created_at) | last // empty' security-reports/baseline-analysis.json > security-reports/baseline-analysis-latest.json
+          test "$(jq -r '.commit_sha // empty' security-reports/baseline-analysis-latest.json)" = "${GITHUB_SHA}"
+
+      - name: Update baseline metadata
+        shell: bash
+        env:
+          APPROVED_BY: ${{ inputs.approved_by }}
+          REASON: ${{ inputs.reason }}
+          ISSUE_URL: ${{ inputs.issue_url }}
+        run: |
+          set -euo pipefail
+          node scripts/refresh-codeql-baseline.mjs \
+            --policy-root . \
+            --base-commit "${GITHUB_SHA}" \
+            --approved-by "${APPROVED_BY}" \
+            --reason "${REASON}" \
+            --issue-url "${ISSUE_URL}" \
+            --main-report security-reports/baseline-refresh-main.json \
+            --analysis-json security-reports/baseline-analysis-latest.json
+
+      - name: Commit and push approved baseline metadata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/codeql/baseline.json
+          if git diff --cached --quiet; then
+            echo "No baseline metadata changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(security): refresh approved CodeQL baseline metadata"
+          gh auth setup-git
+          git push origin HEAD:main

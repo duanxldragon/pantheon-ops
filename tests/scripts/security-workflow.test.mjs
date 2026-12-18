@@ -54,7 +54,7 @@ test('security gates requires success from every required job including dependen
     'secret-scan',
     'workflow-posture',
     'codeql-security',
-    'codeql-alerts',
+    'codeql-delta',
   ]) {
     assert.match(summary, new RegExp(`-\\s*${dependency}\\b`, 'u'), `Security Gates should need ${dependency}`);
   }
@@ -62,7 +62,7 @@ test('security gates requires success from every required job including dependen
   assert.match(summary, /SECRET_SCAN_RESULT:\s*\$\{\{\s*needs\.secret-scan\.result/u);
   assert.match(summary, /WORKFLOW_POSTURE_RESULT:\s*\$\{\{\s*needs\.workflow-posture\.result/u);
   assert.match(summary, /CODEQL_SECURITY_SCAN_RESULT:\s*\$\{\{\s*needs\.codeql-security\.result/u);
-  assert.match(summary, /CODEQL_ALERT_RESULT:\s*\$\{\{\s*needs\.codeql-alerts\.result/u);
+  assert.match(summary, /CODEQL_DELTA_RESULT:\s*\$\{\{\s*needs\.codeql-delta\.result/u);
   assert.match(summary, /if \[ "\$\{result\}" != "success" \]; then/u);
   assert.doesNotMatch(summary, /"skipped"/u, 'required jobs must not be allowed to skip');
   for (const label of [
@@ -70,10 +70,43 @@ test('security gates requires success from every required job including dependen
     'Secret Scan',
     'Workflow Posture',
     'CodeQL Security Scan',
-    'CodeQL Alert Gate',
+    'CodeQL Delta Gate',
   ]) {
     assert.match(summary, new RegExp(`check_required "${label}"`, 'u'));
   }
+});
+
+test('security workflow publishes CodeQL SARIF and runs the fail-closed delta gate on all events', () => {
+  const scan = jobSource('codeql-security');
+  assert.match(scan, /id:\s*codeql-analyze/u);
+  assert.match(scan, /CODEQL_ACTION_DIFF_INFORMED_QUERIES:\s*"false"/u);
+  assert.match(scan, /Upload CodeQL SARIF artifact[\s\S]*?steps\.codeql-analyze\.outputs\.sarif-output/u);
+  assert.match(scan, /name:\s*codeql-sarif/u);
+  assert.match(scan, /if-no-files-found:\s*error/u);
+  assert.ok(scan.includes('tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz'));
+
+  const snapshot = jobSource('codeql-base-snapshot');
+  assert.match(snapshot, /if:\s*github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'/u);
+  assert.match(snapshot, /CODEQL_ACTION_DIFF_INFORMED_QUERIES:\s*"false"/u);
+  assert.match(snapshot, /upload:\s*never/u);
+  assert.ok(snapshot.includes('tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz'));
+  assert.match(snapshot, /name:\s*codeql-base-sarif/u);
+  assert.match(snapshot, /gh run list[\s\S]*?security\.yml[\s\S]*?--branch main/u);
+  assert.doesNotMatch(snapshot, /secrets\./u);
+
+  const delta = jobSource('codeql-delta');
+  assert.match(delta, /name:\s*CodeQL Delta Gate/u);
+  assert.match(delta, /if:\s*always\(\)/u);
+  assert.match(delta, /needs:\n      - codeql-security\n      - codeql-base-snapshot/u);
+  assert.match(delta, /--mode pr-delta[\s\S]*?--base-sarif sarif\/base[\s\S]*?--head-sarif sarif\/head/u);
+  assert.match(delta, /--mode main/u);
+  assert.match(delta, /--policy-base base-policy[\s\S]*?--policy-head \./u);
+  assert.match(delta, /trusted_checker="base-policy\/scripts\/check-codeql-pr-delta\.mjs"/u);
+  assert.match(delta, /bootstrap_base_sha="[a-f0-9]{40}"/u);
+  assert.match(delta, /Trusted base checker is missing/u);
+  assert.match(delta, /if-no-files-found:\s*warn/u);
+  assert.doesNotMatch(delta, /continue-on-error/u);
+  assert.doesNotMatch(delta, /secrets\./u);
 });
 
 test('artifact upload failure cannot mask dependency scan results', () => {
@@ -86,4 +119,19 @@ test('artifact upload failure cannot mask dependency scan results', () => {
   assert.doesNotMatch(upload, /continue-on-error/u);
   assert.match(job, /Enforce dependency vulnerability gate[\s\S]*?if:\s*always\(\)/u);
   assert.doesNotMatch(job, /UPLOAD_RESULT|steps\.upload/u);
+});
+
+test('CodeQL baseline refresh is a protected manual workflow with audited updates', () => {
+  const refresh = fs.readFileSync('.github/workflows/codeql-baseline-refresh.yml', 'utf8');
+  assert.match(refresh, /^on:\n  workflow_dispatch:/mu);
+  assert.doesNotMatch(refresh, /^  pull_request:/mu, 'baseline refresh must not be triggered by ordinary PRs');
+  assert.match(refresh, /environment:\s*codeql-baseline-approval/u);
+  assert.match(refresh, /Verify approved environment protection[\s\S]*?required_reviewers/u);
+  assert.match(refresh, /prevent_self_review/u);
+  assert.match(refresh, /refs\/heads\/main/u);
+  assert.match(refresh, /Verify checkout matches dispatched main commit/u);
+  assert.match(refresh, /collaborators\/\$\{APPROVED_BY\}\/permission[\s\S]*?admin/u);
+  assert.match(refresh, /scripts\/refresh-codeql-baseline\.mjs/u);
+  assert.match(refresh, /contents:\s*write/u);
+  assert.doesNotMatch(refresh, /secrets\./u);
 });
