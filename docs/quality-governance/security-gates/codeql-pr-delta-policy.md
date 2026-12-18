@@ -16,7 +16,7 @@
 ## 基线与例外
 
 - 仓库独立维护 `.github/codeql/baseline.json` 与 `.github/codeql/exceptions.json`；Ops 与 Base 不共用基线。
-- 例外条目必须精确包含 `id`、`ruleId`、64 位小写 SHA-256 `fingerprint`、规范化 `path`、`reason`、`owner`、`approver`、`issueUrl`、`createdAt`、`expiresAt`；禁止通配、重复 id、无效时间和过期例外；例外不能掩盖 API/SARIF/SHA/配置/匹配异常。
+- 例外条目必须精确包含 `id`、`ruleId`、64 位小写 SHA-256 `fingerprint`、规范化 `path`、`reason`、`owner`、`approver`、`issueUrl`、`createdAt`、`expiresAt`；禁止通配、重复 id、无效时间和过期例外；例外不能掩盖 API/SARIF/SHA/配置/匹配异常。PR Delta Gate 与 Main Alert Gate 调用同一个精确例外匹配入口：main/schedule/workflow_dispatch 从同一次运行的 `codeql-sarif` artifact 解析 open alert 的 SARIF 指纹，并按相同的 `ruleId + fingerprint + path` 语义匹配；配置了例外但无法取得/解析 SARIF 时必须 Fail Closed。
 - `pr-delta` 比较 base commit 与 head 的基线/例外文件；普通 PR 改动/删除基线或例外会失败。首次上线允许创建有效 baseline 和空 exceptions 的 bootstrap；之后基线元数据仅通过独立 `workflow_dispatch` 的 `CodeQL Baseline Refresh` 流程（`codeql-baseline-approval` 保护环境需具备 `required_reviewers` + `prevent_self_review=true`，触发者须为 admin，且只从 main 触发并核对当前 commit）更新。该流程不新增 exceptions 或 historicalIdentities；精确例外与历史身份变更需单独由维护者经受保护分支/CODEOWNERS 审查流程提交，普通 PR 仍被 base/head 策略差异门禁阻断。
 
 ## Workflow 与权限
