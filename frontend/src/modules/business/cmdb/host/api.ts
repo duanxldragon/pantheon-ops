@@ -44,6 +44,7 @@ export interface HostRow {
   connectivityState?: string;
   connectivityObservedAt?: string;
   sourceType?: 'manual' | 'import';
+  stateVersion: number;
   businessScopeId: number;
   businessScopeCode: string;
   businessScopeName: string;
@@ -56,15 +57,24 @@ export interface HostRow {
   updatedBy: string;
 }
 
+export type HostSortOrder = 'asc' | 'desc';
+
 export interface HostListQuery {
   page?: number;
   pageSize?: number;
   keyword?: string;
   status?: string;
+  lifecycleState?: string;
+  connectivityState?: string;
+  sourceType?: string;
   os?: string;
   businessScopeId?: number;
+  deptId?: number;
+  groupId?: number;
   labelKey?: string;
   labelValue?: string;
+  sortBy?: string;
+  sortOrder?: HostSortOrder;
 }
 
 export interface HostListResp {
@@ -92,6 +102,7 @@ export interface CreateHostPayload {
 }
 
 export interface UpdateHostPayload {
+  expectedStateVersion?: number;
   hostname?: string;
   ip?: string;
   sshPort?: number;
@@ -122,6 +133,28 @@ export interface CollectPayload {
 
 export interface UpdateStatusPayload {
   status: string;
+}
+
+export interface HostStateTransitionPayload {
+  action: 'assign' | 'maintenance' | 'retire' | 'connectivity';
+  expectedStateVersion?: number;
+  connectivityState?: 'unknown' | 'reachable' | 'unreachable';
+  observedAt?: string;
+}
+
+export interface HostImportRowError {
+  row: number;
+  field: string;
+  message: string;
+}
+
+export interface HostImportPreview {
+  total: number;
+  create: number;
+  update: number;
+  failed: number;
+  applied: boolean;
+  errors: HostImportRowError[];
 }
 
 function normalizeHostRow(row: HostRow): HostRow {
@@ -199,6 +232,28 @@ export function downloadHostImportTemplate() {
   });
 }
 
+export function previewHosts(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<HostImportPreview>({
+    url: '/business/cmdb/hosts/import/preview',
+    method: 'post',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+    timeout: 30000,
+  });
+}
+
 export function importHosts(file: File) {
   return uploadImportFile('/business/cmdb/hosts/import', file);
+}
+
+export function transitionHostState(id: number, data: HostStateTransitionPayload) {
+  return apiRequest<HostRow>({
+    url: `/business/cmdb/hosts/${id}/state`,
+    method: 'patch',
+    data,
+  });
 }

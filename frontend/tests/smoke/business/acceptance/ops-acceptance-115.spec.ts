@@ -607,6 +607,64 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         );
       });
 
+      await test.step('CMDB host list filters/sorting and CSV preview work against live 115 host', async () => {
+        const filtered = expectOk(
+          await apiCall<{ items: HostRow[]; total: number }>(
+            request,
+            login,
+            'GET',
+            `/business/cmdb/hosts?keyword=${encodeURIComponent(sshHost)}&connectivityState=reachable&sortBy=hostname&sortOrder=asc&page=1&pageSize=20`,
+          ),
+          'filter and sort live 115 host',
+        );
+        expect(filtered.items.some((item) => item.id === state.hostId)).toBeTruthy();
+
+        const invalidSort = await apiCall<unknown>(
+          request,
+          login,
+          'GET',
+          '/business/cmdb/hosts?sortBy=id%3Bdrop&sortOrder=asc',
+        );
+        expect(invalidSort.code).not.toBe(200);
+
+        const beforePreview = expectOk(
+          await apiCall<HostRow>(request, login, 'GET', `/business/cmdb/hosts/${state.hostId}`),
+          'get live 115 host before CSV preview',
+        );
+        const previewCsv = [
+          'hostname,ip,sshPort,os,osVersion,cpuCores,memoryGb,diskGb,labels,businessScopeCode,deptId,owner,status,remark',
+          [acceptanceHostname, sshHost, String(sshPort), 'linux', '', '', '', '', 'env=prod', '', '', 'acceptance-115', '', 'preview'].join(','),
+        ].join('\n');
+        const preview = expectOk(
+          await apiCall<{ total: number; create: number; update: number; failed: number; applied: boolean }>(
+            request,
+            login,
+            'POST',
+            '/business/cmdb/hosts/import/preview',
+            {
+              multipart: {
+                file: {
+                  name: 'cmdb-115-preview.csv',
+                  mimeType: 'text/csv',
+                  buffer: Buffer.from(previewCsv, 'utf8'),
+                },
+              },
+            },
+          ),
+          'preview CSV update for live 115 host',
+        );
+        expect(preview.applied).toBe(false);
+        expect(preview.total).toBe(1);
+        expect(preview.update).toBe(1);
+        expect(preview.create).toBe(0);
+        expect(preview.failed).toBe(0);
+        const afterPreview = expectOk(
+          await apiCall<HostRow>(request, login, 'GET', `/business/cmdb/hosts/${state.hostId}`),
+          'get live 115 host after CSV preview',
+        );
+        expect(afterPreview.stateVersion).toBe(beforePreview.stateVersion);
+      });
+
       await test.step('CMDB label schema management and host group membership work end to end', async () => {
         const labelList = expectOk(
           await apiCall<{ items: LabelSchemaRow[]; total: number }>(
@@ -670,6 +728,7 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         const updatedHost = expectOk(
           await apiCall<HostRow>(request, login, 'PUT', `/business/cmdb/hosts/${state.hostId}`, {
             data: {
+              expectedStateVersion: hostBeforeLabels.stateVersion,
               labels: [
                 ...preserved,
                 { key: 'env', val: 'prod' },
@@ -679,6 +738,18 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           }),
           'assign acceptance labels to host',
         );
+        expect(updatedHost.stateVersion).toBe(hostBeforeLabels.stateVersion + 1);
+        const staleUpdate = await apiCall<HostRow>(request, login, 'PUT', `/business/cmdb/hosts/${state.hostId}`, {
+          data: {
+            expectedStateVersion: hostBeforeLabels.stateVersion,
+            labels: [
+              ...preserved,
+              { key: 'env', val: 'prod' },
+              { key: acceptanceLabelKey, val: acceptanceLabelValue },
+            ],
+          },
+        });
+        expect(staleUpdate.code).not.toBe(200);
         expect(updatedHost.labelValues).toEqual(
           expect.arrayContaining([
             { key: 'env', val: 'prod' },
@@ -786,6 +857,16 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           'get host matched groups',
         );
         expect(hostWithGroups.matchedGroups?.some((item) => item.id === state.groupId)).toBeTruthy();
+        const groupFiltered = expectOk(
+          await apiCall<{ items: HostRow[]; total: number }>(
+            request,
+            login,
+            'GET',
+            `/business/cmdb/hosts?groupId=${state.groupId}&keyword=${encodeURIComponent(sshHost)}&sortBy=hostname&sortOrder=asc&page=1&pageSize=20`,
+          ),
+          'filter live 115 host by dynamic group',
+        );
+        expect(groupFiltered.items.some((item) => item.id === state.hostId)).toBeTruthy();
 
         const tempGroup = expectOk(
           await apiCall<HostGroupRow>(request, login, 'POST', '/business/cmdb/groups', {
@@ -1002,8 +1083,9 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         expect(activeOption, 'active environment option must be visible').toBeTruthy();
         expect(activeOption?.label).toBe(acceptanceEnvironmentName);
 
+        const tempEnvironmentCode = `${acceptanceTempEnvironmentCode}-${state.runId.slice(-6)}`;
         const listedBeforeTemp = await listEnvironments();
-        const existingTemp = listedBeforeTemp.items.find((item) => item.code === acceptanceTempEnvironmentCode);
+        const existingTemp = listedBeforeTemp.items.find((item) => item.code === tempEnvironmentCode);
         if (existingTemp) {
           expectOk(
             await apiCall<{ deleted: boolean }>(request, login, 'DELETE', `/business/bizscope/${state.scopeId}/environments/${existingTemp.id}`),
@@ -1013,7 +1095,7 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         const tempEnvironment = expectOk(
           await apiCall<EnvironmentRow>(request, login, 'POST', `/business/bizscope/${state.scopeId}/environments`, {
             data: {
-              code: acceptanceTempEnvironmentCode,
+              code: tempEnvironmentCode,
               name: '待删除临时环境',
               envType: 'dev',
               status: 'inactive',

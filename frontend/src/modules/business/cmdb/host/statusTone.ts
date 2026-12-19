@@ -13,6 +13,8 @@ export function hostStatusTone(status?: string): StatusTone {
       return 'warning';
     case 'offline':
       return 'error';
+    case 'retired':
+      return 'neutral';
     case 'pending':
       return 'pending';
     default:

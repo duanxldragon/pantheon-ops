@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-phase1",
+  "title": "CMDB 第一批：现状审查与主机资产管理补全",
+  "goal": "按 pantheon-ops-cmdb-phase1-taskbook.md 拆解并完成 CMDB-01 只读审查与 CMDB-02 主机资产管理补全，覆盖 Host 查询/排序/过滤、校验/生命周期、CSV 预览导入导出、批量逐项反馈、权限租户隔离、i18n 与质量门禁，并归档可追溯 evidence。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-19-ops-cmdb-01-review",
+    "2026-12-19-ops-cmdb-02-backend",
+    "2026-12-19-ops-cmdb-02-frontend",
+    "2026-12-19-ops-cmdb-02-acceptance"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-phase1.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "CMDB-01 基于最新 main 的现状审查报告与 CMDB-02 精确整改清单",
+      "Host 列表服务端过滤/分页/白名单排序、字段权威校验与乐观锁、CSV 预览/校验/导入导出、审计与生命周期状态操作",
+      "Group/Label 既有设计与运行态复核（不重写）、租户/DataScope/权限边界回归与 Playwright smoke 验收",
+      "任务包、evidence、独立只读评审、STATUS/TASK_INDEX 收口"
+    ],
+    "out": [
+      "WebShell、SFTP 文件管理、远程命令执行、巡检中心、Agent/堡垒机、自动发现、完整拓扑",
+      "修改 pantheon-base 或向 Base 新增 Ops 专属能力",
+      "重写 Host/Group/Label/CSV 既有架构、新增重复时间字段、删除既有 API/权限点/迁移",
+      "凭据基础设施独立化与独立采集运行模型（登记为后续任务）"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/{manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-19-ops-cmdb-phase1.task.md",
+      ".harness/evidence/2026-12-19-ops-cmdb-phase1/{summary.md,commands.json,review.md}",
+      "docs/reviews/cmdb/CMDB-01-CURRENT-STATE-REVIEW.md",
+      "backend/modules/business/cmdb/host/host_validation.go",
+      "backend/modules/business/cmdb/host/host_phase1_search_test.go",
+      "frontend/src/modules/business/cmdb/host/hostListQuery.ts",
+      "frontend/tests/unit/business/cmdb/hostListQuery.test.ts"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/host/host_dto.go",
+      "backend/modules/business/cmdb/host/host_service.go",
+      "backend/modules/business/cmdb/host/host_import_export.go",
+      "backend/modules/business/cmdb/host/host_handler.go",
+      "backend/modules/business/cmdb/permission_routes.go",
+      "backend/modules/business/cmdb/permission_routes_test.go",
+      "backend/modules/business/cmdb/group/group_handler.go",
+      "backend/modules/business/cmdb/label/label_handler.go",
+      "frontend/src/modules/business/cmdb/host/api.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbHostList.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/cmdb/host/statusTone.ts",
+      "frontend/src/modules/business/cmdb/cmdb.css",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/unit/business/cmdb/statusTone.test.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base backend/frontend product source",
+      "backend/modules/system/**",
+      "backend/modules/business/deploy/**, filedist/**, k8s/**, observability/** product behavior",
+      "Archive historical evidence under .harness/archive/** or .harness/evidence/<older-task>/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "deliveryTier": "L2",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "runtime-quality", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 CMDB-01 审查报告基于 main 440ea0c0 完成，含 12 节、权限矩阵、凭据/SSH 链路、依赖表、功能矩阵、P0/P1/P2 缺陷与 CMDB-02 精确清单，并通过独立只读评审。",
+    "A2 CMDB-02 后端完成查询/过滤/白名单排序、字段权威校验与 expectedStateVersion 乐观锁、CSV 预览/校验/导入导出过滤一致、审计元数据与 preview 权限路由，真实 MySQL 测试与 CGO -race 通过。",
+    "A3 CMDB-02 前端完成列表筛选/排序、导入预览与确认、批量删除逐项反馈、详情生命周期字段与分配/维护/退役操作、5 locale 与 fallback 同步，type-check/lint/unit/build 通过。",
+    "A4 本地运行后端 + Playwright CMDB smoke 13 用例通过，覆盖导入预览、生命周期操作、分组/标签/业务域页面与 API 安全反例。",
+    "A5 任务拆解文件、任务包、evidence/commands/review 与 STATUS/TASK_INDEX 更新完成，无凭据/私钥/敏感信息泄露，Base 未引入 Ops 能力，残留项显式记录。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go test -count=1 ./modules/business/cmdb/...",
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check",
+      "cd frontend && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb",
+      "cd frontend && npx vitest run tests/unit/business/cmdb",
+      "cd frontend && npm run build",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root .",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "本地 MySQL/Redis + 8080 真实后端；前端 smoke Vite 5173；13/13 CMDB Playwright 用例通过；13/13 含导入预览、生命周期、API 查询/预览校验。",
+      "Go CMDB 四包真实 MySQL 测试与 -race 通过；前端 build/type-check/lint/unit 通过。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-phase1/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-phase1/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "逐任务审查→最小改动实现→真实测试与 evidence 归档",
+    "reviewerPosture": ["核对任务书 In/Out 与 Base/Ops 边界", "核对代码/测试/evidence 一致性与敏感信息", "确认残留项显式记录"]
+  },
+  "humanGates": [
+    "任务书 v1.0 已授权 CMDB-01 与 CMDB-02 实施范围；未授权推 main、自动合并或修改 Base。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-phase1/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-phase1.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-phase1/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-phase1/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-phase1/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

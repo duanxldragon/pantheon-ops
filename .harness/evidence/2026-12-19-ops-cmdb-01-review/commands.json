@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-01-review",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "commands": [
+    {
+      "command": "git -C pantheon-ops rev-parse HEAD && git status --short --branch",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "确认审查基线 HEAD=440ea0c099c8966cd0fac3e63bd36a79cafeae31，分支 main，初始工作区仅未跟踪任务书。"
+    },
+    {
+      "command": "repository read-only inspection of backend/modules/business/cmdb/**, opsinit/cmdb_credential_adapter.go, deploy/deploy_credential.go, frontend/src/modules/business/cmdb/**, migrations and tests",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "通过文件读取/内容检索逐项核对模型、Service、Handler、权限路由、迁移、前端 API/组件、smoke/unit 测试；未修改业务代码。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "基线 CMDB/cmdb-group/cmdb-host/cmdb-label 四包测试在真实 MySQL 测试库 PASS，作为既有覆盖证据。"
+    }
+  ],
+  "knownGaps": [
+    "审查阶段未重复真机 115 SSH 采集；引用 2026-12-17/2026-12-18 既有实机 evidence。",
+    "全仓库所有模块 smoke 不在审查范围。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-01-review/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-01-review/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-01-review/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-01-review/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

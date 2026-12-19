@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-01-review",
+  "title": "CMDB-01 架构与现状只读审查",
+  "goal": "基于 main 440ea0c0 当前代码完成 CMDB 架构、资源模型、权限隔离、凭据/SSH 链路、跨模块依赖、前端与测试现状审查，交付 12 节审查报告与 CMDB-02 精确整改清单，不修改业务代码。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "parentTask": "2026-12-19-ops-cmdb-phase1",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-01-review.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "读取并审查 backend/modules/business/cmdb/**、opsinit 凭据适配、Gin 权限路由、migration、前端 cmdb 页面/API 与测试",
+      "输出审查基线、模块结构/调用链、功能矩阵、数据模型生命周期、权限矩阵、凭据/SSH 链路、依赖图、前端 API 对照、测试与缺陷分级",
+      "输出 CMDB-02 精确实施清单与显式后续建议"
+    ],
+    "out": [
+      "修改业务代码、重写既有模块或扩大审查到 WebShell/SFTP/远程命令/巡检中心",
+      "修改 Base 仓库或凭据基础设施"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/reviews/cmdb/CMDB-01-CURRENT-STATE-REVIEW.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-01-review/manifest.json",
+      "docs/harness/tasks/2026-12-19-ops-cmdb-01-review.task.md",
+      ".harness/evidence/2026-12-19-ops-cmdb-01-review/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [],
+    "doNotTouch": [
+      "backend/modules/business/cmdb/** 业务实现",
+      "frontend/src/modules/business/cmdb/**",
+      "../pantheon-base/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": ["architecture-fitness", "behaviour", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 审查基于执行时 main 440ea0c0 与当前代码，不引用旧任务书/旧验收替代代码验证。",
+    "A2 报告包含任务书 1.3 要求的全部 12 节，核心模型/API/前端/migration/租户/权限/凭据/SSH 指纹/Deploy-FileDist 依赖均有代码路径与函数证据。",
+    "A3 功能现状矩阵与 P0/P1/P2 缺陷分级明确，CMDB-02 每项改动可映射到缺陷或验收缺口。",
+    "A4 审查阶段不改业务代码，报告通过独立只读评审。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "git -C pantheon-ops rev-parse HEAD && git status --short --branch",
+      "rg/Select-String 审查 backend/modules/business/cmdb、opsinit、deploy_credential.go、前端 cmdb、测试与迁移",
+      "go test -count=1 ./modules/business/cmdb/...（基线回归证据）",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . 等 harness 门禁"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-01-review/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-01-review/review.md"
+  },
+  "humanGates": [
+    "任务书要求 CMDB-01 报告提交并通过独立只读评审后再开始 CMDB-02 实施；本批次由用户明确要求拆解并完成全部任务。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-01-review/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-01-review.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-01-review/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-01-review/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-01-review/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

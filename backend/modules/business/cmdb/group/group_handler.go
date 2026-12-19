@@ -78,6 +78,8 @@ func (h *GroupHandler) GetMembers(c *gin.Context) {
 }
 
 func (h *GroupHandler) Create(c *gin.Context) {
+	common.SetAuditMetadata(c, "新建主机分组", common.BusinessInsert)
+
 	var req CreateGroupRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -92,6 +94,8 @@ func (h *GroupHandler) Create(c *gin.Context) {
 }
 
 func (h *GroupHandler) Update(c *gin.Context) {
+	common.SetAuditMetadata(c, "编辑主机分组", common.BusinessUpdate)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -111,6 +115,8 @@ func (h *GroupHandler) Update(c *gin.Context) {
 }
 
 func (h *GroupHandler) Delete(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除主机分组", common.BusinessDelete)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

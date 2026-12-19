@@ -25,6 +25,7 @@ import (
 
 const (
 	idWhereClause                   = "id = ?"
+	stateVersionIncrementExpr       = "state_version + 1"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
 )
 
@@ -124,30 +125,9 @@ func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) 
 		query.PageSize = 10
 	}
 
-	db := s.hostQuery(dataScope)
-	if query.Keyword != "" {
-		like := "%" + query.Keyword + "%"
-		db = db.Where("hostname LIKE ? OR ip LIKE ?", like, like)
-	}
-	if query.Status != "" {
-		db = db.Where("status = ?", query.Status)
-	}
-	if query.OS != "" {
-		db = db.Where("os = ?", query.OS)
-	}
-	if query.BusinessScopeID > 0 {
-		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
-	}
-	if query.DeptID > 0 {
-		db = db.Where("dept_id = ?", query.DeptID)
-	}
-	if query.LabelKey != "" {
-		candidate := map[string]string{"key": query.LabelKey}
-		if query.LabelValue != "" {
-			candidate["val"] = query.LabelValue
-		}
-		payload, _ := json.Marshal(candidate)
-		db = db.Where("JSON_CONTAINS(label_values, ?)", string(payload))
+	db, err := s.filteredHostQuery(query, dataScope)
+	if err != nil {
+		return nil, err
 	}
 
 	var total int64
@@ -155,9 +135,13 @@ func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) 
 		return nil, err
 	}
 
+	ordered, err := applyHostListOrder(db, query)
+	if err != nil {
+		return nil, err
+	}
 	var hosts []Host
 	offset := (query.Page - 1) * query.PageSize
-	if err := db.Order("id DESC").Offset(offset).Limit(query.PageSize).Find(&hosts).Error; err != nil {
+	if err := ordered.Offset(offset).Limit(query.PageSize).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
 
@@ -174,6 +158,211 @@ func (s *HostService) List(query HostListQuery, dataScope *common.DataScopeReq) 
 	UpdateHostStatusMetrics(hosts)
 
 	return &HostListResponse{Items: items, Total: total, Page: query.Page, PageSize: query.PageSize}, nil
+}
+
+// filteredHostQuery applies the tenant/DataScope predicates plus every
+// server-side list filter. Filtering never widens the caller's visible set.
+func (s *HostService) filteredHostQuery(query HostListQuery, dataScope *common.DataScopeReq) (*gorm.DB, error) {
+	db := applyHostListFilters(s.hostQuery(dataScope), query)
+	if query.GroupID == 0 {
+		return db, nil
+	}
+	memberIDs, err := s.resolveGroupMemberIDs(query, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if len(memberIDs) == 0 {
+		return db.Where("1 = 0"), nil
+	}
+	return db.Where("id IN ?", memberIDs), nil
+}
+
+func applyHostListFilters(db *gorm.DB, query HostListQuery) *gorm.DB {
+	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
+		like := "%" + common.EscapeLikePattern(keyword) + "%"
+		db = db.Where("(hostname LIKE ? OR ip LIKE ?)", like, like)
+	}
+	if status := strings.TrimSpace(query.Status); status != "" {
+		db = db.Where("status = ?", status)
+	}
+	if lifecycle := strings.TrimSpace(query.LifecycleState); lifecycle != "" {
+		db = db.Where("lifecycle_state = ?", lifecycle)
+	}
+	if connectivity := strings.TrimSpace(query.ConnectivityState); connectivity != "" {
+		db = db.Where("connectivity_state = ?", connectivity)
+	}
+	if source := strings.TrimSpace(query.SourceType); source != "" {
+		db = db.Where("source_type = ?", source)
+	}
+	if osName := strings.ToLower(strings.TrimSpace(query.OS)); osName != "" {
+		db = db.Where("os = ?", osName)
+	}
+	if query.BusinessScopeID > 0 {
+		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
+	}
+	if query.DeptID > 0 {
+		db = db.Where("dept_id = ?", query.DeptID)
+	}
+	if labelKey := strings.TrimSpace(query.LabelKey); labelKey != "" {
+		candidate := map[string]string{"key": labelKey}
+		if labelValue := strings.TrimSpace(query.LabelValue); labelValue != "" {
+			candidate["val"] = labelValue
+		}
+		payload, _ := json.Marshal(candidate)
+		db = db.Where("JSON_CONTAINS(label_values, ?)", string(payload))
+	}
+	return db
+}
+
+const (
+	hostOrderIDAsc                    = "id ASC"
+	hostOrderIDDesc                   = "id DESC"
+	hostOrderHostnameAsc              = "hostname ASC, id DESC"
+	hostOrderHostnameDesc             = "hostname DESC, id DESC"
+	hostOrderIPAsc                    = "ip ASC, id DESC"
+	hostOrderIPDesc                   = "ip DESC, id DESC"
+	hostOrderOSAsc                    = "os ASC, id DESC"
+	hostOrderOSDesc                   = "os DESC, id DESC"
+	hostOrderStatusAsc                = "status ASC, id DESC"
+	hostOrderStatusDesc               = "status DESC, id DESC"
+	hostOrderLifecycleStateAsc        = "lifecycle_state ASC, id DESC"
+	hostOrderLifecycleStateDesc       = "lifecycle_state DESC, id DESC"
+	hostOrderConnectivityStateAsc     = "connectivity_state ASC, id DESC"
+	hostOrderConnectivityStateDesc    = "connectivity_state DESC, id DESC"
+	hostOrderSourceTypeAsc            = "source_type ASC, id DESC"
+	hostOrderSourceTypeDesc           = "source_type DESC, id DESC"
+	hostOrderSSHPortAsc               = "ssh_port ASC, id DESC"
+	hostOrderSSHPortDesc              = "ssh_port DESC, id DESC"
+	hostOrderCPUCoresAsc              = "cpu_cores ASC, id DESC"
+	hostOrderCPUCoresDesc             = "cpu_cores DESC, id DESC"
+	hostOrderMemoryGbAsc              = "memory_gb ASC, id DESC"
+	hostOrderMemoryGbDesc             = "memory_gb DESC, id DESC"
+	hostOrderDiskGbAsc                = "disk_gb ASC, id DESC"
+	hostOrderDiskGbDesc               = "disk_gb DESC, id DESC"
+	hostOrderBusinessScopeNameAsc     = "business_scope_name ASC, id DESC"
+	hostOrderBusinessScopeNameDesc    = "business_scope_name DESC, id DESC"
+	hostOrderConnectivityObservedAsc  = "connectivity_observed_at ASC, id DESC"
+	hostOrderConnectivityObservedDesc = "connectivity_observed_at DESC, id DESC"
+	hostOrderCreatedAtAsc             = "created_at ASC, id DESC"
+	hostOrderCreatedAtDesc            = "created_at DESC, id DESC"
+	hostOrderUpdatedAtAsc             = "updated_at ASC, id DESC"
+	hostOrderUpdatedAtDesc            = "updated_at DESC, id DESC"
+)
+
+func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
+	sortBy := strings.TrimSpace(query.SortBy)
+	if sortBy == "" {
+		return db.Order(hostOrderIDDesc), nil
+	}
+	order := strings.ToLower(strings.TrimSpace(query.SortOrder))
+	if order == "" {
+		order = "asc"
+	}
+	if order != "asc" && order != "desc" {
+		return nil, errors.New("common.param_invalid")
+	}
+	switch sortBy + ":" + order {
+	case "id:asc":
+		return db.Order(hostOrderIDAsc), nil
+	case "id:desc":
+		return db.Order(hostOrderIDDesc), nil
+	case "hostname:asc":
+		return db.Order(hostOrderHostnameAsc), nil
+	case "hostname:desc":
+		return db.Order(hostOrderHostnameDesc), nil
+	case "ip:asc":
+		return db.Order(hostOrderIPAsc), nil
+	case "ip:desc":
+		return db.Order(hostOrderIPDesc), nil
+	case "os:asc":
+		return db.Order(hostOrderOSAsc), nil
+	case "os:desc":
+		return db.Order(hostOrderOSDesc), nil
+	case "status:asc":
+		return db.Order(hostOrderStatusAsc), nil
+	case "status:desc":
+		return db.Order(hostOrderStatusDesc), nil
+	case "lifecycleState:asc":
+		return db.Order(hostOrderLifecycleStateAsc), nil
+	case "lifecycleState:desc":
+		return db.Order(hostOrderLifecycleStateDesc), nil
+	case "connectivityState:asc":
+		return db.Order(hostOrderConnectivityStateAsc), nil
+	case "connectivityState:desc":
+		return db.Order(hostOrderConnectivityStateDesc), nil
+	case "sourceType:asc":
+		return db.Order(hostOrderSourceTypeAsc), nil
+	case "sourceType:desc":
+		return db.Order(hostOrderSourceTypeDesc), nil
+	case "sshPort:asc":
+		return db.Order(hostOrderSSHPortAsc), nil
+	case "sshPort:desc":
+		return db.Order(hostOrderSSHPortDesc), nil
+	case "cpuCores:asc":
+		return db.Order(hostOrderCPUCoresAsc), nil
+	case "cpuCores:desc":
+		return db.Order(hostOrderCPUCoresDesc), nil
+	case "memoryGb:asc":
+		return db.Order(hostOrderMemoryGbAsc), nil
+	case "memoryGb:desc":
+		return db.Order(hostOrderMemoryGbDesc), nil
+	case "diskGb:asc":
+		return db.Order(hostOrderDiskGbAsc), nil
+	case "diskGb:desc":
+		return db.Order(hostOrderDiskGbDesc), nil
+	case "businessScopeName:asc":
+		return db.Order(hostOrderBusinessScopeNameAsc), nil
+	case "businessScopeName:desc":
+		return db.Order(hostOrderBusinessScopeNameDesc), nil
+	case "connectivityObserved:asc":
+		return db.Order(hostOrderConnectivityObservedAsc), nil
+	case "connectivityObserved:desc":
+		return db.Order(hostOrderConnectivityObservedDesc), nil
+	case "createdAt:asc":
+		return db.Order(hostOrderCreatedAtAsc), nil
+	case "createdAt:desc":
+		return db.Order(hostOrderCreatedAtDesc), nil
+	case "updatedAt:asc":
+		return db.Order(hostOrderUpdatedAtAsc), nil
+	case "updatedAt:desc":
+		return db.Order(hostOrderUpdatedAtDesc), nil
+	default:
+		return nil, errors.New("common.param_invalid")
+	}
+}
+
+func (s *HostService) resolveGroupMemberIDs(query HostListQuery, dataScope *common.DataScopeReq) ([]uint64, error) {
+	index, err := s.loadGroupIndex()
+	if err != nil {
+		return nil, err
+	}
+	group, ok := index.groupsByID[query.GroupID]
+	if !ok {
+		return nil, errors.New("cmdbgroup.not_found")
+	}
+	candidateQuery := applyHostListFilters(s.hostQuery(dataScope), HostListQuery{
+		Keyword:           query.Keyword,
+		Status:            query.Status,
+		LifecycleState:    query.LifecycleState,
+		ConnectivityState: query.ConnectivityState,
+		SourceType:        query.SourceType,
+		OS:                query.OS,
+		BusinessScopeID:   query.BusinessScopeID,
+		DeptID:            query.DeptID,
+		LabelKey:          query.LabelKey,
+		LabelValue:        query.LabelValue,
+	})
+	var candidates []Host
+	if err := candidateQuery.Select("id, label_values").Find(&candidates).Error; err != nil {
+		return nil, err
+	}
+	memberIDs := make([]uint64, 0, len(candidates))
+	for _, candidate := range candidates {
+		if hostGroupConditionChainMatchesLabel(group, index.groupsByID, candidate.LabelValues) {
+			memberIDs = append(memberIDs, candidate.ID)
+		}
+	}
+	return memberIDs, nil
 }
 
 func (s *HostService) GetByID(id uint64, dataScope *common.DataScopeReq) (*HostResponse, error) {
@@ -235,6 +424,10 @@ func allowedHostDeptIDs(dataScope *common.DataScopeReq) []uint64 {
 func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes ...*common.DataScopeReq) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
+	}
+	normalizeHostCreateRequest(&req)
+	if err := validateHostCreateRequest(req); err != nil {
+		return nil, err
 	}
 	dataScope := firstHostDataScope(dataScopes)
 	deptID, err := validateHostDept(req.DeptID, dataScope)
@@ -318,9 +511,16 @@ func (s *HostService) Update(id uint64, req UpdateHostRequest, updatedBy string,
 	if req.BusinessScopeID != nil {
 		return nil, errors.New("cmdbhost.ownership_command_required")
 	}
+	normalizeHostUpdateRequest(&req)
+	if err := validateHostUpdateRequest(req); err != nil {
+		return nil, err
+	}
 	host, err := s.findHostForUpdate(id, dataScope)
 	if err != nil {
 		return nil, err
+	}
+	if req.ExpectedStateVersion > 0 && host.StateVersion != req.ExpectedStateVersion {
+		return nil, errors.New(errHostStateStale)
 	}
 	updates, err := s.buildHostUpdates(id, req, host, dataScope)
 	if err != nil {
@@ -328,9 +528,18 @@ func (s *HostService) Update(id uint64, req UpdateHostRequest, updatedBy string,
 	}
 	updates["updated_by"] = updatedBy
 	updates["updated_at"] = time.Now()
+	updates["state_version"] = gorm.Expr(stateVersionIncrementExpr)
 
-	if err := s.db.Model(host).Updates(updates).Error; err != nil {
-		return nil, err
+	query := s.hostQuery(dataScope).Where(idWhereClause, id)
+	if req.ExpectedStateVersion > 0 {
+		query = query.Where("state_version = ?", req.ExpectedStateVersion)
+	}
+	result := query.Updates(updates)
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	if result.RowsAffected != 1 {
+		return nil, errors.New(errHostStateStale)
 	}
 	return s.finishHostResponse(host, id, dataScope)
 }
@@ -662,7 +871,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		return nil, err
 	}
 
-	addr := fmt.Sprintf("%s:%d", host.IP, s.effectiveSSHPort(host.SSHPort))
+	addr := collectDialAddress(host.IP, s.effectiveSSHPort(host.SSHPort))
 	config := &ssh.ClientConfig{
 		User:            sshUser,
 		Auth:            authMethods,
@@ -721,6 +930,10 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	}
 	resp := hostToResponse(&host, groupIndex)
 	return &resp, nil
+}
+
+func collectDialAddress(ip string, port int) string {
+	return net.JoinHostPort(ip, strconv.Itoa(port))
 }
 
 func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.DataScopeReq) error {

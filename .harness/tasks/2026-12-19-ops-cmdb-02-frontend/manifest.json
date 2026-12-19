@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-frontend",
+  "title": "CMDB-02 前端主机资产管理体验补全",
+  "goal": "在不引入新 UI 组件库/状态框架的前提下完善 CMDB 主机列表筛选/排序/导入预览/批量结果反馈，详情生命周期与连接状态展示及分配/维护/退役操作，同步 5 locale 与 fallback 资源并补齐单测与 smoke。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "parentTask": "2026-12-19-ops-cmdb-phase1",
+  "dependencies": ["2026-12-19-ops-cmdb-02-backend"],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-frontend.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "DESIGN.md"
+  ],
+  "scope": {
+    "in": [
+      "host/api.ts 增加过滤/排序查询字段、stateVersion/expectedStateVersion、previewHosts 与 transitionHostState",
+      "CmdbHostList 增加连接/分组/标签/来源筛选、Arco 表格服务端排序、导入预览弹窗与确认、批量删除逐项成功/失败反馈，列表列聚焦资产识别",
+      "CmdbHostDetail 展示 lifecycleState/connectivityState/createdAt/updatedAt，基于 host:status 提供分配/维护/退役确认操作并按 stateVersion 发送 CAS",
+      "新增 hostListQuery 纯函数与单测；5 种 locale JSON 与 i18n resources/business fallback 同步新 key；修正 offline 误译",
+      "扩展 Playwright CMDB smoke 覆盖导入预览确认、生命周期操作与 API 安全校验"
+    ],
+    "out": [
+      "引入新 UI 组件库/状态管理框架、复制 Base 组件或破坏设计 token",
+      "重写 Group/Label 页面、实现 WebShell/SFTP/远程命令/巡检 UI",
+      "新增无后端能力的占位按钮或前端 mock 替代真实 API"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "frontend/src/modules/business/cmdb/host/hostListQuery.ts",
+      "frontend/tests/unit/business/cmdb/hostListQuery.test.ts"
+    ],
+    "modify": [
+      "frontend/src/modules/business/cmdb/host/api.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbHostList.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/cmdb/host/statusTone.ts",
+      "frontend/src/modules/business/cmdb/cmdb.css",
+      "frontend/src/modules/business/cmdb/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts",
+      "frontend/tests/unit/business/cmdb/statusTone.test.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/frontend/**",
+      "frontend/src/modules/business/{deploy,filedist,k8s,observability,service,bizscope}/** 产品行为",
+      "frontend/src/core/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": ["behaviour", "runtime-quality", "maintainability", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 列表筛选/排序严格走后端参数，非法排序字段由后端拒绝；清空筛选恢复默认列表；Loading/Empty/Error/无权限行为保持。",
+    "A2 CSV 导入先展示预览（总数/新增/更新/错误行），存在错误行时禁止确认，确认后展示真实导入结果并刷新列表。",
+    "A3 详情展示生命周期/连接状态/创建更新时间，分配/维护/退役操作需确认且发送 expectedStateVersion；失败显示可理解错误。",
+    "A4 批量删除逐项结果反馈（全部成功/部分失败/全部失败），不伪装成功。",
+    "A5 5 locale 与 fallback 同步且不出现原始 cmdb i18n key；type-check/eslint/vitest/build/smoke 通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd frontend && npm run type-check",
+      "cd frontend && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb",
+      "cd frontend && npx vitest run tests/unit/business/cmdb",
+      "cd frontend && npm run build",
+      "cd frontend && npm run test:smoke:business:cmdb"
+    ],
+    "runtimeEvidence": [
+      "npm run build 含 prebuild 设计 token/arch/i18n/UI contract/contrast 等检查；Playwright CMDB smoke 13/13 通过并产出导入预览/生命周期截图。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/review.md"
+  },
+  "humanGates": [
+    "任务书授权 CMDB-02 前端范围内直接实施；复用 Base 设计系统与现有组件，不新增依赖。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-frontend/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-frontend.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

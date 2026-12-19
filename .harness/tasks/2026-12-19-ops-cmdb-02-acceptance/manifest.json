@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-acceptance",
+  "title": "CMDB-02 端到端回归、质量门禁与验收归档",
+  "goal": "在本地真实 MySQL/Redis/真实后端与前端构建上执行 CMDB-02 回归：后端真实 MySQL 测试与 CGO -race、前端 type-check/lint/unit/build、Playwright CMDB smoke 13 用例、harness 任务/evidence/review/docs/encoding 门禁，归档最终交付报告并完成独立只读评审核对。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "parentTask": "2026-12-19-ops-cmdb-phase1",
+  "dependencies": [
+    "2026-12-19-ops-cmdb-01-review",
+    "2026-12-19-ops-cmdb-02-backend",
+    "2026-12-19-ops-cmdb-02-frontend"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "重新构建并启动本地 pantheon-ops 后端（127.0.0.1:8080，MySQL/Redis health 校验）",
+      "执行后端 CMDB 四包测试与 CGO_ENABLED=1 -race、前端 type-check/lint/unit/build、Playwright CMDB smoke 13 用例",
+      "执行 harness task-packet/evidence/review/docs/structure/encoding 等门禁并归档 commands/summary/review",
+      "复核任务书 DoD 与最终交付报告 12 问，登记未执行命令/环境限制/残留 P2"
+    ],
+    "out": [
+      "推送到 main、自动合并 PR、修改 Base 仓库",
+      "将未执行测试标记为通过；将本地 mock 代替真实后端/数据库证据"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-19-ops-cmdb-02-acceptance/manifest.json",
+      "docs/harness/tasks/2026-12-19-ops-cmdb-02-acceptance.task.md",
+      ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/** 与 frontend/src/modules/business/** 之外的产品行为"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": ["behaviour", "runtime-quality", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 本地真实后端 health（database/migrations/redis）ok，新构建二进制包含 preview/state 路由。",
+    "A2 go test CMDB 四包与 CGO -race 通过；frontend type-check/eslint/vitest/build 通过；Playwright CMDB smoke 13/13 通过。",
+    "A3 任务包、evidence、review、docs frontmatter、encoding、structure 等 harness 门禁通过；TASK_INDEX 与 manifest 一致。",
+    "A4 未执行/环境限制如实记录（真机 115 未重复连接、未跑全仓库所有模块 smoke、未 push/PR），最终报告回答任务书 12 问。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "pwsh 启动/重启本地后端并校验 http://127.0.0.1:8080/api/v1/health",
+      "cd backend && go test -count=1 ./modules/business/cmdb/...",
+      "cd backend && PATH=MinGW64; CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run build",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write",
+      "npm run check:task-packet / check:harness-evidence / check:harness-review / check:docs-frontmatter / check:encoding / check:structure"
+    ],
+    "runtimeEvidence": [
+      "本地 8080 真实服务 health OK；CMDB smoke 13/13；后端 race 4 包 PASS；前端 build/unit PASS；harness 门禁 PASS。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/review.md"
+  },
+  "runtimeGap": "真机 115 SSH 采集/指纹与全仓库所有业务 smoke 未在本批次重复执行；沿用既有 2026-12-17/2026-12-18 evidence 并记录限制。未 push/main/合并 PR。",
+  "humanGates": [
+    "任务书授权本地验证与 evidence 归档；未授权自动合并 PR 或推送 main。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

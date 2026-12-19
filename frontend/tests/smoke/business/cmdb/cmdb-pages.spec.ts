@@ -201,6 +201,88 @@ test.describe('CMDB Host Management', () => {
     await page.screenshot({ path: testInfo.outputPath('cmdb-host-detail.png'), fullPage: true });
   });
 
+  test('host import previews rows before writing and then imports them', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-import-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+
+    const csv = [
+      'hostname,ip,sshPort,os,osVersion,cpuCores,memoryGb,diskGb,labels,businessScopeCode,deptId,owner,status,remark',
+      `${token}-preview,10.249.12.34,22,linux,Ubuntu 24.04,2,4,50,env=test,,,cmdb-smoke,pending,${token}`,
+    ].join('\n');
+    try {
+      await page.goto('/business/cmdb/host', { waitUntil: 'networkidle' });
+      await page.locator('input[type="file"]').first().setInputFiles({
+        name: 'cmdb-hosts.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(csv, 'utf8'),
+      });
+      const modal = page.locator('.arco-modal:visible');
+      await expect(modal).toContainText('导入预览');
+      await expect(modal).toContainText('将新增');
+      await expect(modal).toContainText('1');
+      await modal.getByRole('button', { name: '确认导入' }).click();
+      const resultModal = page.locator('.arco-modal:visible').last();
+      await expect(resultModal).toBeVisible();
+      await resultModal.getByRole('button', { name: '确定' }).click();
+      await expect(page.locator('.arco-modal:visible')).toHaveCount(0);
+      await page.locator('.search-toolbar input').first().fill(token);
+      await expect(page.getByRole('row').filter({ hasText: `${token}-preview` }).first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-import-preview.png'), fullPage: true });
+    } finally {
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('host lifecycle actions assign, maintain and retire from detail', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-lifecycle-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: token,
+            ip: `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            owner: 'cmdb-smoke',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+      await page.goto(`/business/cmdb/host/${hostId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: '分配' }).click();
+      await page.getByRole('button', { name: '确定' }).last().click();
+      await expect(page.getByText('主机状态已更新')).toBeVisible();
+      await expect(page.getByText('已分配').first()).toBeVisible();
+
+      await page.getByRole('button', { name: '进入维护' }).click();
+      await page.getByRole('button', { name: '确定' }).last().click();
+      await expect(page.getByText('维护中').first()).toBeVisible();
+
+      await page.getByRole('button', { name: '退役' }).click();
+      await page.getByRole('button', { name: '确定' }).last().click();
+      await expect(page.getByText('已退役').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-lifecycle-retired.png'), fullPage: true });
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
   test('host detail lists its service instance and the business scope counts it', async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const login = await loginByApi(request, adminCredentials);
@@ -689,6 +771,81 @@ test.describe('CMDB Business API Smoke', () => {
       }
       for (const id of hostIds.reverse()) {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${id}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('host list query validation and CSV preview enforce server-side rules', async ({ request }) => {
+    const login = await loginByApi(request, adminCredentials);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-query-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-b`,
+            ip: `10.247.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            labels: [{ key: 'env', val: token }],
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+
+      const sorted = await expectBusinessSuccess<CmdbHostList>(
+        await request.get(
+          `${apiBaseUrl}/business/cmdb/hosts?keyword=${token}&connectivityState=unknown&sortBy=hostname&sortOrder=asc&page=1&pageSize=10`,
+          { headers },
+        ),
+      );
+      expect(sorted.items.map((item) => item.id)).toEqual([hostId]);
+
+      const invalidSortResp = await request.get(
+        `${apiBaseUrl}/business/cmdb/hosts?sortBy=id%3Bdrop&sortOrder=asc`,
+        { headers },
+      );
+      const invalidSortPayload = (await invalidSortResp.json()) as ApiEnvelope<unknown>;
+      expect(invalidSortPayload.code).not.toBe(200);
+
+      const csv = [
+        'hostname,ip,sshPort,os,osVersion,cpuCores,memoryGb,diskGb,labels,businessScopeCode,deptId,owner,status,remark',
+        `${token}-upload,10.247.200.200,22,linux,Ubuntu 24.04,2,4,50,env=${token},,,cmdb-query,pending,${token}`,
+        `${token}-invalid,999.1.1.1,22,linux,,,,,,,,,,`,
+      ].join('\n');
+      const previewResp = await request.post(`${apiBaseUrl}/business/cmdb/hosts/import/preview`, {
+        headers,
+        multipart: {
+          file: {
+            name: 'cmdb-hosts.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from(csv, 'utf8'),
+          },
+        },
+      });
+      const preview = await expectBusinessSuccess<{
+        total: number;
+        create: number;
+        update: number;
+        failed: number;
+        applied: boolean;
+      }>(previewResp);
+      expect(preview.applied).toBe(false);
+      expect(preview.total).toBe(2);
+      expect(preview.create).toBe(1);
+      expect(preview.failed).toBeGreaterThanOrEqual(1);
+      const beforeImport = await expectBusinessSuccess<CmdbHostList>(
+        await request.get(`${apiBaseUrl}/business/cmdb/hosts?keyword=${token}-upload&page=1&pageSize=10`, { headers }),
+      );
+      expect(beforeImport.total).toBe(0);
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
       }
       await cleanupCmdbFixture(request, headers, token);
     }

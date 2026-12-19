@@ -40,7 +40,7 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		{"business:cmdb:host:detail", []permissionroutes.Route{{Method: "GET", Path: cmdbHostDetailRoutePath}}},
 		{"business:cmdb:host:create", []permissionroutes.Route{{Method: "POST", Path: "/api/v1/business/cmdb/hosts"}}},
 		{"business:cmdb:host:export", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/export"}}},
-		{"business:cmdb:host:import", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"}}},
+		{"business:cmdb:host:import", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import/preview"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			verifyHostPermRouteCase(t, tc, seedKeys, actualRoutes)

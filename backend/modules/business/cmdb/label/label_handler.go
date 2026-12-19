@@ -67,6 +67,8 @@ func (h *LabelHandler) ListOptions(c *gin.Context) {
 }
 
 func (h *LabelHandler) Create(c *gin.Context) {
+	common.SetAuditMetadata(c, "新建主机标签", common.BusinessInsert)
+
 	var req CreateLabelSchemaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -81,6 +83,8 @@ func (h *LabelHandler) Create(c *gin.Context) {
 }
 
 func (h *LabelHandler) Update(c *gin.Context) {
+	common.SetAuditMetadata(c, "编辑主机标签", common.BusinessUpdate)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -101,6 +105,8 @@ func (h *LabelHandler) Update(c *gin.Context) {
 }
 
 func (h *LabelHandler) Delete(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除主机标签", common.BusinessDelete)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

@@ -31,6 +31,7 @@ var hostImportStatuses = map[string]struct{}{
 }
 
 type hostImportRow struct {
+	RowNumber         int
 	Hostname          string
 	IP                string
 	SSHPort           int
@@ -75,26 +76,17 @@ func (s *HostService) Export(query HostListQuery, dataScope *common.DataScopeReq
 		return nil, common.NewBadRequest("database.not_initialized")
 	}
 
-	db := s.hostQuery(dataScope)
-	if keyword := strings.TrimSpace(query.Keyword); keyword != "" {
-		like := "%" + common.EscapeLikePattern(keyword) + "%"
-		db = db.Where("hostname LIKE ? OR ip LIKE ?", like, like)
+	db, err := s.filteredHostQuery(query, dataScope)
+	if err != nil {
+		return nil, err
 	}
-	if query.Status != "" {
-		db = db.Where("status = ?", query.Status)
-	}
-	if query.OS != "" {
-		db = db.Where("os = ?", query.OS)
-	}
-	if query.BusinessScopeID > 0 {
-		db = db.Where("business_scope_id = ?", query.BusinessScopeID)
-	}
-	if query.DeptID > 0 {
-		db = db.Where("dept_id = ?", query.DeptID)
+	ordered, err := applyHostListOrder(db, query)
+	if err != nil {
+		return nil, err
 	}
 
 	var hosts []Host
-	if err := db.Order("id DESC").Limit(maxHostExportRows).Find(&hosts).Error; err != nil {
+	if err := ordered.Limit(maxHostExportRows).Find(&hosts).Error; err != nil {
 		return nil, err
 	}
 
@@ -155,50 +147,97 @@ func (s *HostService) BuildImportTemplate() *impexp.CSVFile {
 }
 
 // Import 解析并校验主机 CSV，在全部记录合法后通过单一事务创建或更新主机。
+// Preview validates a host CSV upload without writing any rows. It shares the
+// same parser and tenant/DataScope checks as Import so the preview cannot
+// promise an import that would later be rejected.
+func (s *HostService) Preview(records [][]string, dataScope *common.DataScopeReq) (*ImportPreview, error) {
+	result, rows, err := s.prepareHostImport(records, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	preview := &ImportPreview{
+		Total:  len(rows),
+		Errors: make([]ImportRowError, 0, len(result.Errors)),
+	}
+	errorRows := make(map[int]bool, len(result.Errors))
+	for _, item := range result.Errors {
+		if item.Row > 0 {
+			errorRows[item.Row] = true
+		}
+		preview.Errors = append(preview.Errors, ImportRowError{
+			Row:     item.Row,
+			Field:   item.Field,
+			Message: item.Message,
+		})
+	}
+	preview.Failed = len(errorRows)
+	if preview.Failed == 0 && result.Failed > 0 {
+		// File/header-level errors carry row 0 and are still failures.
+		preview.Failed = result.Failed
+	}
+	for i := range rows {
+		if errorRows[rows[i].RowNumber] {
+			continue
+		}
+		if rows[i].Existing != nil {
+			preview.Update++
+		} else {
+			preview.Create++
+		}
+	}
+	return preview, nil
+}
+
 func (s *HostService) Import(records [][]string, dataScope *common.DataScopeReq, createdBy string) (*impexp.ImportResult, error) {
-	result := &impexp.ImportResult{
-		Applied: false,
-		Errors:  []impexp.ImportError{},
-	}
-	if s.db == nil {
-		return nil, common.ErrDatabaseNotInitialized
-	}
-	if len(records) == 0 {
-		impexp.AppendImportError(result, 0, "file", "import.file.empty")
-		return result, nil
-	}
-
-	headerIndex := impexp.BuildHeaderIndex(records)
-	impexp.RequireHeaders(result, headerIndex, "hostname", "ip", "os")
-	if result.Failed > 0 {
-		return result, nil
-	}
-
-	existingByIP, err := s.loadHostsForImport(dataScope)
+	result, rows, err := s.prepareHostImport(records, dataScope)
 	if err != nil {
 		return nil, err
 	}
-	tenantIPs, err := s.loadTenantHostIPsForImport()
-	if err != nil {
-		return nil, err
-	}
-	scopeCodes := extractHostImportScopeCodes(records, headerIndex)
-	scopesByCode, err := s.loadHostImportScopes(scopeCodes, dataScope)
-	if err != nil {
-		return nil, err
-	}
-
-	rows := parseHostImportRows(records, headerIndex, result, existingByIP, tenantIPs, scopesByCode, dataScope)
-
 	if result.Failed > 0 {
 		return result, nil
 	}
 	if err := s.applyHostImportRows(result, rows, createdBy); err != nil {
 		return nil, err
 	}
-
 	result.Applied = true
 	return result, nil
+}
+
+func (s *HostService) prepareHostImport(records [][]string, dataScope *common.DataScopeReq) (*impexp.ImportResult, []hostImportRow, error) {
+	result := &impexp.ImportResult{
+		Applied: false,
+		Errors:  []impexp.ImportError{},
+	}
+	if s.db == nil {
+		return nil, nil, common.ErrDatabaseNotInitialized
+	}
+	if len(records) == 0 {
+		impexp.AppendImportError(result, 0, "file", "import.file.empty")
+		return result, nil, nil
+	}
+
+	headerIndex := impexp.BuildHeaderIndex(records)
+	impexp.RequireHeaders(result, headerIndex, "hostname", "ip", "os")
+	if result.Failed > 0 {
+		return result, nil, nil
+	}
+
+	existingByIP, err := s.loadHostsForImport(dataScope)
+	if err != nil {
+		return nil, nil, err
+	}
+	tenantIPs, err := s.loadTenantHostIPsForImport()
+	if err != nil {
+		return nil, nil, err
+	}
+	scopeCodes := extractHostImportScopeCodes(records, headerIndex)
+	scopesByCode, err := s.loadHostImportScopes(scopeCodes, dataScope)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rows := parseHostImportRows(records, headerIndex, result, existingByIP, tenantIPs, scopesByCode, dataScope)
+	return result, rows, nil
 }
 
 func (s *HostService) loadHostsForImport(dataScope *common.DataScopeReq) (map[string]*Host, error) {
@@ -261,9 +300,10 @@ func parseHostImportRow(
 	dataScope *common.DataScopeReq,
 ) hostImportRow {
 	row := hostImportRow{
+		RowNumber: rowNumber,
 		Hostname:  strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "hostname")),
 		IP:        strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "ip")),
-		OS:        strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "os")),
+		OS:        strings.ToLower(strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "os"))),
 		OSVersion: strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "osVersion")),
 		Owner:     strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "owner")),
 		Status:    strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "status")),
@@ -280,11 +320,22 @@ func parseHostImportRow(
 	if row.OS == "" {
 		impexp.AppendImportError(result, rowNumber, "os", "cmdbhost.os_required")
 	}
+	validateHostImportScalarFields(&row, rowNumber, result)
+	if row.IP != "" {
+		if err := validateHostIP(row.IP); err != nil {
+			impexp.AppendImportError(result, rowNumber, "ip", "common.param_invalid")
+		}
+	}
 
 	sshPortRaw := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "sshPort"))
-	row.SSHPort = parseHostImportInt(sshPortRaw, rowNumber, "sshPort", result)
 	if sshPortRaw == "" {
 		row.SSHPort = 22
+	} else {
+		parsedPort, parseErr := impexp.ParseCSVInt(sshPortRaw)
+		row.SSHPort = parsedPort
+		if parseErr != nil || validateHostSSHPort(parsedPort, false) != nil {
+			impexp.AppendImportError(result, rowNumber, "sshPort", "common.param_invalid")
+		}
 	}
 	row.CPUCores = parseHostImportInt(
 		impexp.ReadCSVField(record, headerIndex, "cpuCores"),
@@ -292,23 +343,35 @@ func parseHostImportRow(
 		"cpuCores",
 		result,
 	)
+	if row.CPUCores < 0 {
+		impexp.AppendImportError(result, rowNumber, "cpuCores", "common.param_invalid")
+	}
 	row.MemoryGB = parseHostImportFloat(
 		impexp.ReadCSVField(record, headerIndex, "memoryGb"),
 		rowNumber,
 		"memoryGb",
 		result,
 	)
+	if !isFiniteNonNegative(row.MemoryGB) {
+		impexp.AppendImportError(result, rowNumber, "memoryGb", "common.param_invalid")
+	}
 	row.DiskGB = parseHostImportFloat(
 		impexp.ReadCSVField(record, headerIndex, "diskGb"),
 		rowNumber,
 		"diskGb",
 		result,
 	)
+	if !isFiniteNonNegative(row.DiskGB) {
+		impexp.AppendImportError(result, rowNumber, "diskGb", "common.param_invalid")
+	}
 	row.Labels = parseHostImportLabels(
 		impexp.ReadCSVField(record, headerIndex, "labels"),
 		rowNumber,
 		result,
 	)
+	if err := validateHostLabels(row.Labels); err != nil {
+		impexp.AppendImportError(result, rowNumber, "labels", "common.param_invalid")
+	}
 
 	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
 	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
@@ -327,6 +390,24 @@ func parseHostImportRow(
 		}
 	}
 	return row
+}
+
+func validateHostImportScalarFields(row *hostImportRow, rowNumber int, result *impexp.ImportResult) {
+	if len(row.Hostname) > maxHostnameLength {
+		impexp.AppendImportError(result, rowNumber, "hostname", "common.param_invalid")
+	}
+	if len(row.OS) > maxOSLength {
+		impexp.AppendImportError(result, rowNumber, "os", "common.param_invalid")
+	}
+	if len(row.OSVersion) > maxOSVersionLength {
+		impexp.AppendImportError(result, rowNumber, "osVersion", "common.param_invalid")
+	}
+	if len(row.Owner) > maxOwnerLength {
+		impexp.AppendImportError(result, rowNumber, "owner", "common.param_invalid")
+	}
+	if len(row.Remark) > maxRemarkLength {
+		impexp.AppendImportError(result, rowNumber, "remark", "common.param_invalid")
+	}
 }
 
 func applyHostImportScope(
@@ -486,11 +567,14 @@ func buildHostImportUpdates(row hostImportRow, labelsJSON []byte, createdBy stri
 		"dept_id":             row.DeptID,
 		"owner":               row.Owner,
 		"remark":              row.Remark,
+		"state_version":       gorm.Expr(stateVersionIncrementExpr),
 		"updated_by":          createdBy,
 		"updated_at":          time.Now(),
 	}
 	if row.Status != "" {
 		updates["status"] = row.Status
+		updates["lifecycle_state"] = hostLifecycleFromStatus(row.Status)
+		updates["connectivity_state"] = hostConnectivityFromStatus(row.Status)
 	}
 	return updates
 }
@@ -520,6 +604,8 @@ func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string,
 		DeptID:            row.DeptID,
 		Owner:             row.Owner,
 		Status:            status,
+		LifecycleState:    hostLifecycleFromStatus(status),
+		ConnectivityState: hostConnectivityFromStatus(status),
 		Remark:            row.Remark,
 		SourceType:        HostSourceImport,
 		StateVersion:      1,
@@ -530,4 +616,28 @@ func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string,
 		host.SSHPort = 22
 	}
 	return host
+}
+
+func hostLifecycleFromStatus(status string) string {
+	switch strings.TrimSpace(status) {
+	case HostLifecycleAssigned, hostStatusOnline, hostStatusOffline:
+		return HostLifecycleAssigned
+	case HostLifecycleMaintenance:
+		return HostLifecycleMaintenance
+	case HostLifecycleRetired:
+		return HostLifecycleRetired
+	default:
+		return HostLifecyclePending
+	}
+}
+
+func hostConnectivityFromStatus(status string) string {
+	switch strings.TrimSpace(status) {
+	case hostStatusOnline:
+		return HostConnectivityReachable
+	case hostStatusOffline:
+		return HostConnectivityUnreachable
+	default:
+		return HostConnectivityUnknown
+	}
 }
