@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase2-risk-closure",
+  "title": "CMDB Phase 2 风险收口：D-07～D-13",
+  "goal": "在 CMDB Phase 1 合并后，针对审查报告保留的 D-07～D-13 逐项关闭：独立凭据基础设施、采集运行模型与详情采集分区、trustNewHostKey 独立权限/审计、生命周期恢复与直接退役、批量标签调整 API、前端权限声明清理、CMDB canonical 错误 key 统一，并完成真实 MySQL/前端构建/Playwright smoke/证据与独立评审收口。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/cmdb",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-19-ops-cmdb-phase1"],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md",
+  "baseline": {
+    "mainCommit": "1a56ce0e761143cc42c947ebf40ed4d08220b70a",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/reviews/cmdb/CMDB-01-CURRENT-STATE-REVIEW.md",
+    "docs/reviews/cmdb/CMDB-01-RISK-CLOSURE.md"
+  ],
+  "scope": {
+    "in": [
+      "D-07 独立 business/credential 包承接凭据存储/加解密/Scope 可见性/解析；opsinit 直接注入 CMDB 解析器，Deploy 保持兼容委托",
+      "D-08 HostCollectionRun 模型、000054 迁移、Collect 运行记录、GET /hosts/:id/collection-runs、详情采集信息分区",
+      "D-09 独立 business:cmdb:host:trust-key 权限与 POST /hosts/:id/collect/trust-host-key 审计路由，普通 collect 拒绝携带 trustNewHostKey 的绕过",
+      "D-10 assigned 可直接 retire，新增 restore/unretire 恢复为 pending 与前端恢复操作",
+      "D-11 POST /hosts/batch/labels 逐项结果 API 与前端批量标签弹窗；Group 保持动态条件模型",
+      "D-12 移除前端未 seed 的 host/group/label:list 声明键并对齐 23 个有效权限键",
+      "D-13 CMDB Host/Group/Label canonical business.cmdb.* 错误 key 迁移、五语言资源同步、附录更新"
+    ],
+    "out": [
+      "修改 pantheon-base 或向 Base 写入 Ops 专属能力",
+      "WebShell/SFTP/远程命令/巡检中心/Agent",
+      "Group 持久成员表或远程批量命令",
+      "修改 FileDist/Deploy 业务语义（Deploy 仅保留凭据兼容委托与共享基础设施）"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/credential/model.go",
+      "backend/modules/business/credential/crypto.go",
+      "backend/modules/business/credential/service.go",
+      "backend/modules/business/credential/crypto_test.go",
+      "backend/modules/business/cmdb/host/host_phase2_risk_test.go",
+      "backend/modules/business/cmdb/group/group_handler_test.go",
+      "backend/modules/business/cmdb/label/label_handler_test.go",
+      "frontend/src/modules/business/cmdb/host/collectError.ts",
+      "frontend/tests/unit/business/cmdb/hostCollect.test.ts",
+      "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.up.sql",
+      "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.down.sql",
+      "backend/pkg/database/migrations/000054_cmdb_host_collection_run.up.sql",
+      "backend/pkg/database/migrations/000054_cmdb_host_collection_run.down.sql",
+      "docs/reviews/cmdb/CMDB-01-RISK-CLOSURE.md"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/**",
+      "backend/modules/business/deploy/deploy_credential.go",
+      "backend/modules/business/deploy/deploy_model.go",
+      "backend/modules/business/deploy/deploy_service.go",
+      "backend/modules/business/opsinit/cmdb_credential_adapter.go",
+      "backend/modules/business/opsinit/opsinit.go",
+      "business-overlay.json",
+      ".business-overlay-report.json",
+      "frontend/src/modules/business/cmdb/index.ts",
+      "frontend/src/modules/business/cmdb/host/api.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbHostList.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostDetail.tsx",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+      "docs/reviews/cmdb/CMDB-01-CURRENT-STATE-REVIEW.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "deliveryTier": "L2",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "runtime-quality", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 D-07～D-13 每一项在代码、测试、前端 i18n、文档附录与风险收口记录中有对应落点；未修改 Base。",
+    "A2 后端 CMDB + credential 真实 MySQL 测试与 CGO -race 通过；Deploy 凭据定向测试通过；新增迁移 000054 的 up/down 同步存在。",
+    "A3 前端 type-check、eslint、CMDB 单测、全量 unit、build 全量 prebuild 门禁通过；五语言 locale 键一致。",
+    "A4 真实本地后端 8080 + MySQL/Redis + Playwright CMDB smoke 14/14 通过，覆盖批量标签、采集运行记录、采集信息分区与恢复操作；截图归档 ui/。",
+    "A5 task packet/evidence/review/STATUS/TASK_INDEX/overlay 报告/编码/结构/文档门禁通过；无凭据/目标地址/私钥泄漏。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go test -count=1 ./modules/business/cmdb/... ./modules/business/credential/...",
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/... ./modules/business/credential/...",
+      "cd backend && go test -count=1 -run 'TestDeployCredential|TestUpdateCredential|TestDeleteCredential|TestDeployTenantIsolation' ./modules/business/deploy",
+      "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run test:unit && npm run build",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root .",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "本地真实后端 8080（迁移 health ok）+ Vite 5173 + MySQL/Redis：Playwright CMDB smoke 14/14 passed，新增 phase2 用例覆盖批量标签 API、采集失败运行记录、采集信息 UI、retired restore UI/API。",
+      "后端 CMDB 与 credential 包真实 MySQL + CGO -race 通过；Deploy 凭据定向测试通过；前端全量 79 文件 544 测试与 build 通过。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "最小改动逐项关闭 D-07～D-13，保持 Tenant/DataScope/权限边界与无密钥泄漏，记录真实验证结果",
+    "reviewerPosture": ["只读核对 D-07～D-13 落点与边界", "核对 Base 未改、CMDB 不依赖 Deploy/FileDist 业务实现", "核对 evidence 与截图无敏感信息并给出 machine-readable review"]
+  },
+  "humanGates": [
+    "用户明确要求处理后续风险 D-07～D-13；本次不修改 Base，不引入 WebShell/SFTP/远程命令/巡检中心。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/EXECUTION_QUEUE.md"
+    ]
+  }
+}

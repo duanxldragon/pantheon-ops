@@ -156,13 +156,13 @@ func parseGroupImportRow(
 	}
 
 	if row.Name == "" {
-		impexp.AppendImportError(result, rowNumber, "name", "business.cmdb.group.name_required")
+		impexp.AppendImportError(result, rowNumber, "name", "business.cmdb.group.nameRequired")
 	}
 
 	if row.Conditions != "" && row.Conditions != "[]" {
 		var testConditions []map[string]interface{}
 		if err := json.Unmarshal([]byte(row.Conditions), &testConditions); err != nil {
-			impexp.AppendImportError(result, rowNumber, "conditions", "business.cmdb.group.conditions_invalid_json")
+			impexp.AppendImportError(result, rowNumber, "conditions", "business.cmdb.group.invalidConditions")
 		}
 	}
 
@@ -230,7 +230,7 @@ func resolveGroupImportParent(result *impexp.ImportResult, row groupImportRow, e
 	}
 	parent, ok := existingByName[row.ParentName]
 	if !ok {
-		impexp.AppendImportError(result, row.RowNumber, "parentName", "cmdbgroup.parent_not_found")
+		impexp.AppendImportError(result, row.RowNumber, "parentName", "business.cmdb.group.parentNotFound")
 		return 0, false
 	}
 	return parent.ID, true

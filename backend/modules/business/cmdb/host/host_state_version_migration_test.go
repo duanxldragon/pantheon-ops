@@ -178,7 +178,7 @@ func testHostBackfillDownReapplyAndCAS(t *testing.T) {
 		Action:               host.HostTransitionRetire,
 		ExpectedStateVersion: 1,
 	}, "1", nil)
-	if err == nil || err.Error() != "cmdbhost.state.stale" {
+	if err == nil || err.Error() != "business.cmdb.host.stateStale" {
 		t.Fatalf("expected stale rejection after backfill, got %v", err)
 	}
 }

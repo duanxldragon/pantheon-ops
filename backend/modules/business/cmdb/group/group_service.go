@@ -15,8 +15,10 @@ import (
 )
 
 var (
-	ErrGroupHasChildren = errors.New("cmdbgroup.has_children")
-	ErrGroupCycle       = errors.New("cmdbgroup.parent_cycle")
+	// ErrGroupHasChildren is returned when deleting a group that still has children.
+	ErrGroupHasChildren = errors.New("business.cmdb.group.hasChildren")
+	// ErrGroupCycle is returned when a group parent would create a cycle.
+	ErrGroupCycle = errors.New("business.cmdb.group.parentCycle")
 )
 
 type GroupService struct {
@@ -82,7 +84,7 @@ func (s *GroupService) GetByID(id uint64, dataScope *common.DataScopeReq) (*Grou
 	var group Group
 	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbgroup.not_found")
+			return nil, errors.New("business.cmdb.group.notFound")
 		}
 		return nil, err
 	}
@@ -138,7 +140,7 @@ func (s *GroupService) Update(id uint64, req UpdateGroupRequest, dataScope *comm
 	var group Group
 	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbgroup.not_found")
+			return nil, errors.New("business.cmdb.group.notFound")
 		}
 		return nil, err
 	}
@@ -197,7 +199,7 @@ func (s *GroupService) Delete(id uint64) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errors.New("cmdbgroup.not_found")
+		return errors.New("business.cmdb.group.notFound")
 	}
 	return nil
 }
@@ -209,7 +211,7 @@ func (s *GroupService) GetMembers(id uint64, dataScope *common.DataScopeReq) ([]
 	var group Group
 	if err := s.tenantScoped(s.db).First(&group, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil, errors.New("cmdbgroup.not_found")
+			return nil, nil, errors.New("business.cmdb.group.notFound")
 		}
 		return nil, nil, err
 	}
@@ -260,7 +262,7 @@ func (s *GroupService) validateParent(currentID, parentID uint64) error {
 	var parent Group
 	if err := s.tenantScoped(s.db).First(&parent, parentID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("cmdbgroup.parent_not_found")
+			return errors.New("business.cmdb.group.parentNotFound")
 		}
 		return err
 	}
@@ -405,19 +407,19 @@ func validateConditions(expr ConditionExpression) error {
 		operator = "AND"
 	}
 	if operator != "AND" && operator != "OR" {
-		return errors.New("cmdbgroup.invalid_conditions")
+		return errors.New("business.cmdb.group.invalidConditions")
 	}
 	if len(expr.Rules) == 0 {
-		return errors.New("cmdbgroup.invalid_conditions")
+		return errors.New("business.cmdb.group.invalidConditions")
 	}
 	for _, rule := range expr.Rules {
 		if strings.TrimSpace(rule.Key) == "" || strings.TrimSpace(rule.Val) == "" {
-			return errors.New("cmdbgroup.invalid_conditions")
+			return errors.New("business.cmdb.group.invalidConditions")
 		}
 		switch strings.TrimSpace(rule.Op) {
 		case "eq", "neq", "in", "notIn":
 		default:
-			return errors.New("cmdbgroup.invalid_conditions")
+			return errors.New("business.cmdb.group.invalidConditions")
 		}
 	}
 	return nil

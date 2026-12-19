@@ -105,7 +105,7 @@ func TestGroupServiceImportRejectsUnknownParent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("import unknown parent: %v", err)
 	}
-	if !hasGroupImportError(result.Errors, "cmdbgroup.parent_not_found") {
+	if !hasGroupImportError(result.Errors, "business.cmdb.group.parentNotFound") {
 		t.Fatalf("expected parent_not_found, got %+v", result.Errors)
 	}
 	var count int64
@@ -153,7 +153,7 @@ func TestGroupServiceImportRejectsInvalidConditions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("import invalid conditions: %v", err)
 	}
-	if result.Applied || !hasGroupImportError(result.Errors, "business.cmdb.group.conditions_invalid_json") {
+	if result.Applied || !hasGroupImportError(result.Errors, "business.cmdb.group.invalidConditions") {
 		t.Fatalf("expected conditions_invalid_json, got %+v", result.Errors)
 	}
 }

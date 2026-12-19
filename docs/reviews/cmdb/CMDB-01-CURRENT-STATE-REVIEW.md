@@ -181,3 +181,7 @@ updated_at: 2026-12-19
 ## 审查结论
 
 CMDB 现有 Host/Group/Label/BizScope/采集链路基础健全，租户/DataScope/权限与指纹 fail-closed 设计成立；本批次已以最小改动补齐服务端查询/排序/校验/并发保护/CSV 预览/审计/生命周期交互与逐项批量反馈，所有改动有对应代码、测试与任务 evidence。CMDB-01 审查通过，可作为 CMDB-02 实施与后续批次基线。
+
+## Phase 2 风险收口（2026-12-20 追加）
+
+第 9 节保留的 D-07～D-13 已在后续批次逐项收口，详见 `docs/reviews/cmdb/CMDB-01-RISK-CLOSURE.md` 与 `.harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/`。本记录保留原审查时间点结论，不做追溯改写。

@@ -31,6 +31,8 @@ const (
 	HostTransitionAssign      = "assign"
 	HostTransitionMaintenance = "maintenance"
 	HostTransitionRetire      = "retire"
+	HostTransitionRestore     = "restore"
+	HostTransitionUnretire    = "unretire"
 	// HostSourceManual marks inventory maintained by hand; HostSourceImport marks
 	// rows materialised by a CSV import. Collection does not change provenance.
 	HostSourceManual = "manual"
@@ -38,8 +40,8 @@ const (
 
 	HostTransitionConnectivity = "connectivity"
 
-	errHostStateInvalid = "cmdbhost.state.invalid"
-	errHostStateStale   = "cmdbhost.state.stale"
+	errHostStateInvalid = "business.cmdb.host.stateInvalid"
+	errHostStateStale   = "business.cmdb.host.stateStale"
 )
 
 // normalizedHostSource keeps legacy rows (created before source_type existed)
@@ -59,7 +61,7 @@ func (s *HostService) TransitionState(id uint64, req HostStateTransitionRequest,
 	var row Host
 	if err := s.hostQuery(dataScope).First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbhost.not_found")
+			return nil, errors.New("business.cmdb.host.notFound")
 		}
 		return nil, err
 	}
@@ -102,12 +104,16 @@ func hostStateTransitionUpdates(lifecycle, connectivity string, observedAt *time
 }
 
 func (s *HostService) resolveHostStateTarget(row *Host, req HostStateTransitionRequest, dataScope *common.DataScopeReq) (string, string, *time.Time, error) {
-	if strings.TrimSpace(req.Action) == HostTransitionConnectivity {
+	action := strings.TrimSpace(req.Action)
+	if action == HostTransitionConnectivity {
 		return s.resolveHostConnectivityTarget(row, req)
 	}
-	lifecycle, err := s.resolveHostLifecycleTarget(row, strings.TrimSpace(req.Action), dataScope)
+	lifecycle, err := s.resolveHostLifecycleTarget(row, action, dataScope)
 	if err != nil {
 		return "", "", nil, err
+	}
+	if action == HostTransitionRestore || action == HostTransitionUnretire {
+		return lifecycle, HostConnectivityUnknown, nil, nil
 	}
 	return lifecycle, row.ConnectivityState, row.ConnectivityObservedAt, nil
 }
@@ -129,6 +135,14 @@ func (s *HostService) resolveHostLifecycleTarget(row *Host, action string, dataS
 			return "", err
 		}
 		return HostLifecycleRetired, nil
+	case HostTransitionRestore, HostTransitionUnretire:
+		if row.LifecycleState != HostLifecycleRetired {
+			return "", errors.New(errHostStateInvalid)
+		}
+		if err := s.ensureHostHasNoActiveReferences(row, dataScope); err != nil {
+			return "", err
+		}
+		return HostLifecyclePending, nil
 	default:
 		return "", errors.New(errHostStateInvalid)
 	}
@@ -146,9 +160,13 @@ func (s *HostService) resolveHostConnectivityTarget(row *Host, req HostStateTran
 }
 
 func (s *HostService) ensureHostRetirable(row *Host, dataScope *common.DataScopeReq) error {
-	if !oneOfHostState(row.LifecycleState, HostLifecyclePending, HostLifecycleMaintenance) {
+	if !oneOfHostState(row.LifecycleState, HostLifecyclePending, HostLifecycleAssigned, HostLifecycleMaintenance) {
 		return errors.New(errHostStateInvalid)
 	}
+	return s.ensureHostHasNoActiveReferences(row, dataScope)
+}
+
+func (s *HostService) ensureHostHasNoActiveReferences(row *Host, dataScope *common.DataScopeReq) error {
 	if s.serviceRefs == nil {
 		return nil
 	}
@@ -157,7 +175,7 @@ func (s *HostService) ensureHostRetirable(row *Host, dataScope *common.DataScope
 		return err
 	}
 	if active {
-		return errors.New("cmdbhost.active_service_reference")
+		return errors.New("business.cmdb.host.activeServiceReference")
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
@@ -12,9 +13,21 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
-	hostIDRoute     = "/hosts/:id"
+	msgParamInvalid         = "common.param_invalid"
+	hostIDRoute             = "/hosts/:id"
+	hostCollectionRunsRoute = "/api/v1/business/cmdb/hosts/:id/collection-runs"
+	hostCollectTrustRoute   = "/hosts/:id/collect/trust-host-key"
+	hostBatchLabelsRoute    = "/hosts/batch/labels"
 )
+
+func failHostError(c *gin.Context, err error, fallback string) {
+	key := strings.TrimSpace(common.ErrMessage(err))
+	if strings.HasPrefix(key, "business.cmdb.") {
+		common.Fail(c, common.CodeError, key)
+		return
+	}
+	common.FailWithError(c, common.CodeError, err, fallback)
+}
 
 type HostHandler struct {
 	service *HostService
@@ -36,12 +49,15 @@ func (h *HostHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/hosts/export", h.Export)
 	r.GET("/hosts/import-template", h.DownloadImportTemplate)
 	r.GET(hostIDRoute, h.GetByID)
+	r.GET("/hosts/:id/collection-runs", h.ListCollectionRuns)
 	r.POST("/hosts", h.Create)
+	r.POST(hostBatchLabelsRoute, h.BatchUpdateLabels)
 	r.POST("/hosts/import/preview", h.PreviewImport)
 	r.POST("/hosts/import", h.Import)
 	r.PUT(hostIDRoute, h.Update)
 	r.DELETE(hostIDRoute, h.Delete)
 	r.POST("/hosts/:id/collect", h.Collect)
+	r.POST(hostCollectTrustRoute, h.CollectTrustHostKey)
 	r.PATCH("/hosts/:id/status", h.UpdateStatus)
 	r.PATCH("/hosts/:id/state", h.TransitionState)
 }
@@ -54,7 +70,7 @@ func (h *HostHandler) List(c *gin.Context) {
 	}
 	resp, err := h.svc(c).List(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.list_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -71,7 +87,7 @@ func (h *HostHandler) Export(c *gin.Context) {
 	}
 	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.export_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -94,7 +110,7 @@ func (h *HostHandler) PreviewImport(c *gin.Context) {
 	}
 	preview, err := h.svc(c).Preview(records, common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdbhost.import_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, preview)
@@ -111,7 +127,7 @@ func (h *HostHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc(c).Import(records, common.GetDataScope(c), createdBy)
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdbhost.import_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, result)
@@ -149,10 +165,31 @@ func (h *HostHandler) GetByID(c *gin.Context) {
 	}
 	resp, err := h.svc(c).GetByID(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.not_found")
+		failHostError(c, err, "business.cmdb.host.notFound")
 		return
 	}
 	common.Success(c, resp)
+}
+
+// ListCollectionRuns returns recent redacted collection runs for one host.
+func (h *HostHandler) ListCollectionRuns(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	limit := 5
+	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
+		if parsed, parseErr := strconv.Atoi(raw); parseErr == nil {
+			limit = parsed
+		}
+	}
+	items, err := h.svc(c).ListCollectionRuns(id, limit, common.GetDataScope(c))
+	if err != nil {
+		failHostError(c, err, "business.cmdb.host.notFound")
+		return
+	}
+	common.Success(c, CollectionRunListResponse{Items: items})
 }
 
 func (h *HostHandler) Create(c *gin.Context) {
@@ -170,7 +207,25 @@ func (h *HostHandler) Create(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).Create(req, createdBy, dataScope)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.create_failed")
+		failHostError(c, err, "request.failed")
+		return
+	}
+	common.Success(c, resp)
+}
+
+// BatchUpdateLabels applies add/remove label operations with per-host results.
+func (h *HostHandler) BatchUpdateLabels(c *gin.Context) {
+	common.SetAuditMetadata(c, "cmdb.host.batch.labels.title", common.BusinessUpdate)
+
+	var req BatchLabelRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		return
+	}
+	actor := strconv.FormatUint(common.GetUserID(c), 10)
+	resp, err := h.svc(c).BatchUpdateLabels(req, actor, common.GetDataScope(c))
+	if err != nil {
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -192,7 +247,7 @@ func (h *HostHandler) Update(c *gin.Context) {
 	updatedBy := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).Update(id, req, updatedBy, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.update_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -207,7 +262,7 @@ func (h *HostHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).Delete(id, common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.delete_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, nil)
@@ -215,7 +270,17 @@ func (h *HostHandler) Delete(c *gin.Context) {
 
 func (h *HostHandler) Collect(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.collect.title", common.BusinessUpdate)
+	h.collect(c, false)
+}
 
+// CollectTrustHostKey refreshes a rotated host key and is bound to the
+// independent business:cmdb:host:trust-key permission and audit title.
+func (h *HostHandler) CollectTrustHostKey(c *gin.Context) {
+	common.SetAuditMetadata(c, "cmdb.host.collect.trust_host_key.title", common.BusinessUpdate)
+	h.collect(c, true)
+}
+
+func (h *HostHandler) collect(c *gin.Context, allowTrustNewHostKey bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -226,9 +291,17 @@ func (h *HostHandler) Collect(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	resp, err := h.svc(c).Collect(id, req, common.GetDataScope(c))
+	if !allowTrustNewHostKey && req.TrustNewHostKey {
+		failHostError(c, errors.New("business.cmdb.collect.trustHostKeyPermissionRequired"), "business.cmdb.collect.trustHostKeyPermissionRequired")
+		return
+	}
+	if allowTrustNewHostKey {
+		req.TrustNewHostKey = true
+	}
+	actor := strconv.FormatUint(common.GetUserID(c), 10)
+	resp, err := h.svc(c).Collect(id, req, common.GetDataScope(c), actor)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.collect_failed")
+		failHostError(c, err, "business.cmdb.collect.executionFailed")
 		return
 	}
 	common.Success(c, resp)
@@ -248,7 +321,7 @@ func (h *HostHandler) UpdateStatus(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).UpdateStatus(id, req.Status, common.GetDataScope(c)); err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.status_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, nil)
@@ -271,7 +344,7 @@ func (h *HostHandler) TransitionState(c *gin.Context) {
 	actor := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).TransitionState(id, req, actor, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbhost.state.update_failed")
+		failHostError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)

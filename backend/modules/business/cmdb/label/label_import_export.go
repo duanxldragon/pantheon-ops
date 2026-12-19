@@ -214,33 +214,33 @@ func parseLabelImportRow(
 
 func validateLabelImportRequiredFields(row *labelImportRow, rowNumber int, result *impexp.ImportResult) {
 	if row.Key == "" {
-		impexp.AppendImportError(result, rowNumber, "key", "cmdblabel.key_required")
+		impexp.AppendImportError(result, rowNumber, "key", "business.cmdb.label.keyRequired")
 	}
 	if row.Name == "" {
-		impexp.AppendImportError(result, rowNumber, "name", "cmdblabel.name_required")
+		impexp.AppendImportError(result, rowNumber, "name", "business.cmdb.label.nameRequired")
 	}
 	if row.Category == "" {
-		impexp.AppendImportError(result, rowNumber, "category", "cmdblabel.category_required")
+		impexp.AppendImportError(result, rowNumber, "category", "business.cmdb.label.categoryRequired")
 	}
 	if row.ValueMode == "" {
-		impexp.AppendImportError(result, rowNumber, "valueMode", "cmdblabel.valueMode_required")
+		impexp.AppendImportError(result, rowNumber, "valueMode", "business.cmdb.label.valueModeRequired")
 	}
 }
 
 func validateLabelImportEnumeratedFields(row *labelImportRow, rowNumber int, result *impexp.ImportResult) {
 	if row.Category != "" {
 		if _, ok := labelValidCategories[row.Category]; !ok {
-			impexp.AppendImportError(result, rowNumber, "category", "cmdblabel.category.invalid")
+			impexp.AppendImportError(result, rowNumber, "category", "business.cmdb.label.categoryInvalid")
 		}
 	}
 	if row.ValueMode != "" {
 		if _, ok := labelValidValueModes[row.ValueMode]; !ok {
-			impexp.AppendImportError(result, rowNumber, "valueMode", "cmdblabel.valueMode.invalid")
+			impexp.AppendImportError(result, rowNumber, "valueMode", "business.cmdb.label.valueModeInvalid")
 		}
 	}
 	if row.Status != "" {
 		if _, ok := labelValidStatuses[row.Status]; !ok {
-			impexp.AppendImportError(result, rowNumber, "status", "cmdblabel.status.invalid")
+			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.label.statusInvalid")
 		}
 	}
 }
@@ -272,10 +272,10 @@ func parseLabelImportRequired(record []string, headerIndex map[string]int) bool 
 
 func validateLabelImportValueMode(row *labelImportRow, rowNumber int, result *impexp.ImportResult) {
 	if row.ValueMode == "enum" && len(row.Options) == 0 {
-		impexp.AppendImportError(result, rowNumber, "options", "cmdblabel.options_required_for_enum")
+		impexp.AppendImportError(result, rowNumber, "options", "business.cmdb.label.optionsRequiredForEnum")
 	}
 	if row.ValueMode == "dict" && row.DictCode == "" {
-		impexp.AppendImportError(result, rowNumber, "dictCode", "cmdblabel.dictCode_required_for_dict")
+		impexp.AppendImportError(result, rowNumber, "dictCode", "business.cmdb.label.dictCodeRequiredForDict")
 	}
 }
 

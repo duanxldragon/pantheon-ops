@@ -151,7 +151,7 @@ func TestHostListGroupFilterUsesDynamicGroupConditions(t *testing.T) {
 		t.Fatalf("expected empty group result, got %+v", empty)
 	}
 
-	if _, err := svc.List(HostListQuery{GroupID: 999999}, nil); err == nil || err.Error() != "cmdbgroup.not_found" {
+	if _, err := svc.List(HostListQuery{GroupID: 999999}, nil); err == nil || err.Error() != "business.cmdb.group.notFound" {
 		t.Fatalf("expected missing group error, got %v", err)
 	}
 }
@@ -193,7 +193,7 @@ func TestHostListFiltersStayInsideTenantAndDataScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create other tenant group: %v", err)
 	}
-	if _, err := tenantOne.List(HostListQuery{GroupID: otherGroup.ID}, nil); err == nil || err.Error() != "cmdbgroup.not_found" {
+	if _, err := tenantOne.List(HostListQuery{GroupID: otherGroup.ID}, nil); err == nil || err.Error() != "business.cmdb.group.notFound" {
 		t.Fatalf("cross-tenant group filter must fail closed, got %v", err)
 	}
 }

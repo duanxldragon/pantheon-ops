@@ -179,7 +179,7 @@ func TestResolveCollectFingerprintAndCredentialResolver(t *testing.T) {
 	if err != nil || fp != "SHA256:explicit-key" {
 		t.Fatalf("expected explicit fingerprint override, got %q err=%v", fp, err)
 	}
-	if _, err := resolveCollectFingerprint(CollectRequest{}, &Host{}); err == nil || err.Error() != "cmdbhost.ssh_host_key_required" {
+	if _, err := resolveCollectFingerprint(CollectRequest{}, &Host{}); err == nil || err.Error() != "business.cmdb.collect.sshHostKeyRequired" {
 		t.Fatalf("expected ssh_host_key_required, got %v", err)
 	}
 
@@ -207,7 +207,7 @@ func TestResolveCollectFingerprintAndCredentialResolver(t *testing.T) {
 	}
 
 	svcNoResolver := NewHostService(nil)
-	if _, _, err := svcNoResolver.resolveCollectAuth(CollectRequest{CredentialID: 33}, stored, scope); err == nil || err.Error() != "cmdbhost.credential_resolver_not_configured" {
+	if _, _, err := svcNoResolver.resolveCollectAuth(CollectRequest{CredentialID: 33}, stored, scope); err == nil || err.Error() != "business.cmdb.collect.credentialResolverNotConfigured" {
 		t.Fatalf("expected credential_resolver_not_configured, got %v", err)
 	}
 }
@@ -219,7 +219,7 @@ func TestEnsureHostRetirableForwardsTenantContext(t *testing.T) {
 	svc.SetServiceInstanceReferenceReader(refs)
 
 	err := svc.ensureHostRetirable(&Host{ID: 15, LifecycleState: HostLifecyclePending}, nil)
-	if err == nil || err.Error() != "cmdbhost.active_service_reference" {
+	if err == nil || err.Error() != "business.cmdb.host.activeServiceReference" {
 		t.Fatalf("expected active service reference error, got %v", err)
 	}
 	if refs.gotHostID != 15 || refs.gotTenant == nil || refs.gotTenant.TenantID != 88 {

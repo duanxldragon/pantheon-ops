@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase2-risk-closure",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase2-risk-closure",
+    "consumerMainCommit": "1a56ce0e761143cc42c947ebf40ed4d08220b70a",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498",
+    "productVersion": "0.26.3"
+  },
+  "commands": [
+    {
+      "command": "git -C pantheon-ops rev-parse HEAD && git branch --show-current",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "基线 main 1a56ce0e761143cc42c947ebf40ed4d08220b70a；工作分支 feat/ops-cmdb-phase2-risk-closure。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb/... ./modules/business/credential/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL 测试库：cmdb/cmdb-group/cmdb-host/cmdb-label/credential 全包 PASS；含复审补充的 group/label handler fallback、批量标签 DataScope 与 state_version CAS stale 测试。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/cmdb/... ./modules/business/credential/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "MinGW64 CGO -race：CMDB 四包 + credential PASS；真实 MySQL；复审修复后重新执行。"
+    },
+    {
+      "command": "cd backend && go test -count=1 -run 'TestDeployCredential|TestUpdateCredential|TestDeleteCredential|TestDeployTenantIsolation' ./modules/business/deploy",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Deploy 凭据 CRUD/Scope/Tenant 隔离定向回归 PASS（13.7s）；验证 credential 独立化后 Deploy 兼容 API 未回归。"
+    },
+    {
+      "command": "cd backend && golangci-lint run --new-from-rev=main ./modules/business/cmdb/... ./modules/business/credential/... ./modules/business/deploy/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "0 issues；复审修复后全量变更包 lint。"
+    },
+    {
+      "command": "cd backend && go build -o ..\\..\\.tmp\\pantheon-ops-server.exe ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "重新构建本地真实后端二进制并以 .tmp/start-ops-backend.ps1 启动（health/迁移启动日志正常），用于最终 smoke。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run test:unit && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0；CMDB Vitest 4 文件 11 用例 PASS（含 trust-key 路由选择与 canonical host-key mismatch 识别）；全量 unit 80 文件 546 用例 PASS；build 全量 prebuild（tokens/contrast/design-tokens/architecture/menu/i18n/UI contract/smoke contracts 等）PASS。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "最终真实后端 8080 + MySQL/Redis + Vite 5173：14 passed (1.1m)，新增 phase2 用例验证批量标签 API、采集运行记录、采集信息 UI、restore 按钮/API；截图重新归档 ui/。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "目标任务 packet/commands/review 精确文件门禁通过；全仓库检查存在既有历史 task/evidence 不合规项，未触碰历史归档。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "TASK_INDEX 与当前任务 manifest 同步。"
+    },
+    {
+      "command": "npm run check:docs-frontmatter && npm run check:encoding && npm run check:structure && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "文档 frontmatter、编码、structure、business-overlay（含 credential 声明路径）通过。"
+    }
+  ],
+  "knownGaps": [
+    "本地上次完整 deploy 包测试因 Windows 单机 MySQL 共享测试库耗时超过 10 分钟超时；本次仅运行凭据/Scope/Tenant 定向回归并依赖 PR CI 完整 Backend Tests 覆盖全量 deploy。",
+    "依赖真实 115 外网 SSH 的全量验收未重复连接；沿用 2026-12-19 115 证据，本次以本地真实后端/MySQL/Playwright 验证风险收口行为。",
+    "前端完整 host-key mismatch→trust 勾选→专用路由的浏览器 E2E 需要可控的 SSH 指纹轮换靶机；本次用 Vitest 覆盖 canonical mismatch 识别与 trust-key 路由选择、后端 handler 测试覆盖普通 collect fail-closed、Playwright 覆盖采集运行记录/详情分区/恢复与批量标签。",
+    "未修改 pantheon-base；未新增 WebShell/SFTP/远程命令/巡检中心；v12locales 为 5.x 前历史兼容 locale 资源，已由 README 标注为历史来源，不改写。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/EXECUTION_QUEUE.md"
+    ]
+  }
+}

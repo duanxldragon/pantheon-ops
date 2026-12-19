@@ -136,10 +136,44 @@ export interface UpdateStatusPayload {
 }
 
 export interface HostStateTransitionPayload {
-  action: 'assign' | 'maintenance' | 'retire' | 'connectivity';
+  action: 'assign' | 'maintenance' | 'retire' | 'restore' | 'connectivity';
   expectedStateVersion?: number;
   connectivityState?: 'unknown' | 'reachable' | 'unreachable';
   observedAt?: string;
+}
+
+export interface HostCollectionRunRow {
+  id: number;
+  hostId: number;
+  status: 'success' | 'failed' | string;
+  errorKey?: string;
+  durationMs: number;
+  actor?: string;
+  trustedNewHostKey?: boolean;
+  collectedAt: string;
+}
+
+export interface HostCollectionRunListResp {
+  items: HostCollectionRunRow[];
+}
+
+export interface HostBatchLabelPayload {
+  hostIds: number[];
+  addLabels?: LabelEntry[];
+  removeLabelKeys?: string[];
+}
+
+export interface HostBatchLabelItem {
+  hostId: number;
+  success: boolean;
+  stateVersion?: number;
+  errorKey?: string;
+}
+
+export interface HostBatchLabelResp {
+  successCount: number;
+  failedCount: number;
+  items: HostBatchLabelItem[];
 }
 
 export interface HostImportRowError {
@@ -208,8 +242,28 @@ export function deleteHost(id: number) {
 }
 
 export function collectHostConfig(id: number, data: CollectPayload) {
+  const url = data.trustNewHostKey
+    ? `/business/cmdb/hosts/${id}/collect/trust-host-key`
+    : `/business/cmdb/hosts/${id}/collect`;
   return apiRequest<HostRow>({
-    url: `/business/cmdb/hosts/${id}/collect`,
+    url,
+    method: 'post',
+    data,
+  });
+}
+
+export function getHostCollectionRuns(id: number, limit = 5, signal?: AbortSignal) {
+  return apiRequest<HostCollectionRunListResp>({
+    url: `/business/cmdb/hosts/${id}/collection-runs`,
+    method: 'get',
+    params: { limit },
+    signal,
+  });
+}
+
+export function batchUpdateHostLabels(data: HostBatchLabelPayload) {
+  return apiRequest<HostBatchLabelResp>({
+    url: '/business/cmdb/hosts/batch/labels',
     method: 'post',
     data,
   });

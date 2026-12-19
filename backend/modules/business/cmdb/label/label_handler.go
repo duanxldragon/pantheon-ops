@@ -2,6 +2,7 @@ package label
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
@@ -14,6 +15,15 @@ const msgParamInvalid = "common.param_invalid"
 
 type LabelHandler struct {
 	service *LabelService
+}
+
+func failLabelError(c *gin.Context, err error, fallback string) {
+	key := strings.TrimSpace(common.ErrMessage(err))
+	if strings.HasPrefix(key, "business.cmdb.") {
+		common.Fail(c, common.CodeError, key)
+		return
+	}
+	common.FailWithError(c, common.CodeError, err, fallback)
 }
 
 // NewLabelHandler builds the label HTTP handler over the given service.
@@ -46,7 +56,7 @@ func (h *LabelHandler) List(c *gin.Context) {
 	}
 	items, err := h.svc(c).List(query)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdblabel.list_failed")
+		failLabelError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, items)
@@ -60,7 +70,7 @@ func (h *LabelHandler) ListOptions(c *gin.Context) {
 	}
 	items, err := h.svc(c).ListOptions(query)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdblabel.list_failed")
+		failLabelError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, items)
@@ -76,7 +86,7 @@ func (h *LabelHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.svc(c).Create(req)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdblabel.create_failed")
+		failLabelError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -98,7 +108,7 @@ func (h *LabelHandler) Update(c *gin.Context) {
 	// gorm-sql-literal:allow h.svc(c).Update 是业务 service 方法（标签更新），不是 GORM 链式调用；id 来自路径参数且经 ParseUint 校验
 	resp, err := h.svc(c).Update(id, req)
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdblabel.update_failed")
+		failLabelError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -113,7 +123,7 @@ func (h *LabelHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).Delete(id); err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdblabel.delete_failed")
+		failLabelError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, nil)
@@ -131,7 +141,7 @@ func (h *LabelHandler) Export(c *gin.Context) {
 
 	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdblabel.export_failed")
+		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -165,7 +175,7 @@ func (h *LabelHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc(c).Import(records, createdBy)
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdblabel.import_failed")
+		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
 	common.Success(c, result)

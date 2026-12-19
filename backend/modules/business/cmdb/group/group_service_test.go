@@ -338,7 +338,7 @@ func TestGetMembersStaysTenantScoped(t *testing.T) {
 		t.Fatalf("tenant B expected only its own host, got %+v", membersB)
 	}
 
-	if _, _, err := svcA.GetMembers(groupB.ID, nil); err == nil || err.Error() != "cmdbgroup.not_found" {
+	if _, _, err := svcA.GetMembers(groupB.ID, nil); err == nil || err.Error() != "business.cmdb.group.notFound" {
 		t.Fatalf("tenant A must not read tenant B group, got %v", err)
 	}
 }

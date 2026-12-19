@@ -5,7 +5,7 @@ layer: business/*
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-11-18
+updated_at: 2026-12-20
 ---
 
 # 运维域业务错误语义附录
@@ -63,7 +63,7 @@ business.<module>.<resource>.<reason>
 
 | 场景                    | 建议 HTTP      | 错误 key 语义                                                |
 | :---------------------- | :------------- | :----------------------------------------------------------- |
-| 参数缺失 / 格式错误     | `400`          | `*.nameRequired`、`*.invalidLabel`                           |
+| 参数缺失 / 格式错误     | `400`          | `*.nameRequired`、`*.invalidValue`                           |
 | 权限不足                | `403`          | `permission.denied` 或业务明确 `*.forbidden`                 |
 | 资源不存在              | `404`          | `*.notFound`                                                 |
 | 唯一键冲突 / 状态冲突   | `409`          | `*.ipExists`、`*.nameVersionConflict`、`*.invalidStartState` |
@@ -84,12 +84,10 @@ business.<module>.<resource>.<reason>
 
 ### 2.1 Host
 
-| Key                                | 说明             |
-| :--------------------------------- | :--------------- |
-| `business.cmdb.host.notFound`      | 主机不存在       |
-| `business.cmdb.host.ipExists`      | IP 已存在        |
-| `business.cmdb.host.invalidLabel`  | 标签格式无效     |
-| `business.cmdb.host.unsupportedOs` | 不支持的操作系统 |
+| Key                           | 说明       |
+| :---------------------------- | :--------- |
+| `business.cmdb.host.notFound` | 主机不存在 |
+| `business.cmdb.host.ipExists` | IP 已存在  |
 
 ### 2.2 Collect
 
@@ -114,6 +112,41 @@ business.<module>.<resource>.<reason>
 | `business.cmdb.label.invalid`   | 标签规范配置无效       |
 | `business.cmdb.label.inUse`     | 标签已被主机或分组引用 |
 | `business.cmdb.label.notFound`  | 标签规范不存在         |
+
+### 2.5 CMDB Phase 2 补充 canonical 清单（D-13 收口）
+
+| Key                                                     | 说明                                  |
+| :------------------------------------------------------ | :------------------------------------ |
+| `business.cmdb.host.hostnameRequired`                   | 主机名必填                            |
+| `business.cmdb.host.ipRequired`                         | IP 地址必填                           |
+| `business.cmdb.host.osRequired`                         | 操作系统必填                          |
+| `business.cmdb.host.statusInvalid`                      | 主机状态值无效                        |
+| `business.cmdb.host.stateInvalid`                       | 生命周期状态或动作不允许              |
+| `business.cmdb.host.stateStale`                         | 乐观锁版本过期                        |
+| `business.cmdb.host.activeServiceReference`             | 主机仍被有效服务实例引用              |
+| `business.cmdb.host.ownershipCommandRequired`           | 业务域归属必须经 BizScope command     |
+| `business.cmdb.host.ownershipConflict`                  | 业务域归属冲突                        |
+| `business.cmdb.host.ownershipLockTimeout`               | 业务域归属锁超时                      |
+| `business.cmdb.collect.sshHostKeyRequired`              | 缺少 SSH 主机指纹                     |
+| `business.cmdb.collect.sshHostKeyMismatch`              | SSH 主机指纹不匹配                    |
+| `business.cmdb.collect.sshConnectFailed`                | SSH 连接失败                          |
+| `business.cmdb.collect.sshAuthFailed`                   | SSH 认证失败                          |
+| `business.cmdb.collect.executionFailed`                 | 采集执行失败                          |
+| `business.cmdb.collect.credentialResolverNotConfigured` | 凭据解析器未配置                      |
+| `business.cmdb.collect.trustHostKeyPermissionRequired`  | 刷新主机密钥需要独立 `trust-key` 权限 |
+| `business.cmdb.group.parentNotFound`                    | 上级分组不存在                        |
+| `business.cmdb.group.nameRequired`                      | 分组名称必填                          |
+| `business.cmdb.label.keyRequired`                       | 标签键必填                            |
+| `business.cmdb.label.nameRequired`                      | 标签名称必填                          |
+| `business.cmdb.label.categoryRequired`                  | 标签分类必填                          |
+| `business.cmdb.label.categoryInvalid`                   | 标签分类无效                          |
+| `business.cmdb.label.valueModeRequired`                 | 标签值模式必填                        |
+| `business.cmdb.label.valueModeInvalid`                  | 标签值模式无效                        |
+| `business.cmdb.label.dictCodeRequiredForDict`           | dict 模式必须填写 dict code           |
+| `business.cmdb.label.optionsRequiredForEnum`            | enum 模式必须配置 options             |
+| `business.cmdb.label.statusInvalid`                     | 标签状态无效                          |
+
+CMDB handler 通用流程失败回落 `request.failed`；后端 `FailWithError` 对 camelCase canonical key 不识别的边界由 CMDB handler 显式透传 canonical key（`failHostError` / `failGroupError` / `failLabelError`），旧 `cmdbhost.*` / `cmdbgroup.*` / `cmdblabel.*` 不再作为后端返回 key；前端五语言 locale 与静态 fallback 资源同步。
 
 ---
 

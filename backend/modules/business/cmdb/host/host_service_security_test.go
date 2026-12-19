@@ -91,7 +91,7 @@ func TestCollectHostKeyCallbackAutoPinAndStrictEnforcement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("strict callback setup error: %v", err)
 	}
-	if err := cbStrict("host", nil, key); err == nil || err.Error() != "cmdbhost.ssh_host_key_mismatch" {
+	if err := cbStrict("host", nil, key); err == nil || err.Error() != "business.cmdb.collect.sshHostKeyMismatch" {
 		t.Fatalf("expected ssh_host_key_mismatch, got %v", err)
 	}
 

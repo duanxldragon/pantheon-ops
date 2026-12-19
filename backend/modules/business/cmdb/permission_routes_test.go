@@ -37,8 +37,10 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 	}
 	for _, tc := range []hostPermRouteCase{
 		{"business:cmdb:host:view", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts"}}},
-		{"business:cmdb:host:detail", []permissionroutes.Route{{Method: "GET", Path: cmdbHostDetailRoutePath}}},
+		{"business:cmdb:host:detail", []permissionroutes.Route{{Method: "GET", Path: cmdbHostDetailRoutePath}, {Method: "GET", Path: cmdbHostCollectionRunsRoutePath}}},
 		{"business:cmdb:host:create", []permissionroutes.Route{{Method: "POST", Path: "/api/v1/business/cmdb/hosts"}}},
+		{"business:cmdb:host:update", []permissionroutes.Route{{Method: "PUT", Path: cmdbHostDetailRoutePath}, {Method: "POST", Path: cmdbHostBatchLabelsRoutePath}}},
+		{"business:cmdb:host:trust-key", []permissionroutes.Route{{Method: "POST", Path: cmdbHostTrustKeyRoutePath}}},
 		{"business:cmdb:host:export", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/export"}}},
 		{"business:cmdb:host:import", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import/preview"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"}}},
 	} {

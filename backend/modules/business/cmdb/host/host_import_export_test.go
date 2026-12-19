@@ -199,7 +199,7 @@ func TestHostServiceImportRejectsInvalidStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("import invalid status: %v", err)
 	}
-	if result.Applied || !hasHostImportError(result.Errors, "cmdbhost.status.invalid") {
+	if result.Applied || !hasHostImportError(result.Errors, "business.cmdb.host.statusInvalid") {
 		t.Fatalf("expected invalid status error, got %+v", result)
 	}
 }
