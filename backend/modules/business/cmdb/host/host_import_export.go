@@ -633,9 +633,9 @@ func hostLifecycleFromStatus(status string) string {
 
 func hostConnectivityFromStatus(status string) string {
 	switch strings.TrimSpace(status) {
-	case "online":
+	case hostStatusOnline:
 		return HostConnectivityReachable
-	case "offline":
+	case hostStatusOffline:
 		return HostConnectivityUnreachable
 	default:
 		return HostConnectivityUnknown
