@@ -18164,7 +18164,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/host/host_service.go",
-      "sha256": "c8e965df7a0e1870e2d7a1dc048e0f7f5ccc9bdf4ee4ef3f492b107341e989ad"
+      "sha256": "f49fe31d01a9d1b4344ec25879bffad53d7981eee4f8f8fc4e7456f135499a74"
     },
     {
       "path": "backend/modules/business/cmdb/host/host_state_version_migration_test.go",

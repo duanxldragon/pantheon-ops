@@ -27,6 +27,7 @@ const (
 	idWhereClause                   = "id = ?"
 	stateVersionIncrementExpr       = "state_version + 1"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
+	errHostNotFound                 = "business.cmdb.host.notFound"
 )
 
 // ResolvedSSHCredential holds decrypted SSH credentials resolved from a
@@ -372,7 +373,7 @@ func (s *HostService) GetByID(id uint64, dataScope *common.DataScopeReq) (*HostR
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("business.cmdb.host.notFound")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -551,7 +552,7 @@ func (s *HostService) findHostForUpdate(id uint64, dataScope *common.DataScopeRe
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("business.cmdb.host.notFound")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -710,7 +711,7 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errors.New("business.cmdb.host.notFound")
+		return errors.New(errHostNotFound)
 	}
 	return nil
 }
@@ -858,7 +859,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("business.cmdb.host.notFound")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -987,7 +988,7 @@ func (s *HostService) ListCollectionRuns(id uint64, limit int, dataScope *common
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("business.cmdb.host.notFound")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -1042,7 +1043,7 @@ func (s *HostService) BatchUpdateLabels(req BatchLabelRequest, actor string, dat
 		var host Host
 		if err := s.hostQuery(dataScope).First(&host, hostID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				item.ErrorKey = "business.cmdb.host.notFound"
+				item.ErrorKey = errHostNotFound
 			} else {
 				item.ErrorKey = "request.failed"
 			}
@@ -1150,7 +1151,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 	var row Host
 	if err := s.hostQuery(dataScope).First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("business.cmdb.host.notFound")
+			return errors.New(errHostNotFound)
 		}
 		return err
 	}
@@ -1181,7 +1182,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errors.New("business.cmdb.host.notFound")
+		return errors.New(errHostNotFound)
 	}
 	return nil
 }
