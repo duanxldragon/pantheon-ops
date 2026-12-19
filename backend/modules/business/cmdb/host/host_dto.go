@@ -141,21 +141,21 @@ type HostListResponse struct {
 	PageSize int            `json:"pageSize"`
 }
 
-// HostImportPreview describes the dry-run outcome of a host CSV upload. It is
+// ImportPreview describes the dry-run outcome of a host CSV upload. It is
 // returned before any write happens so callers can inspect create/update
 // counts and row-level validation errors and explicitly confirm the import.
-type HostImportPreview struct {
-	Total   int                  `json:"total"`
-	Create  int                  `json:"create"`
-	Update  int                  `json:"update"`
-	Failed  int                  `json:"failed"`
-	Errors  []HostImportRowError `json:"errors"`
-	Applied bool                 `json:"applied"`
+type ImportPreview struct {
+	Total   int              `json:"total"`
+	Create  int              `json:"create"`
+	Update  int              `json:"update"`
+	Failed  int              `json:"failed"`
+	Errors  []ImportRowError `json:"errors"`
+	Applied bool             `json:"applied"`
 }
 
-// HostImportRowError mirrors impexp.ImportError with stable JSON fields for the
+// ImportRowError mirrors impexp.ImportError with stable JSON fields for the
 // preview contract without changing the shared import result schema.
-type HostImportRowError struct {
+type ImportRowError struct {
 	Row     int    `json:"row"`
 	Field   string `json:"field"`
 	Message string `json:"message"`

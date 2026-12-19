@@ -214,33 +214,10 @@ func applyHostListFilters(db *gorm.DB, query HostListQuery) *gorm.DB {
 	return db
 }
 
-var hostListSortColumns = map[string]string{
-	"id":                   "id",
-	"hostname":             "hostname",
-	"ip":                   "ip",
-	"os":                   "os",
-	"status":               "status",
-	"lifecycleState":       "lifecycle_state",
-	"connectivityState":    "connectivity_state",
-	"sourceType":           "source_type",
-	"sshPort":              "ssh_port",
-	"cpuCores":             "cpu_cores",
-	"memoryGb":             "memory_gb",
-	"diskGb":               "disk_gb",
-	"businessScopeName":    "business_scope_name",
-	"connectivityObserved": "connectivity_observed_at",
-	"createdAt":            "created_at",
-	"updatedAt":            "updated_at",
-}
-
 func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	sortBy := strings.TrimSpace(query.SortBy)
 	if sortBy == "" {
 		return db.Order("id DESC"), nil
-	}
-	column, ok := hostListSortColumns[sortBy]
-	if !ok {
-		return nil, errors.New("common.param_invalid")
 	}
 	order := strings.ToLower(strings.TrimSpace(query.SortOrder))
 	if order == "" {
@@ -249,7 +226,91 @@ func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	if order != "asc" && order != "desc" {
 		return nil, errors.New("common.param_invalid")
 	}
-	return db.Order(column + " " + order + ", id DESC"), nil
+	desc := order == "desc"
+	switch sortBy {
+	case "id":
+		if desc {
+			return db.Order("id DESC"), nil
+		}
+		return db.Order("id ASC"), nil
+	case "hostname":
+		if desc {
+			return db.Order("hostname DESC").Order("id DESC"), nil
+		}
+		return db.Order("hostname ASC").Order("id DESC"), nil
+	case "ip":
+		if desc {
+			return db.Order("ip DESC").Order("id DESC"), nil
+		}
+		return db.Order("ip ASC").Order("id DESC"), nil
+	case "os":
+		if desc {
+			return db.Order("os DESC").Order("id DESC"), nil
+		}
+		return db.Order("os ASC").Order("id DESC"), nil
+	case "status":
+		if desc {
+			return db.Order("status DESC").Order("id DESC"), nil
+		}
+		return db.Order("status ASC").Order("id DESC"), nil
+	case "lifecycleState":
+		if desc {
+			return db.Order("lifecycle_state DESC").Order("id DESC"), nil
+		}
+		return db.Order("lifecycle_state ASC").Order("id DESC"), nil
+	case "connectivityState":
+		if desc {
+			return db.Order("connectivity_state DESC").Order("id DESC"), nil
+		}
+		return db.Order("connectivity_state ASC").Order("id DESC"), nil
+	case "sourceType":
+		if desc {
+			return db.Order("source_type DESC").Order("id DESC"), nil
+		}
+		return db.Order("source_type ASC").Order("id DESC"), nil
+	case "sshPort":
+		if desc {
+			return db.Order("ssh_port DESC").Order("id DESC"), nil
+		}
+		return db.Order("ssh_port ASC").Order("id DESC"), nil
+	case "cpuCores":
+		if desc {
+			return db.Order("cpu_cores DESC").Order("id DESC"), nil
+		}
+		return db.Order("cpu_cores ASC").Order("id DESC"), nil
+	case "memoryGb":
+		if desc {
+			return db.Order("memory_gb DESC").Order("id DESC"), nil
+		}
+		return db.Order("memory_gb ASC").Order("id DESC"), nil
+	case "diskGb":
+		if desc {
+			return db.Order("disk_gb DESC").Order("id DESC"), nil
+		}
+		return db.Order("disk_gb ASC").Order("id DESC"), nil
+	case "businessScopeName":
+		if desc {
+			return db.Order("business_scope_name DESC").Order("id DESC"), nil
+		}
+		return db.Order("business_scope_name ASC").Order("id DESC"), nil
+	case "connectivityObserved":
+		if desc {
+			return db.Order("connectivity_observed_at DESC").Order("id DESC"), nil
+		}
+		return db.Order("connectivity_observed_at ASC").Order("id DESC"), nil
+	case "createdAt":
+		if desc {
+			return db.Order("created_at DESC").Order("id DESC"), nil
+		}
+		return db.Order("created_at ASC").Order("id DESC"), nil
+	case "updatedAt":
+		if desc {
+			return db.Order("updated_at DESC").Order("id DESC"), nil
+		}
+		return db.Order("updated_at ASC").Order("id DESC"), nil
+	default:
+		return nil, errors.New("common.param_invalid")
+	}
 }
 
 func (s *HostService) resolveGroupMemberIDs(query HostListQuery, dataScope *common.DataScopeReq) ([]uint64, error) {

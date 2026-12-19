@@ -150,21 +150,21 @@ func (s *HostService) BuildImportTemplate() *impexp.CSVFile {
 // Preview validates a host CSV upload without writing any rows. It shares the
 // same parser and tenant/DataScope checks as Import so the preview cannot
 // promise an import that would later be rejected.
-func (s *HostService) Preview(records [][]string, dataScope *common.DataScopeReq) (*HostImportPreview, error) {
+func (s *HostService) Preview(records [][]string, dataScope *common.DataScopeReq) (*ImportPreview, error) {
 	result, rows, err := s.prepareHostImport(records, dataScope)
 	if err != nil {
 		return nil, err
 	}
-	preview := &HostImportPreview{
+	preview := &ImportPreview{
 		Total:  len(rows),
-		Errors: make([]HostImportRowError, 0, len(result.Errors)),
+		Errors: make([]ImportRowError, 0, len(result.Errors)),
 	}
 	errorRows := make(map[int]bool, len(result.Errors))
 	for _, item := range result.Errors {
 		if item.Row > 0 {
 			errorRows[item.Row] = true
 		}
-		preview.Errors = append(preview.Errors, HostImportRowError{
+		preview.Errors = append(preview.Errors, ImportRowError{
 			Row:     item.Row,
 			Field:   item.Field,
 			Message: item.Message,
@@ -620,7 +620,7 @@ func buildHostImportHost(row hostImportRow, labelsJSON []byte, createdBy string,
 
 func hostLifecycleFromStatus(status string) string {
 	switch strings.TrimSpace(status) {
-	case "assigned", "online", "offline":
+	case HostLifecycleAssigned, hostStatusOnline, hostStatusOffline:
 		return HostLifecycleAssigned
 	case HostLifecycleMaintenance:
 		return HostLifecycleMaintenance
