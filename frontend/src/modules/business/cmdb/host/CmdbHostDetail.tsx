@@ -14,6 +14,7 @@ import {
   Checkbox,
   Alert,
   Message,
+  Popconfirm,
   Typography,
 } from '@arco-design/web-react';
 import { IconLeft, IconCode, IconTool } from '@arco-design/web-react/icon';
@@ -34,8 +35,8 @@ import MetricCardGrid from '../../shared/MetricCardGrid';
 import { isMissingDetail } from '../../shared/detailRequestError';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
-import { getHostDetail, collectHostConfig } from './api';
-import type { HostRow } from './api';
+import { getHostDetail, collectHostConfig, transitionHostState } from './api';
+import type { HostRow, HostStateTransitionPayload } from './api';
 import { getServiceInstanceList } from '../../service/api';
 import type { ServiceInstanceRow } from '../../service/api';
 import { getDeployCredentialList, getDeployTaskList } from '../../deploy/api';
@@ -229,6 +230,8 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
   const { t } = useTranslation();
   const reliability = hostReliability(host);
   const sourceKey = host.sourceType === 'import' ? 'import' : 'manual';
+  const lifecycleKey = host.lifecycleState || host.status || 'pending';
+  const connectivityKey = host.connectivityState || 'unknown';
   return (
     <Card className="page-panel">
       <FormSection title={t('business.cmdb.host.baseInfo')}>
@@ -248,6 +251,24 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
                   size="small"
                 />
               ),
+            },
+            {
+              label: t('business.cmdb.host.lifecycleState'),
+              value: (
+                <Status
+                  status={hostStatusTone(lifecycleKey)}
+                  label={t(`business.cmdb.host.lifecycle.${lifecycleKey}`, {
+                    defaultValue: lifecycleKey,
+                  })}
+                  size="small"
+                />
+              ),
+            },
+            {
+              label: t('business.cmdb.host.connectivityState'),
+              value: t(`business.cmdb.host.connectivity.${connectivityKey}`, {
+                defaultValue: connectivityKey,
+              }),
             },
             {
               label: t('business.cmdb.host.businessScope'),
@@ -288,6 +309,8 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
               ),
             },
             { label: t('business.cmdb.host.owner'), value: host.owner || '-' },
+            { label: t('business.cmdb.host.createdAt'), value: host.createdAt ? formatDateTime(host.createdAt) : '-' },
+            { label: t('business.cmdb.host.updatedAt'), value: host.updatedAt ? formatDateTime(host.updatedAt) : '-' },
             { label: t('business.cmdb.host.remark'), value: host.remark || '-' },
           ]}
         />
@@ -1165,15 +1188,45 @@ interface HostDetailHeaderExtraProps {
   readonly host: HostRow;
   readonly canCreateDeploy: boolean;
   readonly canCollect: boolean;
+  readonly canTransition: boolean;
+  readonly transitioning: boolean;
   readonly onCollect: () => void;
+  readonly onTransition: (action: HostStateTransitionPayload['action']) => void;
   readonly onNavigate: (path: string) => void;
+}
+
+function hostLifecycleActions(host: HostRow): Array<{
+  action: HostStateTransitionPayload['action'];
+  labelKey: string;
+  confirmKey: string;
+}> {
+  switch (host.lifecycleState || host.status) {
+    case 'pending':
+      return [
+        { action: 'assign', labelKey: 'business.cmdb.host.action.assign', confirmKey: 'business.cmdb.host.action.assignConfirm' },
+        { action: 'retire', labelKey: 'business.cmdb.host.action.retire', confirmKey: 'business.cmdb.host.action.retireConfirm' },
+      ];
+    case 'assigned':
+      return [
+        { action: 'maintenance', labelKey: 'business.cmdb.host.action.maintenance', confirmKey: 'business.cmdb.host.action.maintenanceConfirm' },
+      ];
+    case 'maintenance':
+      return [
+        { action: 'retire', labelKey: 'business.cmdb.host.action.retire', confirmKey: 'business.cmdb.host.action.retireConfirm' },
+      ];
+    default:
+      return [];
+  }
 }
 
 function HostDetailHeaderExtra({
   host,
   canCreateDeploy,
   canCollect,
+  canTransition,
+  transitioning,
   onCollect,
+  onTransition,
   onNavigate,
 }: Readonly<HostDetailHeaderExtraProps>) {
   const { t } = useTranslation();
@@ -1193,8 +1246,21 @@ function HostDetailHeaderExtra({
     }
     onNavigate(`/business/deploy/task?${params.toString()}`);
   };
+  const lifecycleActions = canTransition ? hostLifecycleActions(host) : [];
   return (
     <Space wrap>
+      {lifecycleActions.map((item) => (
+        <Popconfirm
+          key={item.action}
+          title={t(item.confirmKey)}
+          onOk={() => onTransition(item.action)}
+          disabled={transitioning}
+        >
+          <Button loading={transitioning} disabled={transitioning}>
+            {t(item.labelKey)}
+          </Button>
+        </Popconfirm>
+      ))}
       {canCreateDeploy ? (
         <Button type={deployBtnType} icon={<IconTool />} onClick={handleDeployFromHost}>
           {t('business.cmdb.host.deployAction')}
@@ -1224,8 +1290,10 @@ export default function CmdbHostDetail() {
   const [host, setHost] = useState<HostRow | null>(null);
   const [loading, setLoading] = useState(validId);
   const [error, setError] = useState<unknown>(null);
+  const [transitioning, setTransitioning] = useState(false);
 
   const canCollect = hasPerm('business:cmdb:host:collect');
+  const canTransition = hasPerm('business:cmdb:host:status');
   const canViewList = hasPerm('business:cmdb:host:view');
   const canViewInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewTasks = hasPerm('business:deploy:task:view');
@@ -1288,6 +1356,35 @@ export default function CmdbHostDetail() {
     onHostUpdated: setHost,
     t,
   });
+
+  const handleTransition = useCallback(
+    async (action: HostStateTransitionPayload['action']) => {
+      if (!host) return;
+      setTransitioning(true);
+      try {
+        const updated = await transitionHostState(host.id, {
+          action,
+          expectedStateVersion: host.stateVersion,
+        });
+        setHost(updated);
+        Message.success(t('business.cmdb.host.action.transitionSuccess'));
+      } catch (err) {
+        const messageKey = isRequestError(err) ? err.messageKey : undefined;
+        if (messageKey === 'cmdbhost.active_service_reference') {
+          Message.error(t('business.cmdb.host.action.activeServiceReference'));
+        } else if (messageKey === 'cmdbhost.state.stale') {
+          Message.error(t('business.cmdb.host.action.stateStale'));
+        } else {
+          Message.error(t('business.cmdb.host.action.transitionFailed'));
+        }
+        // Refresh so a stale-state conflict does not leave an outdated version in memory.
+        await loadDetail();
+      } finally {
+        setTransitioning(false);
+      }
+    },
+    [host, loadDetail, t],
+  );
 
   const monitoringCtrl = useHostMonitoringController({
     host,
@@ -1367,7 +1464,10 @@ export default function CmdbHostDetail() {
             host={host}
             canCreateDeploy={canCreateDeploy}
             canCollect={canCollect}
+            canTransition={canTransition}
+            transitioning={transitioning}
             onCollect={collectCtrl.openCollectModal}
+            onTransition={(action) => void handleTransition(action)}
             onNavigate={navigate}
           />
         }

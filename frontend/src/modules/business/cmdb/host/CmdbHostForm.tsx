@@ -82,7 +82,7 @@ export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }
     const labels = (values.labels || []).filter((label) => label.key && label.val);
     const payload: CreateHostPayload = {
       ...values,
-      labels: labels.length ? labels : undefined,
+      labels: editing ? labels : labels.length ? labels : undefined,
     };
     if (editing) {
       delete payload.businessScopeId;

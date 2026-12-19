@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Card, Button, Tag, Space, Popconfirm, Select, Message } from '@arco-design/web-react';
-import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
+import { Alert, Card, Button, Tag, Space, Popconfirm, Select, Message } from '@arco-design/web-react';
+import type { ColumnProps, SorterInfo } from '@arco-design/web-react/es/Table/interface';
 import {
   IconPlus,
   IconEdit,
@@ -32,6 +32,7 @@ import {
   Status,
   TableBatchActionBar,
   TABLE_ACTION_COLUMN_WIDTH,
+  showAppModalError,
   useGovernanceRail,
 } from '../../../../components';
 import {
@@ -41,10 +42,20 @@ import {
   exportHosts,
   getHostList,
   importHosts,
+  previewHosts,
   updateHost,
 } from './api';
-import type { CreateHostPayload, HostRow, HostListQuery } from './api';
+import type { CreateHostPayload, HostImportPreview, HostListQuery, HostRow } from './api';
 import { getBizScopeOptions, type BizScopeOptionItem } from '../../bizscope/api';
+import { getGroupList } from '../group/api';
+import { getLabelSchemaOptions, type LabelSchemaRow } from '../label/api';
+import {
+  countActiveHostFilters,
+  flattenGroupOptions,
+  resolveHostSort,
+  type GroupFilterOption,
+  type HostSortableField,
+} from './hostListQuery';
 import { showImportResult } from '../../../../api/importExport';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
@@ -65,6 +76,8 @@ interface BuildHostColumnsOptions {
   canUpdate: boolean;
   canDelete: boolean;
   canCollect: boolean;
+  sortBy?: HostSortableField;
+  sortOrder?: 'asc' | 'desc';
   openDetail: (id: number) => void;
   handleEdit: (row: HostRow) => void;
   handleDelete: (id: number) => void;
@@ -76,16 +89,22 @@ function buildHostColumns({
   canUpdate,
   canDelete,
   canCollect,
+  sortBy,
+  sortOrder,
   openDetail,
   handleEdit,
   handleDelete,
   navigate,
 }: BuildHostColumnsOptions): ColumnProps<HostRow>[] {
+  const sortOrderFor = (field: HostSortableField) =>
+    sortBy === field && sortOrder ? (sortOrder === 'asc' ? 'ascend' : 'descend') : undefined;
   return [
     {
       title: t('business.cmdb.host.hostname'),
       dataIndex: 'hostname',
       width: 150,
+      sorter: true,
+      sortOrder: sortOrderFor('hostname'),
       render: (_: unknown, row: HostRow) => (
         <Link to={`/business/cmdb/host/${row.id}`}>{row.hostname}</Link>
       ),
@@ -94,29 +113,15 @@ function buildHostColumns({
       title: t('business.cmdb.host.ip'),
       dataIndex: 'ip',
       width: 140,
-    },
-    {
-      title: t('business.cmdb.host.cpuCores'),
-      dataIndex: 'cpuCores',
-      width: 80,
-      render: (_: unknown, row: HostRow) => (row.cpuCores ? row.cpuCores : '-'),
-    },
-    {
-      title: t('business.cmdb.host.memoryGb'),
-      dataIndex: 'memoryGb',
-      width: 100,
-      render: (_: unknown, row: HostRow) => (row.memoryGb ? row.memoryGb : '-'),
-    },
-    {
-      title: t('business.cmdb.host.diskGb'),
-      dataIndex: 'diskGb',
-      width: 100,
-      render: (_: unknown, row: HostRow) => (row.diskGb ? row.diskGb : '-'),
+      sorter: true,
+      sortOrder: sortOrderFor('ip'),
     },
     {
       title: t('business.cmdb.host.os'),
       dataIndex: 'os',
       width: 180,
+      sorter: true,
+      sortOrder: sortOrderFor('os'),
       render: (_: unknown, row: HostRow) => (
         <Space direction="vertical" size={2}>
           <Tag color={osColorMap[row.os] || 'gray'}>{t(`business.cmdb.host.os.${row.os}`)}</Tag>
@@ -128,6 +133,8 @@ function buildHostColumns({
       title: t('business.cmdb.host.status'),
       dataIndex: 'status',
       width: 100,
+      sorter: true,
+      sortOrder: sortOrderFor('status'),
       render: (_: unknown, row: HostRow) => (
         <Status
           status={hostStatusTone(row.status)}
@@ -150,6 +157,8 @@ function buildHostColumns({
       title: t('business.cmdb.host.reliability'),
       dataIndex: 'connectivityState',
       width: 150,
+      sorter: true,
+      sortOrder: sortOrderFor('connectivityState'),
       render: (_: unknown, row: HostRow) => {
         const reliability = hostReliability(row);
         return (
@@ -172,6 +181,8 @@ function buildHostColumns({
       title: t('business.cmdb.host.businessScope'),
       dataIndex: 'businessScopeName',
       width: 180,
+      sorter: true,
+      sortOrder: sortOrderFor('businessScopeName'),
       render: (_: unknown, row: HostRow) =>
         row.businessScopeName ? (
           <Space direction="vertical" size={2}>
@@ -330,8 +341,16 @@ export default function CmdbHostList() {
   const [editing, setEditing] = useState<HostRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
+  const [groupOptions, setGroupOptions] = useState<GroupFilterOption[]>([]);
+  const [labelSchemas, setLabelSchemas] = useState<LabelSchemaRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
   const [error, setError] = useState<unknown>(null);
+  const [importPreview, setImportPreview] = useState<{
+    file: File;
+    preview: HostImportPreview;
+  } | null>(null);
+  const [importPreviewLoading, setImportPreviewLoading] = useState(false);
+  const [importSubmitting, setImportSubmitting] = useState(false);
 
   const canCreate = hasPerm('business:cmdb:host:create');
   const canUpdate = hasPerm('business:cmdb:host:update');
@@ -366,14 +385,23 @@ export default function CmdbHostList() {
 
   useEffect(() => {
     queueMicrotask(async () => {
-      try {
-        const result = await getBizScopeOptions();
-        setScopeOptions(result);
-      } catch {
-        setScopeOptions([]);
-      }
+      const [scopes, groups, labels] = await Promise.allSettled([
+        getBizScopeOptions(),
+        getGroupList(),
+        getLabelSchemaOptions({ status: 'enabled' }),
+      ]);
+      setScopeOptions(scopes.status === 'fulfilled' ? scopes.value : []);
+      setGroupOptions(groups.status === 'fulfilled' ? flattenGroupOptions(groups.value) : []);
+      setLabelSchemas(labels.status === 'fulfilled' ? labels.value : []);
     });
   }, []);
+
+  const selectedLabelValues = useMemo(() => {
+    if (!query.labelKey) {
+      return [];
+    }
+    return labelSchemas.find((schema) => schema.key === query.labelKey)?.options || [];
+  }, [labelSchemas, query.labelKey]);
 
   const updateQuery = (patch: Partial<HostListQuery>) => {
     setSelectedRowKeys([]);
@@ -475,7 +503,10 @@ export default function CmdbHostList() {
     setSubmitting(true);
     try {
       if (editing) {
-        await updateHost(editing.id, values);
+        await updateHost(editing.id, {
+          ...values,
+          expectedStateVersion: editing.stateVersion,
+        });
         Message.success(t('common.updateSuccess'));
       } else {
         await createHost(values);
@@ -496,10 +527,55 @@ export default function CmdbHostList() {
     }
     setSubmitting(true);
     try {
-      await Promise.all(selectedRowKeys.map((rowKey) => deleteHost(Number(rowKey))));
-      Message.success(t('common.deleteSuccess'));
+      const targetedKeys = selectedRowKeys.map((rowKey) => Number(rowKey));
+      const nameById = new Map(data.map((item) => [item.id, item.hostname]));
+      const results = await Promise.allSettled(targetedKeys.map((id) => deleteHost(id)));
+      const successNames: string[] = [];
+      const failedLines: string[] = [];
+      const translateDeleteReason = (reason: unknown) => {
+        const raw = reason instanceof Error ? reason.message : String(reason || '');
+        if (raw === 'permission.denied') {
+          return t('business.cmdb.host.action.permissionDenied');
+        }
+        if (raw === 'cmdbhost.active_service_reference') {
+          return t('business.cmdb.host.action.activeServiceReference');
+        }
+        if (raw === 'cmdbhost.not_found' || raw === 'cmdbhost.delete_failed') {
+          return t('business.cmdb.host.action.deleteFailed');
+        }
+        return raw || t('request.failed');
+      };
+      results.forEach((item, index) => {
+        const id = targetedKeys[index];
+        const name = nameById.get(id) || `#${id}`;
+        if (item.status === 'fulfilled') {
+          successNames.push(name);
+        } else {
+          const reason = translateDeleteReason(item.reason);
+          failedLines.push(`${name}${reason ? ` (${reason})` : ''}`);
+        }
+      });
+      const failed = failedLines.length;
+      if (failed === 0) {
+        Message.success(t('common.deleteSuccess'));
+      } else {
+        const lines = [
+          t('business.cmdb.host.batchDeletePartial', {
+            success: successNames.length,
+            failed,
+          }),
+          ...(successNames.length
+            ? [`${t('common.deleteSuccess')}: ${successNames.join(', ')}`]
+            : []),
+          ...failedLines.map((line) => `${t('business.cmdb.host.batchDeleteFailedItem')}: ${line}`),
+        ];
+        showAppModalError({
+          title: t('business.cmdb.host.batchDeleteResultTitle'),
+          content: lines.join('\n'),
+        });
+      }
       setSelectedRowKeys([]);
-      loadData(query);
+      await loadData(query);
     } finally {
       setSubmitting(false);
     }
@@ -519,11 +595,62 @@ export default function CmdbHostList() {
   };
 
   const handleImport = async (file: File) => {
-    const result = await importHosts(file);
-    showImportResult(result, t);
-    if (result.applied) {
-      loadData(query);
+    setImportPreviewLoading(true);
+    try {
+      const preview = await previewHosts(file);
+      setImportPreview({ file, preview });
+    } catch {
+      setImportPreview(null);
+    } finally {
+      setImportPreviewLoading(false);
     }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importPreview) {
+      return;
+    }
+    setImportSubmitting(true);
+    try {
+      const result = await importHosts(importPreview.file);
+      showImportResult(result, t);
+      setImportPreview(null);
+      if (result.applied) {
+        await loadData(query);
+      }
+    } catch {
+      // apiRequest displays the translated backend error; keep the preview open for correction/retry.
+    } finally {
+      setImportSubmitting(false);
+    }
+  };
+
+  const handleTableChange = (
+    _pagination: unknown,
+    sorter: SorterInfo | SorterInfo[],
+    _filters?: unknown,
+    extra?: { action?: 'sort' | 'filter' | 'paginate' },
+  ) => {
+    if (extra?.action && extra.action !== 'sort') {
+      return;
+    }
+    const current = Array.isArray(sorter) ? sorter[0] : sorter;
+    const next = resolveHostSort(current?.field ? String(current.field) : undefined, current?.direction);
+    updateQuery({ sortBy: next.sortBy, sortOrder: next.sortOrder });
+  };
+
+  const translatePreviewError = (message: string) => {
+    const duplicateMatch = /^import\.duplicate\.row\.(\d+)$/.exec(message);
+    if (duplicateMatch?.[1]) {
+      return t('import.duplicate.row', { row: Number(duplicateMatch[1]) });
+    }
+    if (message === 'permission.denied') {
+      return t('business.cmdb.host.action.permissionDenied');
+    }
+    if (message === 'common.param_invalid' || message.startsWith('cmdbhost.')) {
+      return t('business.cmdb.host.importInvalidValue');
+    }
+    return t(message, { defaultValue: t('request.failed') });
   };
 
   const handleCreate = () => {
@@ -540,6 +667,8 @@ export default function CmdbHostList() {
     canUpdate,
     canDelete,
     canCollect,
+    sortBy: query.sortBy as HostSortableField | undefined,
+    sortOrder: query.sortOrder,
     openDetail,
     handleEdit,
     handleDelete,
@@ -588,6 +717,20 @@ export default function CmdbHostList() {
                 ))}
               </Select>
               <Select
+                value={query.connectivityState || undefined}
+                onChange={(value) => {
+                  updateQuery({ connectivityState: value || undefined });
+                }}
+                placeholder={t('business.cmdb.host.filter.connectivity')}
+                allowClear
+              >
+                {['unknown', 'reachable', 'unreachable'].map((state) => (
+                  <Select.Option key={state} value={state}>
+                    {t(`business.cmdb.host.connectivity.${state}`)}
+                  </Select.Option>
+                ))}
+              </Select>
+              <Select
                 value={query.os || undefined}
                 onChange={(value) => {
                   updateQuery({ os: value || '' });
@@ -604,27 +747,95 @@ export default function CmdbHostList() {
             </>
           }
           advancedFilters={
-            <Select
-              value={query.businessScopeId}
-              onChange={(value) => {
-                setData([]);
-                setTotal(0);
-                updateQuery({ businessScopeId: value || undefined });
-              }}
-              placeholder={t('business.cmdb.host.businessScope')}
-              allowClear
-            >
-              {scopeOptions.map((item) => (
-                <Select.Option key={item.id} value={item.id}>
-                  {item.name}
-                </Select.Option>
-              ))}
-            </Select>
+            <>
+              <Select
+                value={query.businessScopeId}
+                onChange={(value) => {
+                  setData([]);
+                  setTotal(0);
+                  updateQuery({ businessScopeId: value || undefined });
+                }}
+                placeholder={t('business.cmdb.host.businessScope')}
+                allowClear
+              >
+                {scopeOptions.map((item) => (
+                  <Select.Option key={item.id} value={item.id}>
+                    {item.name}
+                  </Select.Option>
+                ))}
+              </Select>
+              <Select
+                value={query.groupId}
+                onChange={(value) => {
+                  updateQuery({ groupId: value || undefined });
+                }}
+                placeholder={t('business.cmdb.host.filter.group')}
+                allowClear
+              >
+                {groupOptions.map((item) => (
+                  <Select.Option key={item.id} value={item.id}>
+                    {item.fullPath}
+                  </Select.Option>
+                ))}
+              </Select>
+              <Select
+                value={query.labelKey || undefined}
+                onChange={(value) => {
+                  updateQuery({ labelKey: value || undefined, labelValue: undefined });
+                }}
+                placeholder={t('business.cmdb.host.filter.labelKey')}
+                allowClear
+              >
+                {labelSchemas.map((schema) => (
+                  <Select.Option key={schema.key} value={schema.key}>
+                    {schema.name} ({schema.key})
+                  </Select.Option>
+                ))}
+              </Select>
+              {query.labelKey ? (
+                <Select
+                  value={query.labelValue || undefined}
+                  onChange={(value) => {
+                    updateQuery({ labelValue: value || undefined });
+                  }}
+                  placeholder={t('business.cmdb.host.filter.labelValue')}
+                  allowClear
+                  allowCreate
+                  showSearch
+                >
+                  {selectedLabelValues.map((value) => (
+                    <Select.Option key={value} value={value}>
+                      {value}
+                    </Select.Option>
+                  ))}
+                </Select>
+              ) : null}
+              <Select
+                value={query.sourceType || undefined}
+                onChange={(value) => {
+                  updateQuery({ sourceType: value || undefined });
+                }}
+                placeholder={t('business.cmdb.host.filter.source')}
+                allowClear
+              >
+                {['manual', 'import'].map((source) => (
+                  <Select.Option key={source} value={source}>
+                    {t(`business.cmdb.host.source.${source}`)}
+                  </Select.Option>
+                ))}
+              </Select>
+            </>
           }
-          advancedActiveCount={Number(query.businessScopeId !== undefined)}
-          hasActiveFilters={Boolean(
-            query.keyword || query.status || query.os || query.businessScopeId || query.labelKey,
-          )}
+          advancedActiveCount={
+            [
+              query.businessScopeId,
+              query.groupId,
+              query.labelKey,
+              query.labelValue,
+              query.sourceType,
+            ].filter((value) => value !== undefined && value !== null && value !== '').length
+          }
+          hasActiveFilters={countActiveHostFilters(query) > 0}
           onClearAll={handleReset}
         />
         {query.labelKey ? (
@@ -650,7 +861,10 @@ export default function CmdbHostList() {
                   <Button onClick={handleDownloadTemplate} disabled={!canImport}>
                     {t('common.downloadTemplate')}
                   </Button>
-                  <ImportCsvButton disabled={!canImport} onSelect={handleImport}>
+                  <ImportCsvButton
+                    disabled={!canImport || importPreviewLoading}
+                    onSelect={handleImport}
+                  >
                     {t('common.import')}
                   </ImportCsvButton>
                 </>
@@ -722,6 +936,7 @@ export default function CmdbHostList() {
               })}
               rowKey="id"
               scroll={{ x: 'max-content' }}
+              onChange={handleTableChange}
             />
           </AsyncContentState>
         </Card>
@@ -754,6 +969,90 @@ export default function CmdbHostList() {
           }}
           submitting={submitting}
         />
+      </AppModal>
+      <AppModal
+        visible={Boolean(importPreview)}
+        onCancel={() => {
+          if (!importSubmitting) {
+            setImportPreview(null);
+          }
+        }}
+        title={t('business.cmdb.host.importPreviewTitle')}
+        footer={null}
+        size="lg"
+      >
+        {importPreview ? (
+          <Space direction="vertical" size={12} className="cmdb-page__preview">
+            <Space wrap size={12}>
+              <Tag color="blue">
+                {t('business.cmdb.host.importPreviewTotal')}: {importPreview.preview.total}
+              </Tag>
+              <Tag color="green">
+                {t('business.cmdb.host.importPreviewCreate')}: {importPreview.preview.create}
+              </Tag>
+              <Tag color="arcoblue">
+                {t('business.cmdb.host.importPreviewUpdate')}: {importPreview.preview.update}
+              </Tag>
+              <Tag color={importPreview.preview.failed > 0 ? 'red' : 'gray'}>
+                {t('business.cmdb.host.importPreviewFailed')}: {importPreview.preview.failed}
+              </Tag>
+            </Space>
+            {importPreview.preview.failed > 0 ? (
+              <>
+                <Alert
+                  type="warning"
+                  content={t('business.cmdb.host.importPreviewBlocked')}
+                />
+                <AppTable
+                  rowKey={(row) => `${row.row}-${row.field}-${row.message}`}
+                  columns={[
+                    {
+                      title: t('common.importErrorRow'),
+                      dataIndex: 'row',
+                      width: 90,
+                      render: (value: number) => value,
+                    },
+                    {
+                      title: t('common.importErrorField'),
+                      dataIndex: 'field',
+                      width: 150,
+                    },
+                    {
+                      title: t('common.importErrorMessage'),
+                      dataIndex: 'message',
+                      render: (value: string) => translatePreviewError(value),
+                    },
+                  ]}
+                  data={importPreview.preview.errors}
+                  pagination={false}
+                  size="small"
+                  scroll={{ y: 260 }}
+                />
+              </>
+            ) : (
+              <Alert
+                type="success"
+                content={t('business.cmdb.host.importPreviewNoErrors')}
+              />
+            )}
+            <Space className="cmdb-page__preview-actions">
+              <Button
+                onClick={() => setImportPreview(null)}
+                disabled={importSubmitting}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="primary"
+                loading={importSubmitting}
+                disabled={importPreview.preview.failed > 0}
+                onClick={() => void handleConfirmImport()}
+              >
+                {t('business.cmdb.host.importPreviewConfirm')}
+              </Button>
+            </Space>
+          </Space>
+        ) : null}
       </AppModal>
     </PageContainer>
   );

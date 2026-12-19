@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -36,6 +37,7 @@ func (h *HostHandler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/hosts/import-template", h.DownloadImportTemplate)
 	r.GET(hostIDRoute, h.GetByID)
 	r.POST("/hosts", h.Create)
+	r.POST("/hosts/import/preview", h.PreviewImport)
 	r.POST("/hosts/import", h.Import)
 	r.PUT(hostIDRoute, h.Update)
 	r.DELETE(hostIDRoute, h.Delete)
@@ -69,7 +71,7 @@ func (h *HostHandler) Export(c *gin.Context) {
 	}
 	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdbhost.export_failed")
+		common.FailWithError(c, common.CodeError, err, "cmdbhost.export_failed")
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -81,24 +83,29 @@ func (h *HostHandler) DownloadImportTemplate(c *gin.Context) {
 	_ = impexp.WriteCSV(c, *file)
 }
 
+// PreviewImport validates an uploaded host CSV and returns create/update counts
+// plus row errors without writing any data.
+func (h *HostHandler) PreviewImport(c *gin.Context) {
+	common.SetAuditMetadata(c, "cmdb.host.import.preview.title", common.BusinessOther)
+
+	records, ok := readHostImportCSV(c)
+	if !ok {
+		return
+	}
+	preview, err := h.svc(c).Preview(records, common.GetDataScope(c))
+	if err != nil {
+		common.Fail(c, common.CodeError, "cmdbhost.import_failed")
+		return
+	}
+	common.Success(c, preview)
+}
+
 // Import creates or updates CMDB hosts from an uploaded CSV.
 func (h *HostHandler) Import(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.import.title", common.BusinessImport)
 
-	fileHeader, err := c.FormFile("file")
-	if err != nil {
-		common.Fail(c, common.CodeParamInvalid, "import.file.required")
-		return
-	}
-	file, err := fileHeader.Open()
-	if err != nil {
-		common.Fail(c, common.CodeError, "import.file.read.error")
-		return
-	}
-	defer func() { _ = file.Close() }()
-	records, err := impexp.ReadCSV(file)
-	if err != nil {
-		common.Fail(c, common.CodeParamInvalid, "import.file.invalid_csv")
+	records, ok := readHostImportCSV(c)
+	if !ok {
 		return
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
@@ -108,6 +115,30 @@ func (h *HostHandler) Import(c *gin.Context) {
 		return
 	}
 	common.Success(c, result)
+}
+
+func readHostImportCSV(c *gin.Context) ([][]string, bool) {
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		common.Fail(c, common.CodeParamInvalid, "import.file.required")
+		return nil, false
+	}
+	file, err := fileHeader.Open()
+	if err != nil {
+		common.Fail(c, common.CodeError, "import.file.read.error")
+		return nil, false
+	}
+	defer func() { _ = file.Close() }()
+	records, err := impexp.ReadCSV(file)
+	if err != nil {
+		if errors.Is(err, impexp.ErrTooManyRows) {
+			common.Fail(c, common.CodeParamInvalid, "import.error.too_many_rows")
+			return nil, false
+		}
+		common.Fail(c, common.CodeParamInvalid, "import.file.invalid_csv")
+		return nil, false
+	}
+	return records, true
 }
 
 func (h *HostHandler) GetByID(c *gin.Context) {
@@ -125,6 +156,8 @@ func (h *HostHandler) GetByID(c *gin.Context) {
 }
 
 func (h *HostHandler) Create(c *gin.Context) {
+	common.SetAuditMetadata(c, "新建主机资产", common.BusinessInsert)
+
 	var req CreateHostRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -144,6 +177,8 @@ func (h *HostHandler) Create(c *gin.Context) {
 }
 
 func (h *HostHandler) Update(c *gin.Context) {
+	common.SetAuditMetadata(c, "编辑主机资产", common.BusinessUpdate)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -164,6 +199,8 @@ func (h *HostHandler) Update(c *gin.Context) {
 }
 
 func (h *HostHandler) Delete(c *gin.Context) {
+	common.SetAuditMetadata(c, "删除主机资产", common.BusinessDelete)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

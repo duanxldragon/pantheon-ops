@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-phase1",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498",
+    "productVersion": "0.26.3"
+  },
+  "commands": [
+    {
+      "command": "git -C pantheon-ops rev-parse HEAD && git status --short --branch",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "基线 main 440ea0c099c8966cd0fac3e63bd36a79cafeae31；初始仅未跟踪任务书 pantheon-ops-cmdb-phase1-taskbook.md。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL 测试库（PANTHEON_TEST_DSN）下 cmdb/cmdb-group/cmdb-host/cmdb-label 四包 PASS。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0 findings；Vitest 3 files / 9 tests PASS；build 含 prebuild tokens/arch/i18n/UI contract/contrast 检查 PASS。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "13 passed (51.6s)；覆盖新增导入预览确认、生命周期分配/维护/退役、API 查询/预览规则与既有页面/视口用例。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "新任务包五个 task.md 均符合模板。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "新增 evidence/commands.json 结构与 linkage 合规。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "五个 L2 任务 review.md 由独立只读 Reviewer 复核并含 machine-readable block。"
+    }
+  ],
+  "knownGaps": [
+    "未重复连接真机 115 执行 SSH 采集；沿用 2026-12-17/2026-12-18 既有 evidence。",
+    "未运行全仓库所有业务模块 smoke/全量 go test ./...；本批次聚焦 CMDB 四包与 CMDB smoke。",
+    "未 push main、未创建/合并 PR、未修改 Base。",
+    "D-07～D-13 显式保留为后续任务（见审查报告第 9/12 节）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-phase1/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-phase1/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-phase1/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-phase1/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

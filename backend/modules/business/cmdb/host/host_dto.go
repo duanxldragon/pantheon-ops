@@ -22,15 +22,21 @@ type MatchedGroupEntry struct {
 }
 
 type HostListQuery struct {
-	Page            int    `form:"page" json:"page"`
-	PageSize        int    `form:"pageSize" json:"pageSize"`
-	Keyword         string `form:"keyword" json:"keyword"`
-	Status          string `form:"status" json:"status"`
-	OS              string `form:"os" json:"os"`
-	BusinessScopeID uint64 `form:"businessScopeId" json:"businessScopeId"`
-	DeptID          uint64 `form:"deptId" json:"deptId"`
-	LabelKey        string `form:"labelKey" json:"labelKey"`
-	LabelValue      string `form:"labelValue" json:"labelValue"`
+	Page              int    `form:"page" json:"page"`
+	PageSize          int    `form:"pageSize" json:"pageSize"`
+	Keyword           string `form:"keyword" json:"keyword"`
+	Status            string `form:"status" json:"status"`
+	LifecycleState    string `form:"lifecycleState" json:"lifecycleState"`
+	ConnectivityState string `form:"connectivityState" json:"connectivityState"`
+	SourceType        string `form:"sourceType" json:"sourceType"`
+	OS                string `form:"os" json:"os"`
+	BusinessScopeID   uint64 `form:"businessScopeId" json:"businessScopeId"`
+	DeptID            uint64 `form:"deptId" json:"deptId"`
+	GroupID           uint64 `form:"groupId" json:"groupId"`
+	LabelKey          string `form:"labelKey" json:"labelKey"`
+	LabelValue        string `form:"labelValue" json:"labelValue"`
+	SortBy            string `form:"sortBy" json:"sortBy"`
+	SortOrder         string `form:"sortOrder" json:"sortOrder"`
 }
 
 type CreateHostRequest struct {
@@ -51,6 +57,7 @@ type CreateHostRequest struct {
 }
 
 type UpdateHostRequest struct {
+	ExpectedStateVersion   uint64        `json:"expectedStateVersion"`
 	Hostname               *string       `json:"hostname"`
 	IP                     *string       `json:"ip"`
 	SSHPort                *int          `json:"sshPort"`
@@ -132,4 +139,24 @@ type HostListResponse struct {
 	Total    int64          `json:"total"`
 	Page     int            `json:"page"`
 	PageSize int            `json:"pageSize"`
+}
+
+// HostImportPreview describes the dry-run outcome of a host CSV upload. It is
+// returned before any write happens so callers can inspect create/update
+// counts and row-level validation errors and explicitly confirm the import.
+type HostImportPreview struct {
+	Total   int                  `json:"total"`
+	Create  int                  `json:"create"`
+	Update  int                  `json:"update"`
+	Failed  int                  `json:"failed"`
+	Errors  []HostImportRowError `json:"errors"`
+	Applied bool                 `json:"applied"`
+}
+
+// HostImportRowError mirrors impexp.ImportError with stable JSON fields for the
+// preview contract without changing the shared import result schema.
+type HostImportRowError struct {
+	Row     int    `json:"row"`
+	Field   string `json:"field"`
+	Message string `json:"message"`
 }

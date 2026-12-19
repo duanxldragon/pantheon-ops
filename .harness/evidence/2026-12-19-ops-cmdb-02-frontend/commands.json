@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-frontend",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "commands": [
+    {
+      "command": "cd frontend && npm run type-check",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "tsc -b 通过。"
+    },
+    {
+      "command": "cd frontend && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "0 errors / 0 warnings。"
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "3 test files / 9 tests PASS（hostReliability、statusTone、hostListQuery）。"
+    },
+    {
+      "command": "cd frontend && npm run test:unit",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "全量 Vitest：79 test files / 544 tests PASS。"
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "prebuild 全部门禁通过（tokens:check、design-tokens strict、frontend-architecture、menu-contract、i18n-hardcode/generated-scope、ui-contract 0 findings、contrast、password-toggle、search-toolbar-contract、important-budget、system-page-admission、smoke-web-base/coverage、import-path-case）；tsc -b + vite build 成功。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "最终 13 passed (56.6s)；首轮发现导入预览测试对 showImportResult 成功弹窗断言错误，已修正测试；评审修正后另有一次 smoke 首用例因 Vite 冷启动 30s 超时失败，重跑 13/13 通过；截图见 .harness/evidence/2026-12-19-ops-cmdb-02-acceptance/ui/。"
+    }
+  ],
+  "knownGaps": [
+    "未执行真机 115 UI 验收；使用本地真实后端 API + smoke Vite 实例。"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/ui/cmdb-host-import-preview.png",
+      "consoleErrors": [],
+      "checkedStates": ["normal", "import preview modal", "confirm import result"]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host/:id",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/ui/cmdb-host-lifecycle-retired.png",
+      "consoleErrors": [],
+      "checkedStates": ["lifecycle assign/maintenance/retire", "retired"]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-frontend/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-frontend/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-backend",
+  "title": "CMDB-02 后端与数据层主机资产管理补全",
+  "goal": "基于 CMDB-01 缺陷清单以最小改动补齐 Host 后端：服务端过滤/分页/白名单排序、字段权威校验与 expectedStateVersion 乐观锁、CSV 预览与逐行校验/导出过滤一致、审计元数据与 preview 权限路由，并补充真实 MySQL 测试与 -race 验证。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "parentTask": "2026-12-19-ops-cmdb-phase1",
+  "dependencies": ["2026-12-19-ops-cmdb-01-review"],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-backend.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "HostListQuery 增加 lifecycleState/connectivityState/sourceType/groupId/sortBy/sortOrder；共享过滤与白名单排序，关键字 LIKE 转义，租户/DataScope 不扩大",
+      "Host 创建/更新字段规范化与校验（IP/端口/长度/资源/标签）、更新 expectedStateVersion CAS 与 state_version 递增；动态分组过滤服务端解析",
+      "Host CSV Preview 与 Import 共用校验链路，逐行 IP/端口/长度/标签/资源数值校验，导入同步 lifecycle/connectivity 并递增版本，Export 复用过滤/排序",
+      "Host/Group/Label CRUD 审计元数据；preview 路由绑定现有 business:cmdb:host:import 权限；impexp 超限错误映射",
+      "新增 host_phase1_search_test.go 并执行 CMDB 四包 go test 与 CGO -race"
+    ],
+    "out": [
+      "修改 Base 或新增权限点/迁移；重写 Host/Group/Label/CSV 架构",
+      "修改 Deploy/FileDist/K8s/Observability 产品行为；实现凭据基础设施迁移或采集运行模型"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/host/host_validation.go",
+      "backend/modules/business/cmdb/host/host_phase1_search_test.go"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/host/host_dto.go",
+      "backend/modules/business/cmdb/host/host_service.go",
+      "backend/modules/business/cmdb/host/host_import_export.go",
+      "backend/modules/business/cmdb/host/host_handler.go",
+      "backend/modules/business/cmdb/permission_routes.go",
+      "backend/modules/business/cmdb/permission_routes_test.go",
+      "backend/modules/business/cmdb/group/group_handler.go",
+      "backend/modules/business/cmdb/label/label_handler.go"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/deploy/**",
+      "backend/modules/business/filedist/**",
+      "backend/pkg/database/migrations/**（本批次无需新增迁移）"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": ["behaviour", "maintainability", "architecture-fitness", "runtime-quality"]
+  },
+  "acceptanceCriteria": [
+    "A1 Host 列表过滤/分页/白名单排序均在服务端生效，非法排序字段被拒绝；跨租户/跨业务域过滤、分组过滤与排序不泄露数据。",
+    "A2 非法 IP/端口/长度/资源/重复标签被后端拒绝；更新 expectedStateVersion 过期返回 cmdbhost.state.stale，常规更新递增 state_version。",
+    "A3 CSV Preview 返回 total/create/update/failed/errors 且不落库；错误行/字段准确；Import 校验一致并同步 lifecycle/connectivity；Export 与列表过滤一致；超限映射正确。",
+    "A4 preview/import 路由归入既有 host:import 权限且 22 个 CMDB 权限键边界测试通过；CRUD 审计元数据完整。",
+    "A5 go test -count=1 ./modules/business/cmdb/... 与 CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/... 通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go test -count=1 ./modules/business/cmdb/...",
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/cmdb/..."
+    ],
+    "runtimeEvidence": [
+      "本地 MySQL 测试库（PANTHEON_TEST_DSN）真实执行 CMDB/cmdb/group/host/label 四包测试与 race。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/review.md"
+  },
+  "runtimeGap": "未重复连接真机 115 执行 SSH 采集；采集/指纹链路沿用既有 2026-12-17/2026-12-18 evidence，本任务改动限于列表/CRUD/导入导出校验与审计。",
+  "humanGates": [
+    "任务书授权 CMDB-02 后端范围内直接实施；未授权新增迁移或修改 Base。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-backend/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-02-backend.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

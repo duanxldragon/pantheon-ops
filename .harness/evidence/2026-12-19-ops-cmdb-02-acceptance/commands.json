@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build -o D:/workspace/go/pantheon-platform/.tmp/pantheon-ops-server.exe ./cmd/server && 隐藏启动 start-ops-backend.ps1 && GET http://127.0.0.1:8080/api/v1/health",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "重建本地后端二进制并隐藏启动；health code=200，database/migrations/redis 均 ok；新二进制包含 preview/state 路由。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb/... && CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL 四包普通测试与 MinGW64 CGO -race 全通过。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "前端静态检查、9 单测、设计/i18n/UI 契约 prebuild 与生产构建全通过；追加 npm run test:unit 全量 79 files / 544 tests PASS。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "13/13 passed；本地真实后端 8080 + MySQL/Redis；首轮 1 个测试断言问题已修复；评审修正后一次运行首用例冷启动 30s 超时，重跑 13/13 通过。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --write && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "manifest 为状态来源；已刷新 TASK_INDEX.md。"
+    },
+    {
+      "command": "npm run check:task-packet && npm run check:harness-evidence && npm run check:harness-review && npm run check:docs-frontmatter && npm run check:encoding && npm run check:structure",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "harness 任务包/evidence/review/docs frontmatter/encoding/structure 门禁通过。"
+    }
+  ],
+  "knownGaps": [
+    "未重复连接真机 115 执行 SSH/监控/部署实测；沿用 2026-12-17/2026-12-18 evidence。",
+    "未运行全仓库所有业务模块 smoke 与全量 go test ./...；以 CMDB 范围内测试 + race + 前端 build/smoke 为验收集合。",
+    "未 push main、未创建/合并 PR、未修改 Base。",
+    "D-07～D-13 保留为后续任务（审查报告第 9/12 节）。"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/ui/cmdb-host-import-preview.png",
+      "consoleErrors": [],
+      "checkedStates": ["normal", "import preview modal", "confirm import result"]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host/:id",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/ui/cmdb-host-lifecycle-retired.png",
+      "consoleErrors": [],
+      "checkedStates": ["assign", "maintenance", "retired"]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-acceptance/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-acceptance/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

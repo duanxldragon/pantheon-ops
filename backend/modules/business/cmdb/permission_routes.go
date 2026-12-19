@@ -42,6 +42,7 @@ func registerHostPermissionRoutes() error {
 		}},
 		{Permission: "business:cmdb:host:import", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"},
+			{Method: "POST", Path: "/api/v1/business/cmdb/hosts/import/preview"},
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"},
 		}},
 		{Permission: "business:cmdb:group:view", Routes: []permissionroutes.Route{

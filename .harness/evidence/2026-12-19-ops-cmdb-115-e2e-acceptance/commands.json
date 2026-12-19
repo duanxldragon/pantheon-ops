@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-115-e2e-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/delete-115-host.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "先通过 API 删除 115 主机对应活动 service instance（host delete 首次因 cmdbhost.active_service_reference 阻塞），随后成功删除旧 115 host（id=1），并由 115 E2E 重新登记真实主机（最终 hostId=48）。"
+    },
+    {
+      "command": "node .tmp/cleanup-115-env-fixture.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "清理测试库 biz_business_environment 中旧软删除 acceptance-temp-delete 行（命中产品软删除+唯一键残留，导致验收重跑创建临时环境请求失败）；并把 spec 临时环境 code 改为带 runId 后缀，未修改产品代码。"
+    },
+    {
+      "command": "cd frontend && npx tsc -b --pretty false && npx eslint tests/smoke/business/acceptance/ops-acceptance-115.spec.ts",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "新增 E2E 断言后类型检查与 eslint 0 findings。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:acceptance-115",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "真实 115 + K8s + Prometheus 全链路 E2E 1 passed (57.4s)，输出 verdict PASS / runId acceptance-115-1797682520659 / hostId 48；覆盖真实 SSH 自动 pin/错误指纹拒绝/复采、Host 查询过滤与排序、CSV 预览不落库、expectedStateVersion CAS/stale 拒绝、动态分组过滤、BizScope/Service/Deploy 真 SSH/FileDist/K8s/Observability/UI 菜单切换与截图。"
+    },
+    {
+      "command": "cd frontend && npm run test:smoke:business:cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "CMDB Playwright 冒烟 13/13 passed (54.1s)：列表、详情、导入预览确认、生命周期分配/维护/退役、分组/标签/业务域页面、移动视口与 API 查询/预览规则。"
+    }
+  ],
+  "knownGaps": [
+    "首次删除后 E2E 首轮出现一次 115 SSH 采集瞬时 cmdbhost.ssh_connect_failed，同参数直接复采成功，删除重建后重跑全链路通过。",
+    "BizScope 软删除临时环境与唯一键冲突为既有产品观察项；本次仅清理测试夹具并将验收临时 code 改为 runs 唯一，未修改 bizscope 产品代码。",
+    "未推 main、未创建/合并 PR、未修改 Base。"
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/ui/ui-cmdb-host-list.png",
+      "consoleErrors": [],
+      "checkedStates": ["retained 115 host list visual capture with target/secrets masked"]
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/business-scope/1",
+      "screenshot": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/ui/ui-bizscope-detail.png",
+      "consoleErrors": [],
+      "checkedStates": ["BizScope binding/environment retained data visual capture"]
+    }
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

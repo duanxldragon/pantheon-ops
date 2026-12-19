@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-02-backend",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "baseVersion": "pantheon-base-v0.26.3",
+    "baseCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "commands": [
+    {
+      "command": "cd backend && gofmt -w modules/business/cmdb && go test -count=1 ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "载入 pantheon-ops/.env.local 的 PANTHEON_TEST_DSN 后使用本地真实 MySQL；四包 PASS。独立评审后追加修正（预览 failed 按行去重、导入 OS 统一小写、IPv6 dial JoinHostPort、export 错误透传）并重新执行四包测试 PASS。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Windows MinGW64 CGO -race：修正后重新执行 cmdb/group/host/label 四包均 PASS。"
+    }
+  ],
+  "knownGaps": [
+    "未新增数据库迁移（复用既有 source_type/default_credential_ref_id/state_version 字段）。",
+    "未重复连接真机 115 执行 SSH 采集；采集/指纹/超时逻辑未被本任务改写，既有 evidence 可追溯。",
+    "未运行全仓库 go test ./...（仅与改动相关的 CMDB 四包 + race）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-02-backend/manifest.json",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/review.md",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-02-backend/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}

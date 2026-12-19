@@ -13,6 +13,7 @@ describe('CMDB host status tone mapping', () => {
     expect(hostStatusTone('maintenance')).toBe('warning');
     expect(hostStatusTone('offline')).toBe('error');
     expect(hostStatusTone('pending')).toBe('pending');
+    expect(hostStatusTone('retired')).toBe('neutral');
     expect(hostStatusTone('unknown')).toBe('neutral');
   });
 

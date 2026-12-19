@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-19-ops-cmdb-115-e2e-acceptance",
+  "title": "CMDB 第一批 115 真机 E2E 与冒烟验收",
+  "goal": "先删除 115 主机再从真实 115 环境执行 CMDB 主机登记、SSH 采集/指纹校验、标签/分组/BizScope 绑定、新增查询过滤排序与 CSV 预览/CAS 校验，并执行完整 115 全链路 E2E 与 CMDB Playwright 冒烟测试，归档脱敏证据与 UI 截图。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "parentTask": "2026-12-19-ops-cmdb-phase1",
+  "dependencies": ["2026-12-19-ops-cmdb-02-acceptance"],
+  "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "440ea0c099c8966cd0fac3e63bd36a79cafeae31",
+    "foundationVersion": "pantheon-base-v0.26.3",
+    "foundationCommit": "f6ed744cf7ea2a067e894e6f1c6a5f0a96229498"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md"
+  ],
+  "scope": {
+    "in": [
+      "通过真实 API 删除 115 主机（先解除活动服务实例引用）并从 115 真机重新登记/采集，验证真实 SSH 指纹自动固定与采集系统信息",
+      "扩展并执行 115 全链路 Playwright E2E：CMDB 过滤/排序/CSV 预览不落库/expectedStateVersion 乐观锁/标签与动态分组、BizScope、Service、Deploy 真实 SSH、FileDist、K8s、Observability",
+      "执行 CMDB Playwright 冒烟测试 13 用例，归档脱敏 acceptance-summary.json 与 22 张 UI 截图",
+      "更新任务包、commands/summary/review、STATUS/TASK_INDEX"
+    ],
+    "out": [
+      "修改 Base 或 Deploy/FileDist/K8s/Observability 产品行为",
+      "在仓库/证据/日志中写入目标地址、密码或私钥明文",
+      "推 main/自动合并 PR"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance/manifest.json",
+      "docs/harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance.task.md",
+      ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/{summary.md,commands.json,review.md,acceptance-summary.json}",
+      ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/ui/*.png"
+    ],
+    "modify": [
+      "frontend/tests/smoke/business/acceptance/ops-acceptance-115.spec.ts",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/cmdb/** 产品行为（除此前任务已验收改动）",
+      "backend/modules/business/bizscope/** 产品行为"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": ["behaviour", "runtime-quality", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 已删除既有 115 主机并从真机重新登记，SSH 自动固定指纹、错误指纹拒绝、固定指纹复采与真实 OS/CPU/内存/磁盘采集通过。",
+    "A2 115 全链路 E2E 通过：CMDB 查询过滤/白名单排序、CSV 预览不落库、标签赋值 expectedStateVersion CAS 与 stale 拒绝、动态分组过滤，以及 BizScope/Service/Deploy 真 SSH/FileDist/K8s/Observability 全流程 1 passed。",
+    "A3 CMDB Playwright 冒烟测试 13/13 通过。",
+    "A4 22 张脱敏 UI 截图与 acceptance-summary.json 已归档，evidence/task/STATUS/TASK_INDEX 门禁通过，无敏感信息明文。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/delete-115-host.mjs（删除既有 115 主机；先删除活动服务实例引用）",
+      "node .tmp/cleanup-115-env-fixture.mjs（清理 bizscope 软删除临时环境唯一键残留测试夹具）",
+      "cd frontend && npm run test:smoke:business:acceptance-115",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "cd frontend && npx tsc -b --pretty false && npx eslint tests/smoke/business/acceptance/ops-acceptance-115.spec.ts",
+      "harness task/evidence/review/docs/encoding/structure/index checks"
+    ],
+    "runtimeEvidence": [
+      "100% real backend 127.0.0.1:8080 + real 115 SSH/k3s/Prometheus; acceptance-summary verdict PASS; retained hostId 48; 22 screenshots."
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/review.md"
+  },
+  "runtimeGap": "首次删除后 E2E 首轮出现一次 115 SSH 连接瞬时失败（随后同参数复采成功，删除主机后重跑全链路通过）；BizScope 环境软删除残留触发唯一键冲突，已清理测试夹具并把临时环境 code 改为按 runId 唯一以避免验收重跑冲突（产品表结构未改）。",
+  "humanGates": [
+    "用户授权使用 115 真机验收并允许先删除 115 主机后重跑流程。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-19-ops-cmdb-115-e2e-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-19-ops-cmdb-115-e2e-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/plan.md",
+      ".harness/tasks/2026-12-19-ops-cmdb-phase1/EXECUTION_QUEUE.md"
+    ]
+  }
+}
