@@ -214,10 +214,45 @@ func applyHostListFilters(db *gorm.DB, query HostListQuery) *gorm.DB {
 	return db
 }
 
+const (
+	hostOrderIDAsc                    = "id ASC"
+	hostOrderIDDesc                   = "id DESC"
+	hostOrderHostnameAsc              = "hostname ASC, id DESC"
+	hostOrderHostnameDesc             = "hostname DESC, id DESC"
+	hostOrderIPAsc                    = "ip ASC, id DESC"
+	hostOrderIPDesc                   = "ip DESC, id DESC"
+	hostOrderOSAsc                    = "os ASC, id DESC"
+	hostOrderOSDesc                   = "os DESC, id DESC"
+	hostOrderStatusAsc                = "status ASC, id DESC"
+	hostOrderStatusDesc               = "status DESC, id DESC"
+	hostOrderLifecycleStateAsc        = "lifecycle_state ASC, id DESC"
+	hostOrderLifecycleStateDesc       = "lifecycle_state DESC, id DESC"
+	hostOrderConnectivityStateAsc     = "connectivity_state ASC, id DESC"
+	hostOrderConnectivityStateDesc    = "connectivity_state DESC, id DESC"
+	hostOrderSourceTypeAsc            = "source_type ASC, id DESC"
+	hostOrderSourceTypeDesc           = "source_type DESC, id DESC"
+	hostOrderSSHPortAsc               = "ssh_port ASC, id DESC"
+	hostOrderSSHPortDesc              = "ssh_port DESC, id DESC"
+	hostOrderCPUCoresAsc              = "cpu_cores ASC, id DESC"
+	hostOrderCPUCoresDesc             = "cpu_cores DESC, id DESC"
+	hostOrderMemoryGbAsc              = "memory_gb ASC, id DESC"
+	hostOrderMemoryGbDesc             = "memory_gb DESC, id DESC"
+	hostOrderDiskGbAsc                = "disk_gb ASC, id DESC"
+	hostOrderDiskGbDesc               = "disk_gb DESC, id DESC"
+	hostOrderBusinessScopeNameAsc     = "business_scope_name ASC, id DESC"
+	hostOrderBusinessScopeNameDesc    = "business_scope_name DESC, id DESC"
+	hostOrderConnectivityObservedAsc  = "connectivity_observed_at ASC, id DESC"
+	hostOrderConnectivityObservedDesc = "connectivity_observed_at DESC, id DESC"
+	hostOrderCreatedAtAsc             = "created_at ASC, id DESC"
+	hostOrderCreatedAtDesc            = "created_at DESC, id DESC"
+	hostOrderUpdatedAtAsc             = "updated_at ASC, id DESC"
+	hostOrderUpdatedAtDesc            = "updated_at DESC, id DESC"
+)
+
 func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	sortBy := strings.TrimSpace(query.SortBy)
 	if sortBy == "" {
-		return db.Order("id DESC"), nil
+		return db.Order(hostOrderIDDesc), nil
 	}
 	order := strings.ToLower(strings.TrimSpace(query.SortOrder))
 	if order == "" {
@@ -228,69 +263,69 @@ func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	}
 	switch sortBy + ":" + order {
 	case "id:asc":
-		return db.Order("id ASC"), nil
+		return db.Order(hostOrderIDAsc), nil
 	case "id:desc":
-		return db.Order("id DESC"), nil
+		return db.Order(hostOrderIDDesc), nil
 	case "hostname:asc":
-		return db.Order("hostname ASC, id DESC"), nil
+		return db.Order(hostOrderHostnameAsc), nil
 	case "hostname:desc":
-		return db.Order("hostname DESC, id DESC"), nil
+		return db.Order(hostOrderHostnameDesc), nil
 	case "ip:asc":
-		return db.Order("ip ASC, id DESC"), nil
+		return db.Order(hostOrderIPAsc), nil
 	case "ip:desc":
-		return db.Order("ip DESC, id DESC"), nil
+		return db.Order(hostOrderIPDesc), nil
 	case "os:asc":
-		return db.Order("os ASC, id DESC"), nil
+		return db.Order(hostOrderOSAsc), nil
 	case "os:desc":
-		return db.Order("os DESC, id DESC"), nil
+		return db.Order(hostOrderOSDesc), nil
 	case "status:asc":
-		return db.Order("status ASC, id DESC"), nil
+		return db.Order(hostOrderStatusAsc), nil
 	case "status:desc":
-		return db.Order("status DESC, id DESC"), nil
+		return db.Order(hostOrderStatusDesc), nil
 	case "lifecycleState:asc":
-		return db.Order("lifecycle_state ASC, id DESC"), nil
+		return db.Order(hostOrderLifecycleStateAsc), nil
 	case "lifecycleState:desc":
-		return db.Order("lifecycle_state DESC, id DESC"), nil
+		return db.Order(hostOrderLifecycleStateDesc), nil
 	case "connectivityState:asc":
-		return db.Order("connectivity_state ASC, id DESC"), nil
+		return db.Order(hostOrderConnectivityStateAsc), nil
 	case "connectivityState:desc":
-		return db.Order("connectivity_state DESC, id DESC"), nil
+		return db.Order(hostOrderConnectivityStateDesc), nil
 	case "sourceType:asc":
-		return db.Order("source_type ASC, id DESC"), nil
+		return db.Order(hostOrderSourceTypeAsc), nil
 	case "sourceType:desc":
-		return db.Order("source_type DESC, id DESC"), nil
+		return db.Order(hostOrderSourceTypeDesc), nil
 	case "sshPort:asc":
-		return db.Order("ssh_port ASC, id DESC"), nil
+		return db.Order(hostOrderSSHPortAsc), nil
 	case "sshPort:desc":
-		return db.Order("ssh_port DESC, id DESC"), nil
+		return db.Order(hostOrderSSHPortDesc), nil
 	case "cpuCores:asc":
-		return db.Order("cpu_cores ASC, id DESC"), nil
+		return db.Order(hostOrderCPUCoresAsc), nil
 	case "cpuCores:desc":
-		return db.Order("cpu_cores DESC, id DESC"), nil
+		return db.Order(hostOrderCPUCoresDesc), nil
 	case "memoryGb:asc":
-		return db.Order("memory_gb ASC, id DESC"), nil
+		return db.Order(hostOrderMemoryGbAsc), nil
 	case "memoryGb:desc":
-		return db.Order("memory_gb DESC, id DESC"), nil
+		return db.Order(hostOrderMemoryGbDesc), nil
 	case "diskGb:asc":
-		return db.Order("disk_gb ASC, id DESC"), nil
+		return db.Order(hostOrderDiskGbAsc), nil
 	case "diskGb:desc":
-		return db.Order("disk_gb DESC, id DESC"), nil
+		return db.Order(hostOrderDiskGbDesc), nil
 	case "businessScopeName:asc":
-		return db.Order("business_scope_name ASC, id DESC"), nil
+		return db.Order(hostOrderBusinessScopeNameAsc), nil
 	case "businessScopeName:desc":
-		return db.Order("business_scope_name DESC, id DESC"), nil
+		return db.Order(hostOrderBusinessScopeNameDesc), nil
 	case "connectivityObserved:asc":
-		return db.Order("connectivity_observed_at ASC, id DESC"), nil
+		return db.Order(hostOrderConnectivityObservedAsc), nil
 	case "connectivityObserved:desc":
-		return db.Order("connectivity_observed_at DESC, id DESC"), nil
+		return db.Order(hostOrderConnectivityObservedDesc), nil
 	case "createdAt:asc":
-		return db.Order("created_at ASC, id DESC"), nil
+		return db.Order(hostOrderCreatedAtAsc), nil
 	case "createdAt:desc":
-		return db.Order("created_at DESC, id DESC"), nil
+		return db.Order(hostOrderCreatedAtDesc), nil
 	case "updatedAt:asc":
-		return db.Order("updated_at ASC, id DESC"), nil
+		return db.Order(hostOrderUpdatedAtAsc), nil
 	case "updatedAt:desc":
-		return db.Order("updated_at DESC, id DESC"), nil
+		return db.Order(hostOrderUpdatedAtDesc), nil
 	default:
 		return nil, errors.New("common.param_invalid")
 	}
