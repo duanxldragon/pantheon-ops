@@ -44,3 +44,29 @@ type Host struct {
 func (Host) TableName() string {
 	return "biz_cmdb_host"
 }
+
+// HostCollectionStatusSuccess and HostCollectionStatusFailed are collection run outcomes.
+const (
+	HostCollectionStatusSuccess = "success"
+	HostCollectionStatusFailed  = "failed"
+)
+
+// CollectionRun records one collection attempt outcome without storing
+// secrets or duplicating timestamps on the host row. CollectedAt is the single
+// run timestamp; duration is kept as milliseconds.
+type CollectionRun struct {
+	ID                uint64    `gorm:"primaryKey;autoIncrement" json:"id"`
+	TenantID          uint64    `gorm:"column:tenant_id;not null;default:0;index:idx_cmdb_collection_run_tenant_host_time,priority:1" json:"-"`
+	HostID            uint64    `gorm:"column:host_id;not null;index:idx_cmdb_collection_run_tenant_host_time,priority:2" json:"hostId"`
+	Status            string    `gorm:"column:status;size:32;not null" json:"status"`
+	ErrorKey          string    `gorm:"column:error_key;size:128;not null;default:''" json:"errorKey"`
+	DurationMs        int64     `gorm:"column:duration_ms;not null;default:0" json:"durationMs"`
+	Actor             string    `gorm:"column:actor;size:64;not null;default:''" json:"actor"`
+	TrustedNewHostKey bool      `gorm:"column:trusted_new_host_key;not null;default:false" json:"trustedNewHostKey"`
+	CollectedAt       time.Time `gorm:"column:collected_at;not null;index:idx_cmdb_collection_run_tenant_host_time,priority:3" json:"collectedAt"`
+}
+
+// TableName returns the collection run history table name.
+func (CollectionRun) TableName() string {
+	return "biz_cmdb_host_collection_run"
+}

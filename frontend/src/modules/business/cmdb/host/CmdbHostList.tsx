@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Card, Button, Tag, Space, Popconfirm, Select, Message } from '@arco-design/web-react';
+import { Alert, Card, Button, Tag, Space, Popconfirm, Select, Message, Input } from '@arco-design/web-react';
 import type { ColumnProps, SorterInfo } from '@arco-design/web-react/es/Table/interface';
 import {
   IconPlus,
@@ -36,6 +36,7 @@ import {
   useGovernanceRail,
 } from '../../../../components';
 import {
+  batchUpdateHostLabels,
   createHost,
   deleteHost,
   downloadHostImportTemplate,
@@ -351,6 +352,10 @@ export default function CmdbHostList() {
   } | null>(null);
   const [importPreviewLoading, setImportPreviewLoading] = useState(false);
   const [importSubmitting, setImportSubmitting] = useState(false);
+  const [batchLabelVisible, setBatchLabelVisible] = useState(false);
+  const [batchAddKey, setBatchAddKey] = useState('');
+  const [batchAddVal, setBatchAddVal] = useState('');
+  const [batchRemoveKeys, setBatchRemoveKeys] = useState('');
 
   const canCreate = hasPerm('business:cmdb:host:create');
   const canUpdate = hasPerm('business:cmdb:host:update');
@@ -537,10 +542,10 @@ export default function CmdbHostList() {
         if (raw === 'permission.denied') {
           return t('business.cmdb.host.action.permissionDenied');
         }
-        if (raw === 'cmdbhost.active_service_reference') {
+        if (raw === 'business.cmdb.host.activeServiceReference') {
           return t('business.cmdb.host.action.activeServiceReference');
         }
-        if (raw === 'cmdbhost.not_found' || raw === 'cmdbhost.delete_failed') {
+        if (raw === 'business.cmdb.host.notFound' || raw === 'request.failed') {
           return t('business.cmdb.host.action.deleteFailed');
         }
         return raw || t('request.failed');
@@ -574,6 +579,64 @@ export default function CmdbHostList() {
           content: lines.join('\n'),
         });
       }
+      setSelectedRowKeys([]);
+      await loadData(query);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openBatchLabelModal = () => {
+    setBatchAddKey('');
+    setBatchAddVal('');
+    setBatchRemoveKeys('');
+    setBatchLabelVisible(true);
+  };
+
+  const handleBatchLabels = async () => {
+    if (selectedRowKeys.length === 0) return;
+    const key = batchAddKey.trim();
+    const val = batchAddVal.trim();
+    const removeKeys = batchRemoveKeys
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if ((key && !val) || (!key && val) || (!key && !val && removeKeys.length === 0)) {
+      Message.warning(t('business.cmdb.host.batchLabelsIncomplete'));
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const hostIds = selectedRowKeys.map((rowKey) => Number(rowKey));
+      const result = await batchUpdateHostLabels({
+        hostIds,
+        addLabels: key ? [{ key, val }] : [],
+        removeLabelKeys: removeKeys,
+      });
+      if (result.failedCount === 0) {
+        Message.success(
+          t('business.cmdb.host.batchLabelsSuccess', { count: result.successCount }),
+        );
+      } else {
+        const nameById = new Map(data.map((item) => [item.id, item.hostname]));
+        const lines = [
+          t('business.cmdb.host.batchLabelsPartial', {
+            success: result.successCount,
+            failed: result.failedCount,
+          }),
+          ...result.items
+            .filter((item) => !item.success)
+            .map((item) => {
+              const name = nameById.get(item.hostId) || `#${item.hostId}`;
+              return `${name}: ${t(item.errorKey || 'request.failed', { defaultValue: item.errorKey || 'request.failed' })}`;
+            }),
+        ];
+        showAppModalError({
+          title: t('business.cmdb.host.batchLabelsResultTitle'),
+          content: lines.join('\n'),
+        });
+      }
+      setBatchLabelVisible(false);
       setSelectedRowKeys([]);
       await loadData(query);
     } finally {
@@ -647,7 +710,7 @@ export default function CmdbHostList() {
     if (message === 'permission.denied') {
       return t('business.cmdb.host.action.permissionDenied');
     }
-    if (message === 'common.param_invalid' || message.startsWith('cmdbhost.')) {
+    if (message === 'common.param_invalid') {
       return t('business.cmdb.host.importInvalidValue');
     }
     return t(message, { defaultValue: t('request.failed') });
@@ -879,24 +942,34 @@ export default function CmdbHostList() {
             />
           }
           actions={
-            canDelete ? (
-              <Popconfirm
-                title={t('common.deleteConfirm')}
-                onOk={async () => {
-                  await handleBatchDelete();
-                }}
-                disabled={selectedRowKeys.length === 0 || submitting}
-              >
+            <Space>
+              {canUpdate ? (
                 <Button
-                  status="danger"
-                  icon={<IconDelete />}
                   disabled={selectedRowKeys.length === 0 || submitting}
-                  loading={submitting}
+                  onClick={openBatchLabelModal}
                 >
-                  {t('common.deleteSelected')}
+                  {t('business.cmdb.host.batchLabelsAction')}
                 </Button>
-              </Popconfirm>
-            ) : undefined
+              ) : null}
+              {canDelete ? (
+                <Popconfirm
+                  title={t('common.deleteConfirm')}
+                  onOk={async () => {
+                    await handleBatchDelete();
+                  }}
+                  disabled={selectedRowKeys.length === 0 || submitting}
+                >
+                  <Button
+                    status="danger"
+                    icon={<IconDelete />}
+                    disabled={selectedRowKeys.length === 0 || submitting}
+                    loading={submitting}
+                  >
+                    {t('common.deleteSelected')}
+                  </Button>
+                </Popconfirm>
+              ) : null}
+            </Space>
           }
         />
         <Card className="page-panel system-list__table-card">
@@ -950,6 +1023,51 @@ export default function CmdbHostList() {
       >
         <GovernanceRailSummary items={governanceSummaryItems} />
       </GovernanceInsightDrawer>
+      <AppModal
+        visible={batchLabelVisible}
+        onCancel={() => setBatchLabelVisible(false)}
+        title={t('business.cmdb.host.batchLabelsTitle')}
+        footer={null}
+      >
+        <Space direction="vertical" size={12} className="ops-full-width">
+          <Alert
+            type="info"
+            content={t('business.cmdb.host.batchLabelsHint', { count: selectedRowKeys.length })}
+          />
+          <label>
+            <span className="ops-text-caption">{t('business.cmdb.host.batchLabelsAddKey')}</span>
+            <Input
+              value={batchAddKey}
+              onChange={setBatchAddKey}
+              placeholder={t('business.cmdb.host.batchLabelsAddKeyPlaceholder')}
+            />
+          </label>
+          <label>
+            <span className="ops-text-caption">{t('business.cmdb.host.batchLabelsAddValue')}</span>
+            <Input
+              value={batchAddVal}
+              onChange={setBatchAddVal}
+              placeholder={t('business.cmdb.host.batchLabelsAddValuePlaceholder')}
+            />
+          </label>
+          <label>
+            <span className="ops-text-caption">{t('business.cmdb.host.batchLabelsRemoveKeys')}</span>
+            <Input
+              value={batchRemoveKeys}
+              onChange={setBatchRemoveKeys}
+              placeholder={t('business.cmdb.host.batchLabelsRemoveKeysPlaceholder')}
+            />
+          </label>
+          <Space>
+            <Button onClick={() => setBatchLabelVisible(false)} disabled={submitting}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="primary" loading={submitting} onClick={() => void handleBatchLabels()}>
+              {t('common.confirm')}
+            </Button>
+          </Space>
+        </Space>
+      </AppModal>
       <AppModal
         visible={visible}
         onCancel={() => {

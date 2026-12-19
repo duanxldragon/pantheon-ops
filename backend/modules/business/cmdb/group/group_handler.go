@@ -3,6 +3,7 @@ package group
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/impexp"
@@ -18,6 +19,15 @@ const (
 
 type GroupHandler struct {
 	svc *GroupService
+}
+
+func failGroupError(c *gin.Context, err error, fallback string) {
+	key := strings.TrimSpace(common.ErrMessage(err))
+	if strings.HasPrefix(key, "business.cmdb.") {
+		common.Fail(c, common.CodeError, key)
+		return
+	}
+	common.FailWithError(c, common.CodeError, err, fallback)
 }
 
 func NewGroupHandler(svc *GroupService) *GroupHandler {
@@ -39,7 +49,7 @@ func (h *GroupHandler) RegisterRoutes(r gin.IRoutes) {
 func (h *GroupHandler) List(c *gin.Context) {
 	items, err := h.svc.WithTenantContext(tenant.FromGin(c)).List(common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.list_failed")
+		failGroupError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, items)
@@ -53,7 +63,7 @@ func (h *GroupHandler) GetByID(c *gin.Context) {
 	}
 	resp, err := h.svc.WithTenantContext(tenant.FromGin(c)).GetByID(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.not_found")
+		failGroupError(c, err, "business.cmdb.group.notFound")
 		return
 	}
 	common.Success(c, resp)
@@ -67,7 +77,7 @@ func (h *GroupHandler) GetMembers(c *gin.Context) {
 	}
 	members, group, err := h.svc.WithTenantContext(tenant.FromGin(c)).GetMembers(id, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.not_found")
+		failGroupError(c, err, "business.cmdb.group.notFound")
 		return
 	}
 	memberMaps := make([]HostResponse, len(members))
@@ -87,7 +97,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.svc.WithTenantContext(tenant.FromGin(c)).Create(req, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.create_failed")
+		failGroupError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -108,7 +118,7 @@ func (h *GroupHandler) Update(c *gin.Context) {
 	}
 	resp, err := h.svc.WithTenantContext(tenant.FromGin(c)).Update(id, req, common.GetDataScope(c))
 	if err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.update_failed")
+		failGroupError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, resp)
@@ -123,7 +133,7 @@ func (h *GroupHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.WithTenantContext(tenant.FromGin(c)).Delete(id); err != nil {
-		common.FailWithError(c, common.CodeError, err, "cmdbgroup.delete_failed")
+		failGroupError(c, err, "request.failed")
 		return
 	}
 	common.Success(c, nil)
@@ -135,7 +145,7 @@ func (h *GroupHandler) Export(c *gin.Context) {
 
 	file, err := h.svc.WithTenantContext(tenant.FromGin(c)).Export(common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdbgroup.export_failed")
+		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -163,7 +173,7 @@ func (h *GroupHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc.WithTenantContext(tenant.FromGin(c)).Import(records, createdBy)
 	if err != nil {
-		common.Fail(c, common.CodeError, "cmdbgroup.import_failed")
+		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
 	common.Success(c, result)

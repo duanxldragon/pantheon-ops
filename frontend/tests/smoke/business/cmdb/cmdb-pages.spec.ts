@@ -764,7 +764,7 @@ test.describe('CMDB Business API Smoke', () => {
       expect(invalidGroupResp.ok()).toBeTruthy();
       const invalidPayload = (await invalidGroupResp.json()) as ApiEnvelope<unknown>;
       expect(invalidPayload.code).not.toBe(200);
-      expect(invalidPayload.message).toContain('cmdbgroup');
+      expect(invalidPayload.message).toContain('business.cmdb.group.');
     } finally {
       for (const id of groupIds.reverse()) {
         await request.delete(`${apiBaseUrl}/business/cmdb/groups/${id}`, { headers });
@@ -846,6 +846,108 @@ test.describe('CMDB Business API Smoke', () => {
     } finally {
       if (hostId) {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('host phase2 batch labels, collection runs and restore lifecycle work', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-phase2-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    const hostIds: number[] = [];
+    try {
+      const first = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-a`,
+            ip: `10.246.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            labels: [{ key: 'legacy', val: 'old' }],
+            remark: token,
+          },
+        }),
+      );
+      const second = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-b`,
+            ip: `10.245.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            labels: [{ key: 'legacy', val: 'old' }],
+            remark: token,
+          },
+        }),
+      );
+      hostIds.push(first.id, second.id);
+
+      const batch = await expectBusinessSuccess<{ successCount: number; failedCount: number }>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts/batch/labels`, {
+          headers,
+          data: {
+            hostIds: [first.id, second.id],
+            addLabels: [{ key: 'env', val: token }],
+            removeLabelKeys: ['legacy'],
+          },
+        }),
+      );
+      expect(batch.successCount).toBe(2);
+      expect(batch.failedCount).toBe(0);
+
+      const updatedHost = await expectBusinessSuccess<CmdbHost>(
+        await request.get(`${apiBaseUrl}/business/cmdb/hosts/${first.id}`, { headers }),
+      );
+      expect(updatedHost.labelValues).toEqual(
+        expect.arrayContaining([{ key: 'env', val: token }]),
+      );
+      expect(updatedHost.labelValues.some((item) => item.key === 'legacy')).toBeFalsy();
+
+      // Collection without a host key fails closed but records a run.
+      const failedCollect = await request.post(`${apiBaseUrl}/business/cmdb/hosts/${first.id}/collect`, {
+        headers,
+        data: {},
+      });
+      const failedPayload = (await failedCollect.json()) as ApiEnvelope<unknown>;
+      expect(failedPayload.code).not.toBe(200);
+      expect(failedPayload.message).toBe('business.cmdb.collect.sshHostKeyRequired');
+      const runs = await expectBusinessSuccess<{ items: Array<{ status: string; errorKey?: string }> }>(
+        await request.get(`${apiBaseUrl}/business/cmdb/hosts/${first.id}/collection-runs`, { headers }),
+      );
+      expect(runs.items[0]?.status).toBe('failed');
+      expect(runs.items[0]?.errorKey).toBe('business.cmdb.collect.sshHostKeyRequired');
+
+      // assigned/pending hosts may retire directly and retired hosts can restore.
+      const retired = await expectBusinessSuccess<{ lifecycleState: string }>(
+        await request.patch(`${apiBaseUrl}/business/cmdb/hosts/${first.id}/state`, {
+          headers,
+          data: { action: 'retire' },
+        }),
+      );
+      expect(retired.lifecycleState).toBe('retired');
+      await page.goto(`/business/cmdb/host/${first.id}`, { waitUntil: 'networkidle' });
+      await expect(page.getByText('采集信息', { exact: true })).toBeVisible();
+      await expect(page.getByText('失败').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: '恢复为待分配' })).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-phase2-collection.png'), fullPage: true });
+      const restored = await expectBusinessSuccess<{ lifecycleState: string }>(
+        await request.patch(`${apiBaseUrl}/business/cmdb/hosts/${first.id}/state`, {
+          headers,
+          data: { action: 'restore' },
+        }),
+      );
+      expect(restored.lifecycleState).toBe('pending');
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.getByRole('button', { name: '分配' })).toBeVisible();
+    } finally {
+      for (const id of hostIds.reverse()) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${id}`, { headers });
       }
       await cleanupCmdbFixture(request, headers, token);
     }

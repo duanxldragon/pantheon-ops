@@ -115,7 +115,7 @@ func TestLabelServiceImportRejectsInvalidEnums(t *testing.T) {
 	if result.Applied {
 		t.Fatal("expected applied=false for invalid enums")
 	}
-	for _, key := range []string{"cmdblabel.category.invalid", "cmdblabel.valueMode.invalid", "cmdblabel.status.invalid"} {
+	for _, key := range []string{"business.cmdb.label.categoryInvalid", "business.cmdb.label.valueModeInvalid", "business.cmdb.label.statusInvalid"} {
 		if !hasLabelImportError(result.Errors, key) {
 			t.Fatalf("expected error %q, got %+v", key, result.Errors)
 		}
@@ -137,10 +137,10 @@ func TestLabelServiceImportRejectsMissingBusinessFields(t *testing.T) {
 	if result.Applied {
 		t.Fatal("expected applied=false for missing business fields")
 	}
-	if !hasLabelImportError(result.Errors, "cmdblabel.options_required_for_enum") {
+	if !hasLabelImportError(result.Errors, "business.cmdb.label.optionsRequiredForEnum") {
 		t.Fatalf("expected options_required_for_enum, got %+v", result.Errors)
 	}
-	if !hasLabelImportError(result.Errors, "cmdblabel.dictCode_required_for_dict") {
+	if !hasLabelImportError(result.Errors, "business.cmdb.label.dictCodeRequiredForDict") {
 		t.Fatalf("expected dictCode_required_for_dict, got %+v", result.Errors)
 	}
 }

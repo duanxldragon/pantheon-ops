@@ -14,6 +14,7 @@ import (
 	cicd "github.com/duanxldragon/pantheon-base/backend/modules/business/cicd"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd"
 	cmdb "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	deploy "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy"
 	filedist "github.com/duanxldragon/pantheon-base/backend/modules/business/filedist"
 	k8s "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s"
@@ -64,6 +65,11 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	})
 	cmdbCapability.SetBizScopeReader(bizScopeService)
 	hostService := cmdb.InitCmdbModule(r, db, bizScopeService)
+	credentialService := credential.NewService(db, bizScopeService)
+	if err := credentialService.Migrate(); err != nil {
+		panic(err)
+	}
+	hostService.SetCredentialResolver(newCMDBCredentialAdapter(credentialService))
 	k8sReader := k8s.InitK8sModule(r, db, hostService, bizScopeService)
 	serviceReader := opsservice.InitServiceModule(r, db, opsservice.Dependencies{
 		BizScopeReader:    bizScopeService,
@@ -81,9 +87,6 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	}
 	if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
 		hostService.SetServiceInstanceReferenceReader(referenceReader)
-	}
-	if deployService != nil {
-		hostService.SetCredentialResolver(newCMDBCredentialAdapter(deployService))
 	}
 
 	// Observability module: migrate schema, then register routes.

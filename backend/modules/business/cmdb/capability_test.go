@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const ownershipConflictError = "cmdbhost.ownership_conflict"
+const ownershipConflictError = "business.cmdb.host.ownershipConflict"
 
 type activeBizScopeReader struct{}
 
@@ -83,7 +83,7 @@ func TestOwnershipBindIsSingleWinner(t *testing.T) {
 			successes++
 			continue
 		}
-		if err.Error() != "cmdbhost.ownership_conflict" {
+		if err.Error() != "business.cmdb.host.ownershipConflict" {
 			t.Fatalf("expected ownership conflict, got %v", err)
 		}
 	}
@@ -100,7 +100,7 @@ func TestOwnershipUnbindRejectsWrongOwner(t *testing.T) {
 	}
 	command := NewDeployCMDBCapability(db)
 	err := command.Unbind(context.Background(), bizcap.UnbindOwnershipRequest{BusinessScopeID: 32, HostID: host.ID})
-	if err == nil || err.Error() != "cmdbhost.ownership_conflict" {
+	if err == nil || err.Error() != "business.cmdb.host.ownershipConflict" {
 		t.Fatalf("expected ownership conflict, got %v", err)
 	}
 }

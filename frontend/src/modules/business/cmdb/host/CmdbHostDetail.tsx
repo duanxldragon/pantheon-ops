@@ -35,8 +35,17 @@ import MetricCardGrid from '../../shared/MetricCardGrid';
 import { isMissingDetail } from '../../shared/detailRequestError';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
 import SubmitBar from '../../../../components/patterns/actions/SubmitBar';
-import { getHostDetail, collectHostConfig, transitionHostState } from './api';
-import type { HostRow, HostStateTransitionPayload } from './api';
+import {
+  getHostDetail,
+  getHostCollectionRuns,
+  collectHostConfig,
+  transitionHostState,
+} from './api';
+import type {
+  HostRow,
+  HostCollectionRunRow,
+  HostStateTransitionPayload,
+} from './api';
 import { getServiceInstanceList } from '../../service/api';
 import type { ServiceInstanceRow } from '../../service/api';
 import { getDeployCredentialList, getDeployTaskList } from '../../deploy/api';
@@ -52,6 +61,7 @@ import { isRequestError } from '../../../../api/request';
 import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { hostReliability } from './reliability';
+import { isHostKeyMismatchError } from './collectError';
 import {
   deployTaskStatusTone,
   hostKeyStatusTone,
@@ -414,6 +424,69 @@ function HostRecentDeploysCard({
   );
 }
 
+interface HostCollectionInfoCardProps {
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly runs: HostCollectionRunRow[];
+  readonly onRetry: () => void;
+}
+
+function HostCollectionInfoCard({
+  loading,
+  error,
+  runs,
+  onRetry,
+}: Readonly<HostCollectionInfoCardProps>) {
+  const { t } = useTranslation();
+  let content: ReactNode;
+  if (loading) {
+    content = <PageLoading />;
+  } else if (error) {
+    content = (
+      <PageError description={t('business.cmdb.host.collectionInfoFailed')} onRetry={onRetry} />
+    );
+  } else if (runs.length === 0) {
+    content = <PageEmpty description={t('business.cmdb.host.collectionInfoEmpty')} />;
+  } else {
+    content = (
+      <div className="ops-divided-list">
+        {runs.map((run) => (
+          <div key={run.id} className="ops-divided-list__item">
+            <Space wrap>
+              <Status
+                status={run.status === 'success' ? 'success' : 'error'}
+                label={t(`business.cmdb.host.collectionStatus.${run.status}`, {
+                  defaultValue: run.status,
+                })}
+                size="small"
+              />
+              <span className="ops-text-caption">{formatDateTime(run.collectedAt)}</span>
+              <span className="ops-text-caption">
+                {t('business.cmdb.host.collectionDuration', { duration: run.durationMs })}
+              </span>
+              {run.trustedNewHostKey ? (
+                <Tag size="small" color="orange">
+                  {t('business.cmdb.host.collectionTrustedKey')}
+                </Tag>
+              ) : null}
+              {run.errorKey ? (
+                <span className="ops-text-caption">
+                  {t(run.errorKey, { defaultValue: run.errorKey })}
+                </span>
+              ) : null}
+            </Space>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <Card className="page-panel">
+      <FormSection title={t('business.cmdb.host.collectionInfo')}>{content}</FormSection>
+    </Card>
+  );
+}
+
 function HostSystemAndLabelsCards({ host }: Readonly<{ host: HostRow }>) {
   const { t } = useTranslation();
   return (
@@ -653,6 +726,7 @@ interface HostCollectModalProps {
   readonly onToggleManualFingerprint: () => void;
   readonly fingerprintMismatch: boolean;
   readonly trustNewHostKey: boolean;
+  readonly canTrustHostKey: boolean;
   readonly onTrustNewHostKeyChange: (checked: boolean) => void;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
@@ -672,6 +746,7 @@ function HostCollectModal({
   onToggleManualFingerprint,
   fingerprintMismatch,
   trustNewHostKey,
+  canTrustHostKey,
   onTrustNewHostKeyChange,
   onSubmit,
   onCancel,
@@ -703,10 +778,16 @@ function HostCollectModal({
                   <span>{t('business.cmdb.collect.hostKeyMismatchHint')}</span>
                   <Checkbox
                     checked={trustNewHostKey}
+                    disabled={!canTrustHostKey}
                     onChange={(checked) => onTrustNewHostKeyChange(Boolean(checked))}
                   >
                     {t('business.cmdb.collect.trustNewHostKey')}
                   </Checkbox>
+                  {!canTrustHostKey ? (
+                    <span className="ops-text-caption">
+                      {t('business.cmdb.collect.trustHostKeyPermissionRequired')}
+                    </span>
+                  ) : null}
                 </Space>
               }
             />
@@ -931,14 +1012,53 @@ function useHostRelations(options: {
   };
 }
 
+function useHostCollectionRuns(options: {
+  hostId: number;
+  validId: boolean;
+  refreshKey?: string | number;
+}) {
+  const { hostId, validId, refreshKey } = options;
+  const [runs, setRuns] = useState<HostCollectionRunRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const loadRuns = useCallback(async () => {
+    if (!validId) {
+      setRuns([]);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await getHostCollectionRuns(hostId, 5);
+      setRuns(result.items || []);
+    } catch (err) {
+      setError(err);
+      setRuns([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [hostId, validId]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadRuns();
+    });
+  }, [loadRuns, refreshKey]);
+
+  return { runs, loading, error, loadRuns };
+}
+
 function useHostCollectController(options: {
   host: HostRow | null;
   hostId: number;
   validId: boolean;
   initialCollectOpen: boolean;
   canListCredentials: boolean;
+  canTrustHostKey: boolean;
   isAdmin: boolean;
   onHostUpdated: (updated: HostRow) => void;
+  onCollectionSettled: () => void;
   t: (key: string) => string;
 }) {
   const {
@@ -947,8 +1067,10 @@ function useHostCollectController(options: {
     validId,
     initialCollectOpen,
     canListCredentials,
+    canTrustHostKey,
     isAdmin,
     onHostUpdated,
+    onCollectionSettled,
     t,
   } = options;
   const [collectVisible, setCollectVisible] = useState(initialCollectOpen);
@@ -1025,7 +1147,7 @@ function useHostCollectController(options: {
         collectCredentialId,
         values,
         showManualFingerprint,
-        trustNewHostKey,
+        trustNewHostKey: canTrustHostKey && trustNewHostKey,
         saveDefaultCredential,
       });
       const result = await collectHostConfig(hostId, payload);
@@ -1037,10 +1159,11 @@ function useHostCollectController(options: {
       setTrustNewHostKey(false);
       Message.success(t('business.cmdb.host.collectSuccess'));
     } catch (err) {
-      if (isRequestError(err) && String(err.message || '').includes('ssh_host_key_mismatch')) {
+      if (isHostKeyMismatchError(err)) {
         setFingerprintMismatch(true);
       }
     } finally {
+      onCollectionSettled();
       setCollecting(false);
     }
   };
@@ -1174,7 +1297,7 @@ function HostDetailFailureView({
     <PageContainer>
       <BusinessDetailError
         error={error}
-        missing={!validId || isMissingDetail(error, 'cmdbhost.not_found')}
+        missing={!validId || isMissingDetail(error, 'business.cmdb.host.notFound')}
         missingText={t('business.cmdb.host.notFound')}
         listPath={canViewList ? '/business/cmdb/host' : '/system/profile'}
         listLabel={t(canViewList ? 'common.back' : 'system.profile.title')}
@@ -1209,10 +1332,15 @@ function hostLifecycleActions(host: HostRow): Array<{
     case 'assigned':
       return [
         { action: 'maintenance', labelKey: 'business.cmdb.host.action.maintenance', confirmKey: 'business.cmdb.host.action.maintenanceConfirm' },
+        { action: 'retire', labelKey: 'business.cmdb.host.action.retire', confirmKey: 'business.cmdb.host.action.retireConfirm' },
       ];
     case 'maintenance':
       return [
         { action: 'retire', labelKey: 'business.cmdb.host.action.retire', confirmKey: 'business.cmdb.host.action.retireConfirm' },
+      ];
+    case 'retired':
+      return [
+        { action: 'restore', labelKey: 'business.cmdb.host.action.restore', confirmKey: 'business.cmdb.host.action.restoreConfirm' },
       ];
     default:
       return [];
@@ -1291,8 +1419,10 @@ export default function CmdbHostDetail() {
   const [loading, setLoading] = useState(validId);
   const [error, setError] = useState<unknown>(null);
   const [transitioning, setTransitioning] = useState(false);
+  const [collectionRunsToken, setCollectionRunsToken] = useState(0);
 
   const canCollect = hasPerm('business:cmdb:host:collect');
+  const canTrustHostKey = hasPerm('business:cmdb:host:trust-key');
   const canTransition = hasPerm('business:cmdb:host:status');
   const canViewList = hasPerm('business:cmdb:host:view');
   const canViewInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
@@ -1352,9 +1482,17 @@ export default function CmdbHostDetail() {
     validId,
     initialCollectOpen: searchParams.get('collect') === '1',
     canListCredentials,
+    canTrustHostKey,
     isAdmin,
     onHostUpdated: setHost,
+    onCollectionSettled: () => setCollectionRunsToken((value) => value + 1),
     t,
+  });
+
+  const collectionRuns = useHostCollectionRuns({
+    hostId,
+    validId,
+    refreshKey: `${host?.stateVersion ?? 0}:${collectionRunsToken}`,
   });
 
   const handleTransition = useCallback(
@@ -1370,9 +1508,9 @@ export default function CmdbHostDetail() {
         Message.success(t('business.cmdb.host.action.transitionSuccess'));
       } catch (err) {
         const messageKey = isRequestError(err) ? err.messageKey : undefined;
-        if (messageKey === 'cmdbhost.active_service_reference') {
+        if (messageKey === 'business.cmdb.host.activeServiceReference') {
           Message.error(t('business.cmdb.host.action.activeServiceReference'));
-        } else if (messageKey === 'cmdbhost.state.stale') {
+        } else if (messageKey === 'business.cmdb.host.stateStale') {
           Message.error(t('business.cmdb.host.action.stateStale'));
         } else {
           Message.error(t('business.cmdb.host.action.transitionFailed'));
@@ -1475,6 +1613,12 @@ export default function CmdbHostDetail() {
       >
         <Space direction="vertical" size={16} className="system-page-template">
           <HostBaseInfoCard host={host} />
+          <HostCollectionInfoCard
+            loading={collectionRuns.loading}
+            error={collectionRuns.error}
+            runs={collectionRuns.runs}
+            onRetry={() => void collectionRuns.loadRuns()}
+          />
           {canViewInstances ? (
             <HostRelatedInstancesCard
               loading={relations.instancesLoading}
@@ -1521,6 +1665,7 @@ export default function CmdbHostDetail() {
         onToggleManualFingerprint={() => collectCtrl.setShowManualFingerprint((prev) => !prev)}
         fingerprintMismatch={collectCtrl.fingerprintMismatch}
         trustNewHostKey={collectCtrl.trustNewHostKey}
+        canTrustHostKey={canTrustHostKey}
         onTrustNewHostKeyChange={collectCtrl.setTrustNewHostKey}
         onSubmit={() => void collectCtrl.handleCollect()}
         onCancel={() => collectCtrl.setCollectVisible(false)}

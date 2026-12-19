@@ -15,10 +15,14 @@ import (
 )
 
 var (
-	ErrLabelSchemaKeyExists = errors.New("cmdblabel.key_exists")
-	ErrLabelSchemaNotFound  = errors.New("cmdblabel.not_found")
-	ErrLabelSchemaInvalid   = errors.New("cmdblabel.invalid")
-	ErrLabelSchemaInUse     = errors.New("cmdblabel.in_use")
+	// ErrLabelSchemaKeyExists is returned when a label key already exists.
+	ErrLabelSchemaKeyExists = errors.New("business.cmdb.label.keyExists")
+	// ErrLabelSchemaNotFound is returned when a label schema cannot be found.
+	ErrLabelSchemaNotFound = errors.New("business.cmdb.label.notFound")
+	// ErrLabelSchemaInvalid is returned when a label schema configuration is invalid.
+	ErrLabelSchemaInvalid = errors.New("business.cmdb.label.invalid")
+	// ErrLabelSchemaInUse is returned when a label schema is still referenced.
+	ErrLabelSchemaInUse = errors.New("business.cmdb.label.inUse")
 )
 
 type LabelService struct {

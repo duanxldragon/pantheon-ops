@@ -41,7 +41,7 @@ func TestCMDBRegisteredActionsDoNotGrantOtherEndpoints(t *testing.T) {
 			assertCMDBPolicyRemovalAndWildcard(t, enforcer, policies)
 		})
 	}
-	if registeredKeys != 22 {
+	if registeredKeys != 23 {
 		t.Fatalf("unexpected CMDB active key coverage: %d", registeredKeys)
 	}
 }

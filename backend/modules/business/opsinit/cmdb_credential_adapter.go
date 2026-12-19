@@ -4,27 +4,27 @@ import (
 	"context"
 
 	cmdbhost "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
-	deploy "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 )
 
-type cmdbDeployCredentialAdapter struct {
-	deployService *deploy.DeployService
+type cmdbCredentialAdapter struct {
+	credentials *credential.Service
 }
 
-func newCMDBCredentialAdapter(deployService *deploy.DeployService) cmdbhost.CredentialResolver {
-	if deployService == nil {
+func newCMDBCredentialAdapter(credentials *credential.Service) cmdbhost.CredentialResolver {
+	if credentials == nil {
 		return nil
 	}
-	return &cmdbDeployCredentialAdapter{deployService: deployService}
+	return &cmdbCredentialAdapter{credentials: credentials}
 }
 
-func (a *cmdbDeployCredentialAdapter) ResolveHostCredential(
+func (a *cmdbCredentialAdapter) ResolveHostCredential(
 	ctx context.Context,
 	credentialID, hostBusinessScopeID uint64,
 	dataScope *common.DataScopeReq,
 ) (cmdbhost.ResolvedSSHCredential, error) {
-	resolved, err := a.deployService.ResolveCredentialForHost(ctx, credentialID, hostBusinessScopeID, dataScope)
+	resolved, err := a.credentials.ResolveHostCredential(ctx, credentialID, hostBusinessScopeID, dataScope)
 	if err != nil {
 		return cmdbhost.ResolvedSSHCredential{}, err
 	}

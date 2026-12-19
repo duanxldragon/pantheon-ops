@@ -31,6 +31,7 @@
     "backend/modules/business/capability",
     "backend/modules/business/cicd",
     "backend/modules/business/cmdb",
+    "backend/modules/business/credential",
     "backend/modules/business/deploy",
     "backend/modules/business/filedist",
     "backend/modules/business/metrics",

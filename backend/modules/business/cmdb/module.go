@@ -8,33 +8,34 @@ import (
 )
 
 const (
-	cmdbModuleKey          = "business.cmdb"
-	cmdbHostMenuKey        = "operations.cmdb.host.menu"
-	cmdbHostPermDetailKey  = "business.cmdb.host.permission.detail"
-	cmdbHostPermCreateKey  = "business.cmdb.host.permission.create"
-	cmdbHostPermUpdateKey  = "business.cmdb.host.permission.update"
-	cmdbHostPermDeleteKey  = "business.cmdb.host.permission.delete"
-	cmdbHostPermCollectKey = "business.cmdb.host.permission.collect"
-	cmdbHostPermStatusKey  = "business.cmdb.host.permission.status"
-	cmdbHostPermExportKey  = "business.cmdb.host.permission.export"
-	cmdbHostPermImportKey  = "business.cmdb.host.permission.import"
-	cmdbGroupMenuKey       = "operations.cmdb.group.menu"
-	cmdbGroupPermDetailKey = "business.cmdb.group.permission.detail"
-	cmdbGroupPermCreateKey = "business.cmdb.group.permission.create"
-	cmdbGroupPermUpdateKey = "business.cmdb.group.permission.update"
-	cmdbGroupPermDeleteKey = "business.cmdb.group.permission.delete"
-	cmdbGroupPermExportKey = "business.cmdb.group.permission.export"
-	cmdbGroupPermImportKey = "business.cmdb.group.permission.import"
-	cmdbLabelMenuKey       = "operations.cmdb.label.menu"
-	cmdbLabelPermCreateKey = "business.cmdb.label.permission.create"
-	cmdbLabelPermUpdateKey = "business.cmdb.label.permission.update"
-	cmdbLabelPermDeleteKey = "business.cmdb.label.permission.delete"
-	cmdbLabelPermExportKey = "business.cmdb.label.permission.export"
-	cmdbLabelPermImportKey = "business.cmdb.label.permission.import"
-	cmdbMenuKey            = "operations.cmdb.menu"
-	cmdbHostListRoute      = "cmdb-host-list"
-	cmdbGroupListRoute     = "cmdb-group-list"
-	cmdbLabelListRoute     = "cmdb-label-list"
+	cmdbModuleKey           = "business.cmdb"
+	cmdbHostMenuKey         = "operations.cmdb.host.menu"
+	cmdbHostPermDetailKey   = "business.cmdb.host.permission.detail"
+	cmdbHostPermCreateKey   = "business.cmdb.host.permission.create"
+	cmdbHostPermUpdateKey   = "business.cmdb.host.permission.update"
+	cmdbHostPermDeleteKey   = "business.cmdb.host.permission.delete"
+	cmdbHostPermCollectKey  = "business.cmdb.host.permission.collect"
+	cmdbHostPermStatusKey   = "business.cmdb.host.permission.status"
+	cmdbHostPermTrustKeyKey = "business.cmdb.host.permission.trustKey"
+	cmdbHostPermExportKey   = "business.cmdb.host.permission.export"
+	cmdbHostPermImportKey   = "business.cmdb.host.permission.import"
+	cmdbGroupMenuKey        = "operations.cmdb.group.menu"
+	cmdbGroupPermDetailKey  = "business.cmdb.group.permission.detail"
+	cmdbGroupPermCreateKey  = "business.cmdb.group.permission.create"
+	cmdbGroupPermUpdateKey  = "business.cmdb.group.permission.update"
+	cmdbGroupPermDeleteKey  = "business.cmdb.group.permission.delete"
+	cmdbGroupPermExportKey  = "business.cmdb.group.permission.export"
+	cmdbGroupPermImportKey  = "business.cmdb.group.permission.import"
+	cmdbLabelMenuKey        = "operations.cmdb.label.menu"
+	cmdbLabelPermCreateKey  = "business.cmdb.label.permission.create"
+	cmdbLabelPermUpdateKey  = "business.cmdb.label.permission.update"
+	cmdbLabelPermDeleteKey  = "business.cmdb.label.permission.delete"
+	cmdbLabelPermExportKey  = "business.cmdb.label.permission.export"
+	cmdbLabelPermImportKey  = "business.cmdb.label.permission.import"
+	cmdbMenuKey             = "operations.cmdb.menu"
+	cmdbHostListRoute       = "cmdb-host-list"
+	cmdbGroupListRoute      = "cmdb-group-list"
+	cmdbLabelListRoute      = "cmdb-label-list"
 )
 
 type cmdbMenuSeed struct {
@@ -82,6 +83,7 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-host-delete", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermDeleteKey, Perms: "business:cmdb:host:delete", Type: "F", Module: cmdbModuleKey, Sort: 4},
 		{Key: "operations-cmdb-host-collect", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermCollectKey, Perms: "business:cmdb:host:collect", Type: "F", Module: cmdbModuleKey, Sort: 5},
 		{Key: "operations-cmdb-host-status", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermStatusKey, Perms: "business:cmdb:host:status", Type: "F", Module: cmdbModuleKey, Sort: 6},
+		{Key: "operations-cmdb-host-trust-key", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermTrustKeyKey, Perms: "business:cmdb:host:trust-key", Type: "F", Module: cmdbModuleKey, Sort: 9},
 		{Key: "operations-cmdb-host-export", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermExportKey, Perms: "business:cmdb:host:export", Type: "F", Module: cmdbModuleKey, Sort: 7},
 		{Key: "operations-cmdb-host-import", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermImportKey, Perms: "business:cmdb:host:import", Type: "F", Module: cmdbModuleKey, Sort: 8},
 		{
@@ -424,6 +426,8 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermCollectKey, Value: "Collect host config"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermStatusKey, Value: "更新主机状态"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermStatusKey, Value: "Update host status"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermTrustKeyKey, Value: "刷新主机密钥指纹"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermTrustKeyKey, Value: "Refresh host key fingerprint"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermExportKey, Value: "导出主机资产"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermExportKey, Value: "Export host assets"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermImportKey, Value: "导入主机"},
@@ -456,62 +460,62 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbLabelPermExportKey, Value: "Export labels"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbLabelPermImportKey, Value: "导入标签"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbLabelPermImportKey, Value: "Import labels"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.key_exists", Value: "标签键已存在"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.key_exists", Value: "Label key already exists"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.invalid", Value: "标签配置无效"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.invalid", Value: "Label configuration is invalid"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.in_use", Value: "该标签已被主机或分组引用，不能删除"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.in_use", Value: "This label is used by hosts or groups and cannot be deleted."},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.not_found", Value: "标签不存在"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.not_found", Value: "Label does not exist"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbgroup.has_children", Value: "该分组存在子分组，不能删除"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbgroup.has_children", Value: "Delete subgroups before deleting this group."},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbgroup.parent_cycle", Value: "上级分组不能选择自身或下级分组"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbgroup.parent_cycle", Value: "The parent group cannot be itself or a descendant group."},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbgroup.parent_not_found", Value: "上级分组不存在"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbgroup.parent_not_found", Value: "Parent group does not exist."},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbgroup.export_failed", Value: "导出主机分组失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbgroup.export_failed", Value: "Failed to export host groups"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbgroup.import_failed", Value: "导入主机分组失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbgroup.import_failed", Value: "Failed to import host groups"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.name_required", Value: "分组名称不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.name_required", Value: "Group name is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.conditions_invalid_json", Value: "筛选条件不是有效的 JSON"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.conditions_invalid_json", Value: "Conditions must be valid JSON"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.key_required", Value: "标签键不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.key_required", Value: "Label key is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.name_required", Value: "标签名称不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.name_required", Value: "Label name is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.category_required", Value: "分类不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.category_required", Value: "Category is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.valueMode_required", Value: "值模式不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.valueMode_required", Value: "Value mode is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.category.invalid", Value: "分类值无效（base/network/business/custom）"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.category.invalid", Value: "Invalid category (base/network/business/custom)"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.valueMode.invalid", Value: "值模式无效（free/enum/dict）"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.valueMode.invalid", Value: "Invalid value mode (free/enum/dict)"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.status.invalid", Value: "状态值无效（enabled/disabled）"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.status.invalid", Value: "Invalid status (enabled/disabled)"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.options_required_for_enum", Value: "枚举模式下选项不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.options_required_for_enum", Value: "Options are required for enum mode"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.dictCode_required_for_dict", Value: "字典模式下字典编码不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.dictCode_required_for_dict", Value: "Dict code is required for dict mode"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.export_failed", Value: "导出标签失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.export_failed", Value: "Failed to export labels"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdblabel.import_failed", Value: "导入标签失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdblabel.import_failed", Value: "Failed to import labels"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.hostname_required", Value: "主机名不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.hostname_required", Value: "Hostname is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.ip_required", Value: "IP 地址不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.ip_required", Value: "IP address is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.os_required", Value: "操作系统不能为空"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.os_required", Value: "Operating system is required"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.status.invalid", Value: "主机状态无效"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.status.invalid", Value: "Host status is invalid"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.export_failed", Value: "导出主机资产失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.export_failed", Value: "Failed to export host assets"},
-		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "cmdbhost.import_failed", Value: "导入主机失败"},
-		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "cmdbhost.import_failed", Value: "Failed to import hosts"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.keyExists", Value: "标签键已存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.keyExists", Value: "Label key already exists"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.invalid", Value: "标签配置无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.invalid", Value: "Label configuration is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.inUse", Value: "该标签已被主机或分组引用，不能删除"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.inUse", Value: "This label is used by hosts or groups and cannot be deleted."},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.notFound", Value: "标签不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.notFound", Value: "Label does not exist"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.hasChildren", Value: "该分组存在子分组，不能删除"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.hasChildren", Value: "Delete subgroups before deleting this group."},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.parentCycle", Value: "上级分组不能选择自身或下级分组"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.parentCycle", Value: "The parent group cannot be itself or a descendant group."},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.parentNotFound", Value: "上级分组不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.parentNotFound", Value: "Parent group does not exist."},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出主机分组失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to export host groups"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导入主机分组失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to import host groups"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.nameRequired", Value: "分组名称不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.nameRequired", Value: "Group name is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.group.invalidConditions", Value: "筛选条件不是有效的 JSON"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.group.invalidConditions", Value: "Conditions must be valid JSON"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.keyRequired", Value: "标签键不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.keyRequired", Value: "Label key is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.nameRequired", Value: "标签名称不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.nameRequired", Value: "Label name is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.categoryRequired", Value: "分类不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.categoryRequired", Value: "Category is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.valueModeRequired", Value: "值模式不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.valueModeRequired", Value: "Value mode is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.categoryInvalid", Value: "分类值无效（base/network/business/custom）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.categoryInvalid", Value: "Invalid category (base/network/business/custom)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.valueModeInvalid", Value: "值模式无效（free/enum/dict）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.valueModeInvalid", Value: "Invalid value mode (free/enum/dict)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.statusInvalid", Value: "状态值无效（enabled/disabled）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.statusInvalid", Value: "Invalid status (enabled/disabled)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.optionsRequiredForEnum", Value: "枚举模式下选项不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.optionsRequiredForEnum", Value: "Options are required for enum mode"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "字典模式下字典编码不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "Dict code is required for dict mode"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出标签失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to export labels"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导入标签失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to import labels"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.host.hostnameRequired", Value: "主机名不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.host.hostnameRequired", Value: "Hostname is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.host.ipRequired", Value: "IP 地址不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.host.ipRequired", Value: "IP address is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.host.osRequired", Value: "操作系统不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.host.osRequired", Value: "Operating system is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.host.statusInvalid", Value: "主机状态无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.host.statusInvalid", Value: "Host status is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出主机资产失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to export host assets"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导入主机失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "request.failed", Value: "Failed to import hosts"},
 	}
 	return seedCmdbRecords(db, i18nEntries)
 }

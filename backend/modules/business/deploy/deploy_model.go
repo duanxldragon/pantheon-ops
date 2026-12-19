@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	"time"
 
 	"gorm.io/datatypes"
@@ -262,27 +263,11 @@ type DeployTaskAttempt struct {
 // TableName returns the deployment task attempt table name.
 func (DeployTaskAttempt) TableName() string { return "biz_deploy_task_attempt" }
 
-// DeployCredentialRef holds an encrypted SSH secret. The plaintext is never
-// serialized and a task stores only this immutable reference id/version.
+// DeployCredentialRef is a compatibility alias to the shared credential
+// infrastructure model. The underlying table name is retained for upgrades.
 //
 //nolint:revive // Public model name retains the deploy domain prefix for compatibility.
-type DeployCredentialRef struct {
-	ID              uint64         `gorm:"primaryKey;autoIncrement" json:"id"`
-	TenantID        uint64         `gorm:"column:tenant_id;not null;default:0;uniqueIndex:uk_deploy_credential_name_deleted,priority:1" json:"-"`
-	BusinessScopeID uint64         `gorm:"column:business_scope_id;index" json:"businessScopeId"`
-	Name            string         `gorm:"size:128;not null;uniqueIndex:uk_deploy_credential_name_deleted,priority:2" json:"name"`
-	Username        string         `gorm:"size:128;not null" json:"username"`
-	AuthMode        string         `gorm:"size:32;not null" json:"authMode"`
-	SecretEncrypted string         `gorm:"type:text;not null" json:"-"`
-	Version         uint64         `gorm:"not null;default:1" json:"version"`
-	Status          string         `gorm:"size:32;not null;default:active" json:"status"`
-	CreatedAt       time.Time      `json:"createdAt"`
-	UpdatedAt       time.Time      `json:"updatedAt"`
-	DeletedAt       gorm.DeletedAt `gorm:"index:uk_deploy_credential_name_deleted,priority:3" json:"-"`
-}
-
-// TableName returns the deployment credential reference table name.
-func (DeployCredentialRef) TableName() string { return "biz_deploy_credential_ref" }
+type DeployCredentialRef = credential.Ref
 
 type cmdbHostSnapshot struct {
 	StateVersion           uint64

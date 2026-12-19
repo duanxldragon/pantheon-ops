@@ -23,7 +23,7 @@ func (r activeServiceReferenceReader) HasActiveHostReferences(context.Context, u
 
 func setupTestDB(t *testing.T) *gorm.DB {
 	db := testmysql.Open(t)
-	if err := db.AutoMigrate(&Host{}); err != nil {
+	if err := db.AutoMigrate(&Host{}, &CollectionRun{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	// Host read paths resolve matched groups from biz_cmdb_group, so the
@@ -100,10 +100,18 @@ func TestHostStateTransitionsUseCompatibilityProjectionAndCAS(t *testing.T) {
 		t.Fatalf("unexpected connectivity projection: %+v", reachable)
 	}
 
-	if _, err := svc.TransitionState(created.ID, HostStateTransitionRequest{
+	retired, err := svc.TransitionState(created.ID, HostStateTransitionRequest{
 		Action: HostTransitionRetire, ExpectedStateVersion: reachable.StateVersion,
-	}, "1", nil); err == nil || err.Error() != errHostStateInvalid {
-		t.Fatalf("expected assigned host retire rejection, got %v", err)
+	}, "1", nil)
+	if err != nil || retired.LifecycleState != HostLifecycleRetired || retired.Status != HostLifecycleRetired {
+		t.Fatalf("assigned host should retire directly: %+v err=%v", retired, err)
+	}
+
+	restored, err := svc.TransitionState(created.ID, HostStateTransitionRequest{
+		Action: HostTransitionRestore, ExpectedStateVersion: retired.StateVersion,
+	}, "1", nil)
+	if err != nil || restored.LifecycleState != HostLifecyclePending || restored.Status != HostLifecyclePending || restored.ConnectivityState != HostConnectivityUnknown {
+		t.Fatalf("retired host should restore to pending with unknown connectivity: %+v err=%v", restored, err)
 	}
 }
 
@@ -117,7 +125,7 @@ func TestHostRetirementRejectsActiveServiceReferences(t *testing.T) {
 	}
 	if _, err := svc.TransitionState(created.ID, HostStateTransitionRequest{
 		Action: HostTransitionRetire, ExpectedStateVersion: created.StateVersion,
-	}, "1", nil); err == nil || err.Error() != "cmdbhost.active_service_reference" {
+	}, "1", nil); err == nil || err.Error() != "business.cmdb.host.activeServiceReference" {
 		t.Fatalf("expected active service reference rejection, got %v", err)
 	}
 }
@@ -207,7 +215,7 @@ func TestUpdateHostRejectsBusinessScopeOwnership(t *testing.T) {
 		t.Fatalf("create host: %v", err)
 	}
 	scopeID := uint64(7)
-	if _, err := svc.Update(created.ID, UpdateHostRequest{BusinessScopeID: &scopeID}, "1", nil); err == nil || err.Error() != "cmdbhost.ownership_command_required" {
+	if _, err := svc.Update(created.ID, UpdateHostRequest{BusinessScopeID: &scopeID}, "1", nil); err == nil || err.Error() != "business.cmdb.host.ownershipCommandRequired" {
 		t.Fatalf("expected ownership command error, got %v", err)
 	}
 }
@@ -236,7 +244,7 @@ func TestDeleteHostRejectsActiveServiceReferences(t *testing.T) {
 	}
 	// Deleting an in-use host must be rejected to avoid orphaning service
 	// instances, mirroring the retire path reference check.
-	if err := svc.Delete(created.ID, nil); err == nil || err.Error() != "cmdbhost.active_service_reference" {
+	if err := svc.Delete(created.ID, nil); err == nil || err.Error() != "business.cmdb.host.activeServiceReference" {
 		t.Fatalf("expected active service reference rejection on delete, got %v", err)
 	}
 }

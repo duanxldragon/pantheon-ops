@@ -312,13 +312,13 @@ func parseHostImportRow(
 	}
 
 	if row.Hostname == "" {
-		impexp.AppendImportError(result, rowNumber, "hostname", "cmdbhost.hostname_required")
+		impexp.AppendImportError(result, rowNumber, "hostname", "business.cmdb.host.hostnameRequired")
 	}
 	if row.IP == "" {
-		impexp.AppendImportError(result, rowNumber, "ip", "cmdbhost.ip_required")
+		impexp.AppendImportError(result, rowNumber, "ip", "business.cmdb.host.ipRequired")
 	}
 	if row.OS == "" {
-		impexp.AppendImportError(result, rowNumber, "os", "cmdbhost.os_required")
+		impexp.AppendImportError(result, rowNumber, "os", "business.cmdb.host.osRequired")
 	}
 	validateHostImportScalarFields(&row, rowNumber, result)
 	if row.IP != "" {
@@ -386,7 +386,7 @@ func parseHostImportRow(
 
 	if row.Status != "" {
 		if _, ok := hostImportStatuses[row.Status]; !ok {
-			impexp.AppendImportError(result, rowNumber, "status", "cmdbhost.status.invalid")
+			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.host.statusInvalid")
 		}
 	}
 	return row

@@ -6,8 +6,11 @@ import (
 )
 
 const (
-	cmdbHostDetailRoutePath  = "/api/v1/business/cmdb/hosts/:id"
-	cmdbGroupDetailRoutePath = "/api/v1/business/cmdb/groups/:id"
+	cmdbHostDetailRoutePath         = "/api/v1/business/cmdb/hosts/:id"
+	cmdbHostCollectionRunsRoutePath = "/api/v1/business/cmdb/hosts/:id/collection-runs"
+	cmdbHostTrustKeyRoutePath       = "/api/v1/business/cmdb/hosts/:id/collect/trust-host-key"
+	cmdbHostBatchLabelsRoutePath    = "/api/v1/business/cmdb/hosts/batch/labels"
+	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
 // Register the existing CMDB keys. Base enforces business routes against the
@@ -20,12 +23,16 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:host:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/hosts"},
 		}},
-		shared.DetailBinding("business:cmdb:host:detail", cmdbHostDetailRoutePath),
+		shared.DetailBinding("business:cmdb:host:detail", cmdbHostDetailRoutePath, cmdbHostCollectionRunsRoutePath),
 		{Permission: "business:cmdb:host:create", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts"},
 		}},
 		{Permission: "business:cmdb:host:update", Routes: []permissionroutes.Route{
 			{Method: "PUT", Path: cmdbHostDetailRoutePath},
+			{Method: "POST", Path: cmdbHostBatchLabelsRoutePath},
+		}},
+		{Permission: "business:cmdb:host:trust-key", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbHostTrustKeyRoutePath},
 		}},
 		{Permission: "business:cmdb:host:delete", Routes: []permissionroutes.Route{
 			{Method: "DELETE", Path: cmdbHostDetailRoutePath},

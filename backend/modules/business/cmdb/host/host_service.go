@@ -27,6 +27,7 @@ const (
 	idWhereClause                   = "id = ?"
 	stateVersionIncrementExpr       = "state_version + 1"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
+	errHostNotFound                 = "business.cmdb.host.notFound"
 )
 
 // ResolvedSSHCredential holds decrypted SSH credentials resolved from a
@@ -47,7 +48,7 @@ type CredentialResolver interface {
 func hostKeyCallback(expectedFingerprint string) ssh.HostKeyCallback {
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 		if strings.TrimSpace(ssh.FingerprintSHA256(key)) != strings.TrimSpace(expectedFingerprint) {
-			return errors.New("cmdbhost.ssh_host_key_mismatch")
+			return errors.New("business.cmdb.collect.sshHostKeyMismatch")
 		}
 		return nil
 	}
@@ -107,7 +108,7 @@ func (s *HostService) Migrate() error {
 	if s.db == nil {
 		return errors.New("database.not_initialized")
 	}
-	return s.db.AutoMigrate(&Host{})
+	return s.db.AutoMigrate(&Host{}, &CollectionRun{})
 }
 
 func (s *HostService) hostQuery(dataScope *common.DataScopeReq) *gorm.DB {
@@ -338,7 +339,7 @@ func (s *HostService) resolveGroupMemberIDs(query HostListQuery, dataScope *comm
 	}
 	group, ok := index.groupsByID[query.GroupID]
 	if !ok {
-		return nil, errors.New("cmdbgroup.not_found")
+		return nil, errors.New("business.cmdb.group.notFound")
 	}
 	candidateQuery := applyHostListFilters(s.hostQuery(dataScope), HostListQuery{
 		Keyword:           query.Keyword,
@@ -372,7 +373,7 @@ func (s *HostService) GetByID(id uint64, dataScope *common.DataScopeReq) (*HostR
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbhost.not_found")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -435,7 +436,7 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes
 		return nil, err
 	}
 	if s.ipExists(req.IP, 0) {
-		return nil, errors.New("cmdbhost.ip_exists")
+		return nil, errors.New("business.cmdb.host.ipExists")
 	}
 
 	labelsJSON, _ := json.Marshal(req.Labels)
@@ -509,7 +510,7 @@ func (s *HostService) Create(req CreateHostRequest, createdBy string, dataScopes
 
 func (s *HostService) Update(id uint64, req UpdateHostRequest, updatedBy string, dataScope *common.DataScopeReq) (*HostResponse, error) {
 	if req.BusinessScopeID != nil {
-		return nil, errors.New("cmdbhost.ownership_command_required")
+		return nil, errors.New("business.cmdb.host.ownershipCommandRequired")
 	}
 	normalizeHostUpdateRequest(&req)
 	if err := validateHostUpdateRequest(req); err != nil {
@@ -551,7 +552,7 @@ func (s *HostService) findHostForUpdate(id uint64, dataScope *common.DataScopeRe
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbhost.not_found")
+			return nil, errors.New(errHostNotFound)
 		}
 		return nil, err
 	}
@@ -586,7 +587,7 @@ func (s *HostService) validateDefaultCredential(credID, businessScopeID uint64, 
 		return nil
 	}
 	if s.credentialResolver == nil {
-		return errors.New("cmdbhost.credential_resolver_not_configured")
+		return errors.New("business.cmdb.collect.credentialResolverNotConfigured")
 	}
 	_, err := s.credentialResolver.ResolveHostCredential(
 		tenantcontext.With(context.Background(), s.TenantCtx),
@@ -602,7 +603,7 @@ func (s *HostService) applyHostIPUpdate(updates map[string]interface{}, req Upda
 		return nil
 	}
 	if s.ipExists(*req.IP, id) {
-		return errors.New("cmdbhost.ip_exists")
+		return errors.New("business.cmdb.host.ipExists")
 	}
 	updates["ip"] = *req.IP
 	return nil
@@ -702,7 +703,7 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 			return err
 		}
 		if active {
-			return errors.New("cmdbhost.active_service_reference")
+			return errors.New("business.cmdb.host.activeServiceReference")
 		}
 	}
 	result := s.hostQuery(dataScope).Where(idWhereClause, id).Delete(&Host{})
@@ -710,7 +711,7 @@ func (s *HostService) Delete(id uint64, dataScope *common.DataScopeReq) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errors.New("cmdbhost.not_found")
+		return errors.New(errHostNotFound)
 	}
 	return nil
 }
@@ -729,7 +730,7 @@ func (s *HostService) resolveCollectAuth(req CollectRequest, host *Host, dataSco
 	effectiveCredID := effectiveCollectCredentialID(req, host)
 	if effectiveCredID > 0 {
 		if s.credentialResolver == nil {
-			return "", nil, errors.New("cmdbhost.credential_resolver_not_configured")
+			return "", nil, errors.New("business.cmdb.collect.credentialResolverNotConfigured")
 		}
 		cred, err := s.credentialResolver.ResolveHostCredential(
 			tenantcontext.With(context.Background(), s.TenantCtx),
@@ -755,7 +756,7 @@ func buildSSHAuth(username, authMode, password, privateKey string) (string, []ss
 	case "private_key":
 		signer, err := ssh.ParsePrivateKey([]byte(privateKey))
 		if err != nil {
-			return "", nil, errors.New("cmdbhost.ssh_auth_failed")
+			return "", nil, errors.New("business.cmdb.collect.sshAuthFailed")
 		}
 		return user, []ssh.AuthMethod{ssh.PublicKeys(signer)}, nil
 	case "password":
@@ -774,7 +775,7 @@ func resolveCollectFingerprint(req CollectRequest, host *Host) (string, error) {
 		if req.AutoPinHostKey || req.TrustNewHostKey {
 			return "", nil
 		}
-		return "", errors.New("cmdbhost.ssh_host_key_required")
+		return "", errors.New("business.cmdb.collect.sshHostKeyRequired")
 	}
 	return fingerprint, nil
 }
@@ -785,7 +786,7 @@ func collectHostKeyCallback(expectedFingerprint string, autoPin, trustNew bool, 
 		return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 			observed := strings.TrimSpace(ssh.FingerprintSHA256(key))
 			if observed != expected {
-				return errors.New("cmdbhost.ssh_host_key_mismatch")
+				return errors.New("business.cmdb.collect.sshHostKeyMismatch")
 			}
 			if captured != nil {
 				*captured = observed
@@ -794,12 +795,12 @@ func collectHostKeyCallback(expectedFingerprint string, autoPin, trustNew bool, 
 		}, nil
 	}
 	if !autoPin && !trustNew {
-		return nil, errors.New("cmdbhost.ssh_host_key_required")
+		return nil, errors.New("business.cmdb.collect.sshHostKeyRequired")
 	}
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 		observed := strings.TrimSpace(ssh.FingerprintSHA256(key))
 		if observed == "" {
-			return errors.New("cmdbhost.ssh_host_key_required")
+			return errors.New("business.cmdb.collect.sshHostKeyRequired")
 		}
 		if captured != nil {
 			*captured = observed
@@ -844,31 +845,42 @@ func dialSSHWithTimeout(addr string, config *ssh.ClientConfig, timeout time.Dura
 	return ssh.NewClient(sshConn, chans, reqs), nil
 }
 
-func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.DataScopeReq) (*HostResponse, error) {
+// Collect connects to a host over SSH, refreshes its inventory fields, and
+// records the run outcome for later detail-page inspection.
+func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.DataScopeReq, actors ...string) (*HostResponse, error) {
 	if s.db == nil {
 		return nil, errors.New("database.not_initialized")
+	}
+	started := time.Now()
+	actor := ""
+	if len(actors) > 0 {
+		actor = actors[0]
 	}
 	var host Host
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("cmdbhost.not_found")
+			return nil, errors.New(errHostNotFound)
 		}
+		return nil, err
+	}
+	failRun := func(err error, fallback string) (*HostResponse, error) {
+		s.recordCollectionRun(&host, HostCollectionStatusFailed, collectionErrorKey(err, fallback), time.Since(started), actor, req.TrustNewHostKey)
 		return nil, err
 	}
 
 	fingerprint, err := resolveCollectFingerprint(req, &host)
 	if err != nil {
-		return nil, err
+		return failRun(err, "business.cmdb.collect.sshHostKeyRequired")
 	}
 	var capturedFingerprint string
 	keyCallback, err := collectHostKeyCallback(fingerprint, req.AutoPinHostKey, req.TrustNewHostKey, &capturedFingerprint)
 	if err != nil {
-		return nil, err
+		return failRun(err, "business.cmdb.collect.sshHostKeyRequired")
 	}
 	effectiveCredID := effectiveCollectCredentialID(req, &host)
 	sshUser, authMethods, err := s.resolveCollectAuth(req, &host, dataScope)
 	if err != nil {
-		return nil, err
+		return failRun(err, "business.cmdb.collect.executionFailed")
 	}
 
 	addr := collectDialAddress(host.IP, s.effectiveSSHPort(host.SSHPort))
@@ -881,10 +893,12 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 
 	client, err := dialSSHWithTimeout(addr, config, s.collectTimeout())
 	if err != nil {
-		if strings.Contains(err.Error(), "cmdbhost.ssh_host_key_mismatch") {
-			return nil, errors.New("cmdbhost.ssh_host_key_mismatch")
+		key := "business.cmdb.collect.sshConnectFailed"
+		if strings.Contains(err.Error(), "business.cmdb.collect.sshHostKeyMismatch") {
+			key = "business.cmdb.collect.sshHostKeyMismatch"
 		}
-		return nil, errors.New("cmdbhost.ssh_connect_failed")
+		mapped := errors.New(key)
+		return failRun(mapped, key)
 	}
 	defer client.Close()
 
@@ -892,7 +906,8 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	defer cancel()
 	info, err := collectSystemInfoWithContext(cmdCtx, client)
 	if err != nil {
-		return nil, errors.New("cmdbhost.collect_failed")
+		mapped := errors.New("business.cmdb.collect.executionFailed")
+		return failRun(mapped, "business.cmdb.collect.executionFailed")
 	}
 
 	pinnedFingerprint := strings.TrimSpace(capturedFingerprint)
@@ -919,17 +934,202 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		updates["default_credential_ref_id"] = effectiveCredID
 	}
 	if err := s.db.Model(&host).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-		return nil, err
+		return failRun(err, "business.cmdb.collect.executionFailed")
 	}
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
-		return nil, err
+		return failRun(err, "business.cmdb.collect.executionFailed")
 	}
+	s.recordCollectionRun(&host, HostCollectionStatusSuccess, "", time.Since(started), actor, req.TrustNewHostKey)
 	groupIndex, err := s.loadGroupIndex()
 	if err != nil {
 		return nil, err
 	}
 	resp := hostToResponse(&host, groupIndex)
 	return &resp, nil
+}
+
+func collectionErrorKey(err error, fallback string) string {
+	if err == nil {
+		return ""
+	}
+	key := strings.TrimSpace(common.ErrMessage(err))
+	if key != "" && (strings.HasPrefix(key, "business.") || strings.HasPrefix(key, "common.") || strings.HasPrefix(key, "param.")) {
+		return key
+	}
+	return fallback
+}
+
+func (s *HostService) recordCollectionRun(host *Host, status, errorKey string, duration time.Duration, actor string, trusted bool) {
+	if s.db == nil || host == nil || host.ID == 0 {
+		return
+	}
+	tenantID := host.TenantID
+	if tenantID == 0 {
+		tenantID = tenant.OwnerTenantID(s.TenantCtx)
+	}
+	run := CollectionRun{
+		TenantID:          tenantID,
+		HostID:            host.ID,
+		Status:            status,
+		ErrorKey:          errorKey,
+		DurationMs:        duration.Milliseconds(),
+		Actor:             strings.TrimSpace(actor),
+		TrustedNewHostKey: trusted,
+		CollectedAt:       time.Now(),
+	}
+	_ = s.db.Create(&run).Error
+}
+
+// ListCollectionRuns returns recent redacted collection runs for one visible host.
+func (s *HostService) ListCollectionRuns(id uint64, limit int, dataScope *common.DataScopeReq) ([]CollectionRunResponse, error) {
+	if s.db == nil {
+		return nil, errors.New("database.not_initialized")
+	}
+	var host Host
+	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New(errHostNotFound)
+		}
+		return nil, err
+	}
+	if limit <= 0 {
+		limit = 5
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	var runs []CollectionRun
+	if err := s.Scoped(s.db.Model(&CollectionRun{})).Where("host_id = ?", id).Order("collected_at DESC, id DESC").Limit(limit).Find(&runs).Error; err != nil {
+		return nil, err
+	}
+	items := make([]CollectionRunResponse, 0, len(runs))
+	for _, run := range runs {
+		items = append(items, CollectionRunResponse{
+			ID:                run.ID,
+			HostID:            run.HostID,
+			Status:            run.Status,
+			ErrorKey:          run.ErrorKey,
+			DurationMs:        run.DurationMs,
+			Actor:             run.Actor,
+			TrustedNewHostKey: run.TrustedNewHostKey,
+			CollectedAt:       run.CollectedAt.Format(time.RFC3339),
+		})
+	}
+	return items, nil
+}
+
+// BatchUpdateLabels applies add/remove label operations to hosts inside the
+// caller's tenant/DataScope and reports each host outcome independently.
+func (s *HostService) BatchUpdateLabels(req BatchLabelRequest, actor string, dataScope *common.DataScopeReq) (*BatchLabelResponse, error) {
+	if s.db == nil {
+		return nil, errors.New("database.not_initialized")
+	}
+	if len(req.HostIDs) == 0 || len(req.HostIDs) > 200 {
+		return nil, errors.New("common.param_invalid")
+	}
+	addLabels := normalizeLabelEntries(req.AddLabels)
+	if err := validateHostLabels(addLabels); err != nil {
+		return nil, err
+	}
+	removeKeys := make([]string, 0, len(req.RemoveKeys))
+	for _, key := range req.RemoveKeys {
+		if trimmed := strings.TrimSpace(key); trimmed != "" {
+			removeKeys = append(removeKeys, trimmed)
+		}
+	}
+	resp := &BatchLabelResponse{Items: make([]BatchLabelItem, 0, len(req.HostIDs))}
+	for _, hostID := range req.HostIDs {
+		item := BatchLabelItem{HostID: hostID}
+		var host Host
+		if err := s.hostQuery(dataScope).First(&host, hostID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				item.ErrorKey = errHostNotFound
+			} else {
+				item.ErrorKey = "request.failed"
+			}
+			resp.FailedCount++
+			resp.Items = append(resp.Items, item)
+			continue
+		}
+		updated, err := s.applyBatchLabels(&host, addLabels, removeKeys, actor, dataScope)
+		if err != nil {
+			item.ErrorKey = "request.failed"
+			resp.FailedCount++
+			resp.Items = append(resp.Items, item)
+			continue
+		}
+		if !updated {
+			item.ErrorKey = "business.cmdb.host.stateStale"
+			resp.FailedCount++
+			resp.Items = append(resp.Items, item)
+			continue
+		}
+		item.Success = true
+		item.StateVersion = host.StateVersion + 1
+		resp.SuccessCount++
+		resp.Items = append(resp.Items, item)
+	}
+	return resp, nil
+}
+
+// applyBatchLabels writes merged labels only when the caller's
+// expectedStateVersion still matches, returning false on a concurrent update.
+func (s *HostService) applyBatchLabels(host *Host, add []LabelEntry, removeKeys []string, actor string, dataScope *common.DataScopeReq) (bool, error) {
+	labels := mergeHostLabels(host, add, removeKeys)
+	labelsJSON, _ := json.Marshal(labels)
+	result := s.hostQuery(dataScope).Where("id = ? AND state_version = ?", host.ID, host.StateVersion).Updates(map[string]any{
+		"label_values":  datatypes.JSON(labelsJSON),
+		"state_version": gorm.Expr(stateVersionIncrementExpr),
+		"updated_by":    actor,
+		"updated_at":    time.Now(),
+	})
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected == 1, nil
+}
+
+func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelEntry {
+	var existing []LabelEntry
+	if host != nil && len(host.LabelValues) > 0 {
+		_ = json.Unmarshal(host.LabelValues, &existing)
+	}
+	removeSet := make(map[string]struct{}, len(removeKeys))
+	for _, key := range removeKeys {
+		removeSet[key] = struct{}{}
+	}
+	addByKey := make(map[string]string, len(add))
+	addOrder := make([]string, 0, len(add))
+	for _, label := range add {
+		if _, exists := addByKey[label.Key]; !exists {
+			addOrder = append(addOrder, label.Key)
+		}
+		addByKey[label.Key] = label.Val
+	}
+	merged := make([]LabelEntry, 0, len(existing)+len(add))
+	seen := make(map[string]struct{}, len(existing)+len(add))
+	for _, label := range existing {
+		if _, removed := removeSet[label.Key]; removed {
+			continue
+		}
+		if val, replaced := addByKey[label.Key]; replaced {
+			merged = append(merged, LabelEntry{Key: label.Key, Val: val})
+			seen[label.Key] = struct{}{}
+			continue
+		}
+		merged = append(merged, label)
+		seen[label.Key] = struct{}{}
+	}
+	for _, key := range addOrder {
+		if _, already := seen[key]; already {
+			continue
+		}
+		if _, removed := removeSet[key]; removed {
+			continue
+		}
+		merged = append(merged, LabelEntry{Key: key, Val: addByKey[key]})
+	}
+	return merged
 }
 
 func collectDialAddress(ip string, port int) string {
@@ -951,7 +1151,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 	var row Host
 	if err := s.hostQuery(dataScope).First(&row, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("cmdbhost.not_found")
+			return errors.New(errHostNotFound)
 		}
 		return err
 	}
@@ -982,7 +1182,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errors.New("cmdbhost.not_found")
+		return errors.New(errHostNotFound)
 	}
 	return nil
 }

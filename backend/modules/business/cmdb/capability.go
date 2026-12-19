@@ -274,7 +274,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 			return err
 		}
 		if found != int64(len(hostIDs)) {
-			return errors.New("cmdbhost.not_found")
+			return errors.New("business.cmdb.host.notFound")
 		}
 		var owned int64
 		if err := tx.Model(&cmdbhost.Host{}).
@@ -285,7 +285,7 @@ func (c *deployCMDBCapability) bindUnlocked(ctx context.Context, req bizcap.Bind
 			return err
 		}
 		if owned > 0 {
-			return errors.New("cmdbhost.ownership_conflict")
+			return errors.New("business.cmdb.host.ownershipConflict")
 		}
 		updates := map[string]any{
 			"business_scope_id":   req.BusinessScopeID,
@@ -329,7 +329,7 @@ func (c *deployCMDBCapability) WithBusinessScopeOwnershipLock(ctx context.Contex
 			return err
 		}
 		if acquired != 1 {
-			return errors.New("cmdbhost.ownership_lock_timeout")
+			return errors.New("business.cmdb.host.ownershipLockTimeout")
 		}
 		defer func() {
 			_ = conn.Exec("SELECT RELEASE_LOCK(?)", lockName).Error
@@ -377,9 +377,9 @@ func classifyOwnershipBindFailure(tx *gorm.DB, dataScope *common.DataScopeReq, h
 		return err
 	}
 	if found != int64(len(hostIDs)) {
-		return errors.New("cmdbhost.not_found")
+		return errors.New("business.cmdb.host.notFound")
 	}
-	return errors.New("cmdbhost.ownership_conflict")
+	return errors.New("business.cmdb.host.ownershipConflict")
 }
 
 func classifyOwnershipUnbindFailure(tx *gorm.DB, req bizcap.UnbindOwnershipRequest) error {
@@ -391,9 +391,9 @@ func classifyOwnershipUnbindFailure(tx *gorm.DB, req bizcap.UnbindOwnershipReque
 		return err
 	}
 	if found == 0 {
-		return errors.New("cmdbhost.not_found")
+		return errors.New("business.cmdb.host.notFound")
 	}
-	return errors.New("cmdbhost.ownership_conflict")
+	return errors.New("business.cmdb.host.ownershipConflict")
 }
 
 func loadInstalledComponents(tx *gorm.DB, hostID uint64) ([]cmdbhost.ComponentEntry, error) {

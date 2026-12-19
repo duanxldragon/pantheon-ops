@@ -5,7 +5,7 @@ layer: business/*
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-11-18
+updated_at: 2026-12-20
 ---
 
 # Ops Business Error Semantics Appendix
@@ -38,7 +38,7 @@ business.<module>.<resource>.<reason>
 
 | Scenario                        | Suggested HTTP | Example semantics                      |
 | :------------------------------ | :------------- | :------------------------------------- |
-| missing or malformed input      | `400`          | `*.nameRequired`, `*.invalidLabel`     |
+| missing or malformed input      | `400`          | `*.nameRequired`, `*.invalidValue`     |
 | forbidden                       | `403`          | `permission.denied` or `*.forbidden`   |
 | missing resource                | `404`          | `*.notFound`                           |
 | uniqueness or state conflict    | `409`          | `*.ipExists`, `*.invalidStartState`    |
@@ -54,12 +54,10 @@ Source: `BUSINESS_CMDB_MODULE_DESIGN.md`.
 
 ### 2.1 Host
 
-| Key                                | Meaning              |
-| :--------------------------------- | :------------------- |
-| `business.cmdb.host.notFound`      | host not found       |
-| `business.cmdb.host.ipExists`      | IP already exists    |
-| `business.cmdb.host.invalidLabel`  | invalid label format |
-| `business.cmdb.host.unsupportedOs` | unsupported OS       |
+| Key                           | Meaning           |
+| :---------------------------- | :---------------- |
+| `business.cmdb.host.notFound` | host not found    |
+| `business.cmdb.host.ipExists` | IP already exists |
 
 ### 2.2 Collect
 
@@ -84,6 +82,41 @@ Source: `BUSINESS_CMDB_MODULE_DESIGN.md`.
 | `business.cmdb.label.invalid`   | invalid label schema                   |
 | `business.cmdb.label.inUse`     | label is referenced by a host or group |
 | `business.cmdb.label.notFound`  | label schema not found                 |
+
+### 2.5 CMDB Phase 2 Canonical List (D-13 closure)
+
+| Key                                                     | Meaning                                                     |
+| :------------------------------------------------------ | :---------------------------------------------------------- |
+| `business.cmdb.host.hostnameRequired`                   | hostname is required                                        |
+| `business.cmdb.host.ipRequired`                         | IP address is required                                      |
+| `business.cmdb.host.osRequired`                         | operating system is required                                |
+| `business.cmdb.host.statusInvalid`                      | invalid host status value                                   |
+| `business.cmdb.host.stateInvalid`                       | invalid lifecycle/connectivity state transition             |
+| `business.cmdb.host.stateStale`                         | manual transition expected state version is stale           |
+| `business.cmdb.host.activeServiceReference`             | host is referenced by active service instances              |
+| `business.cmdb.host.ownershipCommandRequired`           | business-scope ownership changes require a BizScope command |
+| `business.cmdb.host.ownershipConflict`                  | business-scope ownership conflict                           |
+| `business.cmdb.host.ownershipLockTimeout`               | business-scope ownership lock timed out                     |
+| `business.cmdb.collect.sshHostKeyRequired`              | SSH host fingerprint is required                            |
+| `business.cmdb.collect.sshHostKeyMismatch`              | SSH host fingerprint does not match                         |
+| `business.cmdb.collect.sshConnectFailed`                | SSH connection failed                                       |
+| `business.cmdb.collect.sshAuthFailed`                   | SSH authentication failed                                   |
+| `business.cmdb.collect.executionFailed`                 | collection command failed                                   |
+| `business.cmdb.collect.credentialResolverNotConfigured` | credential resolver is not configured                       |
+| `business.cmdb.collect.trustHostKeyPermissionRequired`  | trusting a new host key requires the `trust-key` permission |
+| `business.cmdb.group.parentNotFound`                    | parent group not found                                      |
+| `business.cmdb.group.nameRequired`                      | group name is required                                      |
+| `business.cmdb.label.keyRequired`                       | label key is required                                       |
+| `business.cmdb.label.nameRequired`                      | label name is required                                      |
+| `business.cmdb.label.categoryRequired`                  | label category is required                                  |
+| `business.cmdb.label.categoryInvalid`                   | label category is invalid                                   |
+| `business.cmdb.label.valueModeRequired`                 | label value mode is required                                |
+| `business.cmdb.label.valueModeInvalid`                  | label value mode is invalid                                 |
+| `business.cmdb.label.dictCodeRequiredForDict`           | dict mode requires a dict code                              |
+| `business.cmdb.label.optionsRequiredForEnum`            | enum mode requires options                                  |
+| `business.cmdb.label.statusInvalid`                     | invalid label status                                        |
+
+CMDB handlers fall back to `request.failed` for unexpected failures and explicitly pass camelCase canonical keys through `failHostError` / `failGroupError` / `failLabelError`. Legacy `cmdbhost.*` / `cmdbgroup.*` / `cmdblabel.*` namespaces are retired and must not be returned or added; frontend locale and static fallback resources are kept in sync.
 
 ---
 

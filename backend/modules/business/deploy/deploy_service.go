@@ -20,6 +20,7 @@ import (
 	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	executorprovider "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/executor"
 	deployorchestrator "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy/orchestrator"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/service"
@@ -35,6 +36,7 @@ import (
 type DeployService struct {
 	tenant.Scoper
 	db                       *gorm.DB
+	credentials              *credential.Service
 	cmdbCapability           cmdb.DeployCMDBCapability
 	bizScopeReader           bizcap.BizScopeReader
 	hostReader               bizcap.CMDBHostReader
@@ -174,6 +176,7 @@ func NewDeployService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, rea
 	hostReader, _ := cmdbCapability.(bizcap.CMDBHostReader)
 	service := &DeployService{
 		db:               db,
+		credentials:      credential.NewService(db, bizScopeReader),
 		cmdbCapability:   cmdbCapability,
 		bizScopeReader:   bizScopeReader,
 		hostReader:       hostReader,
@@ -190,6 +193,7 @@ func NewDeployService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, rea
 func (s *DeployService) WithTenantContext(ctx *tenant.Context) *DeployService {
 	clone := *s
 	clone.Scoper = tenant.Scoper{TenantCtx: ctx}
+	clone.credentials = s.credentials.WithTenantContext(ctx)
 	return &clone
 }
 

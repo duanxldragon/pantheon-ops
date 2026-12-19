@@ -74,19 +74,19 @@ func normalizeLabelEntries(labels []LabelEntry) []LabelEntry {
 
 func validateHostCreateRequest(req CreateHostRequest) error {
 	if req.Hostname == "" {
-		return errors.New("cmdbhost.hostname_required")
+		return errors.New("business.cmdb.host.hostnameRequired")
 	}
 	if len(req.Hostname) > maxHostnameLength {
 		return errors.New("common.param_invalid")
 	}
 	if req.IP == "" {
-		return errors.New("cmdbhost.ip_required")
+		return errors.New("business.cmdb.host.ipRequired")
 	}
 	if err := validateHostIP(req.IP); err != nil {
 		return err
 	}
 	if req.OS == "" {
-		return errors.New("cmdbhost.os_required")
+		return errors.New("business.cmdb.host.osRequired")
 	}
 	if len(req.OS) > maxOSLength || len(req.OSVersion) > maxOSVersionLength {
 		return errors.New("common.param_invalid")
@@ -106,7 +106,7 @@ func validateHostCreateRequest(req CreateHostRequest) error {
 func validateHostUpdateRequest(req UpdateHostRequest) error {
 	if req.Hostname != nil {
 		if *req.Hostname == "" {
-			return errors.New("cmdbhost.hostname_required")
+			return errors.New("business.cmdb.host.hostnameRequired")
 		}
 		if len(*req.Hostname) > maxHostnameLength {
 			return errors.New("common.param_invalid")
@@ -114,7 +114,7 @@ func validateHostUpdateRequest(req UpdateHostRequest) error {
 	}
 	if req.IP != nil {
 		if *req.IP == "" {
-			return errors.New("cmdbhost.ip_required")
+			return errors.New("business.cmdb.host.ipRequired")
 		}
 		if err := validateHostIP(*req.IP); err != nil {
 			return err
@@ -122,7 +122,7 @@ func validateHostUpdateRequest(req UpdateHostRequest) error {
 	}
 	if req.OS != nil {
 		if *req.OS == "" {
-			return errors.New("cmdbhost.os_required")
+			return errors.New("business.cmdb.host.osRequired")
 		}
 		if len(*req.OS) > maxOSLength {
 			return errors.New("common.param_invalid")

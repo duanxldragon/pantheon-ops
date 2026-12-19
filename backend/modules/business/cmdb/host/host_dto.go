@@ -141,6 +141,45 @@ type HostListResponse struct {
 	PageSize int            `json:"pageSize"`
 }
 
+// CollectionRunResponse is the redacted outcome of one host collection run.
+type CollectionRunResponse struct {
+	ID                uint64 `json:"id"`
+	HostID            uint64 `json:"hostId"`
+	Status            string `json:"status"`
+	ErrorKey          string `json:"errorKey"`
+	DurationMs        int64  `json:"durationMs"`
+	Actor             string `json:"actor"`
+	TrustedNewHostKey bool   `json:"trustedNewHostKey"`
+	CollectedAt       string `json:"collectedAt"`
+}
+
+// CollectionRunListResponse wraps recent collection runs for a host.
+type CollectionRunListResponse struct {
+	Items []CollectionRunResponse `json:"items"`
+}
+
+// BatchLabelRequest applies add/remove label operations to selected hosts.
+type BatchLabelRequest struct {
+	HostIDs    []uint64     `json:"hostIds" binding:"required"`
+	AddLabels  []LabelEntry `json:"addLabels"`
+	RemoveKeys []string     `json:"removeLabelKeys"`
+}
+
+// BatchLabelItem reports the per-host outcome of a batch label operation.
+type BatchLabelItem struct {
+	HostID       uint64 `json:"hostId"`
+	Success      bool   `json:"success"`
+	StateVersion uint64 `json:"stateVersion,omitempty"`
+	ErrorKey     string `json:"errorKey,omitempty"`
+}
+
+// BatchLabelResponse summarizes per-host outcomes for a batch label update.
+type BatchLabelResponse struct {
+	SuccessCount int              `json:"successCount"`
+	FailedCount  int              `json:"failedCount"`
+	Items        []BatchLabelItem `json:"items"`
+}
+
 // ImportPreview describes the dry-run outcome of a host CSV upload. It is
 // returned before any write happens so callers can inspect create/update
 // counts and row-level validation errors and explicitly confirm the import.
