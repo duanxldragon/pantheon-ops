@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-31-sftp-no-overwrite-race",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "fix/cmdb-phase31-risk-closure",
+    "consumerMainCommit": "5f36abf32cb829808694e1b2852399bc4bc59efc",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/... ./internal/middleware",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL/Redis 测试环境 + MinGW64 CGO -race 全部 PASS；shared/remoteaccess 含新增 4 个并发目标创建/冲突分类测试：默认上传仅标准 Rename、显式 overwrite 仅 PosixRename、SFTP generic failure 目标存在复检、重命名不覆盖。"
+    },
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "全量后端编译通过。"
+    },
+    {
+      "command": "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "0 issues（首次提示测试结构体嵌入字段选择器 QF1008，修正后复跑 0 issues）。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-31.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17 步全绿：静态/结构/边界/overlay、前端 type-check/lint/i18n audit/unit/build、后端 cmdb/... race、后端构建、真实后端 Playwright CMDB smoke 15 passed (1.1m)。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "修复后真实 Linux（OpenSSH SFTP）非破坏性验收 31/31 PASS，LIVE_ACCEPTANCE_OK（2026-12-20T08:33:38Z→08:35:54Z）；冲突上传/重命名拒绝、显式 overwrite、正常重命名与 12MiB 传输均通过，验证标准 Rename 在目标服务端 no-replace 语义；结果归档 live-acceptance-summary.json / live-acceptance.log。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/review.md && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口最终门禁全部 exit=0：任务 packet/evidence/review strict 检查、docs frontmatter、overlay、shared drift（963 compared/953 identical/10 allowlisted/40 derived migrations）、继承合同 0 findings、method consumption、边界、business boundaries、permission contract、business UI contract、structure、UI quality gate、gorm sql literal、encoding、TASK_INDEX check。"
+    }
+  ],
+  "knownGaps": [
+    "标准 Rename 的 no-replace 语义依赖 SFTP 服务端遵守协议（OpenSSH 与 pkg/sftp server 均按协议拒绝已存在目标）；不支持违反协议的异常服务端。不引入跨实例分布式锁。",
+    "按 Phase 3 审查建议延期的独立事项（未在本任务实施）：浏览器大文件下载 XHR blob 内存优化；专用隔离 Linux 靶机破坏性/故障注入验收（Host Key 轮换/清除、SSH 停服、网络中断、25m 等待、256MiB 边界、真机非管理员/跨租户/Origin 组合、浏览器弹窗直连真机 E2E）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/EXECUTION_QUEUE.md"
+    ]
+  }
+}

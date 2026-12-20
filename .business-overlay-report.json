@@ -172,11 +172,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "b1b3baf6fbfabb40a42e8863928ffb2ee5297b882a6e24f49c704baac59cc1c9"
+      "sha256": "de571300c58fd75b82bde753b9c575eb476644d1f25303ed8a9a7b5ec60b3c3a"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "1125784623fed1a531f51893618e9af6a81041bd0a3a56884019e6e4f5324d0a"
+      "sha256": "bd600193ef3460890403bec48f3023e7ff6ac9f187bbf82f49c066d60719dd7b"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -16359,6 +16359,34 @@
       "sha256": "d6935518d26dcdca427f58747be4a2a38edb69f9862ba8c985ebc2382c3d55f8"
     },
     {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/commands.json",
+      "sha256": "1455e0b7d1957b26495303b3ec9c056403680d585d7a790c08ab1549715d4fb1"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/review.md",
+      "sha256": "c3feabfb732289bfbe9d7d8f2fd773810e4ef1df38f4cff2e25caf2fffe88926"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/summary.md",
+      "sha256": "65ed508840ed1a5b53163169a9e73d85a71b1736ff5491689af012423015f40b"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/commands.json",
+      "sha256": "5ddb3abebb4bf56e2a95ad983c850a5ec9bd2aba601e1a1d65615c65311d35f8"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/live-acceptance-summary.json",
+      "sha256": "19fe411cda70bb87a27bfd54103fbbdfce4dad7ff4420bb13b98731ca27ab180"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/review.md",
+      "sha256": "387eb1f65fea2c64d428bc9e84892aac647c6cf746e79ad455ff8d8b636003ef"
+    },
+    {
+      "path": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/summary.md",
+      "sha256": "3d6ee2fcb9d51160f5c038fcbf3b200a6077bf5fb4b8a70acff1a716f4014264"
+    },
+    {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase2-risk-closure/commands.json",
       "sha256": "ae1368d9373700559703dad483dce8a38c8c89a5823fcfd62fa7be9e6078ad98"
     },
@@ -17863,6 +17891,30 @@
       "sha256": "14f72ec603abee11e817c8581604a02678b98a731e74346e3fe97825a72e3584"
     },
     {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/EXECUTION_QUEUE.md",
+      "sha256": "89b518629fff7718c34a7654558a2f277d7831459b50ec36568d6d35f02c59b7"
+    },
+    {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/manifest.json",
+      "sha256": "b419c38b9bb28ca19bc63f6dc5466f99c4c00e49b8486887ce755f2bc1b52d9b"
+    },
+    {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/plan.md",
+      "sha256": "d5b55c9b1f98bed6d46393ea918332dff96a3c29f3ed41b7eb45cc35807c68d4"
+    },
+    {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/EXECUTION_QUEUE.md",
+      "sha256": "c5df81795dfea804b1affd48e2c62471fcbceeab291319a91eedc8062a6b7965"
+    },
+    {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/manifest.json",
+      "sha256": "f52502e880804e4df0caa7ee71a523465e5aa6f50f92d9f65cbac74e8536e273"
+    },
+    {
+      "path": ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/plan.md",
+      "sha256": "d890ea1ffd464f8ff02da47366806023e8d507642f7fc3969e4cb7718f95427b"
+    },
+    {
       "path": ".harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure/EXECUTION_QUEUE.md",
       "sha256": "c06e0c17e940cd237913e2a506674ccd84aa5213ffc888d25a1fed6021699811"
     },
@@ -18496,11 +18548,11 @@
     },
     {
       "path": "backend/modules/business/cmdb/filemanager/handler.go",
-      "sha256": "1225e95b15f5d7f831d08681b6a85e88265c0f42c8e0106668bbac4b22e94668"
+      "sha256": "84973dfc398f141c4879df9624a995d96e6aaaf55e51a68ff3a7dd63101ee574"
     },
     {
       "path": "backend/modules/business/cmdb/filemanager/handler_test.go",
-      "sha256": "ed6ff4af4a695f943194182c53943dfd4c71d71c12faa5755cc656ec57808d0d"
+      "sha256": "f2f586a5879b8bbea630152bbb9d263f00f7d544777ce251771b515f9ef91d15"
     },
     {
       "path": "backend/modules/business/cmdb/filemanager/service.go",
@@ -18715,6 +18767,10 @@
       "sha256": "ed15a2ef9d7bc88b8a4293a098f349d5f958f180ff3e6c2e43b682853bba006d"
     },
     {
+      "path": "backend/modules/business/cmdb/remote/audit.go",
+      "sha256": "1bad87910ad33d361085f6d65fa9a629c7fba3b99f29a6a787aa4879fa966eed"
+    },
+    {
       "path": "backend/modules/business/cmdb/remote/event.go",
       "sha256": "1c709628dde14fcf47886dc6f402e8644719b67fd5172f867fdd3311b27317f2"
     },
@@ -18732,7 +18788,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/remote_audit_test.go",
-      "sha256": "b6468f9f7662e9fa13cf5506daa823a3ffa54b4fdca9d8a4a1e743ef4a029109"
+      "sha256": "52fa9282b977c965b83595f25aa39256cf544c83223b4e7485bb33fe48b6044e"
     },
     {
       "path": "backend/modules/business/cmdb/request_limits.go",
@@ -18764,11 +18820,11 @@
     },
     {
       "path": "backend/modules/business/cmdb/webshell/handler.go",
-      "sha256": "8fa93876e115a34959c4c2b7f4aa341456f6eff631d7a5a4b42d9ca9114a252e"
+      "sha256": "c6d43afe55c348681722faf0a3b9572ed9a47ed0b72fc50c0c677647e257ab2b"
     },
     {
       "path": "backend/modules/business/cmdb/webshell/handler_test.go",
-      "sha256": "f3e8c0081e6f5e1187f9fced9c26caa24228e5bc4dc5e6aae1f203039153e3fb"
+      "sha256": "4d5296ff0659956f386f218bcad424cbd1c713ede4a4ab723ad10256f7029e0c"
     },
     {
       "path": "backend/modules/business/cmdb/webshell/service.go",
@@ -20268,7 +20324,7 @@
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/memfs_test.go",
-      "sha256": "794e7967643b869dcb326d151a9a255fa834c9040cd1ff307630af0cc9ca8da8"
+      "sha256": "65b04a12175363b5c8ae6d1effd649afd916e327efcc5616c382cb385d89a66e"
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/origin.go",
@@ -20288,7 +20344,11 @@
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/sftp.go",
-      "sha256": "a013e6594d36f3a79180ceff1e640cfd182a4078995fe4c49df2481a807903a3"
+      "sha256": "8b9437003a2edd57018dece47e4094c33ff7f9cb31720dced1ebbb7c3b10d6ea"
+    },
+    {
+      "path": "backend/modules/business/shared/remoteaccess/sftp_no_overwrite_test.go",
+      "sha256": "8a516ba3343bc1c5aeff76ddd57d244d7b75b7f78b42675c338d8f7f67685066"
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/sftp_timeout_test.go",
@@ -20896,11 +20956,11 @@
     },
     {
       "path": "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
-      "sha256": "7d72d0c112620ef321f584eebdc4d5e475a625f38c4a382cc1773f425f2e2a5a"
+      "sha256": "c7f1cfd6e131b41452d4f9884b189731a3cad49d8a89493e4042dc409f6fb5df"
     },
     {
       "path": "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
-      "sha256": "9b784afa872cbff30c9f2deaaa1390bd36362daf0b7cad44d0f784070a9494ed"
+      "sha256": "f49db6e575a14e87ae7b1a1b366f93cc516350aba98b86877e48e23f6fa374e5"
     },
     {
       "path": "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.en.md",
@@ -21785,6 +21845,14 @@
     {
       "path": "docs/harness/tasks/2026-12-20-ops-cmdb-13-file-manager.task.md",
       "sha256": "25445667feaa9bdce47b8f6ee6b23927a296862ffb5f84de3db38d0c81a9886c"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md",
+      "sha256": "f130d4768a3f2887ac7e71437fd5ad0151c44842dda904a526375900e0643002"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md",
+      "sha256": "506b3a4509479c53d56afc362025fe0e11b1ea03b1070f4f36b4785e5af39dd1"
     },
     {
       "path": "docs/harness/tasks/2026-12-20-ops-cmdb-phase2-risk-closure.task.md",

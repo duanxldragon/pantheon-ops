@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-31-audit-attribution",
+  "title": "CMDB Phase 3.1 P2：补齐 WebShell/文件管理 metadata-only Base Audit 成功路径归因",
+  "goal": "为 CMDB WebShell 与文件管理 metadata-only Base Audit 路由补齐授权后的租户/操作者 SafeMetadata 归因，以及流式下载与 WebSocket 附加成功路径的成功 outcome（失败路径对应 denied/upstream），使 Base Audit 摘要行归因完整且不泄露内容。",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-phase3-batch1-acceptance"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md",
+  "baseline": {
+    "mainCommit": "5f36abf32cb829808694e1b2852399bc4bc59efc",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md"
+  ],
+  "scope": {
+    "in": [
+      "新增 cmdb/remote 安全审计辅助方法：SetSafeAuditIdentity 写入 Base Audit SafeMetadata 租户/操作者，SetSafeAuditOutcome 写入类型化 outcome。",
+      "文件管理全部 6 个处理入口在授权身份解析成功后写入租户/操作者归因；流式下载成功记 OutcomeSuccess、流写出错记 OutcomeUpstream；其他处理沿用 common.Success/Fail 的 outcome 并带归因。",
+      "WebShell 会话创建/附加在身份解析成功后写入归因；创建成功与附加成功记 OutcomeSuccess，附加拒绝/升级失败记 OutcomeDenied。",
+      "补充 handler 级回归测试验证 metadata-only 路由下成功/拒绝场景的租户、操作者、outcome；同步中英文设计文档与证据。"
+    ],
+    "out": [
+      "不修改 pantheon-base 审计中间件/策略实现。",
+      "不记录文件内容、终端内容、凭据或目标地址。",
+      "浏览器大文件下载内存优化、专用 Linux 靶机故障注入验收保留为后续独立事项。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/remote/audit.go",
+      ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/{commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/filemanager/handler.go",
+      "backend/modules/business/cmdb/webshell/handler.go",
+      "backend/modules/business/cmdb/filemanager/handler_test.go",
+      "backend/modules/business/cmdb/webshell/handler_test.go",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "none",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 授权后的 WebShell/文件管理请求在 metadata-only Base Audit 中带有正确 TenantID/ActorID，不依赖平台从请求体推断。",
+    "A2 流式下载成功、WebSocket 附加成功显式记录 OutcomeSuccess；下载流写出错记录 OutcomeUpstream；权限/参数/host 校验失败记录 OutcomeDenied。",
+    "A3 Base Audit 不读取/不落盘上传/请求体，事件与审计不包含文件或终端内容；回归测试覆盖成功与拒绝路径的 metadata/outcome。",
+    "A4 相关后端 CGO -race 测试、lint、文档/overlay/evidence/review/STATUS/TASK_INDEX 门禁通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/... ./internal/middleware",
+      "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/cmdb/..."
+    ],
+    "runtimeEvidence": [
+      "handler 级 auditpolicy 捕获测试覆盖文件列表/下载/上传/建目录/重命名/删除与 WebShell 创建/附加的成功/拒绝 metadata 归因；现有真实后端 smoke 与真实 Linux 验收作为回归基线。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅补齐 Ops 业务处理器的安全审计元数据/outcome 设置，复用 Base auditpolicy API，不修改平台实现。",
+    "reviewerPosture": [
+      "核对每个 metadata-only 入口的身份归因与成功/失败 outcome",
+      "核对未引入敏感内容或 Base 修改",
+      "核对测试覆盖与证据一致性"
+    ]
+  },
+  "humanGates": [
+    "维护者根据 Phase 3 审查结果建议补齐 Base Audit 成功事件归因。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/EXECUTION_QUEUE.md"
+    ]
+  }
+}

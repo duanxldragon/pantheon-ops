@@ -1,23 +1,44 @@
 package cmdb
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/internal/middleware"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 
 	"github.com/gin-gonic/gin"
 )
+
+var (
+	registerRemoteAuditOnce sync.Once
+	registerRemoteAuditErr  error
+)
+
+func ensureRemoteAuditRoutes(t *testing.T) {
+	t.Helper()
+	registerRemoteAuditOnce.Do(func() {
+		registerRemoteAuditErr = RegisterRemoteAuditRoutes()
+	})
+	if registerRemoteAuditErr != nil {
+		t.Fatalf("register remote audit routes: %v", registerRemoteAuditErr)
+	}
+}
 
 type readCountingBody struct {
 	reader io.Reader
@@ -38,9 +59,7 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	webshell.NewHandler(nil).RegisterRoutes(group)
 	filemanager.NewHandler(nil).RegisterRoutes(group)
 
-	if err := RegisterRemoteAuditRoutes(); err != nil {
-		t.Fatalf("register remote audit routes: %v", err)
-	}
+	ensureRemoteAuditRoutes(t)
 	if err := auditpolicy.ValidateRoutes(routeEngine.Routes()); err != nil {
 		t.Fatalf("remote audit declarations must match real routes: %v", err)
 	}
@@ -108,5 +127,135 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	}
 	if !strings.Contains(row.OperParam, `"outcome":1`) {
 		t.Fatalf("expected metadata-only audit payload, got %q", row.OperParam)
+	}
+}
+
+type auditDownloadHostResolver struct{}
+
+func (auditDownloadHostResolver) ResolveRemoteTarget(_ context.Context, id uint64, _ *common.DataScopeReq) (*host.RemoteTarget, error) {
+	return &host.RemoteTarget{
+		HostID:             id,
+		TenantID:           3,
+		Hostname:           "host-a",
+		Address:            "127.0.0.1:22",
+		HostKeyFingerprint: "SHA256:trusted",
+		BusinessScopeID:    9,
+		CredentialRefID:    11,
+	}, nil
+}
+
+type auditDownloadProvider struct {
+	body []byte
+}
+
+func (p auditDownloadProvider) List(context.Context, remoteaccess.Target, string, string) (remoteaccess.FileList, error) {
+	return remoteaccess.FileList{}, nil
+}
+
+func (p auditDownloadProvider) Download(context.Context, remoteaccess.Target, string, string) (*remoteaccess.FileDownload, error) {
+	body := append([]byte(nil), p.body...)
+	return &remoteaccess.FileDownload{
+		Info: remoteaccess.FileInfo{
+			Path: "/demo.txt",
+			Name: "demo.txt",
+			Type: "file",
+			Size: int64(len(body)),
+		},
+		Reader: bytes.NewReader(body),
+		Close:  func() error { return nil },
+	}, nil
+}
+
+func (p auditDownloadProvider) Upload(context.Context, remoteaccess.Target, string, string, io.Reader, int64, bool) (remoteaccess.FileInfo, error) {
+	return remoteaccess.FileInfo{}, nil
+}
+
+func (p auditDownloadProvider) Mkdir(context.Context, remoteaccess.Target, string, string) error {
+	return nil
+}
+
+func (p auditDownloadProvider) Rename(context.Context, remoteaccess.Target, string, string, string) error {
+	return nil
+}
+
+func (p auditDownloadProvider) Delete(context.Context, remoteaccess.Target, string, string) error {
+	return nil
+}
+
+func TestDownloadHandlerPersistsMetadataAttributionAndSuccessOutcome(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const sentinel = "remote-download-file-content-sentinel"
+	service := filemanager.NewService(
+		auditDownloadHostResolver{},
+		auditDownloadProvider{body: []byte(sentinel)},
+		remoteaccess.NoopEventSink{},
+		remoteaccess.DefaultLimits(),
+	)
+	engine := gin.New()
+	engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", uint64(7))
+		tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+		c.Next()
+	})
+	filemanager.NewHandler(service).RegisterRoutes(engine.Group("/api/v1/business/cmdb"))
+
+	req := httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/business/cmdb/hosts/5/files/download?path=%2Fdemo.txt",
+		nil,
+	)
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK || recorder.Body.String() != sentinel {
+		t.Fatalf("download response status=%d body=%q", recorder.Code, recorder.Body.String())
+	}
+	requestID := recorder.Header().Get(common.HeaderRequestID)
+	if requestID == "" {
+		t.Fatal("response missing server request id")
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	middleware.ShutdownOperationLog(shutdownCtx)
+	cancel()
+
+	var row middleware.SystemLogOper
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("download metadata audit row not written: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	serialized := strings.Join([]string{
+		row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg, row.OperName, row.RequestID,
+	}, "|")
+	if strings.Contains(serialized, sentinel) {
+		t.Fatal("downloaded file content leaked into Base Audit operation log")
+	}
+	if row.OperURL != "/api/v1/business/cmdb/hosts/:id/files/download" {
+		t.Fatalf("unexpected audit route template: %q", row.OperURL)
+	}
+	if row.Status != common.OperationStatusSuccess {
+		t.Fatalf("expected success metadata audit, got status %d", row.Status)
+	}
+	var meta struct {
+		ActorID  uint64 `json:"actorId"`
+		TenantID uint64 `json:"tenantId"`
+		Outcome  int    `json:"outcome"`
+	}
+	if err := json.Unmarshal([]byte(row.OperParam), &meta); err != nil {
+		t.Fatalf("decode metadata audit payload %q: %v", row.OperParam, err)
+	}
+	if meta.ActorID != 7 || meta.TenantID != 3 || meta.Outcome != int(auditpolicy.OutcomeSuccess) {
+		t.Fatalf("unexpected audit attribution/outcome: %+v", meta)
 	}
 }
