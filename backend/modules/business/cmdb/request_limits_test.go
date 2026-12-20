@@ -1,0 +1,43 @@
+package cmdb
+
+import (
+	"testing"
+
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
+
+	"github.com/gin-gonic/gin"
+)
+
+func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	group := engine.Group("/api/v1/business/cmdb")
+	host.NewHostHandler(nil).RegisterRoutes(group)
+	webshell.NewHandler(nil).RegisterRoutes(group)
+	filemanager.NewHandler(nil).RegisterRoutes(group)
+
+	limits := remoteaccess.DefaultLimits()
+	if err := RegisterRemoteRequestLimits(limits); err != nil {
+		t.Fatalf("register remote request limits: %v", err)
+	}
+	if err := requestlimits.ValidateRoutes(engine.Routes()); err != nil {
+		t.Fatalf("remote request limit declarations must match real routes: %v", err)
+	}
+	snapshot := requestlimits.Snapshot()
+	upload := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostFileUploadPath}]
+	if upload.MaxBodyBytes != limits.MaxUploadBytes || upload.Timeout != limits.FileTransferTimeout {
+		t.Fatalf("unexpected upload policy: %+v", upload)
+	}
+	ws := snapshot[requestlimits.Route{Method: "GET", Template: cmdbHostWebshellAttachPath}]
+	if ws.Timeout < limits.ShellMaxDuration {
+		t.Fatalf("websocket route timeout must cover max shell duration: %+v", ws)
+	}
+	download := snapshot[requestlimits.Route{Method: "GET", Template: cmdbHostFileDownloadPath}]
+	if download.Timeout != limits.FileTransferTimeout || download.MaxBodyBytes != 0 {
+		t.Fatalf("unexpected download policy: %+v", download)
+	}
+}

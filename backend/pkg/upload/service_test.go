@@ -225,6 +225,28 @@ func TestServiceStoreUsesS3ClientWhenConfigured(t *testing.T) {
 	}
 }
 
+func TestServiceStoreIgnoresClientSuppliedContentType(t *testing.T) {
+	fakeClient := &fakeObjectStorageClient{bucketExists: true}
+	service := NewService(stubConfigReader{values: map[string]string{
+		"upload.storage_driver":       "s3",
+		"upload.max_file_size":        "2",
+		"upload.allowed_types":        `["png"]`,
+		"upload.s3_endpoint":          "https://minio.example.com",
+		"upload.s3_bucket":            "pantheon",
+		"upload.s3_access_key_id":     "demo-key",
+		"upload.s3_secret_access_key": "demo-secret",
+	}})
+	service.s3ClientFactory = func(*Config) (objectStorageClient, error) { return fakeClient, nil }
+	header := buildFileHeader(t, "avatar.png", "text/html", pngPayload([]byte("<script>alert(1)</script>")))
+	stored, err := service.Store(header, "profile", "http://localhost:8080")
+	if err != nil {
+		t.Fatalf("store png with hostile header content type: %v", err)
+	}
+	if fakeClient.lastPutObjectOptions.ContentType != "image/png" || stored.ContentType != "image/png" {
+		t.Fatalf("client content type must be ignored, object=%q stored=%q", fakeClient.lastPutObjectOptions.ContentType, stored.ContentType)
+	}
+}
+
 func TestServiceStoreUsesRealS3WhenConfigured(t *testing.T) {
 	endpoint, accessKey, secretKey, bucket, region := loadRealS3TestConfig(t)
 	service := NewService(stubConfigReader{
@@ -333,9 +355,9 @@ func verifyRealS3Upload(t *testing.T, client *minio.Client, endpoint, bucket str
 	if !bytes.Equal(storedPayload, payload) {
 		t.Fatalf("unexpected uploaded object content: %q", storedPayload)
 	}
-	wantURL := strings.TrimRight(endpoint, "/") + "/" + bucket + "/" + stored.ObjectKey
+	wantURL := "/api/v1/system/upload/files/" + stored.ObjectKey
 	if stored.URL != wantURL {
-		t.Fatalf("unexpected real S3 object URL: got %q want %q", stored.URL, wantURL)
+		t.Fatalf("unexpected real S3 protected proxy URL: got %q want %q", stored.URL, wantURL)
 	}
 }
 

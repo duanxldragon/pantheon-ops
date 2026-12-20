@@ -14,12 +14,14 @@ import (
 	cicd "github.com/duanxldragon/pantheon-base/backend/modules/business/cicd"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cicd/argocd"
 	cmdb "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	cmdbremote "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
 	deploy "github.com/duanxldragon/pantheon-base/backend/modules/business/deploy"
 	filedist "github.com/duanxldragon/pantheon-base/backend/modules/business/filedist"
 	k8s "github.com/duanxldragon/pantheon-base/backend/modules/business/k8s"
 	observability "github.com/duanxldragon/pantheon-base/backend/modules/business/observability"
 	opsservice "github.com/duanxldragon/pantheon-base/backend/modules/business/service"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
@@ -69,7 +71,14 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if err := credentialService.Migrate(); err != nil {
 		panic(err)
 	}
-	hostService.SetCredentialResolver(newCMDBCredentialAdapter(credentialService))
+	credentialAdapter := newCMDBCredentialAdapter(credentialService)
+	if credentialAdapter != nil {
+		hostService.SetCredentialResolver(credentialAdapter)
+		recorder := cmdbremote.NewRecorder(db)
+		if err := cmdb.InitCmdbRemoteAccess(r, db, hostService, credentialAdapter, recorder, remoteaccess.DefaultLimits()); err != nil {
+			panic(err)
+		}
+	}
 	k8sReader := k8s.InitK8sModule(r, db, hostService, bizScopeService)
 	serviceReader := opsservice.InitServiceModule(r, db, opsservice.Dependencies{
 		BizScopeReader:    bizScopeService,

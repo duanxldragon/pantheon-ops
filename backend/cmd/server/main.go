@@ -27,6 +27,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/maintenance"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/metrics"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/telemetry"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/version"
 
@@ -158,6 +159,12 @@ func buildRouter(env string) *gin.Engine {
 		panic(err)
 	}
 	if err := contracts.SealBusinessTenantProviders(); err != nil {
+		panic(err)
+	}
+	if err := requestlimits.ValidateRoutes(r.Routes()); err != nil {
+		panic(err)
+	}
+	if err := requestlimits.Seal(); err != nil {
 		panic(err)
 	}
 	if err := auditpolicy.ValidateRoutes(r.Routes()); err != nil {

@@ -1,0 +1,59 @@
+package cmdb
+
+import (
+	"context"
+	"errors"
+
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+// InitCmdbRemoteAccess wires the shared remote-access providers, CMDB WebShell
+// and host file manager routes under the authenticated/DataScoped CMDB group.
+// It must run after the host service credential resolver is configured.
+func InitCmdbRemoteAccess(
+	r *gin.RouterGroup,
+	db *gorm.DB,
+	hostService *host.HostService,
+	credentials remoteaccess.CredentialResolver,
+	recorder *remote.Recorder,
+	limits remoteaccess.Limits,
+) error {
+	if r == nil || db == nil || hostService == nil || credentials == nil || recorder == nil {
+		return errors.New("business.cmdb.remote.initInvalid")
+	}
+	if err := recorder.Migrate(); err != nil {
+		return err
+	}
+	if err := RegisterRemoteRequestLimits(limits); err != nil {
+		return err
+	}
+	if err := RegisterRemoteAuditRoutes(); err != nil {
+		return err
+	}
+	shellProvider := remoteaccess.NewShellProvider(credentials, recorder, limits)
+	fileProvider := remoteaccess.NewFileProvider(credentials, recorder, limits)
+	webshellService := webshell.NewService(hostService, shellProvider, recorder, limits)
+	fileService := filemanager.NewService(hostService, fileProvider, recorder, limits)
+
+	cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
+		DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
+	})
+	if err != nil {
+		return err
+	}
+	webshell.NewHandler(webshellService).RegisterRoutes(cmdb)
+	filemanager.NewHandler(fileService).RegisterRoutes(cmdb)
+	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
+		return webshellService.Shutdown(ctx)
+	})
+	return nil
+}

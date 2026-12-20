@@ -1,6 +1,8 @@
 import { apiRequest } from '../../../../api/request';
 import { downloadFile } from '../../../../api/file';
 import { uploadImportFile } from '../../../../api/importExport';
+import { readStoredCsrfToken } from '../../../../core/auth/clientSession';
+import { businessTenantIdForHeader } from '../../../../core/tenant/viewpoint';
 
 export interface LabelEntry {
   key: string;
@@ -309,5 +311,289 @@ export function transitionHostState(id: number, data: HostStateTransitionPayload
     url: `/business/cmdb/hosts/${id}/state`,
     method: 'patch',
     data,
+  });
+}
+
+export interface WebshellSessionResponse {
+  sessionId: string;
+  hostId: number;
+  hostName: string;
+  state: string;
+  createdAt: string;
+  expiresAt: string;
+  websocketPath: string;
+}
+
+export interface HostFileEntry {
+  name: string;
+  path: string;
+  type: 'file' | 'directory' | 'symlink' | 'other' | string;
+  size: number;
+  modifiedAt: string;
+  mode: string;
+}
+
+export interface HostFileList {
+  path: string;
+  entries: HostFileEntry[];
+  truncated: boolean;
+}
+
+export interface HostFileInfo {
+  path: string;
+  name: string;
+  type: string;
+  size: number;
+  modifiedAt: string;
+  mode: string;
+}
+
+export interface FileTransferProgress {
+  loaded: number;
+  total: number;
+}
+
+export interface FileTransferOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: FileTransferProgress) => void;
+}
+
+export const FILE_TRANSFER_CANCELLED_KEY = 'business.cmdb.remote.cancelled';
+
+export function createWebshellSession(hostId: number, signal?: AbortSignal) {
+  return apiRequest<WebshellSessionResponse>({
+    url: `/business/cmdb/hosts/${hostId}/webshell/sessions`,
+    method: 'post',
+    data: {},
+    signal,
+  });
+}
+
+export function buildWebshellWebSocketUrl(websocketPath: string): string {
+  const normalized = websocketPath.startsWith('/') ? websocketPath : `/${websocketPath}`;
+  const loc = globalThis.location;
+  const protocol = loc?.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = loc?.host || '127.0.0.1';
+  return `${protocol}//${host}${normalized}`;
+}
+
+export function listHostFiles(hostId: number, path = '/', signal?: AbortSignal) {
+  return apiRequest<HostFileList>({
+    url: `/business/cmdb/hosts/${hostId}/files`,
+    method: 'get',
+    params: { path },
+    signal,
+  });
+}
+
+export function createHostDirectory(hostId: number, path: string) {
+  return apiRequest<void>({
+    url: `/business/cmdb/hosts/${hostId}/files/directories`,
+    method: 'post',
+    data: { path },
+  });
+}
+
+export function renameHostPath(hostId: number, from: string, to: string) {
+  return apiRequest<void>({
+    url: `/business/cmdb/hosts/${hostId}/files/rename`,
+    method: 'post',
+    data: { from, to },
+  });
+}
+
+export function deleteHostPath(hostId: number, path: string) {
+  return apiRequest<void>({
+    url: `/business/cmdb/hosts/${hostId}/files`,
+    method: 'delete',
+    params: { path },
+  });
+}
+
+function parseDownloadFilename(disposition: string, fallbackName: string): string {
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      return fallbackName;
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
+  if (plainMatch?.[1]) {
+    return plainMatch[1];
+  }
+  return fallbackName;
+}
+
+function buildTransferHeaders(includeCsrf: boolean): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Accept-Language': globalThis.localStorage?.getItem('pantheon_lang') || 'zh-CN',
+  };
+  if (includeCsrf) {
+    const csrfToken = readStoredCsrfToken();
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+  }
+  try {
+    const rawValue = globalThis.sessionStorage?.getItem('pantheon_op_token');
+    if (rawValue) {
+      const parsed = JSON.parse(rawValue) as { token?: string };
+      if (typeof parsed.token === 'string' && parsed.token.trim()) {
+        headers['X-Operation-Token'] = parsed.token.trim();
+      }
+    }
+  } catch {
+    // Missing or malformed secondary-verification token: backend decides.
+  }
+  const viewpointTenantId = businessTenantIdForHeader();
+  if (viewpointTenantId !== null) {
+    headers['X-Tenant-Id'] = String(viewpointTenantId);
+  }
+  return headers;
+}
+
+function resolveEnvelopeError(payload: unknown): string {
+  if (payload && typeof payload === 'object' && 'message' in payload) {
+    const message = (payload as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+  }
+  return 'request.failed';
+}
+
+function saveBlobAsFile(blob: Blob, filename: string) {
+  const objectUrl = globalThis.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename || 'download';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  globalThis.URL.revokeObjectURL(objectUrl);
+}
+
+export function downloadHostFile(
+  hostId: number,
+  path: string,
+  options: FileTransferOptions = {},
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    const url = `/api/v1/business/cmdb/hosts/${hostId}/files/download?path=${encodeURIComponent(path)}`;
+    xhr.open('GET', url);
+    xhr.responseType = 'blob';
+    xhr.withCredentials = true;
+    const headers = buildTransferHeaders(false);
+    for (const [key, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, value);
+    }
+    const abortHandler = () => xhr.abort();
+    options.signal?.addEventListener('abort', abortHandler, { once: true });
+    const cleanup = () => options.signal?.removeEventListener('abort', abortHandler);
+    xhr.onprogress = (event) => {
+      options.onProgress?.({
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : 0,
+      });
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('request.failed'));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+    };
+    xhr.onload = () => {
+      cleanup();
+      const contentType = xhr.getResponseHeader('Content-Type') || '';
+      if (xhr.status < 400 && xhr.response instanceof Blob && !contentType.includes('application/json')) {
+        const blob = xhr.response;
+        options.onProgress?.({ loaded: blob.size, total: blob.size });
+        const fallbackName = path.split('/').filter(Boolean).pop() || 'download';
+        const filename = parseDownloadFilename(
+          xhr.getResponseHeader('Content-Disposition') || '',
+          fallbackName,
+        );
+        saveBlobAsFile(blob, filename);
+        resolve();
+        return;
+      }
+      const blob = xhr.response instanceof Blob ? xhr.response : new Blob([String(xhr.response ?? '')]);
+      void blob.text().then((text) => {
+        try {
+          reject(new Error(resolveEnvelopeError(JSON.parse(text))));
+        } catch {
+          reject(new Error('request.failed'));
+        }
+      });
+    };
+    xhr.send();
+  });
+}
+
+export function uploadHostFile(
+  hostId: number,
+  path: string,
+  file: File,
+  overwrite: boolean,
+  options: FileTransferOptions = {},
+): Promise<HostFileInfo> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    const url = `/api/v1/business/cmdb/hosts/${hostId}/files/upload?path=${encodeURIComponent(path)}&overwrite=${overwrite ? 'true' : 'false'}`;
+    xhr.open('POST', url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    const headers = buildTransferHeaders(true);
+    for (const [key, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, value);
+    }
+    const abortHandler = () => xhr.abort();
+    options.signal?.addEventListener('abort', abortHandler, { once: true });
+    const cleanup = () => options.signal?.removeEventListener('abort', abortHandler);
+    xhr.upload.onprogress = (event) => {
+      options.onProgress?.({
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : file.size,
+      });
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('request.failed'));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+    };
+    xhr.onload = () => {
+      cleanup();
+      try {
+        const payload = JSON.parse(xhr.responseText) as {
+          code?: number;
+          message?: string;
+          data?: HostFileInfo;
+        };
+        if (payload.code !== 200) {
+          reject(new Error(payload.message || 'request.failed'));
+          return;
+        }
+        resolve(payload.data as HostFileInfo);
+      } catch {
+        reject(new Error('request.failed'));
+      }
+    };
+    xhr.send(file);
   });
 }

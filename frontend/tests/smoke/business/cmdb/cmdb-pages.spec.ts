@@ -952,4 +952,59 @@ test.describe('CMDB Business API Smoke', () => {
       await cleanupCmdbFixture(request, headers, token);
     }
   });
+
+  test('host detail exposes WebShell and file manager entry states', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-remote-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.244.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      const webshellButton = page.getByRole('button', { name: 'WebShell 终端' });
+      const fileManagerButton = page.getByRole('button', { name: '文件管理' });
+      await expect(webshellButton).toBeVisible();
+      await expect(fileManagerButton).toBeVisible();
+
+      await webshellButton.click();
+      const webshellModal = page.locator('.arco-modal').last();
+      await expect(webshellModal).toBeVisible();
+      await expect(webshellModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-webshell-entry.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(webshellModal).toBeHidden();
+
+      await fileManagerButton.click();
+      const fileModal = page.locator('.arco-modal').last();
+      await expect(fileModal).toBeVisible();
+      await expect(fileModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expect(fileModal.getByRole('button', { name: '重试' })).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-file-manager-entry.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(fileModal).toBeHidden();
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
 });

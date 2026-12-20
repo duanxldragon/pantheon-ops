@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/gin-gonic/gin"
 )
@@ -25,7 +27,10 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		}
 	}
 	engine := gin.New()
-	host.NewHostHandler(nil).RegisterRoutes(engine.Group("/api/v1/business/cmdb"))
+	cmdbGroup := engine.Group("/api/v1/business/cmdb")
+	host.NewHostHandler(nil).RegisterRoutes(cmdbGroup)
+	webshell.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	filemanager.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	actualRoutes := make(map[permissionroutes.Route]bool)
 	for _, route := range engine.Routes() {
 		actualRoutes[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
@@ -43,6 +48,9 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		{"business:cmdb:host:trust-key", []permissionroutes.Route{{Method: "POST", Path: cmdbHostTrustKeyRoutePath}}},
 		{"business:cmdb:host:export", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/export"}}},
 		{"business:cmdb:host:import", []permissionroutes.Route{{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import/preview"}, {Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"}}},
+		{"business:cmdb:host:webshell", []permissionroutes.Route{{Method: "POST", Path: cmdbHostWebshellRoutePath}, {Method: "GET", Path: cmdbHostWebshellAttachPath}}},
+		{"business:cmdb:host:file-read", []permissionroutes.Route{{Method: "GET", Path: cmdbHostFilesRoutePath}, {Method: "GET", Path: cmdbHostFileDownloadPath}}},
+		{"business:cmdb:host:file-write", []permissionroutes.Route{{Method: "POST", Path: cmdbHostFileUploadPath}, {Method: "POST", Path: cmdbHostFileDirsPath}, {Method: "POST", Path: cmdbHostFileRenamePath}, {Method: "DELETE", Path: cmdbHostFilesRoutePath}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			verifyHostPermRouteCase(t, tc, seedKeys, actualRoutes)

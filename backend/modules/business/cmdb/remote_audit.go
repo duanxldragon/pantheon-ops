@@ -1,0 +1,20 @@
+package cmdb
+
+import "github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
+
+// RegisterRemoteAuditRoutes declares the CMDB WebShell and file manager routes
+// as metadata-only Base Audit routes. Upload accepts raw file bytes and other
+// handlers accept structured requests; none of them may let the legacy audit
+// middleware read or persist request bodies into system_log_oper.
+func RegisterRemoteAuditRoutes() error {
+	return auditpolicy.RegisterMetadataOnly([]auditpolicy.Route{
+		{Method: "POST", Template: cmdbHostWebshellRoutePath},
+		{Method: "GET", Template: cmdbHostWebshellAttachPath},
+		{Method: "GET", Template: cmdbHostFilesRoutePath},
+		{Method: "GET", Template: cmdbHostFileDownloadPath},
+		{Method: "POST", Template: cmdbHostFileUploadPath},
+		{Method: "POST", Template: cmdbHostFileDirsPath},
+		{Method: "POST", Template: cmdbHostFileRenamePath},
+		{Method: "DELETE", Template: cmdbHostFilesRoutePath},
+	})
+}

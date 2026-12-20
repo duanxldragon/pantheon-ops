@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -84,10 +83,10 @@ func (h *SettingHandler) UpdateSettingGroup(c *gin.Context) {
 	}
 	groupKey := c.Param("groupKey")
 	successPayload := ""
-	if payload, err := h.service.BuildAuditPayload(groupKey, &req, false); err == nil && payload != "" {
+	if payload, err := h.boundService(c).BuildAuditPayload(groupKey, &req, false); err == nil && payload != "" {
 		c.Set("operationLog.param", payload)
 	}
-	if payload, err := h.service.BuildAuditPayload(groupKey, &req, true); err == nil {
+	if payload, err := h.boundService(c).BuildAuditPayload(groupKey, &req, true); err == nil {
 		successPayload = payload
 	}
 
@@ -248,9 +247,7 @@ func (h *SettingHandler) ServeUploadedFile(c *gin.Context) {
 	}
 
 	extension := strings.TrimPrefix(strings.ToLower(filepath.Ext(objectKey)), ".")
-	if contentType := mime.TypeByExtension("." + extension); contentType != "" {
-		c.Header("Content-Type", contentType)
-	}
+	c.Header("Content-Type", uploadpkg.ContentTypeForExtension(extension))
 	// 纵深防御：禁止 MIME 嗅探；非图片类型强制下载，防止伪装内容被浏览器内联渲染。
 	c.Header("X-Content-Type-Options", "nosniff")
 	switch extension {
@@ -269,7 +266,7 @@ func (h *SettingHandler) ServeUploadedFile(c *gin.Context) {
 // authorized serve endpoint. Headers mirror the local-driver path (nosniff,
 // attachment for non-images) so browsers treat both drivers identically.
 func (h *SettingHandler) serveS3Object(c *gin.Context, objectKey string) {
-	object, size, contentType, err := h.uploadService.OpenS3Object(c.Request.Context(), objectKey)
+	object, size, _, err := h.uploadService.OpenS3Object(c.Request.Context(), objectKey)
 	if err != nil {
 		common.Fail(c, common.CodeError, errUploadFileNotFound)
 		return
@@ -278,10 +275,10 @@ func (h *SettingHandler) serveS3Object(c *gin.Context, objectKey string) {
 		_ = object.Close()
 	}()
 
+	// Never replay object-store metadata as an inline type: derive the
+	// response type from the already-validated extension instead.
 	extension := strings.TrimPrefix(strings.ToLower(filepath.Ext(objectKey)), ".")
-	if contentType != "" {
-		c.Header("Content-Type", contentType)
-	}
+	c.Header("Content-Type", uploadpkg.ContentTypeForExtension(extension))
 	// 纵深防御：禁止 MIME 嗅探；非图片类型强制下载（与本地驱动一致）。
 	c.Header("X-Content-Type-Options", "nosniff")
 	switch extension {

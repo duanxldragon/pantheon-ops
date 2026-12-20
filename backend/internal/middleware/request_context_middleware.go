@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"time"
 	"unicode"
@@ -9,6 +10,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/logging"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -68,10 +70,21 @@ func RequestContextMiddleware() gin.HandlerFunc {
 		c.Header(common.HeaderRequestID, requestID)
 		c.Header(common.HeaderTraceID, requestID)
 
+		timeout := 30 * time.Second
+		policy, routeLimited := requestlimits.Match(c)
+		if routeLimited && policy.Timeout > 0 {
+			timeout = policy.Timeout
+		}
 		ctx := logging.WithRequestID(c.Request.Context(), requestID)
-		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		c.Request = c.Request.WithContext(ctx)
+		if routeLimited && policy.Timeout > 0 {
+			deadline := time.Now().Add(timeout)
+			controller := http.NewResponseController(c.Writer)
+			_ = controller.SetReadDeadline(deadline)
+			_ = controller.SetWriteDeadline(deadline)
+		}
 
 		c.Next()
 	}

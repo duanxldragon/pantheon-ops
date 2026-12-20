@@ -16,7 +16,7 @@ func TestBusinessStartupProviderAndCaptureOrder(t *testing.T) {
 	source := string(raw)
 	ordered := [][]string{
 		{"system.InitSystemModule(api", "auth.InitAuthModule(api", "business.InitBusinessModules(api"},
-		{"middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(database.DB)", "middleware.BodySizeLimit(", "middleware.CSRFMiddleware()", "registerAPIRoutes(r)", "permissionroutes.Seal()", "contracts.SealBusinessTenantProviders()", "auditpolicy.ValidateRoutes(r.Routes())", "auditpolicy.Seal()"},
+		{"middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(database.DB)", "middleware.BodySizeLimit(", "middleware.CSRFMiddleware()", "registerAPIRoutes(r)", "permissionroutes.Seal()", "contracts.SealBusinessTenantProviders()", "requestlimits.ValidateRoutes(r.Routes())", "requestlimits.Seal()", "auditpolicy.ValidateRoutes(r.Routes())", "auditpolicy.Seal()"},
 		// Business providers register permission routes from inside
 		// registerAPIRoutes, so the seal above always runs after their last
 		// declaration.

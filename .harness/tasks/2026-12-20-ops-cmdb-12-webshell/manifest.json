@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-12-webshell",
+  "title": "CMDB-12 WebShell（浏览器交互式终端闭环）",
+  "goal": "基于 CMDB-11 Shell Session Provider 在主机详情页交付安全 WebShell：REST 创建会话 + 一次性 WebSocket 附加、严格握手授权、Origin 校验、协议边界、资源回收与前端 xterm 终端。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/cmdb",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-11-remote-access"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-12-webshell.task.md",
+  "baseline": {
+    "mainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    ".harness/CMDB_Phase3_First_Batch_Task_Pack.md"
+  ],
+  "scope": {
+    "in": [
+      "新增 backend/modules/business/cmdb/webshell：会话绑定用户/租户/主机、一次性附加、并发/空闲/最大时长限制、Origin 校验、消息大小/类型校验与资源回收。",
+      "新增 POST /api/v1/business/cmdb/hosts/:id/webshell/sessions 与 GET .../sessions/:sessionId/ws，绑定 business:cmdb:host:webshell 权限。",
+      "新增前端 CmdbWebshellModal（@xterm/xterm + fit addon），主机详情页按权限展示入口，连接/已连接/断开/失败状态、输入输出、resize、关闭/离开清理与重连提示。",
+      "补充 5 locale i18n、后端 seed、错误附录、协议文档与前后端自动化测试。"
+    ],
+    "out": [
+      "堡垒机录屏、会话回放、多人共享、跳板机/命令策略 DSL、断线恢复原 SSH 会话。",
+      "向浏览器下发凭据、私钥或终端持久化。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/webshell/{errors,dto,service,handler,ws_bridge}.go",
+      "backend/modules/business/cmdb/webshell/{service,handler}_test.go",
+      "frontend/src/modules/business/cmdb/host/CmdbWebshellModal.tsx",
+      "frontend/tests/unit/business/cmdb/webshell-modal.test.tsx"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{module.go,permission_routes.go,permission_routes_test.go,seeds_test.go,remote_access.go}",
+      "backend/modules/business/opsinit/opsinit.go",
+      "frontend/src/modules/business/cmdb/host/{CmdbHostDetail.tsx,api.ts}",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css}",
+      "frontend/src/modules/business/cmdb/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/cmdb",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 未登录、无权限、跨租户/主机不可见、非法 Origin 均拒绝；会话绑定用户/租户/主机且仅可附加一次。",
+    "A2 正常建立 WebSocket 会话后支持输入、二进制输出、resize、ping/pong、主动关闭；异常/断开/超时均释放 SSH 与 WebSocket 资源。",
+    "A3 消息大小/类型/未知字段/非法 resize 被拒绝并记录协议事件；日志与事件不含终端内容。",
+    "A4 前端主机详情入口受权限控制，i18n 5 locale 一致，类型检查/lint/unit/build 通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go test -count=1 ./modules/business/cmdb/webshell",
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/webshell",
+      "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb"
+    ],
+    "runtimeEvidence": [
+      "共享远程访问技术测试、WebShell/文件管理前后端测试、真实本地后端 Playwright smoke、可用 Linux 目标的真实 SSH/WebShell/SFTP 验收记录。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只在 Ops 业务共享层/CMDB 与前端业务 overlay 实现，最小复用 credential/host/Design System/i18n，严格 fail-closed 与资源清理。",
+    "reviewerPosture": [
+      "独立只读审查安全边界与凭据/Host Key/路径清理",
+      "核对 Base 未被写入业务能力",
+      "核对证据真实性与残留 gap"
+    ]
+  },
+  "humanGates": [
+    "维护者已确认 Phase 0 设计报告与 Phase 3 第一批实施计划；Base 通用 requestlimits 变更已按 Base-first 发布 v0.26.5。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-12-webshell.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/EXECUTION_QUEUE.md"
+    ]
+  }
+}

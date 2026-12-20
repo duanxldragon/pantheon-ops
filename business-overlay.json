@@ -171,7 +171,8 @@
     "AGENTS.en.md",
     "config/runtime-evidence-legacy-artifacts.json",
     "config/task-packet-legacy-docs.json",
-    "tests/scripts/task-manifest-status.test.mjs"
+    "tests/scripts/task-manifest-status.test.mjs",
+    "frontend/package-lock.json"
   ],
   "backendModules": [
     {
@@ -403,6 +404,10 @@
     "backend/modules/business/k8s/migrations/000052_unified_sync_center.up.sql",
     "backend/modules/business/k8s/migrations/000052_unified_sync_center.down.sql",
     "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.up.sql",
-    "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.down.sql"
+    "backend/modules/business/cmdb/migrations/000053_cmdb_host_default_credential.down.sql",
+    "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.up.sql",
+    "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.down.sql",
+    "backend/modules/business/cmdb/migrations/000055_cmdb_host_remote_event.up.sql",
+    "backend/modules/business/cmdb/migrations/000055_cmdb_host_remote_event.down.sql"
   ]
 }

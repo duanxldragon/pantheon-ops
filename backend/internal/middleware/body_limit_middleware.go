@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,7 +30,14 @@ func BodySizeLimit(maxBytes int64) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if c.Request.ContentLength > maxBytes {
+		effectiveMaxBytes := maxBytes
+		if policy, ok := requestlimits.Match(c); ok && policy.MaxBodyBytes > 0 {
+			effectiveMaxBytes = policy.MaxBodyBytes
+		}
+		if effectiveMaxBytes <= 0 {
+			effectiveMaxBytes = DefaultMaxBodyBytes
+		}
+		if c.Request.ContentLength > effectiveMaxBytes {
 			c.JSON(http.StatusRequestEntityTooLarge, gin.H{
 				"code":    413,
 				"message": "request.body_too_large",
@@ -38,7 +46,7 @@ func BodySizeLimit(maxBytes int64) gin.HandlerFunc {
 			return
 		}
 		// Limit the actual read as well
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, effectiveMaxBytes)
 		c.Next()
 	}
 }

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-12-webshell",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-first-batch",
+    "consumerMainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/cmdb/webshell ./modules/business/shared/remoteaccess",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "WebShell service/handler/protocol 与共享 shell provider PASS：一次性附加、用户/租户/主机绑定、Origin、协议类型/未知字段/输入与 resize 边界、并发/空闲/最大时长、清理与事件脱敏。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0；CMDB Vitest 含 webshell-modal.test.tsx 全部 PASS（错误/无凭据/关闭/权限态）。"
+    },
+    {
+      "command": "cd frontend && npm run test:unit && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "全量 unit 与 build（含全部 prebuild：tokens/contrast/design-tokens/architecture/menu/i18n/UI contract/smoke contracts/import path case 等）PASS。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "18 步全绿；真实后端 Playwright CMDB smoke 15 passed (1.3m)，验证主机详情 WebShell 入口/无凭据错误与重试态；截图归档 ui/cmdb-host-webshell-entry.png。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux WebSocket/PTY：ready/resize/UTF-8 输入输出（中文标记）/pong/close、一次性附加（单连接 ready）通过；证据见批次 acceptance/real-linux。"
+    }
+  ],
+  "knownGaps": [
+    "Playwright 浏览器端未直连真实 Linux 主机运行 xterm 交互（凭据不进入浏览器自动化）；由 Vitest 组件测试、真实后端入口/错误态 smoke 与真机 WebSocket 协议验收组合覆盖。",
+    "空闲/最大时长超时与浏览器异常断开的长时间真机观察由服务端自动化测试覆盖，未在共享靶机等待完整 25m 窗口。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-12-webshell.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-12-webshell/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -79,3 +79,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+.cmdb-webshell-terminal {
+  width: 100%;
+  height: min(58vh, 440px);
+  min-height: 260px;
+  padding: var(--p-space-2);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-subtle);
+  overflow: hidden;
+}
+
+.cmdb-webshell-hint {
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-file-path {
+  padding: var(--p-space-1) var(--p-space-2);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-subtle);
+}
+
+.cmdb-file-path__segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-space-1);
+  color: var(--ds-text-tertiary);
+}
+
+.cmdb-file-hidden-input {
+  display: none;
+}
+
+.cmdb-file-name {
+  max-width: 240px;
+}

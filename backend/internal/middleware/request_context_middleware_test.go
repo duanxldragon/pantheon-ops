@@ -5,10 +5,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/logging"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -48,6 +50,27 @@ func TestRequestContextMiddlewareStoresRequestIDInRequestContext(t *testing.T) {
 	}
 	if loggerFromContext == logging.Logger {
 		t.Fatal("expected request context logger to be enriched with a request ID")
+	}
+}
+
+func TestRequestContextMiddlewareAppliesRegisteredTimeoutAndDeadlines(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	route := requestlimits.Route{Method: http.MethodGet, Template: "/api/v1/stream-timeout-probe/:id"}
+	if err := requestlimits.Register(route, requestlimits.Policy{Timeout: 5 * time.Minute}); err != nil {
+		t.Fatalf("register request limit: %v", err)
+	}
+	engine := gin.New()
+	engine.Use(RequestContextMiddleware())
+	var deadline time.Time
+	var hasDeadline bool
+	engine.GET(route.Template, func(c *gin.Context) {
+		deadline, hasDeadline = c.Request.Context().Deadline()
+		c.Status(http.StatusNoContent)
+	})
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stream-timeout-probe/7", nil))
+	if rec.Code != http.StatusNoContent || !hasDeadline || time.Until(deadline) < 4*time.Minute {
+		t.Fatalf("route timeout not applied: code=%d hasDeadline=%v remaining=%v", rec.Code, hasDeadline, time.Until(deadline))
 	}
 }
 

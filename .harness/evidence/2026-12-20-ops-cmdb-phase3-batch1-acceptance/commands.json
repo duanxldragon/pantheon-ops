@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase3-batch1-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-first-batch",
+    "consumerMainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "评审修复后最终重跑：18/18 步全绿（静态 10 项、前端 type-check/lint/i18n audit/全量 unit/build、后端 go test -race ./modules/business/cmdb/...、build server、真实后端 Playwright CMDB smoke 15 passed (1.1m)）；报告归档 verify-slice-report.json，截图归档 ui/。"
+    },
+    {
+      "command": "cd backend && go test -race -count=1 ./modules/business/shared/remoteaccess ./modules/business/cmdb/... ./modules/business/opsinit ./cmd/server",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL/Redis 测试环境 + MinGW64 CGO -race：shared/remoteaccess、cmdb 全部子包、opsinit、cmd/server PASS；含评审修复新增 SFTP 超时/取消（stalled SFTP server）、取消上下文事件持久化、download 累计上限、上传错误分类、Base Audit metadata-only 集成测试。"
+    },
+    {
+      "command": "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/... ./modules/business/opsinit/... ./internal/middleware/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "0 issues。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 4 -timeout 30m ./...",
+      "cwd": "backend",
+      "status": "failed",
+      "notes": "88/89 包 PASS（含 shared/remoteaccess、cmdb/...、opsinit、cmd/server 等全部改动/相关包，以及 auth/login、system/i18n、pkg/database）；仅 modules/business/deploy 在 30m 超时（Windows 单机共享 MySQL 慢包，非本次改动范围，前期任务已知限制；凭据/Scope/Tenant 回归由 PR CI 完整 Backend Tests 兜底）。首次默认并发因 10m 包超时失败，改用 -p 4 -timeout 30m。"
+    },
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "全量后端编译通过。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux 非破坏性验收（共享靶机，凭据仅运行时从 .env.local 读取，结果/日志/脚本归档 real-linux/ 且不含凭据或目标地址）：评审修复后重跑 31/31 checks PASS，LIVE_ACCEPTANCE_OK，耗时约 2m15s；覆盖 WebShell UTF-8/resize/ping-pong/close/一次性附加，SFTP mkdir/list/Unicode 小文件上传下载/冲突/overwrite/rename/12MiB SHA-256 一致/路径穿越与编码绕过拒绝/真实符号链接逃逸拒绝/非空目录删除拒绝/凭据停用与错误密码 fail-closed/远端临时目录清理。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb && npm run test:unit && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "经 verify:slice 复核：type-check、eslint、i18n locale audit、全量 unit、build 全量 prebuild 契约通过；CMDB Vitest 6 文件 19 用例（含 webshell/file-manager modal）通过。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口时对 5 个任务定向运行 check-task-packet / check-evidence / check-review，15/15 通过；全仓历史任务检查存在既有 legacy findings，不触碰历史归档。"
+    },
+    {
+      "command": "npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口最终门禁全部 exit=0：docs frontmatter、overlay、shared drift（963 compared/953 identical/10 allowlisted/40 derived migrations）、继承合同 0 findings、method consumption、边界、business boundaries、permission contract、business UI contract、structure、UI quality gate、gorm sql literal、encoding、TASK_INDEX check；5 个任务 manifest 均 completed，TASK_INDEX completed=155/in-progress=0。"
+    }
+  ],
+  "knownGaps": [
+    "共享验收主机不可执行破坏性测试：真实 Host Key 轮换/清除、SSH 服务停止、网络中断/超时等待、25m 空闲/最大时长等待、256MiB 边界上传未在真机执行；由 shared/remoteaccess（可控假 SSH 服务端/内存 SFTP/停滞 SFTP 服务端）及 handler 自动化测试覆盖；待专用隔离 Linux 靶机补真机破坏性验收。",
+    "真机验收使用 admin + 未认证 401 反例；无权限/跨租户/非法 Origin/协议违规由自动化测试覆盖，未在真机搭建第二租户/受限角色现场复测。",
+    "Playwright 未驱动浏览器 xterm/文件管理弹窗直连真实 Linux 主机（凭据不进入浏览器自动化）；由 Vitest 组件测试 + 本地真实后端入口/错误态 smoke + 真机 WebSocket/SFTP API 验收组合覆盖。",
+    "浏览器文件下载使用 XHR responseType='blob'，大文件会在标签页内存缓冲；服务端下载为流式且限制 512MiB，当前 12MiB 真机验证可接受，大文件 UI 后续可改流式落盘/下载令牌（P2 follow-up）。",
+    "Base Audit metadata-only 路由中，文件下载流式成功与 WebSocket 附加成功路径未显式调用 auditpolicy.SetOutcome/SetMetadata，Base Audit 摘要行的 outcome/actor/tenant 归因不完整（业务事件表 biz_cmdb_host_remote_event 已记录完整归因/结果，无审计数据丢失；F-13，P2 follow-up）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

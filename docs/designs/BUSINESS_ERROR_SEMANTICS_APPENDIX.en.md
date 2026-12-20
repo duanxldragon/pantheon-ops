@@ -246,6 +246,43 @@ Every new `business/*` design must define its namespace, resource-level canonica
 
 The new keys do not retain the six temporary FileDist short-key aliases. Handlers explicitly preserve these declared keys because the locked generic resolver accepts lower-case segments only. Cancellation does not roll back remote bytes; observation timeout means Unknown, never successful deployment. The production job/source authorization provider and process-level shutdown join remain separate acceptance gaps.
 
+### 5.2 CMDB Phase 3 Remote Access, WebShell and File Manager Keys
+
+| Key                                            | Meaning                                                       |
+| :--------------------------------------------- | :------------------------------------------------------------ |
+| `business.cmdb.remote.credentialRequired`      | Host has no default remote credential reference               |
+| `business.cmdb.remote.credentialNotFound`      | Credential is missing/deleted or outside tenant/DataScope     |
+| `business.cmdb.remote.credentialInactive`      | Credential is disabled                                        |
+| `business.cmdb.remote.credentialUnsupported`   | Credential auth mode or key format is not supported           |
+| `business.cmdb.remote.credentialInvalid`       | Credential material is empty or unparsable                    |
+| `business.cmdb.remote.credentialResolveFailed` | Credential resolution failed closed                           |
+| `business.cmdb.remote.hostKeyRequired`         | Host has no trusted SSH host-key fingerprint                  |
+| `business.cmdb.remote.hostKeyMismatch`         | Observed host key differs from the trusted fingerprint        |
+| `business.cmdb.remote.authFailed`              | SSH authentication was rejected                               |
+| `business.cmdb.remote.networkFailed`           | Target network is unreachable                                 |
+| `business.cmdb.remote.timeout`                 | Connect/handshake/operation/idle timeout                      |
+| `business.cmdb.remote.cancelled`               | Request cancelled or client disconnected                      |
+| `business.cmdb.remote.connectionFailed`        | SSH handshake/channel/PTY setup failed                        |
+| `business.cmdb.webshell.sessionNotFound`       | Session is missing or binding does not match                  |
+| `business.cmdb.webshell.sessionExpired`        | Session closed, expired or attach window elapsed              |
+| `business.cmdb.webshell.sessionUsed`           | One-time WebSocket attach was already consumed                |
+| `business.cmdb.webshell.originDenied`          | WebSocket Origin is neither same-origin nor allowlisted       |
+| `business.cmdb.webshell.protocolInvalid`       | Unknown, oversized or invalid WebShell control message        |
+| `business.cmdb.webshell.tooManySessions`       | Per-user/per-host/global session concurrency limit reached    |
+| `business.cmdb.file.invalidPath`               | Invalid virtual path (relative, encoded, control chars, etc.) |
+| `business.cmdb.file.pathEscape`                | Canonical/symlink resolution escapes the allowed root         |
+| `business.cmdb.file.symlinkNotAllowed`         | Mutating or deleting a symbolic link is rejected              |
+| `business.cmdb.file.notFound`                  | Remote file or directory not found                            |
+| `business.cmdb.file.alreadyExists`             | Destination exists without overwrite or creation conflict     |
+| `business.cmdb.file.directoryNotEmpty`         | Non-empty directory deletion is rejected                      |
+| `business.cmdb.file.notDirectory`              | Target is not a directory                                     |
+| `business.cmdb.file.isDirectory`               | File operation targeted a directory                           |
+| `business.cmdb.file.tooLarge`                  | Upload/download size limit exceeded                           |
+| `business.cmdb.file.busy`                      | File operation concurrency limit reached                      |
+| `business.cmdb.file.permissionDenied`          | Remote SFTP permission denied                                 |
+| `business.cmdb.file.operationFailed`           | Remote file operation failed                                  |
+| `business.cmdb.file.unsupported`               | Unsupported remote file type or operation                     |
+
 ## 6. Change Rules
 
 - update this appendix first when adding, renaming, or retiring a business error key

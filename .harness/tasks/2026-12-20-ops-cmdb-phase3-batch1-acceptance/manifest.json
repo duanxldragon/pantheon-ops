@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase3-batch1-acceptance",
+  "title": "CMDB Phase 3 第一批集成验收（CMDB-11/12/13）",
+  "goal": "对 CMDB-11/12/13 进行端到端集成验收：模块边界、权限/租户/资源授权、异常清理、路径安全、大文件传输、真实 Linux SSH/WebShell/SFTP 证据（或明确专用靶机缺口），不满足真实环境证据不得标记第一批完成。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-12-webshell",
+    "2026-12-20-ops-cmdb-13-file-manager"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance.task.md",
+  "baseline": {
+    "mainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    ".harness/CMDB_Phase3_First_Batch_Task_Pack.md"
+  ],
+  "scope": {
+    "in": [
+      "运行后端完整 race 测试、前端 type-check/lint/unit/build、overlay/边界/继承/harness 门禁。",
+      "启动真实本地后端 + Vite + Playwright CMDB smoke，验证主机详情 WebShell/文件管理入口与错误/权限/空态，并归档截图。",
+      "按可用隔离 Linux 目标执行真实 SSH/Host Key/WebShell UTF-8/resize/断开清理/SFTP 上传下载/符号链接与路径穿越验收；破坏性测试仅允许专用靶机。",
+      "独立只读评审与任务证据/状态/索引收口。"
+    ],
+    "out": [
+      "CMDB-14 单机命令执行、CMDB-15 主机巡检、CMDB-16 运维历史整合、堡垒机录像回放、批处理/脚本市场。",
+      "在共享或生产主机上执行停止 SSH 服务、轮换主机密钥等破坏性测试。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts（新增入口态用例）",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/{commands.json,summary.md,review.md,ui/*.png}"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 CMDB-11/12/13 实现与自动化测试通过，模块边界检查无违规（Base 无 SSH/SFTP，CMDB 不依赖 Deploy/FileDist 业务实现）。",
+    "A2 真实本地后端 Playwright smoke 与截图归档；真实 Linux 非破坏性 SSH/WebShell/SFTP 验收记录可验证（若仅共享靶机则明确未覆盖的破坏性项）。",
+    "A3 独立只读评审无未解决 P0/P1；遗留 gap 显式记录，不虚假宣称完成。",
+    "A4 task packet/evidence/review/STATUS/TASK_INDEX/encoding/structure/overlay/drift 门禁通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./...",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "cd frontend && npm run test:smoke:business:cmdb",
+      "npm run check:business-foundation && npm run check:shared-drift -- --root .",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "共享远程访问技术测试、WebShell/文件管理前后端测试、真实本地后端 Playwright smoke、可用 Linux 目标的真实 SSH/WebShell/SFTP 验收记录。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只在 Ops 业务共享层/CMDB 与前端业务 overlay 实现，最小复用 credential/host/Design System/i18n，严格 fail-closed 与资源清理。",
+    "reviewerPosture": [
+      "独立只读审查安全边界与凭据/Host Key/路径清理",
+      "核对 Base 未被写入业务能力",
+      "核对证据真实性与残留 gap"
+    ]
+  },
+  "humanGates": [
+    "维护者已确认 Phase 0 设计报告与 Phase 3 第一批实施计划；Base 通用 requestlimits 变更已按 Base-first 发布 v0.26.5。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch1-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}
