@@ -1,0 +1,165 @@
+{
+  "startedAt": "2026-12-20T08:33:38.820Z",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unauthenticated-files-api-rejected",
+      "ok": true,
+      "detail": "code=401"
+    },
+    {
+      "name": "reuse-existing-acceptance-host",
+      "ok": true,
+      "detail": "saved original credential reference"
+    },
+    {
+      "name": "create-temp-credential",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bind-temp-credential-to-existing-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "webshell-real-ssh-utf8-resize-close",
+      "ok": true,
+      "detail": "controls=ready,pong,pong,closed bytes=1045 errors="
+    },
+    {
+      "name": "webshell-one-time-attach",
+      "ok": true,
+      "detail": "{\"firstReady\":true,\"secondReady\":false,\"firstClosed\":true,\"secondClosed\":true}"
+    },
+    {
+      "name": "files-mkdir-and-list-root",
+      "ok": true,
+      "detail": "entries=14"
+    },
+    {
+      "name": "files-upload-unicode",
+      "ok": true,
+      "detail": "size=35"
+    },
+    {
+      "name": "files-list-directory",
+      "ok": true,
+      "detail": "entries=1"
+    },
+    {
+      "name": "files-download-stream-and-headers",
+      "ok": true,
+      "detail": "status=200 bytes=35"
+    },
+    {
+      "name": "files-upload-conflict-rejected",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.file.alreadyExists"
+    },
+    {
+      "name": "files-upload-explicit-overwrite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "files-rename-onto-existing-rejected",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.file.alreadyExists"
+    },
+    {
+      "name": "files-rename-success-content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "files-large-upload-download-12MiB-streaming",
+      "ok": true,
+      "detail": "size=12582912 downloaded=12582912"
+    },
+    {
+      "name": "files-traversal-list-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.file.invalidPath"
+    },
+    {
+      "name": "files-traversal-encoded-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.file.invalidPath"
+    },
+    {
+      "name": "files-traversal-double-encoded-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.file.invalidPath"
+    },
+    {
+      "name": "webshell-create-symlink-test-fixture",
+      "ok": true,
+      "detail": "controls=ready,pong,closed"
+    },
+    {
+      "name": "files-symlink-escape-list-rejected",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.file.pathEscape"
+    },
+    {
+      "name": "files-symlink-escape-download-rejected",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.file.pathEscape"
+    },
+    {
+      "name": "files-symlink-escape-upload-rejected",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.file.pathEscape"
+    },
+    {
+      "name": "files-symlink-delete-rejected",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.file.symlinkNotAllowed"
+    },
+    {
+      "name": "files-non-empty-directory-delete-rejected",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.file.directoryNotEmpty"
+    },
+    {
+      "name": "credential-inactive-fail-closed",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.credentialInactive"
+    },
+    {
+      "name": "credential-auth-failed-rejected",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.authFailed"
+    },
+    {
+      "name": "remote-temp-directory-cleanup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "best-effort-remote-cleanup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restore-original-credential-reference",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "cleanup": {
+    "attempted": true
+  },
+  "finishedAt": "2026-12-20T08:35:54.824Z",
+  "ok": true
+}

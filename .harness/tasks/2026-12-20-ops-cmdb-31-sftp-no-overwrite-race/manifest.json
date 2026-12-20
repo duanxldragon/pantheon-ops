@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-31-sftp-no-overwrite-race",
+  "title": "CMDB Phase 3.1 P1：修复 SFTP 上传/重命名跨进程覆盖竞态",
+  "goal": "消除文件上传（overwrite=false）与重命名路径仅依赖事前 Lstat + PosixRename 的检查后覆盖竞态：默认使用标准 SFTP RENAME 的目标已存在拒绝语义，仅 overwrite=true 使用替换语义的 posix-rename，并补充并发创建目标回归测试。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-13-file-manager"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md",
+  "baseline": {
+    "mainCommit": "5f36abf32cb829808694e1b2852399bc4bc59efc",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md"
+  ],
+  "scope": {
+    "in": [
+      "修改 backend/modules/business/shared/remoteaccess/sftp.go：remoteFS 增加标准 Rename；上传 overwrite=false 使用标准 RENAME，overwrite=true 使用 PosixRename；重命名接口使用标准 RENAME；对 SFTP v3 通用 failure 做目标存在复检并映射为 business.cmdb.file.alreadyExists。",
+      "补充并发目标创建回归测试（上传默认/显式覆盖、重命名、SFTP generic failure 冲突分类）。",
+      "同步中英文设计文档与任务证据/STATUS/TASK_INDEX。"
+    ],
+    "out": [
+      "不修改 pantheon-base；不引入分布式锁或依赖单 Ops 实例部署假设。",
+      "不改变 WebShell/文件管理 API 路径、权限键或错误 key 命名。",
+      "浏览器大文件下载内存优化、专用 Linux 靶机故障注入验收按审查建议保留为后续独立事项。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/shared/remoteaccess/sftp_no_overwrite_test.go",
+      ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/{commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      "backend/modules/business/shared/remoteaccess/sftp.go",
+      "backend/modules/business/shared/remoteaccess/memfs_test.go",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "none",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 overwrite=false 上传只使用标准 SFTP RENAME（不覆盖语义），PosixRename 仅在 overwrite=true 使用。",
+    "A2 文件重命名接口始终使用标准 RENAME；目标在预检查后被其他客户端/实例创建时返回 business.cmdb.file.alreadyExists 且不覆盖目标、不丢失源文件。",
+    "A3 SFTP v3 通用 failure 可在目标存在复检后正确归类 alreadyExists；冲突后临时文件被清理。",
+    "A4 新增并发回归测试与现有 remoteaccess/cmdb 相关测试在 CGO -race 下通过，文档/overlay/evidence/review/STATUS/TASK_INDEX 门禁通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/..."
+    ],
+    "runtimeEvidence": [
+      "并发回归测试模拟目标在预检查后被其他客户端创建，验证默认上传/重命名拒绝覆盖且临时文件/源文件正确；现有真实 Linux 非破坏性验收作为回归基线。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅修改 Ops shared remoteaccess 与相关文档/证据，保持 Base 边界和无锁单实例假设无关的安全语义。",
+    "reviewerPosture": [
+      "核对默认上传/重命名是否真正使用 no-replace SFTP RENAME 且 PosixRename 仅限显式 overwrite",
+      "核对竞态模拟测试是否能复现旧缺陷并证明冲突分类/清理",
+      "核对边界、证据与遗留项"
+    ]
+  },
+  "humanGates": [
+    "维护者根据 Phase 3 审查结果要求先修复 P1 SFTP Rename/PosixRename 覆盖竞态。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-31-sftp-no-overwrite-race/EXECUTION_QUEUE.md"
+    ]
+  }
+}

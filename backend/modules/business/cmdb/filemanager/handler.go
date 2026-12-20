@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -107,6 +109,7 @@ func (h *Handler) List(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	rawPath, present := c.GetQuery("path")
 	if !present {
 		rawPath = "/"
@@ -127,6 +130,7 @@ func (h *Handler) Download(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	rawPath, present := c.GetQuery("path")
 	if !present || rawPath == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -146,7 +150,11 @@ func (h *Handler) Download(c *gin.Context) {
 	}
 	c.Status(http.StatusOK)
 	buffer := make([]byte, 32*1024)
-	_, _ = io.CopyBuffer(c.Writer, download.Reader, buffer)
+	if _, copyErr := io.CopyBuffer(c.Writer, download.Reader, buffer); copyErr != nil {
+		remote.SetSafeAuditOutcome(c, auditpolicy.OutcomeUpstream)
+		return
+	}
+	remote.SetSafeAuditOutcome(c, auditpolicy.OutcomeSuccess)
 }
 
 // Upload streams a raw request body to the remote host using a temporary file
@@ -157,6 +165,7 @@ func (h *Handler) Upload(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	rawPath, present := c.GetQuery("path")
 	if !present || rawPath == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -186,6 +195,7 @@ func (h *Handler) Mkdir(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	var req MkdirRequest
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Path) == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -205,6 +215,7 @@ func (h *Handler) Rename(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	var req RenameRequest
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.From) == "" || strings.TrimSpace(req.To) == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
@@ -224,6 +235,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	rawPath, present := c.GetQuery("path")
 	if !present || rawPath == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

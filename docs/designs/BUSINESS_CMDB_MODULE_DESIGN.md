@@ -768,7 +768,7 @@ CMDB 模块需要以下 seed：
 
 - `GET /hosts/:id/files?path=`（列表）、`GET /hosts/:id/files/download?path=`（流式下载）、`POST /hosts/:id/files/upload?path=&overwrite=`（raw body 流式上传）、`POST /hosts/:id/files/directories` `{path}`、`POST /hosts/:id/files/rename` `{from,to}`、`DELETE /hosts/:id/files?path=`。
 - 允许根为 SFTP 登录主目录（`RealPath(".")`）。虚拟路径必须为规范绝对路径，拒绝 `..`/`.`/空段、反斜杠、控制字符与百分号编码序列；解析后逐级 RealPath 并以路径段前缀校验处于根内，防止符号链接逃逸。
-- 上传写同目录随机临时文件后原子重命名提交；冲突默认拒绝，显式 `overwrite=true` 才覆盖；失败/中断清理临时文件。非空目录、根目录、符号链接的修改/删除拒绝，不做递归删除。
+- 上传写同目录随机临时文件后提交：默认 `overwrite=false` 使用标准 SFTP `RENAME`（协议要求目标已存在时拒绝，不依赖进程内锁或仅靠事前 `Lstat`），显式 `overwrite=true` 才使用 `posix-rename@openssh.com` 原子替换；重命名接口始终使用标准 `RENAME` 不覆盖，目标在预检查后被其他客户端/实例创建时返回 canonical `business.cmdb.file.alreadyExists` 且不覆盖已有文件。失败/中断清理临时文件。非空目录、根目录、符号链接的修改/删除拒绝，不做递归删除。
 - 文件操作超时截止时间会传递到 SFTP 底层连接，取消/断开会关闭在途连接以中断阻塞的 SFTP 初始化与读写；被中断上传的临时文件通过新的有界连接清理。
 - 下载流式输出 `application/octet-stream` 与经过清理的 `Content-Disposition`，按元数据设置 `Content-Length`；不将大文件整体读入内存；流式读取同时累计字节数，超过下载上限即中止。
 - 上传/下载路由注册精确的 Base `requestlimits` 策略（路径、body 上限 256 MiB、Timeout 15 分钟等），未注册路由保持默认 10 MiB / 30 秒。
@@ -777,5 +777,5 @@ CMDB 模块需要以下 seed：
 
 - 权限键：`business:cmdb:host:webshell`（创建会话 + WebSocket 附加）、`business:cmdb:host:file-read`（列表/下载）、`business:cmdb:host:file-write`（上传/建目录/重命名/删除）；后端路由绑定、菜单 seed、前端权限声明与 i18n 一致。
 - 迁移 `000055_cmdb_host_remote_event` 创建 `biz_cmdb_host_remote_event`；只记录租户、主机、操作者、会话 ID、事件类型、操作、虚拟路径/目标路径（截断）、结果、稳定错误键、字节数、耗时与时间。
-- 事件表与日志不记录凭据、私钥、终端输入输出、文件内容或目标地址；WebShell 与文件管理路由注册为 Base Audit metadata-only 策略，中间件不读取/不落盘上传与请求体，Base Audit 仅记录操作摘要元数据。事件写入脱离请求取消并保留租户上下文，客户端断开/超时后的失败与取消事件仍会被记录。
+- 事件表与日志不记录凭据、私钥、终端输入输出、文件内容或目标地址；WebShell 与文件管理路由注册为 Base Audit metadata-only 策略，中间件不读取/不落盘上传与请求体，Base Audit 仅记录操作摘要元数据。授权后的处理入口写入 `SafeMetadata` 的租户/操作者归因，流式下载与 WebSocket 附加成功路径显式设置 `OutcomeSuccess`（流式写失败记 `OutcomeUpstream`，校验/权限失败记 `OutcomeDenied`）。事件写入脱离请求取消并保留租户上下文，客户端断开/超时后的失败与取消事件仍会被记录。
 - 前端主机详情提供 WebShell 与文件管理入口弹窗，复用 Design System 组件与 5 locale i18n；覆盖连接/断开/失败/重连告知、目录加载/空/错误/刷新、上传下载进度与取消、覆盖/删除二次确认与只读权限隐藏写操作。

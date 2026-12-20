@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-31-audit-attribution",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "fix/cmdb-phase31-risk-closure",
+    "consumerMainCommit": "5f36abf32cb829808694e1b2852399bc4bc59efc",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/... ./internal/middleware",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "真实 MySQL/Redis 测试环境 + MinGW64 CGO -race 全部 PASS；cmdb/filemanager 新测试捕获 6 个 metadata-only 路由成功/拒绝归因与 outcome；cmdb/webshell 新测试覆盖 Create/Attach 成功、拒绝与 Origin 拒绝归因；cmdb 根包新测试用真实 OperationLogMiddleware + MySQL 验证下载成功行 actorId=7/tenantId=3/outcome=1 且不含文件内容。"
+    },
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "全量后端编译通过。"
+    },
+    {
+      "command": "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "0 issues。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-31.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17 步全绿：静态/结构/边界/overlay、前端 type-check/lint/i18n audit/unit/build、后端 cmdb/... race、后端构建、真实后端 Playwright CMDB smoke 15 passed (1.1m)。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux 非破坏性验收 31/31 PASS，LIVE_ACCEPTANCE_OK（2026-12-20T08:33:38Z→08:35:54Z）；真实服务端下载/WebShell 附加路径作为回归通过。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/review.md && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口最终门禁全部 exit=0：任务 packet/evidence/review strict 检查、docs frontmatter、overlay、shared drift（963 compared/953 identical/10 allowlisted/40 derived migrations）、继承合同 0 findings、method consumption、边界、business boundaries、permission contract、business UI contract、structure、UI quality gate、gorm sql literal、encoding、TASK_INDEX check。"
+    }
+  ],
+  "knownGaps": [
+    "Base Audit 仅保留数值 ID/outcome 等安全元数据；认证/RBAC 中间件在进入业务 handler 前拒绝的请求由 Base 平台审计策略归因，不在本业务任务范围。",
+    "畸形 :id / :sessionId 参数在 identity(c) 解析前即返回 param_invalid，该边缘拒绝路径 outcome=denied 但 TenantID/ActorID=0；不影响成功路径归因与安全边界，记录为后续统一处理项。",
+    "WebShell 重复附加拒绝与升级失败路径生产代码已记录 OutcomeDenied；metadata 测试已覆盖 Create/Attach 成功与 Origin 拒绝，重复附加/升级失败 metadata 断言留作后续测试增强。",
+    "按 Phase 3 审查建议延期的独立事项（未在本任务实施）：浏览器大文件下载 XHR blob 内存优化；专用隔离 Linux 靶机破坏性/故障注入验收。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-31-audit-attribution/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-31-audit-attribution/EXECUTION_QUEUE.md"
+    ]
+  }
+}

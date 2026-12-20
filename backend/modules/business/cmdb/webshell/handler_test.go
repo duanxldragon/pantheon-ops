@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
@@ -307,4 +309,124 @@ func waitCondition(t *testing.T, timeout time.Duration, predicate func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("condition not met within timeout")
+}
+
+type wsAuditCapture struct {
+	mu    sync.Mutex
+	items []auditpolicy.SafeMetadata
+}
+
+func (c *wsAuditCapture) append(meta auditpolicy.SafeMetadata) {
+	c.mu.Lock()
+	c.items = append(c.items, meta)
+	c.mu.Unlock()
+}
+
+func (c *wsAuditCapture) waitFor(t *testing.T, n int) auditpolicy.SafeMetadata {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		if len(c.items) >= n {
+			meta := c.items[n-1]
+			c.mu.Unlock()
+			return meta
+		}
+		c.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("audit metadata #%d was not recorded", n)
+	return auditpolicy.SafeMetadata{}
+}
+
+func newWSCapturedRouter(t *testing.T, service *Service, capture *wsAuditCapture) *gin.Engine {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	api := engine.Group("/api/v1")
+	api.Use(func(c *gin.Context) {
+		if raw := c.GetHeader("X-Test-User"); raw != "" {
+			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+				c.Set("userID", id)
+			}
+		}
+		if raw := c.GetHeader("X-Test-Tenant"); raw != "" {
+			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+				tenant.SetGin(c, &tenant.Context{TenantID: id, Mode: tenant.ModeMulti})
+			}
+		}
+		c.Next()
+	})
+	api.Use(func(c *gin.Context) {
+		c.Next()
+		capture.append(auditpolicy.Metadata(c))
+	})
+	NewHandler(service).RegisterRoutes(api.Group("/business/cmdb"))
+	return engine
+}
+
+func TestWebshellHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) {
+	t.Setenv("PANTHEON_ALLOWED_ORIGINS", "")
+	if err := auditpolicy.RegisterMetadataOnly([]auditpolicy.Route{
+		{Method: http.MethodPost, Template: "/api/v1/business/cmdb/hosts/:id/webshell/sessions"},
+		{Method: http.MethodGet, Template: "/api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws"},
+	}); err != nil {
+		t.Fatalf("register metadata-only routes: %v", err)
+	}
+	service, _, _, _ := newTestWSFixture(t, remoteaccess.DefaultLimits())
+	capture := &wsAuditCapture{}
+	ts := httptest.NewServer(newWSCapturedRouter(t, service, capture))
+	t.Cleanup(ts.Close)
+
+	// Successful session creation records success outcome and attribution.
+	env, created := createHTTPSession(t, ts, 3, 7, 5)
+	if env.Code != http.StatusOK || created.SessionID == "" {
+		t.Fatalf("authorized create = %+v data=%+v", env, created)
+	}
+	meta := capture.waitFor(t, 1)
+	if meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeSuccess {
+		t.Fatalf("create audit metadata = %+v, want tenant=3 actor=7 success", meta)
+	}
+
+	// Failed session creation still attributes the authenticated caller with denied outcome.
+	env, _ = createHTTPSession(t, ts, 3, 7, 99)
+	if env.Code != http.StatusNotFound {
+		t.Fatalf("unauthorized create = %+v", env)
+	}
+	meta = capture.waitFor(t, 2)
+	if meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeDenied {
+		t.Fatalf("failed create audit metadata = %+v, want tenant=3 actor=7 denied", meta)
+	}
+
+	// Successful one-time WebSocket attach records success attribution after the bridge returns.
+	path := fmt.Sprintf("/api/v1/business/cmdb/hosts/5/webshell/sessions/%s/ws", created.SessionID)
+	conn, _, err := dialWS(t, ts, path, "7", "3", ts.URL)
+	if err != nil {
+		t.Fatalf("same-origin dial: %v", err)
+	}
+	ready := readWSJSON(t, conn, 2*time.Second)
+	if ready.Type != "ready" {
+		t.Fatalf("unexpected ready control: %+v", ready)
+	}
+	_ = conn.Close()
+	meta = capture.waitFor(t, 3)
+	if meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeSuccess {
+		t.Fatalf("attach audit metadata = %+v, want tenant=3 actor=7 success", meta)
+	}
+
+	// Origin rejection before upgrade attributes caller and records denied outcome.
+	_, _ = createHTTPSession(t, ts, 3, 7, 5)
+	_ = capture.waitFor(t, 4)
+	secondPath := "/api/v1/business/cmdb/hosts/5/webshell/sessions/" + "0000000000000000000000000000abcd" + "/ws"
+	_, resp, err := dialWS(t, ts, secondPath, "7", "3", "http://evil.example")
+	if err == nil {
+		t.Fatal("foreign origin unexpectedly upgraded")
+	}
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	meta = capture.waitFor(t, 5)
+	if meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeDenied {
+		t.Fatalf("origin-denied attach audit metadata = %+v, want tenant=3 actor=7 denied", meta)
+	}
 }

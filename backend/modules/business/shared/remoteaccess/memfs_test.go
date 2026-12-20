@@ -294,6 +294,28 @@ func (f *memFS) RemoveDirectory(p string) error {
 	return nil
 }
 
+func (f *memFS) Rename(oldPath, newPath string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	oldPath = cleanMemPath(oldPath)
+	newPath = cleanMemPath(newPath)
+	node, ok := f.nodes[oldPath]
+	if !ok {
+		return os.ErrNotExist
+	}
+	parent := f.nodes[memParent(newPath)]
+	if parent == nil || parent.kind != 'd' {
+		return os.ErrNotExist
+	}
+	// Standard SFTP RENAME must fail when the destination already exists.
+	if _, exists := f.nodes[newPath]; exists {
+		return os.ErrExist
+	}
+	f.nodes[newPath] = node
+	delete(f.nodes, oldPath)
+	return nil
+}
+
 func (f *memFS) PosixRename(oldPath, newPath string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

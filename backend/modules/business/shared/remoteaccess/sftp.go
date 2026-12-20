@@ -35,6 +35,11 @@ type remoteFS interface {
 	Mkdir(string) error
 	RemoveFile(string) error
 	RemoveDirectory(string) error
+	// Rename is the standard SFTP RENAME operation, which must fail rather
+	// than replace an existing destination.
+	Rename(string, string) error
+	// PosixRename is the posix-rename@openssh.com extension with atomic
+	// replace semantics; it is used only for explicit overwrite=true.
 	PosixRename(string, string) error
 }
 
@@ -86,6 +91,9 @@ func (s *sftpRemoteFS) OpenWrite(p string, mode os.FileMode, exclusive bool) (re
 func (s *sftpRemoteFS) Mkdir(p string) error           { return s.client.Mkdir(p) }
 func (s *sftpRemoteFS) RemoveFile(p string) error      { return s.client.Remove(p) }
 func (s *sftpRemoteFS) RemoveDirectory(p string) error { return s.client.RemoveDirectory(p) }
+func (s *sftpRemoteFS) Rename(oldPath, newPath string) error {
+	return s.client.Rename(oldPath, newPath)
+}
 func (s *sftpRemoteFS) PosixRename(oldPath, newPath string) error {
 	return s.client.PosixRename(oldPath, newPath)
 }
@@ -905,10 +913,41 @@ func (p *FileProvider) commitUpload(fs remoteFS, root, canonicalParent, name, te
 	if name == "" || name == "." || name == ".." {
 		return ErrFileInvalidPath
 	}
-	if err := fs.PosixRename(tempPath, targetFull); err != nil {
-		return mapRemoteError(err)
+	if overwrite {
+		// Explicit overwrite is the only path allowed to use the atomic
+		// replacing rename extension.
+		if err := fs.PosixRename(tempPath, targetFull); err != nil {
+			return mapRemoteError(err)
+		}
+		return nil
+	}
+	// Default uploads use standard SFTP RENAME with no-replace semantics so a
+	// destination created after the pre-check by another client/instance is
+	// rejected rather than clobbered.
+	if err := fs.Rename(tempPath, targetFull); err != nil {
+		return mapNoReplaceRenameError(fs, targetFull, err)
 	}
 	return nil
+}
+
+func mapNoReplaceRenameError(fs remoteFS, targetFull string, err error) error {
+	if isAlreadyExists(err) {
+		return ErrFileAlreadyExists
+	}
+	// SFTP v3 servers (including OpenSSH and pkg/sftp) report EEXIST for the
+	// standard RENAME as SSH_FX_FAILURE. Re-check the destination to
+	// distinguish a no-replace conflict from other remote failures.
+	if _, statErr := fs.Lstat(targetFull); statErr == nil {
+		return ErrFileAlreadyExists
+	}
+	return mapRemoteError(err)
+}
+
+func isAlreadyExists(err error) bool {
+	if err == nil {
+		return false
+	}
+	return errors.Is(err, iofs.ErrExist) || os.IsExist(err)
 }
 
 // Mkdir creates one directory inside the allowed root; an existing target is
@@ -987,8 +1026,10 @@ func (p *FileProvider) Rename(ctx context.Context, target Target, actor, fromPat
 			} else if !isNotExist(err) {
 				return 0, mapRemoteError(err)
 			}
-			if err := fs.PosixRename(sourceFull, destFull); err != nil {
-				return 0, mapRemoteError(err)
+			// Standard RENAME must refuse an existing destination, closing
+			// the check-then-rename race with other clients/instances.
+			if err := fs.Rename(sourceFull, destFull); err != nil {
+				return 0, mapNoReplaceRenameError(fs, destFull, err)
 			}
 			return 0, nil
 		})

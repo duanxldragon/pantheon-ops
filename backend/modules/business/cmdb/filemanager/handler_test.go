@@ -16,6 +16,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -395,5 +396,115 @@ func TestContentDispositionSanitizesName(t *testing.T) {
 	}
 	if got := contentDisposition("   "); !strings.Contains(got, `filename="download"`) {
 		t.Fatalf("blank name fallback = %q", got)
+	}
+}
+
+func TestFileManagerHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	if err := auditpolicy.RegisterMetadataOnly([]auditpolicy.Route{
+		{Method: http.MethodGet, Template: "/api/v1/business/cmdb/hosts/:id/files"},
+		{Method: http.MethodGet, Template: "/api/v1/business/cmdb/hosts/:id/files/download"},
+		{Method: http.MethodPost, Template: "/api/v1/business/cmdb/hosts/:id/files/upload"},
+		{Method: http.MethodPost, Template: "/api/v1/business/cmdb/hosts/:id/files/directories"},
+		{Method: http.MethodPost, Template: "/api/v1/business/cmdb/hosts/:id/files/rename"},
+		{Method: http.MethodDelete, Template: "/api/v1/business/cmdb/hosts/:id/files"},
+	}); err != nil {
+		t.Fatalf("register metadata-only routes: %v", err)
+	}
+
+	provider := &fmFakeProvider{
+		list:         remoteaccess.FileList{Path: "/"},
+		download:     []byte("hello"),
+		downloadInfo: remoteaccess.FileInfo{Name: "readme.txt", Path: "/readme.txt", Type: "file", Size: 5},
+		uploadInfo:   remoteaccess.FileInfo{Name: "a.txt", Path: "/a.txt", Type: "file", Size: 7},
+	}
+	resolver := &fmHostResolver{
+		tenantID: 3,
+		hostID:   5,
+		target: &host.RemoteTarget{
+			HostID:             5,
+			TenantID:           3,
+			Hostname:           "host-a",
+			Address:            "127.0.0.1:22",
+			HostKeyFingerprint: "SHA256:trusted",
+			BusinessScopeID:    9,
+			CredentialRefID:    11,
+		},
+	}
+	service := NewService(resolver, provider, &fmEventSink{}, remoteaccess.DefaultLimits())
+	var capturedMu sync.Mutex
+	var captured []auditpolicy.SafeMetadata
+	engine := gin.New()
+	api := engine.Group("/api/v1")
+	api.Use(func(c *gin.Context) {
+		if raw := c.GetHeader("X-Test-User"); raw != "" {
+			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+				c.Set("userID", id)
+			}
+		}
+		if raw := c.GetHeader("X-Test-Tenant"); raw != "" {
+			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+				tenant.SetGin(c, &tenant.Context{TenantID: id, Mode: tenant.ModeMulti})
+			}
+		}
+		c.Next()
+	})
+	api.Use(func(c *gin.Context) {
+		c.Next()
+		meta := auditpolicy.Metadata(c)
+		capturedMu.Lock()
+		captured = append(captured, meta)
+		capturedMu.Unlock()
+	})
+	NewHandler(service).RegisterRoutes(api.Group("/business/cmdb"))
+	ts := httptest.NewServer(engine)
+	t.Cleanup(ts.Close)
+
+	base := ts.URL + "/api/v1/business/cmdb/hosts/5/files"
+	cases := []struct {
+		name        string
+		method      string
+		url         string
+		body        string
+		wantOutcome auditpolicy.Outcome
+	}{
+		{"list-success", http.MethodGet, base + "?path=/", "", auditpolicy.OutcomeSuccess},
+		{"download-success", http.MethodGet, base + "/download?path=/readme.txt", "", auditpolicy.OutcomeSuccess},
+		{"upload-success", http.MethodPost, base + "/upload?path=/a.txt&overwrite=false", "payload", auditpolicy.OutcomeSuccess},
+		{"mkdir-success", http.MethodPost, base + "/directories", `{"path":"/d"}`, auditpolicy.OutcomeSuccess},
+		{"rename-success", http.MethodPost, base + "/rename", `{"from":"/a.txt","to":"/b.txt"}`, auditpolicy.OutcomeSuccess},
+		{"delete-success", http.MethodDelete, base + "?path=/a.txt", "", auditpolicy.OutcomeSuccess},
+		{"denied-host-not-found", http.MethodGet, ts.URL + "/api/v1/business/cmdb/hosts/99/files?path=/", "", auditpolicy.OutcomeDenied},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, data := fmDoRequest(t, tc.method, tc.url, tc.body, "7", "3")
+			if tc.name == "download-success" {
+				if string(data) != "hello" {
+					t.Fatalf("download body = %q, want hello", data)
+				}
+			} else {
+				env := decodeFMEnvelope(t, data)
+				if tc.wantOutcome == auditpolicy.OutcomeSuccess && (env.Code != http.StatusOK || env.Message != "success") {
+					t.Fatalf("response = %+v", env)
+				}
+				if tc.wantOutcome == auditpolicy.OutcomeDenied && env.Message != "business.cmdb.host.notFound" {
+					t.Fatalf("response = %+v", env)
+				}
+			}
+			capturedMu.Lock()
+			if len(captured) == 0 {
+				capturedMu.Unlock()
+				t.Fatal("audit metadata was not captured")
+			}
+			meta := captured[len(captured)-1]
+			capturedMu.Unlock()
+			if meta.TenantID != 3 || meta.ActorID != 7 {
+				t.Fatalf("audit metadata identity = tenant %d actor %d, want 3/7", meta.TenantID, meta.ActorID)
+			}
+			if meta.Outcome != tc.wantOutcome {
+				t.Fatalf("audit metadata outcome = %v, want %v", meta.Outcome, tc.wantOutcome)
+			}
+		})
 	}
 }

@@ -6,8 +6,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
@@ -126,6 +128,7 @@ func (h *Handler) CreateSession(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, permissionDeny)
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	resp, err := h.service.CreateSession(ctx, tenantID, userID, hostID, common.GetDataScope(c))
 	if err != nil {
 		failWebshell(c, err, "request.failed")
@@ -159,6 +162,7 @@ func (h *Handler) AttachSession(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, permissionDeny)
 		return
 	}
+	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	reject := func(key string) {
 		h.service.RecordAttachRejected(tenantID, hostID, userID, sessionID, key)
 		common.Fail(c, webshellErrorCode(key), key)
@@ -178,10 +182,12 @@ func (h *Handler) AttachSession(c *gin.Context) {
 	}
 	conn, err := wsUpgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
+		remote.SetSafeAuditOutcome(c, auditpolicy.OutcomeDenied)
 		h.service.CancelSession(sessionID, "attach_failed")
 		return
 	}
 	if !h.service.MarkAttached(sessionID) {
+		remote.SetSafeAuditOutcome(c, auditpolicy.OutcomeDenied)
 		writer := &wsWriter{conn: conn, writeWait: 2 * time.Second}
 		_ = writer.writeJSON(serverControl{Type: "error", Code: KeySessionExpired})
 		writer.writeClose(websocket.ClosePolicyViolation, KeySessionExpired)
@@ -190,4 +196,5 @@ func (h *Handler) AttachSession(c *gin.Context) {
 		return
 	}
 	h.bridge(conn, handle, h.service.limits)
+	remote.SetSafeAuditOutcome(c, auditpolicy.OutcomeSuccess)
 }
