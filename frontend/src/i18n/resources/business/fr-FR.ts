@@ -520,6 +520,7 @@ const generatedfrFRFallback = {
   "business.cmdb.file.uploadCancelled": "Téléversement annulé : {{name}}",
   "business.cmdb.file.downloadSuccess": "{{name}} téléchargé",
   "business.cmdb.file.downloadCancelled": "Téléchargement annulé : {{name}}",
+  "business.cmdb.file.downloadStarted": "Téléchargement navigateur démarré : {{name}}",
   "business.cmdb.file.deleteSuccess": "{{name}} supprimé",
   "business.cmdb.file.mkdirSuccess": "Dossier {{name}} créé",
   "business.cmdb.file.renameSuccess": "{{name}} renommé",

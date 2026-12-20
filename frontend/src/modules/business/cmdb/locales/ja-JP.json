@@ -421,6 +421,7 @@
   "business.cmdb.file.uploadCancelled": "{{name}} のアップロードをキャンセルしました",
   "business.cmdb.file.downloadSuccess": "{{name}} をダウンロードしました",
   "business.cmdb.file.downloadCancelled": "{{name}} のダウンロードをキャンセルしました",
+  "business.cmdb.file.downloadStarted": "{{name}} のブラウザダウンロードを開始しました",
   "business.cmdb.file.deleteSuccess": "{{name}} を削除しました",
   "business.cmdb.file.mkdirSuccess": "フォルダー {{name}} を作成しました",
   "business.cmdb.file.renameSuccess": "{{name}} の名前を変更しました",

@@ -524,20 +524,249 @@ export function getHostOperationHistory(
   });
 }
 
-function parseDownloadFilename(disposition: string, fallbackName: string): string {
-  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
-  if (utf8Match?.[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1]);
-    } catch {
-      return fallbackName;
+function hostFileDownloadUrl(hostId: number, path: string): string {
+  return `/api/v1/business/cmdb/hosts/${hostId}/files/download?path=${encodeURIComponent(path)}`;
+}
+
+function hostFileName(path: string): string {
+  return path.split('/').filter(Boolean).pop() || 'download';
+}
+
+function isAbortLikeError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === 'AbortError' || error.message === FILE_TRANSFER_CANCELLED_KEY)
+  );
+}
+
+async function rejectHostFileResponse(response: Response): Promise<never> {
+  let messageKey = 'request.failed';
+  try {
+    const payload = (await response.json()) as { message?: unknown };
+    if (typeof payload?.message === 'string' && payload.message.trim()) {
+      messageKey = resolveEnvelopeError(payload);
     }
+  } catch {
+    // Non-JSON error body keeps the generic stable error key.
   }
-  const plainMatch = /filename="?([^";]+)"?/i.exec(disposition);
-  if (plainMatch?.[1]) {
-    return plainMatch[1];
+  throw new Error(messageKey);
+}
+
+async function streamResponseToWritable(
+  response: Response,
+  writable: FileSystemWritableFileStream,
+  totalHint: number,
+  options: FileTransferOptions,
+): Promise<void> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    await writable.close();
+    return;
   }
-  return fallbackName;
+  let loaded = 0;
+  let reported = false;
+  try {
+    while (true) {
+      if (options.signal?.aborted) {
+        throw new Error(FILE_TRANSFER_CANCELLED_KEY);
+      }
+      const { value, done } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (!value || value.byteLength === 0) {
+        continue;
+      }
+      await writable.write(value);
+      loaded += value.byteLength;
+      reported = true;
+      options.onProgress?.({
+        loaded,
+        total: totalHint,
+      });
+    }
+    await writable.close();
+    if (!reported) {
+      options.onProgress?.({ loaded, total: totalHint });
+    }
+  } catch (error) {
+    try {
+      await reader.cancel();
+    } catch {
+      // Reader may already be closed after fetch abort.
+    }
+    try {
+      await writable.abort();
+    } catch {
+      // The browser may already have discarded the writable stream.
+    }
+    if (options.signal?.aborted || isAbortLikeError(error)) {
+      throw new Error(FILE_TRANSFER_CANCELLED_KEY, { cause: error });
+    }
+    throw new Error('request.failed', { cause: error });
+  }
+}
+
+export type HostFileDownloadMode = 'streamed' | 'browser';
+
+interface SaveFilePickerWindow {
+  showSaveFilePicker?: (options?: {
+    suggestedName?: string;
+  }) => Promise<FileSystemFileHandle>;
+}
+
+function triggerNativeBrowserDownload(hostId: number, path: string): HostFileDownloadMode {
+  const anchor = document.createElement('a');
+  anchor.href = hostFileDownloadUrl(hostId, path);
+  anchor.download = hostFileName(path);
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  return 'browser';
+}
+
+// Super-admin pinned tenant viewpoint requires the X-Tenant-Id header, which a
+// native anchor download cannot attach. Keep the header-aware path for that
+// compatibility edge while all normal browser downloads avoid Blob buffering.
+function downloadHostFileWithHeaders(
+  hostId: number,
+  path: string,
+  options: FileTransferOptions,
+): Promise<HostFileDownloadMode> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', hostFileDownloadUrl(hostId, path));
+    xhr.responseType = 'blob';
+    xhr.withCredentials = true;
+    for (const [key, value] of Object.entries(buildTransferHeaders(false))) {
+      xhr.setRequestHeader(key, value);
+    }
+    const abortHandler = () => xhr.abort();
+    options.signal?.addEventListener('abort', abortHandler, { once: true });
+    const cleanup = () => options.signal?.removeEventListener('abort', abortHandler);
+    xhr.onprogress = (event) => {
+      options.onProgress?.({
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : 0,
+      });
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('request.failed'));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+    };
+    xhr.onload = () => {
+      cleanup();
+      const contentType = xhr.getResponseHeader('Content-Type') || '';
+      if (
+        xhr.status < 400 &&
+        xhr.response instanceof Blob &&
+        !contentType.includes('application/json')
+      ) {
+        const blob = xhr.response;
+        options.onProgress?.({ loaded: blob.size, total: blob.size });
+        const objectUrl = globalThis.URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = hostFileName(path);
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        globalThis.URL.revokeObjectURL(objectUrl);
+        resolve('streamed');
+        return;
+      }
+      const blob =
+        xhr.response instanceof Blob ? xhr.response : new Blob([String(xhr.response ?? '')]);
+      void blob
+        .text()
+        .then((text) => {
+          try {
+            reject(new Error(resolveEnvelopeError(JSON.parse(text))));
+          } catch {
+            reject(new Error('request.failed'));
+          }
+        })
+        .catch(() => reject(new Error('request.failed')));
+    };
+    xhr.send();
+  });
+}
+
+function fallbackDownloadHostFile(
+  hostId: number,
+  path: string,
+  options: FileTransferOptions,
+): Promise<HostFileDownloadMode> {
+  if (businessTenantIdForHeader() !== null) {
+    return downloadHostFileWithHeaders(hostId, path, options);
+  }
+  return Promise.resolve(triggerNativeBrowserDownload(hostId, path));
+}
+
+async function downloadHostFileStreaming(
+  hostId: number,
+  path: string,
+  options: FileTransferOptions,
+): Promise<HostFileDownloadMode> {
+  const picker = (globalThis as unknown as SaveFilePickerWindow).showSaveFilePicker;
+  let handle: FileSystemFileHandle;
+  try {
+    handle = await picker!.call(globalThis, { suggestedName: hostFileName(path) });
+  } catch (error) {
+    if (isAbortLikeError(error)) {
+      throw new Error(FILE_TRANSFER_CANCELLED_KEY, { cause: error });
+    }
+    return fallbackDownloadHostFile(hostId, path, options);
+  }
+  if (options.signal?.aborted) {
+    throw new Error(FILE_TRANSFER_CANCELLED_KEY);
+  }
+  let response: Response;
+  try {
+    response = await globalThis.fetch(hostFileDownloadUrl(hostId, path), {
+      method: 'GET',
+      credentials: 'include',
+      headers: buildTransferHeaders(false),
+      signal: options.signal,
+    });
+  } catch (error) {
+    if (options.signal?.aborted || isAbortLikeError(error)) {
+      throw new Error(FILE_TRANSFER_CANCELLED_KEY, { cause: error });
+    }
+    throw new Error('request.failed', { cause: error });
+  }
+  const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
+  if (!response.ok || contentType.includes('application/json')) {
+    return rejectHostFileResponse(response);
+  }
+  let writable: FileSystemWritableFileStream;
+  try {
+    writable = await handle.createWritable();
+  } catch (error) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Response body may already be closed.
+    }
+    if (options.signal?.aborted || isAbortLikeError(error)) {
+      throw new Error(FILE_TRANSFER_CANCELLED_KEY, { cause: error });
+    }
+    throw new Error('request.failed', { cause: error });
+  }
+  const totalHeader = Number.parseInt(response.headers.get('Content-Length') || '', 10);
+  const totalHint = Number.isFinite(totalHeader) && totalHeader > 0 ? totalHeader : 0;
+  await streamResponseToWritable(response, writable, totalHint, options);
+  return 'streamed';
 }
 
 function buildTransferHeaders(includeCsrf: boolean): Record<string, string> {
@@ -578,79 +807,23 @@ function resolveEnvelopeError(payload: unknown): string {
   return 'request.failed';
 }
 
-function saveBlobAsFile(blob: Blob, filename: string) {
-  const objectUrl = globalThis.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename || 'download';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  globalThis.URL.revokeObjectURL(objectUrl);
-}
-
 export function downloadHostFile(
   hostId: number,
   path: string,
   options: FileTransferOptions = {},
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (options.signal?.aborted) {
-      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
-      return;
-    }
-    const xhr = new XMLHttpRequest();
-    const url = `/api/v1/business/cmdb/hosts/${hostId}/files/download?path=${encodeURIComponent(path)}`;
-    xhr.open('GET', url);
-    xhr.responseType = 'blob';
-    xhr.withCredentials = true;
-    const headers = buildTransferHeaders(false);
-    for (const [key, value] of Object.entries(headers)) {
-      xhr.setRequestHeader(key, value);
-    }
-    const abortHandler = () => xhr.abort();
-    options.signal?.addEventListener('abort', abortHandler, { once: true });
-    const cleanup = () => options.signal?.removeEventListener('abort', abortHandler);
-    xhr.onprogress = (event) => {
-      options.onProgress?.({
-        loaded: event.loaded,
-        total: event.lengthComputable ? event.total : 0,
-      });
-    };
-    xhr.onerror = () => {
-      cleanup();
-      reject(new Error('request.failed'));
-    };
-    xhr.onabort = () => {
-      cleanup();
-      reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
-    };
-    xhr.onload = () => {
-      cleanup();
-      const contentType = xhr.getResponseHeader('Content-Type') || '';
-      if (xhr.status < 400 && xhr.response instanceof Blob && !contentType.includes('application/json')) {
-        const blob = xhr.response;
-        options.onProgress?.({ loaded: blob.size, total: blob.size });
-        const fallbackName = path.split('/').filter(Boolean).pop() || 'download';
-        const filename = parseDownloadFilename(
-          xhr.getResponseHeader('Content-Disposition') || '',
-          fallbackName,
-        );
-        saveBlobAsFile(blob, filename);
-        resolve();
-        return;
-      }
-      const blob = xhr.response instanceof Blob ? xhr.response : new Blob([String(xhr.response ?? '')]);
-      void blob.text().then((text) => {
-        try {
-          reject(new Error(resolveEnvelopeError(JSON.parse(text))));
-        } catch {
-          reject(new Error('request.failed'));
-        }
-      });
-    };
-    xhr.send();
-  });
+): Promise<HostFileDownloadMode> {
+  if (options.signal?.aborted) {
+    return Promise.reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
+  }
+  const picker = (globalThis as unknown as SaveFilePickerWindow).showSaveFilePicker;
+  if (
+    typeof picker === 'function' &&
+    typeof globalThis.fetch === 'function' &&
+    typeof globalThis.ReadableStream !== 'undefined'
+  ) {
+    return downloadHostFileStreaming(hostId, path, options);
+  }
+  return fallbackDownloadHostFile(hostId, path, options);
 }
 
 export function uploadHostFile(

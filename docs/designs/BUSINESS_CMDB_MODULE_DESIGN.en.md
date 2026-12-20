@@ -394,5 +394,25 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 - New permission keys: `business:cmdb:host:command-exec` (run commands), `business:cmdb:host:inspect` (run inspections) and `business:cmdb:host:history` (view unified history and inspection details). Backend route bindings, menu seeds, frontend permission declarations, 5-locale module/fallback resources and backend zh-CN/en-US i18n seeds stay aligned.
 - New routes register Base `requestlimits` (command/inspection POST body ≤64 KiB and timeout covering command max duration + 5 seconds; history GET 60 seconds) and metadata-only Audit policies so the middleware never reads or persists command request bodies. Authorized handlers write tenant/actor `SafeMetadata` attribution and rely on `common.Success/Fail` outcomes. Remote events still flow through `remote.Recorder`; audit/events/logs never contain command text or output.
 - Migration `000056_cmdb_host_operations` creates the command execution and inspection run tables; `AutoMigrate` keeps test/startup paths idempotent. `business-overlay.json` and generated migration copies are synchronized.
-- Explicitly out of scope/deferred: batch commands/inspections, script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay, Windows WinRM, browser large-file download memory optimization and destructive/fault-injection acceptance on a dedicated isolated Linux host (host-key rotation/clear, SSH stop, network interruption, etc.). Real Linux acceptance only runs non-destructive read-only commands/inspections on the shared target.
-- Real Linux acceptance (OpenSSH) covers UTF-8 command output, non-zero exit recording, 1.1 MB output truncation (1 MiB stdout retained, 1.1 MB total observed), completion and detail read of the five fixed checks, history aggregation without command markers, and credential-inactive fail-closed behavior.
+- Explicitly out of scope for later independent phases: batch commands/inspections, script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM.
+- Real Linux acceptance (OpenSSH) on the shared target covers non-destructive UTF-8 command output, non-zero exit recording, 1.1 MB output truncation (1 MiB stdout retained, 1.1 MB total observed), completion and detail read of the five fixed checks, history aggregation without command markers, and credential-inactive fail-closed behavior. A dedicated isolated Docker Linux target additionally covers destructive/fault-injection acceptance (see #18).
+
+# 18. Phase 3 Hardening: Streaming Download, Restricted-Role E2E and Isolated-Target Fault Injection Acceptance
+
+## 18.1 Browser Large-File Streaming Download
+
+- `downloadHostFile` no longer uses `XMLHttpRequest(responseType="blob")`: when the File System Access API is available, a user-gesture `showSaveFilePicker` selects the destination and `fetch` + `ReadableStream` writes chunks to `FileSystemWritableFileStream` with progress, cancellation and backend error-key parsing; picker cancellation or mid-stream abort maps to `business.cmdb.remote.cancelled`.
+- When File System Access API is unavailable, it falls back to a same-origin native browser download (hidden anchor click; the browser streams directly to disk), removing whole-file JS Blob buffering. The fallback notice uses the 5-locale key `business.cmdb.file.downloadStarted`. A native anchor cannot attach custom headers, so normal sessions use the native fallback while a pinned super-admin tenant viewpoint keeps a header-preserving compatibility download path to avoid cross-tenant mis-targeting; the native fallback also cannot parse backend JSON error keys (the browser treats it as a normal download response). The backend continues to stream with bounded 32 KiB chunks and retains the existing requestlimits/Audit boundaries.
+
+## 18.2 Restricted-Role Browser E2E
+
+- Playwright CMDB smoke adds detail-only, command-only, inspect-only and history-only restricted roles created through the real `/system/role` and `/system/user` APIs. It verifies: detail-only renders no Operations Workbench and never calls command/inspection/history APIs; command-only shows only single-host command plus the forbidden-history notice; inspect-only shows only inspection plus forbidden-history notice; history-only shows history and inspection detail without any write requests; 1440/390 viewports have no horizontal overflow and no raw i18n keys.
+
+## 18.3 Dedicated Isolated-Target Destructive/Fault-Injection Acceptance
+
+- A local Docker dedicated Linux container (random loopback port, ephemeral key, destroyed after the run) verifies real SSH destructive scenarios: missing Host Key rejection, mismatch after Host Key rotation/clear and recovery after re-trust, SSH stop fail-closed and restart recovery, bounded command timeout under a paused-network container (~2s connection close) and recovery, concurrency limit rejecting a third in-flight command while the first two succeed, and metadata-only history without command content.
+- Acceptance never touches the shared target; temporary host/credential/business scope/container are all cleaned up and the sanitized `isolated-acceptance-summary.json` is archived.
+
+## 18.4 Later Independent Phases
+
+- Batch commands/inspections, script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain separate future product phases outside Phase 3 hardening.

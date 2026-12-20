@@ -813,5 +813,25 @@ CMDB 模块需要以下 seed：
 - 新权限键：`business:cmdb:host:command-exec`（执行单机命令）、`business:cmdb:host:inspect`（发起巡检）、`business:cmdb:host:history`（查看统一运维历史与巡检历史详情）；后端路由绑定、菜单 seed、前端 permissions 声明、五语言 locale/fallback 与后端 i18n seed 保持一致。
 - 新路由注册 Base `requestlimits`（命令/巡检 POST body ≤64 KiB、timeout 覆盖命令最大时长 + 5 秒；历史 GET 60 秒）与 metadata-only Audit 策略，中间件不读取/不落盘命令请求体；授权处理器写入 `SafeMetadata` 租户/操作者归因，按 `common.Success/Fail` 记录 outcome。远程事件仍由 `remote.Recorder` 记录，审计/事件/日志不得包含命令内容或输出。
 - 迁移 `000056_cmdb_host_operations` 创建命令执行与巡检运行表；`AutoMigrate` 在测试与启动路径保持幂等。`business-overlay.json` 与生成迁移副本同步。
-- 范围外且显式延期：批量命令/批量巡检、脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM、浏览器大文件下载内存优化、专用隔离 Linux 靶机的破坏性/故障注入验收（Host Key 轮换/清除、SSH 停服、网络中断等）。真实 Linux 验收只在共享靶机执行非破坏性只读命令/巡检。
-- 命令/巡检真实 Linux 验收（OpenSSH）：命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed。
+- 范围外且显式延期：批量命令/批量巡检、脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）。
+- 真实 Linux 验收（OpenSSH）：共享靶机覆盖非破坏性命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed；专用隔离 Docker Linux 靶机覆盖破坏性/故障注入验收（见 #18）。
+
+# 18. Phase 3 收尾：流式下载、受限角色 E2E 与隔离靶机故障注入验收
+
+## 18.1 浏览器大文件下载流式化
+
+- `downloadHostFile` 不再使用 `XMLHttpRequest(responseType="blob")`：支持 File System Access API 时先由用户手势调用 `showSaveFilePicker`，再用 `fetch` + `ReadableStream` 按块写入 `FileSystemWritableFileStream`，提供进度、取消与错误 key 解析；用户取消 picker 或流中断映射为 `business.cmdb.remote.cancelled`。
+- 不支持 File System Access API 时回退同源原生浏览器下载（隐藏 anchor click，由浏览器网络栈直接流式落盘），不再在 JS 内存中构造整文件 Blob；回退完成提示使用五语言键 `business.cmdb.file.downloadStarted`。原生 anchor 无法附带自定义请求头，因此无租户视角（`X-Tenant-Id`）时走原生回退，而平台租户视角固定租户时保留携带完整请求头的兼容下载路径，避免跨租户错取；原生回退本身无法解析后端 JSON 错误 key（浏览器按普通下载响应处理）。后端文件下载继续使用既有 32 KiB 缓冲流式响应与 requestlimits/Audit 边界。
+
+## 18.2 受限角色浏览器 E2E
+
+- Playwright CMDB smoke 新增 detail-only、command-only、inspect-only、history-only 受限角色场景，经真实 `/system/role`、`/system/user` 创建用户并登录浏览器，验证：detail-only 不渲染运维工作台且不请求 command/inspection/history；command-only 仅显示单机命令与禁止历史提示；inspect-only 仅显示主机巡检与禁止历史提示；history-only 仅显示历史与巡检详情入口且不发送写请求；1440/390 视口无横向溢出且无原始 i18n key。
+
+## 18.3 专用隔离靶机破坏性/故障注入验收
+
+- 使用本地 Docker 专用 Linux 容器（随机回环端口、临时密钥、容器结束销毁）执行真实 SSH 破坏性验收：Host Key 缺失拒绝、轮换/清除后 mismatch 与重新信任恢复、SSH 停服 fail-closed 与重启恢复、网络挂起（容器 pause）下命令超时（约 2 秒关闭连接）与恢复、并发上限拒绝第三条在途命令且前两条正常完成、历史仅记录元数据不含命令内容。
+- 验收不操作共享靶机，临时主机/凭据/业务域/容器全部清理；证据 `isolated-acceptance-summary.json` 脱敏归档。
+
+## 18.4 后续独立阶段
+
+- 批量命令/批量巡检、脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围。

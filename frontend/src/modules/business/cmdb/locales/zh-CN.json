@@ -421,6 +421,7 @@
   "business.cmdb.file.uploadCancelled": "已取消上传 {{name}}",
   "business.cmdb.file.downloadSuccess": "已下载 {{name}}",
   "business.cmdb.file.downloadCancelled": "已取消下载 {{name}}",
+  "business.cmdb.file.downloadStarted": "已开始浏览器下载 {{name}}",
   "business.cmdb.file.deleteSuccess": "已删除 {{name}}",
   "business.cmdb.file.mkdirSuccess": "已创建目录 {{name}}",
   "business.cmdb.file.renameSuccess": "已重命名 {{name}}",

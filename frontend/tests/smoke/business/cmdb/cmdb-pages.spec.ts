@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import {
   apiBaseUrl,
@@ -6,6 +7,7 @@ import {
   installClientSession,
   loginByApi,
   primeChineseLocale,
+  verifiedApiHeaders,
 } from '../../helpers/auth';
 
 type ApiEnvelope<T> = {
@@ -1097,6 +1099,244 @@ test.describe('CMDB Business API Smoke', () => {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
       }
       await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('host workbench enforces restricted role permissions across command, inspection and history UI', async ({ page, request }, testInfo) => {
+    const admin = await loginByApi(request, adminCredentials);
+    const adminHeaders = apiRequestHeaders(admin);
+    const adminVerified = await verifiedApiHeaders(request, admin);
+    const token = `cmdb-restricted-${Date.now()}`;
+    await cleanupCmdbFixture(request, adminHeaders, token);
+    const createdUsers: number[] = [];
+    const createdRoles: number[] = [];
+    let hostId = 0;
+    try {
+      const deptResponse = await request.get(`${apiBaseUrl}/system/dept/tree`, { headers: adminHeaders });
+      const deptPayload = (await deptResponse.json()) as ApiEnvelope<Array<{ id: number }>>;
+      const rootDeptId = deptPayload.data?.[0]?.id;
+      expect(rootDeptId).toBeTruthy();
+
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers: adminHeaders,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.247.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            deptId: rootDeptId,
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+
+      // Seed one command and one inspection metadata row through the existing
+      // fail-closed credential path so the history-only role has real rows.
+      await request.post(`${apiBaseUrl}/business/cmdb/hosts/${host.id}/commands`, {
+        headers: adminVerified,
+        data: { command: 'id' },
+      });
+      await request.post(`${apiBaseUrl}/business/cmdb/hosts/${host.id}/inspections`, {
+        headers: adminVerified,
+        data: {},
+      });
+
+      type MenuNode = { id: number; path?: string; children?: MenuNode[] };
+      const menuResponse = await request.get(`${apiBaseUrl}/system/menu/tree`, { headers: adminHeaders });
+      const menuPayload = (await menuResponse.json()) as ApiEnvelope<MenuNode[]>;
+      expect(menuPayload.code).toBe(200);
+      const findMenuId = (nodes: MenuNode[]): number | undefined => {
+        for (const node of nodes) {
+          if (node.path === '/business/cmdb/host') return node.id;
+          const child = node.children ? findMenuId(node.children) : undefined;
+          if (child) return child;
+        }
+        return undefined;
+      };
+      const hostMenuId = findMenuId(menuPayload.data || []);
+      expect(hostMenuId).toBeTruthy();
+
+      const scenarios = [
+        { key: 'detail-only', permissions: ['business:cmdb:host:view', 'business:cmdb:host:detail'] },
+        { key: 'command-only', permissions: ['business:cmdb:host:view', 'business:cmdb:host:detail', 'business:cmdb:host:command-exec'] },
+        { key: 'inspect-only', permissions: ['business:cmdb:host:view', 'business:cmdb:host:detail', 'business:cmdb:host:inspect'] },
+        { key: 'history-only', permissions: ['business:cmdb:host:view', 'business:cmdb:host:detail', 'business:cmdb:host:history'] },
+      ];
+      const users: Array<{ key: string; credentials: { username: string; password: string } }> = [];
+
+      for (const scenario of scenarios) {
+        const role = await expectBusinessSuccess<{ id: number }>(
+          await request.post(`${apiBaseUrl}/system/role`, {
+            headers: adminVerified,
+            data: {
+              roleName: `${token}-${scenario.key}`,
+              roleKey: `${token}-${scenario.key}`,
+              dataScope: 'dept',
+              menuIds: [hostMenuId],
+              permissionKeys: scenario.permissions,
+              sort: 99,
+              status: 1,
+            },
+          }),
+        );
+        createdRoles.push(role.id);
+        const credentials = {
+          username: `${token}-${scenario.key}`,
+          password: `Rt!${randomUUID()}`,
+        };
+        const user = await expectBusinessSuccess<{ id: number }>(
+          await request.post(`${apiBaseUrl}/system/user`, {
+            headers: adminVerified,
+            data: {
+              ...credentials,
+              nickname: credentials.username,
+              deptId: rootDeptId,
+              roleIds: [role.id],
+              status: 1,
+            },
+          }),
+        );
+        createdUsers.push(user.id);
+        users.push({ key: scenario.key, credentials });
+      }
+
+      await page.addInitScript(() => {
+        try {
+          globalThis.localStorage?.removeItem('pantheon_auth_user');
+        } catch {
+          // Ignore opaque-origin storage failures.
+        }
+      });
+
+      for (const scenario of users) {
+        await page.context().clearCookies();
+        const restrictedLogin = await loginByApi(page.request, scenario.credentials);
+        await installClientSession(page, restrictedLogin);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const requests: Array<{ method: string; url: string }> = [];
+        const listener = (req: import('@playwright/test').Request) => {
+          const url = req.url();
+          if (url.includes('/api/v1/business/cmdb/')) {
+            requests.push({ method: req.method(), url });
+          }
+        };
+        page.on('request', listener);
+        await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+        const container = page.locator('.page-container:not([data-testid="route-content-fallback"]):visible');
+        await expect(container).toBeVisible();
+        await expect(container).toContainText(host.hostname);
+        await expectNoVisibleCmdbI18nKeys(page);
+
+        const commandButton = page.getByRole('button', { name: '单机命令' });
+        const inspectButton = page.getByRole('button', { name: '主机巡检' });
+        const webshellButton = page.getByRole('button', { name: 'WebShell 终端' });
+        const fileButton = page.getByRole('button', { name: '文件管理' });
+        const workbenchTitle = page.locator('.form-section__title', { hasText: '运维工作台' });
+        const historyForbidden = page.getByText('当前账号无权查看运维历史').first();
+        const historyKind = page.locator('.cmdb-workbench-history__kind').first();
+
+        if (scenario.key === 'detail-only') {
+          await expect(workbenchTitle).toHaveCount(0);
+          await expect(commandButton).toHaveCount(0);
+          await expect(inspectButton).toHaveCount(0);
+          await expect(webshellButton).toHaveCount(0);
+          await expect(fileButton).toHaveCount(0);
+          expect(requests.some((item) => item.url.includes('/commands'))).toBe(false);
+          expect(requests.some((item) => item.url.includes('/inspections'))).toBe(false);
+          expect(requests.some((item) => item.url.includes('/operations/history'))).toBe(false);
+        } else {
+          await expect(workbenchTitle).toBeVisible();
+          expect(requests.some((item) => item.method === 'POST')).toBe(false);
+          if (scenario.key === 'command-only') {
+            await expect(commandButton).toBeVisible();
+            await expect(inspectButton).toHaveCount(0);
+            await expect(webshellButton).toHaveCount(0);
+            await expect(fileButton).toHaveCount(0);
+            await expect(historyForbidden).toBeVisible();
+            expect(requests.some((item) => item.url.includes('/operations/history'))).toBe(false);
+            await commandButton.click();
+            const commandModal = page.locator('.arco-modal').last();
+            await expect(commandModal).toBeVisible();
+            await expect(commandModal.getByText(/命令内容与输出不会保存/).first()).toBeVisible();
+            await commandModal.locator('textarea').fill('id');
+            await commandModal.getByRole('button', { name: '执行命令' }).click();
+            await expect(commandModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(commandModal).toBeHidden();
+          } else if (scenario.key === 'inspect-only') {
+            await expect(inspectButton).toBeVisible();
+            await expect(commandButton).toHaveCount(0);
+            await expect(webshellButton).toHaveCount(0);
+            await expect(fileButton).toHaveCount(0);
+            await expect(historyForbidden).toBeVisible();
+            expect(requests.some((item) => item.url.includes('/commands'))).toBe(false);
+            expect(requests.some((item) => item.url.includes('/operations/history'))).toBe(false);
+            await inspectButton.click();
+            const inspectionModal = page.locator('.arco-modal').last();
+            await expect(inspectionModal).toBeVisible();
+            await expect(inspectionModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(inspectionModal).toBeHidden();
+          } else {
+            await expect(commandButton).toHaveCount(0);
+            await expect(inspectButton).toHaveCount(0);
+            await expect(webshellButton).toHaveCount(0);
+            await expect(fileButton).toHaveCount(0);
+            await expect(historyKind).toBeVisible();
+            await expect(page.locator('.cmdb-workbench-history__kind', { hasText: '单机命令' }).first()).toBeVisible();
+            await expect(page.locator('.cmdb-workbench-history__kind', { hasText: '主机巡检' }).first()).toBeVisible();
+            expect(requests.some((item) => item.method !== 'GET')).toBe(false);
+            const viewInspection = page.getByRole('button', { name: '查看巡检详情' }).first();
+            await expect(viewInspection).toBeVisible();
+            await viewInspection.click();
+            const inspectionDetail = page.locator('.arco-modal').last();
+            await expect(inspectionDetail).toBeVisible();
+            await expect(inspectionDetail.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(inspectionDetail).toBeHidden();
+          }
+        }
+
+        page.off('request', listener);
+        await expect
+          .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+          .toBe(true);
+        await page.screenshot({
+          path: testInfo.outputPath(`cmdb-restricted-${scenario.key}.png`),
+          fullPage: true,
+        });
+        if (scenario.key === 'history-only') {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+          await expect(page.locator('.form-section__title', { hasText: '运维工作台' })).toBeVisible();
+          await expect(historyKind).toBeVisible();
+          await expect
+            .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+            .toBe(true);
+          await expectNoVisibleCmdbI18nKeys(page);
+          await page.screenshot({
+            path: testInfo.outputPath('cmdb-restricted-history-only-390.png'),
+            fullPage: true,
+          });
+        }
+      }
+    } finally {
+      const cleanupAdmin = await loginByApi(request, adminCredentials);
+      const cleanupVerified = await verifiedApiHeaders(request, cleanupAdmin);
+      const cleanupHeaders = apiRequestHeaders(cleanupAdmin);
+      for (const userId of createdUsers) {
+        await request.delete(`${apiBaseUrl}/system/user/${userId}`, { headers: cleanupVerified });
+      }
+      for (const roleId of createdRoles) {
+        await request.delete(`${apiBaseUrl}/system/role/${roleId}`, { headers: cleanupVerified });
+      }
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers: cleanupHeaders });
+      }
+      await cleanupCmdbFixture(request, cleanupHeaders, token);
     }
   });
 });

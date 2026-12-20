@@ -204,7 +204,7 @@ describe('CmdbFileManagerModal', () => {
     mocks.createHostDirectory.mockResolvedValue(undefined);
     mocks.renameHostPath.mockResolvedValue(undefined);
     mocks.deleteHostPath.mockResolvedValue(undefined);
-    mocks.downloadHostFile.mockResolvedValue(undefined);
+    mocks.downloadHostFile.mockResolvedValue('streamed');
     mocks.uploadHostFile.mockResolvedValue({
       name: 'new.txt',
       path: '/new.txt',
@@ -217,6 +217,18 @@ describe('CmdbFileManagerModal', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('shows the browser download notice when downloadHostFile falls back to native download', async () => {
+    mocks.allowedPerms.add('business:cmdb:host:file-read');
+    mocks.downloadHostFile.mockResolvedValue('browser');
+    render(<CmdbFileManagerModal visible host={host} onClose={() => undefined} />);
+    await waitFor(() => expect(screen.getByText('readme.txt')).toBeTruthy());
+    fireEvent.click(screen.getByText('business.cmdb.file.download'));
+    await waitFor(() =>
+      expect(screen.getByText('business.cmdb.file.downloadStarted')).toBeTruthy(),
+    );
+    expect(screen.queryByText('business.cmdb.file.downloadSuccess')).toBeNull();
   });
 
   it('loads directories, navigates, refreshes, and renders the empty state', async () => {
