@@ -323,6 +323,45 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 
 六个临时 FileDist 短 key 不保留 alias。锁定底座的通用解析器只接受小写 key 段，业务 handler 对这些已声明 key 做显式映射。取消不回滚已写入远端的字节；观察超时表示 Unknown，不能显示同步成功。生产任务/源文件授权 provider 及进程级停机 join 仍是独立验收缺口。
 
+### 5.2 CMDB Phase 3 Remote Access, WebShell and File Manager Keys
+
+| Key                                            | 说明                                             |
+| :--------------------------------------------- | :----------------------------------------------- |
+| `business.cmdb.remote.credentialRequired`      | 主机未配置默认远程访问凭据                       |
+| `business.cmdb.remote.credentialNotFound`      | 凭据不存在、已删除或超出当前租户/DataScope       |
+| `business.cmdb.remote.credentialInactive`      | 凭据已停用                                       |
+| `business.cmdb.remote.credentialUnsupported`   | 凭据认证方式或私钥格式不受支持（如加密私钥）     |
+| `business.cmdb.remote.credentialInvalid`       | 凭据材料为空或无法解析                           |
+| `business.cmdb.remote.credentialResolveFailed` | 凭据解析失败（fail-closed）                      |
+| `business.cmdb.remote.hostKeyRequired`         | 主机尚未信任 SSH 主机密钥指纹                    |
+| `business.cmdb.remote.hostKeyMismatch`         | 主机密钥指纹与信任值不一致，连接拒绝             |
+| `business.cmdb.remote.authFailed`              | SSH 认证被拒绝                                   |
+| `business.cmdb.remote.networkFailed`           | 目标网络不可达                                   |
+| `business.cmdb.remote.timeout`                 | 连接、握手、操作或空闲超时                       |
+| `business.cmdb.remote.cancelled`               | 请求取消或客户端断开                             |
+| `business.cmdb.remote.connectionFailed`        | SSH 握手、通道或 PTY 建立失败                    |
+| `business.cmdb.webshell.sessionNotFound`       | 会话不存在或绑定不匹配                           |
+| `business.cmdb.webshell.sessionExpired`        | 会话已关闭、过期或等待附加超时                   |
+| `business.cmdb.webshell.sessionUsed`           | 一次性 WebSocket 附加已被使用                    |
+| `business.cmdb.webshell.originDenied`          | WebSocket Origin 不在同源/允许列表               |
+| `business.cmdb.webshell.protocolInvalid`       | 未定义、超限或字段不合法的 WebShell 控制消息     |
+| `business.cmdb.webshell.tooManySessions`       | 单用户/单主机/全局并发会话达到上限               |
+| `business.cmdb.file.invalidPath`               | 虚拟路径不合法（相对路径、编码序列、控制字符等） |
+| `business.cmdb.file.pathEscape`                | 路径经规范化/符号链接解析后超出允许根目录        |
+| `business.cmdb.file.symlinkNotAllowed`         | 对符号链接执行修改或删除操作被拒绝               |
+| `business.cmdb.file.notFound`                  | 远程文件或目录不存在                             |
+| `business.cmdb.file.alreadyExists`             | 目标已存在且未允许覆盖，或创建/重命名冲突        |
+| `business.cmdb.file.directoryNotEmpty`         | 非空目录不允许删除                               |
+| `business.cmdb.file.notDirectory`              | 目标不是目录                                     |
+| `business.cmdb.file.isDirectory`               | 文件操作目标为目录                               |
+| `business.cmdb.file.tooLarge`                  | 超过上传或下载大小上限                           |
+| `business.cmdb.file.busy`                      | 文件操作并发达到上限                             |
+| `business.cmdb.file.permissionDenied`          | 远端 SFTP 权限拒绝                               |
+| `business.cmdb.file.operationFailed`           | 远端文件操作失败                                 |
+| `business.cmdb.file.unsupported`               | 不支持的文件类型或操作                           |
+
+这些 key 只包含稳定分类，不回传底层 SSH/SFTP 错误、凭据、主机密钥指纹、终端或文件内容；前端 5 locale 与后端 seed 同步维护。
+
 ## 6. 变更规则
 
 - 新增、重命名、废弃业务错误 key 时，优先修改本文，再同步回业务模块设计文档

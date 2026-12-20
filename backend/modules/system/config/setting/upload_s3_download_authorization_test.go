@@ -24,11 +24,12 @@ import (
 // and compat must keep working end to end.
 
 type fakeS3UploadClient struct {
-	content  []byte
-	isErr    bool
-	statHit  bool
-	getHit   bool
-	lastStat string
+	content           []byte
+	objectContentType string
+	isErr             bool
+	statHit           bool
+	getHit            bool
+	lastStat          string
 }
 
 func (f *fakeS3UploadClient) BucketExists(ctx context.Context, bucketName string) (bool, error) {
@@ -58,7 +59,11 @@ func (f *fakeS3UploadClient) StatScopedObject(ctx context.Context, bucketName, o
 	if f.isErr {
 		return minio.ObjectInfo{}, context.Canceled
 	}
-	return minio.ObjectInfo{Key: objectName, Size: int64(len(f.content)), ContentType: "application/octet-stream"}, nil
+	contentType := f.objectContentType
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	return minio.ObjectInfo{Key: objectName, Size: int64(len(f.content)), ContentType: contentType}, nil
 }
 
 type nopUploadReader struct{ *strings.Reader }
@@ -151,6 +156,30 @@ func TestServeUploadedFileS3_ObjectStoreErrorIsNotFound(t *testing.T) {
 
 	if !strings.Contains(recorder.Body.String(), "upload.file.not_found") {
 		t.Fatalf("object-store errors must not leak store internals, got %s", recorder.Body.String())
+	}
+}
+
+func TestServeUploadedFileS3_IgnoresHostileObjectContentType(t *testing.T) {
+	client := &fakeS3UploadClient{content: []byte("not-html"), objectContentType: "text/html"}
+	handler := newS3ServeTestHandler(t, client)
+
+	recorder := serveRequest(t, handler, &tenant.Context{TenantID: 101, Mode: tenant.ModeMulti}, "t101/general/x.png")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("own-tenant download must succeed, status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if got := recorder.Header().Get("Content-Type"); got != "image/png" {
+		t.Fatalf("proxy must derive content type from extension, got %q", got)
+	}
+	if got := recorder.Header().Get("Content-Disposition"); got != "" {
+		t.Fatalf("verified image extension must stay inline, got disposition %q", got)
+	}
+
+	pdfRecorder := serveRequest(t, handler, &tenant.Context{TenantID: 101, Mode: tenant.ModeMulti}, "t101/general/x.pdf")
+	if got := pdfRecorder.Header().Get("Content-Type"); got != "application/pdf" {
+		t.Fatalf("pdf proxy content type must be canonical, got %q", got)
+	}
+	if got := pdfRecorder.Header().Get("Content-Disposition"); got != "attachment" {
+		t.Fatalf("non-image proxy download must force attachment, got %q", got)
 	}
 }
 

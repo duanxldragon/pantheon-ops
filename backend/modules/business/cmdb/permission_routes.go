@@ -10,6 +10,13 @@ const (
 	cmdbHostCollectionRunsRoutePath = "/api/v1/business/cmdb/hosts/:id/collection-runs"
 	cmdbHostTrustKeyRoutePath       = "/api/v1/business/cmdb/hosts/:id/collect/trust-host-key"
 	cmdbHostBatchLabelsRoutePath    = "/api/v1/business/cmdb/hosts/batch/labels"
+	cmdbHostWebshellRoutePath       = "/api/v1/business/cmdb/hosts/:id/webshell/sessions"
+	cmdbHostWebshellAttachPath      = "/api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws"
+	cmdbHostFilesRoutePath          = "/api/v1/business/cmdb/hosts/:id/files"
+	cmdbHostFileDownloadPath        = "/api/v1/business/cmdb/hosts/:id/files/download"
+	cmdbHostFileUploadPath          = "/api/v1/business/cmdb/hosts/:id/files/upload"
+	cmdbHostFileDirsPath            = "/api/v1/business/cmdb/hosts/:id/files/directories"
+	cmdbHostFileRenamePath          = "/api/v1/business/cmdb/hosts/:id/files/rename"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -51,6 +58,20 @@ func registerHostPermissionRoutes() error {
 			{Method: "GET", Path: "/api/v1/business/cmdb/hosts/import-template"},
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts/import/preview"},
 			{Method: "POST", Path: "/api/v1/business/cmdb/hosts/import"},
+		}},
+		{Permission: "business:cmdb:host:webshell", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbHostWebshellRoutePath},
+			{Method: "GET", Path: cmdbHostWebshellAttachPath},
+		}},
+		{Permission: "business:cmdb:host:file-read", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbHostFilesRoutePath},
+			{Method: "GET", Path: cmdbHostFileDownloadPath},
+		}},
+		{Permission: "business:cmdb:host:file-write", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbHostFileUploadPath},
+			{Method: "POST", Path: cmdbHostFileDirsPath},
+			{Method: "POST", Path: cmdbHostFileRenamePath},
+			{Method: "DELETE", Path: cmdbHostFilesRoutePath},
 		}},
 		{Permission: "business:cmdb:group:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/groups"},

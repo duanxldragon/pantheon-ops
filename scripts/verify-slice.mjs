@@ -573,7 +573,10 @@ export async function executeSliceVerification(options) {
   }
 
   if (process.platform === 'win32' && fs.existsSync(MINGW_BIN)) {
-    mergedEnv.PATH = `${MINGW_BIN};${mergedEnv.PATH ?? ''}`;
+    const pathKeys = Object.keys(mergedEnv).filter((key) => key.toLowerCase() === 'path');
+    const currentPath = pathKeys.map((key) => mergedEnv[key]).find(Boolean) ?? '';
+    for (const key of pathKeys) delete mergedEnv[key];
+    mergedEnv.PATH = `${MINGW_BIN};${currentPath}`;
     mergedEnv.CGO_ENABLED = '1';
   }
   if (!mergedEnv.GOCACHE) {
@@ -632,6 +635,8 @@ export async function executeSliceVerification(options) {
     const sliceId = `${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
     let infra = null;
     let backendChild = null;
+    let lastBackendStderr = '';
+    let lastBackendStdout = '';
     const tmpDir = path.join(root, '.tmp');
     fs.mkdirSync(tmpDir, { recursive: true });
     const serverBin = path.join(
@@ -778,6 +783,7 @@ export async function executeSliceVerification(options) {
           };
 
           let backendStderr = '';
+          let lastBackendStdout = '';
           backendChild = spawn(serverBin, [], {
             cwd: backendDir,
             env: serverEnv,
@@ -788,6 +794,11 @@ export async function executeSliceVerification(options) {
           backendChild.stderr?.setEncoding('utf8');
           backendChild.stderr?.on('data', (chunk) => {
             backendStderr = (backendStderr + redactSecrets(chunk, secretValues)).slice(-8000);
+            lastBackendStderr = backendStderr;
+          });
+          backendChild.stdout?.setEncoding('utf8');
+          backendChild.stdout?.on('data', (chunk) => {
+            lastBackendStdout = (lastBackendStdout + redactSecrets(chunk, secretValues)).slice(-4000);
           });
 
           await waitForHttpOk(`http://127.0.0.1:${backendPort}/api/v1/health`, 90000).catch(async () => {
@@ -798,13 +809,17 @@ export async function executeSliceVerification(options) {
           for (const suiteName of plan.smokeSuites) {
             const rawCmd = frontendPkg[suiteName] ?? '';
             const usesSmokeRunner = rawCmd.includes('scripts/run-smoke-suite.mjs');
-            const npmArgs = usesSmokeRunner
-              ? ['run', suiteName, '--', '--port', String(vitePort), '--proxy-target', `http://127.0.0.1:${backendPort}`, '--api-base-url', `http://127.0.0.1:${backendPort}/api/v1`]
-              : ['run', suiteName];
+            // Runner options must be passed through environment: the package
+            // script already contains a `-- <spec>` separator, so appending
+            // runner flags after it would be forwarded to Playwright instead.
+            const npmArgs = ['run', suiteName];
+            const smokeEnv = usesSmokeRunner
+              ? { ...serverEnv, PANTHEON_SMOKE_WEB_PORT: String(vitePort) }
+              : serverEnv;
             const npmCmd = resolveNpmCommand(npmArgs);
             const smokeRes = await runHiddenCommand(npmCmd.command, npmCmd.args, {
               cwd: feDir,
-              env: serverEnv,
+              env: smokeEnv,
               secretValues,
               timeoutMs: 1200000,
             });
@@ -820,13 +835,18 @@ export async function executeSliceVerification(options) {
       }
     } catch (infraErr) {
       overallOk = false;
+      const infraMessage = infraErr instanceof Error ? infraErr.message : String(infraErr);
+      const diagnosticParts = [infraMessage];
+      if (lastBackendStderr) diagnosticParts.push(`Backend stderr:\n${lastBackendStderr}`);
+      if (lastBackendStdout) diagnosticParts.push(`Backend stdout tail:\n${lastBackendStdout}`);
+      const diagnostic = diagnosticParts.join('\n');
       steps.push({
         name: 'isolated-infra',
         command: 'provision isolated MySQL/Redis & backend stack',
         exitCode: 1,
         timedOut: false,
         durationMs: 0,
-        stderrTail: redactSecrets(infraErr instanceof Error ? infraErr.message : String(infraErr), secretValues),
+        stderrTail: redactSecrets(diagnostic, secretValues),
         stdoutTail: '',
       });
     } finally {

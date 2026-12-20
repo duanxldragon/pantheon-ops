@@ -38,6 +38,7 @@ export default defineConfig({
       '/api': {
         target: process.env.PANTHEON_API_PROXY_TARGET || 'http://127.0.0.1:8080',
         changeOrigin: true,
+        ws: true,
       },
     },
   },

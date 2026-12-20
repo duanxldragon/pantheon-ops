@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-13-file-manager",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-first-batch",
+    "consumerMainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/cmdb/filemanager ./modules/business/cmdb ./modules/business/shared/remoteaccess",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "filemanager service/handler、CMDB requestlimits 路由策略测试与 remoteaccess SFTP PASS：流式上传下载、原子临时文件与清理、冲突/overwrite、路径/编码/符号链接拒绝、非空目录/根拒绝、权限与错误 key；复审修复后 `TestRemoteAuditRoutesAreMetadataOnly` 验证 WebShell/文件管理 8 条路由 metadata-only Base Audit 且 JSON 上传体不进入 system_log_oper。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0；CMDB Vitest 含 file-manager-modal.test.tsx 全部 PASS（浏览/上传进度取消/确认/空态/错误态/权限）。"
+    },
+    {
+      "command": "cd frontend && npm run test:unit && npm run build",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "全量 unit 与 build（含全部 prebuild 契约检查）PASS。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "18 步全绿；真实后端 Playwright CMDB smoke 15 passed (1.3m)，验证文件管理入口/错误/重试态；截图归档 ui/cmdb-host-file-manager-entry.png。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux SFTP：mkdir/列目录/Unicode 文件 35B 上传下载字节一致/覆盖确认/重命名/冲突拒绝/12MiB SHA-256 一致/../、%2e%2e、双重编码拒绝/真实符号链接列出下载上传删除拒绝/非空目录删除拒绝/远端清理通过。"
+    }
+  ],
+  "knownGaps": [
+    "共享靶机未执行 256MiB 上限边界与人为传输中断；由自动化测试（内存 SFTP 失败注入/超限/中断清理）覆盖，共享靶机仅执行 12MiB 真实大文件传输。",
+    "Playwright 浏览器端未直连真实 Linux 主机执行完整上传/下载 UI 流程；由 Vitest 组件测试、真实后端入口/错误态 smoke 与真机 SFTP API 验收组合覆盖。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-13-file-manager.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/EXECUTION_QUEUE.md"
+    ]
+  }
+}

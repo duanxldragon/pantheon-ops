@@ -8,34 +8,37 @@ import (
 )
 
 const (
-	cmdbModuleKey           = "business.cmdb"
-	cmdbHostMenuKey         = "operations.cmdb.host.menu"
-	cmdbHostPermDetailKey   = "business.cmdb.host.permission.detail"
-	cmdbHostPermCreateKey   = "business.cmdb.host.permission.create"
-	cmdbHostPermUpdateKey   = "business.cmdb.host.permission.update"
-	cmdbHostPermDeleteKey   = "business.cmdb.host.permission.delete"
-	cmdbHostPermCollectKey  = "business.cmdb.host.permission.collect"
-	cmdbHostPermStatusKey   = "business.cmdb.host.permission.status"
-	cmdbHostPermTrustKeyKey = "business.cmdb.host.permission.trustKey"
-	cmdbHostPermExportKey   = "business.cmdb.host.permission.export"
-	cmdbHostPermImportKey   = "business.cmdb.host.permission.import"
-	cmdbGroupMenuKey        = "operations.cmdb.group.menu"
-	cmdbGroupPermDetailKey  = "business.cmdb.group.permission.detail"
-	cmdbGroupPermCreateKey  = "business.cmdb.group.permission.create"
-	cmdbGroupPermUpdateKey  = "business.cmdb.group.permission.update"
-	cmdbGroupPermDeleteKey  = "business.cmdb.group.permission.delete"
-	cmdbGroupPermExportKey  = "business.cmdb.group.permission.export"
-	cmdbGroupPermImportKey  = "business.cmdb.group.permission.import"
-	cmdbLabelMenuKey        = "operations.cmdb.label.menu"
-	cmdbLabelPermCreateKey  = "business.cmdb.label.permission.create"
-	cmdbLabelPermUpdateKey  = "business.cmdb.label.permission.update"
-	cmdbLabelPermDeleteKey  = "business.cmdb.label.permission.delete"
-	cmdbLabelPermExportKey  = "business.cmdb.label.permission.export"
-	cmdbLabelPermImportKey  = "business.cmdb.label.permission.import"
-	cmdbMenuKey             = "operations.cmdb.menu"
-	cmdbHostListRoute       = "cmdb-host-list"
-	cmdbGroupListRoute      = "cmdb-group-list"
-	cmdbLabelListRoute      = "cmdb-label-list"
+	cmdbModuleKey            = "business.cmdb"
+	cmdbHostMenuKey          = "operations.cmdb.host.menu"
+	cmdbHostPermDetailKey    = "business.cmdb.host.permission.detail"
+	cmdbHostPermCreateKey    = "business.cmdb.host.permission.create"
+	cmdbHostPermUpdateKey    = "business.cmdb.host.permission.update"
+	cmdbHostPermDeleteKey    = "business.cmdb.host.permission.delete"
+	cmdbHostPermCollectKey   = "business.cmdb.host.permission.collect"
+	cmdbHostPermStatusKey    = "business.cmdb.host.permission.status"
+	cmdbHostPermTrustKeyKey  = "business.cmdb.host.permission.trustKey"
+	cmdbHostPermExportKey    = "business.cmdb.host.permission.export"
+	cmdbHostPermImportKey    = "business.cmdb.host.permission.import"
+	cmdbHostPermWebshellKey  = "business.cmdb.host.permission.webshell"
+	cmdbHostPermFileReadKey  = "business.cmdb.host.permission.fileRead"
+	cmdbHostPermFileWriteKey = "business.cmdb.host.permission.fileWrite"
+	cmdbGroupMenuKey         = "operations.cmdb.group.menu"
+	cmdbGroupPermDetailKey   = "business.cmdb.group.permission.detail"
+	cmdbGroupPermCreateKey   = "business.cmdb.group.permission.create"
+	cmdbGroupPermUpdateKey   = "business.cmdb.group.permission.update"
+	cmdbGroupPermDeleteKey   = "business.cmdb.group.permission.delete"
+	cmdbGroupPermExportKey   = "business.cmdb.group.permission.export"
+	cmdbGroupPermImportKey   = "business.cmdb.group.permission.import"
+	cmdbLabelMenuKey         = "operations.cmdb.label.menu"
+	cmdbLabelPermCreateKey   = "business.cmdb.label.permission.create"
+	cmdbLabelPermUpdateKey   = "business.cmdb.label.permission.update"
+	cmdbLabelPermDeleteKey   = "business.cmdb.label.permission.delete"
+	cmdbLabelPermExportKey   = "business.cmdb.label.permission.export"
+	cmdbLabelPermImportKey   = "business.cmdb.label.permission.import"
+	cmdbMenuKey              = "operations.cmdb.menu"
+	cmdbHostListRoute        = "cmdb-host-list"
+	cmdbGroupListRoute       = "cmdb-group-list"
+	cmdbLabelListRoute       = "cmdb-label-list"
 )
 
 type cmdbMenuSeed struct {
@@ -86,6 +89,9 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-host-trust-key", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermTrustKeyKey, Perms: "business:cmdb:host:trust-key", Type: "F", Module: cmdbModuleKey, Sort: 9},
 		{Key: "operations-cmdb-host-export", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermExportKey, Perms: "business:cmdb:host:export", Type: "F", Module: cmdbModuleKey, Sort: 7},
 		{Key: "operations-cmdb-host-import", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermImportKey, Perms: "business:cmdb:host:import", Type: "F", Module: cmdbModuleKey, Sort: 8},
+		{Key: "operations-cmdb-host-webshell", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermWebshellKey, Perms: "business:cmdb:host:webshell", Type: "F", Module: cmdbModuleKey, Sort: 10},
+		{Key: "operations-cmdb-host-file-read", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermFileReadKey, Perms: "business:cmdb:host:file-read", Type: "F", Module: cmdbModuleKey, Sort: 11},
+		{Key: "operations-cmdb-host-file-write", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermFileWriteKey, Perms: "business:cmdb:host:file-write", Type: "F", Module: cmdbModuleKey, Sort: 12},
 		{
 			Key:       "operations-cmdb-group",
 			ParentKey: "cmdb",
@@ -432,6 +438,12 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermExportKey, Value: "Export host assets"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermImportKey, Value: "导入主机"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermImportKey, Value: "Import hosts"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermWebshellKey, Value: "访问 WebShell"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermWebshellKey, Value: "Access WebShell"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermFileReadKey, Value: "浏览与下载主机文件"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermFileReadKey, Value: "Browse and download host files"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermFileWriteKey, Value: "管理主机文件"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermFileWriteKey, Value: "Manage host files"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbGroupPermDetailKey, Value: "查看主机分组"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbGroupPermDetailKey, Value: "View host groups"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbGroupPermCreateKey, Value: "新增主机分组"},
@@ -498,6 +510,71 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.statusInvalid", Value: "Invalid status (enabled/disabled)"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.optionsRequiredForEnum", Value: "枚举模式下选项不能为空"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.optionsRequiredForEnum", Value: "Options are required for enum mode"},
+		// Remote access, WebShell and host file manager error keys (zh-CN / en-US).
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialRequired", Value: "主机未配置远程访问凭据"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialRequired", Value: "No remote credential is configured for this host"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialNotFound", Value: "凭据不存在或无权访问"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialNotFound", Value: "Credential was not found or is not accessible"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialInactive", Value: "凭据已停用"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialInactive", Value: "Credential is disabled"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialUnsupported", Value: "凭据认证方式不受支持"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialUnsupported", Value: "Credential authentication mode is not supported"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialInvalid", Value: "凭据内容无效或无法解析"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialInvalid", Value: "Credential material is invalid or cannot be parsed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.credentialResolveFailed", Value: "凭据解析失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.credentialResolveFailed", Value: "Failed to resolve credential"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.hostKeyRequired", Value: "主机尚未信任 SSH 主机密钥指纹"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.hostKeyRequired", Value: "The host has no trusted SSH host-key fingerprint"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.hostKeyMismatch", Value: "SSH 主机密钥指纹不匹配，连接已拒绝"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.hostKeyMismatch", Value: "SSH host-key fingerprint mismatch; connection rejected"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.authFailed", Value: "SSH 认证失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.authFailed", Value: "SSH authentication failed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.networkFailed", Value: "主机网络不可达"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.networkFailed", Value: "Host network is unreachable"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.timeout", Value: "远程操作超时"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.timeout", Value: "Remote operation timed out"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.cancelled", Value: "远程操作已取消"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.cancelled", Value: "Remote operation was cancelled"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.remote.connectionFailed", Value: "SSH 连接失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.remote.connectionFailed", Value: "SSH connection failed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.sessionNotFound", Value: "WebShell 会话不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.sessionNotFound", Value: "WebShell session was not found"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.sessionExpired", Value: "WebShell 会话已过期或关闭"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.sessionExpired", Value: "WebShell session has expired or closed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.sessionUsed", Value: "WebShell 会话已被使用"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.sessionUsed", Value: "WebShell session has already been used"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.originDenied", Value: "WebShell 请求来源不被允许"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.originDenied", Value: "WebShell request origin is not allowed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.protocolInvalid", Value: "WebShell 协议消息无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.protocolInvalid", Value: "WebShell protocol message is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.webshell.tooManySessions", Value: "WebShell 并发会话数已达上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.webshell.tooManySessions", Value: "WebShell concurrency limit reached"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.invalidPath", Value: "文件路径无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.invalidPath", Value: "File path is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.pathEscape", Value: "路径超出允许访问的根目录"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.pathEscape", Value: "Path escapes the allowed root directory"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.symlinkNotAllowed", Value: "不允许通过符号链接执行该操作"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.symlinkNotAllowed", Value: "This operation is not allowed on symbolic links"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.notFound", Value: "文件或目录不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.notFound", Value: "File or directory was not found"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.alreadyExists", Value: "目标文件或目录已存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.alreadyExists", Value: "Target file or directory already exists"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.directoryNotEmpty", Value: "目录非空，不能删除"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.directoryNotEmpty", Value: "Directory is not empty and cannot be deleted"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.notDirectory", Value: "目标不是目录"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.notDirectory", Value: "Target is not a directory"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.isDirectory", Value: "目标是目录"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.isDirectory", Value: "Target is a directory"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.tooLarge", Value: "文件超过大小限制"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.tooLarge", Value: "File exceeds the size limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.busy", Value: "文件操作并发数已达上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.busy", Value: "File operation concurrency limit reached"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.permissionDenied", Value: "没有远程文件操作权限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.permissionDenied", Value: "Remote file permission denied"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.operationFailed", Value: "远程文件操作失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.operationFailed", Value: "Remote file operation failed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.unsupported", Value: "不支持该文件类型或操作"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.unsupported", Value: "Unsupported file type or operation"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "字典模式下字典编码不能为空"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "Dict code is required for dict mode"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出标签失败"},

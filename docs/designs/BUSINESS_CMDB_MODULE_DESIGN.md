@@ -740,3 +740,42 @@ CMDB 模块需要以下 seed：
 
 - `../../../pantheon-base/docs/acceptances/ACCEPTANCE_CHECKLIST.md`
 - `../../../pantheon-base/docs/acceptances/BUSINESS_MODULE_ACCEPTANCE_MATRIX.md`
+
+# 16. 远程访问、WebShell 与主机文件管理（Phase 3 第一批）
+
+## 16.1 模块边界
+
+- `backend/modules/business/shared/remoteaccess` 是 Ops 内部共享技术能力，按调用方拆分 `ShellSessionProvider` 与 `RemoteFileProvider`，不依赖 CMDB/Deploy/FileDist 业务模块。
+- CMDB 业务入口位于 `cmdb/webshell`、`cmdb/filemanager` 与 `cmdb/remote`（元数据事件）；仅依赖 host 资源解析与 credential resolver，不依赖 Deploy/FileDist 业务实现。
+- SSH、SFTP、WebShell、主机凭据与主机指纹不进入 `pantheon-base`。
+
+## 16.2 安全与凭据
+
+- 每个入口经 Base 认证、租户上下文、RBAC 权限与 DataScope 中间件；业务层再次按主机 ID 解析可见主机。
+- 凭据只按主机 `default_credential_ref_id` 通过 `business/credential` 解析；缺失、停用、不支持方式、解密/解析失败均 fail-closed，不回退请求体或主机明文密码。
+- Host Key 必须与主机已信任 SHA256 指纹严格一致；缺失或变化拒绝连接并记录 `security.host_key` 事件，无 `InsecureIgnoreHostKey`、自动信任或关闭校验路径。
+- 连接/握手/文件操作/传输有超时，会话有绑定超时、空闲超时、最大时长；会话与文件操作分别有并发与大小上限。
+
+## 16.3 API 与 WebShell 协议
+
+- `POST /api/v1/business/cmdb/hosts/:id/webshell/sessions` 创建绑定认证用户、租户、主机的待附加会话（SSH PTY 在返回前建立，凭据/Host Key 错误同步返回）。
+- `GET /api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws` 一次性附加；握手前校验身份、租户、DataScope、主机可见性、权限、Origin（`PANTHEON_ALLOWED_ORIGINS` 或同源）与会话绑定。
+- 协议：服务端→客户端 Binary 帧为 PTY 原始输出；Text 帧为 JSON 控制 `{type:"ready"|"exit"|"error"|"pong", ...}`。客户端→服务端仅 Text JSON：`input`（data ≤ 16 KiB）、`resize`（cols 20..500、rows 5..200）、`ping`、`close`；未知字段/类型/超限按协议错误关闭并记录 `webshell.protocol_violation`。
+- 浏览器断线、主动关闭、空闲/最大时长、SSH 无提示退出与服务端关闭均关闭 WebSocket、SSH session 与底层连接；不支持录屏、回放、多人共享或断线恢复。
+- 认证、租户、DataScope、主机可见性、RBAC 权限与 Origin 在会话创建和 WebSocket 附加握手时校验；已附加会话不周期复查登出或权限撤销，暴露窗口由最大时长（默认 25 分钟）与空闲超时（默认 5 分钟）限制；会话中途强制失效/管理端踢出不在本批范围。
+
+## 16.4 文件管理 API 与路径策略
+
+- `GET /hosts/:id/files?path=`（列表）、`GET /hosts/:id/files/download?path=`（流式下载）、`POST /hosts/:id/files/upload?path=&overwrite=`（raw body 流式上传）、`POST /hosts/:id/files/directories` `{path}`、`POST /hosts/:id/files/rename` `{from,to}`、`DELETE /hosts/:id/files?path=`。
+- 允许根为 SFTP 登录主目录（`RealPath(".")`）。虚拟路径必须为规范绝对路径，拒绝 `..`/`.`/空段、反斜杠、控制字符与百分号编码序列；解析后逐级 RealPath 并以路径段前缀校验处于根内，防止符号链接逃逸。
+- 上传写同目录随机临时文件后原子重命名提交；冲突默认拒绝，显式 `overwrite=true` 才覆盖；失败/中断清理临时文件。非空目录、根目录、符号链接的修改/删除拒绝，不做递归删除。
+- 文件操作超时截止时间会传递到 SFTP 底层连接，取消/断开会关闭在途连接以中断阻塞的 SFTP 初始化与读写；被中断上传的临时文件通过新的有界连接清理。
+- 下载流式输出 `application/octet-stream` 与经过清理的 `Content-Disposition`，按元数据设置 `Content-Length`；不将大文件整体读入内存；流式读取同时累计字节数，超过下载上限即中止。
+- 上传/下载路由注册精确的 Base `requestlimits` 策略（路径、body 上限 256 MiB、Timeout 15 分钟等），未注册路由保持默认 10 MiB / 30 秒。
+
+## 16.5 权限、审计与迁移
+
+- 权限键：`business:cmdb:host:webshell`（创建会话 + WebSocket 附加）、`business:cmdb:host:file-read`（列表/下载）、`business:cmdb:host:file-write`（上传/建目录/重命名/删除）；后端路由绑定、菜单 seed、前端权限声明与 i18n 一致。
+- 迁移 `000055_cmdb_host_remote_event` 创建 `biz_cmdb_host_remote_event`；只记录租户、主机、操作者、会话 ID、事件类型、操作、虚拟路径/目标路径（截断）、结果、稳定错误键、字节数、耗时与时间。
+- 事件表与日志不记录凭据、私钥、终端输入输出、文件内容或目标地址；WebShell 与文件管理路由注册为 Base Audit metadata-only 策略，中间件不读取/不落盘上传与请求体，Base Audit 仅记录操作摘要元数据。事件写入脱离请求取消并保留租户上下文，客户端断开/超时后的失败与取消事件仍会被记录。
+- 前端主机详情提供 WebShell 与文件管理入口弹窗，复用 Design System 组件与 5 locale i18n；覆盖连接/断开/失败/重连告知、目录加载/空/错误/刷新、上传下载进度与取消、覆盖/删除二次确认与只读权限隐藏写操作。

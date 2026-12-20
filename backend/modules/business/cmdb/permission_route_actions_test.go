@@ -6,9 +6,11 @@ import (
 
 	"github.com/casbin/casbin/v2"
 	"github.com/casbin/casbin/v2/model"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/label"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/gin-gonic/gin"
 )
@@ -41,7 +43,7 @@ func TestCMDBRegisteredActionsDoNotGrantOtherEndpoints(t *testing.T) {
 			assertCMDBPolicyRemovalAndWildcard(t, enforcer, policies)
 		})
 	}
-	if registeredKeys != 23 {
+	if registeredKeys != 26 {
 		t.Fatalf("unexpected CMDB active key coverage: %d", registeredKeys)
 	}
 }
@@ -52,6 +54,8 @@ func collectActualCMDBRoutes() map[permissionroutes.Route]bool {
 	host.NewHostHandler(nil).RegisterRoutes(routes)
 	group.NewGroupHandler(nil).RegisterRoutes(routes)
 	label.NewLabelHandler(nil).RegisterRoutes(routes)
+	webshell.NewHandler(nil).RegisterRoutes(routes)
+	filemanager.NewHandler(nil).RegisterRoutes(routes)
 	actual := make(map[permissionroutes.Route]bool)
 	for _, route := range router.Routes() {
 		actual[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true

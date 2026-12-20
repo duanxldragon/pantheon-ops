@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-13-file-manager",
+  "title": "CMDB-13 主机文件管理（SFTP 流式文件闭环）",
+  "goal": "基于 CMDB-11 RemoteFileProvider 在主机详情页交付单主机文件管理：目录浏览/导航/刷新、流式上传下载、mkdir/重命名/删除、服务端路径/符号链接安全、权限审计与前端进度/二次确认。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/cmdb",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-11-remote-access"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-13-file-manager.task.md",
+  "baseline": {
+    "mainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    ".harness/CMDB_Phase3_First_Batch_Task_Pack.md"
+  ],
+  "scope": {
+    "in": [
+      "新增 backend/modules/business/cmdb/filemanager：列表/下载/raw-body 上传/创建目录/重命名/删除 API，逐入口租户/DataScope/主机资源权限校验。",
+      "路径规范化、RealPath 根内校验、符号链接逃逸防护、临时文件原子提交、默认冲突拒绝与显式 overwrite、非空目录/符号链接删除拒绝。",
+      "路由注册精确 Base requestlimits 策略（body 上限/超时），绑定 file-read / file-write 权限，记录元数据事件。",
+      "新增前端 CmdbFileManagerModal：目录表格/路径导航/刷新、上传下载进度与取消、覆盖/删除确认、重命名/新建目录，按权限隐藏写操作。"
+    ],
+    "out": [
+      "在线文本编辑、全文搜索、文件同步、跨主机复制、批量分发、FileDist 业务集成、版本管理/回收站/ACL 管理器。",
+      "递归删除或覆盖符号链接/目标冲突。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/filemanager/{dto,service,handler}.go",
+      "backend/modules/business/cmdb/filemanager/handler_test.go",
+      "frontend/src/modules/business/cmdb/host/CmdbFileManagerModal.tsx",
+      "frontend/tests/unit/business/cmdb/file-manager-modal.test.tsx"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{module.go,permission_routes.go,permission_routes_test.go,seeds_test.go,remote_access.go}",
+      "backend/modules/business/cmdb/request_limits.go",
+      "backend/modules/business/opsinit/opsinit.go",
+      "frontend/src/modules/business/cmdb/host/{CmdbHostDetail.tsx,api.ts}",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css}",
+      "frontend/src/modules/business/cmdb/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "business-overlay.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "历史归档 evidence",
+      "未跟踪的 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/cmdb",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 列表、下载流、上传流、创建目录、重命名、删除在授权主机上工作；非法路径/编码绕过/符号链接逃逸拒绝。",
+    "A2 上传使用同目录临时文件原子提交，失败/超限/中断清理临时文件；默认冲突拒绝，overwrite 显式确认后覆盖。",
+    "A3 非空目录删除拒绝、符号链接修改/删除拒绝、大小/超时/并发限制生效；错误/事件不含文件内容或凭据。",
+    "A4 前端入口与写操作按权限控制，具备 loading/empty/error/进度/取消/确认与 5 locale 文案；requestlimits 路由策略与真实路由校验通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go test -count=1 ./modules/business/cmdb/filemanager ./modules/business/cmdb",
+      "cd backend && PATH=D:\\msys64\\mingw64\\bin;... CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/filemanager ./modules/business/cmdb",
+      "cd frontend && npm run type-check && npx eslint src/modules/business/cmdb tests/unit/business/cmdb tests/smoke/business/cmdb && npx vitest run tests/unit/business/cmdb"
+    ],
+    "runtimeEvidence": [
+      "共享远程访问技术测试、WebShell/文件管理前后端测试、真实本地后端 Playwright smoke、可用 Linux 目标的真实 SSH/WebShell/SFTP 验收记录。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只在 Ops 业务共享层/CMDB 与前端业务 overlay 实现，最小复用 credential/host/Design System/i18n，严格 fail-closed 与资源清理。",
+    "reviewerPosture": [
+      "独立只读审查安全边界与凭据/Host Key/路径清理",
+      "核对 Base 未被写入业务能力",
+      "核对证据真实性与残留 gap"
+    ]
+  },
+  "humanGates": [
+    "维护者已确认 Phase 0 设计报告与 Phase 3 第一批实施计划；Base 通用 requestlimits 变更已按 Base-first 发布 v0.26.5。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-13-file-manager.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-13-file-manager/EXECUTION_QUEUE.md"
+    ]
+  }
+}

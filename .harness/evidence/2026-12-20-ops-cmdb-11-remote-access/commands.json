@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-11-remote-access",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-first-batch",
+    "consumerMainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 ./modules/business/shared/remoteaccess ./modules/business/cmdb/remote",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "MinGW64 CGO -race PASS：SSH Host Key 缺失/不匹配/轮换、凭据 fail-closed、超时/取消/并发/会话上限、真实本地 PTY、内存 SFTP 列目录/流式读写/路径穿越与编码绕过/符号链接逃逸/非空目录/冲突/原子临时文件上传与清理、metadata-only 事件；复审修复后补充 SFTP 初始化/RealPath 停滞 timeout/cancel、取消上下文事件不丢失、累计下载上限、上传 body 错误分类回归测试。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "CMDB 根包、remote、webshell、filemanager、host、group、label 与 opsinit 组合测试 PASS；路由权限绑定、请求限制策略注册与凭据适配器校验通过。"
+    },
+    {
+      "command": "cd backend && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/... ./modules/business/opsinit/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "0 issues。"
+    },
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "全量后端编译通过（含 sentinel key 注释与 race 测试使用的新依赖）。"
+    },
+    {
+      "command": "node .tmp/live-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux 验收见 2026-12-20-ops-cmdb-phase3-batch1-acceptance/real-linux：31/31 checks PASS；真实 Host Key 信任下 WebShell/SFTP 与凭据停用/错误密码 fail-closed 均通过。脚本已归档于该 evidence 目录。"
+    },
+    {
+      "command": "npm run check:business-boundaries && npm run check:boundaries && npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "模块边界通过：pantheon-base 未引入 SSH/SFTP/WebShell/CMDB 业务实现；CMDB 不依赖 Deploy/FileDist 业务实现；overlay 声明齐全。"
+    }
+  ],
+  "knownGaps": [
+    "共享验收 Linux 靶机不可执行破坏性测试：真实 Host Key 轮换/清除指纹、SSH 服务停止、网络中断/超时与长时间空闲/最大时长等待未在真机执行，由 shared/remoteaccess 自动化测试（含可控假 SSH 服务端）覆盖；待专用隔离靶机补真机破坏性验收。",
+    "真实 Linux 上 256MiB 上限边界传输未执行（共享靶机仅执行 12MiB 真实传输），上限与超限清理由自动化测试覆盖。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-11-remote-access/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-11-remote-access.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-11-remote-access/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-11-remote-access/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-11-remote-access/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-11-remote-access/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-11-remote-access/EXECUTION_QUEUE.md"
+    ]
+  }
+}

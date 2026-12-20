@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-v0265-foundation-consume",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-first-batch",
+    "consumerMainCommit": "1fc10f2f37889893723856ac560625b731e9947f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.5",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "消费官方 GitHub Release：annotation tag pantheon-base-v0.26.5 -> 767ec3eb13ce33baafb31a30213b16977308039a；校验并锁定 4 个资产 SHA-256（bundle cac820be...92bdd、repo.tar b8da8b63...88f9c），更新 foundation-release.lock.json。"
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay && npm run check:business-overlay && npm run check:shared-drift -- --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "官方锁定快照 clean rebuild 后 Ops overlay 完整（含 xterm lock、000054/000055 迁移与 shared/remoteaccess）；overlay 契约与 shared-drift 通过。"
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "根仓库 overlay 契约通过；business-overlay.json 已声明迁移与 repositoryOverlayPaths。"
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "重试一次通过（首次 GitHub API EOF 为瞬时网络错误）：963 shared files compared, 953 identical, 10 allowlisted drift, 508 business-overlay files skipped, 40 derived migrations verified。"
+    },
+    {
+      "command": "npm run check:inheritance-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "继承合同 0 findings；Base 锁定快照与 Ops 业务边界一致。"
+    },
+    {
+      "command": "npm run check:method-consumption",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "方法消费 receipt 与 overlay 未变更冲突。"
+    }
+  ],
+  "knownGaps": [],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-v0265-foundation-consume/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-v0265-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-v0265-foundation-consume/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-v0265-foundation-consume/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-v0265-foundation-consume/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-v0265-foundation-consume/plan.md",
+      ".harness/tasks/2026-12-20-ops-v0265-foundation-consume/EXECUTION_QUEUE.md"
+    ]
+  }
+}

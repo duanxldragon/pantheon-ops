@@ -322,3 +322,41 @@ Verify `DataScopeReq + WithDataScope`, `dept_id` filtering, business menu placem
 ### 15.8 Group Data Scope and Permission Closure
 
 Verify visible-host-only member calculations, condition validation, tree behavior, audit actions, independent permissions, and canonical Group/Label keys.
+
+# 16. Remote Access, WebShell and Host File Manager (Phase 3 First Batch)
+
+## 16.1 Module Boundaries
+
+- `backend/modules/business/shared/remoteaccess` is an Ops-owned shared technical layer split into call-site-specific `ShellSessionProvider` and `RemoteFileProvider` interfaces; it does not import CMDB/Deploy/FileDist business modules.
+- CMDB business entry points live in `cmdb/webshell`, `cmdb/filemanager` and `cmdb/remote` (metadata-only events). They use host resource resolution and the credential resolver only, never Deploy/FileDist business implementations.
+- SSH, SFTP, WebShell, host credentials and host fingerprints never enter `pantheon-base`.
+
+## 16.2 Security and Credentials
+
+- Every endpoint runs behind Base authentication, tenant context, RBAC permission and DataScope middleware; business layers re-resolve the host by ID inside that scope.
+- Credentials are resolved only through the host's `default_credential_ref_id` and `business/credential`; missing, inactive, unsupported, decrypt/resolve failures fail closed with no request-body or plaintext-host fallback.
+- Host keys must exactly match the host's trusted SHA256 fingerprint; missing or changed fingerprints reject the connection and record a `security.host_key` event. There is no `InsecureIgnoreHostKey`, auto-trust or verification-disable path.
+- Connect, handshake, file-operation and transfer timeouts are bounded; sessions have attach, idle and maximum-duration limits; sessions and file operations have concurrency and size limits.
+
+## 16.3 API and WebShell Protocol
+
+- `POST /api/v1/business/cmdb/hosts/:id/webshell/sessions` creates a pending session bound to the authenticated user, tenant and host; the SSH PTY is opened before returning so credential/host-key failures surface synchronously.
+- `GET /api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws` performs a one-time attach. Before upgrade it validates identity, tenant, DataScope, host visibility, permission, Origin (`PANTHEON_ALLOWED_ORIGINS` or same-origin) and session binding.
+- Protocol: server-to-client binary frames carry raw PTY output; text frames carry JSON controls `{type:"ready"|"exit"|"error"|"pong", ...}`. Client-to-server messages are text JSON only: `input` (data ≤ 16 KiB), `resize` (cols 20..500, rows 5..200), `ping` and `close`. Unknown fields/types or oversized messages close the connection as a protocol violation and record `webshell.protocol_violation`.
+- Browser disconnect, user close, idle/max duration, remote shell exit and server shutdown close WebSocket, SSH session and underlying connection. Recording, replay, multi-user sharing and reconnect resume are intentionally out of scope.
+- Authentication, tenant, DataScope, host visibility, RBAC permission and Origin are checked at session creation and WebSocket attach handshake; an attached session is not periodically re-checked for logout or permission revocation. Exposure is bounded by max duration (25 minutes default) and idle timeout (5 minutes default); mid-session forced revocation/admin kick is out of scope for this batch.
+
+## 16.4 File Manager API and Path Policy
+
+- `GET /hosts/:id/files?path=`, `GET /hosts/:id/files/download?path=`, `POST /hosts/:id/files/upload?path=&overwrite=` (raw-body streaming), `POST /hosts/:id/files/directories` `{path}`, `POST /hosts/:id/files/rename` `{from,to}`, `DELETE /hosts/:id/files?path=`.
+- The allowed root is the SFTP login home directory (`RealPath(".")`). Virtual paths must be canonical absolute paths; `..`/`.`/empty segments, backslashes, control characters and percent-encoded sequences are rejected. Resolution uses RealPath and path-segment root checks to prevent symlink escape.
+- Uploads stream into a random temporary file in the destination directory and commit with an atomic rename; conflicts are rejected unless `overwrite=true`. Failures/cancellations clean up temporary files; operation deadlines are carried to the SFTP transport, cancellation/disconnect closes the in-flight connection to interrupt blocked SFTP initialization and I/O, and interrupted-upload temporary files are cleaned up over a fresh bounded connection. Root, non-empty directories and symbolic-link mutations/deletions are rejected; no recursive delete.
+- Downloads stream `application/octet-stream` with a sanitized `Content-Disposition` and metadata `Content-Length`; files are never fully buffered in memory, and cumulative streamed bytes are capped by the download limit.
+- Upload/download routes register exact Base `requestlimits` policies (path, 256 MiB body cap, 15-minute timeout, etc.); unregistered routes keep the 10 MiB / 30-second defaults.
+
+## 16.5 Permissions, Audit and Migration
+
+- Permission keys: `business:cmdb:host:webshell` (session create + WebSocket attach), `business:cmdb:host:file-read` (list/download), `business:cmdb:host:file-write` (upload/mkdir/rename/delete), consistent across backend route bindings, menu seeds, frontend permission declarations and i18n.
+- Migration `000055_cmdb_host_remote_event` creates `biz_cmdb_host_remote_event` containing tenant, host, actor, session ID, event kind, operation, truncated virtual/target paths, result, stable error key, bytes, duration and timestamp only.
+- Events and logs never include credentials, private keys, terminal input/output, file content or target addresses. WebShell and file-manager routes are registered with Base Audit metadata-only policy so the middleware never reads or persists upload/request bodies; Base Audit records operation summary metadata only. Event writes detach request cancellation while preserving tenant context so failure/cancellation outcomes still persist after disconnect or timeout.
+- Host detail provides WebShell and file manager modals using Design System components and 5-locale i18n, covering connecting/disconnected/error/reconnect notice, directory loading/empty/error/refresh, upload/download progress and cancellation, overwrite/delete confirmation, and hiding write actions without permission.

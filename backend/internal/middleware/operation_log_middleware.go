@@ -30,6 +30,13 @@ type operationLogWriter struct {
 	body *operationLogBuffer
 }
 
+// Unwrap exposes the wrapped writer to http.ResponseController so streaming
+// handlers downstream of OperationLogMiddleware can still adjust deadlines
+// and flush through the original connection.
+func (w operationLogWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 const (
 	operationLogTitleKey        = "operationLog.title"
 	operationLogBusinessTypeKey = "operationLog.businessType"

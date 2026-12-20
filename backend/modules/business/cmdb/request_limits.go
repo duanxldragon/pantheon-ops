@@ -1,0 +1,75 @@
+package cmdb
+
+import (
+	"time"
+
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
+)
+
+// RegisterRemoteRequestLimits declares the bounded Base request limits for the
+// CMDB WebShell and file manager routes. Unregistered routes keep Base's
+// 10 MiB body cap and 30-second context/connection defaults.
+func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
+	normalized := limits.WithDefaults()
+	shortTimeout := 60 * time.Second
+	type declaration struct {
+		method   string
+		template string
+		policy   requestlimits.Policy
+	}
+	declarations := []declaration{
+		{
+			method:   "POST",
+			template: cmdbHostWebshellRoutePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostWebshellAttachPath,
+			policy:   requestlimits.Policy{Timeout: normalized.ShellMaxDuration + time.Minute},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostFilesRoutePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostFileDownloadPath,
+			policy:   requestlimits.Policy{Timeout: normalized.FileTransferTimeout},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostFileUploadPath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: normalized.MaxUploadBytes,
+				Timeout:      normalized.FileTransferTimeout,
+			},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostFileDirsPath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostFileRenamePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "DELETE",
+			template: cmdbHostFilesRoutePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+	}
+	for _, item := range declarations {
+		if err := requestlimits.Register(requestlimits.Route{
+			Method:   item.method,
+			Template: item.template,
+		}, item.policy); err != nil {
+			return err
+		}
+	}
+	return nil
+}
