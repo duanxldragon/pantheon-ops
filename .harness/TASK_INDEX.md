@@ -2,7 +2,7 @@
 
 由 `.harness/tasks/*/manifest.json` 生成；仅展示当前任务树。状态以 manifest 为准，completed 不代表产品或生产验收。
 
-planned: 0 · in-progress: 0 · completed: 157 · abandoned: 2（当前树共 159 项；不统计月度归档）
+planned: 0 · in-progress: 0 · completed: 158 · abandoned: 2（当前树共 160 项；不统计月度归档）
 
 | 当前任务 | 状态 | 优先级 | 最新证据 |
 | --- | --- | --- | --- |

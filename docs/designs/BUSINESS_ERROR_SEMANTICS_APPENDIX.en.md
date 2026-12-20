@@ -283,6 +283,26 @@ The new keys do not retain the six temporary FileDist short-key aliases. Handler
 | `business.cmdb.file.operationFailed`           | Remote file operation failed                                  |
 | `business.cmdb.file.unsupported`               | Unsupported remote file type or operation                     |
 
+### 5.3 CMDB Phase 3 Second Batch Command, Inspection and History Keys
+
+| Key                                        | Meaning                                                         |
+| :----------------------------------------- | :-------------------------------------------------------------- |
+| `business.cmdb.command.required`           | Command text is empty                                           |
+| `business.cmdb.command.invalid`            | Command parameters or timeout range are invalid                 |
+| `business.cmdb.command.tooLong`            | Command text exceeds the 8 KiB limit                            |
+| `business.cmdb.command.tooMany`            | Command concurrency limit reached                               |
+| `business.cmdb.command.nonZeroExit`        | Remote command exited non-zero (history failure classification) |
+| `business.cmdb.command.historyFailed`      | Metadata could not be saved; command was not executed           |
+| `business.cmdb.inspection.unsupportedOS`   | Fixed baseline inspection only supports Linux hosts             |
+| `business.cmdb.inspection.notFound`        | Inspection run was not found inside host/tenant scope           |
+| `business.cmdb.inspection.executionFailed` | Fixed inspection command exited non-zero or failed              |
+| `business.cmdb.inspection.outputTruncated` | Inspection output exceeded the command output cap               |
+| `business.cmdb.inspection.historyFailed`   | Metadata could not be saved; inspection was not executed        |
+| `business.cmdb.history.invalidCategory`    | Category is not command/inspection/collection/remote            |
+| `business.cmdb.history.unavailable`        | Operation history service is not initialized or unavailable     |
+
+These keys carry only stable classifications and never return underlying SSH errors, command text, command/inspection output, credentials, host-key fingerprints or target addresses; 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
 ## 6. Change Rules
 
 - update this appendix first when adding, renaming, or retiring a business error key

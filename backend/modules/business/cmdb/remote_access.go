@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
@@ -41,8 +44,18 @@ func InitCmdbRemoteAccess(
 	}
 	shellProvider := remoteaccess.NewShellProvider(credentials, recorder, limits)
 	fileProvider := remoteaccess.NewFileProvider(credentials, recorder, limits)
+	commandProvider := remoteaccess.NewCommandProvider(credentials, recorder, limits)
 	webshellService := webshell.NewService(hostService, shellProvider, recorder, limits)
 	fileService := filemanager.NewService(hostService, fileProvider, recorder, limits)
+	commandService := command.NewService(db, hostService, commandProvider, limits)
+	inspectionService := inspection.NewService(db, hostService, commandProvider, limits)
+	if err := commandService.Migrate(); err != nil {
+		return err
+	}
+	if err := inspectionService.Migrate(); err != nil {
+		return err
+	}
+	historyService := history.NewService(db, hostService)
 
 	cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
 		DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
@@ -52,6 +65,9 @@ func InitCmdbRemoteAccess(
 	}
 	webshell.NewHandler(webshellService).RegisterRoutes(cmdb)
 	filemanager.NewHandler(fileService).RegisterRoutes(cmdb)
+	command.NewHandler(commandService).RegisterRoutes(cmdb)
+	inspection.NewHandler(inspectionService).RegisterRoutes(cmdb)
+	history.NewHandler(historyService).RegisterRoutes(cmdb)
 	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
 		return webshellService.Shutdown(ctx)
 	})

@@ -953,6 +953,98 @@ test.describe('CMDB Business API Smoke', () => {
     }
   });
 
+  test('host workbench runs guarded command and inspection and shows operation history', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-workbench-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.246.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      await expect(page.getByRole('button', { name: '单机命令' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '主机巡检' })).toBeVisible();
+      await expect(page.locator('.form-section__title', { hasText: '运维工作台' }).first()).toBeVisible();
+
+      await page.getByRole('button', { name: '单机命令' }).click();
+      const commandModal = page.locator('.arco-modal').last();
+      await expect(commandModal).toBeVisible();
+      await expect(commandModal.getByText(/命令内容与输出不会保存/).first()).toBeVisible();
+      await commandModal.locator('textarea').fill('id');
+      await commandModal.getByRole('button', { name: '执行命令' }).click();
+      await expect(commandModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-command-entry.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(commandModal).toBeHidden();
+
+      await expect(
+        page.locator('.cmdb-workbench-history__kind', { hasText: '单机命令' }).first(),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: '主机巡检' }).click();
+      const inspectionModal = page.locator('.arco-modal').last();
+      await expect(inspectionModal).toBeVisible();
+      await expect(inspectionModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(inspectionModal).toBeHidden();
+
+      await expect(
+        page.locator('.cmdb-workbench-history__kind', { hasText: '主机巡检' }).first(),
+      ).toBeVisible();
+      const viewInspection = page.getByRole('button', { name: '查看巡检详情' }).first();
+      await expect(viewInspection).toBeVisible();
+      await viewInspection.click();
+      const inspectionDetailModal = page.locator('.arco-modal').last();
+      await expect(inspectionDetailModal).toBeVisible();
+      await expect(inspectionDetailModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-workbench-history.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(inspectionDetailModal).toBeHidden();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('.form-section__title', { hasText: '运维工作台' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: '单机命令' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '主机巡检' })).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
+        )
+        .toBe(true);
+      await page.getByRole('button', { name: '单机命令' }).click();
+      const mobileCommandModal = page.locator('.arco-modal').last();
+      await expect(mobileCommandModal).toBeVisible();
+      await expect(
+        mobileCommandModal.getByPlaceholder('输入要执行的单条 Shell 命令'),
+      ).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-workbench-390.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(mobileCommandModal).toBeHidden();
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
   test('host detail exposes WebShell and file manager entry states', async ({ page, request }, testInfo) => {
     const login = await loginByApi(request, adminCredentials);
     await installClientSession(page, login);

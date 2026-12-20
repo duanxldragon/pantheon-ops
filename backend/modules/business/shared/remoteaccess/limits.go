@@ -25,6 +25,13 @@ type Limits struct {
 	WSReadLimit         int64
 	AttachTimeout       time.Duration
 	MaxInputBytes       int
+	CommandTimeout      time.Duration
+	CommandMaxDuration  time.Duration
+	MaxCommandBytes     int
+	MaxCommandOutput    int64
+	MaxCommandsGlobal   int
+	MaxCommandsPerUser  int
+	MaxCommandsPerHost  int
 }
 
 const (
@@ -47,6 +54,13 @@ const (
 	defaultWSReadLimit         = 64 << 10
 	defaultAttachTimeout       = 60 * time.Second
 	defaultMaxInputBytes       = 16 << 10
+	defaultCommandTimeout      = 30 * time.Second
+	defaultCommandMaxDuration  = 5 * time.Minute
+	defaultMaxCommandBytes     = 8 << 10
+	defaultMaxCommandOutput    = 1 << 20
+	defaultMaxCommandsGlobal   = 8
+	defaultMaxCommandsPerUser  = 2
+	defaultMaxCommandsPerHost  = 2
 )
 
 // DefaultLimits returns the bounded platform defaults for remote access.
@@ -71,6 +85,13 @@ func DefaultLimits() Limits {
 		WSReadLimit:         defaultWSReadLimit,
 		AttachTimeout:       defaultAttachTimeout,
 		MaxInputBytes:       defaultMaxInputBytes,
+		CommandTimeout:      defaultCommandTimeout,
+		CommandMaxDuration:  defaultCommandMaxDuration,
+		MaxCommandBytes:     defaultMaxCommandBytes,
+		MaxCommandOutput:    defaultMaxCommandOutput,
+		MaxCommandsGlobal:   defaultMaxCommandsGlobal,
+		MaxCommandsPerUser:  defaultMaxCommandsPerUser,
+		MaxCommandsPerHost:  defaultMaxCommandsPerHost,
 	}
 }
 
@@ -138,6 +159,30 @@ func (l Limits) normalized() Limits {
 	}
 	if l.MaxInputBytes <= 0 || l.MaxInputBytes > defaults.MaxInputBytes {
 		l.MaxInputBytes = defaults.MaxInputBytes
+	}
+	if l.CommandMaxDuration <= 0 || l.CommandMaxDuration > defaults.CommandMaxDuration {
+		l.CommandMaxDuration = defaults.CommandMaxDuration
+	}
+	if l.CommandTimeout <= 0 || l.CommandTimeout > l.CommandMaxDuration {
+		l.CommandTimeout = defaults.CommandTimeout
+		if l.CommandTimeout > l.CommandMaxDuration {
+			l.CommandTimeout = l.CommandMaxDuration
+		}
+	}
+	if l.MaxCommandBytes <= 0 || l.MaxCommandBytes > defaults.MaxCommandBytes {
+		l.MaxCommandBytes = defaults.MaxCommandBytes
+	}
+	if l.MaxCommandOutput <= 0 || l.MaxCommandOutput > defaults.MaxCommandOutput {
+		l.MaxCommandOutput = defaults.MaxCommandOutput
+	}
+	if l.MaxCommandsGlobal <= 0 {
+		l.MaxCommandsGlobal = defaults.MaxCommandsGlobal
+	}
+	if l.MaxCommandsPerUser <= 0 {
+		l.MaxCommandsPerUser = defaults.MaxCommandsPerUser
+	}
+	if l.MaxCommandsPerHost <= 0 {
+		l.MaxCommandsPerHost = defaults.MaxCommandsPerHost
 	}
 	return l
 }

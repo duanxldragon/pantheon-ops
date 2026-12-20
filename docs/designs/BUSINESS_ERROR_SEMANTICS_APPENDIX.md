@@ -362,6 +362,26 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 
 这些 key 只包含稳定分类，不回传底层 SSH/SFTP 错误、凭据、主机密钥指纹、终端或文件内容；前端 5 locale 与后端 seed 同步维护。
 
+### 5.3 CMDB Phase 3 Second Batch Command, Inspection and History Keys
+
+| Key                                        | 说明                                                  |
+| :----------------------------------------- | :---------------------------------------------------- |
+| `business.cmdb.command.required`           | 命令内容为空                                          |
+| `business.cmdb.command.invalid`            | 命令参数或超时范围无效                                |
+| `business.cmdb.command.tooLong`            | 命令文本超过 8 KiB 上限                               |
+| `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                    |
+| `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）            |
+| `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                      |
+| `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                       |
+| `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                   |
+| `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                        |
+| `business.cmdb.inspection.outputTruncated` | 巡检输出超过命令输出上限                              |
+| `business.cmdb.inspection.historyFailed`   | 巡检前元数据保存失败，巡检未执行                      |
+| `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote |
+| `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                          |
+
+这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
 ## 6. 变更规则
 
 - 新增、重命名、废弃业务错误 key 时，优先修改本文，再同步回业务模块设计文档

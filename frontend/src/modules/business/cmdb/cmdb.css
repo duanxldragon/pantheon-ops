@@ -116,3 +116,29 @@
 .cmdb-file-name {
   max-width: 240px;
 }
+
+.cmdb-workbench-history__header {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.cmdb-workbench-history__kind {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-command-output {
+  max-height: 240px;
+  margin: var(--p-space-2) 0 0;
+  padding: var(--p-space-3);
+  overflow: auto;
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-subtle);
+  color: var(--ds-text-primary);
+  font-family: var(--p-font-family-mono);
+  font-size: var(--p-font-size-caption);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
