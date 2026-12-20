@@ -348,6 +348,77 @@ export interface HostFileInfo {
   mode: string;
 }
 
+export interface HostCommandResponse {
+  id: number;
+  hostId: number;
+  result: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  outputBytes: number;
+  durationMs: number;
+  occurredAt: string;
+}
+
+export interface HostInspectionCheck {
+  id: string;
+  status: string;
+  summary: string;
+}
+
+export interface HostInspectionRun {
+  id: number;
+  hostId: number;
+  actor: string;
+  profile: string;
+  result: string;
+  overallStatus: string;
+  errorKey?: string;
+  checkCount: number;
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  unknownCount: number;
+  durationMs: number;
+  occurredAt: string;
+  checks: HostInspectionCheck[];
+}
+
+export interface HostOperationHistoryItem {
+  id: string;
+  category: string;
+  kind: string;
+  operation?: string;
+  result: string;
+  errorKey?: string;
+  actor?: string;
+  durationMs?: number;
+  occurredAt: string;
+  exitCode?: number;
+  outputBytes?: number;
+  truncated?: boolean;
+  path?: string;
+  targetPath?: string;
+  bytes?: number;
+  inspectionRunId?: number;
+  overallStatus?: string;
+  checkCount?: number;
+  passCount?: number;
+  warnCount?: number;
+  failCount?: number;
+  unknownCount?: number;
+}
+
+export interface HostOperationHistoryResponse {
+  items: HostOperationHistoryItem[];
+}
+
+export interface HostCommandPayload {
+  command: string;
+  timeoutSeconds?: number;
+}
+
 export interface FileTransferProgress {
   loaded: number;
   total: number;
@@ -407,6 +478,49 @@ export function deleteHostPath(hostId: number, path: string) {
     url: `/business/cmdb/hosts/${hostId}/files`,
     method: 'delete',
     params: { path },
+  });
+}
+
+export function executeHostCommand(
+  hostId: number,
+  payload: HostCommandPayload,
+  signal?: AbortSignal,
+) {
+  return apiRequest<HostCommandResponse>({
+    url: `/business/cmdb/hosts/${hostId}/commands`,
+    method: 'post',
+    data: payload,
+    signal,
+  });
+}
+
+export function runHostInspection(hostId: number, signal?: AbortSignal) {
+  return apiRequest<HostInspectionRun>({
+    url: `/business/cmdb/hosts/${hostId}/inspections`,
+    method: 'post',
+    data: {},
+    signal,
+  });
+}
+
+export function getHostInspectionRun(hostId: number, runId: number, signal?: AbortSignal) {
+  return apiRequest<HostInspectionRun>({
+    url: `/business/cmdb/hosts/${hostId}/inspections/${runId}`,
+    method: 'get',
+    signal,
+  });
+}
+
+export function getHostOperationHistory(
+  hostId: number,
+  params?: { limit?: number; category?: string },
+  signal?: AbortSignal,
+) {
+  return apiRequest<HostOperationHistoryResponse>({
+    url: `/business/cmdb/hosts/${hostId}/operations/history`,
+    method: 'get',
+    params,
+    signal,
   });
 }
 

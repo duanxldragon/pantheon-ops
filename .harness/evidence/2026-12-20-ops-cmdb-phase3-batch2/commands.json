@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase3-batch2",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase3-batch2",
+    "consumerMainCommit": "0a209507bf4f096c730399322ae2df283e659b68",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 MySQL 测试环境 + MinGW64 CGO -race 全绿；含 CommandProvider 真实 SSH/并发/超时/取消/截断、巡检解析异常输入/快照、历史聚合/租户过滤、真实 HostService 跨租户/DataScope 隔离、权限路由 29 键、metadata-only Audit/requestlimits。"
+    },
+    {
+      "command": "cd backend && $env:CGO_ENABLED='1' go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "全量后端编译通过，golangci-lint 0 issues。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run lint",
+      "cwd": "frontend",
+      "status": "passed",
+      "notes": "TypeScript 与 ESLint 通过；新增命令/巡检/工作台组件与 390 移动视口 smoke 用例。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-batch2.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17/17 steps PASS：静态/结构/边界/overlay/UI contract/gorm、前端 type-check/lint/i18n audit/unit 83 文件 558 用例/build、后端 cmdb/... CGO -race、后端构建、真实后端 Playwright CMDB smoke 16 passed (1.3m，含命令/巡检失败闭环、运维历史与 390 视口截图)。"
+    },
+    {
+      "command": "node .tmp/live-acceptance-batch2.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "真实 Linux OpenSSH 非破坏性验收 21/21 PASS，LIVE_ACCEPTANCE_BATCH2_OK：UTF-8 命令输出、非零退出记录、1.1MB 输出截断（stdout 1MiB/总字节 1.1MB）、五项巡检完成与详情读取、历史无命令内容泄漏、停用凭据 fail-closed、临时资源清理与恢复原凭据；证据已脱敏归档 live-acceptance-summary.json。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/intake-card.md --profile pantheon && node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift -- --root . && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口门禁结果记录于最终收口执行；任务 packet/evidence/review/dashboard/index/docs/frontmatter/overlay/drift/继承/方法/边界/权限/UI/结构/SQL/编码检查见 summary 与最终日志。"
+    }
+  ],
+  "knownGaps": [
+    "真实 Linux 验收仅共享靶机非破坏性范围；专用隔离 Linux 靶机的破坏性/故障注入验收（Host Key 轮换/清除、SSH 停服、网络中断、长超时/大输出并发边界）未执行，显式延期。",
+    "浏览器大文件下载 XHR blob 内存优化沿用 Phase 3.1 延期项，未在本批实施。",
+    "浏览器受限角色（仅 detail / 单动作权限）对新命令/巡检/历史 UI 的专项 E2E 未单独运行；由后端权限路由 Casbin 覆盖 29 键、真实 HostService 跨租户/DataScope 隔离测试与前端权限隐藏覆盖，记录为 test follow-up。",
+    "批量命令/批量巡检/脚本市场/命令策略 DSL/自定义巡检 DSL/定时任务中心/Agent 管理/堡垒机录屏回放/Windows WinRM 明确不在本批范围。",
+    "独立评审 P2 项已修复解析异常输入、超时输入可访问性、overlay 报告刷新与 cross-tenant isolation test；restricted-role browser E2E 仍为 documented follow-up。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/EXECUTION_QUEUE.md"
+    ]
+  }
+}

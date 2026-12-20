@@ -62,6 +62,32 @@ func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
 			template: cmdbHostFilesRoutePath,
 			policy:   requestlimits.Policy{Timeout: shortTimeout},
 		},
+		{
+			method:   "POST",
+			template: cmdbHostCommandRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      normalized.CommandMaxDuration + 5*time.Second,
+			},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostInspectionRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      normalized.CommandMaxDuration + 5*time.Second,
+			},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostInspectionDetailPath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostHistoryRoutePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
 	}
 	for _, item := range declarations {
 		if err := requestlimits.Register(requestlimits.Route{

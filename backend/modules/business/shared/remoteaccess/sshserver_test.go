@@ -21,7 +21,14 @@ type testSSHServer struct {
 	wg          sync.WaitGroup
 }
 
+type testCommandHandler func(command string, channel ssh.Channel) uint32
+
 func startTestSSHServer(t *testing.T, password string) *testSSHServer {
+	t.Helper()
+	return startTestSSHServerWithCommand(t, password, nil)
+}
+
+func startTestSSHServerWithCommand(t *testing.T, password string, command testCommandHandler) *testSSHServer {
 	t.Helper()
 	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -61,7 +68,7 @@ func startTestSSHServer(t *testing.T, password string) *testSSHServer {
 			server.wg.Add(1)
 			go func(conn net.Conn) {
 				defer server.wg.Done()
-				serveTestSSHConn(conn, config)
+				serveTestSSHConn(conn, config, command)
 			}(conn)
 		}
 	}()
@@ -76,7 +83,7 @@ func (s *testSSHServer) stop() {
 	})
 }
 
-func serveTestSSHConn(conn net.Conn, config *ssh.ServerConfig) {
+func serveTestSSHConn(conn net.Conn, config *ssh.ServerConfig, command testCommandHandler) {
 	sconn, chans, reqs, err := ssh.NewServerConn(conn, config)
 	if err != nil {
 		_ = conn.Close()
@@ -93,11 +100,11 @@ func serveTestSSHConn(conn net.Conn, config *ssh.ServerConfig) {
 		if err != nil {
 			continue
 		}
-		go serveTestSSHSession(channel, chReqs)
+		go serveTestSSHSession(channel, chReqs, command)
 	}
 }
 
-func serveTestSSHSession(channel ssh.Channel, reqs <-chan *ssh.Request) {
+func serveTestSSHSession(channel ssh.Channel, reqs <-chan *ssh.Request, command testCommandHandler) {
 	defer func() { _ = channel.Close() }()
 	for req := range reqs {
 		switch req.Type {
@@ -111,6 +118,32 @@ func serveTestSSHSession(channel ssh.Channel, reqs <-chan *ssh.Request) {
 					_ = channel.CloseWrite()
 				}()
 			}
+		case "exec":
+			if command == nil {
+				if req.WantReply {
+					_ = req.Reply(false, nil)
+				}
+				continue
+			}
+			var payload struct {
+				Command string
+			}
+			if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
+				if req.WantReply {
+					_ = req.Reply(false, nil)
+				}
+				continue
+			}
+			if req.WantReply {
+				_ = req.Reply(true, nil)
+			}
+			go func(cmd string) {
+				status := command(cmd, channel)
+				_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct {
+					Status uint32
+				}{Status: status}))
+				_ = channel.Close()
+			}(payload.Command)
 		default:
 			if req.WantReply {
 				_ = req.Reply(false, nil)

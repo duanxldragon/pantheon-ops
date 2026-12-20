@@ -17,7 +17,7 @@ import {
   Popconfirm,
   Typography,
 } from '@arco-design/web-react';
-import { IconCode, IconCommand, IconFolder, IconLeft, IconTool } from '@arco-design/web-react/icon';
+import { IconCode, IconLeft, IconTool } from '@arco-design/web-react/icon';
 import {
   AppModal,
   AppTable,
@@ -58,8 +58,9 @@ import {
   type MonitoringTargetRow,
 } from '../../observability/api';
 import { isRequestError } from '../../../../api/request';
-import { usePermission } from '../../../../hooks/usePermission';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { usePermission } from '../../../../hooks/usePermission';
+import CmdbHostWorkbench from './CmdbHostWorkbench';
 import { hostReliability } from './reliability';
 import { isHostKeyMismatchError } from './collectError';
 import CmdbWebshellModal from './CmdbWebshellModal';
@@ -1314,13 +1315,9 @@ interface HostDetailHeaderExtraProps {
   readonly canCreateDeploy: boolean;
   readonly canCollect: boolean;
   readonly canTransition: boolean;
-  readonly canWebshell: boolean;
-  readonly canFileRead: boolean;
   readonly transitioning: boolean;
   readonly onCollect: () => void;
   readonly onTransition: (action: HostStateTransitionPayload['action']) => void;
-  readonly onOpenWebshell: () => void;
-  readonly onOpenFileManager: () => void;
   readonly onNavigate: (path: string) => void;
 }
 
@@ -1358,13 +1355,9 @@ function HostDetailHeaderExtra({
   canCreateDeploy,
   canCollect,
   canTransition,
-  canWebshell,
-  canFileRead,
   transitioning,
   onCollect,
   onTransition,
-  onOpenWebshell,
-  onOpenFileManager,
   onNavigate,
 }: Readonly<HostDetailHeaderExtraProps>) {
   const { t } = useTranslation();
@@ -1409,16 +1402,6 @@ function HostDetailHeaderExtra({
           {t('business.cmdb.host.collect')}
         </Button>
       ) : null}
-      {canWebshell ? (
-        <Button icon={<IconCommand />} onClick={onOpenWebshell}>
-          {t('business.cmdb.host.webshell')}
-        </Button>
-      ) : null}
-      {canFileRead ? (
-        <Button icon={<IconFolder />} onClick={onOpenFileManager}>
-          {t('business.cmdb.host.fileManager')}
-        </Button>
-      ) : null}
       <Button icon={<IconLeft />} onClick={() => onNavigate('/business/cmdb/host')}>
         {t('common.back')}
       </Button>
@@ -1440,14 +1423,13 @@ export default function CmdbHostDetail() {
   const [error, setError] = useState<unknown>(null);
   const [transitioning, setTransitioning] = useState(false);
   const [collectionRunsToken, setCollectionRunsToken] = useState(0);
+  const [operationsRefreshToken, setOperationsRefreshToken] = useState(0);
   const [webshellVisible, setWebshellVisible] = useState(false);
   const [fileManagerVisible, setFileManagerVisible] = useState(false);
 
   const canCollect = hasPerm('business:cmdb:host:collect');
   const canTrustHostKey = hasPerm('business:cmdb:host:trust-key');
   const canTransition = hasPerm('business:cmdb:host:status');
-  const canWebshell = hasPerm('business:cmdb:host:webshell');
-  const canFileRead = hasPerm('business:cmdb:host:file-read');
   const canViewList = hasPerm('business:cmdb:host:view');
   const canViewInstances = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewTasks = hasPerm('business:deploy:task:view');
@@ -1627,13 +1609,9 @@ export default function CmdbHostDetail() {
             canCreateDeploy={canCreateDeploy}
             canCollect={canCollect}
             canTransition={canTransition}
-            canWebshell={canWebshell}
-            canFileRead={canFileRead}
             transitioning={transitioning}
             onCollect={collectCtrl.openCollectModal}
             onTransition={(action) => void handleTransition(action)}
-            onOpenWebshell={() => setWebshellVisible(true)}
-            onOpenFileManager={() => setFileManagerVisible(true)}
             onNavigate={navigate}
           />
         }
@@ -1641,6 +1619,12 @@ export default function CmdbHostDetail() {
       >
         <Space direction="vertical" size={16} className="system-page-template">
           <HostBaseInfoCard host={host} />
+          <CmdbHostWorkbench
+            host={host}
+            refreshToken={operationsRefreshToken}
+            onOpenWebshell={() => setWebshellVisible(true)}
+            onOpenFileManager={() => setFileManagerVisible(true)}
+          />
           <HostCollectionInfoCard
             loading={collectionRuns.loading}
             error={collectionRuns.error}
@@ -1709,12 +1693,18 @@ export default function CmdbHostDetail() {
       <CmdbWebshellModal
         visible={webshellVisible}
         host={host}
-        onClose={() => setWebshellVisible(false)}
+        onClose={() => {
+          setWebshellVisible(false);
+          setOperationsRefreshToken((value) => value + 1);
+        }}
       />
       <CmdbFileManagerModal
         visible={fileManagerVisible}
         host={host}
-        onClose={() => setFileManagerVisible(false)}
+        onClose={() => {
+          setFileManagerVisible(false);
+          setOperationsRefreshToken((value) => value + 1);
+        }}
       />
     </>
   );

@@ -5,7 +5,7 @@ layer: business/cmdb
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-11-17
+updated_at: 2026-12-20
 ---
 
 # CMDB Business Module Design
@@ -360,3 +360,39 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 - Migration `000055_cmdb_host_remote_event` creates `biz_cmdb_host_remote_event` containing tenant, host, actor, session ID, event kind, operation, truncated virtual/target paths, result, stable error key, bytes, duration and timestamp only.
 - Events and logs never include credentials, private keys, terminal input/output, file content or target addresses. WebShell and file-manager routes are registered with Base Audit metadata-only policy so the middleware never reads or persists upload/request bodies; Base Audit records operation summary metadata only. Authorized handler entries set tenant/actor `SafeMetadata` attribution, and streaming download / WebSocket attach success paths explicitly set `OutcomeSuccess` (stream write failures record `OutcomeUpstream`; validation/permission failures record `OutcomeDenied`). Event writes detach request cancellation while preserving tenant context so failure/cancellation outcomes still persist after disconnect or timeout.
 - Host detail provides WebShell and file manager modals using Design System components and 5-locale i18n, covering connecting/disconnected/error/reconnect notice, directory loading/empty/error/refresh, upload/download progress and cancellation, overwrite/delete confirmation, and hiding write actions without permission.
+
+# 17. Single-Host Command Execution, Host Inspection and Operation History (Phase 3 Second Batch)
+
+## 17.1 Module Boundaries
+
+- `backend/modules/business/shared/remoteaccess` adds a minimal `CommandProvider` (default `SSHCommandProvider`) on top of the existing strict host-key, fail-closed credential, `dialSSHConn` and metadata event base; it only runs one bounded non-interactive command and introduces no universal SSH SDK or cross-business connection pool.
+- CMDB adds `cmdb/command`, `cmdb/inspection` and `cmdb/history`. They depend only on `HostService.ResolveRemoteTarget` and the Ops shared technical layer, never on Deploy/FileDist business implementations.
+- No SSH/command/inspection/history logic is added to `pantheon-base`; only existing Base authentication, tenant, DataScope, RBAC, metadata-only Audit, requestlimits and Design System capabilities are reused.
+
+## 17.2 Single-Host Command Execution (CMDB-14)
+
+- API: `POST /api/v1/business/cmdb/hosts/:id/commands` with `{command, timeoutSeconds}`. The trimmed command must be non-empty, contain no NUL and stay within 8 KiB; `timeoutSeconds` defaults to 30 seconds and must be in 1–300 (`remoteaccess.Limits.Command*` is configurable, max 5 minutes).
+- `CommandProvider` reuses `resolveCredential` and `dialSSHConn`, enforcing exact SHA256 host-key verification. Connect, handshake and execution are bound by timeouts and context cancellation; cancellation/timeout closes the in-flight connection. Default concurrency limits are 8 global, 2 per user and 2 per host. Combined stdout/stderr capture defaults to 1 MiB; excess output is truncated with `truncated=true` while total observed bytes are reported.
+- The response returns `id/hostId/result/exitCode/stdout/stderr/truncated/outputBytes/durationMs/occurredAt`. Stdout/stderr are visible only in this response and are never persisted to history, logs or audit. A non-zero exit returns a successful envelope with `exitCode` and `result=failed`.
+- Metadata table `biz_cmdb_host_command_execution` stores only tenant, host, actor, result, exit code, output bytes, truncation flag, duration, stable error key and timestamp; never command text, output, credentials or target addresses. A `running` metadata row is inserted before execution; if metadata persistence fails, the command is not run and `business.cmdb.command.historyFailed` is returned.
+
+## 17.3 Host Inspection (CMDB-15)
+
+- Only the fixed read-only Linux baseline `linux-baseline-v1` is provided; user scripts, script marketplace, inspection DSL and scheduled task centers are out of scope.
+- One SSH exec runs a fixed constant read-only script and parses five checks: `system` (kernel/uptime), `load` (1-minute load per core; >1.0 warn, >2.0 fail), `memory` (usage; ≥80% warn, ≥90% fail), `disk` (`df -Pk` max capacity; ≥80% warn, ≥90% fail) and `systemd` (`running` pass; `degraded`/starting warn; `offline`/`stopping`/`maintenance` fail; unavailable unknown). Summaries contain technical values only, sanitized for control characters and length.
+- API: `POST /api/v1/business/cmdb/hosts/:id/inspections` runs and returns the snapshot; `GET /api/v1/business/cmdb/hosts/:id/inspections/:runId` reads a stored snapshot within host/tenant scope. Non-Linux hosts return `business.cmdb.inspection.unsupportedOS` without opening SSH.
+- Metadata table `biz_cmdb_host_inspection_run` stores result, overall status, error key, check counts, duration, JSON check snapshot and timestamp; never credentials, host addresses or raw command output. It reuses the command provider's strict credential/host-key/timeout/concurrency boundaries.
+
+## 17.4 Unified Operation History and Host Workbench (CMDB-16)
+
+- API: `GET /api/v1/business/cmdb/hosts/:id/operations/history?limit=&category=` aggregates metadata-only command executions, inspection runs, collection runs and WebShell/file/host-key remote events after host authorization, newest first. `category` accepts `command/inspection/collection/remote`; `limit` defaults to 20 and caps at 100. All queries carry tenant and host filters and never return command text, command output, file/terminal content, credentials or target addresses.
+- Host detail adds an Operations Workbench card. Permission-gated actions expose WebShell, file manager, single-host command and host inspection; the card embeds recent operation history with loading/empty/error/success states, refresh, result/duration/exit-code/inspection summaries and a historical inspection detail action. Modals reuse Base Design System, AppModal/Status/Alert/AppTable and 5-locale i18n; the command modal states that command text and output are not saved to history.
+- The host detail header keeps lifecycle, deploy, collect and back actions; WebShell/file-manager entries move into the workbench card to avoid duplicate actions and permission ambiguity.
+
+## 17.5 Permissions, Audit, Migration and Limits
+
+- New permission keys: `business:cmdb:host:command-exec` (run commands), `business:cmdb:host:inspect` (run inspections) and `business:cmdb:host:history` (view unified history and inspection details). Backend route bindings, menu seeds, frontend permission declarations, 5-locale module/fallback resources and backend zh-CN/en-US i18n seeds stay aligned.
+- New routes register Base `requestlimits` (command/inspection POST body ≤64 KiB and timeout covering command max duration + 5 seconds; history GET 60 seconds) and metadata-only Audit policies so the middleware never reads or persists command request bodies. Authorized handlers write tenant/actor `SafeMetadata` attribution and rely on `common.Success/Fail` outcomes. Remote events still flow through `remote.Recorder`; audit/events/logs never contain command text or output.
+- Migration `000056_cmdb_host_operations` creates the command execution and inspection run tables; `AutoMigrate` keeps test/startup paths idempotent. `business-overlay.json` and generated migration copies are synchronized.
+- Explicitly out of scope/deferred: batch commands/inspections, script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay, Windows WinRM, browser large-file download memory optimization and destructive/fault-injection acceptance on a dedicated isolated Linux host (host-key rotation/clear, SSH stop, network interruption, etc.). Real Linux acceptance only runs non-destructive read-only commands/inspections on the shared target.
+- Real Linux acceptance (OpenSSH) covers UTF-8 command output, non-zero exit recording, 1.1 MB output truncation (1 MiB stdout retained, 1.1 MB total observed), completion and detail read of the five fixed checks, history aggregation without command markers, and credential-inactive fail-closed behavior.

@@ -5,7 +5,7 @@ layer: business/cmdb
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-11-17
+updated_at: 2026-12-20
 ---
 
 # CMDB 业务模块设计
@@ -779,3 +779,39 @@ CMDB 模块需要以下 seed：
 - 迁移 `000055_cmdb_host_remote_event` 创建 `biz_cmdb_host_remote_event`；只记录租户、主机、操作者、会话 ID、事件类型、操作、虚拟路径/目标路径（截断）、结果、稳定错误键、字节数、耗时与时间。
 - 事件表与日志不记录凭据、私钥、终端输入输出、文件内容或目标地址；WebShell 与文件管理路由注册为 Base Audit metadata-only 策略，中间件不读取/不落盘上传与请求体，Base Audit 仅记录操作摘要元数据。授权后的处理入口写入 `SafeMetadata` 的租户/操作者归因，流式下载与 WebSocket 附加成功路径显式设置 `OutcomeSuccess`（流式写失败记 `OutcomeUpstream`，校验/权限失败记 `OutcomeDenied`）。事件写入脱离请求取消并保留租户上下文，客户端断开/超时后的失败与取消事件仍会被记录。
 - 前端主机详情提供 WebShell 与文件管理入口弹窗，复用 Design System 组件与 5 locale i18n；覆盖连接/断开/失败/重连告知、目录加载/空/错误/刷新、上传下载进度与取消、覆盖/删除二次确认与只读权限隐藏写操作。
+
+# 17. 单机命令执行、主机巡检与运维历史（Phase 3 第二批）
+
+## 17.1 模块边界
+
+- `backend/modules/business/shared/remoteaccess` 在既有严格 Host Key、凭据 fail-closed、`dialSSHConn` 与事件底座上新增最小 `CommandProvider`（默认实现 `SSHCommandProvider`），只提供单次非交互命令执行；不引入万能 SSH SDK 或跨业务连接池。
+- CMDB 新增 `cmdb/command`（单机命令）、`cmdb/inspection`（固定只读 Linux 巡检基线）、`cmdb/history`（统一运维历史聚合）；均只依赖 `HostService.ResolveRemoteTarget` 与 Ops 共享技术层，不依赖 Deploy/FileDist 业务实现。
+- `pantheon-base` 不新增 SSH/命令/巡检/运维历史逻辑；仅复用 Base 既有认证、租户、DataScope、RBAC、Audit metadata-only、requestlimits 与 Design System。
+
+## 17.2 单机命令执行（CMDB-14）
+
+- API：`POST /api/v1/business/cmdb/hosts/:id/commands`，请求 `{command, timeoutSeconds}`；`command` 去除首尾空白后非空、无 NUL、UTF-8 字节长度不超过 8 KiB；`timeoutSeconds` 默认 30 秒、范围 1–300 秒（`remoteaccess.Limits.Command*` 可配置，最大 5 分钟）。
+- `CommandProvider` 复用 `resolveCredential` 与 `dialSSHConn`，强制 SHA256 Host Key 精确匹配；连接/握手/执行均受 timeout 与 context 取消约束，取消/超时通过关闭在途连接中断。并发上限默认全局 8、单用户 2、单主机 2；stdout/stderr 总量上限默认 1 MiB，超限截断并标记 `truncated`，仍返回总输出字节数。
+- 响应返回 `id/hostId/result/exitCode/stdout/stderr/truncated/outputBytes/durationMs/occurredAt`，stdout/stderr 仅本次响应可见且不落库/日志/Audit。非零退出仍返回业务成功响应并携带 `exitCode`，`result=failed`。
+- 元数据表 `biz_cmdb_host_command_execution` 仅保存租户、主机、操作者、结果、退出码、输出字节数、截断标记、耗时、稳定错误键与时间；不保存命令文本、输出、凭据或目标地址。执行前先写入 `running` 元数据行；记录写入失败则拒绝执行并返回 `business.cmdb.command.historyFailed`。
+
+## 17.3 主机巡检（CMDB-15）
+
+- 仅实现固定只读 Linux 基线 `linux-baseline-v1`，不提供用户脚本、脚本市场、巡检 DSL 或定时任务中心。
+- 单次 SSH exec 执行固定常量只读脚本，解析五项检查：`system`（内核与运行时间）、`load`（1 分钟负载/核数，>1.0 警告、>2.0 失败）、`memory`（可用内存占比，≥80% 警告、≥90% 失败）、`disk`（`df -Pk` 最大容量占比，≥80% 警告、≥90% 失败）、`systemd`（`running` 通过；`degraded`/启动中警告；`offline`/`stopping`/`maintenance` 失败；不可用未知）。摘要只包含技术指标值，控制字符清理并截断。
+- API：`POST /api/v1/business/cmdb/hosts/:id/inspections` 发起巡检并返回当次快照；`GET /api/v1/business/cmdb/hosts/:id/inspections/:runId` 按主机/租户边界读取历史巡检详情。非 Linux 主机返回 `business.cmdb.inspection.unsupportedOS`，不建立 SSH 连接。
+- 元数据表 `biz_cmdb_host_inspection_run` 保存结果、总体状态、错误键、检查计数、耗时、检查项 JSON 快照与时间；不保存凭据、主机地址或原始命令输出。巡检依赖既有 `CommandProvider` 的严格凭据/Host Key/超时/并发边界。
+
+## 17.4 统一运维历史与主机工作台（CMDB-16）
+
+- API：`GET /api/v1/business/cmdb/hosts/:id/operations/history?limit=&category=`，按主机授权后聚合命令执行、巡检运行、配置采集与 WebShell/文件/主机密钥远程事件的元数据，按时间倒序返回；`category` 支持 `command/inspection/collection/remote`，`limit` 默认 20、最大 100。聚合查询均带租户与主机条件，不返回命令文本、命令输出、文件/终端内容、凭据或目标地址。
+- 主机详情新增“运维工作台”卡片：按各自权限显示 WebShell、文件管理、单机命令、主机巡检入口；内嵌最近运维历史（加载/空/错误/成功态、刷新、类别/结果/耗时/退出码/巡检摘要与历史巡检详情入口）；命令与巡检弹窗复用 Base Design System、AppModal/Status/Alert/AppTable 与五语言 i18n，命令弹窗明确提示命令与输出不写入历史。
+- 主机详情页头保留生命周期、部署、采集与返回操作；WebShell/文件管理入口迁移到工作台卡片，避免重复入口造成权限/视觉歧义。
+
+## 17.5 权限、审计、迁移与限制
+
+- 新权限键：`business:cmdb:host:command-exec`（执行单机命令）、`business:cmdb:host:inspect`（发起巡检）、`business:cmdb:host:history`（查看统一运维历史与巡检历史详情）；后端路由绑定、菜单 seed、前端 permissions 声明、五语言 locale/fallback 与后端 i18n seed 保持一致。
+- 新路由注册 Base `requestlimits`（命令/巡检 POST body ≤64 KiB、timeout 覆盖命令最大时长 + 5 秒；历史 GET 60 秒）与 metadata-only Audit 策略，中间件不读取/不落盘命令请求体；授权处理器写入 `SafeMetadata` 租户/操作者归因，按 `common.Success/Fail` 记录 outcome。远程事件仍由 `remote.Recorder` 记录，审计/事件/日志不得包含命令内容或输出。
+- 迁移 `000056_cmdb_host_operations` 创建命令执行与巡检运行表；`AutoMigrate` 在测试与启动路径保持幂等。`business-overlay.json` 与生成迁移副本同步。
+- 范围外且显式延期：批量命令/批量巡检、脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM、浏览器大文件下载内存优化、专用隔离 Linux 靶机的破坏性/故障注入验收（Host Key 轮换/清除、SSH 停服、网络中断等）。真实 Linux 验收只在共享靶机执行非破坏性只读命令/巡检。
+- 命令/巡检真实 Linux 验收（OpenSSH）：命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed。

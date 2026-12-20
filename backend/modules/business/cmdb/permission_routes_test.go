@@ -8,8 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/gin-gonic/gin"
@@ -31,6 +34,9 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 	host.NewHostHandler(nil).RegisterRoutes(cmdbGroup)
 	webshell.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	filemanager.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	command.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	inspection.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	history.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	actualRoutes := make(map[permissionroutes.Route]bool)
 	for _, route := range engine.Routes() {
 		actualRoutes[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
@@ -51,6 +57,9 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		{"business:cmdb:host:webshell", []permissionroutes.Route{{Method: "POST", Path: cmdbHostWebshellRoutePath}, {Method: "GET", Path: cmdbHostWebshellAttachPath}}},
 		{"business:cmdb:host:file-read", []permissionroutes.Route{{Method: "GET", Path: cmdbHostFilesRoutePath}, {Method: "GET", Path: cmdbHostFileDownloadPath}}},
 		{"business:cmdb:host:file-write", []permissionroutes.Route{{Method: "POST", Path: cmdbHostFileUploadPath}, {Method: "POST", Path: cmdbHostFileDirsPath}, {Method: "POST", Path: cmdbHostFileRenamePath}, {Method: "DELETE", Path: cmdbHostFilesRoutePath}}},
+		{"business:cmdb:host:command-exec", []permissionroutes.Route{{Method: "POST", Path: cmdbHostCommandRoutePath}}},
+		{"business:cmdb:host:inspect", []permissionroutes.Route{{Method: "POST", Path: cmdbHostInspectionRoutePath}}},
+		{"business:cmdb:host:history", []permissionroutes.Route{{Method: "GET", Path: cmdbHostInspectionDetailPath}, {Method: "GET", Path: cmdbHostHistoryRoutePath}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			verifyHostPermRouteCase(t, tc, seedKeys, actualRoutes)

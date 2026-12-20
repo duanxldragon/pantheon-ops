@@ -23,6 +23,7 @@ type RemoteTarget struct {
 	HostKeyFingerprint string
 	BusinessScopeID    uint64
 	CredentialRefID    uint64
+	OS                 string
 }
 
 // ResolveRemoteTarget authorizes one host inside the caller's tenant and
@@ -59,5 +60,6 @@ func (s *HostService) ResolveRemoteTarget(ctx context.Context, id uint64, dataSc
 		HostKeyFingerprint: strings.TrimSpace(host.SSHHostFingerprint),
 		BusinessScopeID:    host.BusinessScopeID,
 		CredentialRefID:    host.DefaultCredentialRefID,
+		OS:                 strings.TrimSpace(host.OS),
 	}, nil
 }

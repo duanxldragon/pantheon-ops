@@ -16,5 +16,9 @@ func RegisterRemoteAuditRoutes() error {
 		{Method: "POST", Template: cmdbHostFileDirsPath},
 		{Method: "POST", Template: cmdbHostFileRenamePath},
 		{Method: "DELETE", Template: cmdbHostFilesRoutePath},
+		{Method: "POST", Template: cmdbHostCommandRoutePath},
+		{Method: "POST", Template: cmdbHostInspectionRoutePath},
+		{Method: "GET", Template: cmdbHostInspectionDetailPath},
+		{Method: "GET", Template: cmdbHostHistoryRoutePath},
 	})
 }

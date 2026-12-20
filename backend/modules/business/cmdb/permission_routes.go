@@ -17,6 +17,10 @@ const (
 	cmdbHostFileUploadPath          = "/api/v1/business/cmdb/hosts/:id/files/upload"
 	cmdbHostFileDirsPath            = "/api/v1/business/cmdb/hosts/:id/files/directories"
 	cmdbHostFileRenamePath          = "/api/v1/business/cmdb/hosts/:id/files/rename"
+	cmdbHostCommandRoutePath        = "/api/v1/business/cmdb/hosts/:id/commands"
+	cmdbHostInspectionRoutePath     = "/api/v1/business/cmdb/hosts/:id/inspections"
+	cmdbHostInspectionDetailPath    = "/api/v1/business/cmdb/hosts/:id/inspections/:runId"
+	cmdbHostHistoryRoutePath        = "/api/v1/business/cmdb/hosts/:id/operations/history"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -72,6 +76,16 @@ func registerHostPermissionRoutes() error {
 			{Method: "POST", Path: cmdbHostFileDirsPath},
 			{Method: "POST", Path: cmdbHostFileRenamePath},
 			{Method: "DELETE", Path: cmdbHostFilesRoutePath},
+		}},
+		{Permission: "business:cmdb:host:command-exec", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbHostCommandRoutePath},
+		}},
+		{Permission: "business:cmdb:host:inspect", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbHostInspectionRoutePath},
+		}},
+		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbHostInspectionDetailPath},
+			{Method: "GET", Path: cmdbHostHistoryRoutePath},
 		}},
 		{Permission: "business:cmdb:group:view", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: "/api/v1/business/cmdb/groups"},

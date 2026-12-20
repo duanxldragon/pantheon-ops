@@ -1,0 +1,296 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert, Button, Card, Space, Typography } from '@arco-design/web-react';
+import {
+  IconCode,
+  IconCommand,
+  IconFolder,
+  IconRefresh,
+  IconTool,
+} from '@arco-design/web-react/icon';
+import { PageEmpty, PageError, PageLoading, Status } from '../../../../components';
+import FormSection from '../../../../components/patterns/feedback/FormSection';
+import { isRequestError } from '../../../../api/request';
+import { formatDateTime } from '../../../../core/format/dateTime';
+import { usePermission } from '../../../../hooks/usePermission';
+import { getHostOperationHistory } from './api';
+import type { HostOperationHistoryItem, HostRow } from './api';
+import {
+  historyKindKey,
+  historyResultTone,
+  inspectionSummaryKey,
+} from './hostWorkbench';
+import CmdbCommandModal from './CmdbCommandModal';
+import CmdbInspectionModal from './CmdbInspectionModal';
+import '../cmdb.css';
+
+interface CmdbHostWorkbenchProps {
+  readonly host: HostRow;
+  readonly refreshToken?: number;
+  readonly onOpenWebshell: () => void;
+  readonly onOpenFileManager: () => void;
+}
+
+function errorKeyOf(error: unknown): string {
+  if (isRequestError(error)) {
+    return error.messageKey || error.message || 'request.failed';
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return 'request.failed';
+}
+
+function historyDetailKey(item: HostOperationHistoryItem): string {
+  if (item.category === 'inspection') {
+    return inspectionSummaryKey({ overallStatus: item.overallStatus || '' });
+  }
+  return '';
+}
+
+export default function CmdbHostWorkbench({
+  host,
+  refreshToken = 0,
+  onOpenWebshell,
+  onOpenFileManager,
+}: Readonly<CmdbHostWorkbenchProps>) {
+  const { t } = useTranslation();
+  const { hasPerm } = usePermission();
+  const [commandVisible, setCommandVisible] = useState(false);
+  const [inspectionState, setInspectionState] = useState<{
+    visible: boolean;
+    runId: number | null;
+  }>({ visible: false, runId: null });
+  const [historyItems, setHistoryItems] = useState<HostOperationHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<unknown>(null);
+  const [historyReload, setHistoryReload] = useState(0);
+
+  const canWebshell = hasPerm('business:cmdb:host:webshell');
+  const canFileRead = hasPerm('business:cmdb:host:file-read');
+  const canCommand = hasPerm('business:cmdb:host:command-exec');
+  const canInspect = hasPerm('business:cmdb:host:inspect');
+  const canHistory = hasPerm('business:cmdb:host:history');
+  const canAnyAction = canWebshell || canFileRead || canCommand || canInspect;
+
+  const translateKey = useCallback(
+    (key: string) => (key ? t(key, { defaultValue: t('request.failed') }) : ''),
+    [t],
+  );
+
+  useEffect(() => {
+    if (!canHistory || !host.id) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setHistoryLoading(true);
+      setHistoryError(null);
+    });
+    void getHostOperationHistory(host.id, { limit: 20 }, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setHistoryItems(response.items || []);
+        setHistoryLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setHistoryItems([]);
+        setHistoryLoading(false);
+        setHistoryError(error);
+      });
+    return () => controller.abort();
+  }, [canHistory, host.id, refreshToken, historyReload]);
+
+  const refreshHistory = useCallback(() => {
+    setHistoryReload((value) => value + 1);
+  }, []);
+
+  const closeCommand = useCallback(() => {
+    setCommandVisible(false);
+    refreshHistory();
+  }, [refreshHistory]);
+
+  const closeInspection = useCallback(() => {
+    setInspectionState({ visible: false, runId: null });
+    refreshHistory();
+  }, [refreshHistory]);
+
+  if (!canAnyAction && !canHistory) {
+    return null;
+  }
+
+  let historyContent;
+  if (!canHistory) {
+    historyContent = <Alert type="info" content={t('business.cmdb.history.forbidden')} />;
+  } else if (historyLoading) {
+    historyContent = <PageLoading />;
+  } else if (historyError) {
+    historyContent = (
+      <PageError
+        description={translateKey(errorKeyOf(historyError))}
+        onRetry={refreshHistory}
+      />
+    );
+  } else if (historyItems.length === 0) {
+    historyContent = <PageEmpty description={t('business.cmdb.history.empty')} />;
+  } else {
+    historyContent = (
+      <div className="ops-divided-list cmdb-workbench-history">
+        {historyItems.map((item) => {
+          const detailKey = historyDetailKey(item);
+          return (
+            <div key={item.id} className="ops-divided-list__item">
+              <Space direction="vertical" size={4} className="ops-full-width">
+                <Space wrap size={8} align="center">
+                  <Status
+                    status={historyResultTone(item.result)}
+                    label={t(`business.cmdb.history.result.${item.result}`, {
+                      defaultValue: item.result,
+                    })}
+                    size="small"
+                  />
+                  <span className="cmdb-workbench-history__kind">
+                    {t(historyKindKey(item))}
+                  </span>
+                  <span className="ops-text-caption">{formatDateTime(item.occurredAt)}</span>
+                  {item.actor ? (
+                    <span className="ops-text-caption">
+                      {t('business.cmdb.history.actor', { actor: item.actor })}
+                    </span>
+                  ) : null}
+                  {item.durationMs !== undefined ? (
+                    <span className="ops-text-caption">
+                      {t('business.cmdb.history.duration', { duration: item.durationMs })}
+                    </span>
+                  ) : null}
+                  {item.category === 'command' && item.exitCode !== undefined ? (
+                    <span className="ops-text-caption">
+                      {t('business.cmdb.history.exitCode', { code: item.exitCode })}
+                    </span>
+                  ) : null}
+                  {item.truncated ? (
+                    <span className="ops-text-caption">{t('business.cmdb.history.truncated')}</span>
+                  ) : null}
+                  {detailKey ? (
+                    <span className="ops-text-caption">{t(detailKey)}</span>
+                  ) : null}
+                  {item.category === 'inspection' && item.inspectionRunId ? (
+                    <>
+                      <span className="ops-text-caption">
+                        {t('business.cmdb.inspection.counts', {
+                          pass: item.passCount || 0,
+                          warn: item.warnCount || 0,
+                          fail: item.failCount || 0,
+                          unknown: item.unknownCount || 0,
+                        })}
+                      </span>
+                      <Button
+                        size="mini"
+                        onClick={() =>
+                          setInspectionState({
+                            visible: true,
+                            runId: item.inspectionRunId || null,
+                          })
+                        }
+                      >
+                        {t('business.cmdb.history.viewInspection')}
+                      </Button>
+                    </>
+                  ) : null}
+                </Space>
+                {item.errorKey ? (
+                  <span className="ops-text-caption">{translateKey(item.errorKey)}</span>
+                ) : null}
+                {item.path ? (
+                  <span className="ops-text-caption">
+                    {item.path}
+                    {item.targetPath ? ` → ${item.targetPath}` : ''}
+                  </span>
+                ) : null}
+              </Space>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Card className="page-panel">
+        <FormSection
+          title={t('business.cmdb.host.workbench')}
+          description={t('business.cmdb.host.workbenchDesc')}
+        >
+          <Space direction="vertical" size={14} className="ops-full-width">
+            {canAnyAction ? (
+              <Space wrap size={8}>
+                {canWebshell ? (
+                  <Button icon={<IconCommand />} onClick={onOpenWebshell}>
+                    {t('business.cmdb.host.webshell')}
+                  </Button>
+                ) : null}
+                {canFileRead ? (
+                  <Button icon={<IconFolder />} onClick={onOpenFileManager}>
+                    {t('business.cmdb.host.fileManager')}
+                  </Button>
+                ) : null}
+                {canCommand ? (
+                  <Button icon={<IconCode />} onClick={() => setCommandVisible(true)}>
+                    {t('business.cmdb.host.command')}
+                  </Button>
+                ) : null}
+                {canInspect ? (
+                  <Button
+                    icon={<IconTool />}
+                    onClick={() => setInspectionState({ visible: true, runId: null })}
+                  >
+                    {t('business.cmdb.host.inspect')}
+                  </Button>
+                ) : null}
+              </Space>
+            ) : null}
+            <Space direction="vertical" size={8} className="ops-full-width">
+              <Space wrap size={8} align="center" className="cmdb-workbench-history__header">
+                <Typography.Text className="form-section__title">
+                  {t('business.cmdb.history.title')}
+                </Typography.Text>
+                {canHistory ? (
+                  <Button
+                    size="small"
+                    icon={<IconRefresh />}
+                    loading={historyLoading}
+                    onClick={refreshHistory}
+                  >
+                    {t('business.cmdb.history.refresh')}
+                  </Button>
+                ) : null}
+              </Space>
+              {historyContent}
+            </Space>
+          </Space>
+        </FormSection>
+      </Card>
+      <CmdbCommandModal
+        visible={commandVisible}
+        host={host}
+        onClose={closeCommand}
+      />
+      <CmdbInspectionModal
+        visible={inspectionState.visible}
+        host={host}
+        runId={inspectionState.runId}
+        canRun={canInspect}
+        onClose={closeInspection}
+      />
+    </>
+  );
+}

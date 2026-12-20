@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase3-batch2",
+  "title": "CMDB Phase 3 第二批：单机命令执行、主机巡检与运维工作台整合",
+  "goal": "在既有 CMDB 远程访问技术底座上交付 CMDB-14 单机命令执行、CMDB-15 固定只读 Linux 主机巡检、CMDB-16 统一运维历史与主机工作台整合，并完成权限/租户/审计/失败闭环、五语言 i18n、迁移、测试、真实 Linux 非破坏性验收与独立评审。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-20-ops-cmdb-31-audit-attribution"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md",
+  "baseline": {
+    "mainCommit": "0a209507bf4f096c730399322ae2df283e659b68",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    "docs/reviews/cmdb/CMDB-PHASE3-SECOND-BATCH-DESIGN.md",
+    ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "shared/remoteaccess 新增最小非交互 CommandProvider（SSHCommandProvider）：严格 Host Key、凭据 fail-closed、命令/超时/并发/输出上限、超时与取消关闭在途连接、metadata-only 事件。",
+      "CMDB command 新增 POST /hosts/:id/commands：命令文本/超时不落库，预写 running 元数据行后执行，响应返回临时 stdout/stderr/exitCode/truncated/outputBytes，DB 仅存元数据。",
+      "CMDB inspection 新增固定只读 Linux 基线 linux-baseline-v1 五项检查、POST /hosts/:id/inspections 与 GET /hosts/:id/inspections/:runId，保存结果快照。",
+      "CMDB history 新增 GET /hosts/:id/operations/history 聚合 command/inspection/collection/remote 元数据；主机详情新增运维工作台卡片、命令/巡检弹窗与统一历史。",
+      "新增权限 command-exec/inspect/history 的权限路由/菜单 seed/前端声明/i18n seed；新增 metadata-only Audit 与 requestlimits；迁移 000056；五语言 locale/fallback、文档、overlay、测试、真实 Linux 非破坏性验收与独立评审。"
+    ],
+    "out": [
+      "批量命令/批量巡检、脚本市场、命令策略 DSL、自定义巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏/回放、Windows WinRM。",
+      "浏览器大文件下载 XHR blob 内存优化与专用隔离 Linux 靶机破坏性/故障注入验收（显式延期）。",
+      "不修改 pantheon-base；不引入 CMDB 对 Deploy/FileDist 实现的直接依赖；不修改历史归档 evidence；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/shared/remoteaccess/command.go",
+      "backend/modules/business/shared/remoteaccess/command_test.go",
+      "backend/modules/business/cmdb/command/",
+      "backend/modules/business/cmdb/inspection/",
+      "backend/modules/business/cmdb/history/",
+      "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.up.sql",
+      "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.down.sql",
+      "backend/pkg/database/migrations/000056_cmdb_host_operations.up.sql",
+      "backend/pkg/database/migrations/000056_cmdb_host_operations.down.sql",
+      "frontend/src/modules/business/cmdb/host/CmdbCommandModal.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbInspectionModal.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbHostWorkbench.tsx",
+      "frontend/src/modules/business/cmdb/host/hostWorkbench.ts",
+      "frontend/tests/unit/business/cmdb/hostWorkbench.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE3-SECOND-BATCH-DESIGN.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/{commands.json,summary.md,review.md,live-acceptance-summary.json,ui/*.png}"
+    ],
+    "modify": [
+      "backend/modules/business/shared/remoteaccess/{types.go,limits.go,errors.go,sshserver_test.go}",
+      "backend/modules/business/cmdb/{module.go,permission_routes.go,request_limits.go,remote_audit.go,remote_access.go,host/host_remote.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go,seeds_test.go}",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css,host/api.ts,host/CmdbHostDetail.tsx}",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "business-overlay.json",
+      ".business-overlay-report.json",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ui-runtime",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 CommandProvider 与单机命令 API 完成；命令/超时/输出/并发有界，凭据与 Host Key fail-closed，DB/Audit/日志不含命令文本或输出。",
+    "A2 固定只读 Linux 巡检完成并保存快照；非 Linux/跨主机/跨租户/不存在 runId 拒绝；巡检详情与历史可读。",
+    "A3 统一运维历史聚合四类元数据并受权限/租户/DataScope/主机授权保护；主机工作台 UI 真实后端 smoke 与 1440/390 视口可用、无裸 i18n key、含权限隐藏与六态。",
+    "A4 权限/菜单/i18n seed+五语言资源、metadata-only Audit、requestlimits、迁移 000056 与 overlay 报告/文档同步。",
+    "A5 定向 CGO -race、全量前端校验、隔离栈 verify-slice --scope cmdb、真实 Linux 非破坏性命令/巡检验收全绿；独立只读评审无未解决 P0/P1；残留 gap 显式记录。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && go build ./... && golangci-lint run ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-batch2.json",
+      "node .tmp/live-acceptance-batch2.mjs",
+      "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/intake-card.md --profile pantheon && node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "上下文/真实 MySQL 后端：命令/巡检/历史服务、权限路由、metadata-only Audit、requestlimits、并发/截断/超时/取消/跨租户反例自动测试。",
+      "真实后端 Playwright CMDB smoke 16 用例与 1440/390 渲染截图（工作台、命令/巡检失败态、历史、WebShell/文件管理回归）。",
+      "真实 Linux OpenSSH 非破坏性验收：UTF-8 命令输出、非零退出、1.1MB 输出截断、五项巡检、历史无内容泄漏、停用凭据 fail-closed；仅共享靶机非破坏性范围。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/",
+    "reviewPath": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 Ops shared/remoteaccess 与 CMDB/前端业务 overlay 实现，复用 Base 通用能力与既有远程访问安全底座，保持最小复杂度与 fail-closed。",
+    "reviewerPosture": [
+      "独立只读审查命令/巡检/历史实现的权限、租户/DataScope、凭据与 Host Key、超时/并发/取消/资源清理。",
+      "核对命令文本/输出与巡检原始输出不进入 DB/日志/Audit/历史接口，核对 metadata-only 与 requestlimits 路由声明。",
+      "核对测试/真实 Linux 证据/截图真实性、模块边界、Base 未修改与残留 gap 显式记录。"
+    ]
+  },
+  "humanGates": [
+    "维护者确认选择 Phase 3 第二批整体（14+15+16）范围；准入卡 Open Questions: none 经 check:intake 通过。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-batch2.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-batch2/EXECUTION_QUEUE.md"
+    ]
+  }
+}

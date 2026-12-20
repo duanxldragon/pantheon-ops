@@ -34,6 +34,7 @@ type Target struct {
 	BusinessScopeID    uint64
 	CredentialRefID    uint64
 	DataScope          *common.DataScopeReq
+	OS                 string
 }
 
 // Event is metadata-only remote-access audit input. It must never carry
@@ -129,6 +130,35 @@ type ShellSession interface {
 // ShellSessionProvider opens a strictly verified interactive shell session.
 type ShellSessionProvider interface {
 	OpenShell(ctx context.Context, target Target, actor string, opts ShellOptions) (ShellSession, error)
+}
+
+// CommandRequest describes one bounded non-interactive remote command. Command
+// and output are returned only to the authorized caller and are never stored in
+// events or logs.
+type CommandRequest struct {
+	Command        string
+	Timeout        time.Duration
+	MaxOutputBytes int64
+	// AuditOperation lets a caller label a shared read-only execution such as
+	// "inspection.execute"; unknown values fall back to "command.execute".
+	AuditOperation string
+}
+
+// CommandResult is the bounded outcome of one non-interactive remote command.
+type CommandResult struct {
+	ExitCode    int
+	Stdout      string
+	Stderr      string
+	Truncated   bool
+	OutputBytes int64
+	DurationMs  int64
+}
+
+// CommandProvider runs one bounded non-interactive command on an authorized
+// target. Implementations enforce strict host-key verification, credential
+// fail-closed resolution, concurrency limits and bounded output capture.
+type CommandProvider interface {
+	Run(ctx context.Context, target Target, actor string, req CommandRequest) (CommandResult, error)
 }
 
 // RemoteFileProvider performs bounded, streaming SFTP file operations for one

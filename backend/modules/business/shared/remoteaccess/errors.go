@@ -1,8 +1,8 @@
 // Package remoteaccess provides the Ops-owned shared technical capability for
-// SSH shell sessions and SFTP file operations. It resolves credentials through
-// an injected business resolver, enforces strict host-key verification, applies
-// bounded timeouts/concurrency limits, and never returns or logs secret
-// material or remote content.
+// SSH command execution, shell sessions and SFTP file operations. It resolves
+// credentials through an injected business resolver, enforces strict host-key
+// verification, applies bounded timeouts/concurrency limits, and never returns
+// or logs secret material or remote content.
 package remoteaccess
 
 import "errors"
@@ -38,6 +38,11 @@ const (
 	KeyFilePermissionDenied    = "business.cmdb.file.permissionDenied"
 	KeyFileOperationFailed     = "business.cmdb.file.operationFailed"
 	KeyFileUnsupported         = "business.cmdb.file.unsupported"
+	KeyCommandRequired         = "business.cmdb.command.required"
+	KeyCommandInvalid          = "business.cmdb.command.invalid"
+	KeyCommandTooLong          = "business.cmdb.command.tooLong"
+	KeyCommandTooMany          = "business.cmdb.command.tooMany"
+	KeyCommandNonZeroExit      = "business.cmdb.command.nonZeroExit"
 )
 
 // Sentinel errors. Each key is also a stable classification used by handlers
@@ -97,6 +102,14 @@ var (
 	ErrFileOperationFailed = &KeyError{Key: KeyFileOperationFailed}
 	// ErrFileUnsupported reports an unsupported remote file type or operation.
 	ErrFileUnsupported = &KeyError{Key: KeyFileUnsupported}
+	// ErrCommandRequired reports that no command text was supplied.
+	ErrCommandRequired = &KeyError{Key: KeyCommandRequired}
+	// ErrCommandInvalid reports malformed command input or options.
+	ErrCommandInvalid = &KeyError{Key: KeyCommandInvalid}
+	// ErrCommandTooLong reports that command text exceeds the bounded limit.
+	ErrCommandTooLong = &KeyError{Key: KeyCommandTooLong}
+	// ErrTooManyCommands reports that command concurrency limits were reached.
+	ErrTooManyCommands = &KeyError{Key: KeyCommandTooMany}
 )
 
 // KeyError is a safe remote-access error carrying only a canonical error key.

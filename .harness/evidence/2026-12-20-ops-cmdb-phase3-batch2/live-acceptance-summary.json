@@ -1,0 +1,115 @@
+{
+  "startedAt": "2026-12-20T12:05:04.967Z",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unauthenticated-command-api-rejected",
+      "ok": true,
+      "detail": "code=403"
+    },
+    {
+      "name": "unauthenticated-inspection-api-rejected",
+      "ok": true,
+      "detail": "code=403"
+    },
+    {
+      "name": "unauthenticated-history-api-rejected",
+      "ok": true,
+      "detail": "code=401"
+    },
+    {
+      "name": "reuse-existing-acceptance-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bind-temp-credential-to-existing-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "command-empty-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.command.required"
+    },
+    {
+      "name": "command-overlong-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.command.tooLong"
+    },
+    {
+      "name": "command-timeout-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.command.invalid"
+    },
+    {
+      "name": "command-real-ssh-success-utf8-output",
+      "ok": true,
+      "detail": "exit=0 bytes=34"
+    },
+    {
+      "name": "command-nonzero-exit-recorded",
+      "ok": true,
+      "detail": "exit=7"
+    },
+    {
+      "name": "command-output-truncated-at-limit",
+      "ok": true,
+      "detail": "truncated=true bytes=1100000 stdout=1048576"
+    },
+    {
+      "name": "inspection-real-linux-baseline-completed",
+      "ok": true,
+      "detail": "run=5 overall=warn counts=3/2/0/0"
+    },
+    {
+      "name": "inspection-run-detail-readable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inspection-unknown-run-not-found",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.inspection.notFound"
+    },
+    {
+      "name": "history-aggregates-command-and-inspection-without-content",
+      "ok": true,
+      "detail": "items=50"
+    },
+    {
+      "name": "command-credential-inactive-fail-closed",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.credentialInactive"
+    },
+    {
+      "name": "inspection-credential-inactive-fail-closed",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.credentialInactive"
+    },
+    {
+      "name": "restore-primary-credential",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restore-original-host-credential",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "cleanup": {
+    "attempted": true
+  },
+  "finishedAt": "2026-12-20T12:05:26.705Z",
+  "ok": true
+}

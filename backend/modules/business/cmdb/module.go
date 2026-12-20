@@ -22,6 +22,9 @@ const (
 	cmdbHostPermWebshellKey  = "business.cmdb.host.permission.webshell"
 	cmdbHostPermFileReadKey  = "business.cmdb.host.permission.fileRead"
 	cmdbHostPermFileWriteKey = "business.cmdb.host.permission.fileWrite"
+	cmdbHostPermCommandKey   = "business.cmdb.host.permission.commandExec"
+	cmdbHostPermInspectKey   = "business.cmdb.host.permission.inspect"
+	cmdbHostPermHistoryKey   = "business.cmdb.host.permission.history"
 	cmdbGroupMenuKey         = "operations.cmdb.group.menu"
 	cmdbGroupPermDetailKey   = "business.cmdb.group.permission.detail"
 	cmdbGroupPermCreateKey   = "business.cmdb.group.permission.create"
@@ -92,6 +95,9 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-host-webshell", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermWebshellKey, Perms: "business:cmdb:host:webshell", Type: "F", Module: cmdbModuleKey, Sort: 10},
 		{Key: "operations-cmdb-host-file-read", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermFileReadKey, Perms: "business:cmdb:host:file-read", Type: "F", Module: cmdbModuleKey, Sort: 11},
 		{Key: "operations-cmdb-host-file-write", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermFileWriteKey, Perms: "business:cmdb:host:file-write", Type: "F", Module: cmdbModuleKey, Sort: 12},
+		{Key: "operations-cmdb-host-command", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermCommandKey, Perms: "business:cmdb:host:command-exec", Type: "F", Module: cmdbModuleKey, Sort: 13},
+		{Key: "operations-cmdb-host-inspect", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermInspectKey, Perms: "business:cmdb:host:inspect", Type: "F", Module: cmdbModuleKey, Sort: 14},
+		{Key: "operations-cmdb-host-history", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermHistoryKey, Perms: "business:cmdb:host:history", Type: "F", Module: cmdbModuleKey, Sort: 15},
 		{
 			Key:       "operations-cmdb-group",
 			ParentKey: "cmdb",
@@ -444,6 +450,12 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermFileReadKey, Value: "Browse and download host files"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermFileWriteKey, Value: "管理主机文件"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermFileWriteKey, Value: "Manage host files"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermCommandKey, Value: "执行单机命令"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermCommandKey, Value: "Execute single-host commands"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermInspectKey, Value: "发起主机巡检"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermInspectKey, Value: "Run host inspections"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermHistoryKey, Value: "查看运维历史与巡检结果"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermHistoryKey, Value: "View operation history and inspection results"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbGroupPermDetailKey, Value: "查看主机分组"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbGroupPermDetailKey, Value: "View host groups"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbGroupPermCreateKey, Value: "新增主机分组"},
@@ -575,6 +587,33 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.operationFailed", Value: "Remote file operation failed"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.file.unsupported", Value: "不支持该文件类型或操作"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.file.unsupported", Value: "Unsupported file type or operation"},
+		// Single-host command, inspection and unified history error keys (zh-CN / en-US).
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.required", Value: "命令内容不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.required", Value: "Command text is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.invalid", Value: "命令参数无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.invalid", Value: "Command parameters are invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.tooLong", Value: "命令内容超过长度限制"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.tooLong", Value: "Command text exceeds the length limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.tooMany", Value: "命令执行并发数已达上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.tooMany", Value: "Command execution concurrency limit reached"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.nonZeroExit", Value: "远程命令以非零状态退出"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.nonZeroExit", Value: "Remote command exited with a non-zero status"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.command.historyFailed", Value: "命令执行记录保存失败，未执行命令"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.command.historyFailed", Value: "Failed to save command execution metadata; command was not run"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.unsupportedOS", Value: "主机巡检仅支持 Linux 主机"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.unsupportedOS", Value: "Host inspection currently supports Linux hosts only"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.notFound", Value: "巡检记录不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.notFound", Value: "Inspection run was not found"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.executionFailed", Value: "主机巡检执行失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.executionFailed", Value: "Host inspection execution failed"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.outputTruncated", Value: "主机巡检输出超过大小限制"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.outputTruncated", Value: "Host inspection output exceeded the size limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.historyFailed", Value: "巡检记录保存失败，未执行巡检"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.historyFailed", Value: "Failed to save inspection metadata; inspection was not run"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.history.invalidCategory", Value: "运维历史分类无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.history.invalidCategory", Value: "Operation history category is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.history.unavailable", Value: "运维历史服务暂不可用"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.history.unavailable", Value: "Operation history service is unavailable"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "字典模式下字典编码不能为空"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "Dict code is required for dict mode"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出标签失败"},

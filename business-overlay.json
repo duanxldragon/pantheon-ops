@@ -408,6 +408,8 @@
     "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.up.sql",
     "backend/modules/business/cmdb/migrations/000054_cmdb_host_collection_run.down.sql",
     "backend/modules/business/cmdb/migrations/000055_cmdb_host_remote_event.up.sql",
-    "backend/modules/business/cmdb/migrations/000055_cmdb_host_remote_event.down.sql"
+    "backend/modules/business/cmdb/migrations/000055_cmdb_host_remote_event.down.sql",
+    "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.up.sql",
+    "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.down.sql"
   ]
 }
