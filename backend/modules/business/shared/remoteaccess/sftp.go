@@ -844,7 +844,7 @@ func isRemoteExist(err error) bool {
 	return errors.As(err, &statusErr) && statusErr != nil && statusErr.FxCode() == sftp.ErrSSHFxFailure
 }
 
-func copyUploadBody(ctx context.Context, dst io.Writer, src io.Reader, maxBytes int64) (int64, error) {
+func copyUploadBody(ctx context.Context, dst remoteFile, src io.Reader, maxBytes int64) (int64, error) {
 	buf := make([]byte, 32*1024)
 	var total int64
 	for {

@@ -16320,7 +16320,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-11-remote-access/review.md",
-      "sha256": "9f55f39e05d1c3d81aab1a53ed859f5c5e2b59e539c87359b9f78ab601958eee"
+      "sha256": "b2837584cb6c5549373a8dd23abfeb25bdd91a16531a4167ce1d73b90e9ae731"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-11-remote-access/summary.md",
@@ -16332,7 +16332,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/review.md",
-      "sha256": "11f7ee81a37609b9870052c8bed3e261b1a663acb1caa8b1f378f8eea77ba9ee"
+      "sha256": "566fdc95949a3c778feb65f8de73ff8aa95602f08e79955a1a382be231bb50cc"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-12-webshell/summary.md",
@@ -16348,7 +16348,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/review.md",
-      "sha256": "1aada21c3c80eda0e65a8ee6d7e69d1eaff690534eae31af2e786eca7445740e"
+      "sha256": "9d203d3ce193f8d92a75af431a94668ff181167e39fca4fcae33fad29b59d827"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-13-file-manager/summary.md",
@@ -16400,7 +16400,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/review.md",
-      "sha256": "4cf4050a3637b847be1d2314051cb59d71e7644e8cbd0eae40440df0a05edaa0"
+      "sha256": "c2c869ffddda7dfda529f2dbf315fcf1e5694f66d679bf8eab0f21a6ca5274db"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch1-acceptance/summary.md",
@@ -20288,7 +20288,7 @@
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/sftp.go",
-      "sha256": "57e51aa674574b17ee5ef9dc58eff5596ad3b772e84a9e2dfc41281694819ee6"
+      "sha256": "a013e6594d36f3a79180ceff1e640cfd182a4078995fe4c49df2481a807903a3"
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/sftp_timeout_test.go",
@@ -20920,11 +20920,11 @@
     },
     {
       "path": "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
-      "sha256": "97de59b44535106c5a9b8ed724be72545afdb0f356105ab18e35f74a08db832a"
+      "sha256": "ae3139f5a0f76edfe1206fc2c763338370cb952ead13db1b11045182de258dcb"
     },
     {
       "path": "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
-      "sha256": "ca4291936239c3315050374fd26de9c21254993d91cd827ad4b6e3167796d83b"
+      "sha256": "f1689858e998500cd360b95965bff217335a3c59d7e84e52669c46f71b684f54"
     },
     {
       "path": "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
