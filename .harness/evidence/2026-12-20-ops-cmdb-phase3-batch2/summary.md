@@ -33,6 +33,7 @@
 - 独立评审 P2 F-04：新增真实 `HostService` 跨租户/DataScope 隔离测试覆盖 command/inspection/history；权限路由/Casbin 覆盖 29 键；浏览器受限角色专项 E2E 记录为 follow-up。
 - 独立评审 P2 F-03：最终所有源码/文档/证据编辑后刷新 `.business-overlay-report.json` 并核对哈希。
 - 独立评审 P1 F-01：最终 `verify:slice` 17/17 全绿与证据/UI 截图、manifest/STATUS/TASK_INDEX 收口完成。
+- PR CI 首轮 SonarCloud 质量为唯一红项：新代码重复率 3.47%（要求 ≤3%，159 行新重复），来自三个新 handler 与既有 handler 的 host 解析/身份提取/错误映射模板。将 host 解析、身份提取、授权审计归因与错误 key 提取抽取为 `cmdb/remote/handler_helpers.go`，三个新 handler 改调公共 helper（校验顺序、错误 key/响应码、metadata-only Audit 归因与成功路径不变）；定向 CGO `-race`（command/inspection/history/remote）与 `go build ./...`、修改/新增包 `golangci-lint` 0 issues 通过，并请独立只读评审子代理复核该重构（结论 `approved`）；重构后最终 `verify:slice --infra local --scope cmdb` **17/17 steps PASS**（smoke 16 passed），报告已归档。
 
 ## 已知缺口与残留风险
 

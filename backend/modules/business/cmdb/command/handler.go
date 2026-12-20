@@ -1,22 +1,11 @@
 package command
 
 import (
-	"context"
-	"strconv"
-	"strings"
-
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
-	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
-)
-
-const (
-	msgParamInvalid = "common.param_invalid"
-	permissionDeny  = "permission.denied"
 )
 
 // Handler exposes the single-host command execution API. Base route
@@ -36,28 +25,11 @@ func (h *Handler) RegisterRoutes(r gin.IRoutes) {
 	r.POST("/hosts/:id/commands", h.Execute)
 }
 
-func parseID(value string) (uint64, bool) {
-	id, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
-	if err != nil || id == 0 {
-		return 0, false
-	}
-	return id, true
-}
-
-func requestIdentity(c *gin.Context) (tenantID, userID uint64, ctx context.Context, ok bool) {
-	tenantCtx := tenant.FromGin(c)
-	userID = common.GetUserID(c)
-	if tenantCtx == nil || userID == 0 {
-		return 0, 0, nil, false
-	}
-	return tenantCtx.TenantID, userID, tenantcontext.With(c.Request.Context(), tenantCtx), true
-}
-
 func commandErrorCode(key string) int {
 	switch key {
 	case remoteaccess.KeyCommandRequired, remoteaccess.KeyCommandInvalid, remoteaccess.KeyCommandTooLong:
 		return common.CodeParamInvalid
-	case permissionDeny, remoteaccess.KeyCommandTooMany:
+	case remote.MsgPermissionDenied, remoteaccess.KeyCommandTooMany:
 		return common.CodeForbidden
 	case "business.cmdb.host.notFound":
 		return common.CodeNotFound
@@ -83,23 +55,16 @@ func (h *Handler) Execute(c *gin.Context) {
 		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
-	hostID, ok := parseID(c.Param("id"))
+	scope, ok := remote.AuthorizeHost(c)
 	if !ok {
-		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
 		return
 	}
-	tenantID, userID, ctx, ok := requestIdentity(c)
-	if !ok {
-		common.Fail(c, common.CodeForbidden, permissionDeny)
-		return
-	}
-	remote.SetSafeAuditIdentity(c, tenantID, userID)
 	var req ExecuteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.Execute(ctx, tenantID, userID, hostID, req, common.GetDataScope(c))
+	resp, err := h.service.Execute(scope.Context, scope.TenantID, scope.UserID, scope.HostID, req, common.GetDataScope(c))
 	if err != nil {
 		failCommandError(c, err)
 		return

@@ -5,6 +5,7 @@
 - **初始结论**：`approved with documented P2 follow-up`（无 P0/P1 产品/安全代码缺陷；唯一 P1 为收口验证/证据当时尚待完成）。
 - **评审后续处理**：实现者已闭环 F-01/F-02/F-03/F-05，并部分闭环/显式保留 F-04；最终 `verify:slice` 17/17、smoke 16/16、真实 Linux 21/21 已归档，见 `summary.md`/`commands.json`/`verify-slice-report.json`。
 - **复审结论**：独立只读评审子代理复审确认 F-01/F-02/F-03/F-05 全部 closed，F-04 跨租户/DataScope 测试与 390 视口 smoke 已补充且受限角色浏览器 E2E 显式记录，最终结论 `approved`。
+- **Sonar 重复率修复复审**：PR CI 首轮唯一代码门禁失败为 SonarCloud 新代码重复率 3.47%（≤3%）；将三新 handler 的解析/身份/授权审计归因/错误 key 抽取至 `cmdb/remote/handler_helpers.go` 后，同评审子代理只读复核确认校验顺序、错误映射、metadata-only Audit 归因与无泄漏边界不变，结论 `approved`（无 P0/P1/P2 问题）。
 
 ## 评审范围
 

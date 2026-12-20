@@ -1,21 +1,10 @@
 package inspection
 
 import (
-	"context"
-	"strconv"
-	"strings"
-
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
-	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
-)
-
-const (
-	msgParamInvalid = "common.param_invalid"
-	permissionDeny  = "permission.denied"
 )
 
 // Handler exposes host inspection run and read APIs. Base route middleware
@@ -36,23 +25,6 @@ func (h *Handler) RegisterRoutes(r gin.IRoutes) {
 	r.GET("/hosts/:id/inspections/:runId", h.GetRun)
 }
 
-func parseID(value string) (uint64, bool) {
-	id, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
-	if err != nil || id == 0 {
-		return 0, false
-	}
-	return id, true
-}
-
-func requestIdentity(c *gin.Context) (tenantID, userID uint64, ctx context.Context, ok bool) {
-	tenantCtx := tenant.FromGin(c)
-	userID = common.GetUserID(c)
-	if tenantCtx == nil || userID == 0 {
-		return 0, 0, nil, false
-	}
-	return tenantCtx.TenantID, userID, tenantcontext.With(c.Request.Context(), tenantCtx), true
-}
-
 func inspectionErrorKey(err error) string {
 	key := errorKeyOf(err)
 	if key != "" {
@@ -63,11 +35,11 @@ func inspectionErrorKey(err error) string {
 
 func inspectionErrorCode(key string) int {
 	switch key {
-	case KeyUnsupportedOS, msgParamInvalid:
+	case KeyUnsupportedOS, remote.MsgParamInvalid:
 		return common.CodeParamInvalid
 	case KeyNotFound, "business.cmdb.host.notFound":
 		return common.CodeNotFound
-	case permissionDeny:
+	case remote.MsgPermissionDenied:
 		return common.CodeForbidden
 	default:
 		return common.CodeError
@@ -79,33 +51,22 @@ func failInspection(c *gin.Context, err error) {
 	common.Fail(c, inspectionErrorCode(key), key)
 }
 
-func (h *Handler) identity(c *gin.Context) (tenantID, userID, hostID uint64, ctx context.Context, ok bool) {
+func (h *Handler) authorize(c *gin.Context) (remote.HostRequest, bool) {
 	if h == nil || h.service == nil {
 		common.Fail(c, common.CodeError, "request.failed")
-		return 0, 0, 0, nil, false
+		return remote.HostRequest{}, false
 	}
-	hostID, hostOK := parseID(c.Param("id"))
-	if !hostOK {
-		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
-		return 0, 0, 0, nil, false
-	}
-	tenantID, userID, ctx, ok = requestIdentity(c)
-	if !ok {
-		common.Fail(c, common.CodeForbidden, permissionDeny)
-		return 0, 0, 0, nil, false
-	}
-	return tenantID, userID, hostID, ctx, true
+	return remote.AuthorizeHost(c)
 }
 
 // Run executes the fixed read-only Linux baseline inspection.
 func (h *Handler) Run(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.inspection.run.title", common.BusinessOther)
-	tenantID, userID, hostID, ctx, ok := h.identity(c)
+	scope, ok := h.authorize(c)
 	if !ok {
 		return
 	}
-	remote.SetSafeAuditIdentity(c, tenantID, userID)
-	resp, err := h.service.Run(ctx, tenantID, userID, hostID, common.GetDataScope(c))
+	resp, err := h.service.Run(scope.Context, scope.TenantID, scope.UserID, scope.HostID, common.GetDataScope(c))
 	if err != nil {
 		failInspection(c, err)
 		return
@@ -116,17 +77,16 @@ func (h *Handler) Run(c *gin.Context) {
 // GetRun returns one stored inspection snapshot for the authorized host.
 func (h *Handler) GetRun(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.inspection.view.title", common.BusinessOther)
-	tenantID, userID, hostID, ctx, ok := h.identity(c)
+	scope, ok := h.authorize(c)
 	if !ok {
 		return
 	}
-	remote.SetSafeAuditIdentity(c, tenantID, userID)
-	runID, validRun := parseID(c.Param("runId"))
+	runID, validRun := remote.ParsePositiveID(c.Param("runId"))
 	if !validRun {
-		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)
+		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetRun(ctx, tenantID, hostID, runID, common.GetDataScope(c))
+	resp, err := h.service.GetRun(scope.Context, scope.TenantID, scope.HostID, runID, common.GetDataScope(c))
 	if err != nil {
 		failInspection(c, err)
 		return

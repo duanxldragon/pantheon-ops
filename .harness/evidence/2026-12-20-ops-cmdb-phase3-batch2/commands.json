@@ -39,6 +39,18 @@
       "notes": "17/17 steps PASS：静态/结构/边界/overlay/UI contract/gorm、前端 type-check/lint/i18n audit/unit 83 文件 558 用例/build、后端 cmdb/... CGO -race、后端构建、真实后端 Playwright CMDB smoke 16 passed (1.3m，含命令/巡检失败闭环、运维历史与 390 视口截图)。"
     },
     {
+      "command": "cd backend && gofmt -w modules/business/cmdb/{remote/handler_helpers.go,command/handler.go,inspection/handler.go,history/handler.go} && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 300s ./modules/business/cmdb/command ./modules/business/cmdb/inspection ./modules/business/cmdb/history ./modules/business/cmdb/remote && go build ./... && golangci-lint run ./modules/business/cmdb/command/... ./modules/business/cmdb/inspection/... ./modules/business/cmdb/history/... ./modules/business/cmdb/remote/...",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "SonarCloud 新代码重复率门禁修复复核：新抽取 remote.AuthorizeHost/ParsePositiveID/RequestIdentity/ErrorKey 公共 helper，三新 handler 行为与错误 key 映射不变；定向 CGO -race 四包全绿、go build ./... 通过、修改/新增包 golangci-lint 0 issues。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-batch2-final.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Sonar 重复率重构后最终完整切片复核 17/17 steps PASS：静态/边界/overlay/UI contract/gorm、前端 type-check/lint/i18n audit/unit 83 文件 558 用例/build、后端 cmdb/... CGO -race、后端构建、真实后端 Playwright CMDB smoke 16 passed（含新工作台/命令/巡检/历史/390 用例）；报告已归档 verify-slice-report.json。"
+    },
+    {
       "command": "node .tmp/live-acceptance-batch2.mjs",
       "cwd": ".",
       "status": "passed",

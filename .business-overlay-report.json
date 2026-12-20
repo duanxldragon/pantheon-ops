@@ -16452,7 +16452,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/commands.json",
-      "sha256": "1a450bc243cc310a5a72265a5da030e60fb09a94b9994895b1613b692ad65c5a"
+      "sha256": "ea8868917f6716cfc97fbb483c71bfc2762869bb4cc507d5760071ce7387f31f"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/live-acceptance-summary.json",
@@ -16460,35 +16460,35 @@
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/review.md",
-      "sha256": "3f8d7f3ba7d073c84d0bf0fe97bad7d711d02b2b711bc931d577108c923bba43"
+      "sha256": "b73436c3660517a22f7b8ecd821f14ef3ceb8dff6859a03f73cdd21667ecc6a7"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/summary.md",
-      "sha256": "55d029db6b6896f86bbc85843bfc96c5d78b6f403a55f1ddc0e7ba3c9f4052d0"
+      "sha256": "f745e70803e8db5634200725ff458a58ec4d399806bb9abf0dcce646da6b0e7b"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/ui/cmdb-host-command-entry.png",
-      "sha256": "24bb47ecd39f3fe933f1ff891096a87a4ccd260877f777ad2f24af9ae23c6070"
+      "sha256": "f7f4ff7b84aafc4b3844c7a9966a41d4ab5694ffd2d0de10cd7c38e1cd387071"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/ui/cmdb-host-file-manager-entry.png",
-      "sha256": "560fc39c76c80222901def70479827ded8d352666366269a83e80e3c5b2fc0c8"
+      "sha256": "46ed4031942a6d0a5b1a72843b7980d02ae3c6e01a773af5bf6f4195fc26cf35"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/ui/cmdb-host-webshell-entry.png",
-      "sha256": "ac1bfab21287fa0f8110bb6573ae7698ceca248b056e7569627f37d54074bea3"
+      "sha256": "35f5dea9886c0421876c0cb8a413db90428306f986d1aeebf991239c59642d48"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/ui/cmdb-host-workbench-390.png",
-      "sha256": "c87498a358da776b8900fe1dd1f6d00f31ffcc11236168e4ba3b387ccef9933c"
+      "sha256": "3946937387dd479c87c0caabec9264cbde8865d82d574b25ccc2ebbaa36c6db9"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/ui/cmdb-host-workbench-history.png",
-      "sha256": "7e05bbca339fb2cfb8861d574c95a811c10a092be874c42b39776f9206ccac09"
+      "sha256": "ca916aa5a8a6913fbfe8698411bde3a1c63481f4dbd52e33eb5e03f0a72efb3e"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-cmdb-phase3-batch2/verify-slice-report.json",
-      "sha256": "465bb88acc616ad606804465e06eae954ee6517ae4205ea709eca3c89b185003"
+      "sha256": "8bab5a8b378038f780515ebc8f033f8a6253a49458922854cd977b2a0f222798"
     },
     {
       "path": ".harness/evidence/2026-12-20-ops-v0265-foundation-consume/commands.json",
@@ -18604,7 +18604,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/command/handler.go",
-      "sha256": "13fcf2a4d748b58c8269d3e7a12b747cc8375a5d3cd1723ba64885df60d6bc52"
+      "sha256": "1175da29894a62ec724e91d0efeebfea2aec005248bafa1c58537f842af8e477"
     },
     {
       "path": "backend/modules/business/cmdb/command/handler_test.go",
@@ -18680,7 +18680,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/history/handler.go",
-      "sha256": "779fb5ce7870b766cbd6b86998f8eabe1294a99b31fc44c743c09bd555c9bada"
+      "sha256": "520b801a5706c65b373c7f7f49d669478bbc08fe911aaf9cd88e5d3016fe2d5b"
     },
     {
       "path": "backend/modules/business/cmdb/history/handler_test.go",
@@ -18784,7 +18784,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/inspection/handler.go",
-      "sha256": "730e6425e551d0c7e5c34251d3b4e9807c699b57fd1e4b6789a161dee8aba9b1"
+      "sha256": "0050216a93161fa41d68e5d4d5ee48f7f55a36b523681b932076785b3427bc08"
     },
     {
       "path": "backend/modules/business/cmdb/inspection/handler_test.go",
@@ -18917,6 +18917,10 @@
     {
       "path": "backend/modules/business/cmdb/remote/event_test.go",
       "sha256": "f8c281d25d59dc123b5e07aea7c7e42201ae74a229311b691ae01c742eac5129"
+    },
+    {
+      "path": "backend/modules/business/cmdb/remote/handler_helpers.go",
+      "sha256": "c3c6e593786bc044da59a95d82cd8de876bbcfb376f99f35aed84d4753c038c0"
     },
     {
       "path": "backend/modules/business/cmdb/remote_access.go",
