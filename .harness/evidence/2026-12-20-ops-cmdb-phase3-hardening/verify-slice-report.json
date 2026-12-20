@@ -1,0 +1,229 @@
+{
+  "ok": true,
+  "timestamp": "2026-12-20T15:11:19.472Z",
+  "root": "D:\\workspace\\go\\pantheon-platform\\pantheon-ops",
+  "repoKind": "pantheon-ops",
+  "plan": {
+    "repoKind": "pantheon-ops",
+    "scope": "cmdb",
+    "changedFiles": [
+      ".harness/CMDB_Phase3_First_Batch_Task_Pack.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/commands.json",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/isolated-acceptance-summary.json",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/isolated-destructive-acceptance.mjs",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/isolated-ssh.Dockerfile",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/summary.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/ui/cmdb-restricted-command-only.png",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/ui/cmdb-restricted-detail-only.png",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/ui/cmdb-restricted-history-only-390.png",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/ui/cmdb-restricted-history-only.png",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/ui/cmdb-restricted-inspect-only.png",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/verify-slice-report.json",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/EXECUTION_QUEUE.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/intake-card.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/manifest.json",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/plan.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+      "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-hardening.task.md",
+      "docs/reviews/cmdb/CMDB-PHASE3-HARDENING.md",
+      "frontend/src/i18n/resources/business/en-US.ts",
+      "frontend/src/i18n/resources/business/fr-FR.ts",
+      "frontend/src/i18n/resources/business/ja-JP.ts",
+      "frontend/src/i18n/resources/business/ko-KR.ts",
+      "frontend/src/i18n/resources/business/zh-CN.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbFileManagerModal.tsx",
+      "frontend/src/modules/business/cmdb/host/api.ts",
+      "frontend/src/modules/business/cmdb/locales/en-US.json",
+      "frontend/src/modules/business/cmdb/locales/fr-FR.json",
+      "frontend/src/modules/business/cmdb/locales/ja-JP.json",
+      "frontend/src/modules/business/cmdb/locales/ko-KR.json",
+      "frontend/src/modules/business/cmdb/locales/zh-CN.json",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "frontend/tests/unit/business/cmdb/file-manager-modal.test.tsx",
+      "frontend/tests/unit/business/cmdb/hostFileDownload.test.ts",
+      "pantheon-ops-cmdb-phase1-taskbook.md"
+    ],
+    "staticRootScripts": [
+      "check:encoding",
+      "check:structure",
+      "check:boundaries",
+      "check:harness-permission-contract",
+      "check:ui-quality-gate",
+      "check:business-boundaries",
+      "check:business-overlay",
+      "check:business-ui-contract",
+      "check:gorm-sql-literal"
+    ],
+    "frontendScripts": [
+      "type-check",
+      "lint",
+      "audit:i18n-locales",
+      "test:unit",
+      "build"
+    ],
+    "goPackages": [
+      "./modules/business/cmdb/..."
+    ],
+    "smokeSuites": [
+      "test:smoke:business:cmdb"
+    ],
+    "requiresIsolatedStack": true
+  },
+  "failedSteps": [],
+  "steps": [
+    {
+      "name": "root:check:encoding",
+      "command": "npm run check:encoding",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 84104,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:encoding\n> node scripts/check-encoding.mjs --strict\n\nEncoding check (strict): 0 finding(s) across 6000 scanned file(s)\n"
+    },
+    {
+      "name": "root:check:structure",
+      "command": "npm run check:structure",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 1893,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:structure\n> node scripts/harness/check-structure-contract.mjs --root . --strict\n\nStructure contract check (strict): 0 finding(s) across 7580 tracked file(s)\n"
+    },
+    {
+      "name": "root:check:boundaries",
+      "command": "npm run check:boundaries",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 1793,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:boundaries\n> node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json\n\nBoundary check (strict): 0 finding(s), 0 baselined, 0 stale baselined, 0 unresolved repo root(s), 0 warning(s)\nBaseline review-by: 2026-12-31\n\npantheon-ops\n  no findings\n"
+    },
+    {
+      "name": "root:check:harness-permission-contract",
+      "command": "npm run check:harness-permission-contract",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 2075,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:harness-permission-contract\n> node scripts/harness/check-permission-contract.mjs --root . --strict\n\nPermission contract check (strict): 0 finding(s), 22 warning(s), 0 scan warning(s)\n\npantheon-ops\n  warning: backend/modules/business/bizscope/permission_routes.go:58\n    permission: business:bizscope:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/cicd/argocd/permission_routes.go:26\n    permission: business:cicd:argocd:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/deploy/deploy_seed.go:106\n    permission: business:deploy:credential:list\n    reason: action menu Type F must not use a list permission (legacy baseline)\n  warning: backend/modules/business/deploy/deploy_seed.go:106\n    permission: business:deploy:credential:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/deploy/permission_routes.go:47\n    permission: business:deploy:template:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/filedist/permission_routes.go:18\n    permission: business:filedist:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/filedist/seed.go:23\n    permission: business:filedist:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:98\n    permission: business:k8s:cluster:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:124\n    permission: business:k8s:workload:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:158\n    permission: business:k8s:service:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:169\n    permission: business:k8s:release:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:181\n    permission: business:k8s:ingress:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:194\n    permission: business:k8s:storage:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/k8s/permission_routes.go:208\n    permission: business:k8s:backup:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/business/service/permission_routes.go:45\n    permission: business:service:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/system/iam/permission/permission_workbench.go:624\n    permission: system:user:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/system/iam/role/role_export.go:97\n    permission: system:user:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: backend/modules/system/seed.go:525\n    permission: system:tenant:plan:list\n    reason: action menu Type F must not use a list permission (legacy baseline)\n  warning: backend/modules/system/seed.go:525\n    permission: system:tenant:plan:list\n    reason: list permission appears near action wording; review whether a dedicated action permission is required\n  warning: frontend/src/modules/business/deploy/task/DeployTaskList.tsx:656\n    permission: business:service:list\n    reason: direct permission check uses list permission near action wording; confirm this is read/navigation gating, not action gating\n  warning: frontend/src/modules/business/observability/MonitoringCenter.tsx:798\n    permission: business:service:list\n    reason: direct permission check uses list permission near action wording; confirm this is read/navigation gating, not action gating\n  warning: frontend/src/modules/business/shared/dashboardWidgets.ts:217\n    permission: business:k8s:workload:list\n    reason: permission property uses list permission near action wording; confirm this is page/navigation gating, not action gating\n"
+    },
+    {
+      "name": "root:check:ui-quality-gate",
+      "command": "npm run check:ui-quality-gate",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 1504,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:ui-quality-gate\n> node scripts/harness/check-ui-quality-gate.mjs --root . --strict\n\nUI quality gate (strict): 0 finding(s)\n\nno findings\n"
+    },
+    {
+      "name": "root:check:business-boundaries",
+      "command": "npm run check:business-boundaries",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 1535,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:business-boundaries\n> node scripts/check-business-module-boundaries.mjs\n\nbusiness module boundary check passed\n"
+    },
+    {
+      "name": "root:check:business-overlay",
+      "command": "npm run check:business-overlay",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 1851,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:business-overlay\n> node scripts/business-overlay/check-business-overlay.mjs\n\nOK business overlay contract (56 declared paths, rebuilt tree)\n"
+    },
+    {
+      "name": "root:check:business-ui-contract",
+      "command": "npm run check:business-ui-contract",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 2344,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:business-ui-contract\n> node scripts/check-business-ui-contract.mjs\n\nBusiness UI contract check: PASS (0 blocking findings across 157 file(s); 0 baseline-tracked legacy entries, 0 tracked inline-style files)\n"
+    },
+    {
+      "name": "root:check:gorm-sql-literal",
+      "command": "npm run check:gorm-sql-literal",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 4318,
+      "stderrTail": "",
+      "stdoutTail": "\n> check:gorm-sql-literal\n> node scripts/check-gorm-sql-literal.mjs\n\nwaived backend/modules/business/bizscope/bizscope_service.go:389: table 只取自上方内联切片里的三个字面量表名（biz_application/biz_k8s_cluster/biz_deploy_task），循环不接受任何请求输入\nwaived backend/modules/business/cmdb/label/label_handler.go:109: h.svc(c).Update 是业务 service 方法（标签更新），不是 GORM 链式调用；id 来自路径参数且经 ParseUint 校验\nwaived backend/modules/business/k8s/storage/storage.go:451: s.tableName(model) 只回落到入参模型自身声明的 TableName() 字面量，入参由本包调用点固定，不来自请求\nwaived backend/modules/business/observability/migration_recovery.go:161: table 只能是本文件两个包级常量（datasourceTableName / legacyDatasourceTable），由 HasTable 探测结果二选一，不来自请求输入\nwaived backend/modules/business/retired_modules.go:181: inClause 只能是本文件声明的 menuModuleInClause/menuPathInClause/menuComponentInClause 常量\nwaived backend/modules/business/retired_modules.go:184: inClause 只能是本文件声明的 menuModuleInClause/menuPathInClause/menuComponentInClause 常量\nGORM SQL text and column names are literals or package constants across business modules\n"
+    },
+    {
+      "name": "frontend:type-check",
+      "command": "npm --prefix frontend run type-check",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 26373,
+      "stderrTail": "",
+      "stdoutTail": "\n> @duanxldragon/pantheon-base-ui@0.11.2 type-check\n> tsc -b\n\n"
+    },
+    {
+      "name": "frontend:lint",
+      "command": "npm --prefix frontend run lint",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 57834,
+      "stderrTail": "",
+      "stdoutTail": "\n> @duanxldragon/pantheon-base-ui@0.11.2 lint\n> eslint .\n\n"
+    },
+    {
+      "name": "frontend:audit:i18n-locales",
+      "command": "npm --prefix frontend run audit:i18n-locales",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 799,
+      "stderrTail": "",
+      "stdoutTail": ".k8s.cluster.node.cpu\n    - business.k8s.configmap.dataPlaceholder\n    - business.k8s.helm.field.values\n    - business.k8s.ingress.field.ingressClass\n    - business.k8s.ingress.field.tls\n    - business.k8s.menu\n    - business.k8s.oidc.clientId\n    - business.k8s.oidc.groupsClaim\n    - business.k8s.oidc.groupsPrefix\n    - business.k8s.oidc.issuerUrl\n    - business.k8s.oidc.usernameClaim\n    - business.k8s.oidc.usernamePrefix\n    - business.k8s.secret.dataPlaceholder\n    - business.k8s.service.field.clusterIP\n    - business.k8s.service.selectorPlaceholder\n    - business.k8s.storage.pv.field.storageClass\n    - business.k8s.storage.pvc.field.storageClass\n    - business.k8s.workload.detail.yaml\n    - business.k8s.workload.kind.daemonset\n    - business.k8s.workload.kind.deployment\n    - business.k8s.workload.kind.statefulset\n    - business.observability.traces.field.traceId\n    - business.observability.traces.waterfall.spanId\n    - business.service.catalog.runtime.k8s\n    - operations.cmdb.menu\n    - operations.k8s.ingress.menu\n[en-US] keys=6132 missing=0 extra=0 empty=0 sameAsEn=0\n[ja-JP] keys=6132 missing=0 extra=0 empty=0 sameAsEn=244\n  same-as-en sample:\n    - auth.preferences.update.title\n    - business.cicd.argocd.detail.desiredState\n    - business.cicd.argocd.detail.diffEmpty\n    - business.cicd.argocd.detail.dryRun\n    - business.cicd.argocd.detail.kind\n    - business.cicd.argocd.detail.liveState\n    - business.cicd.argocd.detail.openK8sWorkload\n    - business.cicd.argocd.detail.operationPhase\n    - business.cicd.argocd.detail.prune\n    - business.cicd.argocd.detail.rollbackRevisionConfirm\n    - business.cicd.argocd.detail.rollbackToRevision\n    - business.cicd.argocd.detail.syncOptionsTitle\n    - business.cicd.argocd.detail.tabHistory\n    - business.cicd.argocd.detail.tabManifestDiff\n    - business.cicd.argocd.detail.tabOverview\n    - business.cicd.argocd.detail.tabResourceTree\n    - business.cicd.argocd.detail.treeEmpty\n    - business.cicd.argocd.filter.keywordPlaceholder\n    - business.cicd.argocd.repoType.git\n    - business.cicd.argocd.repoType.helm\n    - business.cmdb.host.webshell\n    - business.dashboard.kind.loki\n    - business.dashboard.kind.prometheus\n    - business.dashboard.kind.tempo\n    - business.dashboard.kind.victoriametrics\n    - business.deploy.package.templateCode.jdk_systemd\n    - business.deploy.package.templateCode.minio_systemd\n    - business.deploy.package.templateCode.mysql_systemd\n    - business.deploy.package.templateCode.nginx_systemd\n    - business.deploy.package.templateCode.prometheus_systemd\n    - business.deploy.package.templateCode.redis_systemd\n    - business.k8s.cluster.field.apiServer\n    - business.k8s.cluster.field.cpu\n    - business.k8s.cluster.field.kubeconfig\n    - business.k8s.cluster.node.cpu\n    - business.k8s.configmap.dataPlaceholder\n    - business.k8s.ingress.field.ingressClass\n    - business.k8s.ingress.field.tls\n    - business.k8s.menu\n    - business.k8s.oidc.issuerUrl\n    - business.k8s.secret.dataPlaceholder\n    - business.k8s.service.field.clusterIP\n    - business.k8s.service.selectorPlaceholder\n    - business.k8s.storage.pv.field.storageClass\n    - business.k8s.storage.pvc.field.storageClass\n    - business.k8s.sync.field.id\n    - business.k8s.workload.detail.yaml\n    - business.k8s.workload.kind.daemonset\n    - business.k8s.workload.kind.deployment\n    - business.k8s.workload.kind.statefulset\n[ko-KR] keys=6132 missing=0 extra=0 empty=0 sameAsEn=244\n  same-as-en sample:\n    - auth.preferences.update.title\n    - business.cicd.argocd.detail.desiredState\n    - business.cicd.argocd.detail.diffEmpty\n    - business.cicd.argocd.detail.dryRun\n    - business.cicd.argocd.detail.kind\n    - business.cicd.argocd.detail.liveState\n    - business.cicd.argocd.detail.openK8sWorkload\n    - business.cicd.argocd.detail.operationPhase\n    - business.cicd.argocd.detail.prune\n    - business.cicd.argocd.detail.rollbackRevisionConfirm\n    - business.cicd.argocd.detail.rollbackToRevision\n    - business.cicd.argocd.detail.syncOptionsTitle\n    - business.cicd.argocd.detail.tabHistory\n    - business.cicd.argocd.detail.tabManifestDiff\n    - business.cicd.argocd.detail.tabOverview\n    - business.cicd.argocd.detail.tabResourceTree\n    - business.cicd.argocd.detail.treeEmpty\n    - business.cicd.argocd.filter.keywordPlaceholder\n    - business.cicd.argocd.repoType.git\n    - business.cicd.argocd.repoType.helm\n    - business.cmdb.host.webshell\n    - business.dashboard.kind.loki\n    - business.dashboard.kind.prometheus\n    - business.dashboard.kind.tempo\n    - business.dashboard.kind.victoriametrics\n    - business.deploy.package.templateCode.jdk_systemd\n    - business.deploy.package.templateCode.minio_systemd\n    - business.deploy.package.templateCode.mysql_systemd\n    - business.deploy.package.templateCode.nginx_systemd\n    - business.deploy.package.templateCode.prometheus_systemd\n    - business.deploy.package.templateCode.redis_systemd\n    - business.k8s.cluster.field.apiServer\n    - business.k8s.cluster.field.cpu\n    - business.k8s.cluster.field.kubeconfig\n    - business.k8s.cluster.node.cpu\n    - business.k8s.configmap.dataPlaceholder\n    - business.k8s.helm.field.values\n    - business.k8s.ingress.field.ingressClass\n    - business.k8s.ingress.field.tls\n    - business.k8s.menu\n    - business.k8s.secret.dataPlaceholder\n    - business.k8s.service.field.clusterIP\n    - business.k8s.service.selectorPlaceholder\n    - business.k8s.storage.pv.field.storageClass\n    - business.k8s.storage.pvc.field.storageClass\n    - business.k8s.sync.field.id\n    - business.k8s.workload.detail.yaml\n    - business.k8s.workload.kind.daemonset\n    - business.k8s.workload.kind.deployment\n    - business.k8s.workload.kind.statefulset\n[fr-FR] keys=6132 missing=0 extra=0 empty=0 sameAsEn=354\n  same-as-en sample:\n    - auth.preferences.update.title\n    - auth.security.timePreset.min30\n    - auth.security.timePreset.min5\n    - business.bizscope.catalogApplications\n    - business.bizscope.catalogInstances\n    - business.bizscope.catalogServices\n    - business.bizscope.environment.prod\n    - business.cicd.argocd.detail.desiredState\n    - business.cicd.argocd.detail.diffEmpty\n    - business.cicd.argocd.detail.dryRun\n    - business.cicd.argocd.detail.kind\n    - business.cicd.argocd.detail.liveState\n    - business.cicd.argocd.detail.openK8sWorkload\n    - business.cicd.argocd.detail.operationPhase\n    - business.cicd.argocd.detail.prune\n    - business.cicd.argocd.detail.rollbackRevisionConfirm\n    - business.cicd.argocd.detail.rollbackToRevision\n    - business.cicd.argocd.detail.syncOptionsTitle\n    - business.cicd.argocd.detail.tabHistory\n    - business.cicd.argocd.detail.tabManifestDiff\n    - business.cicd.argocd.detail.tabOverview\n    - business.cicd.argocd.detail.tabResourceTree\n    - business.cicd.argocd.detail.treeEmpty\n    - business.cicd.argocd.field.message\n    - business.cicd.argocd.field.type\n    - business.cicd.argocd.field.version\n    - business.cicd.argocd.filter.keywordPlaceholder\n    - business.cicd.argocd.flow.stageApp\n    - business.cicd.argocd.flow.stagePods\n    - business.cicd.argocd.metrics.applications\n    - business.cicd.argocd.repoType.git\n    - business.cicd.argocd.repoType.helm\n    - business.cicd.argocd.tab.applications\n    - business.cmdb.file.columnActions\n    - business.cmdb.file.columnType\n    - business.cmdb.host.lifecycle.maintenance\n    - business.cmdb.host.relatedInstanceService\n    - business.cmdb.host.webshell\n    - business.cmdb.label.presetValue.cluster.name\n    - business.cmdb.label.presetValue.middleware.name\n    - business.cmdb.label.schema.description\n    - business.commandPalette.entity.service\n    - business.dashboard.kind.loki\n    - business.dashboard.kind.prometheus\n    - business.dashboard.kind.tempo\n    - business.dashboard.kind.victoriametrics\n    - business.deploy.credential.secret\n    - business.deploy.credential.version\n    - business.deploy.package.description\n    - business.deploy.package.templateCode.jdk_systemd\n"
+    },
+    {
+      "name": "frontend:test:unit",
+      "command": "npm --prefix frontend run test:unit",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 81984,
+      "stderrTail": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vitest.config.ts:10:25). Use `import.meta.dirname` instead\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\nNot implemented: navigation to another Document\nNot implemented: navigation to another Document\n",
+      "stdoutTail": "\n> @duanxldragon/pantheon-base-ui@0.11.2 test:unit\n> vitest run\n\n\n RUN  v5.1.2 D:/workspace/go/pantheon-platform/pantheon-ops/frontend\n\n\n Test Files  84 passed (84)\n      Tests  565 passed (565)\n   Start at  23:03:48\n   Duration  80.43s (import 50%, environment 42%, tests 6%, transform 2%, worker 1%)\n\nEnvironment  jsdom was created 84 times · 326.81s total, 42% of tracked time\n             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)\n             learn more: https://vitest.dev/guide/improving-performance#test-environments\n\n"
+    },
+    {
+      "name": "frontend:build",
+      "command": "npm --prefix frontend run build",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 57510,
+      "stderrTail": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vite.config.ts:32:25). Use `import.meta.dirname` instead\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n\u001b[33m[plugin builtin:vite-reporter] \n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001b[39m\n\u001b[33m[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive \"use no memo\" in \"node_modules/react-compiler-runtime/dist/index.js\" may not be preserved when bundling.\n    ╭─[ node_modules/react-compiler-runtime/dist/index.js:14:1 ]\n    │\n 14 │ \"use no memo\";\n    │ ───────┬──────  \n    │        ╰──────── module level directive may not be preserved\n    │ \n    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives\n────╯\n\u001b[39m\n",
+      "stdoutTail": "gzip:   0.86 kB\ndist/assets/icon-CaPI_TbV.js                        2.22 kB │ gzip:   0.64 kB\ndist/assets/opsContextStore-CACco1yG.js             2.36 kB │ gzip:   0.95 kB\ndist/assets/SystemRowActions-zMNPPSbb.js            2.49 kB │ gzip:   1.08 kB\ndist/assets/SearchToolbar-jnMer2kL.js               2.50 kB │ gzip:   1.11 kB\ndist/assets/filedist-BE9dcF79.js                    2.51 kB │ gzip:   0.73 kB\ndist/assets/SessionDetailModal-CbeRJoez.js          2.61 kB │ gzip:   0.95 kB\ndist/assets/SubmitBar-J28j_ZSm.js                   3.11 kB │ gzip:   1.30 kB\ndist/assets/retentionSetting-BnOyyIg4.js            3.35 kB │ gzip:   1.55 kB\ndist/assets/SettingGroupPage-D7FF01pp.js            3.54 kB │ gzip:   1.37 kB\ndist/assets/HostBinding-nrpBuIOi.js                 3.75 kB │ gzip:   1.67 kB\ndist/assets/api-4UidMVSR.js                         3.96 kB │ gzip:   0.94 kB\ndist/assets/api-Bw1MH2KP.js                         3.99 kB │ gzip:   0.94 kB\ndist/assets/K8sContextBar-CcH5UBrm.js               4.02 kB │ gzip:   1.56 kB\ndist/assets/colorMode-B2V7zOfc.js                   4.30 kB │ gzip:   1.81 kB\ndist/assets/ChartBox-CTR1ZUzS.js                    4.39 kB │ gzip:   1.88 kB\ndist/assets/TenantMemberList-BpTgvBMy.js            4.91 kB │ gzip:   1.87 kB\ndist/assets/OpsWorkbench-gkU7x3bF.js                4.98 kB │ gzip:   1.69 kB\ndist/assets/SettingOverviewPage-_Pwl87kr.js         5.16 kB │ gzip:   1.78 kB\ndist/assets/catalog-0k9ALK8i.js                     5.22 kB │ gzip:   0.95 kB\ndist/assets/ProfileCenter-DhgmPHab.js               5.49 kB │ gzip:   1.96 kB\ndist/assets/TimeRangeFilter-D7yPpM1q.js             5.81 kB │ gzip:   1.75 kB\ndist/assets/TaskLogViewer-W0lXKTgS.js               5.87 kB │ gzip:   2.35 kB\ndist/assets/CodeDiffViewer-CgGOQ4d5.js              6.90 kB │ gzip:   2.49 kB\ndist/assets/index-LnwWvPwg.js                       7.36 kB │ gzip:   3.06 kB\ndist/assets/DeployCredentialList-DcXqWvOp.js        7.40 kB │ gzip:   2.53 kB\ndist/assets/api-BCb6fd8w.js                         7.59 kB │ gzip:   2.60 kB\ndist/assets/EnvironmentList-o9jeh4_w.js             7.71 kB │ gzip:   2.88 kB\ndist/assets/LoginLogList-ld_mXJS7.js                7.77 kB │ gzip:   2.84 kB\ndist/assets/DeployTargetSelector-_ESdhLfP.js        7.84 kB │ gzip:   2.75 kB\ndist/assets/HelmPanel-D2A3d6ew.js                   8.57 kB │ gzip:   2.36 kB\ndist/assets/FiledistDetail-DBQMj915.js              9.51 kB │ gzip:   3.42 kB\ndist/assets/StorageList-Dvnk7Ro7.js                 9.79 kB │ gzip:   2.81 kB\ndist/assets/SecurityEventList-C9Sh31yw.js          10.32 kB │ gzip:   3.31 kB\ndist/assets/SessionList-CT285QkL.js                10.86 kB │ gzip:   3.57 kB\ndist/assets/dag-CJbY34b9.js                        11.11 kB │ gzip:   3.62 kB\ndist/assets/BizScopeList-De-KtC9p.js               11.47 kB │ gzip:   3.66 kB\ndist/assets/ServiceList-B0dW8wIP.js                12.27 kB │ gzip:   4.03 kB\ndist/assets/api-FJBYCW2p.js                        12.72 kB │ gzip:   1.83 kB\ndist/assets/TenantOverview-0Pt_cvx2.js             12.87 kB │ gzip:   3.82 kB\ndist/assets/ko-KR-CX2c4zzt.js                      13.38 kB │ gzip:   3.91 kB\ndist/assets/FileLibraryPage-CIHWeM3D.js            13.65 kB │ gzip:   4.21 kB\ndist/assets/ReleaseList-BI64__f8.js                13.68 kB │ gzip:   4.05 kB\ndist/assets/QueryWorkspaceHistory-i-ioVeMA.js      13.88 kB │ gzip:   4.77 kB\ndist/assets/BizScopeDetail-D4K11p3N.js             14.02 kB │ gzip:   4.36 kB\ndist/assets/ja-JP-DItoaD_c.js                      14.28 kB │ gzip:   4.14 kB\ndist/assets/IngressList-otan0y7r.js                14.29 kB │ gzip:   3.95 kB\ndist/assets/PostList-CYgHvaVg.js                   14.50 kB │ gzip:   4.75 kB\ndist/assets/fr-FR-DIm-Esy_.js                      14.68 kB │ gzip:   3.98 kB\ndist/assets/CmdbLabelSchemaList-C3Go2aGO.js        15.43 kB │ gzip:   4.36 kB\ndist/assets/ClusterList-CRcMH_v1.js                15.52 kB │ gzip:   4.39 kB\ndist/assets/SettingGroupWorkspace-CGmYJOxS.js      15.74 kB │ gzip:   4.83 kB\ndist/assets/DeployPackageList-cbg4dVUx.js          16.23 kB │ gzip:   4.51 kB\ndist/assets/TenantList-C1LCIMTu.js                 17.08 kB │ gzip:   5.15 kB\ndist/assets/CmdbGroupList-CGBhZUkr.js              17.38 kB │ gzip:   5.39 kB\ndist/assets/MenuList-CBS76rGM.js                   17.49 kB │ gzip:   4.97 kB\ndist/assets/LogExplorer-hQoNwcDo.js                18.83 kB │ gzip:   6.36 kB\ndist/assets/BackupList-B-c67vED.js                 18.93 kB │ gzip:   4.48 kB\ndist/assets/K8sSyncPage-CWeuwf2z.js                18.96 kB │ gzip:   6.36 kB\ndist/assets/TraceExplorer-c0PWvZsn.js              19.22 kB │ gzip:   6.29 kB\ndist/assets/SecurityCenter-KjXWBzL8.js             20.07 kB │ gzip:   5.34 kB\ndist/assets/DeployTaskDetailSections-DtVIsKrm.js   20.82 kB │ gzip:   6.21 kB\ndist/assets/ClusterDetail-DnstBVhP.js              20.93 kB │ gzip:   5.40 kB\ndist/assets/Dashboard-BSl1nOiQ.js                  22.66 kB │ gzip:   6.72 kB\ndist/assets/CmdbHostList-Bf3MDiXc.js               24.14 kB │ gzip:   6.85 kB\ndist/assets/DistributionTaskList-CfpCXAWo.js       25.29 kB │ gzip:   8.04 kB\ndist/assets/DictPage-E4jf3hDg.js                   25.53 kB │ gzip:   6.75 kB\ndist/assets/MonitoringCenter-DUhPlyGU.js           25.83 kB │ gzip:   7.53 kB\ndist/assets/WorkloadList-BYFf7CJN.js               27.02 kB │ gzip:   7.64 kB\ndist/assets/UserList-fdqc1zgw.js                   27.07 kB │ gzip:   7.99 kB\ndist/assets/OperationLogList-BDLBtf6Z.js           27.33 kB │ gzip:   7.44 kB\ndist/assets/RoleList-CgHvEk2Z.js                   28.78 kB │ gzip:   7.89 kB\ndist/assets/K8sAccessPage-BSLBO8Dj.js              30.58 kB │ gzip:   8.16 kB\ndist/assets/PermissionList-B8ZwRS15.js             32.44 kB │ gzip:   8.04 kB\ndist/assets/AlertCenter-DgAC4lbF.js                33.44 kB │ gzip:   8.61 kB\ndist/assets/I18nList-C1Gcx7J2.js                   34.53 kB │ gzip:   8.51 kB\ndist/assets/DeptList-CsBBEr6v.js                   35.26 kB │ gzip:   8.93 kB\ndist/assets/AppLayout-dZ31y4md.js                  45.02 kB │ gzip:  12.90 kB\ndist/assets/DeployTemplateList-DMOi0Vil.js         45.20 kB │ gzip:  11.97 kB\ndist/assets/ArgoCDList-bOOcK4ZA.js                 46.44 kB │ gzip:  11.83 kB\ndist/assets/DeployTaskDetail-B8mvGZVV.js           48.33 kB │ gzip:  14.05 kB\ndist/assets/arco-content-CxhWFYwz.js               49.22 kB │ gzip:  15.23 kB\ndist/assets/ServiceCatalog-BqcsEDcg.js             50.79 kB │ gzip:  12.27 kB\ndist/assets/arco-tree-DwWuT4hC.js                  52.68 kB │ gzip:  15.36 kB\ndist/assets/arco-shell-BFW3bd09.js                 55.44 kB │ gzip:  15.15 kB\ndist/assets/DeployTaskList-De5iCS0u.js             70.15 kB │ gzip:  18.07 kB\ndist/assets/arco-form-base-2v9hPFdZ.js            104.52 kB │ gzip:  30.66 kB\ndist/assets/app-vendor-zh_guiAa.js                116.26 kB │ gzip:  40.07 kB\ndist/assets/arco-feedback-BZnaKGEA.js             120.92 kB │ gzip:  41.20 kB\ndist/assets/arco-icons-BwU5UfNr.js                126.54 kB │ gzip:  12.92 kB\ndist/assets/arco-vendor-BwOqQn9M.js               145.89 kB │ gzip:  42.26 kB\ndist/assets/react-vendor-Bss6qGM2.js              218.22 kB │ gzip:  68.14 kB\ndist/assets/arco-table-Bz-BwKl_.js                265.78 kB │ gzip:  78.20 kB\ndist/assets/platform-builder-RMMIxzwF.js          291.97 kB │ gzip:  78.70 kB\ndist/assets/GraphStage-CHZkEcU8.js                305.27 kB │ gzip: 104.23 kB\ndist/assets/CmdbHostDetail-DQD8vIEz.js            387.77 kB │ gzip:  97.40 kB\ndist/assets/codemirror-vendor-H4kwaVMv.js         397.38 kB │ gzip: 130.66 kB\ndist/assets/zh-CN-CNh5q2VI.js                     403.41 kB │ gzip:  97.75 kB\ndist/assets/en-US-J6LRpvhS.js                     418.48 kB │ gzip:  92.41 kB\ndist/assets/ko-KR-XAXimtje.js                     436.39 kB │ gzip:  96.73 kB\ndist/assets/fr-FR-DDbOJOVC.js                     438.11 kB │ gzip:  95.70 kB\ndist/assets/ja-JP-DQb01EFJ.js                     464.18 kB │ gzip:  99.96 kB\ndist/assets/echarts-vendor-4KszIWJT.js            668.61 kB │ gzip: 225.23 kB\n\n\u001b[32m✓ built in 2.91s\u001b[39m\n"
+    },
+    {
+      "name": "backend:go-test-race",
+      "command": "go test -race -count=1 ./modules/business/cmdb/...",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 102468,
+      "stderrTail": "",
+      "stdoutTail": "ok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb\t30.403s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command\t16.039s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager\t15.082s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group\t20.137s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history\t11.064s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host\t41.896s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection\t10.786s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/label\t21.394s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote\t9.480s\nok  \tgithub.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell\t15.037s\n"
+    },
+    {
+      "name": "backend:build-server",
+      "command": "go build ./cmd/server",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 58796,
+      "stderrTail": "",
+      "stdoutTail": ""
+    },
+    {
+      "name": "smoke:test:smoke:business:cmdb",
+      "command": "npm --prefix frontend run test:smoke:business:cmdb",
+      "exitCode": 0,
+      "timedOut": false,
+      "durationMs": 138001,
+      "stderrTail": "\u001b[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:\n  - `__dirname` (vite.config.ts:32:25). Use `import.meta.dirname` instead\nSet `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.\u001b[39m\n",
+      "stdoutTail": "\n> @duanxldragon/pantheon-base-ui@0.11.2 test:smoke:business:cmdb\n> node scripts/run-smoke-suite.mjs --host 127.0.0.1 --port 5173 --config playwright.config.ts -- tests/smoke/business/cmdb/cmdb-pages.spec.ts\n\n[smoke-suite] API base http://127.0.0.1:54496/api/v1\n[generated-modules] cleanup complete\n{\n  \"modules\": 0,\n  \"schemas\": 1,\n  \"registries\": 4,\n  \"i18n\": 5\n}\nSmoke Vite ready at http://127.0.0.1:54497/\n\u001b[2m23:09:24\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m [optimizer] scanning dependencies...\n\nRunning 17 tests using 1 worker\n\n\u001b[2m23:09:30\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m [optimizer] bundling dependencies...\n  ok  1 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:106:3 › CMDB Host Management › host list page loads with table (8.2s)\n  ok  2 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:137:3 › CMDB Host Management › host detail action navigates to the host detail page (5.1s)\n  ok  3 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:185:3 › CMDB Host Management › host detail loads by ID (3.1s)\n  ok  4 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:205:3 › CMDB Host Management › host import previews rows before writing and then imports them (6.8s)\n  ok  5 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:241:3 › CMDB Host Management › host lifecycle actions assign, maintain and retire from detail (6.6s)\n  ok  6 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:287:3 › CMDB Host Management › host detail lists its service instance and the business scope counts it (8.0s)\n  ok  7 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:424:3 › CMDB Host Management › group list page loads (3.2s)\n  ok  8 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:449:3 › CMDB Host Management › business scope page loads as an independent module (2.7s)\n  ok  9 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:467:3 › CMDB Host Management › business scope detail binds and unbinds hosts (5.9s)\n  ok 10 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:587:3 › CMDB Host Management › label management page loads without raw i18n keys (3.4s)\n  ok 11 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:605:3 › CMDB Host Management › cmdb pages stay within a phone viewport (8.6s)\n  ok 12 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:632:3 › CMDB Business API Smoke › host and group lifecycle validates labels, status, members, and cleanup (833ms)\n  ok 13 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:780:3 › CMDB Business API Smoke › host list query validation and CSV preview enforce server-side rules (513ms)\n  ok 14 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:855:3 › CMDB Business API Smoke › host phase2 batch labels, collection runs and restore lifecycle work (5.7s)\n  ok 15 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:957:3 › CMDB Business API Smoke › host workbench runs guarded command and inspection and shows operation history (11.3s)\n  ok 16 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:1049:3 › CMDB Business API Smoke › host detail exposes WebShell and file manager entry states (6.7s)\n  ok 17 tests\\smoke\\business\\cmdb\\cmdb-pages.spec.ts:1104:3 › CMDB Business API Smoke › host workbench enforces restricted role permissions across command, inspection and history UI (19.2s)\n\n  17 passed (1.8m)\n[generated-modules] cleanup complete\n{\n  \"modules\": 0,\n  \"schemas\": 1,\n  \"registries\": 4,\n  \"i18n\": 5\n}\n"
+    }
+  ]
+}

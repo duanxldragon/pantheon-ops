@@ -520,6 +520,7 @@ const generatedenUSFallback = {
   "business.cmdb.file.uploadCancelled": "Upload cancelled: {{name}}",
   "business.cmdb.file.downloadSuccess": "Downloaded {{name}}",
   "business.cmdb.file.downloadCancelled": "Download cancelled: {{name}}",
+  "business.cmdb.file.downloadStarted": "Started browser download: {{name}}",
   "business.cmdb.file.deleteSuccess": "Deleted {{name}}",
   "business.cmdb.file.mkdirSuccess": "Created folder {{name}}",
   "business.cmdb.file.renameSuccess": "Renamed {{name}}",

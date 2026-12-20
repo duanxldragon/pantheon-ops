@@ -313,7 +313,7 @@ export default function CmdbFileManagerModal({
       setOpNotice('');
       setDownloadState({ name: entry.name, loaded: 0, total: entry.size, controller });
       try {
-        await downloadHostFile(host.id, entry.path, {
+        const mode = await downloadHostFile(host.id, entry.path, {
           signal: controller.signal,
           onProgress: (progress) => {
             setDownloadState((prev) =>
@@ -323,7 +323,14 @@ export default function CmdbFileManagerModal({
             );
           },
         });
-        setOpNotice(t('business.cmdb.file.downloadSuccess', { name: entry.name }));
+        setOpNotice(
+          t(
+            mode === 'streamed'
+              ? 'business.cmdb.file.downloadSuccess'
+              : 'business.cmdb.file.downloadStarted',
+            { name: entry.name },
+          ),
+        );
       } catch (error) {
         const key = errorKeyOf(error);
         if (key === FILE_TRANSFER_CANCELLED_KEY) {

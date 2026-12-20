@@ -520,6 +520,7 @@ const generatedkoKRFallback = {
   "business.cmdb.file.uploadCancelled": "{{name}} 업로드 취소됨",
   "business.cmdb.file.downloadSuccess": "{{name}} 다운로드 완료",
   "business.cmdb.file.downloadCancelled": "{{name}} 다운로드 취소됨",
+  "business.cmdb.file.downloadStarted": "{{name}} 브라우저 다운로드를 시작했습니다",
   "business.cmdb.file.deleteSuccess": "{{name}} 삭제 완료",
   "business.cmdb.file.mkdirSuccess": "폴더 {{name}} 생성 완료",
   "business.cmdb.file.renameSuccess": "{{name}} 이름 변경 완료",

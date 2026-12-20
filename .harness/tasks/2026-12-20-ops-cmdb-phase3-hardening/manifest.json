@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-20-ops-cmdb-phase3-hardening",
+  "title": "CMDB Phase 3 收尾：隔离靶机故障注入验收、受限角色 E2E 与大文件流式下载",
+  "goal": "完成 CMDB Phase 3 遗留收尾：专用隔离 Linux 靶机破坏性/故障注入验收、受限角色浏览器 E2E、浏览器大文件下载流式落盘优化，并保持既有权限/审计/安全边界与五语言 i18n。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-20-ops-cmdb-phase3-batch2"],
+  "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-hardening.task.md",
+  "baseline": {
+    "mainCommit": "9ff6fe98f0c55a30abc308b4a7b8cc73b598b945",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "本地 Docker 专用隔离 Linux SSH 靶机破坏性/故障注入验收：Host Key 轮换/清除、SSH 停服、网络挂起/中断、超时关闭连接、并发上限拒绝与恢复。",
+      "新增受限角色（detail-only/command-only/inspect-only/history-only）浏览器 E2E，验证工作台动作与历史显示/隐藏、无越权请求、无原始 i18n key 与响应式截图。",
+      "浏览器大文件下载从 XHR Blob 改为 File System Access API 流式写盘，不支持时原生浏览器下载回退；新增下载开始提示五语言 i18n 与单元测试。",
+      "验证证据、文档同步、独立评审与 PR/CI 收口。"
+    ],
+    "out": [
+      "批量命令/巡检、脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机回放、Windows WinRM（后续独立阶段）。",
+      "不修改 pantheon-base；不新增后端权限/路由/迁移；不修改共享靶机；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "frontend/tests/unit/business/cmdb/hostFileDownload.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE3-HARDENING.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/{commands.json,summary.md,review.md,isolated-acceptance-summary.json,ui/*.png}"
+    ],
+    "modify": [
+      "frontend/src/modules/business/cmdb/host/api.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbFileManagerModal.tsx",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ]
+  },
+  "verification": {
+    "commands": [
+      "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "backend CGO -race shared/remoteaccess + cmdb/...",
+      "frontend type-check/lint/unit/build",
+      "isolated Docker destructive acceptance",
+      "harness/overlay/drift/boundary/encoding checks"
+    ],
+    "evidence": [
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/commands.json",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/summary.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/review.md",
+      ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/isolated-acceptance-summary.json"
+    ]
+  },
+  "knownGaps": [
+    "批量命令/批量巡检、脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机回放、Windows WinRM 属后续独立阶段。",
+    "原生 anchor 回退无法解析后端 JSON 错误 key；固定超级管理员租户视角使用携带请求头的兼容下载路径。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-20-ops-cmdb-phase3-hardening.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/",
+    "summaryFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-20-ops-cmdb-phase3-hardening/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/plan.md",
+      ".harness/tasks/2026-12-20-ops-cmdb-phase3-hardening/EXECUTION_QUEUE.md"
+    ]
+  }
+}
