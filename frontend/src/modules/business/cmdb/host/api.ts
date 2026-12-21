@@ -3,6 +3,7 @@ import { downloadFile } from '../../../../api/file';
 import { uploadImportFile } from '../../../../api/importExport';
 import { readStoredCsrfToken } from '../../../../core/auth/clientSession';
 import { businessTenantIdForHeader } from '../../../../core/tenant/viewpoint';
+import { BATCH_REQUEST_TIMEOUT_MS } from './hostBatch';
 
 export interface LabelEntry {
   key: string;
@@ -346,6 +347,78 @@ export interface HostFileInfo {
   size: number;
   modifiedAt: string;
   mode: string;
+}
+
+export interface HostBatchCommandPayload {
+  hostIds: number[];
+  command: string;
+  timeoutSeconds?: number;
+}
+
+export interface HostBatchCommandHostResult {
+  hostId: number;
+  result: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  outputBytes: number;
+  durationMs: number;
+  errorKey?: string;
+}
+
+export interface HostBatchCommandResponse {
+  requested: number;
+  succeeded: number;
+  failed: number;
+  results: HostBatchCommandHostResult[];
+}
+
+export interface HostBatchInspectionHostResult {
+  hostId: number;
+  result: string;
+  runId?: number;
+  overallStatus?: string;
+  errorKey?: string;
+  checkCount: number;
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  unknownCount: number;
+  durationMs: number;
+  checks: HostInspectionCheck[];
+}
+
+export interface HostBatchInspectionResponse {
+  requested: number;
+  succeeded: number;
+  failed: number;
+  results: HostBatchInspectionHostResult[];
+}
+
+export function batchExecuteHostCommands(
+  payload: HostBatchCommandPayload,
+  signal?: AbortSignal,
+) {
+  return apiRequest<HostBatchCommandResponse>({
+    url: '/business/cmdb/hosts/batch/commands',
+    method: 'post',
+    data: payload,
+    signal,
+    timeout: BATCH_REQUEST_TIMEOUT_MS,
+    skipErrorMessage: true,
+  });
+}
+
+export function batchRunHostInspections(hostIds: number[], signal?: AbortSignal) {
+  return apiRequest<HostBatchInspectionResponse>({
+    url: '/business/cmdb/hosts/batch/inspections',
+    method: 'post',
+    data: { hostIds },
+    signal,
+    timeout: BATCH_REQUEST_TIMEOUT_MS,
+    skipErrorMessage: true,
+  });
 }
 
 export interface HostCommandResponse {

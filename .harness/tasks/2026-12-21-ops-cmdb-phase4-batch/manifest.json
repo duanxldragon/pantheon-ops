@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-batch",
+  "title": "CMDB Phase 4 第一批：批量命令与批量巡检",
+  "goal": "交付 CMDB Phase 4 第一批批量命令与批量巡检：复用既有单机命令/固定 Linux 巡检服务、权限与安全边界，提供有界并发批量 API、主机列表批量 UI、逐主机结果/临时输出/巡检检查项展示、五语言 i18n 与真实隔离 Linux 验收。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-20-ops-cmdb-phase3-hardening", "2026-12-20-ops-cmdb-phase3-batch2"],
+  "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md",
+  "baseline": {
+    "mainCommit": "57db880d4671a9bd4fa3150d5f2317fa4e89a41e",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/batch：POST /hosts/batch/commands 与 POST /hosts/batch/inspections，最多 20 台、worker=2、命令 timeout 1–60 秒；复用单机 command/inspection 服务逐主机授权执行与元数据落库；空/超多/重复/非法请求 400；逐主机错误/输出/巡检检查项结果。",
+      "复用 business:cmdb:host:command-exec / inspect 路由权限、64KiB body 上限与覆盖批量最长执行的 requestlimits、metadata-only Audit 与租户/操作者 SafeMetadata 归因；不新增迁移/权限/菜单。",
+      "前端主机列表批量命令/巡检按钮、弹窗表单、逐主机结果表、临时 stdout/stderr 查看、巡检检查项查看；五语言 locale/fallback 与 batch 错误 key。",
+      "后端/前端测试、真实后端 smoke、真实 Docker 隔离 Linux 双主机批量验收、文档更新与独立评审。"
+    ],
+    "out": [
+      "脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续阶段）。",
+      "不修改 pantheon-base；不新增权限键/菜单/数据库迁移；不操作共享靶机；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/batch/{dto.go,service.go,handler.go,service_test.go,handler_test.go}",
+      "frontend/src/modules/business/cmdb/host/CmdbBatchCommandModal.tsx",
+      "frontend/src/modules/business/cmdb/host/CmdbBatchInspectionModal.tsx",
+      "frontend/src/modules/business/cmdb/host/hostBatch.ts",
+      "frontend/tests/unit/business/cmdb/hostBatch.test.ts",
+      "frontend/tests/unit/business/cmdb/hostBatchApi.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE4-BATCH-DESIGN.md",
+      ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/{commands.json,summary.md,review.md,isolated-batch-summary.json,isolated-batch-acceptance.mjs,isolated-ssh.Dockerfile,verify-slice-report.json,ui/*.png}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{remote_access.go,remote/handler_helpers.go,permission_routes.go,request_limits.go,remote_audit.go,module.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go}",
+      "frontend/src/modules/business/cmdb/{cmdb.css,host/api.ts,host/CmdbHostList.tsx}",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "批量命令/巡检编排只负责输入校验、有界并发（worker=2）、结果顺序与错误映射；每台主机仍调用既有单机服务，继承全部凭据/Host Key/授权/并发/输出上限与元数据落库边界。",
+    "批量响应中的 stdout/stderr 仅当前请求临时返回，不新增任何命令文本或输出持久化；批量路由注册 metadata-only Audit 且 requestlimits 覆盖 20 台在 worker=2 下的最长执行时间。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-batch.json",
+      "node .tmp/isolated-batch-acceptance.mjs"
+    ],
+    "runtimeEvidence": [
+      "真实 MySQL 后端服务/处理器/路由/limits/Audit 测试覆盖批量并发、顺序、输入校验、权限与逐主机错误映射。",
+      "真实后端 Playwright CMDB smoke 覆盖主机列表多选批量命令/巡检弹窗、逐主机结果/输出/检查项、无权限隐藏与 1440/390 截图。",
+      "本地 Docker 隔离 Linux 双主机真实批量命令与巡检验收，验证逐主机成功/失败/超时、历史元数据与清理。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/",
+    "reviewPath": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现批量编排与前端业务 overlay；复用单机服务与 Base 门禁，不复制远程访问实现。",
+    "reviewerPosture": [
+      "只读核对批量编排未绕过单机授权/凭据/Host Key/超时/并发/审计边界，未新增命令或输出持久化。",
+      "核对批量路由权限复用、requestlimits、metadata-only Audit 与输入校验/错误映射。",
+      "核对前端批量 UI 六态、权限隐藏、i18n 同步、测试/真实隔离 Linux 证据真实性与边界。"
+    ]
+  },
+  "humanGates": [
+    "维护者已同意按顺序交付 Phase 4 六个阶段，本任务为第 1 阶段（批量命令/批量巡检）；准入卡 Open Questions: none 经 check:intake 通过。"
+  ],
+  "acceptanceCriteria": [
+    "A1 批量命令/巡检 API 与有界并发服务完成，前置输入校验与逐主机错误/结果稳定；权限路由复用既有 command-exec/inspect。",
+    "A2 批量路由注册 requestlimits 与 metadata-only Audit，租户/操作者 SafeMetadata 归因正确，命令请求体不进入 Audit；无新增迁移/权限/菜单/Base 改动。",
+    "A3 主机列表批量按钮、命令/巡检弹窗、逐主机结果、临时输出与检查项展示完整，五语言 locale/fallback、无原始 i18n key、1440/390 截图。",
+    "A4 后端 CGO -race、前端 type-check/lint/unit/build、verify:slice 17/17、真实隔离 Linux 双主机批量验收与 harness/overlay/drift/boundary/encoding 门禁全绿。",
+    "A5 独立只读评审无未解决 P0/P1；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -20,5 +20,7 @@ func RegisterRemoteAuditRoutes() error {
 		{Method: "POST", Template: cmdbHostInspectionRoutePath},
 		{Method: "GET", Template: cmdbHostInspectionDetailPath},
 		{Method: "GET", Template: cmdbHostHistoryRoutePath},
+		{Method: "POST", Template: cmdbHostBatchCommandsPath},
+		{Method: "POST", Template: cmdbHostBatchInspectionsPath},
 	})
 }

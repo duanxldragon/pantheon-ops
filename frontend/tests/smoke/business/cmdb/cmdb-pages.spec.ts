@@ -50,6 +50,12 @@ type BizScope = {
   hostCount?: number;
 };
 
+test.beforeEach(() => {
+  // Cold Vite transforms and multi-role cleanup on slower local hosts can exceed
+  // Playwright's 30s default; keep assertions unchanged with a wider bound.
+  test.setTimeout(60_000);
+});
+
 async function expectNoVisibleCmdbI18nKeys(page: import('@playwright/test').Page) {
   const bodyText = await page.locator('body').innerText();
   expect(bodyText).not.toMatch(/\bbusiness\.cmdb\.[A-Za-z0-9_.-]+\b/);
@@ -1097,6 +1103,116 @@ test.describe('CMDB Business API Smoke', () => {
     } finally {
       if (hostId) {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('host list batch command and inspection modals isolate per-host results and render at 1440/390', async ({ page, request }, testInfo) => {
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `cmdb-batch-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    const hostIds: number[] = [];
+    try {
+      for (const suffix of ['a', 'b']) {
+        const host = await expectBusinessSuccess<CmdbHost>(
+          await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+            headers,
+            data: {
+              hostname: `${token}-${suffix}`,
+              ip: `10.243.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+              sshPort: 22,
+              os: 'linux',
+              osVersion: 'Ubuntu 24.04',
+              remark: token,
+            },
+          }),
+        );
+        hostIds.push(host.id);
+      }
+
+      await page.goto('/business/cmdb/host', { waitUntil: 'networkidle' });
+      const waitHostListWithKeyword = () =>
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            response.url().includes('/business/cmdb/hosts?') &&
+            response.url().includes('keyword='),
+        );
+      const searchInput = page.locator('.search-toolbar input').first();
+      const initialSearch = waitHostListWithKeyword();
+      await searchInput.fill(token);
+      await initialSearch;
+      const firstRow = page.getByRole('row').filter({ hasText: `${token}-a` }).first();
+      const secondRow = page.getByRole('row').filter({ hasText: `${token}-b` }).first();
+      await expect(firstRow).toBeVisible();
+      await expect(secondRow).toBeVisible();
+      const commandAction = page.getByRole('button', { name: '批量命令' });
+      const inspectAction = page.getByRole('button', { name: '批量巡检' });
+      await expect(commandAction).toBeDisabled();
+      await expect(inspectAction).toBeDisabled();
+
+      await firstRow.locator('.arco-checkbox-mask').first().click();
+      await secondRow.locator('.arco-checkbox-mask').first().click();
+      await expect(commandAction).toBeEnabled();
+      await expect(inspectAction).toBeEnabled();
+
+      await commandAction.click();
+      const commandModal = page.locator('.arco-modal').last();
+      await expect(commandModal).toBeVisible();
+      await expect(commandModal.getByText('批量执行命令')).toBeVisible();
+      await expect(commandModal.getByText(/命令将在所选主机/).first()).toBeVisible();
+      await commandModal.getByPlaceholder('输入要执行的单条 Shell 命令').fill("printf 'batch-ui'");
+      await commandModal.getByRole('button', { name: '开始执行' }).click();
+      await expect(commandModal.getByText('共 2 台：成功 0 · 失败 2')).toBeVisible();
+      await expect(commandModal.getByRole('row').filter({ hasText: `${token}-a` }).first()).toBeVisible();
+      await expect(commandModal.getByRole('row').filter({ hasText: `${token}-b` }).first()).toBeVisible();
+      await commandModal.getByRole('button', { name: '查看输出' }).first().click();
+      await expect(commandModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-batch-command.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(commandModal).toBeHidden();
+
+      await inspectAction.click();
+      const inspectionModal = page.locator('.arco-modal').last();
+      await expect(inspectionModal).toBeVisible();
+      await expect(inspectionModal.getByText('批量主机巡检')).toBeVisible();
+      await expect(inspectionModal.getByText(/固定只读基线 linux-baseline-v1/).first()).toBeVisible();
+      await inspectionModal.getByRole('button', { name: '开始执行' }).click();
+      await expect(inspectionModal.getByText('共 2 台：成功 0 · 失败 2')).toBeVisible();
+      await inspectionModal.getByRole('button', { name: '查看巡检详情' }).first().click();
+      await expect(inspectionModal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expect(inspectionModal.getByText('暂无检查项')).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-batch-inspection.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(inspectionModal).toBeHidden();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload({ waitUntil: 'networkidle' });
+      const mobileSearch = waitHostListWithKeyword();
+      await page.locator('.search-toolbar input').first().fill(token);
+      await mobileSearch;
+      await expect(firstRow).toBeVisible();
+      await firstRow.locator('.arco-checkbox-mask').first().click();
+      await expect(commandAction).toBeEnabled();
+      await commandAction.click();
+      const mobileModal = page.locator('.arco-modal').last();
+      await expect(mobileModal).toBeVisible();
+      await expect(mobileModal.getByRole('button', { name: '开始执行' })).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await expect
+        .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+        .toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-batch-command-390.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(mobileModal).toBeHidden();
+    } finally {
+      for (const id of hostIds.reverse()) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${id}`, { headers });
       }
       await cleanupCmdbFixture(request, headers, token);
     }

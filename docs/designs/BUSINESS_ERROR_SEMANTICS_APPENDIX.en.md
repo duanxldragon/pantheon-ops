@@ -5,7 +5,7 @@ layer: business/*
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # Ops Business Error Semantics Appendix
@@ -293,6 +293,9 @@ The new keys do not retain the six temporary FileDist short-key aliases. Handler
 | `business.cmdb.command.tooMany`            | Command concurrency limit reached                               |
 | `business.cmdb.command.nonZeroExit`        | Remote command exited non-zero (history failure classification) |
 | `business.cmdb.command.historyFailed`      | Metadata could not be saved; command was not executed           |
+| `business.cmdb.batch.hostsRequired`        | Batch request selected no hosts                                 |
+| `business.cmdb.batch.tooManyHosts`         | Batch request exceeds the 20-host limit                         |
+| `business.cmdb.batch.invalidHost`          | Batch host list contains a zero or duplicate host ID            |
 | `business.cmdb.inspection.unsupportedOS`   | Fixed baseline inspection only supports Linux hosts             |
 | `business.cmdb.inspection.notFound`        | Inspection run was not found inside host/tenant scope           |
 | `business.cmdb.inspection.executionFailed` | Fixed inspection command exited non-zero or failed              |

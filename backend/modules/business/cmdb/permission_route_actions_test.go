@@ -6,6 +6,7 @@ import (
 
 	"github.com/casbin/casbin/v2"
 	"github.com/casbin/casbin/v2/model"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
@@ -62,6 +63,7 @@ func collectActualCMDBRoutes() map[permissionroutes.Route]bool {
 	command.NewHandler(nil).RegisterRoutes(routes)
 	inspection.NewHandler(nil).RegisterRoutes(routes)
 	history.NewHandler(nil).RegisterRoutes(routes)
+	batch.NewHandler(nil).RegisterRoutes(routes)
 	actual := make(map[permissionroutes.Route]bool)
 	for _, route := range router.Routes() {
 		actual[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
