@@ -19200,7 +19200,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/script/service.go",
-      "sha256": "6b28bf0054175b95d6c697c636302ae830ff1ea58686fe626cfba9f4c498ef5b"
+      "sha256": "3e40ebe65bf870988817b281d5f1e7777b9ba197f88b36866fea89ac3806bfc1"
     },
     {
       "path": "backend/modules/business/cmdb/script/service_test.go",

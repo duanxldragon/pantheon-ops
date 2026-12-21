@@ -254,9 +254,9 @@ func (s *Service) Update(ctx context.Context, tenantID, userID, id uint64, req R
 		"updated_by":      actor,
 		"updated_at":      now,
 	}
-	result := s.db.WithContext(ctx).Model(&Script{}).
-		Where("id = ? AND tenant_id = ? AND is_builtin = ?", id, tenantID, false).
-		Updates(updates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+	result := s.db.WithContext(ctx).Model(&Script{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+								Where("id = ? AND tenant_id = ? AND is_builtin = ?", id, tenantID, false).
+								Updates(updates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if result.Error != nil {
 		if isDuplicateKeyError(result.Error) {
 			return nil, errors.New(KeyKeyExists)
