@@ -42,6 +42,13 @@ export const CmdbModule = defineModule({
       componentKey: 'business/cmdb/script/CmdbScriptList',
       pagePermission: 'business:cmdb:script:view',
     },
+    {
+      path: 'business/cmdb/schedule',
+      routeName: 'cmdb-schedule-list',
+      titleKey: 'operations.cmdb.schedule.menu',
+      componentKey: 'business/cmdb/schedule/CmdbScheduleList',
+      pagePermission: 'business:cmdb:schedule:view',
+    },
   ],
   menus: [
     {
@@ -70,6 +77,13 @@ export const CmdbModule = defineModule({
       titleKey: 'operations.cmdb.script.menu',
       icon: 'code',
       routeName: 'cmdb-script-list',
+      module: 'business.cmdb',
+    },
+    {
+      path: '/business/cmdb/schedule',
+      titleKey: 'operations.cmdb.schedule.menu',
+      icon: 'clock',
+      routeName: 'cmdb-schedule-list',
       module: 'business.cmdb',
     },
   ],
@@ -107,6 +121,11 @@ export const CmdbModule = defineModule({
     'business:cmdb:script:create',
     'business:cmdb:script:update',
     'business:cmdb:script:delete',
+    'business:cmdb:schedule:view',
+    'business:cmdb:schedule:create',
+    'business:cmdb:schedule:update',
+    'business:cmdb:schedule:delete',
+    'business:cmdb:schedule:run',
   ],
   i18nNamespaces: ['business.cmdb'],
 });

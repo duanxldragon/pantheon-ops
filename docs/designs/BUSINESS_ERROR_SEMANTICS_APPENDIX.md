@@ -410,6 +410,28 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 | `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote   |
 | `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                            |
 
+### 5.4 CMDB Phase 4 Batch 3 Schedule Center Keys
+
+| Key                                         | 说明                                                       |
+| :------------------------------------------ | :--------------------------------------------------------- |
+| `business.cmdb.schedule.notFound`           | 定时任务不存在或不在当前租户范围内                         |
+| `business.cmdb.schedule.nameRequired`       | 定时任务名称为空                                           |
+| `business.cmdb.schedule.nameInvalid`        | 定时任务名称包含非法控制字符                               |
+| `business.cmdb.schedule.nameTooLong`        | 定时任务名称超过 100 字符                                  |
+| `business.cmdb.schedule.nameExists`         | 当前租户已存在同名定时任务                                 |
+| `business.cmdb.schedule.descriptionTooLong` | 定时任务描述超过 500 字符或含控制字符                      |
+| `business.cmdb.schedule.scriptRequired`     | 未选择执行脚本                                             |
+| `business.cmdb.schedule.hostsRequired`      | 未选择目标主机                                             |
+| `business.cmdb.schedule.tooManyHosts`       | 目标主机超过 20 台上限                                     |
+| `business.cmdb.schedule.invalidHost`        | 主机列表包含 0 或重复主机 ID                               |
+| `business.cmdb.schedule.cronInvalid`        | cron 表达式无效（仅支持 5 段最小语法且需存在有效触发时间） |
+| `business.cmdb.schedule.timezoneInvalid`    | IANA 时区无效                                              |
+| `business.cmdb.schedule.paramsTooLong`      | 脚本参数配置超过 16 KiB 上限                               |
+| `business.cmdb.schedule.busy`               | 任务租约被占用，立即执行被拒绝                             |
+| `business.cmdb.schedule.leaseLost`          | 执行期间租约丢失或遗留运行收敛的失败分类                   |
+
+这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、输出、参数运行值、凭据或目标地址；运行历史只保存状态/计数/耗时/固定摘要，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
 这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；脚本参数运行值、渲染后命令与巡检 DSL 原始输出同样不进入持久化/日志/Audit，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
 
 ## 6. 变更规则

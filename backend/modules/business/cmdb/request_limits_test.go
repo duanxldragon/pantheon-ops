@@ -10,6 +10,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
@@ -30,6 +31,7 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	history.NewHandler(nil).RegisterRoutes(group)
 	batch.NewHandler(nil).RegisterRoutes(group)
 	script.NewHandler(nil).RegisterRoutes(group)
+	schedule.NewHandler(nil).RegisterRoutes(group)
 
 	limits := remoteaccess.DefaultLimits()
 	if err := RegisterRemoteRequestLimits(limits); err != nil {
@@ -89,5 +91,30 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	}
 	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostScriptInspectRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout != script.MaxInspectionRequestDuration {
 		t.Fatalf("unexpected script inspection policy: %+v", policy)
+	}
+	for _, route := range []requestlimits.Route{
+		{Method: "GET", Template: cmdbSchedulesRoutePath},
+		{Method: "GET", Template: cmdbScheduleDetailRoutePath},
+		{Method: "GET", Template: cmdbScheduleRunsRoutePath},
+		{Method: "DELETE", Template: cmdbScheduleDetailRoutePath},
+	} {
+		policy := snapshot[route]
+		if policy.Timeout <= 0 || policy.Timeout > 10*time.Second {
+			t.Fatalf("unexpected schedule read policy for %+v: %+v", route, policy)
+		}
+	}
+	for _, route := range []requestlimits.Route{
+		{Method: "POST", Template: cmdbSchedulePreviewRoutePath},
+		{Method: "POST", Template: cmdbSchedulesRoutePath},
+		{Method: "PUT", Template: cmdbScheduleDetailRoutePath},
+		{Method: "PATCH", Template: cmdbScheduleStateRoutePath},
+	} {
+		policy := snapshot[route]
+		if policy.MaxBodyBytes != 64<<10 || policy.Timeout <= 0 || policy.Timeout > 10*time.Second {
+			t.Fatalf("unexpected schedule write policy for %+v: %+v", route, policy)
+		}
+	}
+	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbScheduleRunRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout < schedule.MaxRunRequestDuration {
+		t.Fatalf("unexpected schedule run policy: %+v", policy)
 	}
 }

@@ -864,7 +864,7 @@ CMDB 模块需要以下 seed：
 ## 19.5 验证与显式范围
 
 - 后端单元/处理器/真实 MySQL 路由/limits/Audit 测试、前端单测与真实后端 Playwright smoke（两主机无凭据批量失败闭环、错误/输出/检查项展示、390 截图）；本地 Docker 专用隔离 Linux 双主机真实批量命令/巡检（两台成功、部分失败隔离、真实超时、历史仅元数据、容器与临时资源清理）。
-- 定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21）；Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
 
 # 20. 脚本市场与命令/巡检 DSL（Phase 4 第二批）
 
@@ -896,4 +896,37 @@ CMDB 模块需要以下 seed：
 ## 20.5 验证与显式范围
 
 - 后端 DSL/服务/处理器/真实 MySQL 测试与 CGO `-race`，前端 type-check/lint/unit/build（含 `scriptDsl`/`scriptApi` 单测），真实后端 Playwright CMDB smoke（脚本市场 CRUD/搜索/内置只读/受限角色只读、参数/检查编辑、工作台脚本失败闭环与历史刷新、1440/390 截图），本地 Docker 隔离 Linux 真实脚本命令/巡检 DSL/参数注入防护/历史元数据验收。
-- 定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21）；Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。
+
+# 21. 定时任务中心（Phase 4 第三批）
+
+## 21.1 模块边界
+
+- 新增 `cmdb/schedule`（`model/dto/cron/service/worker/handler`）：租户级定时任务 CRUD、5 段最小 cron 解析与显式 IANA 时区、未来 5 次触发预览、跨实例 MySQL 租约 single-flight、后台 tick 循环与手动 run-now；执行逐主机复用 `script.Service.RunCommand` / `RunInspection`（进而复用既有单机命令/巡检安全底座与历史），不复制远程访问、凭据、Host Key、并发/输出上限或巡检历史实现。
+- 平台 `SCHEDULER_CENTER_DESIGN.md` 属 Base `platform` 域且未实现；本批仅在 Ops `business/cmdb` 实现 CMDB 业务定时任务，不修改 `pantheon-base`，不引入 cron 第三方依赖（Go 标准库 `time` + `time/tzdata`）。
+- 迁移 `000058_cmdb_schedule_center` 创建 `biz_cmdb_schedule_job`（租户任务配置与调度状态）、`biz_cmdb_schedule_run`（元数据-only 运行历史与逐主机固定摘要）、`biz_cmdb_schedule_lease`（跨实例租约与 fencing token），双副本与 `business-overlay.json businessMigrations` 同步；迁移不保存命令文本/输出/参数运行值/凭据/主机地址。
+
+## 21.2 API、权限与限制
+
+- `/api/v1/business/cmdb/schedules` `GET/POST`；`/schedules/preview` `POST`；`/schedules/:id` `GET/PUT/DELETE`；`/schedules/:id/state` `PATCH`；`/schedules/:id/run` `POST`；`/schedules/:id/runs` `GET`（`limit` 默认 20、最大 100）。
+- 新增权限 `business:cmdb:schedule:view/create/update/delete/run`，菜单 `/business/cmdb/schedule`、组件 `business/cmdb/schedule/CmdbScheduleList` 与动作/权限 seed 同步；Ops overlay 白名单仅追加该组件键，不改系统域逻辑。
+- 创建/更新/启用/立即执行处理器额外校验 `business:cmdb:script:view` 与脚本类型执行权限（命令脚本 `business:cmdb:host:command-exec`；巡检脚本 `business:cmdb:host:inspect`，租户自定义巡检 DSL 额外要求 `host:command-exec`；内置只读巡检仅需 `script:view + host:inspect`）；停用仅需 `schedule:update` 路由权限。
+- `requestlimits`：schedule CRUD/preview/state 请求体 ≤64 KiB、超时 10 秒；`GET` 列表/详情/历史超时 10 秒；run-now 请求体 ≤64 KiB、超时 11 分钟（覆盖单任务 10 分钟执行上限与持久化余量）。所有 schedule 路由注册 metadata-only Base Audit + `SafeMetadata`，请求体不进入 Audit。
+
+## 21.3 调度、租约与数据边界
+
+- cron 仅支持 5 段最小语法（minute/hour/day-of-month/month/day-of-week 的 `*`、`*/n`、`a`、`a-b`、`a,b,c`、`a-b/n`），拒绝秒段、宏、`L/W/#`、别名月份、`a/n` 与带符号数字，规范化表达式 ≤128 字节；时区为显式 IANA 名（空值默认 `UTC`，拒绝 `Local`）；DOM/DOW 同时受限时按 OR 语义，任一字段以 `*` 开头（含 `*/1`）时按标准 cron AND 语义，DST 不存在时间跳过且重复时间只触发一次。服务端预览返回规范化表达式、时区与未来 5 次 RFC3339 触发时间。
+- 任务名称租户内唯一（≤100 rune，非法控制字符拒绝），描述 ≤500 rune；脚本必须为当前租户可见且启用；主机 1–20 台唯一正整数并在创建/更新时按调用者租户/DataScope 校验存在性；参数在保存前按脚本参数 schema 校验且 JSON ≤16 KiB，执行时重新加载脚本并再次校验；`next_fire_at` 以 UTC DATETIME(3) 落库，未变更 cron/时区/启用状态时保留原游标，停滞/停机后自动触发按 `skip` 合并推进。
+- 后台 tick 每 60 秒查询到期任务（最多 50 个），通过 `biz_cmdb_schedule_lease` 条件更新原子领取，`lease_version` 单调递增作为 fencing token；执行期间按 `lease_seconds/3` 续租，续租失败/失租取消执行 ctx 且不覆盖新持有者；领取新租约时将遗留 `running` 行收敛为 `failed/leaseLost`。自动触发以 `cron:<scheduled_for UTC>` 为幂等键，`(job_id, fire_instance)` 唯一键防重复执行；run-now 在租约占用时返回 `business.cmdb.schedule.busy`。
+- 单次运行最多 10 分钟、worker=2 并发主机，逐主机经脚本服务执行（命令脚本复用 `command.Service.Execute`，巡检脚本复用 `inspection.Service.RunCustom`）；每次触发（含失败/取消/超时/配置错误）均写运行记录，历史仅保存状态/计数/耗时/错误 key/固定摘要/主机 ID/巡检计数，不保存 raw stdout/stderr、渲染命令、参数值、凭据或地址；每任务保留最近 50 条运行，删除任务清理租约与运行历史。
+
+## 21.4 前端定时任务页面
+
+- 新增 `/business/cmdb/schedule` `CmdbScheduleList`：治理汇总指标与侧栏抽屉、关键词+启用状态+脚本类型筛选、标准新增操作条、表格展示任务/脚本/主机数/cron+时区/启用状态/下次触发/最近执行与错误 key；立即执行、启停、历史、编辑、删除按权限显隐，立即执行期间禁用重复提交并刷新最近执行状态。
+- `CmdbScheduleFormModal` 加载当前权限可执行的启用脚本与主机（最多 100 台候选，主机选择上限 20），复用 `CmdbScriptParamFields` 参数控件并做字段级校验，cron/时区变更清空旧预览，支持服务端预览未来 5 次触发；`CmdbScheduleRunsModal` 展示元数据-only 运行历史与逐主机结果（复用巡检状态 tone 与固定摘要展示），提供加载/空/错误/重试状态。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key；smoke 断言控制台无错误。
+
+## 21.5 验证与显式范围
+
+- 后端 cron/时区/预览/CRUD/租户隔离/租约并发/过期接管/fencing/失租取消/ProcessDue 错过点与幂等/RunLoop/run-now/历史保留/处理器权限矩阵/limits/Audit 测试与 CGO `-race`；前端 type-check/lint/unit/build（`scheduleDsl`/`scheduleApi`）；真实后端 Playwright smoke（定时任务 CRUD/预览/启停/立即执行失败闭环/历史/受限角色只读/1440/390 截图与 console error 断言）；本地 Docker 隔离 Linux 真实 run-now 执行与历史元数据验收。
+- Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略，Windows WinRM 需确认 Windows 靶机与依赖。

@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
@@ -41,6 +42,7 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 	history.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	batch.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	script.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	schedule.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	actualRoutes := make(map[permissionroutes.Route]bool)
 	for _, route := range engine.Routes() {
 		actualRoutes[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
@@ -67,6 +69,11 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		{"business:cmdb:script:create", []permissionroutes.Route{{Method: "POST", Path: cmdbScriptsRoutePath}}},
 		{"business:cmdb:script:update", []permissionroutes.Route{{Method: "PUT", Path: cmdbScriptDetailRoutePath}}},
 		{"business:cmdb:script:delete", []permissionroutes.Route{{Method: "DELETE", Path: cmdbScriptDetailRoutePath}}},
+		{"business:cmdb:schedule:view", []permissionroutes.Route{{Method: "GET", Path: cmdbSchedulesRoutePath}, {Method: "GET", Path: cmdbScheduleDetailRoutePath}, {Method: "GET", Path: cmdbScheduleRunsRoutePath}, {Method: "POST", Path: cmdbSchedulePreviewRoutePath}}},
+		{"business:cmdb:schedule:create", []permissionroutes.Route{{Method: "POST", Path: cmdbSchedulesRoutePath}}},
+		{"business:cmdb:schedule:update", []permissionroutes.Route{{Method: "PUT", Path: cmdbScheduleDetailRoutePath}, {Method: "PATCH", Path: cmdbScheduleStateRoutePath}}},
+		{"business:cmdb:schedule:delete", []permissionroutes.Route{{Method: "DELETE", Path: cmdbScheduleDetailRoutePath}}},
+		{"business:cmdb:schedule:run", []permissionroutes.Route{{Method: "POST", Path: cmdbScheduleRunRoutePath}}},
 		{"business:cmdb:host:history", []permissionroutes.Route{{Method: "GET", Path: cmdbHostInspectionDetailPath}, {Method: "GET", Path: cmdbHostHistoryRoutePath}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {

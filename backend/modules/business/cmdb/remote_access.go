@@ -11,6 +11,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
@@ -63,6 +64,10 @@ func InitCmdbRemoteAccess(
 	if err := scriptService.Migrate(); err != nil {
 		return err
 	}
+	scheduleService := schedule.NewService(db, scriptService, hostService)
+	if err := scheduleService.Migrate(); err != nil {
+		return err
+	}
 
 	cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
 		DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
@@ -77,8 +82,24 @@ func InitCmdbRemoteAccess(
 	history.NewHandler(historyService).RegisterRoutes(cmdb)
 	batch.NewHandler(batchService).RegisterRoutes(cmdb)
 	script.NewHandler(scriptService).RegisterRoutes(cmdb)
+	schedule.NewHandler(scheduleService).RegisterRoutes(cmdb)
 	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
 		return webshellService.Shutdown(ctx)
+	})
+	schedulerCtx, stopScheduler := context.WithCancel(context.Background())
+	schedulerDone := make(chan struct{})
+	go func() {
+		defer close(schedulerDone)
+		scheduleService.RunLoop(schedulerCtx, schedule.DefaultTickInterval)
+	}()
+	contracts.RegisterShutdownHook("cmdb-schedule-scheduler", func(ctx context.Context) error {
+		stopScheduler()
+		select {
+		case <-schedulerDone:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	})
 	return nil
 }

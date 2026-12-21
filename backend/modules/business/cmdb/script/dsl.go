@@ -516,25 +516,23 @@ func prepareParamValue(def ParameterDef, raw interface{}) (string, error) {
 	}
 }
 
-// RenderTemplate validates transient parameter values against the declared
-// schema and substitutes {{key}} placeholders with shell-safe values.
-func RenderTemplate(template string, defs []ParameterDef, values map[string]interface{}) (string, error) {
+func prepareParameters(defs []ParameterDef, values map[string]interface{}) ([]ParameterDef, map[string]ParameterDef, map[string]string, error) {
 	normalized, byKey, err := validateParameterDefs(defs)
 	if err != nil {
-		return "", err
+		return nil, nil, nil, err
 	}
 	prepared := make(map[string]string, len(normalized))
 	for key, raw := range values {
 		def, ok := byKey[key]
 		if !ok {
-			return "", errors.New(KeyParamInvalid)
+			return nil, nil, nil, errors.New(KeyParamInvalid)
 		}
 		if raw == nil {
 			continue
 		}
 		value, prepErr := prepareParamValue(def, raw)
 		if prepErr != nil {
-			return "", prepErr
+			return nil, nil, nil, prepErr
 		}
 		prepared[key] = value
 	}
@@ -545,18 +543,37 @@ func RenderTemplate(template string, defs []ParameterDef, values map[string]inte
 		if def.Default != "" {
 			rawDefault, ok := typedDefault(def)
 			if !ok {
-				return "", errors.New(KeyParametersInvalid)
+				return nil, nil, nil, errors.New(KeyParametersInvalid)
 			}
 			value, prepErr := prepareParamValue(def, rawDefault)
 			if prepErr != nil {
-				return "", prepErr
+				return nil, nil, nil, prepErr
 			}
 			prepared[def.Key] = value
 		} else if def.Required {
 			if _, supplied := values[def.Key]; !supplied {
-				return "", errors.New(KeyParamRequired)
+				return nil, nil, nil, errors.New(KeyParamRequired)
 			}
 		}
+	}
+	return normalized, byKey, prepared, nil
+}
+
+// ValidateParameterValues validates runtime parameter values against the
+// declared schema (required/default/type/range/enum/pattern) without
+// rendering a command template. Callers such as the scheduler use it before
+// persisting parameter snapshots; execution still re-validates on render.
+func ValidateParameterValues(defs []ParameterDef, values map[string]interface{}) error {
+	_, _, _, err := prepareParameters(defs, values)
+	return err
+}
+
+// RenderTemplate validates transient parameter values against the declared
+// schema and substitutes {{key}} placeholders with shell-safe values.
+func RenderTemplate(template string, defs []ParameterDef, values map[string]interface{}) (string, error) {
+	_, byKey, prepared, err := prepareParameters(defs, values)
+	if err != nil {
+		return "", err
 	}
 	placeholders, ok := templatePlaceholders(template)
 	if !ok {

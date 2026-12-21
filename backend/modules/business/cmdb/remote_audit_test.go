@@ -19,6 +19,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
@@ -68,6 +69,7 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	history.NewHandler(nil).RegisterRoutes(group)
 	batch.NewHandler(nil).RegisterRoutes(group)
 	script.NewHandler(nil).RegisterRoutes(group)
+	schedule.NewHandler(nil).RegisterRoutes(group)
 
 	ensureRemoteAuditRoutes(t)
 	if err := auditpolicy.ValidateRoutes(routeEngine.Routes()); err != nil {
