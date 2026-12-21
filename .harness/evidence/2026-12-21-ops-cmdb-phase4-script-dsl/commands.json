@@ -46,6 +46,12 @@
       "cwd": ".",
       "status": "passed",
       "notes": "收口门禁实际执行记录（全部 exit 0）：task packet、evidence、review、task index、intake card、docs frontmatter、business overlay、shared drift（963 文件/953 一致/10 允许漂移）、inheritance contract、method consumption、boundaries、business boundaries、harness permission contract、business UI contract、structure、UI quality gate、gorm SQL literal、encoding、generated modules 与 menu contract；overlay 报告刷新后 ownedFiles 哈希核对 0 missing/mismatch。"
+    },
+    {
+      "command": "cd backend && go test -race -count=10 ./modules/business/shared/remoteaccess && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "CI 发现既有 remoteaccess 超时分类竞态（连接 deadline 与 context timer 同刻触发，EOF/ExitMissingError 先于 ctx.Err 被误判为 connectionFailed）；修复 classifyContextError 检查已过期 deadline 并让 command/sftp 错误路径传入 cause，10/10 轮全绿、lint 0 issues。"
     }
   ],
   "browserEvidence": [
@@ -145,4 +151,4 @@
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/EXECUTION_QUEUE.md"
     ]
   }
-}
+}\n
