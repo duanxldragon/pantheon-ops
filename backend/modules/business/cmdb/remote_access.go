@@ -11,6 +11,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
@@ -58,6 +59,10 @@ func InitCmdbRemoteAccess(
 	}
 	historyService := history.NewService(db, hostService)
 	batchService := batch.NewService(commandService, inspectionService)
+	scriptService := script.NewService(db, commandService, inspectionService)
+	if err := scriptService.Migrate(); err != nil {
+		return err
+	}
 
 	cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
 		DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
@@ -71,6 +76,7 @@ func InitCmdbRemoteAccess(
 	inspection.NewHandler(inspectionService).RegisterRoutes(cmdb)
 	history.NewHandler(historyService).RegisterRoutes(cmdb)
 	batch.NewHandler(batchService).RegisterRoutes(cmdb)
+	script.NewHandler(scriptService).RegisterRoutes(cmdb)
 	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
 		return webshellService.Shutdown(ctx)
 	})

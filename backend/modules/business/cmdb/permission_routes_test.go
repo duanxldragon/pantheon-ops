@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/gin-gonic/gin"
@@ -39,6 +40,7 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 	inspection.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	history.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	batch.NewHandler(nil).RegisterRoutes(cmdbGroup)
+	script.NewHandler(nil).RegisterRoutes(cmdbGroup)
 	actualRoutes := make(map[permissionroutes.Route]bool)
 	for _, route := range engine.Routes() {
 		actualRoutes[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true
@@ -59,8 +61,12 @@ func TestHostPermissionRoutesKeepListAndCSVActionsSeparate(t *testing.T) {
 		{"business:cmdb:host:webshell", []permissionroutes.Route{{Method: "POST", Path: cmdbHostWebshellRoutePath}, {Method: "GET", Path: cmdbHostWebshellAttachPath}}},
 		{"business:cmdb:host:file-read", []permissionroutes.Route{{Method: "GET", Path: cmdbHostFilesRoutePath}, {Method: "GET", Path: cmdbHostFileDownloadPath}}},
 		{"business:cmdb:host:file-write", []permissionroutes.Route{{Method: "POST", Path: cmdbHostFileUploadPath}, {Method: "POST", Path: cmdbHostFileDirsPath}, {Method: "POST", Path: cmdbHostFileRenamePath}, {Method: "DELETE", Path: cmdbHostFilesRoutePath}}},
-		{"business:cmdb:host:command-exec", []permissionroutes.Route{{Method: "POST", Path: cmdbHostCommandRoutePath}, {Method: "POST", Path: cmdbHostBatchCommandsPath}}},
-		{"business:cmdb:host:inspect", []permissionroutes.Route{{Method: "POST", Path: cmdbHostInspectionRoutePath}, {Method: "POST", Path: cmdbHostBatchInspectionsPath}}},
+		{"business:cmdb:host:command-exec", []permissionroutes.Route{{Method: "POST", Path: cmdbHostCommandRoutePath}, {Method: "POST", Path: cmdbHostBatchCommandsPath}, {Method: "POST", Path: cmdbHostScriptCommandRoutePath}}},
+		{"business:cmdb:host:inspect", []permissionroutes.Route{{Method: "POST", Path: cmdbHostInspectionRoutePath}, {Method: "POST", Path: cmdbHostBatchInspectionsPath}, {Method: "POST", Path: cmdbHostScriptInspectRoutePath}}},
+		{"business:cmdb:script:view", []permissionroutes.Route{{Method: "GET", Path: cmdbScriptsRoutePath}, {Method: "GET", Path: cmdbScriptDetailRoutePath}}},
+		{"business:cmdb:script:create", []permissionroutes.Route{{Method: "POST", Path: cmdbScriptsRoutePath}}},
+		{"business:cmdb:script:update", []permissionroutes.Route{{Method: "PUT", Path: cmdbScriptDetailRoutePath}}},
+		{"business:cmdb:script:delete", []permissionroutes.Route{{Method: "DELETE", Path: cmdbScriptDetailRoutePath}}},
 		{"business:cmdb:host:history", []permissionroutes.Route{{Method: "GET", Path: cmdbHostInspectionDetailPath}, {Method: "GET", Path: cmdbHostHistoryRoutePath}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {

@@ -10,7 +10,6 @@ import {
 } from '@arco-design/web-react/icon';
 import { PageEmpty, PageError, PageLoading, Status } from '../../../../components';
 import FormSection from '../../../../components/patterns/feedback/FormSection';
-import { isRequestError } from '../../../../api/request';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
 import { getHostOperationHistory } from './api';
@@ -22,6 +21,8 @@ import {
 } from './hostWorkbench';
 import CmdbCommandModal from './CmdbCommandModal';
 import CmdbInspectionModal from './CmdbInspectionModal';
+import CmdbScriptRunModal from './CmdbScriptRunModal';
+import { requestErrorKey } from './requestErrorKey';
 import '../cmdb.css';
 
 interface CmdbHostWorkbenchProps {
@@ -29,16 +30,6 @@ interface CmdbHostWorkbenchProps {
   readonly refreshToken?: number;
   readonly onOpenWebshell: () => void;
   readonly onOpenFileManager: () => void;
-}
-
-function errorKeyOf(error: unknown): string {
-  if (isRequestError(error)) {
-    return error.messageKey || error.message || 'request.failed';
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return 'request.failed';
 }
 
 function historyDetailKey(item: HostOperationHistoryItem): string {
@@ -65,12 +56,15 @@ export default function CmdbHostWorkbench({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<unknown>(null);
   const [historyReload, setHistoryReload] = useState(0);
+  const [scriptVisible, setScriptVisible] = useState(false);
 
   const canWebshell = hasPerm('business:cmdb:host:webshell');
   const canFileRead = hasPerm('business:cmdb:host:file-read');
   const canCommand = hasPerm('business:cmdb:host:command-exec');
   const canInspect = hasPerm('business:cmdb:host:inspect');
   const canHistory = hasPerm('business:cmdb:host:history');
+  const canViewScripts = hasPerm('business:cmdb:script:view');
+  const canRunScripts = canViewScripts && (canCommand || canInspect);
   const canAnyAction = canWebshell || canFileRead || canCommand || canInspect;
 
   const translateKey = useCallback(
@@ -123,6 +117,11 @@ export default function CmdbHostWorkbench({
     refreshHistory();
   }, [refreshHistory]);
 
+  const closeScript = useCallback(() => {
+    setScriptVisible(false);
+    refreshHistory();
+  }, [refreshHistory]);
+
   if (!canAnyAction && !canHistory) {
     return null;
   }
@@ -135,7 +134,7 @@ export default function CmdbHostWorkbench({
   } else if (historyError) {
     historyContent = (
       <PageError
-        description={translateKey(errorKeyOf(historyError))}
+        description={translateKey(requestErrorKey(historyError))}
         onRetry={refreshHistory}
       />
     );
@@ -248,6 +247,11 @@ export default function CmdbHostWorkbench({
                     {t('business.cmdb.host.command')}
                   </Button>
                 ) : null}
+                {canRunScripts ? (
+                  <Button icon={<IconCode />} onClick={() => setScriptVisible(true)}>
+                    {t('business.cmdb.script.run.entry')}
+                  </Button>
+                ) : null}
                 {canInspect ? (
                   <Button
                     icon={<IconTool />}
@@ -291,6 +295,15 @@ export default function CmdbHostWorkbench({
         canRun={canInspect}
         onClose={closeInspection}
       />
+      {canRunScripts ? (
+        <CmdbScriptRunModal
+          visible={scriptVisible}
+          host={host}
+          canCommand={canCommand}
+          canInspect={canInspect}
+          onClose={closeScript}
+        />
+      ) : null}
     </>
   );
 }

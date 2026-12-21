@@ -1,0 +1,192 @@
+{
+  "startedAt": "2026-12-21T08:41:36.738Z",
+  "isolation": "local-docker-isolated-linux",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-docker-linux-target-started",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-linux-host-created-and-trusted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "builtin-scripts-seeded-readonly",
+      "ok": true,
+      "detail": "builtins=4"
+    },
+    {
+      "name": "builtin-script-update-readonly",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.builtinReadonly"
+    },
+    {
+      "name": "builtin-script-delete-readonly",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.builtinReadonly"
+    },
+    {
+      "name": "script-key-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.keyRequired"
+    },
+    {
+      "name": "script-key-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.keyInvalid"
+    },
+    {
+      "name": "script-body-undeclared-placeholder-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.bodyInvalid"
+    },
+    {
+      "name": "script-body-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.bodyRequired"
+    },
+    {
+      "name": "script-body-too-long-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.bodyTooLong"
+    },
+    {
+      "name": "script-parameters-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.parametersInvalid"
+    },
+    {
+      "name": "script-checks-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.checksInvalid"
+    },
+    {
+      "name": "script-timeout-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.timeoutInvalid"
+    },
+    {
+      "name": "tenant-command-script-created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tenant-command-script-updated-version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "command-script-posix-quotes-injection",
+      "ok": true,
+      "detail": "result=success exit=0"
+    },
+    {
+      "name": "command-script-quote-escape-literal",
+      "ok": true,
+      "detail": "result=success exit=0"
+    },
+    {
+      "name": "command-script-injection-no-filesystem-side-effect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "command-script-missing-param-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.paramRequired"
+    },
+    {
+      "name": "command-script-unknown-param-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.paramInvalid"
+    },
+    {
+      "name": "command-script-wrong-type-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.paramType"
+    },
+    {
+      "name": "command-script-range-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.paramRange"
+    },
+    {
+      "name": "disabled-script-run-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.disabled"
+    },
+    {
+      "name": "script-kind-mismatch-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.kindMismatch"
+    },
+    {
+      "name": "builtin-command-script-runs-real-host",
+      "ok": true,
+      "detail": "result=success exit=0"
+    },
+    {
+      "name": "command-history-metadata-only",
+      "ok": true,
+      "detail": "length=833"
+    },
+    {
+      "name": "tenant-inspection-script-dsl-runs-real-host",
+      "ok": true,
+      "detail": "result=success checks=2 pass=1 warn=1"
+    },
+    {
+      "name": "inspection-dsl-response-no-raw-output",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "inspection-dsl-detail-metadata-only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "builtin-inspection-script-runs-real-host",
+      "ok": true,
+      "detail": "result=success checks=4 overall=warn"
+    },
+    {
+      "name": "inspection-history-fixed-summaries-only",
+      "ok": true,
+      "detail": "length=1385"
+    },
+    {
+      "name": "tenant-script-list-filter-isolated-from-builtins",
+      "ok": true,
+      "detail": "items=3"
+    },
+    {
+      "name": "deleted-script-not-found",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.script.notFound"
+    },
+    {
+      "name": "script-crud-cleanup-complete",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "cleanup": {
+    "resourcesAttempted": true,
+    "containerRemoved": true
+  },
+  "finishedAt": "2026-12-21T08:42:08.150Z",
+  "ok": true
+}

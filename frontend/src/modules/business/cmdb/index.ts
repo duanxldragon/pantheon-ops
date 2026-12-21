@@ -35,6 +35,13 @@ export const CmdbModule = defineModule({
       componentKey: 'business/cmdb/label/CmdbLabelSchemaList',
       pagePermission: 'business:cmdb:label:view',
     },
+    {
+      path: 'business/cmdb/script',
+      routeName: 'cmdb-script-list',
+      titleKey: 'operations.cmdb.script.menu',
+      componentKey: 'business/cmdb/script/CmdbScriptList',
+      pagePermission: 'business:cmdb:script:view',
+    },
   ],
   menus: [
     {
@@ -56,6 +63,13 @@ export const CmdbModule = defineModule({
       titleKey: 'operations.cmdb.label.menu',
       icon: 'tags',
       routeName: 'cmdb-label-list',
+      module: 'business.cmdb',
+    },
+    {
+      path: '/business/cmdb/script',
+      titleKey: 'operations.cmdb.script.menu',
+      icon: 'code',
+      routeName: 'cmdb-script-list',
       module: 'business.cmdb',
     },
   ],
@@ -89,6 +103,10 @@ export const CmdbModule = defineModule({
     'business:cmdb:label:delete',
     'business:cmdb:label:export',
     'business:cmdb:label:import',
+    'business:cmdb:script:view',
+    'business:cmdb:script:create',
+    'business:cmdb:script:update',
+    'business:cmdb:script:delete',
   ],
   i18nNamespaces: ['business.cmdb'],
 });

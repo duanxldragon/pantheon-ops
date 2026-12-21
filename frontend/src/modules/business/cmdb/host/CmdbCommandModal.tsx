@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Input, InputNumber, Space, Typography } from '@arco-design/web-react';
 import { AppModal, Status } from '../../../../components';
-import { isRequestError } from '../../../../api/request';
+import { requestErrorKey } from './requestErrorKey';
+import CmdbCommandOutput from './CmdbCommandOutput';
 import { executeHostCommand } from './api';
 import type { HostCommandResponse, HostRow } from './api';
 import '../cmdb.css';
@@ -11,16 +12,6 @@ interface CmdbCommandModalProps {
   readonly visible: boolean;
   readonly host: HostRow;
   readonly onClose: () => void;
-}
-
-function errorKeyOf(error: unknown): string {
-  if (isRequestError(error)) {
-    return error.messageKey || error.message || 'request.failed';
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return 'request.failed';
 }
 
 export default function CmdbCommandModal({
@@ -98,7 +89,7 @@ export default function CmdbCommandModal({
       setResult(response);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setErrorKey(errorKeyOf(error));
+        setErrorKey(requestErrorKey(error));
       }
     } finally {
       if (abortRef.current === controller) {
@@ -186,21 +177,7 @@ export default function CmdbCommandModal({
                 {t('business.cmdb.command.outputBytes', { bytes: result.outputBytes })}
               </Typography.Text>
             </Space>
-            {result.truncated ? (
-              <Alert type="warning" content={t('business.cmdb.command.truncated')} />
-            ) : null}
-            <div>
-              <Typography.Text type="secondary">{t('business.cmdb.command.stdout')}</Typography.Text>
-              <pre className="cmdb-command-output">
-                {result.stdout || t('business.cmdb.command.emptyOutput')}
-              </pre>
-            </div>
-            {result.stderr ? (
-              <div>
-                <Typography.Text type="secondary">{t('business.cmdb.command.stderr')}</Typography.Text>
-                <pre className="cmdb-command-output">{result.stderr}</pre>
-              </div>
-            ) : null}
+            <CmdbCommandOutput result={result} />
           </Space>
         ) : null}
       </Space>

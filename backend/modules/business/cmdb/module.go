@@ -3,6 +3,8 @@ package cmdb
 import (
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
+
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -38,10 +40,15 @@ const (
 	cmdbLabelPermDeleteKey   = "business.cmdb.label.permission.delete"
 	cmdbLabelPermExportKey   = "business.cmdb.label.permission.export"
 	cmdbLabelPermImportKey   = "business.cmdb.label.permission.import"
+	cmdbScriptMenuKey        = "operations.cmdb.script.menu"
+	cmdbScriptPermCreateKey  = "business.cmdb.script.permission.create"
+	cmdbScriptPermUpdateKey  = "business.cmdb.script.permission.update"
+	cmdbScriptPermDeleteKey  = "business.cmdb.script.permission.delete"
 	cmdbMenuKey              = "operations.cmdb.menu"
 	cmdbHostListRoute        = "cmdb-host-list"
 	cmdbGroupListRoute       = "cmdb-group-list"
 	cmdbLabelListRoute       = "cmdb-label-list"
+	cmdbScriptListRoute      = "cmdb-script-list"
 )
 
 type cmdbMenuSeed struct {
@@ -135,6 +142,22 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-label-delete", ParentKey: cmdbLabelListRoute, TitleKey: cmdbLabelPermDeleteKey, Perms: "business:cmdb:label:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
 		{Key: "operations-cmdb-label-export", ParentKey: cmdbLabelListRoute, TitleKey: cmdbLabelPermExportKey, Perms: "business:cmdb:label:export", Type: "F", Module: cmdbModuleKey, Sort: 4},
 		{Key: "operations-cmdb-label-import", ParentKey: cmdbLabelListRoute, TitleKey: cmdbLabelPermImportKey, Perms: "business:cmdb:label:import", Type: "F", Module: cmdbModuleKey, Sort: 5},
+		{
+			Key:       "operations-cmdb-script",
+			ParentKey: "cmdb",
+			TitleKey:  cmdbScriptMenuKey,
+			Path:      "/business/cmdb/script",
+			Component: "business/cmdb/script/CmdbScriptList",
+			PagePerm:  "business:cmdb:script:view",
+			Type:      "C",
+			Icon:      "code",
+			Module:    cmdbModuleKey,
+			RouteName: cmdbScriptListRoute,
+			Sort:      4,
+		},
+		{Key: "operations-cmdb-script-create", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermCreateKey, Perms: "business:cmdb:script:create", Type: "F", Module: cmdbModuleKey, Sort: 1},
+		{Key: "operations-cmdb-script-update", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermUpdateKey, Perms: "business:cmdb:script:update", Type: "F", Module: cmdbModuleKey, Sort: 2},
+		{Key: "operations-cmdb-script-delete", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermDeleteKey, Perms: "business:cmdb:script:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
 	}
 }
 
@@ -164,7 +187,10 @@ func seedHostMenus(db *gorm.DB) error {
 	if err := seedCmdbLabelSchemas(db); err != nil {
 		return err
 	}
-	return ensureCmdbMenuSeeds(db, append(topLevelMenuSeeds(), hostMenuSeeds()...))
+	if err := ensureCmdbMenuSeeds(db, append(topLevelMenuSeeds(), hostMenuSeeds()...)); err != nil {
+		return err
+	}
+	return script.SeedBuiltins(db)
 }
 
 func seedHostPermissions(db *gorm.DB) error { return nil }
@@ -318,6 +344,14 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "menu", Key: cmdbGroupMenuKey, Value: "Host Groups"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "menu", Key: cmdbLabelMenuKey, Value: "标签管理"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "menu", Key: cmdbLabelMenuKey, Value: "Label Management"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "menu", Key: cmdbScriptMenuKey, Value: "脚本市场"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "menu", Key: cmdbScriptMenuKey, Value: "Script Marketplace"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.script.permission.create", Value: "新增脚本"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.script.permission.create", Value: "Create Script"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.script.permission.update", Value: "编辑脚本"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.script.permission.update", Value: "Edit Script"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.script.permission.delete", Value: "删除脚本"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.script.permission.delete", Value: "Delete Script"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.title", Value: "主机管理"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "page", Key: "business.cmdb.host.title", Value: "Host Management"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.hero.eyebrow", Value: "运维平台 / 主机台账"},
@@ -620,6 +654,61 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.batch.tooManyHosts", Value: "A batch can include at most 20 hosts"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.batch.invalidHost", Value: "主机列表包含无效或重复的主机"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.batch.invalidHost", Value: "The host list contains an invalid or duplicate host"},
+		// Script marketplace and command/inspection DSL error keys (zh-CN / en-US).
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.notFound", Value: "脚本不存在或无权访问"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.notFound", Value: "Script was not found or is not accessible"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.keyRequired", Value: "脚本标识不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.keyRequired", Value: "Script key is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.keyInvalid", Value: "脚本标识只能包含小写字母、数字、_ 和 -，且以字母开头（最长 48 字符）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.keyInvalid", Value: "Script key must start with a lowercase letter and contain only lowercase letters, digits, _ or - (max 48 characters)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.keyImmutable", Value: "脚本标识创建后不可修改"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.keyImmutable", Value: "Script key cannot be changed after creation"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.kindImmutable", Value: "脚本类型创建后不可修改"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.kindImmutable", Value: "Script kind cannot be changed after creation"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.definitionTooLong", Value: "脚本定义内容超过 48 KiB 上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.definitionTooLong", Value: "Script definition exceeds the 48 KiB limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.keyExists", Value: "脚本标识已存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.keyExists", Value: "Script key already exists"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.nameRequired", Value: "脚本名称不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.nameRequired", Value: "Script name is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.nameTooLong", Value: "脚本名称过长"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.nameTooLong", Value: "Script name is too long"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.descriptionTooLong", Value: "脚本描述过长"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.descriptionTooLong", Value: "Script description is too long"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.kindInvalid", Value: "脚本类型无效（command 或 inspection）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.kindInvalid", Value: "Invalid script kind (command or inspection)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.bodyRequired", Value: "命令脚本内容不能为空"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.bodyRequired", Value: "Command script body is required"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.bodyTooLong", Value: "脚本内容超过 8 KiB 上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.bodyTooLong", Value: "Script body exceeds the 8 KiB limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.bodyInvalid", Value: "脚本模板无效或包含未声明的占位符"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.bodyInvalid", Value: "Script template is invalid or contains undeclared placeholders"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.parametersInvalid", Value: "脚本参数定义无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.parametersInvalid", Value: "Script parameter definitions are invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.checksInvalid", Value: "巡检检查项定义无效（1–5 项，唯一标识与有界命令）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.checksInvalid", Value: "Inspection check definitions are invalid (1-5 checks with unique IDs and bounded commands)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.timeoutInvalid", Value: "脚本超时范围无效"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.timeoutInvalid", Value: "Script timeout range is invalid"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.statusInvalid", Value: "脚本状态无效（active 或 disabled）"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.statusInvalid", Value: "Invalid script status (active or disabled)"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.builtinReadonly", Value: "内置脚本为只读，不能修改或删除"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.builtinReadonly", Value: "Built-in scripts are read-only and cannot be edited or deleted"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.disabled", Value: "脚本已停用，不能执行"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.disabled", Value: "Script is disabled and cannot run"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.kindMismatch", Value: "脚本类型与执行入口不匹配"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.kindMismatch", Value: "Script kind does not match the execution endpoint"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.paramRequired", Value: "缺少必填脚本参数"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.paramRequired", Value: "Required script parameter is missing"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.paramInvalid", Value: "脚本参数值无效或未声明"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.paramInvalid", Value: "Script parameter value is invalid or undeclared"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.paramType", Value: "脚本参数类型不匹配"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.paramType", Value: "Script parameter type does not match"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.paramRange", Value: "脚本参数超出允许范围"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.paramRange", Value: "Script parameter is outside the allowed range"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.script.renderedTooLong", Value: "渲染后的命令超过 8 KiB 上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.script.renderedTooLong", Value: "Rendered command exceeds the 8 KiB limit"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.inspection.invalidCustom", Value: "巡检 DSL 请求无效或超过检查/超时上限"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.inspection.invalidCustom", Value: "Inspection DSL request is invalid or exceeds check/timeout limits"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "字典模式下字典编码不能为空"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.label.dictCodeRequiredForDict", Value: "Dict code is required for dict mode"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "request.failed", Value: "导出标签失败"},

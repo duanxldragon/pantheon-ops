@@ -20,6 +20,7 @@ export const businessOverlayComponentRegistry = {
   'business/cmdb/host/CmdbHostDetail': defineRegistryEntry(() => import('../../modules/business/cmdb/host/CmdbHostDetail')),
   'business/cmdb/group/CmdbGroupList': defineRegistryEntry(() => import('../../modules/business/cmdb/group/CmdbGroupList')),
   'business/cmdb/label/CmdbLabelSchemaList': defineRegistryEntry(() => import('../../modules/business/cmdb/label/CmdbLabelSchemaList')),
+  'business/cmdb/script/CmdbScriptList': defineRegistryEntry(() => import('../../modules/business/cmdb/script/CmdbScriptList')),
   'business/deploy/package/DeployPackageList': defineRegistryEntry(() => import('../../modules/business/deploy/package/DeployPackageList')),
   'business/deploy/template/DeployTemplateList': defineRegistryEntry(() => import('../../modules/business/deploy/template/DeployTemplateList')),
   'business/deploy/credential/DeployCredentialList': defineRegistryEntry(() => import('../../modules/business/deploy/credential/DeployCredentialList')),

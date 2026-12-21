@@ -9,6 +9,7 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/cmdb/host/CmdbHostDetail":               {},
 	"business/cmdb/group/CmdbGroupList":               {},
 	"business/cmdb/label/CmdbLabelSchemaList":         {},
+	"business/cmdb/script/CmdbScriptList":             {},
 	"business/deploy/package/DeployPackageList":       {},
 	"business/deploy/template/DeployTemplateList":     {},
 	"business/deploy/credential/DeployCredentialList": {},
