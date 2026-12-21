@@ -81,7 +81,7 @@ business/cmdb
 ### Create
 
 - `backend/modules/business/cmdb/batch/{dto.go,service.go,handler.go,service_test.go,handler_test.go}`
-- `frontend/src/modules/business/cmdb/host/{CmdbBatchCommandModal.tsx,CmdbBatchInspectionModal.tsx,hostBatch.ts}`
+- `frontend/src/modules/business/cmdb/host/{CmdbBatchCommandModal.tsx,CmdbBatchInspectionModal.tsx,hostBatch.ts,hostBatchController.ts,CmdbBatchModalParts.tsx}`
 - `frontend/tests/unit/business/cmdb/hostBatch.test.ts`
 - `frontend/tests/unit/business/cmdb/hostBatchApi.test.ts`
 - `docs/reviews/cmdb/CMDB-PHASE4-BATCH-DESIGN.md`

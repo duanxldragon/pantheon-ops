@@ -105,7 +105,30 @@ func doBatchRequest(t *testing.T, engine *gin.Engine, path, userID, tenantID, bo
 	return rec, env
 }
 
-func TestBatchHandlerIdentityValidationAndAudit(t *testing.T) {
+func TestBatchHandlerIdentityAndValidationErrors(t *testing.T) {
+	engine := newBatchTestRouter(t, NewService(&fakeCommandExecutor{}, &fakeInspectionExecutor{}), nil)
+
+	cases := []struct {
+		name     string
+		userID   string
+		tenantID string
+		body     string
+		wantCode int
+		wantMsg  string
+	}{
+		{name: "missing identity", userID: "", tenantID: "3", body: `{"hostIds":[1,2],"command":"id"}`, wantCode: http.StatusForbidden, wantMsg: "permission.denied"},
+		{name: "malformed json", userID: "7", tenantID: "3", body: `not-json`, wantCode: http.StatusBadRequest, wantMsg: "common.param_invalid"},
+		{name: "empty hosts", userID: "7", tenantID: "3", body: `{"hostIds":[],"command":"id"}`, wantCode: http.StatusBadRequest, wantMsg: KeyHostsRequired},
+	}
+	for _, tc := range cases {
+		rec, env := doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", tc.userID, tc.tenantID, tc.body)
+		if rec.Code != http.StatusOK || env.Code != tc.wantCode || env.Message != tc.wantMsg {
+			t.Fatalf("%s response: status=%d env=%+v", tc.name, rec.Code, env)
+		}
+	}
+}
+
+func TestBatchHandlerAuthorizedResponsesAndAuditAttribution(t *testing.T) {
 	commandExecutor := &fakeCommandExecutor{}
 	commandExecutor.run = func(_ context.Context, call fakeCommandCall) (*command.ExecuteResponse, error) {
 		return &command.ExecuteResponse{
@@ -113,27 +136,10 @@ func TestBatchHandlerIdentityValidationAndAudit(t *testing.T) {
 			Stdout: "ok", OutputBytes: 2, DurationMs: 5,
 		}, nil
 	}
-	inspectionExecutor := &fakeInspectionExecutor{}
-	service := NewService(commandExecutor, inspectionExecutor)
 	capture := &batchAuditCapture{}
-	engine := newBatchTestRouter(t, service, capture)
+	engine := newBatchTestRouter(t, NewService(commandExecutor, &fakeInspectionExecutor{}), capture)
 
-	rec, env := doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", "", "3", `{"hostIds":[1,2],"command":"id"}`)
-	if rec.Code != http.StatusOK || env.Code != http.StatusForbidden || env.Message != "permission.denied" {
-		t.Fatalf("missing identity response: status=%d env=%+v", rec.Code, env)
-	}
-
-	rec, env = doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", "7", "3", `not-json`)
-	if rec.Code != http.StatusOK || env.Code != http.StatusBadRequest || env.Message != "common.param_invalid" {
-		t.Fatalf("malformed JSON response: status=%d env=%+v", rec.Code, env)
-	}
-
-	rec, env = doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", "7", "3", `{"hostIds":[],"command":"id"}`)
-	if rec.Code != http.StatusOK || env.Code != http.StatusBadRequest || env.Message != KeyHostsRequired {
-		t.Fatalf("empty hosts response: status=%d env=%+v", rec.Code, env)
-	}
-
-	rec, env = doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", "7", "3", `{"hostIds":[1,2],"command":"id","timeoutSeconds":45}`)
+	rec, env := doBatchRequest(t, engine, "/api/v1/business/cmdb/hosts/batch/commands", "7", "3", `{"hostIds":[1,2],"command":"id","timeoutSeconds":45}`)
 	if rec.Code != http.StatusOK || env.Code != http.StatusOK {
 		t.Fatalf("authorized batch command response: status=%d env=%+v", rec.Code, env)
 	}
@@ -144,8 +150,7 @@ func TestBatchHandlerIdentityValidationAndAudit(t *testing.T) {
 	if commandResp.Requested != 2 || commandResp.Succeeded != 2 || len(commandResp.Results) != 2 || commandResp.Results[0].Stdout != "ok" {
 		t.Fatalf("unexpected batch command response: %+v", commandResp)
 	}
-	meta := capture.last()
-	if meta.TenantID != 3 || meta.ActorID != 7 {
+	if meta := capture.last(); meta.TenantID != 3 || meta.ActorID != 7 {
 		t.Fatalf("missing metadata-only audit identity: %+v", meta)
 	}
 
@@ -160,8 +165,7 @@ func TestBatchHandlerIdentityValidationAndAudit(t *testing.T) {
 	if inspectionResp.Requested != 2 || inspectionResp.Succeeded != 2 || inspectionResp.Results[0].HostID != 2 || inspectionResp.Results[1].HostID != 1 {
 		t.Fatalf("unexpected batch inspection response: %+v", inspectionResp)
 	}
-	meta = capture.last()
-	if meta.TenantID != 3 || meta.ActorID != 7 {
+	if meta := capture.last(); meta.TenantID != 3 || meta.ActorID != 7 {
 		t.Fatalf("missing inspection audit identity: %+v", meta)
 	}
 }

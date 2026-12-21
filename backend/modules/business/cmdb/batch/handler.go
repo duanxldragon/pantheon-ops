@@ -45,7 +45,7 @@ func batchErrorCode(key string) int {
 func failBatchError(c *gin.Context, err error) {
 	key := remote.ErrorKey(err)
 	if key == "" {
-		key = "request.failed"
+		key = KeyRequestFailed
 	}
 	common.Fail(c, batchErrorCode(key), key)
 }
@@ -54,7 +54,7 @@ func failBatchError(c *gin.Context, err error) {
 func (h *Handler) ExecuteCommands(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.batch.command.title", common.BusinessOther)
 	if h == nil || h.service == nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
 	scope, ok := remote.AuthorizeRequest(c)
@@ -78,7 +78,7 @@ func (h *Handler) ExecuteCommands(c *gin.Context) {
 func (h *Handler) RunInspections(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.batch.inspect.title", common.BusinessOther)
 	if h == nil || h.service == nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
 	scope, ok := remote.AuthorizeRequest(c)

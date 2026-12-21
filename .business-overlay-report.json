@@ -16568,27 +16568,27 @@
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/review.md",
-      "sha256": "d61dedd6643c250777d0801e639c30a85571521c920de3b5745c189b13079d40"
+      "sha256": "e9d2388858c6c1adfe2575d85852968397ea788af1f5cf927c1dce8498fa0e06"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/summary.md",
-      "sha256": "dfb318ee9bbb45737a1d0512f70ee8d9d08a82f2dd8b86e7f9868e6e1a142961"
+      "sha256": "0d81fba44b299c3bdc6c9ffd2951d6ce2616f51664661989d108865f37ca78e0"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command-390.png",
-      "sha256": "754de776e4acefc43b362d51b3ff087d7026d513e41a7e4f7d2978da22a2b4c5"
+      "sha256": "be184f0a4881fee15022e73ce19d8660c553e523d4a54eede9700949bc0ee345"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command.png",
-      "sha256": "ca1e137fae2e0ba35121e4b37a7d60bfe011b449dc48ddaf67ebc190417ae04f"
+      "sha256": "89bf750839238b7f095d829bf7a41ed16cfaf0cfb137447ba7c9102f1de4101b"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-inspection.png",
-      "sha256": "6303511144e0b023f3172bbd1b97263ae9aaca9d58c9872750fe6491aa839316"
+      "sha256": "fee2f283db7f45c5ce0e7cc1bc5c34c34c354ef7c39e3067c6a4b8c4700092f9"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/verify-slice-report.json",
-      "sha256": "f55469110c9fc362597bb90f1dbf67335967337786f12638317a77010f0f3087"
+      "sha256": "60eb5fb5a2dd9fb72a46b0e0d335c3adc64296516c9e93eef48b5a50f9ab0844"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -18120,7 +18120,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/manifest.json",
-      "sha256": "9ff7ee662fd71f275b908f6b5d0881f9f95a2adf3dccf6685ea8a02e6560f41e"
+      "sha256": "5888d64ece7a4cc4b3cbea75106387ee1b3558ced06cf2cfd1d7a4248a4d46fd"
     },
     {
       "path": ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/plan.md",
@@ -18712,19 +18712,19 @@
     },
     {
       "path": "backend/modules/business/cmdb/batch/handler.go",
-      "sha256": "bf9c63177a35d10c501eb796bb368b29e1402d2acbc24f0e0c75db7811702c6f"
+      "sha256": "454f4864c4b5247aab84e5dfab0bf608cbacc40157b167e1ed7f129e85eaee85"
     },
     {
       "path": "backend/modules/business/cmdb/batch/handler_test.go",
-      "sha256": "fda947df681519bd74b5d81a3ea9ce5a5e3376e07dac989049e31af04bfcf294"
+      "sha256": "61525d6a061725b182ec22563fc62ef4839561f8119504857aad72b2968facee"
     },
     {
       "path": "backend/modules/business/cmdb/batch/service.go",
-      "sha256": "8803cde71e6156ef7fc66ee1b5cb7c23e86091648f22529e36b3775ca6174d8c"
+      "sha256": "3fffb355220fbf041347a201d23b526f390435f4c3ece5a1eeab826830c635bc"
     },
     {
       "path": "backend/modules/business/cmdb/batch/service_test.go",
-      "sha256": "f4942047f6c0cbb05507e98db3165f1fbff28bbcfbccecb0b0f1f3697a757b9b"
+      "sha256": "b73c7f6ca962fb546debe2ae71dc58eed437ed8a3cfc9eeb09517038ba54902d"
     },
     {
       "path": "backend/modules/business/cmdb/capability.go",
@@ -22172,7 +22172,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md",
-      "sha256": "23722bebea2e2324b40a9470ec024ec1f882e1b00d4407a69838c3cfbc6f2e71"
+      "sha256": "5bb97a73f938b2526bdbf7533475da5d29dd6e7a1b6dccf2253d333a0176d351"
     },
     {
       "path": "docs/harness/tasks/README.md",
@@ -22428,7 +22428,7 @@
     },
     {
       "path": "docs/reviews/cmdb/CMDB-PHASE4-BATCH-DESIGN.md",
-      "sha256": "9a8bc35629b9474152c261a04fcd07fe42db6651060072140dff78e81ab17a1b"
+      "sha256": "2366fd454ccd8e9dc5806637955fe705a1ae43a26590a81ab4176a16ee5da541"
     },
     {
       "path": "docs/reviews/pantheon-base-review-20260910.md",
@@ -22664,11 +22664,15 @@
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/CmdbBatchCommandModal.tsx",
-      "sha256": "5e4bca587f92b0005da234c848930c76a99ab124768ade1c1216643bd31cefe3"
+      "sha256": "e751e198824081fe029315f2ea6243a62c0f134d375bc461a2d11de550d519fe"
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/CmdbBatchInspectionModal.tsx",
-      "sha256": "a86807302cd9290bb5d690276913c0b2230583e07461840ff3e558ba05b42a4c"
+      "sha256": "b5f969295e4deda76eaeeb832bd8857fca9cf46b7935db28a085e60ab0c0676c"
+    },
+    {
+      "path": "frontend/src/modules/business/cmdb/host/CmdbBatchModalParts.tsx",
+      "sha256": "d19ab7dbcbfc0c4e258a4a6fea580ca3a1733507a03532932bb6b798c1069a1d"
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/CmdbCommandModal.tsx",
@@ -22688,7 +22692,7 @@
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/CmdbHostList.tsx",
-      "sha256": "fac13b686c9b93c957adfaac6d334ad0ef891a3619cd352a60b3d3dbc2f2e9f4"
+      "sha256": "fe93c35b743597d7fd6442c7c28b38d916ce9328f2bf871f1380c3437d7ca9c7"
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/CmdbHostWorkbench.tsx",
@@ -22713,6 +22717,10 @@
     {
       "path": "frontend/src/modules/business/cmdb/host/hostBatch.ts",
       "sha256": "d456283f33e3c5a62e5481e2f1c2ee837d698061bb948b7f15be4449923dab01"
+    },
+    {
+      "path": "frontend/src/modules/business/cmdb/host/hostBatchController.ts",
+      "sha256": "187cd7f058b009530339585c234a99511ca82e6d03aac550910e86ab08a7f396"
     },
     {
       "path": "frontend/src/modules/business/cmdb/host/hostListQuery.ts",

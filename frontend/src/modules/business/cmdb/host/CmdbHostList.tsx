@@ -66,6 +66,7 @@ import CmdbHostForm from './CmdbHostForm';
 import CmdbBatchCommandModal from './CmdbBatchCommandModal';
 import CmdbBatchInspectionModal from './CmdbBatchInspectionModal';
 import type { BatchHostTarget } from './hostBatch';
+import { HostBatchActionButtons } from './CmdbBatchModalParts';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
 import '../cmdb.css';
@@ -973,22 +974,13 @@ export default function CmdbHostList() {
           }
           actions={
             <Space wrap size={8}>
-              {canCommand ? (
-                <Button
-                  disabled={selectedRowKeys.length === 0 || submitting}
-                  onClick={() => setBatchCommandVisible(true)}
-                >
-                  {t('business.cmdb.batch.commandAction')}
-                </Button>
-              ) : null}
-              {canInspect ? (
-                <Button
-                  disabled={selectedRowKeys.length === 0 || submitting}
-                  onClick={() => setBatchInspectionVisible(true)}
-                >
-                  {t('business.cmdb.batch.inspectAction')}
-                </Button>
-              ) : null}
+              <HostBatchActionButtons
+                canCommand={canCommand}
+                canInspect={canInspect}
+                disabled={selectedRowKeys.length === 0 || submitting}
+                onCommand={() => setBatchCommandVisible(true)}
+                onInspect={() => setBatchInspectionVisible(true)}
+              />
               {canUpdate ? (
                 <Button
                   disabled={selectedRowKeys.length === 0 || submitting}

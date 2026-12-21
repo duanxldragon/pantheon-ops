@@ -25,6 +25,10 @@
 | F-06 | P3   | 收口证据暂缺（review.md、manifest、task checklist、STATUS/TASK_INDEX）且 `commands.json` 预先记录了收口门禁                                 | 复审后完成全部收口文件并重跑最终门禁，`commands.json`/`summary.md` 已更新为真实结果                                                                                                | closed         |
 | F-07 | P3   | 批量命令 8 列结果表在 1440 弹窗内横向滚动，查看输出后主机列滚出视野；无页面级横向溢出                                                       | 记录为后续 UI polish follow-up（sticky 主机列或更窄列宽）                                                                                                                          | open（已记录） |
 
+| F-08 | P3 | 复审后拆分的 Go 测试表仅断言 `env.Message`，丢失缺失身份 403 / 参数非法 400 的 envelope `env.Code` 断言 | 已补回 `wantCode` 表字段并断言 `env.Code`（403/400/400）；`go test ./modules/business/cmdb/batch` 通过 | closed |
+
+**复审后变更说明**：PR #304 CI 首轮仅 SonarCloud 新增代码重复率 9.4% 未通过；实现者做行为等价去重重构（新增 `hostBatchController.ts`/`CmdbBatchModalParts.tsx` 共享弹窗状态与组件，`CmdbHostList.tsx` 复用批量按钮，Go `KeyRequestFailed` 常量与测试拆分）。独立评审子代理再次只读确认重构无 P0/P1/P2 回归并维持 `approved`，仅提出 F-08（已即时修复）；重构后 `verify:slice` 再次 17/17 steps PASS（unit 86 文件 571 用例、smoke 18/18）。
+
 ## 已验证的安全与质量要点
 
 - **后端校验与编排**：1–20 唯一正整数主机 ID 在任何执行器调用前校验（空/超 20/重复/0 分别返回稳定 key）；命令复用 `remoteaccess.ValidateCommand`（trim/空/NUL/8KiB）与 timeout 默认 30、范围 1–60；worker=2 有界并发保持顺序；逐主机错误隔离、稳定 key 映射、未知错误收敛 `request.failed` 不泄漏细节；取消时未开始主机返回 `cancelled`；批量层不新增命令/输出持久化或日志，逐主机委托既有 `command.Service.Execute` / `inspection.Service.Run`。
@@ -141,6 +145,14 @@
         "frontend/src/modules/business/cmdb/host/CmdbBatchCommandModal.tsx",
         "frontend/src/modules/business/cmdb/cmdb.css"
       ]
+    },
+    {
+      "id": "F-08",
+      "severity": "P3",
+      "status": "closed",
+      "area": "tests/assertion-strength",
+      "issue": "Post-approval test split dropped envelope env.Code assertions (403 missing identity, 400 malformed/empty); restored wantCode table assertions and batch Go tests pass.",
+      "files": ["backend/modules/business/cmdb/batch/handler_test.go"]
     }
   ],
   "verified": {
@@ -158,7 +170,11 @@
     },
     "verification": {
       "status": "closed",
-      "notes": "verify-slice 17/17 PASS (unit 86 files/571 tests, smoke 18 passed, cmdb/... -race); shared/remoteaccess+cmdb -race; go build; golangci-lint 0 issues; isolated Docker 15/15 PASS; VITEST_MAX_WORKERS=4 and 60s smoke timeout documented."
+      "notes": "verify-slice 17/17 PASS after dedup refactor (unit 86 files/571 tests, smoke 18 passed, cmdb/... -race); shared/remoteaccess+cmdb -race; go build; golangci-lint 0 issues; isolated Docker 15/15 PASS; VITEST_MAX_WORKERS=4 and 60s smoke timeout documented."
+    },
+    "postApprovalRefactor": {
+      "status": "closed",
+      "notes": "Shared hostBatchController.ts/CmdbBatchModalParts.tsx extracted to eliminate modal duplication (SonarCloud new-code duplication); independent reviewer confirmed behavior-preserving with no P0/P1/P2; F-08 test assertion restored."
     }
   },
   "knownGaps": [

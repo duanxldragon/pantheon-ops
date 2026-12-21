@@ -26,7 +26,7 @@ updated_at: 2026-12-21
 ## 3. 实现摘要
 
 - 后端 `cmdb/batch`：`Service` 输入校验/worker=2 编排/有序结果/错误映射；`Handler` 两个 POST 路由；`remote.AuthorizeRequest` 统一身份校验与审计归因；路由绑定、requestlimits 与 Audit 注册。前端批量 API 显式设置 `timeout`（11 分钟 + 5 秒缓冲，覆盖后端最长执行）与 `skipErrorMessage`，避免默认 10 秒客户端超时中断合法批量执行以及全局 toast 与弹窗内联错误重复。
-- 前端：`CmdbBatchCommandModal.tsx`（命令/超时表单、超过 20 台即时提示并禁用执行、逐主机结果、临时 stdout/stderr 切换）、`CmdbBatchInspectionModal.tsx`（逐主机整体状态/计数、检查项快照、独立“收起巡检详情”文案）、`hostBatch.ts` 辅助与单测（含批量请求 11 分钟 + 5 秒缓冲超时与 `skipErrorMessage` 配置回归）；主机列表多选后按权限显示批量动作，弹窗 1440/390 响应式。
+- 前端：`CmdbBatchCommandModal.tsx`（命令/超时表单、超过 20 台即时提示并禁用执行、逐主机结果、临时 stdout/stderr 切换）、`CmdbBatchInspectionModal.tsx`（逐主机整体状态/计数、检查项快照、独立“收起巡检详情”文案）、共享 `hostBatchController.ts`（弹窗状态/请求编排/取消）与 `CmdbBatchModalParts.tsx`（主机摘要/页脚/结果区/批量操作按钮）、`hostBatch.ts` 辅助与单测（含批量请求 11 分钟 + 5 秒缓冲超时与 `skipErrorMessage` 配置回归）；主机列表多选后按权限显示批量动作，弹窗 1440/390 响应式。
 - 文档：CMDB 设计中英文新增 #19 并从延期列表移出批量能力；错误语义附录中英文；本设计/验收记录。
 
 ## 4. 验收结果

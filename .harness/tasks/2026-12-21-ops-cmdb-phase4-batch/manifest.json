@@ -43,6 +43,8 @@
       "frontend/src/modules/business/cmdb/host/CmdbBatchCommandModal.tsx",
       "frontend/src/modules/business/cmdb/host/CmdbBatchInspectionModal.tsx",
       "frontend/src/modules/business/cmdb/host/hostBatch.ts",
+      "frontend/src/modules/business/cmdb/host/hostBatchController.ts",
+      "frontend/src/modules/business/cmdb/host/CmdbBatchModalParts.tsx",
       "frontend/tests/unit/business/cmdb/hostBatch.test.ts",
       "frontend/tests/unit/business/cmdb/hostBatchApi.test.ts",
       "docs/reviews/cmdb/CMDB-PHASE4-BATCH-DESIGN.md",

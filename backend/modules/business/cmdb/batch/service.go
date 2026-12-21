@@ -20,6 +20,8 @@ const (
 	KeyTooManyHosts = "business.cmdb.batch.tooManyHosts"
 	// KeyInvalidHost is returned for zero or duplicate host IDs.
 	KeyInvalidHost = "business.cmdb.batch.invalidHost"
+	// KeyRequestFailed collapses unknown per-host failures without leaking details.
+	KeyRequestFailed = "request.failed"
 )
 
 // CommandExecutor is implemented by the existing single-host command service.
@@ -91,7 +93,7 @@ func stableErrorKey(err error) string {
 	if key := remote.ErrorKey(err); key != "" {
 		return key
 	}
-	return "request.failed"
+	return KeyRequestFailed
 }
 
 func contextErrorKey(err error) string {
@@ -192,7 +194,7 @@ func (s *Service) ExecuteCommands(
 			return CommandHostResult{HostID: hostID, Result: commandOutcome(key), ErrorKey: key}
 		}
 		if resp == nil {
-			return CommandHostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: "request.failed"}
+			return CommandHostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: KeyRequestFailed}
 		}
 		result := resp.Result
 		if result == "" {
@@ -258,7 +260,7 @@ func (s *Service) RunInspections(
 			return InspectionHostResult{HostID: hostID, Result: inspectionOutcome(key), ErrorKey: key, Checks: []inspection.CheckResult{}}
 		}
 		if resp == nil {
-			return InspectionHostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: "request.failed", Checks: []inspection.CheckResult{}}
+			return InspectionHostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: KeyRequestFailed, Checks: []inspection.CheckResult{}}
 		}
 		result := resp.Result
 		if result == "" {

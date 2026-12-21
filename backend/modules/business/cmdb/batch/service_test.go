@@ -270,9 +270,8 @@ func TestExecuteCommandsCancelledContextSkipsExecutor(t *testing.T) {
 	}
 }
 
-func TestRunInspectionsValidatesAndMapsHostOutcomes(t *testing.T) {
-	executor := &fakeInspectionExecutor{}
-	service := NewService(&fakeCommandExecutor{}, executor)
+func TestRunInspectionsValidatesInput(t *testing.T) {
+	service := NewService(&fakeCommandExecutor{}, &fakeInspectionExecutor{})
 	scope := &common.DataScopeReq{IsAdmin: true}
 	for _, tc := range []struct {
 		name string
@@ -290,6 +289,12 @@ func TestRunInspectionsValidatesAndMapsHostOutcomes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunInspectionsMapsHostOutcomes(t *testing.T) {
+	executor := &fakeInspectionExecutor{}
+	service := NewService(&fakeCommandExecutor{}, executor)
+	scope := &common.DataScopeReq{IsAdmin: true}
 	executor.run = func(_ context.Context, call fakeInspectionCall) (*inspection.RunResponse, error) {
 		time.Sleep(20 * time.Millisecond)
 		switch call.hostID {

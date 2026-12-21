@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Space, Tag, Typography } from '@arco-design/web-react';
+import { Alert, Button, Space } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
 import { AppModal, AppTable, Status } from '../../../../components';
-import { isRequestError } from '../../../../api/request';
 import { batchRunHostInspections } from './api';
-import type {
-  HostBatchInspectionHostResult,
-  HostBatchInspectionResponse,
-  HostInspectionCheck,
-} from './api';
+import type { HostBatchInspectionHostResult, HostInspectionCheck } from './api';
 import {
-  BATCH_MAX_HOSTS,
   batchInspectionLabelKey,
   batchInspectionTone,
   type BatchHostTarget,
 } from './hostBatch';
+import {
+  BatchHostLimitAlert,
+  BatchHostsSummary,
+  BatchModalFooter,
+  BatchOutputSection,
+  BatchResultSection,
+} from './CmdbBatchModalParts';
+import { useBatchModalController } from './hostBatchController';
 import { inspectionStatusTone } from './hostWorkbench';
 import '../cmdb.css';
 
@@ -25,113 +27,30 @@ interface CmdbBatchInspectionModalProps {
   readonly onClose: () => void;
 }
 
-function errorKeyOf(error: unknown): string {
-  if (isRequestError(error)) {
-    return error.messageKey || error.message || 'request.failed';
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return 'request.failed';
-}
-
 export default function CmdbBatchInspectionModal({
   visible,
   hosts,
   onClose,
 }: Readonly<CmdbBatchInspectionModalProps>) {
   const { t } = useTranslation();
-  const [running, setRunning] = useState(false);
-  const [errorKey, setErrorKey] = useState('');
-  const [result, setResult] = useState<HostBatchInspectionResponse | null>(null);
-  const [selectedHostId, setSelectedHostId] = useState<number | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const hostKey = hosts.map((host) => host.id).join(',');
-  const hostLimitExceeded = hosts.length > BATCH_MAX_HOSTS;
-
-  const translateKey = useCallback(
-    (key: string) => (key ? t(key, { defaultValue: t('request.failed') }) : ''),
-    [t],
-  );
-  const hostNameById = useMemo(
-    () => new Map(hosts.map((host) => [host.id, host.hostname])),
-    [hosts],
-  );
-
-  useEffect(() => {
-    if (!visible) {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      return undefined;
-    }
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) {
-        return;
-      }
-      setRunning(false);
-      setErrorKey('');
-      setResult(null);
-      setSelectedHostId(null);
-    });
-    return () => {
-      active = false;
-      abortRef.current?.abort();
-      abortRef.current = null;
-    };
-  }, [visible, hostKey]);
-
-  const handleClose = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    onClose();
-  }, [onClose]);
-
-  const handleRun = useCallback(async () => {
-    if (running) {
-      return;
-    }
-    if (hosts.length === 0) {
-      setErrorKey('business.cmdb.batch.hostsRequired');
-      return;
-    }
-    if (hosts.length > BATCH_MAX_HOSTS) {
-      setErrorKey('business.cmdb.batch.tooManyHosts');
-      return;
-    }
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setRunning(true);
-    setErrorKey('');
-    setResult(null);
-    setSelectedHostId(null);
-    try {
-      const response = await batchRunHostInspections(
-        hosts.map((host) => host.id),
-        controller.signal,
-      );
-      if (controller.signal.aborted) {
-        return;
-      }
-      setResult(response);
-      setSelectedHostId(response.results[0]?.hostId ?? null);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setErrorKey(errorKeyOf(error));
-      }
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setRunning(false);
-      }
-    }
-  }, [hosts, running]);
-
-  const selectedResult = useMemo(
-    () => result?.results.find((item) => item.hostId === selectedHostId) ?? null,
-    [result, selectedHostId],
-  );
+  const {
+    running,
+    errorKey,
+    result,
+    selectedHostId,
+    setSelectedHostId,
+    hostLimitExceeded,
+    translateKey,
+    hostNameById,
+    selectedResult,
+    handleClose,
+    handleRun,
+  } = useBatchModalController({
+    visible,
+    hosts,
+    onClose,
+    execute: (hostIds, signal) => batchRunHostInspections(hostIds, signal),
+  });
 
   const resultColumns = useMemo<ColumnProps<HostBatchInspectionHostResult>[]>(
     () => [
@@ -199,7 +118,7 @@ export default function CmdbBatchInspectionModal({
         ),
       },
     ],
-    [hostNameById, selectedHostId, t, translateKey],
+    [hostNameById, selectedHostId, setSelectedHostId, t, translateKey],
   );
 
   const checkColumns = useMemo<ColumnProps<HostInspectionCheck>[]>(
@@ -239,65 +158,31 @@ export default function CmdbBatchInspectionModal({
       size="xl"
       unmountOnExit
       footer={
-        <Space>
-          <Button onClick={handleClose}>{t('common.close')}</Button>
-          <Button
-            type="primary"
-            loading={running}
-            disabled={running || hosts.length === 0 || hostLimitExceeded}
-            onClick={() => void handleRun()}
-          >
-            {t('business.cmdb.batch.run')}
-          </Button>
-        </Space>
+        <BatchModalFooter
+          running={running}
+          runDisabled={hosts.length === 0 || hostLimitExceeded}
+          onClose={handleClose}
+          onRun={() => void handleRun()}
+        />
       }
     >
       <Space direction="vertical" size={12} className="ops-full-width">
-        <Space wrap size={6} align="center">
-          <Typography.Text type="secondary">
-            {t('business.cmdb.batch.hostsLabel', { count: hosts.length })}
-          </Typography.Text>
-          <div className="cmdb-batch-hosts">
-            {hosts.map((host) => (
-              <Tag key={host.id} size="small">
-                {host.hostname}
-              </Tag>
-            ))}
-          </div>
-        </Space>
+        <BatchHostsSummary hosts={hosts} />
         <Alert type="warning" content={t('business.cmdb.batch.inspectWarning')} />
-        {hostLimitExceeded ? (
-          <Alert type="error" content={t('business.cmdb.batch.tooManyHosts')} />
-        ) : null}
+        <BatchHostLimitAlert exceeded={hostLimitExceeded} />
         {errorKey ? <Alert type="error" content={translateKey(errorKey)} /> : null}
         {running ? (
           <Alert type="info" content={t('business.cmdb.batch.inspectionRunning')} />
         ) : null}
         {result ? (
-          <Space direction="vertical" size={10} className="ops-full-width">
-            <Typography.Text>
-              {t('business.cmdb.batch.resultSummary', {
-                requested: result.requested,
-                succeeded: result.succeeded,
-                failed: result.failed,
-              })}
-            </Typography.Text>
-            <AppTable
-              rowKey="hostId"
-              className="system-list__table"
-              columns={resultColumns}
-              data={result.results}
-              pagination={false}
-              scroll={{ x: 'max-content' }}
-            />
+          <BatchResultSection result={result} columns={resultColumns}>
             {selectedResult ? (
-              <div className="cmdb-batch-output">
-                <Typography.Text type="secondary">
-                  {t('business.cmdb.batch.checksFor', {
-                    host:
-                      hostNameById.get(selectedResult.hostId) || `#${selectedResult.hostId}`,
-                  })}
-                </Typography.Text>
+              <BatchOutputSection
+                title={t('business.cmdb.batch.checksFor', {
+                  host:
+                    hostNameById.get(selectedResult.hostId) || `#${selectedResult.hostId}`,
+                })}
+              >
                 {selectedResult.errorKey ? (
                   <Alert type="error" content={translateKey(selectedResult.errorKey)} />
                 ) : null}
@@ -313,9 +198,9 @@ export default function CmdbBatchInspectionModal({
                 ) : (
                   <Alert type="info" content={t('business.cmdb.batch.noChecks')} />
                 )}
-              </div>
+              </BatchOutputSection>
             ) : null}
-          </Space>
+          </BatchResultSection>
         ) : null}
       </Space>
     </AppModal>
