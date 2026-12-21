@@ -240,22 +240,23 @@ func (s *Service) Update(ctx context.Context, tenantID, userID, id uint64, req R
 	}
 	now := time.Now()
 	actor := strconv.FormatUint(userID, 10)
+	updates := map[string]interface{}{
+		"key":             def.Key,
+		"name":            def.Name,
+		"description":     def.Description,
+		"kind":            def.Kind,
+		"body":            def.Body,
+		"parameters":      def.ParametersJSON,
+		"checks":          def.ChecksJSON,
+		"timeout_seconds": def.TimeoutSeconds,
+		"status":          def.Status,
+		"version":         existing.Version + 1,
+		"updated_by":      actor,
+		"updated_at":      now,
+	}
 	result := s.db.WithContext(ctx).Model(&Script{}).
 		Where("id = ? AND tenant_id = ? AND is_builtin = ?", id, tenantID, false).
-		Updates(map[string]interface{}{
-			"key":             def.Key,
-			"name":            def.Name,
-			"description":     def.Description,
-			"kind":            def.Kind,
-			"body":            def.Body,
-			"parameters":      def.ParametersJSON,
-			"checks":          def.ChecksJSON,
-			"timeout_seconds": def.TimeoutSeconds,
-			"status":          def.Status,
-			"version":         existing.Version + 1,
-			"updated_by":      actor,
-			"updated_at":      now,
-		})
+		Updates(updates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if result.Error != nil {
 		if isDuplicateKeyError(result.Error) {
 			return nil, errors.New(KeyKeyExists)

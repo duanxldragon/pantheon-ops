@@ -16608,7 +16608,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md",
-      "sha256": "ffc3647f7ee29c6d7ee6a850ca14a5cab7e9cf55c65fddde5319f72124c63cd0"
+      "sha256": "c09cd540393dfe189d1c3597f5e5650dd2313dd4a0634990d395e5c76b829e99"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/summary.md",
@@ -19200,7 +19200,7 @@
     },
     {
       "path": "backend/modules/business/cmdb/script/service.go",
-      "sha256": "c4d67ef6711acaebd73517c28214d75342a79e22b973f9e8ac65d023cca57f89"
+      "sha256": "6b28bf0054175b95d6c697c636302ae830ff1ea58686fe626cfba9f4c498ef5b"
     },
     {
       "path": "backend/modules/business/cmdb/script/service_test.go",
@@ -21396,11 +21396,11 @@
     },
     {
       "path": "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
-      "sha256": "08422a84100921e00375b36535f4e95ba2506d8683b4d703df6ef67802719ec8"
+      "sha256": "effc638d8bb5ad0f5a66dc69354df57b6f257d7650bdfdbf4dfadc01b7e07fb2"
     },
     {
       "path": "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
-      "sha256": "488e387fec3a2803f0de102d000ff2a983f21e85f8b99f5d629e7ddae2aa1682"
+      "sha256": "840480fc6c0ad30b86b27933eb4d27ed8956066b3325435027094580eec85b57"
     },
     {
       "path": "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
