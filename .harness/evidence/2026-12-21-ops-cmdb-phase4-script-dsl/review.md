@@ -33,6 +33,8 @@
 
 **复审后变更说明**：首轮评审后实现者完成 F-01..F-11 修复并新增 inspection 真实事件分类测试、script 执行权限矩阵测试、remote 默认权限核验测试、脚本路由 Audit 请求体不读取回归测试、key/kind 不可变与定义大小上限测试、前端新错误 key 五语言/fallback/seed 同步。复审确认全部代码修复成立，未发现新 P0/P1/P2；剩余 F-04/F-12 为收口记录项，已在复审判定条件下于本文件/`commands.json`/任务状态中补齐并最终门禁通过；F-13 明确保留为 P3 follow-up。
 
+**CI 后补充（remoteaccess 超时分类竞态）**：PR CI 发现 `modules/business/shared/remoteaccess` 既有超时分类竞态（连接 deadline 与 context timer 同刻触发时 `EOF`/`ssh.ExitMissingError` 早于 `ctx.Err()` 更新，被误判为 `connectionFailed`）。实现者修复 `classifyContextError` 检查已过期 deadline、保留已分类 `*KeyError`（host-key/auth 等不被降级为 timeout）、让 command/sftp 错误路径传入 cause，并新增 `timeout_classify_test.go` 回归测试；独立评审会话复核结论 `approved with P3 follow-ups`，其中唯一 P3（已分类错误不被 deadline 窗口覆盖）已按建议修复并补测；`go test -race -count=5 ./modules/business/shared/remoteaccess` 与 `-count=10` 全绿、lint 0 issues。
+
 ## 已验证的安全与质量要点
 
 - **后端脚本/DSL**：定义校验限制（key/name/desc/body/参数/检查/超时/状态）、占位符孤立大括号/未声明/可选无默认拒绝、控制字符检查、POSIX 单引号转义（`'` → `'\''`）与渲染 ≤8 KiB、参数默认值后端校验、48 KiB 规范化定义上限；`test`/`service` 单测与真实 MySQL `-race` 全绿。

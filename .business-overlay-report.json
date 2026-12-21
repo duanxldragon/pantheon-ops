@@ -16592,7 +16592,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/commands.json",
-      "sha256": "848cd2967fc9e1ed757e7570df8746c5dc1e75f1b39190d8d4d7514e962108d0"
+      "sha256": "cbaef295dad0c7d3725dd1ab17c34d116669c63358eb8215d624c81c6fb75c4a"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/isolated-script-acceptance.mjs",
@@ -16608,7 +16608,7 @@
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md",
-      "sha256": "c09cd540393dfe189d1c3597f5e5650dd2313dd4a0634990d395e5c76b829e99"
+      "sha256": "094b4fac928cb97c9a206d28a128ee9844d7b85d7e2a5fce7cca85ef2b9c2875"
     },
     {
       "path": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/summary.md",
@@ -20712,7 +20712,7 @@
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/dial.go",
-      "sha256": "27ebf91f16282972fc1134c54c3abc806724dd78d46d886fc3abfb7acdb3355d"
+      "sha256": "e93e2af7550194cd3df05d5659a77c7fbda21cb85d9ba7324c5bee8266e9a200"
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/dial_test.go",
@@ -20781,6 +20781,10 @@
     {
       "path": "backend/modules/business/shared/remoteaccess/sshserver_test.go",
       "sha256": "89e29106c6b1f57de7bf46a7bed5968ada3bc5a2f4cf7322c50d250f2a72fc6e"
+    },
+    {
+      "path": "backend/modules/business/shared/remoteaccess/timeout_classify_test.go",
+      "sha256": "424971df6097b8c3face270a6663c4d0fd6ea718efa5af63bb4c9708734a9486"
     },
     {
       "path": "backend/modules/business/shared/remoteaccess/types.go",
