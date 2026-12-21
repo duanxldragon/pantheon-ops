@@ -331,6 +331,28 @@ The new keys do not retain the six temporary FileDist short-key aliases. Handler
 | `business.cmdb.history.invalidCategory`    | Category is not command/inspection/collection/remote                                          |
 | `business.cmdb.history.unavailable`        | Operation history service is not initialized or unavailable                                   |
 
+### 5.4 CMDB Phase 4 Batch 3 Schedule Center Keys
+
+| Key                                         | Meaning                                                                                    |
+| :------------------------------------------ | :----------------------------------------------------------------------------------------- |
+| `business.cmdb.schedule.notFound`           | Scheduled task was not found or is outside the current tenant scope                        |
+| `business.cmdb.schedule.nameRequired`       | Task name is empty                                                                         |
+| `business.cmdb.schedule.nameInvalid`        | Task name contains invalid control characters                                              |
+| `business.cmdb.schedule.nameTooLong`        | Task name exceeds 100 characters                                                           |
+| `business.cmdb.schedule.nameExists`         | A task with this name already exists in the tenant                                         |
+| `business.cmdb.schedule.descriptionTooLong` | Description exceeds 500 characters or contains control characters                          |
+| `business.cmdb.schedule.scriptRequired`     | No script was selected                                                                     |
+| `business.cmdb.schedule.hostsRequired`      | No target host was selected                                                                |
+| `business.cmdb.schedule.tooManyHosts`       | Target host count exceeds the 20-host limit                                                |
+| `business.cmdb.schedule.invalidHost`        | Host list contains zero or duplicate host IDs                                              |
+| `business.cmdb.schedule.cronInvalid`        | Cron expression is invalid (minimal five-field grammar and must have a valid next trigger) |
+| `business.cmdb.schedule.timezoneInvalid`    | IANA timezone is invalid                                                                   |
+| `business.cmdb.schedule.paramsTooLong`      | Script parameters exceed the 16 KiB limit                                                  |
+| `business.cmdb.schedule.busy`               | The task lease is held, so run-now is rejected                                             |
+| `business.cmdb.schedule.leaseLost`          | Lease loss during execution or reconciled orphan-run failure classification                |
+
+These keys carry only stable classifications and never return underlying SSH errors, command text, output, runtime parameter values, credentials or target addresses; run history stores only status/counts/duration/fixed summaries, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
 These keys carry only stable classifications and never return underlying SSH errors, command text, command/inspection output, credentials, host-key fingerprints or target addresses; runtime script parameter values, rendered commands and raw inspection DSL output are likewise never persisted to history/logs/Audit, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
 
 ## 6. Change Rules

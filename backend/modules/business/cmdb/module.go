@@ -10,45 +10,51 @@ import (
 )
 
 const (
-	cmdbModuleKey            = "business.cmdb"
-	cmdbHostMenuKey          = "operations.cmdb.host.menu"
-	cmdbHostPermDetailKey    = "business.cmdb.host.permission.detail"
-	cmdbHostPermCreateKey    = "business.cmdb.host.permission.create"
-	cmdbHostPermUpdateKey    = "business.cmdb.host.permission.update"
-	cmdbHostPermDeleteKey    = "business.cmdb.host.permission.delete"
-	cmdbHostPermCollectKey   = "business.cmdb.host.permission.collect"
-	cmdbHostPermStatusKey    = "business.cmdb.host.permission.status"
-	cmdbHostPermTrustKeyKey  = "business.cmdb.host.permission.trustKey"
-	cmdbHostPermExportKey    = "business.cmdb.host.permission.export"
-	cmdbHostPermImportKey    = "business.cmdb.host.permission.import"
-	cmdbHostPermWebshellKey  = "business.cmdb.host.permission.webshell"
-	cmdbHostPermFileReadKey  = "business.cmdb.host.permission.fileRead"
-	cmdbHostPermFileWriteKey = "business.cmdb.host.permission.fileWrite"
-	cmdbHostPermCommandKey   = "business.cmdb.host.permission.commandExec"
-	cmdbHostPermInspectKey   = "business.cmdb.host.permission.inspect"
-	cmdbHostPermHistoryKey   = "business.cmdb.host.permission.history"
-	cmdbGroupMenuKey         = "operations.cmdb.group.menu"
-	cmdbGroupPermDetailKey   = "business.cmdb.group.permission.detail"
-	cmdbGroupPermCreateKey   = "business.cmdb.group.permission.create"
-	cmdbGroupPermUpdateKey   = "business.cmdb.group.permission.update"
-	cmdbGroupPermDeleteKey   = "business.cmdb.group.permission.delete"
-	cmdbGroupPermExportKey   = "business.cmdb.group.permission.export"
-	cmdbGroupPermImportKey   = "business.cmdb.group.permission.import"
-	cmdbLabelMenuKey         = "operations.cmdb.label.menu"
-	cmdbLabelPermCreateKey   = "business.cmdb.label.permission.create"
-	cmdbLabelPermUpdateKey   = "business.cmdb.label.permission.update"
-	cmdbLabelPermDeleteKey   = "business.cmdb.label.permission.delete"
-	cmdbLabelPermExportKey   = "business.cmdb.label.permission.export"
-	cmdbLabelPermImportKey   = "business.cmdb.label.permission.import"
-	cmdbScriptMenuKey        = "operations.cmdb.script.menu"
-	cmdbScriptPermCreateKey  = "business.cmdb.script.permission.create"
-	cmdbScriptPermUpdateKey  = "business.cmdb.script.permission.update"
-	cmdbScriptPermDeleteKey  = "business.cmdb.script.permission.delete"
-	cmdbMenuKey              = "operations.cmdb.menu"
-	cmdbHostListRoute        = "cmdb-host-list"
-	cmdbGroupListRoute       = "cmdb-group-list"
-	cmdbLabelListRoute       = "cmdb-label-list"
-	cmdbScriptListRoute      = "cmdb-script-list"
+	cmdbModuleKey             = "business.cmdb"
+	cmdbHostMenuKey           = "operations.cmdb.host.menu"
+	cmdbHostPermDetailKey     = "business.cmdb.host.permission.detail"
+	cmdbHostPermCreateKey     = "business.cmdb.host.permission.create"
+	cmdbHostPermUpdateKey     = "business.cmdb.host.permission.update"
+	cmdbHostPermDeleteKey     = "business.cmdb.host.permission.delete"
+	cmdbHostPermCollectKey    = "business.cmdb.host.permission.collect"
+	cmdbHostPermStatusKey     = "business.cmdb.host.permission.status"
+	cmdbHostPermTrustKeyKey   = "business.cmdb.host.permission.trustKey"
+	cmdbHostPermExportKey     = "business.cmdb.host.permission.export"
+	cmdbHostPermImportKey     = "business.cmdb.host.permission.import"
+	cmdbHostPermWebshellKey   = "business.cmdb.host.permission.webshell"
+	cmdbHostPermFileReadKey   = "business.cmdb.host.permission.fileRead"
+	cmdbHostPermFileWriteKey  = "business.cmdb.host.permission.fileWrite"
+	cmdbHostPermCommandKey    = "business.cmdb.host.permission.commandExec"
+	cmdbHostPermInspectKey    = "business.cmdb.host.permission.inspect"
+	cmdbHostPermHistoryKey    = "business.cmdb.host.permission.history"
+	cmdbGroupMenuKey          = "operations.cmdb.group.menu"
+	cmdbGroupPermDetailKey    = "business.cmdb.group.permission.detail"
+	cmdbGroupPermCreateKey    = "business.cmdb.group.permission.create"
+	cmdbGroupPermUpdateKey    = "business.cmdb.group.permission.update"
+	cmdbGroupPermDeleteKey    = "business.cmdb.group.permission.delete"
+	cmdbGroupPermExportKey    = "business.cmdb.group.permission.export"
+	cmdbGroupPermImportKey    = "business.cmdb.group.permission.import"
+	cmdbLabelMenuKey          = "operations.cmdb.label.menu"
+	cmdbLabelPermCreateKey    = "business.cmdb.label.permission.create"
+	cmdbLabelPermUpdateKey    = "business.cmdb.label.permission.update"
+	cmdbLabelPermDeleteKey    = "business.cmdb.label.permission.delete"
+	cmdbLabelPermExportKey    = "business.cmdb.label.permission.export"
+	cmdbLabelPermImportKey    = "business.cmdb.label.permission.import"
+	cmdbScriptMenuKey         = "operations.cmdb.script.menu"
+	cmdbScriptPermCreateKey   = "business.cmdb.script.permission.create"
+	cmdbScriptPermUpdateKey   = "business.cmdb.script.permission.update"
+	cmdbScriptPermDeleteKey   = "business.cmdb.script.permission.delete"
+	cmdbScheduleMenuKey       = "operations.cmdb.schedule.menu"
+	cmdbSchedulePermCreateKey = "business.cmdb.schedule.permission.create"
+	cmdbSchedulePermUpdateKey = "business.cmdb.schedule.permission.update"
+	cmdbSchedulePermDeleteKey = "business.cmdb.schedule.permission.delete"
+	cmdbSchedulePermRunKey    = "business.cmdb.schedule.permission.run"
+	cmdbMenuKey               = "operations.cmdb.menu"
+	cmdbHostListRoute         = "cmdb-host-list"
+	cmdbGroupListRoute        = "cmdb-group-list"
+	cmdbLabelListRoute        = "cmdb-label-list"
+	cmdbScriptListRoute       = "cmdb-script-list"
+	cmdbScheduleListRoute     = "cmdb-schedule-list"
 )
 
 type cmdbMenuSeed struct {
@@ -158,6 +164,23 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-script-create", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermCreateKey, Perms: "business:cmdb:script:create", Type: "F", Module: cmdbModuleKey, Sort: 1},
 		{Key: "operations-cmdb-script-update", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermUpdateKey, Perms: "business:cmdb:script:update", Type: "F", Module: cmdbModuleKey, Sort: 2},
 		{Key: "operations-cmdb-script-delete", ParentKey: cmdbScriptListRoute, TitleKey: cmdbScriptPermDeleteKey, Perms: "business:cmdb:script:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
+		{
+			Key:       "operations-cmdb-schedule",
+			ParentKey: "cmdb",
+			TitleKey:  cmdbScheduleMenuKey,
+			Path:      "/business/cmdb/schedule",
+			Component: "business/cmdb/schedule/CmdbScheduleList",
+			PagePerm:  "business:cmdb:schedule:view",
+			Type:      "C",
+			Icon:      "clock",
+			Module:    cmdbModuleKey,
+			RouteName: cmdbScheduleListRoute,
+			Sort:      5,
+		},
+		{Key: "operations-cmdb-schedule-create", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermCreateKey, Perms: "business:cmdb:schedule:create", Type: "F", Module: cmdbModuleKey, Sort: 1},
+		{Key: "operations-cmdb-schedule-update", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermUpdateKey, Perms: "business:cmdb:schedule:update", Type: "F", Module: cmdbModuleKey, Sort: 2},
+		{Key: "operations-cmdb-schedule-delete", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermDeleteKey, Perms: "business:cmdb:schedule:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
+		{Key: "operations-cmdb-schedule-run", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermRunKey, Perms: "business:cmdb:schedule:run", Type: "F", Module: cmdbModuleKey, Sort: 4},
 	}
 }
 
@@ -352,6 +375,16 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.script.permission.update", Value: "Edit Script"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.script.permission.delete", Value: "删除脚本"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.script.permission.delete", Value: "Delete Script"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "menu", Key: cmdbScheduleMenuKey, Value: "定时任务"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "menu", Key: cmdbScheduleMenuKey, Value: "Scheduled Tasks"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.schedule.permission.create", Value: "新增定时任务"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.create", Value: "Create scheduled task"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.schedule.permission.update", Value: "编辑/启停定时任务"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.update", Value: "Edit or toggle scheduled tasks"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.schedule.permission.delete", Value: "删除定时任务"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.delete", Value: "Delete scheduled tasks"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.schedule.permission.run", Value: "立即执行定时任务"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.run", Value: "Run scheduled tasks now"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.title", Value: "主机管理"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "page", Key: "business.cmdb.host.title", Value: "Host Management"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.hero.eyebrow", Value: "运维平台 / 主机台账"},

@@ -445,7 +445,7 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 ## 19.5 Verification and Explicit Scope
 
 - Backend unit/handler/real MySQL route/limits/Audit tests, frontend unit tests and real-backend Playwright smoke (two hosts without credentials fail closed, result/output/check rendering, 390 screenshot); local Docker dedicated isolated two-host Linux acceptance for real batch commands/inspections (both succeed, partial failure isolation, real timeout, metadata-only history, container/temporary resource cleanup).
-- Scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain later independent phases; the script marketplace and command/inspection DSL are covered by #20.
+- The scheduled task center is delivered by Phase 4 batch 3 (see #21); Agent management, bastion recording/replay and Windows WinRM remain later independent phases; the script marketplace and command/inspection DSL are covered by #20.
 
 # 20. Script Marketplace and Command/Inspection DSL (Phase 4 Batch 2)
 
@@ -477,4 +477,37 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 ## 20.5 Verification and Explicit Scope
 
 - Backend DSL/service/handler/real-MySQL tests and CGO `-race`; frontend type-check/lint/unit/build including `scriptDsl`/`scriptApi` unit tests; real-backend Playwright CMDB smoke (marketplace CRUD/search/read-only built-ins/restricted read-only role, parameter/check editors, workbench script failure loop and history refresh, 1440/390 screenshots); local Docker isolated Linux acceptance for real script commands, inspection DSL, shell-injection protection and metadata-only history.
-- Scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain later independent phases; bastion replay requires an explicit terminal-content persistence/encryption/retention policy first.
+- The scheduled task center is delivered by Phase 4 batch 3 (see #21); Agent management, bastion recording/replay and Windows WinRM remain later independent phases; bastion replay requires an explicit terminal-content persistence/encryption/retention policy first.
+
+# 21. Scheduled Task Center (Phase 4 Batch 3)
+
+## 21.1 Module Boundaries
+
+- New `cmdb/schedule` (`model/dto/cron/service/worker/handler`): tenant scheduled task CRUD, minimal five-field cron parsing with explicit IANA timezones, next-five preview, cross-instance MySQL lease single-flight, background tick loop and manual run-now; per-host execution delegates to `script.Service.RunCommand` / `RunInspection` (and thus to the existing single-host command/inspection safe base and history) without duplicating remote access, credential, Host Key, concurrency/output cap or inspection history logic.
+- Platform `SCHEDULER_CENTER_DESIGN.md` belongs to the Base `platform` layer and is unimplemented; this batch implements CMDB business scheduling only inside Ops `business/cmdb`, without modifying `pantheon-base` or adding a third-party cron dependency (Go standard `time` + `time/tzdata`).
+- Migration `000058_cmdb_schedule_center` creates `biz_cmdb_schedule_job` (tenant task configuration and scheduling state), `biz_cmdb_schedule_run` (metadata-only run history and fixed per-host summaries) and `biz_cmdb_schedule_lease` (cross-instance lease and fencing token), mirrored with `business-overlay.json businessMigrations`; it stores no command text/output, runtime parameter values, credentials or host addresses.
+
+## 21.2 API, Permissions and Limits
+
+- `GET/POST /api/v1/business/cmdb/schedules`; `POST /schedules/preview`; `GET/PUT/DELETE /schedules/:id`; `PATCH /schedules/:id/state`; `POST /schedules/:id/run`; `GET /schedules/:id/runs` (`limit` default 20, max 100).
+- New permissions `business:cmdb:schedule:view/create/update/delete/run`, with menu `/business/cmdb/schedule`, component `business/cmdb/schedule/CmdbScheduleList` and action/permission seeds synchronized; the Ops overlay allowlist only appends this component key without touching system-domain logic.
+- Create/update/enable/run-now handlers additionally require `business:cmdb:script:view` and the matching script execution permission (command scripts `business:cmdb:host:command-exec`; inspection scripts `business:cmdb:host:inspect`, with tenant-authored inspection DSL also requiring `host:command-exec`; built-in read-only inspection requires only `script:view + host:inspect`); disabling requires only the `schedule:update` route permission.
+- `requestlimits`: schedule CRUD/preview/state body ≤64 KiB and 10-second timeout; `GET` list/detail/history 10 seconds; run-now body ≤64 KiB and 11-minute timeout (covering the 10-minute job ceiling plus persistence headroom). All schedule routes register metadata-only Base Audit + `SafeMetadata`; request bodies never reach Audit.
+
+## 21.3 Scheduling, Leases and Data Boundaries
+
+- Cron supports only the minimal five-field grammar (`*`, `*/n`, `a`, `a-b`, `a,b,c`, `a-b/n` for minute/hour/day-of-month/month/day-of-week), rejecting seconds, macros, `L/W/#`, month aliases, `a/n` and signed numbers, with normalized expressions limited to 128 bytes; timezones are explicit IANA names (empty defaults to `UTC`, `Local` rejected); both restricted DOM/DOW use OR semantics while either `*`-prefixed field (including `*/1`) uses standard cron AND semantics, nonexistent DST wall-clock times are skipped and repeated times fire once. Preview returns the normalized expression, timezone and the next five RFC3339 fire times computed by the server.
+- Task names are unique per tenant (≤100 runes, control characters rejected), descriptions ≤500 runes; scripts must be visible to the tenant and active; 1–20 unique positive host IDs are verified for existence under the caller's tenant/DataScope on create/update; parameters are validated against the script schema before saving and capped at 16 KiB JSON, then revalidated against the reloaded script at execution. `next_fire_at` is stored as UTC DATETIME(3), preserved when cron/timezone/enabled state do not change, and automatic triggers coalesce missed points with `skip` semantics from the current time.
+- The background tick (every 60 seconds) claims up to 50 due jobs via conditional updates on `biz_cmdb_schedule_lease`; monotonically increasing `lease_version` is the fencing token. Holders renew every `lease_seconds/3`; renewal failure/loss cancels the execution context and never overwrites a new holder; claiming a new lease reconciles leftover `running` rows to `failed/leaseLost`. Automatic triggers use `cron:<scheduled_for UTC>` as idempotency key with the unique `(job_id, fire_instance)` constraint; run-now returns `business.cmdb.schedule.busy` when the lease is held.
+- One run is capped at 10 minutes with worker=2 across hosts; each host executes through the script service (command scripts via `command.Service.Execute`, inspection scripts via `inspection.Service.RunCustom`). Every trigger (including failure/cancellation/timeout/config errors) writes a run record; history stores only status/counts/duration/error key/fixed summaries/host IDs/inspection counts, never raw stdout/stderr, rendered commands, parameter values, credentials or addresses; each job retains its latest 50 runs and deleting a job cleans its lease and run history.
+
+## 21.4 Frontend Scheduled Task Page
+
+- New `/business/cmdb/schedule` `CmdbScheduleList`: governance metrics and rail drawer, keyword+enabled-state+script-kind filters, standard create action bar and table for task/script/host count/cron+timezone/enabled state/next fire/last run and error key; run-now, enable/disable, history, edit and delete are permission-gated, with duplicate run-now submission disabled and last-run state refreshed.
+- `CmdbScheduleFormModal` loads active scripts the user may execute and hosts (first 100 candidates, selection capped at 20), reuses `CmdbScriptParamFields` with field-level validation, clears stale preview on cron/timezone edits and supports server-side preview of the next five triggers; `CmdbScheduleRunsModal` shows metadata-only run history and per-host results (reusing inspection status tones and fixed summaries) with loading/empty/error/retry states.
+- 5-locale module resources, fallback and backend zh-CN/en-US seeds stay synchronized; 1440/390 viewports avoid horizontal overflow and raw i18n keys; smoke tests assert zero console errors.
+
+## 21.5 Verification and Explicit Scope
+
+- Backend tests for cron/timezone/preview/CRUD/tenant isolation/lease concurrency/expiry takeover/fencing/lease-loss cancellation/ProcessDue misfire+idempotency/RunLoop/run-now/history retention/handler permission matrix/limits/Audit and CGO `-race`; frontend type-check/lint/unit/build (`scheduleDsl`/`scheduleApi`); real-backend Playwright smoke (scheduled task CRUD/preview/enable-disable/run-now failure loop/history/restricted read-only role/1440/390 screenshots and console error assertions); local Docker isolated Linux acceptance for real run-now execution and metadata-only history.
+- Agent management, bastion recording/replay and Windows WinRM remain later independent phases; bastion replay requires an explicit terminal-content persistence/encryption/retention policy first, and Windows WinRM requires confirming a Windows target and dependency.

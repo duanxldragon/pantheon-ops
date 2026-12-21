@@ -14,6 +14,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/label"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
@@ -48,7 +49,7 @@ func TestCMDBRegisteredActionsDoNotGrantOtherEndpoints(t *testing.T) {
 			assertCMDBPolicyRemovalAndWildcard(t, enforcer, policies)
 		})
 	}
-	if registeredKeys != 33 {
+	if registeredKeys != 38 {
 		t.Fatalf("unexpected CMDB active key coverage: %d", registeredKeys)
 	}
 }
@@ -66,6 +67,7 @@ func collectActualCMDBRoutes() map[permissionroutes.Route]bool {
 	history.NewHandler(nil).RegisterRoutes(routes)
 	batch.NewHandler(nil).RegisterRoutes(routes)
 	script.NewHandler(nil).RegisterRoutes(routes)
+	schedule.NewHandler(nil).RegisterRoutes(routes)
 	actual := make(map[permissionroutes.Route]bool)
 	for _, route := range router.Routes() {
 		actual[permissionroutes.Route{Method: route.Method, Path: route.Path}] = true

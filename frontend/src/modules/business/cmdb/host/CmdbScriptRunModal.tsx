@@ -3,11 +3,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Button,
-  Input,
-  InputNumber,
   Select,
   Space,
-  Switch,
   Tag,
   Typography,
 } from '@arco-design/web-react';
@@ -28,13 +25,13 @@ import {
   scriptStatusTone,
   validateScriptParamValues,
   type ScriptKind,
-  type ScriptParameterDef,
   type ScriptParamValues,
   type ScriptRow,
 } from '../script/scriptDsl';
 import type { HostRow } from './api';
 import CmdbCommandOutput from './CmdbCommandOutput';
 import CmdbInspectionRunDetails from './CmdbInspectionRunDetails';
+import CmdbScriptParamFields from '../script/CmdbScriptParamFields';
 import { requestErrorKey } from './requestErrorKey';
 import '../cmdb.css';
 
@@ -249,77 +246,6 @@ export default function CmdbScriptRunModal({
     }
   }, [host.id, params, running, selectedScript]);
 
-  const renderParamField = (def: ScriptParameterDef) => {
-    const label = def.label || def.key;
-    const value = params[def.key];
-    const fieldError = fieldErrors[def.key];
-    let control;
-    if (def.type === 'enum') {
-      control = (
-        <Select
-          value={typeof value === 'string' && value !== '' ? value : undefined}
-          onChange={(next) => updateParam(def.key, String(next || ''))}
-          aria-label={label}
-          disabled={running}
-        >
-          {(def.options || []).map((option) => (
-            <Select.Option key={option} value={option}>
-              {option}
-            </Select.Option>
-          ))}
-        </Select>
-      );
-    } else if (def.type === 'number') {
-      control = (
-        <InputNumber
-          value={typeof value === 'number' ? value : undefined}
-          min={def.min}
-          max={def.max}
-          onChange={(next) => updateParam(def.key, typeof next === 'number' ? next : undefined)}
-          aria-label={label}
-          className="ops-full-width"
-          disabled={running}
-        />
-      );
-    } else if (def.type === 'boolean') {
-      control = (
-        <Switch
-          checked={Boolean(value)}
-          onChange={(checked) => updateParam(def.key, checked)}
-          disabled={running}
-        />
-      );
-    } else {
-      control = (
-        <Input
-          value={typeof value === 'string' ? value : ''}
-          maxLength={def.maxLength && def.maxLength > 0 ? def.maxLength : undefined}
-          onChange={(next) => updateParam(def.key, next)}
-          aria-label={label}
-          disabled={running}
-        />
-      );
-    }
-    return (
-      <div key={def.key} className="cmdb-script-run-field">
-        <Typography.Text>
-          {label}
-          {def.required ? <span className="cmdb-script-required"> *</span> : null}
-        </Typography.Text>
-        {control}
-        {def.description ? (
-          <Typography.Text type="secondary" className="cmdb-script-run-hint">
-            {def.description}
-          </Typography.Text>
-        ) : null}
-        {fieldError ? (
-          <Typography.Text type="error" className="cmdb-script-run-hint">
-            {translateKey(fieldError)}
-          </Typography.Text>
-        ) : null}
-      </div>
-    );
-  };
 
   return (
     <AppModal
@@ -415,7 +341,14 @@ export default function CmdbScriptRunModal({
             </Space>
             {selectedScript.parameters.length > 0 ? (
               <div className="cmdb-script-run-grid">
-                {selectedScript.parameters.map((def) => renderParamField(def))}
+                <CmdbScriptParamFields
+                  parameters={selectedScript.parameters}
+                  values={params}
+                  fieldErrors={fieldErrors}
+                  disabled={running}
+                  onChange={updateParam}
+                  translateKey={translateKey}
+                />
               </div>
             ) : (
               <Typography.Text type="secondary">

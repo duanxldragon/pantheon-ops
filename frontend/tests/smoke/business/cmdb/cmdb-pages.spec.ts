@@ -118,6 +118,17 @@ async function cleanupCmdbFixture(request: APIRequestContext, headers: Record<st
       }
     }
   }
+
+  const scheduleListResp = await request.get(
+    `${apiBaseUrl}/business/cmdb/schedules?keyword=${token}`,
+    { headers },
+  );
+  if (scheduleListResp.ok()) {
+    const payload = (await scheduleListResp.json()) as ApiEnvelope<Array<{ id: number }>>;
+    for (const item of payload.data ?? []) {
+      await request.delete(`${apiBaseUrl}/business/cmdb/schedules/${item.id}`, { headers });
+    }
+  }
 }
 
 test.describe('CMDB Host Management', () => {
@@ -1819,6 +1830,354 @@ test.describe('CMDB Business API Smoke', () => {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
       }
       await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('scheduled task center CRUD, preview, run-now history and state toggle work', async ({ page, request }, testInfo) => {
+    test.setTimeout(120_000);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `schedule-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.246.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+
+      await page.goto('/business/cmdb/schedule', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      await expect(page.getByRole('button', { name: '新增' })).toBeVisible();
+      await expect(page.getByText('暂无匹配的定时任务').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+
+      await page.getByRole('button', { name: '新增' }).click();
+      const modal = page.locator('.arco-modal').last();
+      await expect(modal).toBeVisible();
+      await modal.getByLabel('任务名称').fill(token);
+      const scriptItem = modal.locator('.arco-form-item').filter({ hasText: '执行脚本' }).first();
+      await scriptItem.locator('.arco-select-view').click();
+      await page
+        .locator('.arco-select-option:visible')
+        .filter({ hasText: '系统运行时间 (uptime)' })
+        .click();
+      const hostsItem = modal.locator('.arco-form-item').filter({ hasText: '目标主机' }).first();
+      await hostsItem.locator('.arco-select-view').click();
+      await page
+        .locator('.arco-select-option:visible')
+        .filter({ hasText: host.hostname })
+        .click();
+      await modal.locator('.cmdb-schedule-form__top').click();
+      const cronInput = modal.getByLabel('Cron 表达式（5 段）');
+      await cronInput.fill('*/5 * * * *');
+      await modal.getByLabel('时区（IANA）').fill('UTC');
+      const previewResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().includes('/business/cmdb/schedules/preview'),
+      );
+      await modal.getByRole('button', { name: '预览下次触发' }).click();
+      await previewResponse;
+      await expect(
+        modal.locator('.cmdb-schedule-form__cron-preview .arco-tag').filter({ hasText: 'UTC' }),
+      ).toBeVisible();
+      await expect(modal.getByText('该脚本无需参数，可直接运行')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('cmdb-schedule-form.png'), fullPage: true });
+
+      const createResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/business/cmdb/schedules'),
+      );
+      await modal.getByRole('button', { name: '新增' }).click();
+      await createResponse;
+      await expect(modal).toBeHidden();
+      let row = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(row).toBeVisible();
+      await expect(row.getByText('系统运行时间')).toBeVisible();
+      await expect(row.getByText('*/5 * * * *')).toBeVisible();
+      await expect(row.getByText('已启用')).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-schedule-center.png'), fullPage: true });
+
+      const runResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().includes('/business/cmdb/schedules/') &&
+          response.url().endsWith('/run'),
+      );
+      await row.getByRole('button', { name: '立即执行' }).click();
+      const runPayload = await expectBusinessSuccess<{
+        status: string;
+        errorKey: string;
+        hostResults: Array<{ hostId: number; result: string; errorKey: string }>;
+      }>(await runResponse);
+      expect(runPayload.status).toBe('failed');
+      expect(runPayload.errorKey).toBe('business.cmdb.remote.credentialRequired');
+      expect(runPayload.hostResults[0].hostId).toBe(host.id);
+      expect(runPayload.hostResults[0].result).toBe('failed');
+      await expect
+        .poll(async () =>
+          (await page.getByRole('row').filter({ hasText: token }).first().innerText()).includes('失败'),
+        )
+        .toBe(true);
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(row.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+
+      await row.getByRole('button', { name: '执行历史' }).click();
+      const historyModal = page.locator('.arco-modal').last();
+      await expect(historyModal).toBeVisible();
+      await expect(historyModal.getByText('运行状态')).toBeVisible();
+      await expect(historyModal.getByRole('row').filter({ hasText: '失败' }).first()).toBeVisible();
+      await expect(historyModal.getByText(host.hostname).first()).toBeVisible();
+      await expect(historyModal.getByText(/原始 stdout\/stderr/)).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-schedule-history.png'),
+        fullPage: true,
+      });
+      await historyModal.locator('.arco-modal-close-icon').click();
+      await expect(historyModal).toBeHidden();
+
+      const disableResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().endsWith('/state'),
+      );
+      await row.getByRole('button', { name: '停用' }).click();
+      await disableResponse;
+      await expect
+        .poll(async () =>
+          (await page.getByRole('row').filter({ hasText: token }).first().innerText()).includes('已停用'),
+        )
+        .toBe(true);
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      const enableResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().endsWith('/state'),
+      );
+      await row.getByRole('button', { name: '启用' }).click();
+      await enableResponse;
+      await expect
+        .poll(async () =>
+          (await page.getByRole('row').filter({ hasText: token }).first().innerText()).includes('已启用'),
+        )
+        .toBe(true);
+
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      await row.getByRole('button', { name: '编辑' }).click();
+      const editModal = page.locator('.arco-modal').last();
+      await expect(editModal).toBeVisible();
+      await expect(editModal.getByText('系统运行时间 (uptime)').last()).toBeVisible();
+      await editModal.getByLabel('任务名称').fill(`${token}-updated`);
+      const updateResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().includes('/business/cmdb/schedules/'),
+      );
+      await editModal.getByRole('button', { name: '保存' }).click();
+      await updateResponse;
+      await expect(editModal).toBeHidden();
+      row = page.getByRole('row').filter({ hasText: `${token}-updated` }).first();
+      await expect(row).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: `${token}-updated` }).first()).toBeVisible();
+      await expect
+        .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+        .toBe(true);
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-schedule-center-390.png'),
+        fullPage: true,
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload({ waitUntil: 'networkidle' });
+      row = page.getByRole('row').filter({ hasText: `${token}-updated` }).first();
+      await expect(row).toBeVisible();
+      await row.getByRole('button', { name: '删除' }).click();
+      const popconfirm = page.locator('.arco-popconfirm:visible').last();
+      await expect(popconfirm).toBeVisible();
+      const deleteResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'DELETE' &&
+          response.url().includes('/business/cmdb/schedules/'),
+      );
+      await popconfirm.getByRole('button', { name: '删除' }).click();
+      await deleteResponse;
+      await expect(page.getByRole('row').filter({ hasText: `${token}-updated` })).toHaveCount(0);
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('scheduled task center hides write actions for a view-only restricted role', async ({ page, request }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const admin = await loginByApi(request, adminCredentials);
+    const adminHeaders = apiRequestHeaders(admin);
+    const adminVerified = await verifiedApiHeaders(request, admin);
+    const token = `schedule-restricted-${Date.now()}`;
+    const createdUsers: number[] = [];
+    const createdRoles: number[] = [];
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers: adminHeaders,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.247.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+      const scheduleScripts = await expectBusinessSuccess<CmdbScript[]>(
+        await request.get(`${apiBaseUrl}/business/cmdb/scripts?keyword=uptime`, {
+          headers: adminHeaders,
+        }),
+      );
+      const uptimeScript = scheduleScripts.find((item) => item.key === 'uptime');
+      expect(uptimeScript).toBeTruthy();
+      await expectBusinessSuccess(
+        await request.post(`${apiBaseUrl}/business/cmdb/schedules`, {
+          headers: adminHeaders,
+          data: {
+            name: token,
+            description: 'restricted read-only schedule',
+            scriptId: uptimeScript?.id,
+            hostIds: [host.id],
+            params: {},
+            cronExpr: '*/5 * * * *',
+            timezone: 'UTC',
+            enabled: true,
+          },
+        }),
+      );
+      const menuResponse = await request.get(`${apiBaseUrl}/system/menu/tree`, {
+        headers: adminHeaders,
+      });
+      const menuPayload = (await menuResponse.json()) as ApiEnvelope<
+        Array<{
+          id: number;
+          path?: string;
+          children?: Array<{ id: number; path?: string; children?: unknown[] }>;
+        }>
+      >;
+      const findMenuId = (
+        nodes: Array<{
+          id: number;
+          path?: string;
+          children?: Array<{ id: number; path?: string; children?: unknown[] }>;
+        }>,
+      ): number | undefined => {
+        for (const node of nodes) {
+          if (node.path === '/business/cmdb/schedule') return node.id;
+          const child = node.children ? findMenuId(node.children as typeof nodes) : undefined;
+          if (child) return child;
+        }
+        return undefined;
+      };
+      const scheduleMenuId = findMenuId(menuPayload.data || []);
+      expect(scheduleMenuId).toBeTruthy();
+      const role = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/role`, {
+          headers: adminVerified,
+          data: {
+            roleName: `${token}-role`,
+            roleKey: `${token}-role`,
+            dataScope: 'dept',
+            menuIds: [scheduleMenuId],
+            permissionKeys: ['business:cmdb:schedule:view'],
+            sort: 99,
+            status: 1,
+          },
+        }),
+      );
+      createdRoles.push(role.id);
+      const credentials = { username: `${token}-user`, password: `Rt!${randomUUID()}` };
+      const user = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/user`, {
+          headers: adminVerified,
+          data: {
+            ...credentials,
+            nickname: credentials.username,
+            roleIds: [role.id],
+            status: 1,
+          },
+        }),
+      );
+      createdUsers.push(user.id);
+      await page.addInitScript(() => {
+        try {
+          globalThis.localStorage?.removeItem('pantheon_auth_user');
+        } catch {
+          // Ignore opaque-origin storage failures.
+        }
+      });
+      await page.context().clearCookies();
+      const restrictedLogin = await loginByApi(page.request, credentials);
+      await installClientSession(page, restrictedLogin);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/cmdb/schedule', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      const restrictedRow = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(restrictedRow).toBeVisible();
+      await expect(page.getByRole('button', { name: '新增' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '立即执行' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '停用' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '删除' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '执行历史' })).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-schedule-center-view-only.png'),
+        fullPage: true,
+      });
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      for (const userId of createdUsers) {
+        await request.delete(`${apiBaseUrl}/system/user/${userId}`, { headers: adminVerified });
+      }
+      for (const roleId of createdRoles) {
+        await request.delete(`${apiBaseUrl}/system/role/${roleId}`, { headers: adminVerified });
+      }
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers: adminHeaders });
+      }
+      await cleanupCmdbFixture(request, adminHeaders, token);
     }
   });
 });

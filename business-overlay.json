@@ -412,6 +412,8 @@
     "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.up.sql",
     "backend/modules/business/cmdb/migrations/000056_cmdb_host_operations.down.sql",
     "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.up.sql",
-    "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.down.sql"
+    "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.down.sql",
+    "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.up.sql",
+    "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.down.sql"
   ]
 }

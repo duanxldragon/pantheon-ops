@@ -27,6 +27,12 @@ const (
 	cmdbScriptDetailRoutePath       = "/api/v1/business/cmdb/scripts/:id"
 	cmdbHostScriptCommandRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId"
 	cmdbHostScriptInspectRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/inspections/:scriptId"
+	cmdbSchedulesRoutePath          = "/api/v1/business/cmdb/schedules"
+	cmdbSchedulePreviewRoutePath    = "/api/v1/business/cmdb/schedules/preview"
+	cmdbScheduleDetailRoutePath     = "/api/v1/business/cmdb/schedules/:id"
+	cmdbScheduleStateRoutePath      = "/api/v1/business/cmdb/schedules/:id/state"
+	cmdbScheduleRunRoutePath        = "/api/v1/business/cmdb/schedules/:id/run"
+	cmdbScheduleRunsRoutePath       = "/api/v1/business/cmdb/schedules/:id/runs"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -105,6 +111,25 @@ func registerHostPermissionRoutes() error {
 		}},
 		{Permission: "business:cmdb:script:delete", Routes: []permissionroutes.Route{
 			{Method: "DELETE", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbSchedulesRoutePath},
+			{Method: "GET", Path: cmdbScheduleDetailRoutePath},
+			{Method: "GET", Path: cmdbScheduleRunsRoutePath},
+			{Method: "POST", Path: cmdbSchedulePreviewRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbSchedulesRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbScheduleDetailRoutePath},
+			{Method: "PATCH", Path: cmdbScheduleStateRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbScheduleDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:run", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbScheduleRunRoutePath},
 		}},
 		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostInspectionDetailPath},
