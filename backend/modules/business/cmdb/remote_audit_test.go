@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/internal/middleware"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
@@ -64,6 +65,7 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	command.NewHandler(nil).RegisterRoutes(group)
 	inspection.NewHandler(nil).RegisterRoutes(group)
 	history.NewHandler(nil).RegisterRoutes(group)
+	batch.NewHandler(nil).RegisterRoutes(group)
 
 	ensureRemoteAuditRoutes(t)
 	if err := auditpolicy.ValidateRoutes(routeEngine.Routes()); err != nil {
@@ -325,5 +327,67 @@ func TestCommandRequestAuditDoesNotReadOrPersistCommandBody(t *testing.T) {
 	}
 	if row.OperURL != "/api/v1/business/cmdb/hosts/:id/commands" {
 		t.Fatalf("unexpected command audit route template: %q", row.OperURL)
+	}
+}
+
+func TestBatchCommandRequestAuditDoesNotReadOrPersistCommandBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const sentinel = "batch-command-secret-sentinel-must-not-enter-audit"
+	engine := gin.New()
+	engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", uint64(7))
+		tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+		c.Next()
+	})
+	engine.POST("/api/v1/business/cmdb/hosts/batch/commands", func(c *gin.Context) {
+		common.SetAuditMetadata(c, "cmdb.host.batch.command.title", common.BusinessOther)
+		common.Success(c, gin.H{"requested": 1})
+	})
+
+	body := &readCountingBody{reader: strings.NewReader(`{"hostIds":[5],"command":"` + sentinel + `"}`)}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/business/cmdb/hosts/batch/commands", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Request-ID", "batch-command-audit-body-test")
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("unexpected batch command audit response status: %d", recorder.Code)
+	}
+	if body.reads != 0 {
+		t.Fatalf("legacy audit middleware read batch command body %d time(s)", body.reads)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	middleware.ShutdownOperationLog(shutdownCtx)
+	cancel()
+	requestID := recorder.Header().Get(common.HeaderRequestID)
+	if requestID == "" {
+		t.Fatal("response missing server request id")
+	}
+	var row middleware.SystemLogOper
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("batch command metadata audit row not written: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	serialized := strings.Join([]string{
+		row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg, row.OperName, row.RequestID,
+	}, "|")
+	if strings.Contains(serialized, sentinel) {
+		t.Fatal("batch command text leaked into Base Audit operation log")
+	}
+	if row.OperURL != "/api/v1/business/cmdb/hosts/batch/commands" {
+		t.Fatalf("unexpected batch command audit route template: %q", row.OperURL)
 	}
 }

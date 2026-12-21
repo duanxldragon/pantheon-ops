@@ -5,7 +5,7 @@ layer: business/cmdb
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # CMDB 业务模块设计
@@ -813,7 +813,7 @@ CMDB 模块需要以下 seed：
 - 新权限键：`business:cmdb:host:command-exec`（执行单机命令）、`business:cmdb:host:inspect`（发起巡检）、`business:cmdb:host:history`（查看统一运维历史与巡检历史详情）；后端路由绑定、菜单 seed、前端 permissions 声明、五语言 locale/fallback 与后端 i18n seed 保持一致。
 - 新路由注册 Base `requestlimits`（命令/巡检 POST body ≤64 KiB、timeout 覆盖命令最大时长 + 5 秒；历史 GET 60 秒）与 metadata-only Audit 策略，中间件不读取/不落盘命令请求体；授权处理器写入 `SafeMetadata` 租户/操作者归因，按 `common.Success/Fail` 记录 outcome。远程事件仍由 `remote.Recorder` 记录，审计/事件/日志不得包含命令内容或输出。
 - 迁移 `000056_cmdb_host_operations` 创建命令执行与巡检运行表；`AutoMigrate` 在测试与启动路径保持幂等。`business-overlay.json` 与生成迁移副本同步。
-- 范围外且显式延期：批量命令/批量巡检、脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）。
+- 范围外且显式延期：脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）；批量命令/批量巡检已由 Phase 4 第一批实现（见 #19）。
 - 真实 Linux 验收（OpenSSH）：共享靶机覆盖非破坏性命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed；专用隔离 Docker Linux 靶机覆盖破坏性/故障注入验收（见 #18）。
 
 # 18. Phase 3 收尾：流式下载、受限角色 E2E 与隔离靶机故障注入验收
@@ -834,4 +834,34 @@ CMDB 模块需要以下 seed：
 
 ## 18.4 后续独立阶段
 
-- 批量命令/批量巡检、脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围。
+- 脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围；批量命令/批量巡检见 #19。
+
+# 19. 批量命令与批量巡检（Phase 4 第一批）
+
+## 19.1 模块边界
+
+- 新增 `cmdb/batch` 仅做批量输入校验、有界并发编排与逐主机结果映射；每台主机仍调用既有 `cmdb/command.Service.Execute` 与 `cmdb/inspection.Service.Run`，完整继承租户/DataScope 授权、凭据 fail-closed、Host Key 校验、超时/并发/输出上限与单机元数据落库边界。
+- 无新增数据库表/迁移、权限键、菜单或 Base 改动；`pantheon-base` 不包含批量/CMDB 逻辑。
+
+## 19.2 API、权限与限制
+
+- `POST /api/v1/business/cmdb/hosts/batch/commands`：`{hostIds, command, timeoutSeconds}`；`hostIds` 必须 1–20 个正整数且不重复；`command` 去除首尾空白后非空、无 NUL、UTF-8 字节长度 ≤8 KiB；`timeoutSeconds` 省略时默认 30，范围 1–60。空主机列表返回 `business.cmdb.batch.hostsRequired`，超过 20 台返回 `business.cmdb.batch.tooManyHosts`，0/重复主机返回 `business.cmdb.batch.invalidHost`；命令校验复用 `business.cmdb.command.required/invalid/tooLong`。
+- `POST /api/v1/business/cmdb/hosts/batch/inspections`：`{hostIds}`，同样 1–20 正整数唯一主机；对每台主机执行固定只读 Linux 基线 `linux-baseline-v1`。
+- 权限复用既有 `business:cmdb:host:command-exec`（包含批量命令）与 `business:cmdb:host:inspect`（包含批量巡检），不扩张其他动作或方法；两条新路由注册 `requestlimits`（JSON body ≤64 KiB、timeout 11 分钟，覆盖 20 台在 worker=2 与 60 秒单机上限下的最长执行）与 metadata-only Base Audit；授权处理器写入租户/操作者 `SafeMetadata` 归因，中间件不读取或持久化请求体。
+
+## 19.3 执行语义与结果
+
+- 批量编排使用 worker=2（与既有命令 Provider 单用户/单主机上限 2 对齐）并保持 `hostIds` 顺序；逐主机调用独立授权，跨租户/DataScope 外或不可见主机仅该主机失败，不短路其他主机。
+- 批量命令响应 `requested/succeeded/failed/results[]`；逐主机结果包含 `hostId/result/exitCode/stdout/stderr/truncated/outputBytes/durationMs/errorKey`。`stdout/stderr` 仅本次响应临时返回，不新增持久化；非零退出返回 `result=failed` 与退出码；超时/取消/被拒绝分别映射 `timeout/cancelled/rejected`，未知错误收敛为 `request.failed`，不泄漏底层错误。
+- 批量巡检响应同样包含 `requested/succeeded/failed/results[]`；逐主机结果包含 `hostId/result/runId/overallStatus/errorKey/checkCount/passCount/warnCount/failCount/unknownCount/durationMs/checks[]`。每台主机的巡检元数据与脱敏检查项快照仍由单机巡检服务保存，非 Linux 主机逐台返回 `rejected` + `business.cmdb.inspection.unsupportedOS` 且不建立 SSH 连接。
+- 请求 context 取消时未开始的主机返回 `cancelled`，已开始主机由单机服务关闭在途连接并落库取消/超时元数据；批量层不新增命令文本/输出/检查项之外内容存储。
+
+## 19.4 前端主机列表批量工作台
+
+- 主机列表多选后按权限显示“批量命令”“批量巡检”；弹窗展示已选主机（单次批量上限 20 台，超过 20 台时弹窗即时提示并禁用执行，服务端同样返回 `tooManyHosts`）、安全提示、命令/超时表单或巡检说明、运行态与请求级错误。前端两条批量 API 显式设置 11 分钟 + 5 秒响应缓冲的请求超时（覆盖后端最长执行）并设置 `skipErrorMessage`，由弹窗内联错误单一承载。
+- 批量命令结果表展示逐主机结果/退出码/耗时/输出字节/截断/错误，支持切换查看临时 stdout/stderr；批量巡检结果表展示整体状态、计数、耗时、错误，并支持查看逐项检查快照（隐藏按钮使用独立的 `business.cmdb.batch.hideChecks` 文案）。1440 与 390 视口无横向溢出、无原始 i18n key；五语言模块 locale 与 fallback、后端 zh-CN/en-US seed 同步。
+
+## 19.5 验证与显式范围
+
+- 后端单元/处理器/真实 MySQL 路由/limits/Audit 测试、前端单测与真实后端 Playwright smoke（两主机无凭据批量失败闭环、错误/输出/检查项展示、390 截图）；本地 Docker 专用隔离 Linux 双主机真实批量命令/巡检（两台成功、部分失败隔离、真实超时、历史仅元数据、容器与临时资源清理）。
+- 本阶段之后的脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段。

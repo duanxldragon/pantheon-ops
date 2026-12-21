@@ -5,7 +5,7 @@ layer: business/*
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # 运维域业务错误语义附录
@@ -372,6 +372,9 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 | `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                    |
 | `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）            |
 | `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                      |
+| `business.cmdb.batch.hostsRequired`        | 批量请求未选择任何主机                                |
+| `business.cmdb.batch.tooManyHosts`         | 批量请求主机数超过 20 台上限                          |
+| `business.cmdb.batch.invalidHost`          | 批量主机列表包含 0 或重复主机 ID                      |
 | `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                       |
 | `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                   |
 | `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                        |
