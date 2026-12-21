@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-batch",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": { "tool": "other", "adapter": "opencode" },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-batch",
+    "consumerMainCommit": "57db880d4671a9bd4fa3150d5f2317fa4e89a41e",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/isolated-batch-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "本地 Docker 专用隔离 Linux 双主机真实批量验收 15/15 PASS（ISOLATED_BATCH_ACCEPTANCE_OK）：两台 Linux 容器主机批量命令均成功；含未信任 Windows 主机时逐主机失败隔离且另一台成功；真实 1 秒超时映射 business.cmdb.remote.timeout；批量巡检两台成功（5 项检查）；非 Linux 主机逐台 rejected + business.cmdb.inspection.unsupportedOS 且另一台成功；空/重复/超 20 台/超时非法请求 400；两台主机历史仅元数据不含命令/输出/检查项内容；容器、主机、凭据、业务域清理。脱敏摘要归档 isolated-batch-summary.json，脚本与 Dockerfile 已归档证据目录。"
+    },
+    {
+      "command": "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-batch.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17/17 steps PASS，报告归档 verify-slice-report.json：静态/边界/overlay/UI contract/GORM；前端 type-check/lint/i18n audit（5 语言 6163 keys 0 missing/extra）/unit 86 文件 571 用例/build；后端 cmdb/... CGO -race（含新 batch 包）；真实后端 Playwright CMDB smoke 18/18 passed（新增批量命令/巡检失败隔离展示、临时输出/检查项查看与 390 视口截图）。环境说明：默认 11 worker 并行时本机两台无关既有单测（argocd-detail.test.tsx、service-instance-monitoring.test.tsx）超过默认超时，单独复跑 7/7 通过；最终完整切片将 vitest worker 限制为 4 运行全量单测并通过，未修改测试配置。CMDB smoke spec 在 `beforeEach` 将用例超时设为 60 秒以适配本机 Vite 冷启动与多角色清理慢响应，断言未放宽。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "共享 remoteaccess 与 cmdb/...（cmdb、batch、command、inspection、history、host、group、label、remote、filemanager、webshell）CGO -race 全绿（真实 MySQL/Redis 环境）。"
+    },
+    {
+      "command": "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... PASS；golangci-lint 0 issues。"
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/cmdb/hostBatch.test.ts tests/unit/business/cmdb/hostBatchApi.test.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "hostBatch helper 与批量 API 配置回归（显式 11 分钟 + 5 秒缓冲 timeout、skipErrorMessage）2 文件 6 用例 PASS（全量 unit 已由 verify:slice 覆盖为 86 文件 571 用例）。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-batch/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-batch/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift -- --root . && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口门禁执行记录；任务 packet/evidence/review/索引/docs/frontmatter/overlay/drift/继承/方法/边界/权限/UI/结构/SQL/编码检查通过（最终结果见 summary 与收口日志）。"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host#cmdb-host-batch-command",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command.png",
+      "checkedStates": [
+        "idle-selection-disabled",
+        "batch-command-modal-open",
+        "submitting",
+        "per-host-failure-isolation",
+        "request-level-result-summary",
+        "transient-output-toggle",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/host#cmdb-host-batch-inspection",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-inspection.png",
+      "checkedStates": [
+        "batch-inspection-modal-open",
+        "submitting",
+        "per-host-failure-isolation",
+        "inspection-check-snapshot-empty-state",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cmdb/host#cmdb-host-batch-command-390",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command-390.png",
+      "checkedStates": [
+        "mobile-modal-fullscreen",
+        "selection-enabled",
+        "no-horizontal-overflow",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "knownGaps": [
+    "脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 为后续 Phase 4 独立阶段，不在本切片实施。",
+    "堡垒机录屏回放需要先确认终端内容持久化/加密/保留策略；Windows WinRM 需要 Windows 靶机验收。",
+    "本地隔离批量验收在 Docker 专用容器执行，不替代后续阶段生产网络或 Windows 真机验收。",
+    "P3 测试/UI follow-up：受限角色 Playwright smoke 未逐场景断言主机列表批量按钮隐藏；有输出/检查项的非空弹窗呈现由隔离 Docker API 验收与组件助手单测覆盖，弹窗级 populated-output E2E 待补；批命令 8 列结果表在 1440 弹窗内需横向滚动且主机列未固定；既有单机命令/巡检前端 API 默认 10s 超时与全局 toast 行为属后续共享层 follow-up。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-batch.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/review.md",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package cmdb
 import (
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
@@ -25,6 +26,7 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	command.NewHandler(nil).RegisterRoutes(group)
 	inspection.NewHandler(nil).RegisterRoutes(group)
 	history.NewHandler(nil).RegisterRoutes(group)
+	batch.NewHandler(nil).RegisterRoutes(group)
 
 	limits := remoteaccess.DefaultLimits()
 	if err := RegisterRemoteRequestLimits(limits); err != nil {
@@ -57,5 +59,11 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	historyPolicy := snapshot[requestlimits.Route{Method: "GET", Template: cmdbHostHistoryRoutePath}]
 	if historyPolicy.Timeout <= 0 {
 		t.Fatalf("unexpected history policy: %+v", historyPolicy)
+	}
+	for _, path := range []string{cmdbHostBatchCommandsPath, cmdbHostBatchInspectionsPath} {
+		policy := snapshot[requestlimits.Route{Method: "POST", Template: path}]
+		if policy.MaxBodyBytes != 64<<10 || policy.Timeout != batch.MaxRequestDuration {
+			t.Fatalf("unexpected batch policy for %s: %+v", path, policy)
+		}
 	}
 }

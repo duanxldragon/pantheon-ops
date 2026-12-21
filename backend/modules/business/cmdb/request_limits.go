@@ -3,6 +3,7 @@ package cmdb
 import (
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 )
@@ -87,6 +88,22 @@ func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
 			method:   "GET",
 			template: cmdbHostHistoryRoutePath,
 			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostBatchCommandsPath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      batch.MaxRequestDuration,
+			},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostBatchInspectionsPath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      batch.MaxRequestDuration,
+			},
 		},
 	}
 	for _, item := range declarations {

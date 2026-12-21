@@ -20,6 +20,8 @@ const (
 	cmdbHostCommandRoutePath        = "/api/v1/business/cmdb/hosts/:id/commands"
 	cmdbHostInspectionRoutePath     = "/api/v1/business/cmdb/hosts/:id/inspections"
 	cmdbHostInspectionDetailPath    = "/api/v1/business/cmdb/hosts/:id/inspections/:runId"
+	cmdbHostBatchCommandsPath       = "/api/v1/business/cmdb/hosts/batch/commands"
+	cmdbHostBatchInspectionsPath    = "/api/v1/business/cmdb/hosts/batch/inspections"
 	cmdbHostHistoryRoutePath        = "/api/v1/business/cmdb/hosts/:id/operations/history"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
@@ -79,9 +81,11 @@ func registerHostPermissionRoutes() error {
 		}},
 		{Permission: "business:cmdb:host:command-exec", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostCommandRoutePath},
+			{Method: "POST", Path: cmdbHostBatchCommandsPath},
 		}},
 		{Permission: "business:cmdb:host:inspect", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostInspectionRoutePath},
+			{Method: "POST", Path: cmdbHostBatchInspectionsPath},
 		}},
 		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostInspectionDetailPath},

@@ -5,7 +5,7 @@ layer: business/cmdb
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # CMDB Business Module Design
@@ -394,7 +394,7 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 - New permission keys: `business:cmdb:host:command-exec` (run commands), `business:cmdb:host:inspect` (run inspections) and `business:cmdb:host:history` (view unified history and inspection details). Backend route bindings, menu seeds, frontend permission declarations, 5-locale module/fallback resources and backend zh-CN/en-US i18n seeds stay aligned.
 - New routes register Base `requestlimits` (command/inspection POST body ≤64 KiB and timeout covering command max duration + 5 seconds; history GET 60 seconds) and metadata-only Audit policies so the middleware never reads or persists command request bodies. Authorized handlers write tenant/actor `SafeMetadata` attribution and rely on `common.Success/Fail` outcomes. Remote events still flow through `remote.Recorder`; audit/events/logs never contain command text or output.
 - Migration `000056_cmdb_host_operations` creates the command execution and inspection run tables; `AutoMigrate` keeps test/startup paths idempotent. `business-overlay.json` and generated migration copies are synchronized.
-- Explicitly out of scope for later independent phases: batch commands/inspections, script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM.
+- Explicitly out of scope for later independent phases: script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM; batch commands/inspections are delivered in Phase 4 batch 1 (see #19).
 - Real Linux acceptance (OpenSSH) on the shared target covers non-destructive UTF-8 command output, non-zero exit recording, 1.1 MB output truncation (1 MiB stdout retained, 1.1 MB total observed), completion and detail read of the five fixed checks, history aggregation without command markers, and credential-inactive fail-closed behavior. A dedicated isolated Docker Linux target additionally covers destructive/fault-injection acceptance (see #18).
 
 # 18. Phase 3 Hardening: Streaming Download, Restricted-Role E2E and Isolated-Target Fault Injection Acceptance
@@ -415,4 +415,34 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 
 ## 18.4 Later Independent Phases
 
-- Batch commands/inspections, script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain separate future product phases outside Phase 3 hardening.
+- Script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain separate future product phases outside Phase 3 hardening; batch commands/inspections are covered by #19.
+
+# 19. Batch Commands and Batch Inspections (Phase 4 Batch 1)
+
+## 19.1 Module Boundaries
+
+- The new `cmdb/batch` package only validates batch input, schedules bounded concurrency and maps per-host results; every host still calls the existing `cmdb/command.Service.Execute` and `cmdb/inspection.Service.Run`, inheriting tenant/DataScope authorization, fail-closed credentials, host-key verification, timeout/concurrency/output bounds and single-host metadata persistence unchanged.
+- No new database tables/migrations, permissions, menus or Base changes; `pantheon-base` contains no batch/CMDB logic.
+
+## 19.2 API, Permissions and Limits
+
+- `POST /api/v1/business/cmdb/hosts/batch/commands`: `{hostIds, command, timeoutSeconds}`. `hostIds` must contain 1–20 unique positive integers; `command` is trimmed, non-empty, NUL-free and at most 8 KiB UTF-8; `timeoutSeconds` defaults to 30 and must be 1–60. An empty host list returns `business.cmdb.batch.hostsRequired`, more than 20 returns `business.cmdb.batch.tooManyHosts`, zero/duplicate IDs return `business.cmdb.batch.invalidHost`; command validation reuses `business.cmdb.command.required/invalid/tooLong`.
+- `POST /api/v1/business/cmdb/hosts/batch/inspections`: `{hostIds}` with the same 1–20 unique positive host rule; runs the fixed read-only Linux baseline `linux-baseline-v1` per host.
+- Permissions reuse existing `business:cmdb:host:command-exec` (including batch commands) and `business:cmdb:host:inspect` (including batch inspections) without widening other actions or methods. Both new routes register `requestlimits` (JSON body ≤64 KiB, timeout 11 minutes covering 20 hosts at worker=2 with the 60-second per-host ceiling) and metadata-only Base Audit; authorized handlers record tenant/actor `SafeMetadata` attribution and the middleware never reads or persists request bodies.
+
+## 19.3 Execution Semantics and Results
+
+- Batch orchestration uses worker=2 (aligned with the command provider's per-user/per-host limit of 2) and preserves `hostIds` order; each host is independently authorized so an invisible/cross-tenant host fails only that host without short-circuiting others.
+- Batch command responses contain `requested/succeeded/failed/results[]`; each result includes `hostId/result/exitCode/stdout/stderr/truncated/outputBytes/durationMs/errorKey`. `stdout/stderr` are transient response data only and introduce no new persistence; non-zero exit maps to `result=failed` with exit code; timeout/cancelled/rejected map to `timeout/cancelled/rejected`, unknown errors collapse to `request.failed` without leaking underlying details.
+- Batch inspection responses likewise contain `requested/succeeded/failed/results[]`; each result includes `hostId/result/runId/overallStatus/errorKey/checkCount/passCount/warnCount/failCount/unknownCount/durationMs/checks[]`. Single-host metadata and redacted check snapshots remain persisted by the existing inspection service; non-Linux hosts fail individually with `rejected` + `business.cmdb.inspection.unsupportedOS` and never open SSH.
+- When the request context is cancelled, unstarted hosts return `cancelled`, while started hosts are closed and persist cancelled/timeout metadata through the single-host services; the batch layer stores no additional command text, output or check content.
+
+## 19.4 Frontend Host List Batch Workbench
+
+- After selecting hosts in the host list, permission-gated “Batch command” and “Batch inspection” actions appear; modals show the selected hosts (up to 20 per batch; selecting more shows an immediate modal error and disables execution, and the server rejects with `tooManyHosts`), safety guidance, command/timeout form or inspection guidance, running state and request-level errors. Both batch frontend APIs set an explicit request timeout of 11 minutes plus a 5-second response buffer (covering the backend ceiling) and `skipErrorMessage`, so the modal inline error is the single error surface.
+- The batch command result table shows per-host result/exit code/duration/output bytes/truncation/error and supports toggling transient stdout/stderr; the batch inspection result table shows overall status, counts, duration and error and supports viewing each check snapshot (the hide button uses a dedicated `business.cmdb.batch.hideChecks` label). 1440 and 390 viewports have no horizontal overflow or raw i18n keys; 5-locale module resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
+## 19.5 Verification and Explicit Scope
+
+- Backend unit/handler/real MySQL route/limits/Audit tests, frontend unit tests and real-backend Playwright smoke (two hosts without credentials fail closed, result/output/check rendering, 390 screenshot); local Docker dedicated isolated two-host Linux acceptance for real batch commands/inspections (both succeed, partial failure isolation, real timeout, metadata-only history, container/temporary resource cleanup).
+- Script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain later independent phases after this batch.

@@ -52,6 +52,22 @@ func RequestIdentity(c *gin.Context) (tenantID, userID uint64, ctx context.Conte
 	return tenantCtx.TenantID, actorID, tenantcontext.With(c.Request.Context(), tenantCtx), true
 }
 
+// AuthorizeRequest validates caller identity for a host-independent batch
+// route and records tenant/actor attribution for metadata-only Base Audit.
+func AuthorizeRequest(c *gin.Context) (HostRequest, bool) {
+	tenantID, userID, ctx, validIdentity := RequestIdentity(c)
+	if !validIdentity {
+		common.Fail(c, common.CodeForbidden, MsgPermissionDenied)
+		return HostRequest{}, false
+	}
+	SetSafeAuditIdentity(c, tenantID, userID)
+	return HostRequest{
+		TenantID: tenantID,
+		UserID:   userID,
+		Context:  ctx,
+	}, true
+}
+
 // AuthorizeHost validates the host route parameter and caller identity, then
 // records tenant/actor attribution for metadata-only Base Audit. It writes the
 // unified error envelope and returns false when validation fails.
