@@ -2,6 +2,7 @@ package cmdb
 
 import (
 	"testing"
+	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
@@ -9,6 +10,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
@@ -27,6 +29,7 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	inspection.NewHandler(nil).RegisterRoutes(group)
 	history.NewHandler(nil).RegisterRoutes(group)
 	batch.NewHandler(nil).RegisterRoutes(group)
+	script.NewHandler(nil).RegisterRoutes(group)
 
 	limits := remoteaccess.DefaultLimits()
 	if err := RegisterRemoteRequestLimits(limits); err != nil {
@@ -65,5 +68,26 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 		if policy.MaxBodyBytes != 64<<10 || policy.Timeout != batch.MaxRequestDuration {
 			t.Fatalf("unexpected batch policy for %s: %+v", path, policy)
 		}
+	}
+	for _, route := range []requestlimits.Route{
+		{Method: "GET", Template: cmdbScriptsRoutePath},
+		{Method: "GET", Template: cmdbScriptDetailRoutePath},
+		{Method: "POST", Template: cmdbScriptsRoutePath},
+		{Method: "PUT", Template: cmdbScriptDetailRoutePath},
+		{Method: "DELETE", Template: cmdbScriptDetailRoutePath},
+	} {
+		policy := snapshot[route]
+		if policy.Timeout <= 0 || policy.Timeout > 10*time.Second {
+			t.Fatalf("unexpected script marketplace policy for %+v: %+v", route, policy)
+		}
+		if route.Method != "GET" && route.Method != "DELETE" && policy.MaxBodyBytes != 64<<10 {
+			t.Fatalf("script request body cap mismatch for %+v: %+v", route, policy)
+		}
+	}
+	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostScriptCommandRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout < limits.CommandMaxDuration {
+		t.Fatalf("unexpected script command policy: %+v", policy)
+	}
+	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostScriptInspectRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout != script.MaxInspectionRequestDuration {
+		t.Fatalf("unexpected script inspection policy: %+v", policy)
 	}
 }

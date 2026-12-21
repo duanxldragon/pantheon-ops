@@ -19,6 +19,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
@@ -66,6 +67,7 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	inspection.NewHandler(nil).RegisterRoutes(group)
 	history.NewHandler(nil).RegisterRoutes(group)
 	batch.NewHandler(nil).RegisterRoutes(group)
+	script.NewHandler(nil).RegisterRoutes(group)
 
 	ensureRemoteAuditRoutes(t)
 	if err := auditpolicy.ValidateRoutes(routeEngine.Routes()); err != nil {
@@ -265,6 +267,81 @@ func TestDownloadHandlerPersistsMetadataAttributionAndSuccessOutcome(t *testing.
 	}
 	if meta.ActorID != 7 || meta.TenantID != 3 || meta.Outcome != int(auditpolicy.OutcomeSuccess) {
 		t.Fatalf("unexpected audit attribution/outcome: %+v", meta)
+	}
+}
+
+func TestScriptRoutesAuditDoesNotReadOrPersistParameterBodies(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const sentinel = "script-param-secret-sentinel-must-not-enter-audit"
+	for _, tc := range []struct {
+		name        string
+		routePath   string
+		requestPath string
+		body        string
+		title       string
+	}{
+		{
+			name: "run script", routePath: "/api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId",
+			requestPath: "/api/v1/business/cmdb/hosts/42/scripts/commands/9",
+			body:        `{"params":{"value":"` + sentinel + `"}}`, title: "cmdb.script.run.command.title",
+		},
+		{
+			name: "create script", routePath: "/api/v1/business/cmdb/scripts",
+			requestPath: "/api/v1/business/cmdb/scripts",
+			body:        `{"key":"audit-demo","name":"Audit","kind":"command","body":"echo ` + sentinel + `"}`,
+			title:       "cmdb.script.create.title",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+			engine.Use(func(c *gin.Context) {
+				c.Set("userID", uint64(7))
+				tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+				c.Next()
+			})
+			engine.POST(tc.routePath, func(c *gin.Context) {
+				common.SetAuditMetadata(c, tc.title, common.BusinessOther)
+				common.Success(c, gin.H{"ok": true})
+			})
+			body := &readCountingBody{reader: strings.NewReader(tc.body)}
+			req := httptest.NewRequest(http.MethodPost, tc.requestPath, body)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Request-ID", "script-audit-"+strings.ReplaceAll(tc.name, " ", "-"))
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			if recorder.Code != http.StatusOK || body.reads != 0 {
+				t.Fatalf("status=%d reads=%d", recorder.Code, body.reads)
+			}
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			middleware.ShutdownOperationLog(shutdownCtx)
+			cancel()
+			requestID := recorder.Header().Get(common.HeaderRequestID)
+			var row middleware.SystemLogOper
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+				if err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("script audit row not written: %v", err)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			serialized := strings.Join([]string{row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg}, "|")
+			if strings.Contains(serialized, sentinel) {
+				t.Fatal("script parameter body leaked into Base Audit operation log")
+			}
+			if row.OperURL != tc.routePath {
+				t.Fatalf("unexpected audit route template: %q", row.OperURL)
+			}
+		})
 	}
 }
 

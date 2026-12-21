@@ -813,7 +813,7 @@ CMDB 模块需要以下 seed：
 - 新权限键：`business:cmdb:host:command-exec`（执行单机命令）、`business:cmdb:host:inspect`（发起巡检）、`business:cmdb:host:history`（查看统一运维历史与巡检历史详情）；后端路由绑定、菜单 seed、前端 permissions 声明、五语言 locale/fallback 与后端 i18n seed 保持一致。
 - 新路由注册 Base `requestlimits`（命令/巡检 POST body ≤64 KiB、timeout 覆盖命令最大时长 + 5 秒；历史 GET 60 秒）与 metadata-only Audit 策略，中间件不读取/不落盘命令请求体；授权处理器写入 `SafeMetadata` 租户/操作者归因，按 `common.Success/Fail` 记录 outcome。远程事件仍由 `remote.Recorder` 记录，审计/事件/日志不得包含命令内容或输出。
 - 迁移 `000056_cmdb_host_operations` 创建命令执行与巡检运行表；`AutoMigrate` 在测试与启动路径保持幂等。`business-overlay.json` 与生成迁移副本同步。
-- 范围外且显式延期：脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）；批量命令/批量巡检已由 Phase 4 第一批实现（见 #19）。
+- 范围外且显式延期：定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）；批量命令/批量巡检已由 Phase 4 第一批实现（见 #19），脚本市场与命令/巡检 DSL 已由 Phase 4 第二批实现（见 #20）。
 - 真实 Linux 验收（OpenSSH）：共享靶机覆盖非破坏性命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed；专用隔离 Docker Linux 靶机覆盖破坏性/故障注入验收（见 #18）。
 
 # 18. Phase 3 收尾：流式下载、受限角色 E2E 与隔离靶机故障注入验收
@@ -834,7 +834,7 @@ CMDB 模块需要以下 seed：
 
 ## 18.4 后续独立阶段
 
-- 脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围；批量命令/批量巡检见 #19。
+- 定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围；批量命令/批量巡检见 #19，脚本市场与命令/巡检 DSL 见 #20。
 
 # 19. 批量命令与批量巡检（Phase 4 第一批）
 
@@ -864,4 +864,36 @@ CMDB 模块需要以下 seed：
 ## 19.5 验证与显式范围
 
 - 后端单元/处理器/真实 MySQL 路由/limits/Audit 测试、前端单测与真实后端 Playwright smoke（两主机无凭据批量失败闭环、错误/输出/检查项展示、390 截图）；本地 Docker 专用隔离 Linux 双主机真实批量命令/巡检（两台成功、部分失败隔离、真实超时、历史仅元数据、容器与临时资源清理）。
-- 本阶段之后的脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段。
+- 定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
+
+# 20. 脚本市场与命令/巡检 DSL（Phase 4 第二批）
+
+## 20.1 模块边界
+
+- 新增 `cmdb/script`（`model/dto/dsl/service/handler`）：租户脚本 CRUD、只读内置脚本 seed、参数 schema 校验与 `{{key}}` 模板安全渲染；命令脚本直接复用 `command.Service.Execute`，巡检脚本直接复用 `inspection.Service.RunCustom`，不复制远程访问、凭据解析、Host Key 校验、并发/输出上限或运维历史实现。
+- `cmdb/inspection` 新增 `RunCustom`：只解析有界声明式检查并逐项调用既有 `CommandProvider`，复用目标解析、`Run` 历史表与元数据落库；仅保存检查状态与固定摘要，不保存原始输出、渲染命令或参数值。
+- 迁移 `000057_cmdb_script_marketplace` 创建 `biz_cmdb_script`（`tenant_id`、`key`、`name`、`description`、`kind`、`is_builtin`、`body`、`parameters` JSON、`checks` JSON、`timeout_seconds`、`status`、`version`、审计时间与操作者，唯一键 `(tenant_id,key)`），双副本与 `business-overlay.json businessMigrations` 同步；迁移不保存命令输出/参数运行值/凭据。`pantheon-base` 不包含脚本市场或 DSL 逻辑；仅追加 Ops overlay 组件白名单键，不改系统域逻辑。
+
+## 20.2 API、权限与限制
+
+- `/api/v1/business/cmdb/scripts` `GET/POST`，`/scripts/:id` `GET/PUT/DELETE`；新增权限键 `business:cmdb:script:view/create/update/delete`，菜单 `/business/cmdb/script`、组件 `business/cmdb/script/CmdbScriptList` 与权限/动作 seed 同步。
+- `POST /api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId` 与 `.../inspections/:scriptId` 分别复用 `business:cmdb:host:command-exec` 与 `business:cmdb:host:inspect`；脚本 CRUD 与执行路由均注册 metadata-only Base Audit 与租户/操作者 `SafeMetadata`，请求体不进入 Audit。处理器额外要求 `business:cmdb:script:view` 与执行权限，匹配前端入口显隐；租户自定义巡检脚本可声明任意检查命令，因此除 `host:inspect` 外还要求 `host:command-exec`（内置只读巡检脚本仅需 `script:view + host:inspect`）。
+- `requestlimits`：脚本 CRUD 请求体 ≤64 KiB、超时 10 秒；命令脚本执行请求体 ≤64 KiB、超时 `CommandMaxDuration + 5s`；巡检 DSL 请求体 ≤64 KiB、超时 3 分钟（覆盖 5 项检查 × 30 秒上限与持久化余量）。
+- `is_builtin=true`（`tenant_id=0`）为全局可见只读内置脚本（`uptime`、`disk-usage`、`service-status`、`linux-readiness`），不可修改/删除（`business.cmdb.script.builtinReadonly`）。普通租户脚本按 `tenant_id` 隔离，跨租户列表/详情/更新/删除不可见/返回 `business.cmdb.script.notFound`；单租户/compat 模式（请求租户上下文为 0）的平台管理员自定义脚本保存为 `tenant_id=0,is_builtin=false`，保持可编辑/删除且不暴露给 `tenant_id>0` 租户。`key` 需匹配 `^[a-z][a-z0-9_-]{0,47}$` 且在可见范围（内置 + 当前租户）唯一。
+
+## 20.3 DSL、执行语义与数据边界
+
+- 参数定义最多 20 个，类型支持 `string/number/boolean/enum`；支持 `required/default/pattern/min/max/options/maxLength(≤500)/description`；`enum` 选项 1–50 且唯一并满足参数 `maxLength`，`pattern` 需为可编译且不匹配空串的正则；模板占位符仅允许 `{{key}}` 且必须已声明，被模板引用的参数必须 `required` 或声明非空 `default`，禁止孤立 `{{`/`}}`、NUL 与控制字符（body 允许换行/制表）。规范化定义（含参数/检查 JSON 与 body）≤48 KiB，确保规范请求体处于 64 KiB 路由上限内；更新操作拒绝修改既有脚本的 `key` 与 `kind`。
+- 命令脚本 body 去空白后非空、≤8 KiB，默认超时 30 秒（范围 1–60）；巡检脚本 checks 1–5 项、唯一 ID `^[a-z][a-z0-9_-]{0,31}$`、检查命令 ≤2 KiB、`expectExitCode` 默认 0（0–255）、`expectContains` ≤256 字节、可选 `warnOnly`，默认超时 15 秒（范围 1–30）。
+- 运行参数仅接受已声明 key，缺失必填/类型不符/范围/枚举/正则失败分别返回稳定错误 key；字符串/枚举值先校验再按 POSIX 单引号转义（`'` → `'\''`），数字/布尔以规范文本替换；渲染后命令 ≤8 KiB。命令执行直接委托 `command.Service.Execute`，stdout/stderr 仅本次响应返回且不落库；巡检逐项经 `CommandProvider` 执行，任一项执行失败/截断 fail-closed，历史仅保存检查状态与固定摘要（`exit N`、`exit N (expected M)`、`exit N, expected output matched/not found`）与 `profile=dsl:<key>`，非 Linux 主机沿用 `unsupportedOS` 拒绝。
+
+## 20.4 前端脚本市场与工作台执行弹窗
+
+- 新增 `/business/cmdb/script` `CmdbScriptList`：汇总指标/治理抽屉、关键词+类型+状态搜索、标准批量/新增操作条、表格展示标识/名称/类型/来源/状态/超时/版本/描述/更新时间；内置脚本标记只读并隐藏编辑/删除，租户脚本按权限显示编辑/删除。
+- `CmdbScriptFormModal` 支持新增/编辑（编辑锁定 key 与 kind）、命令体/状态/超时表单、参数定义编辑器（类型/必填/默认值/正则/长度/枚举/min/max）、检查项编辑器（ID/名称/命令/期望退出码/期望输出/仅警告），提交前客户端校验与统一错误 Alert；五语言模块 locale、fallback 与后端 seed 同步，1440/390 无溢出且无原始 i18n key。
+- 主机详情工作台新增“执行脚本”入口，仅当具备 `business:cmdb:script:view` 且具备 `command-exec` 或 `inspect` 时显示；`CmdbScriptRunModal` 加载启用脚本并按命令/巡检权限分组展示（无 `command-exec` 时仅展示内置巡检脚本，租户自定义巡检脚本隐藏），按参数定义生成必填/类型/枚举/布尔/数字控件并做字段级校验，运行异常内联展示；运行期间禁用脚本选择与参数控件并中止在途请求，避免结果错配；命令脚本响应展示临时 stdout/stderr，巡检脚本响应复用既有检查结果表与状态汇总；API 显式设置 70 秒（命令上限 60 秒+余量）与 160 秒（5×30 秒+余量）超时并关闭全局错误 toast，关闭后刷新运维历史。
+
+## 20.5 验证与显式范围
+
+- 后端 DSL/服务/处理器/真实 MySQL 测试与 CGO `-race`，前端 type-check/lint/unit/build（含 `scriptDsl`/`scriptApi` 单测），真实后端 Playwright CMDB smoke（脚本市场 CRUD/搜索/内置只读/受限角色只读、参数/检查编辑、工作台脚本失败闭环与历史刷新、1440/390 截图），本地 Docker 隔离 Linux 真实脚本命令/巡检 DSL/参数注入防护/历史元数据验收。
+- 定时任务中心、Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。

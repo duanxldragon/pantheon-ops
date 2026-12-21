@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/requestlimits"
 )
@@ -103,6 +104,53 @@ func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
 			policy: requestlimits.Policy{
 				MaxBodyBytes: 64 << 10,
 				Timeout:      batch.MaxRequestDuration,
+			},
+		},
+		{
+			method:   "GET",
+			template: cmdbScriptsRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "GET",
+			template: cmdbScriptDetailRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "POST",
+			template: cmdbScriptsRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "PUT",
+			template: cmdbScriptDetailRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "DELETE",
+			template: cmdbScriptDetailRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostScriptCommandRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      normalized.CommandMaxDuration + 5*time.Second,
+			},
+		},
+		{
+			method:   "POST",
+			template: cmdbHostScriptInspectRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      script.MaxInspectionRequestDuration,
 			},
 		},
 	}

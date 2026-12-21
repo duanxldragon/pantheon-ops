@@ -364,26 +364,53 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 
 ### 5.3 CMDB Phase 3 Second Batch Command, Inspection and History Keys
 
-| Key                                        | 说明                                                  |
-| :----------------------------------------- | :---------------------------------------------------- |
-| `business.cmdb.command.required`           | 命令内容为空                                          |
-| `business.cmdb.command.invalid`            | 命令参数或超时范围无效                                |
-| `business.cmdb.command.tooLong`            | 命令文本超过 8 KiB 上限                               |
-| `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                    |
-| `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）            |
-| `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                      |
-| `business.cmdb.batch.hostsRequired`        | 批量请求未选择任何主机                                |
-| `business.cmdb.batch.tooManyHosts`         | 批量请求主机数超过 20 台上限                          |
-| `business.cmdb.batch.invalidHost`          | 批量主机列表包含 0 或重复主机 ID                      |
-| `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                       |
-| `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                   |
-| `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                        |
-| `business.cmdb.inspection.outputTruncated` | 巡检输出超过命令输出上限                              |
-| `business.cmdb.inspection.historyFailed`   | 巡检前元数据保存失败，巡检未执行                      |
-| `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote |
-| `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                          |
+| Key                                        | 说明                                                    |
+| :----------------------------------------- | :------------------------------------------------------ |
+| `business.cmdb.command.required`           | 命令内容为空                                            |
+| `business.cmdb.command.invalid`            | 命令参数或超时范围无效                                  |
+| `business.cmdb.command.tooLong`            | 命令文本超过 8 KiB 上限                                 |
+| `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                      |
+| `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）              |
+| `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                        |
+| `business.cmdb.batch.hostsRequired`        | 批量请求未选择任何主机                                  |
+| `business.cmdb.batch.tooManyHosts`         | 批量请求主机数超过 20 台上限                            |
+| `business.cmdb.batch.invalidHost`          | 批量主机列表包含 0 或重复主机 ID                        |
+| `business.cmdb.script.notFound`            | 脚本不存在或不在当前租户/可见范围                       |
+| `business.cmdb.script.keyRequired`         | 脚本标识为空                                            |
+| `business.cmdb.script.keyInvalid`          | 脚本标识格式非法                                        |
+| `business.cmdb.script.keyImmutable`        | 更新时尝试修改已创建脚本的标识                          |
+| `business.cmdb.script.kindImmutable`       | 更新时尝试修改已创建脚本的类型                          |
+| `business.cmdb.script.definitionTooLong`   | 规范化脚本定义超过 48 KiB 上限（保证 ≤64 KiB 请求预算） |
+| `business.cmdb.script.keyExists`           | 脚本标识在当前租户/内置范围内已存在                     |
+| `business.cmdb.script.nameRequired`        | 脚本名称为空                                            |
+| `business.cmdb.script.nameTooLong`         | 脚本名称超长或含控制字符                                |
+| `business.cmdb.script.descriptionTooLong`  | 脚本描述超长或含控制字符                                |
+| `business.cmdb.script.kindInvalid`         | 脚本类型不是 command/inspection                         |
+| `business.cmdb.script.bodyRequired`        | 命令脚本模板为空                                        |
+| `business.cmdb.script.bodyTooLong`         | 命令脚本模板超过 8 KiB                                  |
+| `business.cmdb.script.bodyInvalid`         | 命令模板含未声明/非法占位符或禁止内容                   |
+| `business.cmdb.script.parametersInvalid`   | 参数定义数量/键/类型/正则/范围非法                      |
+| `business.cmdb.script.checksInvalid`       | 巡检检查项数量/ID/命令/占位符非法                       |
+| `business.cmdb.script.timeoutInvalid`      | 脚本超时超出命令 1–60 / 巡检 1–30 秒范围                |
+| `business.cmdb.script.statusInvalid`       | 脚本状态不是 active/disabled                            |
+| `business.cmdb.script.builtinReadonly`     | 尝试修改或删除只读内置脚本                              |
+| `business.cmdb.script.disabled`            | 脚本已停用，不能执行                                    |
+| `business.cmdb.script.kindMismatch`        | 脚本类型与执行入口不匹配                                |
+| `business.cmdb.script.paramRequired`       | 运行缺少必填脚本参数                                    |
+| `business.cmdb.script.paramInvalid`        | 运行参数未声明或值非法                                  |
+| `business.cmdb.script.paramType`           | 运行参数类型不匹配                                      |
+| `business.cmdb.script.paramRange`          | 运行参数超出长度/枚举/数值范围                          |
+| `business.cmdb.script.renderedTooLong`     | 渲染后命令超过 8 KiB 上限                               |
+| `business.cmdb.inspection.invalidCustom`   | 巡检 DSL 请求无效或超过检查/超时上限                    |
+| `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                         |
+| `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                     |
+| `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                          |
+| `business.cmdb.inspection.outputTruncated` | 巡检输出超过命令输出上限                                |
+| `business.cmdb.inspection.historyFailed`   | 巡检前元数据保存失败，巡检未执行                        |
+| `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote   |
+| `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                            |
 
-这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；脚本参数运行值、渲染后命令与巡检 DSL 原始输出同样不进入持久化/日志/Audit，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
 
 ## 6. 变更规则
 

@@ -50,6 +50,13 @@ type BizScope = {
   hostCount?: number;
 };
 
+type CmdbScript = {
+  id: number;
+  key: string;
+  name: string;
+  builtin: boolean;
+};
+
 test.beforeEach(() => {
   // Cold Vite transforms and multi-role cleanup on slower local hosts can exceed
   // Playwright's 30s default; keep assertions unchanged with a wider bound.
@@ -98,6 +105,16 @@ async function cleanupCmdbFixture(request: APIRequestContext, headers: Record<st
     for (const scope of payload.data?.items ?? []) {
       if (scope.code.includes(token) || scope.name.includes(token)) {
         await request.delete(`${apiBaseUrl}/business/bizscope/${scope.id}`, { headers });
+      }
+    }
+  }
+
+  const scriptListResp = await request.get(`${apiBaseUrl}/business/cmdb/scripts`, { headers });
+  if (scriptListResp.ok()) {
+    const payload = (await scriptListResp.json()) as ApiEnvelope<CmdbScript[]>;
+    for (const script of payload.data ?? []) {
+      if (!script.builtin && (script.key.includes(token) || script.name.includes(token))) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/scripts/${script.id}`, { headers });
       }
     }
   }
@@ -609,7 +626,36 @@ test.describe('CMDB Host Management', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('script marketplace page loads built-in read-only scripts without raw i18n keys', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    await page.goto('/business/cmdb/script', { waitUntil: 'networkidle' });
+    await expect(page.locator('.page-container:not([data-testid="route-content-fallback"]):visible')).toBeVisible();
+    await expect(page.locator('.governance-summary-bar')).toBeVisible();
+    await expect(page.locator('.search-toolbar')).toBeVisible();
+    await expect(page.locator('.table-batch-action-bar')).toBeVisible();
+    await expect(page.getByRole('button', { name: '新增' })).toBeVisible();
+    const uptimeRow = page.getByRole('row').filter({ hasText: '系统运行时间' }).first();
+    await expect(uptimeRow).toBeVisible();
+    await expect(uptimeRow.getByText('只读', { exact: true })).toBeVisible();
+    await expect(uptimeRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
+    await expect(uptimeRow.getByRole('button', { name: '删除' })).toHaveCount(0);
+    await expectNoVisibleCmdbI18nKeys(page);
+    await page.screenshot({ path: testInfo.outputPath('cmdb-script-marketplace.png'), fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('cmdb pages stay within a phone viewport', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/business/cmdb/host', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
@@ -629,9 +675,21 @@ test.describe('CMDB Host Management', () => {
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('cmdb-label-management-list-mobile.png'), fullPage: true });
 
+    await page.goto('/business/cmdb/script', { waitUntil: 'networkidle' });
+    await expect(page.locator('.governance-summary-bar')).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: '系统运行时间' }).first()).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1),
+      )
+      .toBe(true);
+    await expectNoVisibleCmdbI18nKeys(page);
+    await page.screenshot({ path: testInfo.outputPath('cmdb-script-marketplace-mobile.png'), fullPage: true });
+
     await page.goto('/business/business-scope', { waitUntil: 'networkidle' });
     await expect(page.locator('.governance-summary-bar')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('bizscope-list-mobile.png'), fullPage: true });
+    expect(consoleErrors).toEqual([]);
   });
 });
 
@@ -1353,6 +1411,7 @@ test.describe('CMDB Business API Smoke', () => {
         const workbenchTitle = page.locator('.form-section__title', { hasText: '运维工作台' });
         const historyForbidden = page.getByText('当前账号无权查看运维历史').first();
         const historyKind = page.locator('.cmdb-workbench-history__kind').first();
+        await expect(page.getByRole('button', { name: '执行脚本' })).toHaveCount(0);
 
         if (scenario.key === 'detail-only') {
           await expect(workbenchTitle).toHaveCount(0);
@@ -1453,6 +1512,313 @@ test.describe('CMDB Business API Smoke', () => {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers: cleanupHeaders });
       }
       await cleanupCmdbFixture(request, cleanupHeaders, token);
+    }
+  });
+
+  test('script marketplace CRUD, search, parameter/check editor and read-only built-ins work', async ({ page, request }, testInfo) => {
+    test.setTimeout(90_000);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `script-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    try {
+      await page.goto('/business/cmdb/script', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      const builtinRow = page.getByRole('row').filter({ hasText: '系统运行时间' }).first();
+      await expect(builtinRow).toBeVisible();
+      await expect(builtinRow.getByText('只读', { exact: true })).toBeVisible();
+      await expect(builtinRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
+      await expect(builtinRow.getByRole('button', { name: '删除' })).toHaveCount(0);
+
+      const waitAnyScriptList = () =>
+        page.waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            response.url().includes('/business/cmdb/scripts'),
+        );
+
+      const searchInput = page.locator('.search-toolbar input').first();
+      const emptySearch = waitAnyScriptList();
+      await searchInput.fill(token);
+      await emptySearch;
+      await expect(page.getByText('暂无匹配的脚本').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+
+      // Create one command script through the UI.
+      await page.getByRole('button', { name: '新增' }).click();
+      const createModal = page.locator('.arco-modal').last();
+      await expect(createModal).toBeVisible();
+      await createModal.locator('input[placeholder="uptime"]').fill(token);
+      await createModal.getByLabel('名称').fill(`${token}-cmd`);
+      await createModal.getByLabel('描述').fill('UI created command script');
+      await createModal.getByLabel('命令模板').fill('uptime');
+      const createResp = waitAnyScriptList();
+      await createModal.getByRole('button', { name: '新增' }).click();
+      await createResp;
+      await expect(createModal).toBeHidden();
+      let commandRow = page.getByRole('row').filter({ hasText: `${token}-cmd` }).first();
+      await expect(commandRow).toBeVisible();
+      await expect(commandRow.getByText('命令脚本')).toBeVisible();
+      await expect(commandRow.getByText('租户自定义')).toBeVisible();
+
+      // Edit the tenant script name and verify persisted version bump.
+      await commandRow.getByRole('button', { name: '编辑' }).click();
+      const editModal = page.locator('.arco-modal').last();
+      await expect(editModal).toBeVisible();
+      await editModal.getByLabel('名称').fill(`${token}-updated`);
+      const updateResp = waitAnyScriptList();
+      await editModal.getByRole('button', { name: '保存' }).click();
+      await updateResp;
+      await expect(editModal).toBeHidden();
+      commandRow = page.getByRole('row').filter({ hasText: `${token}-updated` }).first();
+      await expect(commandRow).toBeVisible();
+      const apiListResp = await request.get(`${apiBaseUrl}/business/cmdb/scripts?keyword=${token}`, { headers });
+      const apiList = await expectBusinessSuccess<Array<CmdbScript & { name: string; kind: string; body: string; version: number }>>(apiListResp);
+      expect(apiList.some((item) => item.name === `${token}-updated` && item.kind === 'command' && item.body === 'uptime' && item.version === 2)).toBeTruthy();
+
+      // Create one inspection script through the UI using the parameter/check editors.
+      await page.getByRole('button', { name: '新增' }).click();
+      const inspectionModal = page.locator('.arco-modal').last();
+      await expect(inspectionModal).toBeVisible();
+      await inspectionModal.locator('input[placeholder="uptime"]').fill(`${token}-insp`);
+      await inspectionModal.getByLabel('名称').fill(`${token}-insp`);
+      const kindItem = inspectionModal.locator('.arco-form-item').filter({ hasText: '脚本类型' }).first();
+      await kindItem.locator('.arco-select-view').click();
+      await page.locator('.arco-select-option:visible').filter({ hasText: '巡检脚本' }).click();
+      await expect(inspectionModal.getByText('巡检检查项')).toBeVisible();
+      await inspectionModal.getByRole('button', { name: '添加参数' }).click();
+      const paramCard = inspectionModal.locator('.cmdb-script-editor-card').first();
+      await paramCard.locator('label.cmdb-script-field').filter({ hasText: '参数标识' }).locator('input').fill('target');
+      await paramCard.locator('label.cmdb-script-field').filter({ hasText: '默认值' }).locator('input').fill('/');
+      await inspectionModal.getByRole('button', { name: '添加检查项' }).click();
+      const checkCard = inspectionModal.locator('.cmdb-script-editor-card').filter({ hasText: '检查项 1' }).first();
+      await checkCard.locator('label.cmdb-script-field').filter({ hasText: '检查标识' }).locator('input').fill('root');
+      await checkCard.locator('label.cmdb-script-field').filter({ hasText: '检查命令' }).locator('input').fill('test -r {{target}}');
+      const inspectionResp = waitAnyScriptList();
+      await inspectionModal.getByRole('button', { name: '新增' }).click();
+      await inspectionResp;
+      await expect(inspectionModal).toBeHidden();
+      const inspectionRow = page.getByRole('row').filter({ hasText: `${token}-insp` }).first();
+      await expect(inspectionRow).toBeVisible();
+      await expect(inspectionRow.getByText('巡检脚本')).toBeVisible();
+      const inspectionDetailResp = await request.get(`${apiBaseUrl}/business/cmdb/scripts?keyword=${token}-insp`, { headers });
+      const inspectionList = await expectBusinessSuccess<Array<CmdbScript & { kind: string; parameters: Array<{ key: string }>; checks: Array<{ id: string; command: string }> }>>(inspectionDetailResp);
+      expect(inspectionList).toHaveLength(1);
+      expect(inspectionList[0].kind).toBe('inspection');
+      expect(inspectionList[0].parameters.map((item) => item.key)).toEqual(['target']);
+      expect(inspectionList[0].checks).toEqual([
+        expect.objectContaining({ id: 'root', command: 'test -r {{target}}' }),
+      ]);
+
+      // Delete both tenant scripts through the UI confirmation.
+      await commandRow.getByRole('button', { name: '删除' }).click();
+      const commandPop = page.locator('.arco-popconfirm:visible').last();
+      await expect(commandPop).toBeVisible();
+      const commandDeleteResp = waitAnyScriptList();
+      await commandPop.getByRole('button', { name: '删除' }).click();
+      await commandDeleteResp;
+      await expect(page.getByRole('row').filter({ hasText: `${token}-updated` })).toHaveCount(0);
+
+      await inspectionRow.getByRole('button', { name: '删除' }).click();
+      const inspectionPop = page.locator('.arco-popconfirm:visible').last();
+      await expect(inspectionPop).toBeVisible();
+      const inspectionDeleteResp = waitAnyScriptList();
+      await inspectionPop.getByRole('button', { name: '删除' }).click();
+      await inspectionDeleteResp;
+      await expect(page.getByText('暂无匹配的脚本').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-script-marketplace-crud.png'), fullPage: true });
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('script marketplace hides write actions for a view-only restricted role', async ({ page, request }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const admin = await loginByApi(request, adminCredentials);
+    const adminHeaders = apiRequestHeaders(admin);
+    const adminVerified = await verifiedApiHeaders(request, admin);
+    const token = `script-restricted-${Date.now()}`;
+    const createdUsers: number[] = [];
+    const createdRoles: number[] = [];
+    try {
+      const menuResponse = await request.get(`${apiBaseUrl}/system/menu/tree`, { headers: adminHeaders });
+      const menuPayload = (await menuResponse.json()) as ApiEnvelope<Array<{
+        id: number;
+        path?: string;
+        children?: Array<{ id: number; path?: string; children?: unknown[] }>;
+      }>>;
+      const findMenuId = (nodes: Array<{ id: number; path?: string; children?: Array<{ id: number; path?: string; children?: unknown[] }> }>): number | undefined => {
+        for (const node of nodes) {
+          if (node.path === '/business/cmdb/script') return node.id;
+          const child = node.children ? findMenuId(node.children as typeof nodes) : undefined;
+          if (child) return child;
+        }
+        return undefined;
+      };
+      const scriptMenuId = findMenuId(menuPayload.data || []);
+      expect(scriptMenuId).toBeTruthy();
+      const role = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/role`, {
+          headers: adminVerified,
+          data: {
+            roleName: `${token}-role`,
+            roleKey: `${token}-role`,
+            dataScope: 'dept',
+            menuIds: [scriptMenuId],
+            permissionKeys: ['business:cmdb:script:view'],
+            sort: 99,
+            status: 1,
+          },
+        }),
+      );
+      createdRoles.push(role.id);
+      const credentials = { username: `${token}-user`, password: `Rt!${randomUUID()}` };
+      const user = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/user`, {
+          headers: adminVerified,
+          data: {
+            ...credentials,
+            nickname: credentials.username,
+            roleIds: [role.id],
+            status: 1,
+          },
+        }),
+      );
+      createdUsers.push(user.id);
+      await page.addInitScript(() => {
+        try {
+          globalThis.localStorage?.removeItem('pantheon_auth_user');
+        } catch {
+          // Ignore opaque-origin storage failures.
+        }
+      });
+      await page.context().clearCookies();
+      const restrictedLogin = await loginByApi(page.request, credentials);
+      await installClientSession(page, restrictedLogin);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/cmdb/script', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: '系统运行时间' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: '新增' })).toHaveCount(0);
+      const builtinRow = page.getByRole('row').filter({ hasText: '系统运行时间' }).first();
+      await expect(builtinRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
+      await expect(builtinRow.getByRole('button', { name: '删除' })).toHaveCount(0);
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-script-marketplace-view-only.png'), fullPage: true });
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      for (const userId of createdUsers) {
+        await request.delete(`${apiBaseUrl}/system/user/${userId}`, { headers: adminVerified });
+      }
+      for (const roleId of createdRoles) {
+        await request.delete(`${apiBaseUrl}/system/role/${roleId}`, { headers: adminVerified });
+      }
+    }
+  });
+
+  test('host workbench runs built-in command and inspection scripts fail-closed and refreshes history', async ({ page, request }, testInfo) => {
+    test.setTimeout(90_000);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `script-run-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    let hostId = 0;
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.245.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      hostId = host.id;
+      await page.goto(`/business/cmdb/host/${host.id}`, { waitUntil: 'networkidle' });
+      const runEntry = page.getByRole('button', { name: '执行脚本' });
+      await expect(runEntry).toBeVisible();
+      await runEntry.click();
+      const modal = page.locator('.arco-modal').last();
+      await expect(modal).toBeVisible();
+      await expect(modal.getByText('目标主机').first()).toBeVisible();
+      await expect(modal.getByText(/原始命令与输出不会保存/).first()).toBeVisible();
+      const scriptSelect = modal.locator('.arco-select-view').first();
+      await expect(scriptSelect).toBeVisible();
+
+      await scriptSelect.click();
+      await page.locator('.arco-select-option:visible').filter({ hasText: '系统运行时间 (uptime)' }).click();
+      await expect(modal.getByText('该脚本无需参数，可直接运行')).toBeVisible();
+      await modal.getByRole('button', { name: '运行脚本' }).click();
+      await expect(modal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+
+      await scriptSelect.click();
+      await page.locator('.arco-select-option:visible').filter({ hasText: '磁盘使用率 (disk-usage)' }).click();
+      const pathInput = modal.locator('.cmdb-script-run-field').filter({ hasText: '路径' }).locator('input').first();
+      await expect(pathInput).toHaveValue('/');
+      await pathInput.fill('');
+      await modal.getByRole('button', { name: '运行脚本' }).click();
+      await expect(modal.getByText('缺少必填脚本参数').first()).toBeVisible();
+      await pathInput.fill('/var/log');
+      await modal.getByRole('button', { name: '运行脚本' }).click();
+      await expect(modal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+
+      await scriptSelect.click();
+      await page.locator('.arco-select-option:visible').filter({ hasText: 'Linux 基础就绪巡检 (linux-readiness)' }).click();
+      await expect(modal.getByText('该脚本无需参数，可直接运行')).toBeVisible();
+      await modal.getByRole('button', { name: '运行脚本' }).click();
+      await expect(modal.getByText('主机未配置远程访问凭据').first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-script-run.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(modal).toBeHidden();
+      await expect(page.locator('.cmdb-workbench-history__kind', { hasText: '单机命令' }).first()).toBeVisible();
+      await expect(page.locator('.cmdb-workbench-history__kind', { hasText: '主机巡检' }).first()).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(runEntry).toBeVisible();
+      await runEntry.click();
+      const mobileModal = page.locator('.arco-modal').last();
+      await expect(mobileModal).toBeVisible();
+      await expect(mobileModal.locator('.arco-select-view').first()).toBeVisible();
+      await expect
+        .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+        .toBe(true);
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-host-script-run-390.png'), fullPage: true });
+      await page.keyboard.press('Escape');
+      await expect(mobileModal).toBeHidden();
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      if (hostId) {
+        await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers });
+      }
+      await cleanupCmdbFixture(request, headers, token);
     }
   });
 });

@@ -23,6 +23,10 @@ const (
 	cmdbHostBatchCommandsPath       = "/api/v1/business/cmdb/hosts/batch/commands"
 	cmdbHostBatchInspectionsPath    = "/api/v1/business/cmdb/hosts/batch/inspections"
 	cmdbHostHistoryRoutePath        = "/api/v1/business/cmdb/hosts/:id/operations/history"
+	cmdbScriptsRoutePath            = "/api/v1/business/cmdb/scripts"
+	cmdbScriptDetailRoutePath       = "/api/v1/business/cmdb/scripts/:id"
+	cmdbHostScriptCommandRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId"
+	cmdbHostScriptInspectRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/inspections/:scriptId"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -82,10 +86,25 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:host:command-exec", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostCommandRoutePath},
 			{Method: "POST", Path: cmdbHostBatchCommandsPath},
+			{Method: "POST", Path: cmdbHostScriptCommandRoutePath},
 		}},
 		{Permission: "business:cmdb:host:inspect", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostInspectionRoutePath},
 			{Method: "POST", Path: cmdbHostBatchInspectionsPath},
+			{Method: "POST", Path: cmdbHostScriptInspectRoutePath},
+		}},
+		{Permission: "business:cmdb:script:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbScriptsRoutePath},
+			{Method: "GET", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:script:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbScriptsRoutePath},
+		}},
+		{Permission: "business:cmdb:script:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:script:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbScriptDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostInspectionDetailPath},
