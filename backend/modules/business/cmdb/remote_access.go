@@ -3,13 +3,16 @@ package cmdb
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/agent"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/recording"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
@@ -17,10 +20,18 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+// BackgroundRegistrar lets the composition root own remote-access background
+// task lifecycle (start, reverse-order stop, timeout and diagnostics).
+type BackgroundRegistrar interface {
+	AddStarter(name, moduleID string, start func(context.Context) error, stop func())
+	AddRunner(name, moduleID string, run func(context.Context), stop func())
+}
 
 // InitCmdbRemoteAccess wires the shared remote-access providers, CMDB WebShell
 // and host file manager routes under the authenticated/DataScoped CMDB group.
@@ -32,6 +43,7 @@ func InitCmdbRemoteAccess(
 	credentials remoteaccess.CredentialResolver,
 	recorder *remote.Recorder,
 	limits remoteaccess.Limits,
+	registrars ...BackgroundRegistrar,
 ) error {
 	if r == nil || db == nil || hostService == nil || credentials == nil || recorder == nil {
 		return errors.New("business.cmdb.remote.initInvalid")
@@ -68,6 +80,15 @@ func InitCmdbRemoteAccess(
 	if err := scheduleService.Migrate(); err != nil {
 		return err
 	}
+	agentService := agent.NewService(db)
+	if err := agentService.Migrate(); err != nil {
+		return err
+	}
+	recordingService := recording.NewService(db)
+	if err := recordingService.Migrate(); err != nil {
+		return err
+	}
+	webshellService.SetRecording(recordingService, webshell.RecordingPolicy{})
 
 	cmdb, err := contracts.TenantScopedBusinessGroup(r, cmdbRoutePath, contracts.BusinessTenantGroupOptions{
 		DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true,
@@ -75,7 +96,22 @@ func InitCmdbRemoteAccess(
 	if err != nil {
 		return err
 	}
-	webshell.NewHandler(webshellService).RegisterRoutes(cmdb)
+	webshellHandler := webshell.NewHandler(webshellService)
+	webshellHandler.SetRecordingPolicyResolver(func(c *gin.Context) webshell.RecordingPolicy {
+		if c == nil {
+			return webshell.RecordingPolicy{}
+		}
+		tenantCtx := tenant.FromGin(c)
+		if tenantCtx == nil {
+			return webshell.RecordingPolicy{}
+		}
+		policy := recordingService.Policy(c.Request.Context(), tenantCtx.TenantID)
+		return webshell.RecordingPolicy{Enabled: policy.Enabled, RetentionDays: policy.RetentionDays}
+	})
+	webshellHandler.RegisterRoutes(cmdb)
+	recordingHandler := recording.NewHandler(recordingService)
+	recordingHandler.SetHostResolver(hostService)
+	recordingHandler.RegisterRoutes(cmdb)
 	filemanager.NewHandler(fileService).RegisterRoutes(cmdb)
 	command.NewHandler(commandService).RegisterRoutes(cmdb)
 	inspection.NewHandler(inspectionService).RegisterRoutes(cmdb)
@@ -83,6 +119,24 @@ func InitCmdbRemoteAccess(
 	batch.NewHandler(batchService).RegisterRoutes(cmdb)
 	script.NewHandler(scriptService).RegisterRoutes(cmdb)
 	schedule.NewHandler(scheduleService).RegisterRoutes(cmdb)
+	agentHandler := agent.NewHandler(agentService)
+	agentHandler.RegisterRoutes(cmdb)
+	agentHandler.RegisterReportRoute(r)
+	if len(registrars) > 0 && registrars[0] != nil {
+		registrar := registrars[0]
+		registrar.AddStarter("cmdb-webshell-sessions", "business.cmdb",
+			func(context.Context) error { return nil },
+			func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				_ = webshellService.Shutdown(ctx)
+			})
+		registrar.AddRunner("cmdb-schedule-scheduler", "business.cmdb",
+			func(ctx context.Context) { scheduleService.RunLoop(ctx, schedule.DefaultTickInterval) }, nil)
+		registrar.AddRunner("cmdb-recording-retention", "business.cmdb",
+			func(ctx context.Context) { recordingService.RunRetention(ctx, time.Hour) }, nil)
+		return nil
+	}
 	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
 		return webshellService.Shutdown(ctx)
 	})
@@ -96,6 +150,21 @@ func InitCmdbRemoteAccess(
 		stopScheduler()
 		select {
 		case <-schedulerDone:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+	retentionCtx, stopRetention := context.WithCancel(context.Background())
+	retentionDone := make(chan struct{})
+	go func() {
+		defer close(retentionDone)
+		recordingService.RunRetention(retentionCtx, time.Hour)
+	}()
+	contracts.RegisterShutdownHook("cmdb-recording-retention", func(ctx context.Context) error {
+		stopRetention()
+		select {
+		case <-retentionDone:
 			return nil
 		case <-ctx.Done():
 			return ctx.Err()

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p1-settings-entry",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd frontend && npm run type-check && npm run check:menu-contract && npm run check:i18n-hardcode && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "type-check PASS；menu contract 54 菜单/63 路由/292 权限/60 组件键 PASS；i18n hardcode 467 文件 PASS；vite build 23.27s PASS。"
+    },
+    {
+      "command": "cd frontend && npx eslint src/modules/business/modulegovernance tests/unit/business/modulegovernance && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "eslint 0 issues；2026-12-23 收尾后 2 files / 5 tests PASS（governanceDsl 3 + 新增 routeGuardState 2）；type-check PASS。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23 19:20 报告 ok:true，19 步 PASS，含真实后端 Playwright module-governance smoke 2/2（admin 1440/390 四分区/停用确认/必需集成锁定/受限角色 403）并归档 7 张 ui/*.png 截图。"
+    }
+  ],
+  "knownGaps": [
+    "收尾编辑（routeGuard 空菜单完成态、启动隐藏菜单错误返回、录制/WinRM 修复）后的完整 verify:slice 复跑待补；定向前端 type-check/modulegovernance 5/5 与后端 opsinit/recording/host/webshell 测试已通过。",
+    "独立只读 Reviewer 子代理 5 轮迭代已执行；收尾修复后的再评审回执待补（Agent 工具不可用，修复已由单测覆盖）。",
+    "observability 既有测试依赖 Redis 127.0.0.1:26316（外部环境）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p1-settings-entry/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p1-settings-entry.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-settings-entry/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p1-settings-entry/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p1-settings-entry/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

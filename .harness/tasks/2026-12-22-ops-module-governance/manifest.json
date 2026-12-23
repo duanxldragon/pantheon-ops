@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-module-governance",
+  "title": "Pantheon Ops 模块化治理与可选集成改造（总控）",
+  "goal": "按 docs/reviews/pantheon-ops-module-governance-taskbook.md 分阶段治理 Pantheon Ops 业务模块化：先完成 P0 只读盘点与 ADR，再按 P1 建设模块治理模型/设置入口/组合根生命周期/CMDB-BizScope 解耦，随后完成 P2 K8s 与 Service/Deployment 等模块依赖治理，最后落地 P3 静态门禁与开发规范并同候选验收。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "childTasks": [
+    "2026-12-22-ops-mg-p0-baseline-inventory",
+    "2026-12-22-ops-mg-p0-dependency-lifecycle",
+    "2026-12-22-ops-mg-p0-decoupling-boundaries",
+    "2026-12-22-ops-mg-p0-adr",
+    "2026-12-22-ops-mg-p1-catalog-state",
+    "2026-12-22-ops-mg-p1-settings-entry",
+    "2026-12-22-ops-mg-p1-composition-root",
+    "2026-12-22-ops-mg-p1-cmdb-bizscope",
+    "2026-12-22-ops-mg-p2-k8s-decoupling",
+    "2026-12-22-ops-mg-p2-module-dependencies",
+    "2026-12-22-ops-mg-p3-governance-gates",
+    "2026-12-22-ops-mg-acceptance"
+  ],
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-module-governance.task.md",
+  "sourceRefs": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+    ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+  ],
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json",
+    "backend/modules/business/opsinit/opsinit.go",
+    "backend/modules/business/capability/capability.go"
+  ],
+  "scope": {
+    "in": [
+      "P0 只读盘点：仓库基线、模块资产清单、依赖矩阵、生命周期清单、CMDB/BizScope 与 K8s/CMDB 解耦分析、前后端注册一致性、设置边界与 ADR-001~004。",
+      "P1 模块治理：Module Catalog/desired 与 runtime 状态/依赖校验/集成配置/存储迁移、Ops 业务设置入口与权限菜单审计、组合根与后台任务生命周期改造、CMDB 与 BizScope 解耦。",
+      "P2 模块依赖治理：K8s 核心与 CMDB 子能力解耦、Service/Deployment/Observability/File Distribution/CICD 依赖分层与降级。",
+      "P3 长期治理：跨模块依赖治理、模块化静态检查、新模块/capability/后台任务/迁移/前后端注册规范与文档。",
+      "最终同候选验收矩阵、独立只读评审、STATUS/TASK_INDEX 与残留 gap 收口。"
+    ],
+    "out": [
+      "把 Ops 改造成微服务、拆仓或拆分独立部署单元；新建平行 Module Registry/DI Container/Plugin Framework；反射式任意包加载；把每个子目录都变成开关。",
+      "复用或改写 Base system/dynamicmodule 作为 Ops 业务模块启停；复制 Base System Settings/IAM/审计/权限/公共 UI；直接修改 Base-owned 文件或锁定快照。",
+      "停用即删表/删数据/删源码/清理历史记录；运行时热卸载 Go 模块；未经 P0 证据直接拆分 CMDB/K8s。",
+      "在 Ops 设置页堆积所有模块业务参数；把密钥、密码、Token、私钥写入模块 Catalog 或普通设置字段。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-22-ops-module-governance/{manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-22-ops-module-governance.task.md",
+      ".harness/evidence/2026-12-22-ops-module-governance/{summary.md,commands.json,review.md,acceptance-matrix.md}"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "docs/reviews/pantheon-ops-module-governance-taskbook.md（只读输入，不修改）",
+      "历史归档 evidence",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 任务书 P0-1~P0-9 全部产出并完成独立评审，P0 门禁通过后才启动 P1 代码改造。",
+    "A2 任务书 P1-1~P1-16 全部落地：模块 Catalog/状态/集成配置/迁移、Ops 设置入口与权限审计、组合根与后台任务生命周期、CMDB/BizScope 解耦。",
+    "A3 任务书 P2 与 P3 全部落地：K8s 核心独立、Service/Deployment/Observability/FileDist/CICD 依赖与降级明确、跨模块依赖门禁与文档完成。",
+    "A4 任务书第 14 节最终验收标准逐项满足并形成同候选验收矩阵；独立只读评审无未解决 P0/P1；残留 gap 显式记录。",
+    "A5 默认配置下现有生产使用模块行为保持不变；停用不删表/删数据/删源码；Base 锁定快照未修改；overlay/共享漂移/继承/质量门禁全绿。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:intake -- --card .harness/tasks/<child-task-id>/intake-card.md --profile pantheon（每个子任务开工前）",
+      "npm run verify:slice -- --infra local --scope <scope>",
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./...",
+      "cd backend && go list -buildvcs=false -mod=readonly -deps -test ./... && go build ./... && golangci-lint run --new-from-rev=origin/main ...",
+      "cd frontend && npm run type-check && npm run lint && npm run test:unit && npm run build",
+      "npm run test:business-overlay && npm run check:business-overlay && npm run check:shared-design-contract",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "各阶段同候选真实 MySQL/Redis、真实后端与 Playwright smoke 证据；涉及模块停用/集成关闭的组合矩阵与跨租户/数据权限反例。",
+      "最终验收矩阵覆盖任务书第 11/14 节场景，记录实际命令、退出码、独立评审与维护者验收。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-module-governance/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-module-governance/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "按阶段与子任务顺序推进；先只读盘点与 ADR，P0 通过后才改业务代码；每阶段保持小 diff、可审查、可回退，复用既有 capability/Base 契约。",
+    "reviewerPosture": [
+      "对照任务书 In/Out、Base/Ops 边界与 P0 证据，挑刺 P0/P1 缺陷。",
+      "核对权限/租户/DataScope/审计/后台任务/迁移/overlay 同步与停用不删数据硬约束。",
+      "核对验证与证据真实性，未执行项必须显式记录。"
+    ]
+  },
+  "humanGates": [
+    "P0 产出（基线/清单/依赖矩阵/解耦分析/设置边界/ADR）完成后，由维护者审查通过后才启动 P1 代码改造。",
+    "涉及 Base 共享契约扩展时走 Base-first 并由正式 Foundation Release 消费；不直接修改 Base-owned 文件。",
+    "最终同候选视觉/功能验收与残留 gap 由维护者确认。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-module-governance/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-module-governance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-module-governance/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-module-governance/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-module-governance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

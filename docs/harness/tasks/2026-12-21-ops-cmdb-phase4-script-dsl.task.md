@@ -2,7 +2,7 @@
 title: CMDB Phase 4 第二批（脚本市场与命令/巡检 DSL）任务包
 doc_type: Remediation
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-21
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

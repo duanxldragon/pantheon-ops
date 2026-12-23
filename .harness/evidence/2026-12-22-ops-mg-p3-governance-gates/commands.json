@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p3-governance-gates",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "npm run check:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "module governance check passed（58 declared paths，rebuilt tree）。"
+    },
+    {
+      "command": "npm run test:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "6/6 用例通过（5 失败用例 + 1 干净夹具通过）。"
+    },
+    {
+      "command": "npm run check:checker-wiring && npm run check:business-overlay && npm run check:harness-encoding && npm run check:boundaries",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "checker-wiring 40 checkers / 39 wired / 1 exception / 0 unwired；overlay OK（58 paths）；encoding 0 findings / 6110 files；boundaries 0 findings。"
+    },
+    {
+      "command": "npm run check:business-foundation",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "包含 check:business-boundaries、check:business-overlay、check:business-ui-contract、check:shared-design-contract、check:module-governance 及对应测试全部通过。"
+    }
+  ],
+  "knownGaps": [
+    "CI workflow 未修改（门禁策略变更属维护者触点）；当前接入 package.json 的 check:module-governance 与 check:business-foundation。",
+    "独立只读 Reviewer 子代理未取得回执（执行器分类器间歇不可用，Agent 调用被拒绝）。",
+    "跨模块内部引用/写表规则继续复用既有 check-business-module-boundaries.mjs，未重复实现。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p3-governance-gates/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p3-governance-gates.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p3-governance-gates/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p3-governance-gates/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p3-governance-gates/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

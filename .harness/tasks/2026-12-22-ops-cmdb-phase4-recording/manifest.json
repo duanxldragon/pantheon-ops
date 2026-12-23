@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-cmdb-phase4-recording",
+  "title": "CMDB Phase 4 第五批：堡垒机录屏回放",
+  "goal": "交付 CMDB Phase 4 第五批：WebShell 会话录屏与回放。租户级录屏开关与保留期策略（CMDB 自有设置与权限），WebShell 创建时按租户策略开启录屏，终端输入/输出/resize 事件以 asciicast v2 格式增量记录并在会话关闭时用 AES-256-GCM 加密落库；提供元数据列表/详情、授权解密回放、保留期后台清理（纳入组合根生命周期）；前端主机工作台录屏弹窗支持历史列表、回放与策略配置；配套迁移 000060、权限/菜单/五语言 i18n、requestlimits、metadata-only Audit、文档/证据与独立评审。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-21-ops-cmdb-phase4-agent"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-recording.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/recording：Recording/Setting 单表模型与迁移 000060；租户级开关与保留期（默认禁用、保留 1–365 天，越界回落默认）；元数据列表/详情（不含密文与明文）；授权解密回放（asciicast v2）；过期清理 PurgeExpired 与 RunRetention 后台任务。",
+      "WebShell 集成：终端输入/输出/resize 事件增量记录（单会话 2 MiB 上限，超限截断标记 truncated；非法 UTF-8 丢弃），会话关闭加密落库；租户策略启用时才创建录制。",
+      "安全授权：列表/详情/回放路由在租户绑定的基础上必须经 host.HostService.ResolveRemoteTarget 做主机 DataScope 授权，无解析器时 fail-closed 返回 403；策略路由按租户隔离；全部路由 metadata-only Audit + requestlimits。",
+      "接线：权限 business:cmdb:host:recording / recording-config、菜单动作与中英文 seed、requestlimits、remote_audit；`cmdb-recording-retention` 纳入组合根生命周期/shutdown hook；迁移 000060 双副本 + overlay businessMigrations。",
+      "前端主机工作台“会话录屏”弹窗：按权限显隐；历史列表（状态/事件数/大小/时间/保留至）、回放终端（禁用输入的 xterm，按事件时间回放）、策略配置（仅 recording-config 可改开关与保留天数）；五语言模块 locale + fallback 同步。",
+      "后端/前端定向测试、完整切片 verify:slice（cmdb scoped smoke）、文档/证据与独立只读评审。"
+    ],
+    "out": [
+      "录屏内容导出、下载、搜索或多人共享；修改 pantheon-base 或共享系统域逻辑；非 WebShell 会话录制。",
+      "Windows WinRM（独立第六批任务）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/recording/{model.go,dto.go,service.go,handler.go,service_test.go,handler_test.go}",
+      "backend/modules/business/cmdb/webshell/recording.go",
+      "backend/modules/business/cmdb/migrations/000060_cmdb_webshell_recording.{up,down}.sql",
+      "backend/pkg/database/migrations/000060_cmdb_webshell_recording.{up,down}.sql",
+      "frontend/src/modules/business/cmdb/host/CmdbRecordingModal.tsx",
+      "docs/reviews/cmdb/CMDB-PHASE4-RECORDING-REPLAY-DESIGN.md",
+      ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/{commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{remote_access.go,permission_routes.go,request_limits.go,remote_audit.go,module.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go,seeds_test.go}",
+      "backend/modules/business/cmdb/webshell/{handler.go,service.go,ws_bridge.go}",
+      "backend/modules/business/opsinit/module_plan.go",
+      "business-overlay.json",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css,host/api.ts,host/CmdbHostWorkbench.tsx,host/CmdbHostDetail.tsx,locales/*.json}",
+      "frontend/src/i18n/resources/business/*.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "已发布迁移文件",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "录屏默认关闭（DefaultPolicy Enabled=false），仅在租户 Setting 开启后 WebShell CreateSession 才创建录制；保留天数限 1–365，越界回落 30 天。",
+    "终端内容仅在 Close 时经 secrets.Encrypt（AES-256-GCM，v1: 前缀）加密落库；列表/详情只返回元数据，不返回密文或明文；回放解密仅在授权请求内返回。",
+    "录制内容上限 2 MiB/会话，超限置 truncated 状态并停止追加；cols/rows 越界回落 80x24；非法 UTF-8 输入/输出事件丢弃。",
+    "列表/详情/回放处理器通过 HostResolver.ResolveRemoteTarget 做租户+DataScope 主机授权，未安装解析器时返回 403 permission.denied（fail-closed），跨租户/不可见主机按 host.notFound 映射 404。",
+    "后台清理 cmdb-recording-retention 由组合根 LifecycleManager 管理，并保留 shutdown hook 兜底。",
+    "策略路由 /recording/policy 为 CMDB 自有租户设置，不写入 Base system settings；凭据/终端内容不进入 Audit 或日志。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go build ./... && go test -count=1 -timeout 300s ./modules/business/cmdb/recording/... ./modules/business/cmdb/webshell/... ./modules/business/cmdb/host/...",
+      "cd frontend && npm run type-check && npm run build",
+      "cd frontend && npx vitest run tests/unit/business/cmdb",
+      "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict"
+    ],
+    "runtimeEvidence": [
+      "后端 recording 包测试覆盖策略边界/租户隔离、asciicast v2 加密存储与回放、保留期清理、越界截断、主机授权失败关闭与 DataScope 传递。",
+      "前端 CMDB 单测与真实后端 Playwright CMDB smoke 覆盖主机工作台录屏弹窗入口与既有页面回归。",
+      "verify:slice cmdb scoped 报告记录实际退出码。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现 CMDB 录屏回放，复用 WebShell 桥接、secrets 加密、host 主机授权与 Base 契约，不修改 Base。",
+    "reviewerPosture": [
+      "核对录制内容加密与不回显、租户策略隔离、主机 DataScope 授权 fail-closed、保留清理生命周期与无敏感内容进入 Audit/日志。",
+      "核对迁移/overlay/权限/seed/五语言同步与前端弹窗权限门控。"
+    ]
+  },
+  "humanGates": [
+    "维护者已同意按顺序交付 Phase 4 各阶段，本任务为第 5 阶段（录屏回放）；保留策略按维护者确认做成租户设置开关+保留天数。"
+  ],
+  "acceptanceCriteria": [
+    "A1 后端 recording 模型/策略/加密存储/回放/清理与 WebShell 录制集成完成，默认关闭、租户隔离。",
+    "A2 主机 scoped 录屏路由具备租户+DataScope 授权且 fail-closed；策略路由按租户隔离；全部路由 metadata-only Audit + requestlimits。",
+    "A3 迁移 000060 双副本+overlay、权限/菜单/五语言 i18n+seed 与前端录屏弹窗/回放/策略配置完整。",
+    "A4 定向后端测试、前端 type-check/build/单测与 verify:slice cmdb 通过；证据与文档同步。",
+    "A5 独立只读评审无未解决 P0/P1/P2；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-recording.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/plan.md",
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/EXECUTION_QUEUE.md"
+    ]
+  }
+}

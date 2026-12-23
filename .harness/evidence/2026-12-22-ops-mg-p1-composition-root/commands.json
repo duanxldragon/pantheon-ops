@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p1-composition-root",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "组合根、治理服务、observability、k8s backup 生命周期改动编译通过。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/opsinit/... ./modules/business/modulegovernance/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "opsinit 装配计划/生命周期/幂等/菜单测试与 modulegovernance 测试全部通过。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/k8s/rbac ./modules/business/k8s/secret ./modules/business/k8s/storage ./modules/business/k8s/sync",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "首次并发运行出现瞬时 build failed，单独复跑全部 PASS。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/observability/...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "仅既有 TestQueryPermitActualRedisActorAndTenantCaps 因 127.0.0.1:26316 Redis 不可达失败（外部环境依赖）；其余测试通过。"
+    },
+    {
+      "command": "cd backend && CGO_ENABLED=1 go test -race -count=1 -p 1 -timeout 600s ./modules/business/opsinit/... ./modules/business/modulegovernance/...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "本机 ThreadSanitizer 报 ERROR: ThreadSanitizer failed to allocate 0x5f00000 bytes (error code: 87)，与历史 TSan 环境问题一致；需重启或隔离 Linux 环境复跑。"
+    }
+  ],
+  "knownGaps": [
+    "CGO -race 在本机因 ThreadSanitizer 内存分配错误（error 87）无法运行，需隔离 Linux/WSL2 复跑。",
+    "verify:slice 隔离栈验证未执行。",
+    "独立只读 Reviewer 子代理未取得回执（执行器分类器间歇不可用，Agent 调用被拒绝）。",
+    "K8s rbac/sync 的 Start(context.Background()) 仍沿用既有模式（已有 Stop shutdown hook）；backup 与 observability 已接入统一生命周期/停机入口。",
+    "禁用 core 链路模块（bizscope/cmdb/k8s/service）的完整运行态回归未在隔离栈执行。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p1-composition-root/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p1-composition-root.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-composition-root/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p1-composition-root/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p1-composition-root/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

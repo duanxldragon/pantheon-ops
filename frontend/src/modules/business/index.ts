@@ -8,6 +8,7 @@ import { K8sModule } from './k8s';
 import { ObservabilityModule } from './observability';
 import { ServiceModule } from './service';
 import { BizScopeModule } from './bizscope';
+import { ModuleGovernanceModule } from './modulegovernance';
 import { registerOpsCommandPalette } from './shared/opsCommandPalette';
 
 registerOpsCommandPalette();
@@ -23,4 +24,5 @@ export const businessModules: ModuleConfig[] = [
   K8sModule,
   CICDModule,
   ObservabilityModule,
+  ModuleGovernanceModule,
 ];

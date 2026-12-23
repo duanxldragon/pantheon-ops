@@ -127,6 +127,7 @@ The following scripts are repo-specific and not part of the portable method:
 - `check-coverage.mjs` - unit-test coverage gate (Go cover profile / vitest coverage-summary via `--format json`).
 - `check-generated.mjs` - generated-artifact marker + drift gate (REPOSITORY_LAYOUT §7).
 - `check-inheritance-contract.mjs` - base-to-ops inheritance validation.
+- `check-module-governance.mjs` - Ops module governance static checks (overlay registration, migration pairing, component registries, catalog consistency, background Stop methods).
 - `check-structure-contract.mjs` - file placement + naming against REPOSITORY_LAYOUT.md (complements check-boundaries import rules).
 - `check-ui-quality-gate.mjs` - validates the canonical UI policy, CI integration, and post-adoption UI task evidence declarations.
 - `check-permission-contract.mjs` - permission model contract checks.

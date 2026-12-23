@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p2-module-dependencies",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/service ./modules/business/deploy ./modules/business/filedist ./modules/business/modulegovernance ./modules/business/opsinit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Service 依赖分层 gate、Deploy integration_disabled/无隐式 bizscope 回退、Filedist、治理与组合根测试通过。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/observability",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "新增 TestCreateTargetAllowsManualTargetWhenBizScopeIntegrationDisabled 通过；包级失败仅因既有 TestQueryPermitActualRedisActorAndTenantCaps 连接 127.0.0.1:26316 Redis 不可达。"
+    },
+    {
+      "command": "cd backend && CGO_ENABLED=1 go test -race -count=1 -p 1 -timeout 600s ./modules/business/service/... ./modules/business/deploy/... ./modules/business/observability/... ./modules/business/filedist/... ./modules/business/cicd/... ./modules/business/opsinit/...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "本机 ThreadSanitizer 报 ERROR: ThreadSanitizer failed to allocate 0x5f00000 bytes (error code: 87)，需隔离环境复跑。"
+    }
+  ],
+  "knownGaps": [
+    "CGO -race 在本机因 ThreadSanitizer 内存分配错误（error 87）无法运行，需隔离环境复跑。",
+    "observability 包级测试受既有 Redis 127.0.0.1:26316 外部环境不可达影响；新增集成 gate 测试已通过。",
+    "独立只读 Reviewer 子代理未取得回执（执行器分类器间歇不可用）。",
+    "Service BizScope 关闭时应用创建仍返回 integration_disabled（BizScope 作为 Service 应用作用域核心依赖）；如需完全无 BizScope 运行需后续设计。",
+    "File Distribution 仍直接 import cmdb 目标选择类型；Observability Init 仍保留 bizscope.Service 参数（兼容既有调用）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p2-module-dependencies/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p2-module-dependencies.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p2-module-dependencies/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p2-module-dependencies/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p2-module-dependencies/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

@@ -355,6 +355,38 @@ These keys carry only stable classifications and never return underlying SSH err
 
 These keys carry only stable classifications and never return underlying SSH errors, command text, command/inspection output, credentials, host-key fingerprints or target addresses; runtime script parameter values, rendered commands and raw inspection DSL output are likewise never persisted to history/logs/Audit, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
 
+### 5.5 CMDB Phase 4 Batch 4 Agent Management Keys
+
+| Key                                 | Meaning                                                                            |
+| :---------------------------------- | :--------------------------------------------------------------------------------- |
+| `business.cmdb.agent.notFound`      | Agent was not found or is outside the current tenant scope                         |
+| `business.cmdb.agent.nameRequired`  | Agent name is empty                                                                |
+| `business.cmdb.agent.nameInvalid`   | Agent name contains invalid control characters                                     |
+| `business.cmdb.agent.nameTooLong`   | Agent name exceeds 100 characters                                                  |
+| `business.cmdb.agent.nameExists`    | An agent with this name already exists in the tenant                               |
+| `business.cmdb.agent.hostRequired`  | No bound host was selected                                                         |
+| `business.cmdb.agent.hostNotFound`  | Bound host does not exist, was deleted, or is outside the current tenant/DataScope |
+| `business.cmdb.agent.hostRetired`   | Retired hosts cannot bind an agent or receive agent reports                        |
+| `business.cmdb.agent.hostBound`     | This host is already bound to another agent                                        |
+| `business.cmdb.agent.statusInvalid` | Agent status is not active or disabled                                             |
+| `business.cmdb.agent.unauthorized`  | Agent token is missing, malformed, unknown, or invalidated by rotation/deletion    |
+| `business.cmdb.agent.disabled`      | Agent is disabled and cannot report                                                |
+| `business.cmdb.agent.reportInvalid` | Report payload is invalid (fields, lengths, components or resources out of bounds) |
+
+These keys carry only stable classifications and never return plaintext tokens, token hashes, credentials, host addresses or underlying errors; report bodies and tokens never enter Audit/logs, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
+### 5.6 CMDB Phase 4 Batch 5/6 Recording Replay and WinRM Keys
+
+| Key                                          | Meaning                                                                      |
+| :------------------------------------------- | :--------------------------------------------------------------------------- |
+| `business.cmdb.recording.notFound`           | Session recording does not exist or is outside the current tenant/host scope |
+| `business.cmdb.recording.replayFailed`       | Failed to decrypt the session recording content                              |
+| `business.cmdb.recording.disabled`           | Session recording is disabled (reserved classification)                      |
+| `business.cmdb.collect.winrmTimeout`         | Windows host WinRM inventory collection timed out                            |
+| `business.cmdb.collect.winrmAuthUnsupported` | Windows host WinRM collection supports username/password authentication only |
+
+Recording keys carry only stable classifications and never return ciphertext, plaintext terminal content, credentials or underlying errors; terminal content is encrypted on close, and list/detail/replay/Audit/logs never expose unauthorized content. WinRM collection keys never return passwords, credentials, host addresses or underlying transport errors; credentials are ephemeral. 5-locale frontend resources/fallback stay synchronized.
+
 ## 6. Change Rules
 
 - update this appendix first when adding, renaming, or retiring a business error key

@@ -63,6 +63,7 @@ import { formatDateTime } from '../../../../core/format/dateTime';
 import { hostReliability } from './reliability';
 import { hostStatusTone, reliabilityStatusTone } from './statusTone';
 import CmdbHostForm from './CmdbHostForm';
+import { loadCmdbIntegrationState } from './integration';
 import CmdbBatchCommandModal from './CmdbBatchCommandModal';
 import CmdbBatchInspectionModal from './CmdbBatchInspectionModal';
 import type { BatchHostTarget } from './hostBatch';
@@ -346,6 +347,7 @@ export default function CmdbHostList() {
   const [editing, setEditing] = useState<HostRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
+  const [ownershipEnabled, setOwnershipEnabled] = useState(true);
   const [groupOptions, setGroupOptions] = useState<GroupFilterOption[]>([]);
   const [labelSchemas, setLabelSchemas] = useState<LabelSchemaRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
@@ -372,6 +374,20 @@ export default function CmdbHostList() {
   const canImport = hasPerm('business:cmdb:host:import');
   const canCommand = hasPerm('business:cmdb:host:command-exec');
   const canInspect = hasPerm('business:cmdb:host:inspect');
+  const canReadGovernance = hasPerm('business:module-governance:view');
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(async () => {
+      const state = await loadCmdbIntegrationState(canReadGovernance);
+      if (!cancelled) {
+        setOwnershipEnabled(state.ownershipEnabled);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadGovernance]);
 
   const loadData = useCallback(
     async (nextQuery = query) => {
@@ -790,6 +806,9 @@ export default function CmdbHostList() {
             </GovernanceRailToggleButton>
           }
         />
+        {!ownershipEnabled ? (
+          <Alert type="info" content={t('business.cmdb.host.bizscopeIntegrationDisabled')} />
+        ) : null}
         <SearchToolbar
           keyword={query.keyword || ''}
           keywordPlaceholder={t('common.keyword')}
@@ -842,22 +861,24 @@ export default function CmdbHostList() {
           }
           advancedFilters={
             <>
-              <Select
-                value={query.businessScopeId}
-                onChange={(value) => {
-                  setData([]);
-                  setTotal(0);
-                  updateQuery({ businessScopeId: value || undefined });
-                }}
-                placeholder={t('business.cmdb.host.businessScope')}
-                allowClear
-              >
-                {scopeOptions.map((item) => (
-                  <Select.Option key={item.id} value={item.id}>
-                    {item.name}
-                  </Select.Option>
-                ))}
-              </Select>
+              {ownershipEnabled ? (
+                <Select
+                  value={query.businessScopeId}
+                  onChange={(value) => {
+                    setData([]);
+                    setTotal(0);
+                    updateQuery({ businessScopeId: value || undefined });
+                  }}
+                  placeholder={t('business.cmdb.host.businessScope')}
+                  allowClear
+                >
+                  {scopeOptions.map((item) => (
+                    <Select.Option key={item.id} value={item.id}>
+                      {item.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              ) : null}
               <Select
                 value={query.groupId}
                 onChange={(value) => {
@@ -1128,6 +1149,7 @@ export default function CmdbHostList() {
       >
         <CmdbHostForm
           editing={editing}
+          ownershipEnabled={ownershipEnabled}
           onSubmit={handleFormSubmit}
           onCancel={() => {
             setVisible(false);

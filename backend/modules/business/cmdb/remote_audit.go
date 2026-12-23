@@ -38,5 +38,18 @@ func RegisterRemoteAuditRoutes() error {
 		{Method: "PATCH", Template: cmdbScheduleStateRoutePath},
 		{Method: "POST", Template: cmdbScheduleRunRoutePath},
 		{Method: "GET", Template: cmdbScheduleRunsRoutePath},
+		{Method: "GET", Template: cmdbAgentsRoutePath},
+		{Method: "GET", Template: cmdbAgentDetailRoutePath},
+		{Method: "POST", Template: cmdbAgentsRoutePath},
+		{Method: "PUT", Template: cmdbAgentDetailRoutePath},
+		{Method: "PATCH", Template: cmdbAgentStateRoutePath},
+		{Method: "POST", Template: cmdbAgentRotateRoutePath},
+		{Method: "DELETE", Template: cmdbAgentDetailRoutePath},
+		{Method: "POST", Template: cmdbAgentReportRoutePath},
+		{Method: "GET", Template: cmdbHostRecordingsRoutePath},
+		{Method: "GET", Template: cmdbHostRecordingDetailPath},
+		{Method: "GET", Template: cmdbHostRecordingReplayPath},
+		{Method: "GET", Template: cmdbRecordingPolicyPath},
+		{Method: "PUT", Template: cmdbRecordingPolicyPath},
 	})
 }

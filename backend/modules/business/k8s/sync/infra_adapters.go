@@ -94,9 +94,25 @@ type VMProbeConfig struct {
 // (`business_scope_id`, `label_values`, `owner`, `dept_id`, `remark`,
 // `lifecycle_state`) are NEVER overwritten.
 type VMProbeAdapter struct {
-	db     *gorm.DB
-	dialer DialFunc
-	cfg    VMProbeConfig
+	db                 *gorm.DB
+	dialer             DialFunc
+	cfg                VMProbeConfig
+	integrationEnabled func(string) bool
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (a *VMProbeAdapter) SetIntegrationEnabledChecker(checker func(string) bool) {
+	if a == nil {
+		return
+	}
+	a.integrationEnabled = checker
+}
+
+func (a *VMProbeAdapter) discoveryIntegrationEnabled() bool {
+	if a.integrationEnabled == nil {
+		return true
+	}
+	return a.integrationEnabled("k8s.cmdb.vm_discovery")
 }
 
 // NewVMProbeAdapter constructs a VM connectivity probe adapter.
@@ -125,6 +141,9 @@ func (a *VMProbeAdapter) SourceType() string {
 func (a *VMProbeAdapter) Discover(ctx context.Context, source *SyncSource) (*DiscoveryResult, error) {
 	if a.db == nil || source == nil {
 		return nil, errors.New("sync.vm.adapter_not_configured")
+	}
+	if !a.discoveryIntegrationEnabled() {
+		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 
 	var hosts []host.Host

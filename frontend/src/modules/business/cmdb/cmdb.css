@@ -318,3 +318,71 @@
     grid-column: auto;
   }
 }
+
+.cmdb-agent-name {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-agent-desc {
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-agent-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.cmdb-agent-token {
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__label {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-agent-token__input {
+  font-family: var(--p-font-family-mono, monospace);
+}
+
+.cmdb-agent-token__copy-row {
+  display: flex;
+  gap: var(--p-space-2);
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__copy-row .arco-input-wrapper {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cmdb-agent-token__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-1);
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__sample {
+  margin: 0;
+  padding: var(--p-space-3);
+  border-radius: var(--p-radius-md, 6px);
+  background: var(--ds-surface-subtle);
+  font-size: var(--p-font-size-caption);
+  overflow-x: auto;
+  white-space: pre;
+}

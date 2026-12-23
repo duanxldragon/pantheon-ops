@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p1-cmdb-bizscope",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/cmdb ./modules/business/cmdb/host ./modules/business/modulegovernance ./modules/business/opsinit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "新增 CMDB 无 BizScope 场景（核心 CRUD/无业务域导入成功、带业务域写入/导入返回 integration_disabled、历史业务域保留、租户隔离、gate 关闭阻断）与 capability Bind/Unbind/目标选择 integration_disabled 测试通过。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/modulegovernance src/modules/business/cmdb/host src/modules/business/k8s/install src/modules/business/k8s/featureStatus.ts tests/unit/business/modulegovernance tests/unit/business/cmdb/host/integration.test.ts tests/unit/business/k8s/featureStatus.test.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0 issues。"
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/cmdb/host/integration.test.ts tests/unit/business/k8s/featureStatus.test.ts tests/unit/business/modulegovernance/governanceDsl.test.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "3 files / 10 tests PASS（含 CMDB 集成映射 4 用例）。"
+    },
+    {
+      "command": "cd frontend && npm run check:menu-contract && npm run check:i18n-hardcode && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "menu-contract 54 菜单/63 路由/292 权限/60 组件键 PASS；i18n-hardcode 469 文件 PASS；vite build PASS。"
+    },
+    {
+      "command": "真实后端 Playwright CMDB smoke（集成关闭/开启 + 1440/390 截图）",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "隔离栈与 Playwright 尚未执行；ui/*.png 未产出。"
+    }
+  ],
+  "knownGaps": [
+    "真实后端 Playwright CMDB smoke 与 1440/390 渲染截图未执行。",
+    "CGO -race 在本机因 ThreadSanitizer 内存分配错误（error 87）无法运行，需隔离环境复跑。",
+    "verify:slice --scope cmdb 未执行。",
+    "独立只读 Reviewer 子代理未取得回执（执行器分类器间歇不可用）。",
+    "集成状态读取依赖 governance view 权限，无权限角色回退默认启用（API 仍独立校验）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p1-cmdb-bizscope/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p1-cmdb-bizscope.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-cmdb-bizscope/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p1-cmdb-bizscope/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p1-cmdb-bizscope/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

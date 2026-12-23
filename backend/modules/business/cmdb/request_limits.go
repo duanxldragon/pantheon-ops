@@ -34,6 +34,34 @@ func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
 		},
 		{
 			method:   "GET",
+			template: cmdbHostRecordingsRoutePath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostRecordingDetailPath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbHostRecordingReplayPath,
+			policy:   requestlimits.Policy{Timeout: shortTimeout},
+		},
+		{
+			method:   "GET",
+			template: cmdbRecordingPolicyPath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "PUT",
+			template: cmdbRecordingPolicyPath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "GET",
 			template: cmdbHostFilesRoutePath,
 			policy:   requestlimits.Policy{Timeout: shortTimeout},
 		},
@@ -212,6 +240,61 @@ func RegisterRemoteRequestLimits(limits remoteaccess.Limits) error {
 			policy: requestlimits.Policy{
 				MaxBodyBytes: 64 << 10,
 				Timeout:      schedule.MaxRunRequestDuration,
+			},
+		},
+		{
+			method:   "GET",
+			template: cmdbAgentsRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "GET",
+			template: cmdbAgentDetailRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "POST",
+			template: cmdbAgentsRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "PUT",
+			template: cmdbAgentDetailRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "PATCH",
+			template: cmdbAgentStateRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "POST",
+			template: cmdbAgentRotateRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
+			},
+		},
+		{
+			method:   "DELETE",
+			template: cmdbAgentDetailRoutePath,
+			policy:   requestlimits.Policy{Timeout: 10 * time.Second},
+		},
+		{
+			method:   "POST",
+			template: cmdbAgentReportRoutePath,
+			policy: requestlimits.Policy{
+				MaxBodyBytes: 64 << 10,
+				Timeout:      10 * time.Second,
 			},
 		},
 	}

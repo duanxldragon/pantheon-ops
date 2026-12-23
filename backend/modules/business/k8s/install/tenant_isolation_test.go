@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 	"github.com/gin-gonic/gin"
@@ -19,8 +21,22 @@ import (
 func TestInstallTenantIsolation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testmysql.Open(t)
-	if err := db.AutoMigrate(&Install{}); err != nil {
+	if err := db.AutoMigrate(&Install{}, &host.Host{}, &group.Group{}); err != nil {
 		t.Fatal(err)
+	}
+	for _, tenantID := range []uint64{11, 22} {
+		if err := db.Create(&host.Host{
+			TenantID:       tenantID,
+			Hostname:       "node",
+			IP:             "10.0.0.1",
+			SSHPort:        22,
+			OS:             "linux",
+			Status:         host.HostLifecyclePending,
+			LifecycleState: host.HostLifecyclePending,
+			StateVersion:   1,
+		}).Error; err != nil {
+			t.Fatalf("seed host for tenant %d: %v", tenantID, err)
+		}
 	}
 
 	router := gin.New()
@@ -34,7 +50,7 @@ func TestInstallTenantIsolation(t *testing.T) {
 		}
 		c.Next()
 	})
-	InitInstallModule(router.Group("/k8s"), db, nil)
+	InitInstallModule(router.Group("/k8s"), db, host.NewHostService(db))
 
 	call := func(method, path, tenantID string, body []byte) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, bytes.NewReader(body))

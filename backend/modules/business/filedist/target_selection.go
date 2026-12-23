@@ -155,8 +155,11 @@ type authorizedTargetRequest struct {
 
 func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *gorm.DB, req authorizedTargetRequest) ([]TargetConfig, *common.DataScopeReq, error) {
 	denied := common.NewForbidden(errPermissionDenied)
-	if ctx == nil || ctx.Err() != nil || tx == nil || req.actorID == 0 || s.authorizer == nil || s.targetSelection == nil || req.selection == nil || req.version == "" || len(req.targets) == 0 {
+	if ctx == nil || ctx.Err() != nil || tx == nil || req.actorID == 0 || s.authorizer == nil || req.selection == nil || req.version == "" || len(req.targets) == 0 {
 		return nil, nil, denied
+	}
+	if s.targetSelection == nil {
+		return nil, nil, errors.New("business.module_governance.integration_disabled")
 	}
 	scope, err := s.authorizer.AuthorizeFileDistribution(ctx, req.actorID, req.fileID, req.action)
 	if err != nil || scope == nil || scope.UserID != req.actorID {

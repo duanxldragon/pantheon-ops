@@ -107,11 +107,11 @@ LabelSchema 可以维护 `options` 作为 CMDB 业务域内的常用值清单。
 
 主机支持三种配置获取模式：
 
-| 模式           | 说明                                                                             | 当前状态 | 安全约束                           |
-| :------------- | :------------------------------------------------------------------------------- | :------- | :--------------------------------- |
-| **手动录入**   | 用户在表单中直接填写主机信息                                                     | 实现     | 无凭据风险                         |
-| **SSH 探测**   | 输入 SSH 凭据 → 连接 → 采集 (`lscpu`/`free`/`df`/`uname`) → 写入 CMDB → 凭据释放 | 实现     | 凭据仅存在于请求内存，不写库不落盘 |
-| **Agent 上报** | 主机侧 Agent 定期推送配置信息                                                    | 预留     | Token 认证、单向只读上报           |
+| 模式           | 说明                                                                             | 当前状态    | 安全约束                                               |
+| :------------- | :------------------------------------------------------------------------------- | :---------- | :----------------------------------------------------- |
+| **手动录入**   | 用户在表单中直接填写主机信息                                                     | 实现        | 无凭据风险                                             |
+| **SSH 探测**   | 输入 SSH 凭据 → 连接 → 采集 (`lscpu`/`free`/`df`/`uname`) → 写入 CMDB → 凭据释放 | 实现        | 凭据仅存在于请求内存，不写库不落盘                     |
+| **Agent 上报** | 主机侧 Agent 定期推送配置信息                                                    | 实现（#22） | Token 认证、单向只读上报；仅存令牌哈希并复用主机状态机 |
 
 **SSH 采集流程：**
 
@@ -864,7 +864,7 @@ CMDB 模块需要以下 seed：
 ## 19.5 验证与显式范围
 
 - 后端单元/处理器/真实 MySQL 路由/limits/Audit 测试、前端单测与真实后端 Playwright smoke（两主机无凭据批量失败闭环、错误/输出/检查项展示、390 截图）；本地 Docker 专用隔离 Linux 双主机真实批量命令/巡检（两台成功、部分失败隔离、真实超时、历史仅元数据、容器与临时资源清理）。
-- 定时任务中心已由 Phase 4 第三批实现（见 #21）；Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21），Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
 
 # 20. 脚本市场与命令/巡检 DSL（Phase 4 第二批）
 
@@ -896,7 +896,7 @@ CMDB 模块需要以下 seed：
 ## 20.5 验证与显式范围
 
 - 后端 DSL/服务/处理器/真实 MySQL 测试与 CGO `-race`，前端 type-check/lint/unit/build（含 `scriptDsl`/`scriptApi` 单测），真实后端 Playwright CMDB smoke（脚本市场 CRUD/搜索/内置只读/受限角色只读、参数/检查编辑、工作台脚本失败闭环与历史刷新、1440/390 截图），本地 Docker 隔离 Linux 真实脚本命令/巡检 DSL/参数注入防护/历史元数据验收。
-- 定时任务中心已由 Phase 4 第三批实现（见 #21）；Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21），Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。
 
 # 21. 定时任务中心（Phase 4 第三批）
 
@@ -929,4 +929,85 @@ CMDB 模块需要以下 seed：
 ## 21.5 验证与显式范围
 
 - 后端 cron/时区/预览/CRUD/租户隔离/租约并发/过期接管/fencing/失租取消/ProcessDue 错过点与幂等/RunLoop/run-now/历史保留/处理器权限矩阵/limits/Audit 测试与 CGO `-race`；前端 type-check/lint/unit/build（`scheduleDsl`/`scheduleApi`）；真实后端 Playwright smoke（定时任务 CRUD/预览/启停/立即执行失败闭环/历史/受限角色只读/1440/390 截图与 console error 断言）；本地 Docker 隔离 Linux 真实 run-now 执行与历史元数据验收。
-- Agent 管理、堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略，Windows WinRM 需确认 Windows 靶机与依赖。
+- Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略，Windows WinRM 需确认 Windows 靶机与依赖。
+
+# 22. Agent 管理（Phase 4 第四批）
+
+## 22.1 模块边界
+
+- 新增 `cmdb/agent`（`model/token/dto/service/handler`）：租户级 Agent 注册、绑定主机、一次性令牌签发/轮换/启停/删除，以及 Token 认证的单向只读上报端点；在 `host` 包新增最小事务方法 `ApplyAgentReportTx`，复用既有主机字段校验、`hostStatusFromState` 状态计算和租户隔离，不复制远程访问、凭据、Host Key、并发/输出上限或运维历史逻辑。
+- 迁移 `000059_cmdb_agent_management` 创建 `biz_cmdb_agent`（`tenant_id`、`name`、`host_id`、`token_hash`、`token_hint`、`status`、`last_report_at`、`last_agent_version`、`report_count`、审计字段），唯一键 `(tenant_id,name)`、`(tenant_id,host_id)`、`token_hash`，双副本与 `business-overlay.json businessMigrations` 同步；数据库仅保存 SHA-256 令牌哈希和短提示，不保存明文令牌、凭据、命令、输出或终端内容。
+
+## 22.2 API、权限与限制
+
+- 管理路由：`/api/v1/business/cmdb/agents` `GET/POST`，`/agents/:id` `GET/PUT/DELETE`，`/agents/:id/state` `PATCH`，`/agents/:id/rotate` `POST`；新增权限 `business:cmdb:agent:view/create/update/delete`，菜单 `/business/cmdb/agent`、组件 `business/cmdb/agent/CmdbAgentList` 与动作/权限 seed 同步；Ops overlay 白名单仅追加该组件键，不改系统域逻辑。
+- 创建/更新绑定主机时处理器额外要求 `business:cmdb:host:view`；启停与令牌轮换仅需 `agent:update`，删除需 `agent:delete`，列表/详情需 `agent:view`。全部管理路由与上报路由注册 metadata-only Base Audit 与 requestlimits；管理路由 `SafeMetadata` 写入调用者租户/操作者，上报路由写入令牌解析出的租户（actor=0），请求体与令牌不进入 Audit/日志。
+- 上报端点 `POST /api/v1/business/cmdb/agent/report` 挂载在 `/api/v1` 根组而非用户会话/RBAC 组，使用 `Authorization: Bearer <agent-token>` 认证；因 Base 全局 CSRF 中间件覆盖非安全方法，机器客户端同时发送匹配的 `X-CSRF-Token` 与 `pantheon_csrf_token` cookie（不依赖用户会话）。禁用令牌返回 `business.cmdb.agent.disabled`，缺失/未知/轮换/删除后的令牌返回 `business.cmdb.agent.unauthorized`。
+- `requestlimits`：Agent 管理 CRUD/状态/轮换与上报请求体 ≤64 KiB、超时 10 秒；`GET`/`DELETE` 超时 10 秒。
+
+## 22.3 令牌、上报与数据边界
+
+- 令牌格式为 `pantheon_ca_` + 32 字节 `crypto/rand` 的 base64url 编码；数据库仅存 SHA-256 十六进制哈希与短提示；创建/轮换响应仅一次返回明文，列表/详情/错误/Audit 永不回显明文或哈希；轮换立即失效旧令牌，删除立即移除凭据并失效令牌。
+- Agent 名称租户内唯一（≤100 rune，控制字符拒绝），一租户一主机最多绑定一个 Agent；绑定主机必须属于当前租户、未删除且未退役，并按调用者 DataScope 校验；跨租户与不存在资源统一不可见。
+- 上报 payload 仅接受 `agentVersion`（可选）、`hostname`（可选）、`os`、`osVersion`、`cpuCores`、`memoryGb`、`diskGb` 与 `installedComponents`（可选，≤100 项且名称唯一，仅 name/version）；拒绝控制字符、负资源、非有限数值与超限结构（`business.cmdb.agent.reportInvalid`），请求体上限 64 KiB。
+- 上报服务端生成 UTC 观测时间，事务内 `FOR UPDATE` 锁定 `id + token_hash + status=active` 的 Agent 行，复用 `host.ApplyAgentReportTx` 锁定绑定主机并更新允许字段、`connectivity_state=reachable`、`connectivity_observed_at`、`state_version+1`、`updated_by=agent:<id>` 与按生命周期计算的 `status`，再原子更新 `last_report_at/last_agent_version/report_count`；不修改标签、业务域/部门、凭据、生命周期、IP/SSH 端口或来源；轮换/禁用/删除后的旧令牌即时拒绝且不更新主机。
+
+## 22.4 前端 Agent 管理页面
+
+- 新增 `/business/cmdb/agent` `CmdbAgentList`：治理汇总指标与侧栏抽屉、关键词+状态筛选、标准操作条（新增/接入说明）、表格展示名称/绑定主机/启用状态/上报健康度/最近上报/上报次数/Agent 版本/令牌提示/最近管理更新；轮换令牌、启停、编辑、删除按权限显隐，页面创建/编辑要求 `agent:create/update` 与 `host:view`，禁用期间防止重复提交，健康度基于 10 分钟新鲜度派生（正常/过期/从未上报/已禁用）。
+- `CmdbAgentFormModal` 加载主机候选（首 100 台，超出说明通过主机页或 API 绑定）、名称与主机选择校验；`CmdbAgentTokenModal` 在创建/轮换后一次性展示明文令牌（告警仅显示一次、复制按钮、关闭后不再可见），并展示上报端点、Bearer 令牌与 CSRF 双提交头、示例 payload 与只读边界说明；接入说明入口复用同一弹窗但不显示明文令牌。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key；smoke 断言控制台无错误。
+
+## 22.5 验证与显式范围
+
+- 后端 `cmdb/agent` 与 `host` 测试覆盖令牌生成/哈希/一次性返回/轮换/启停/删除、CRUD/名称与主机唯一/跨租户/退役主机、上报校验/事务原子性/字段白名单/连通性与状态版本、旧令牌失效、处理器权限矩阵与 Audit/SafeMetadata；CGO `-race`、前端 type-check/lint/unit/build（`agentDsl`/`agentApi`）、真实后端 Playwright smoke（Agent CRUD/令牌弹窗/真实上报/轮换/启停/编辑/删除/受限角色只读/1440/390 截图）与本地隔离真实上报验收。
+- 堡垒机录屏回放与 Windows WinRM 已由 Phase 4 第五批（见 #23）与第六批（见 #24）实现；录屏默认关闭，需租户在主机工作台开启并配置保留天数。
+
+# 23. 堡垒机录屏回放（Phase 4 第五批）
+
+## 23.1 模块边界
+
+- 新增 `cmdb/recording`（`model/dto/service/handler`）：租户级 WebShell 录屏开关与保留期策略、asciicast v2 录制句柄（`OnInput/OnOutput/OnResize/Close`）、AES-256-GCM 加密落库、元数据列表/详情、授权解密回放与保留期清理；`webshell` 包新增 `RecordingHandle/Recorder/RecordingPolicy` 接入点，`ws_bridge` 转发终端事件并在关闭时结束录制。
+- 迁移 `000060_cmdb_webshell_recording` 创建 `biz_cmdb_webshell_recording`（租户/主机/会话唯一键/操作者/状态/格式/列行/事件数/字节/`content_cipher`/起止/过期时间）与 `biz_cmdb_webshell_recording_setting`（每租户一行开关与保留天数），双副本与 `business-overlay.json businessMigrations` 同步；不保存明文终端内容、凭据或原始命令。
+
+## 23.2 API、权限与限制
+
+- 路由：`GET /api/v1/business/cmdb/hosts/:id/recordings`（元数据列表）、`GET /hosts/:id/recordings/:recordingId`（元数据详情）、`GET /hosts/:id/recordings/:recordingId/replay`（解密回放）、`GET/PUT /api/v1/business/cmdb/recording/policy`（租户策略）；新增权限 `business:cmdb:host:recording`（列表/详情/回放/读取策略）与 `business:cmdb:host:recording-config`（写入策略），菜单动作与中英文 seed 同步。
+- 主机 scoped 路由必须经 `host.HostService.ResolveRemoteTarget(ctx, hostID, common.GetDataScope(c))` 做租户 + DataScope 主机授权，未配置解析器时 fail-closed 返回 403 `permission.denied`；不可见/跨租户主机映射 404 `business.cmdb.host.notFound`。策略路由按租户隔离。
+- 全部路由 metadata-only Base Audit 与 requestlimits：GET 10 秒；PUT 64 KiB/10 秒；请求体与终端内容不进入 Audit/日志。
+
+## 23.3 录制、加密与清理
+
+- 录屏默认关闭（`Enabled=false`，保留期默认 30 天，限定 1–365 天，越界回落默认）；仅在租户策略开启时 WebShell `CreateSession` 才创建录制句柄。
+- 终端输入/输出/resize 事件以 asciicast v2（首行 header JSON，事件行 `[time,"i"|"o"|"r",data]`）追加内存；单会话原始数据上限 2 MiB，超限标记 `truncated` 并停止追加；`cols/rows` 越界回落 80×24；非法 UTF-8 事件丢弃。
+- 会话/桥接关闭时整体内容经 `secrets.Encrypt`（AES-256-GCM，`v1:` 信封）写入 `content_cipher`；列表/详情只返回元数据，不返回密文或明文；回放接口在授权请求内解密返回，不缓存。
+- `PurgeExpired` 删除 `expires_at` 已过期记录；`RunRetention` 后台每小时清理一次，由组合根 `LifecycleManager` 的 `cmdb-recording-retention` 启动/取消，并保留 shutdown hook 兜底。
+
+## 23.4 前端录屏弹窗
+
+- 主机工作台新增“会话录屏”入口（`business:cmdb:host:recording` 权限可见）；`CmdbRecordingModal` 展示历史列表（会话 ID/操作者/状态/事件数/大小/开始时间/保留至）、按事件时间回放的禁用输入 xterm 终端、策略开关与保留天数（仅 `recording-config` 可编辑，否则禁用且隐藏保存）；覆盖 loading/empty/error/回放加载/回放失败/策略保存中状态。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key。
+
+## 23.5 验证与显式范围
+
+- 后端 `recording` 测试覆盖策略边界/租户隔离、asciicast v2 加密存储与回放、保留清理、越界截断与主机授权 fail-closed/DataScope 传递/畸形 ID 早拒；前端 type-check/build/单测与 `verify:slice --scope cmdb`。
+- 录屏导出/下载/搜索/多人共享与回放进度拖动不在本批。
+
+# 24. Windows WinRM 配置采集（Phase 4 第六批）
+
+## 24.1 模块边界
+
+- 在 `host` 包新增 `host_winrm.go`：`collectWindowsHost` 通过 `masterzen/winrm` 执行固定只读 PowerShell 清点命令，解析 OS 版本/CPU 核数/内存/磁盘后复用 `applyCollectedInfo` 与 `recordCollectionRun` 更新主机配置、连通性与采集运行；不新增路由、权限或迁移。
+- 依赖 `github.com/masterzen/winrm` 登记 `business-overlay.json goDependencies` 与 `backend/go.mod/go.sum`。
+
+## 24.2 端点、凭据与安全边界
+
+- 端口/协议：`Host.SSHPort` 为空或 22 时使用 5985 HTTP；显式 5986 使用 HTTPS；其他显式端口按 HTTP；HTTPS 端点 `Insecure=false`，始终校验服务器证书，不提供跳过开关。
+- 凭据即采即弃：优先托管凭据（按主机业务域与请求 DataScope 解析），否则请求内 `SSHUser/SSHPassword`；`private_key` 返回 `business.cmdb.collect.winrmAuthUnsupported`；空用户/口令返回 `common.param_invalid`；口令不落库/不写日志/不进入失败消息。
+- 固定只读命令仅 `Get-CimInstance` 读取 `Win32_OperatingSystem`/`Win32_Processor`/`Win32_ComputerSystem`/`Win32_LogicalDisk`，不接受用户输入拼接；输出 key=value 解析并校验 OS=windows、版本非空与正资源值。
+- 超时受 `collectTimeout`/`collectCommandTimeout` 约束，上下文取消在发送前失败；超时错误映射 `business.cmdb.collect.winrmTimeout`。
+
+## 24.3 验证与显式范围
+
+- `host_winrm_test.go` 覆盖端点选择、清点解析、取消/缺项拒绝、凭据校验、客户端构建与 HTTPS 证书校验；定向 `go test`、`go build` 与前端校验。
+- Windows 命令执行/巡检/WebShell/文件管理、证书/Kerberos 认证与自定义 CA 不在本批；真机 WinRM 实测依赖开发机 WinRM 服务与可用账号，结果或显式 gap 记录在任务证据。

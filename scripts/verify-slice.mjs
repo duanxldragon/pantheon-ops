@@ -176,8 +176,8 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
 
   const forceFull = scope === 'full';
   const explicitBusinessModule =
-    /^business:(cmdb|deploy|service|k8s|observability)$/.exec(scope)?.[1] ??
-    (/^(cmdb|deploy|service|k8s|observability)$/.test(scope) ? scope : null);
+    /^business:(cmdb|deploy|service|k8s|observability|modulegovernance)$/.exec(scope)?.[1] ??
+    (/^(cmdb|deploy|service|k8s|observability|modulegovernance)$/.test(scope) ? scope : null);
 
   const nonDocFiles = normalized.filter((f) => !DOC_OR_GOVERNANCE_ONLY.some((re) => re.test(f)));
   const backendTouched =
@@ -281,6 +281,7 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
         service: ['test:smoke:business:service'],
         k8s: ['test:smoke:business:k8s'],
         observability: ['test:smoke:business:observability'],
+        modulegovernance: ['test:smoke:business:module-governance'],
       };
       for (const s of map[explicitBusinessModule] ?? []) {
         if (hasFrontendScript(s)) smokeSuites.add(s);
@@ -309,6 +310,9 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
           }
           if (/modules\/business\/(?:observability|filedist)\//.test(file) && hasFrontendScript('test:smoke:business:observability')) {
             smokeSuites.add('test:smoke:business:observability');
+          }
+          if (/modules\/business\/modulegovernance\//.test(file) && hasFrontendScript('test:smoke:business:module-governance')) {
+            smokeSuites.add('test:smoke:business:module-governance');
           }
         }
       }

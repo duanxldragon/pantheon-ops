@@ -32,12 +32,23 @@ var wsUpgrader = websocket.Upgrader{
 // attach endpoints. Base route middlewares perform authentication, tenant
 // resolution, RBAC permission checks and DataScope binding before these run.
 type Handler struct {
-	service *Service
+	service      *Service
+	policyForGin func(*gin.Context) RecordingPolicy
 }
 
 // NewHandler creates the WebShell HTTP handler over the service.
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
+}
+
+// SetRecordingPolicyResolver installs the per-request recording policy resolver
+// (typically the recording package's setting-backed resolver). Passing nil
+// disables request-level policy resolution and keeps the service default.
+func (h *Handler) SetRecordingPolicyResolver(resolver func(*gin.Context) RecordingPolicy) {
+	if h == nil {
+		return
+	}
+	h.policyForGin = resolver
 }
 
 // RegisterRoutes mounts WebShell routes on the CMDB business router group.
@@ -109,6 +120,13 @@ func failWebshell(c *gin.Context, err error, fallback string) {
 	common.Fail(c, webshellErrorCode(key), key)
 }
 
+func (h *Handler) recordingRequestContext(ctx context.Context, c *gin.Context) context.Context {
+	if h == nil || h.policyForGin == nil {
+		return ctx
+	}
+	return WithRecordingPolicy(ctx, h.policyForGin(c))
+}
+
 // CreateSession creates one pending WebShell session bound to the caller,
 // tenant and authorized host. The SSH PTY is opened before returning so
 // credential/host-key failures surface synchronously.
@@ -129,6 +147,7 @@ func (h *Handler) CreateSession(c *gin.Context) {
 		return
 	}
 	remote.SetSafeAuditIdentity(c, tenantID, userID)
+	ctx = h.recordingRequestContext(ctx, c)
 	resp, err := h.service.CreateSession(ctx, tenantID, userID, hostID, common.GetDataScope(c))
 	if err != nil {
 		failWebshell(c, err, "request.failed")

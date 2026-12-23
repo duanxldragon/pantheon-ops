@@ -79,7 +79,7 @@ func (c *deployCMDBCapability) WithTargetTransaction(tx *gorm.DB) TargetSelectio
 	}); ok {
 		reader = owner.WithBizScopeTransaction(tx)
 	}
-	return &deployCMDBCapability{db: tx, bizScopeReader: reader, selectionLock: true}
+	return &deployCMDBCapability{db: tx, bizScopeReader: reader, selectionLock: true, integrationEnabled: c.integrationEnabled}
 }
 
 func (c *deployCMDBCapability) ResolveTargetSelection(ctx context.Context, req TargetSelection, scope *common.DataScopeReq, lock bool) (*TargetSelectionResult, error) {
@@ -89,8 +89,8 @@ func (c *deployCMDBCapability) ResolveTargetSelection(ctx context.Context, req T
 	if req.BusinessScopeID == 0 || len(req.HostIDs)+len(req.GroupIDs)+len(req.Manual)+len(req.ExcludedIDs) > TargetSelectionBudget {
 		return nil, ErrTargetSelectionInvalid
 	}
-	if c.bizScopeReader == nil {
-		return nil, errors.New("business.bizscope.readerNotConfigured")
+	if !c.integrationOn("cmdb.bizscope.ownership") || c.bizScopeReader == nil {
+		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 	scopeRef, err := c.bizScopeReader.GetActive(ctx, req.BusinessScopeID, scope)
 	if err != nil {

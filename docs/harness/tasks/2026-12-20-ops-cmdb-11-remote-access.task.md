@@ -2,7 +2,7 @@
 title: CMDB-11 远程访问技术能力（SSH Host Key / Shell Session / SFTP）
 doc_type: Remediation
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -18,7 +18,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

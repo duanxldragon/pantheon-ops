@@ -5,6 +5,7 @@ import {
   IconCode,
   IconCommand,
   IconFolder,
+  IconHistory,
   IconRefresh,
   IconTool,
 } from '@arco-design/web-react/icon';
@@ -21,6 +22,7 @@ import {
 } from './hostWorkbench';
 import CmdbCommandModal from './CmdbCommandModal';
 import CmdbInspectionModal from './CmdbInspectionModal';
+import CmdbRecordingModal from './CmdbRecordingModal';
 import CmdbScriptRunModal from './CmdbScriptRunModal';
 import { requestErrorKey } from './requestErrorKey';
 import '../cmdb.css';
@@ -57,8 +59,10 @@ export default function CmdbHostWorkbench({
   const [historyError, setHistoryError] = useState<unknown>(null);
   const [historyReload, setHistoryReload] = useState(0);
   const [scriptVisible, setScriptVisible] = useState(false);
+  const [recordingVisible, setRecordingVisible] = useState(false);
 
   const canWebshell = hasPerm('business:cmdb:host:webshell');
+  const canRecording = hasPerm('business:cmdb:host:recording');
   const canFileRead = hasPerm('business:cmdb:host:file-read');
   const canCommand = hasPerm('business:cmdb:host:command-exec');
   const canInspect = hasPerm('business:cmdb:host:inspect');
@@ -237,6 +241,11 @@ export default function CmdbHostWorkbench({
                     {t('business.cmdb.host.webshell')}
                   </Button>
                 ) : null}
+                {canRecording ? (
+                  <Button icon={<IconHistory />} onClick={() => setRecordingVisible(true)}>
+                    {t('business.cmdb.host.recording')}
+                  </Button>
+                ) : null}
                 {canFileRead ? (
                   <Button icon={<IconFolder />} onClick={onOpenFileManager}>
                     {t('business.cmdb.host.fileManager')}
@@ -304,6 +313,11 @@ export default function CmdbHostWorkbench({
           onClose={closeScript}
         />
       ) : null}
+      <CmdbRecordingModal
+        visible={recordingVisible}
+        host={host}
+        onClose={() => setRecordingVisible(false)}
+      />
     </>
   );
 }

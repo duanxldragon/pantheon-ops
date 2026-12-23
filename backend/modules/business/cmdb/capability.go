@@ -79,9 +79,22 @@ type DeployCMDBCapability interface {
 }
 
 type deployCMDBCapability struct {
-	db             *gorm.DB
-	bizScopeReader bizcap.BizScopeReader
-	selectionLock  bool
+	db                 *gorm.DB
+	bizScopeReader     bizcap.BizScopeReader
+	selectionLock      bool
+	integrationEnabled func(string) bool
+}
+
+func (c *deployCMDBCapability) integrationOn(integrationID string) bool {
+	if c.integrationEnabled == nil {
+		return true
+	}
+	return c.integrationEnabled(integrationID)
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (c *deployCMDBCapability) SetIntegrationEnabledChecker(checker func(string) bool) {
+	c.integrationEnabled = checker
 }
 
 // NewDeployCMDBCapability creates the CMDB capability consumed by deploy and bizscope.
@@ -253,9 +266,12 @@ func (c *deployCMDBCapability) Bind(ctx context.Context, req bizcap.BindOwnershi
 	if req.BusinessScopeID == 0 {
 		return errors.New("business.bizscope.notFound")
 	}
+	if !c.integrationOn("cmdb.bizscope.ownership") {
+		return errors.New("business.module_governance.integration_disabled")
+	}
 	return c.WithBusinessScopeOwnershipLock(ctx, req.BusinessScopeID, func() error {
 		if c.bizScopeReader == nil {
-			return errors.New("business.bizscope.readerNotConfigured")
+			return errors.New("business.module_governance.integration_disabled")
 		}
 		if _, err := c.bizScopeReader.GetActive(ctx, req.BusinessScopeID, req.DataScope); err != nil {
 			return err
@@ -341,6 +357,9 @@ func (c *deployCMDBCapability) WithBusinessScopeOwnershipLock(ctx context.Contex
 func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwnershipRequest) error {
 	if c.db == nil {
 		return errors.New("database.not_initialized")
+	}
+	if !c.integrationOn("cmdb.bizscope.ownership") {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	return c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		updates := map[string]any{

@@ -65,6 +65,7 @@ type SyncEngine struct { //nolint:revive // domain-prefixed exported type matchi
 
 	adapterMu sync.RWMutex
 	adapters  map[string]DiscoveryAdapter
+	vmAdapter *VMProbeAdapter
 
 	lifeMu   sync.Mutex
 	started  bool
@@ -105,10 +106,23 @@ func NewSyncEngine(db *gorm.DB, rdb *redis.Client, clusterSvc *cluster.ClusterSe
 		adapters:     make(map[string]DiscoveryAdapter),
 	}
 	eng.RegisterAdapter(NewK8sDiscoveryAdapter(clusterSvc, nil))
-	eng.RegisterAdapter(NewVMProbeAdapter(db, VMProbeConfig{ReadSSHBanner: true}, nil))
+	vmAdapter := NewVMProbeAdapter(db, VMProbeConfig{ReadSSHBanner: true}, nil)
+	eng.vmAdapter = vmAdapter
+	eng.RegisterAdapter(vmAdapter)
 	eng.RegisterAdapter(NewMySQLDiscoveryAdapter(nil, 3*time.Second))
 	eng.RegisterAdapter(NewRedisDiscoveryAdapter(nil, 3*time.Second))
 	return eng
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate
+// for adapters backed by optional cross-module integrations.
+func (e *SyncEngine) SetIntegrationEnabledChecker(checker func(string) bool) {
+	if e == nil {
+		return
+	}
+	if e.vmAdapter != nil {
+		e.vmAdapter.SetIntegrationEnabledChecker(checker)
+	}
 }
 
 // InitSyncCenterModule initializes the Sync Center service and migrates tables.

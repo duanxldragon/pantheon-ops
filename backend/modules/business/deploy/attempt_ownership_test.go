@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -19,9 +20,9 @@ import (
 type ownershipExecutorFunc func(context.Context, DeployExecutionHostRequest) error
 
 func TestOwnershipCommandRechecksDeadlineAfterScopeRead(t *testing.T) {
-	_, a, _, task, host := ownershipFixture(t)
+	db, a, _, task, host := ownershipFixture(t)
 	inner, ctx := ownedClaim(t, a, task, host, "scope-deadline")
-	reader := inner.bizScopeReader
+	reader := bizscope.NewService(db)
 	inner.bizScopeReader = admissionScopeReader{BizScopeReader: reader, read: func(ctx context.Context, id uint64, scope *common.DataScopeReq) (bizcap.BizScopeRef, error) {
 		owner, err := reader.GetActive(ctx, id, scope)
 		// Model a valid read whose reply consumed the last confirmed horizon.

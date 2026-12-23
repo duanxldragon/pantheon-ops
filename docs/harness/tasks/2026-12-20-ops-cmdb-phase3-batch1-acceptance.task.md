@@ -2,7 +2,7 @@
 title: CMDB Phase 3 第一批集成验收（CMDB-11/12/13）
 doc_type: Remediation
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -18,7 +18,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

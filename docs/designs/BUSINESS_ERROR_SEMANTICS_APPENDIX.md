@@ -434,6 +434,38 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 
 这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；脚本参数运行值、渲染后命令与巡检 DSL 原始输出同样不进入持久化/日志/Audit，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
 
+### 5.5 CMDB Phase 4 Batch 4 Agent Management Keys
+
+| Key                                 | 说明                                             |
+| :---------------------------------- | :----------------------------------------------- |
+| `business.cmdb.agent.notFound`      | Agent 不存在或不在当前租户范围内                 |
+| `business.cmdb.agent.nameRequired`  | Agent 名称为空                                   |
+| `business.cmdb.agent.nameInvalid`   | Agent 名称包含非法控制字符                       |
+| `business.cmdb.agent.nameTooLong`   | Agent 名称超过 100 字符                          |
+| `business.cmdb.agent.nameExists`    | 当前租户已存在同名 Agent                         |
+| `business.cmdb.agent.hostRequired`  | 未选择绑定主机                                   |
+| `business.cmdb.agent.hostNotFound`  | 绑定主机不存在、已删除或不在当前租户/数据范围内  |
+| `business.cmdb.agent.hostRetired`   | 已退役主机不能绑定或接收 Agent 上报              |
+| `business.cmdb.agent.hostBound`     | 该主机已绑定其他 Agent                           |
+| `business.cmdb.agent.statusInvalid` | Agent 状态不是 active/disabled                   |
+| `business.cmdb.agent.unauthorized`  | Agent 令牌缺失、格式错误、未知或已轮换/删除失效  |
+| `business.cmdb.agent.disabled`      | Agent 已被禁用，禁止上报                         |
+| `business.cmdb.agent.reportInvalid` | 上报负载无效（字段、长度、组件或资源值超出边界） |
+
+这些 key 只包含稳定分类，不回传明文令牌、令牌哈希、凭据、主机地址或底层错误；上报请求体与令牌不进入 Audit/日志，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
+### 5.6 CMDB Phase 4 Batch 5/6 Recording Replay and WinRM Keys
+
+| Key                                          | 说明                                        |
+| :------------------------------------------- | :------------------------------------------ |
+| `business.cmdb.recording.notFound`           | 会话录屏不存在或不在当前租户/主机范围内     |
+| `business.cmdb.recording.replayFailed`       | 会话录屏内容解密失败                        |
+| `business.cmdb.recording.disabled`           | 会话录屏功能未启用（保留错误分类）          |
+| `business.cmdb.collect.winrmTimeout`         | Windows 主机 WinRM 配置采集超时             |
+| `business.cmdb.collect.winrmAuthUnsupported` | Windows 主机 WinRM 采集仅支持用户名密码认证 |
+
+录屏错误 key 只包含稳定分类，不回传密文、明文终端内容、凭据或底层错误；终端内容仅在关闭时加密落库，列表/详情/回放/Audit/日志不暴露未授权内容。WinRM 采集错误 key 不回传口令、凭据、主机地址或底层传输错误；凭据即采即弃。前端 5 locale/fallback 同步维护。
+
 ## 6. 变更规则
 
 - 新增、重命名、废弃业务错误 key 时，优先修改本文，再同步回业务模块设计文档

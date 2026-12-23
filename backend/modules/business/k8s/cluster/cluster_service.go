@@ -35,10 +35,11 @@ const (
 //nolint:revive // retained as the public service name for this package.
 type ClusterService struct {
 	tenant.Scoper
-	db               *gorm.DB
-	referenceChecker ReferenceChecker
-	bizScopeReader   bizcap.BizScopeReader
-	clientPool       *k8spkg.ClientPool // Thread-safe client pool
+	db                 *gorm.DB
+	referenceChecker   ReferenceChecker
+	bizScopeReader     bizcap.BizScopeReader
+	integrationEnabled func(string) bool
+	clientPool         *k8spkg.ClientPool // Thread-safe client pool
 }
 
 // WithTenantContext binds the request tenant to a shallow service clone.
@@ -76,6 +77,18 @@ func (s *ClusterService) SetReferenceChecker(checker ReferenceChecker) {
 // SetBizScopeReader configures the business-scope reader used during cluster updates.
 func (s *ClusterService) SetBizScopeReader(reader bizcap.BizScopeReader) {
 	s.bizScopeReader = reader
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (s *ClusterService) SetIntegrationEnabledChecker(checker func(string) bool) {
+	s.integrationEnabled = checker
+}
+
+func (s *ClusterService) bizScopeIntegrationEnabled() bool {
+	if s.integrationEnabled == nil {
+		return true
+	}
+	return s.integrationEnabled("k8s.bizscope.scope")
 }
 
 // SetClientDialOverride injects a custom dialer into the underlying client pool
@@ -752,8 +765,8 @@ func (s *ClusterService) getBusinessScope(id uint64, dataScope *common.DataScope
 	if id == 0 {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.notFound")
 	}
-	if s.bizScopeReader == nil {
-		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
+	if !s.bizScopeIntegrationEnabled() || s.bizScopeReader == nil {
+		return bizcap.BizScopeRef{}, errors.New("business.module_governance.integration_disabled")
 	}
 	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 }

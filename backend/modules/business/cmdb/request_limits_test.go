@@ -4,12 +4,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/agent"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/recording"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
@@ -32,6 +34,9 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	batch.NewHandler(nil).RegisterRoutes(group)
 	script.NewHandler(nil).RegisterRoutes(group)
 	schedule.NewHandler(nil).RegisterRoutes(group)
+	agent.NewHandler(nil).RegisterRoutes(group)
+	agent.NewHandler(nil).RegisterReportRoute(engine.Group("/api/v1"))
+	recording.NewHandler(nil).RegisterRoutes(group)
 
 	limits := remoteaccess.DefaultLimits()
 	if err := RegisterRemoteRequestLimits(limits); err != nil {
@@ -116,5 +121,27 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	}
 	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbScheduleRunRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout < schedule.MaxRunRequestDuration {
 		t.Fatalf("unexpected schedule run policy: %+v", policy)
+	}
+	for _, route := range []requestlimits.Route{
+		{Method: "GET", Template: cmdbAgentsRoutePath},
+		{Method: "GET", Template: cmdbAgentDetailRoutePath},
+		{Method: "DELETE", Template: cmdbAgentDetailRoutePath},
+	} {
+		policy := snapshot[route]
+		if policy.Timeout <= 0 || policy.Timeout > 10*time.Second {
+			t.Fatalf("unexpected agent read/delete policy for %+v: %+v", route, policy)
+		}
+	}
+	for _, route := range []requestlimits.Route{
+		{Method: "POST", Template: cmdbAgentsRoutePath},
+		{Method: "PUT", Template: cmdbAgentDetailRoutePath},
+		{Method: "PATCH", Template: cmdbAgentStateRoutePath},
+		{Method: "POST", Template: cmdbAgentRotateRoutePath},
+		{Method: "POST", Template: cmdbAgentReportRoutePath},
+	} {
+		policy := snapshot[route]
+		if policy.MaxBodyBytes != 64<<10 || policy.Timeout <= 0 || policy.Timeout > 10*time.Second {
+			t.Fatalf("unexpected agent write/report policy for %+v: %+v", route, policy)
+		}
 	}
 }

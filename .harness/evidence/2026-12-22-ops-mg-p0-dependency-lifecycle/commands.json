@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-dependency-lifecycle",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "Grep/Read 追踪跨模块调用与 capability 实现",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "覆盖 10 组重点依赖：bizscope↔cmdb、credential↔bizscope/cmdb、k8s↔cmdb/host/bizscope、service↔bizscope/cmdb/k8s、deploy↔cmdb/service/bizscope、observability↔bizscope/cmdb、filedist↔cmdb/credential/Job Authorization、cicd↔ArgoCD/Credential/Secrets、metrics↔各模块、secrets/shared/credential 所有权；每条附文件/行号与符号。"
+    },
+    {
+      "command": "Grep 枚举 go func / time.NewTicker / time.Tick 与 ShutdownHook 注册",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "枚举 filedist runtime/进度监控、argocd reconciler、deploy queue reconciler、cmdb schedule/recording/webshell/host/batch、observability alert evaluator/target prober、k8s rbac/sync/backup/release/log/install、shared shell、opsinit lifecycle；Shutdown Hook 注册顺序 6 项（cmdb×3、k8s×2、ops-background-loops），RunShutdownHooks 逆序执行。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-dependency-lifecycle.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-dependency-lifecycle/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-dependency-lifecycle/review.md",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "写入本 evidence 后待复跑；预期 exit 0。"
+    }
+  ],
+  "knownGaps": [
+    "独立只读 Reviewer 子代理因执行器分类器间歇不可用未取得回执，登记为显式 review gap。",
+    "harness 门禁在 P0 只读快照时未取得退出码，收口复跑。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-dependency-lifecycle/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p0-dependency-lifecycle.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-dependency-lifecycle/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-dependency-lifecycle/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-dependency-lifecycle/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -77,6 +77,16 @@ async function expectBusinessSuccess<T>(response: APIResponse): Promise<T> {
 }
 
 async function cleanupCmdbFixture(request: APIRequestContext, headers: Record<string, string>, token: string) {
+  const agentListResp = await request.get(`${apiBaseUrl}/business/cmdb/agents?keyword=${token}`, {
+    headers,
+  });
+  if (agentListResp.ok()) {
+    const payload = (await agentListResp.json()) as ApiEnvelope<Array<{ id: number }>>;
+    for (const agent of payload.data ?? []) {
+      await request.delete(`${apiBaseUrl}/business/cmdb/agents/${agent.id}`, { headers });
+    }
+  }
+
   const hostListResp = await request.get(`${apiBaseUrl}/business/cmdb/hosts?keyword=${token}&page=1&pageSize=50`, {
     headers,
   });
@@ -2176,6 +2186,372 @@ test.describe('CMDB Business API Smoke', () => {
       }
       if (hostId) {
         await request.delete(`${apiBaseUrl}/business/cmdb/hosts/${hostId}`, { headers: adminHeaders });
+      }
+      await cleanupCmdbFixture(request, adminHeaders, token);
+    }
+  });
+
+  test('agent management registers, reports real config, rotates token and toggles state', async ({ page, request }, testInfo) => {
+    test.setTimeout(120_000);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const login = await loginByApi(request, adminCredentials);
+    await installClientSession(page, login);
+    const headers = apiRequestHeaders(login);
+    const token = `agent-ui-${Date.now()}`;
+    await cleanupCmdbFixture(request, headers, token);
+    try {
+      const host = await expectBusinessSuccess<CmdbHost & { stateVersion: number }>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.248.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      await expectBusinessSuccess(
+        await request.patch(`${apiBaseUrl}/business/cmdb/hosts/${host.id}/state`, {
+          headers,
+          data: { action: 'assign', expectedStateVersion: host.stateVersion },
+        }),
+      );
+
+      await page.goto('/business/cmdb/agent', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      await expect(page.getByRole('button', { name: '新增' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '接入说明' }).first()).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+
+      const hostsResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().includes('/business/cmdb/hosts?page=1&pageSize=100'),
+      );
+      await page.getByRole('button', { name: '新增' }).click();
+      const formModal = page.getByRole('dialog', { name: '注册 Agent' });
+      await expect(formModal).toBeVisible();
+      await formModal.getByLabel('Agent 名称').fill(token);
+      await hostsResponse;
+      const hostItem = formModal.locator('.arco-form-item').filter({ hasText: '绑定主机' }).first();
+      await expect(hostItem.locator('.arco-select')).not.toHaveClass(/arco-select-disabled/);
+      await hostItem.locator('.arco-select-view').click();
+      await page
+        .locator('.arco-select-option:visible')
+        .filter({ hasText: host.hostname })
+        .click();
+      await page.screenshot({ path: testInfo.outputPath('cmdb-agent-form.png'), fullPage: true });
+
+      const createResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/business/cmdb/agents'),
+      );
+      await formModal.getByRole('button', { name: '新增' }).click();
+      const createdAgent = await expectBusinessSuccess<{
+        id: number;
+        name: string;
+        token: string;
+        tokenHint: string;
+      }>(await createResponse);
+      expect(createdAgent.token).toMatch(/^pantheon_ca_/);
+      await expect(formModal).toBeHidden();
+
+      const tokenModal = page.getByRole('dialog', { name: 'Agent 创建成功' });
+      await expect(tokenModal).toBeVisible();
+      await expect(tokenModal.getByText('Agent 创建成功')).toBeVisible();
+      await expect(tokenModal.getByText('令牌仅在此处显示一次', { exact: false })).toBeVisible();
+      await expect(tokenModal.getByText('/api/v1/business/cmdb/agent/report')).toBeVisible();
+      const shownToken = await tokenModal.getByLabel('一次性令牌').inputValue();
+      expect(shownToken).toBe(createdAgent.token);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-agent-token.png'), fullPage: true });
+      await tokenModal.getByRole('button', { name: '关闭' }).click();
+      await expect(tokenModal).toBeHidden();
+
+      let row = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(row).toBeVisible();
+      await expect(row).toContainText(host.hostname);
+      await expect(row).toContainText(createdAgent.tokenHint);
+      await expect(row).toContainText('从未上报');
+
+      // Real token-authenticated report endpoint (Bearer + CSRF double-submit).
+      const csrfNonce = `agent-csrf-${Date.now()}`;
+      const reportPayload = {
+        agentVersion: 'smoke-agent-1.0',
+        os: 'linux',
+        osVersion: 'Ubuntu 24.04 Agent',
+        cpuCores: 6,
+        memoryGb: 12,
+        diskGb: 120,
+        installedComponents: [{ name: `${token}-pkg`, version: '1.2.3' }],
+      };
+      const reportResp = await fetch(`${apiBaseUrl}/business/cmdb/agent/report`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${createdAgent.token}`,
+          'X-CSRF-Token': csrfNonce,
+          Cookie: `pantheon_csrf_token=${csrfNonce}`,
+        },
+        body: JSON.stringify(reportPayload),
+      });
+      expect(reportResp.status).toBe(200);
+      const reportEnvelope = (await reportResp.json()) as ApiEnvelope<{
+        reportCount: number;
+        connectivityState: string;
+        hostStatus: string;
+      }>;
+      expect(reportEnvelope.code).toBe(200);
+      expect(reportEnvelope.data?.reportCount).toBe(1);
+      expect(reportEnvelope.data?.connectivityState).toBe('reachable');
+      expect(reportEnvelope.data?.hostStatus).toBe('online');
+
+      await page.reload({ waitUntil: 'networkidle' });
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(row).toContainText('上报正常');
+      await expect(row).toContainText('smoke-agent-1.0');
+      await expect(row.getByRole('cell', { name: '1', exact: true })).toBeVisible();
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-agent-center.png'), fullPage: true });
+
+      // Rotation invalidates the old token and shows the new token once.
+      await row.getByRole('button', { name: '轮换令牌' }).click();
+      const rotatePopconfirm = page.locator('.arco-popconfirm:visible').last();
+      await expect(rotatePopconfirm).toBeVisible();
+      const rotateResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().includes('/business/cmdb/agents/') &&
+          response.url().endsWith('/rotate'),
+      );
+      await rotatePopconfirm.getByRole('button', { name: '轮换令牌' }).click();
+      const rotatedAgent = await expectBusinessSuccess<{ token: string }>(await rotateResponse);
+      expect(rotatedAgent.token).not.toBe(createdAgent.token);
+      const rotatedModal = page.getByRole('dialog', { name: '令牌轮换成功' });
+      await expect(rotatedModal).toBeVisible();
+      const rotatedShown = await rotatedModal.getByLabel('一次性令牌').inputValue();
+      expect(rotatedShown).toBe(rotatedAgent.token);
+      await rotatedModal.getByRole('button', { name: '关闭' }).click();
+      await expect(rotatedModal).toBeHidden();
+
+      const oldTokenResp = await fetch(`${apiBaseUrl}/business/cmdb/agent/report`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${createdAgent.token}`,
+          'X-CSRF-Token': csrfNonce,
+          Cookie: `pantheon_csrf_token=${csrfNonce}`,
+        },
+        body: JSON.stringify(reportPayload),
+      });
+      const oldTokenPayload = (await oldTokenResp.json()) as ApiEnvelope<unknown>;
+      expect(oldTokenPayload.code).toBe(401);
+      expect(oldTokenPayload.message).toBe('business.cmdb.agent.unauthorized');
+
+      // Disable and enable through the row actions.
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      const disableResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().endsWith('/state'),
+      );
+      await row.getByRole('button', { name: '禁用' }).click();
+      await disableResponse;
+      await expect
+        .poll(async () =>
+          (await page.getByRole('row').filter({ hasText: token }).first().innerText()).includes('已禁用'),
+        )
+        .toBe(true);
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      const enableResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          response.url().endsWith('/state'),
+      );
+      await row.getByRole('button', { name: '启用' }).click();
+      await enableResponse;
+      await expect
+        .poll(async () =>
+          (await page.getByRole('row').filter({ hasText: token }).first().innerText()).includes('已启用'),
+        )
+        .toBe(true);
+
+      // Edit the display name without rotating the token.
+      row = page.getByRole('row').filter({ hasText: token }).first();
+      await row.getByRole('button', { name: '编辑' }).click();
+      const editModal = page.getByRole('dialog', { name: '编辑 Agent' });
+      await expect(editModal).toBeVisible();
+      await editModal.getByLabel('Agent 名称').fill(`${token}-updated`);
+      const updateResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().includes('/business/cmdb/agents/'),
+      );
+      await editModal.getByRole('button', { name: '保存' }).click();
+      await updateResponse;
+      await expect(editModal).toBeHidden();
+      row = page.getByRole('row').filter({ hasText: `${token}-updated` }).first();
+      await expect(row).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: `${token}-updated` }).first()).toBeVisible();
+      await expect
+        .poll(async () => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1))
+        .toBe(true);
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({ path: testInfo.outputPath('cmdb-agent-center-390.png'), fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload({ waitUntil: 'networkidle' });
+
+      row = page.getByRole('row').filter({ hasText: `${token}-updated` }).first();
+      await row.getByRole('button', { name: '删除' }).click();
+      const deletePopconfirm = page.locator('.arco-popconfirm:visible').last();
+      await expect(deletePopconfirm).toBeVisible();
+      const deleteResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'DELETE' &&
+          response.url().includes('/business/cmdb/agents/'),
+      );
+      await deletePopconfirm.getByRole('button', { name: '删除' }).click();
+      await deleteResponse;
+      await expect(page.getByRole('row').filter({ hasText: `${token}-updated` })).toHaveCount(0);
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      await cleanupCmdbFixture(request, headers, token);
+    }
+  });
+
+  test('agent management hides write actions for a view-only restricted role', async ({ page, request }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    const admin = await loginByApi(request, adminCredentials);
+    const adminHeaders = apiRequestHeaders(admin);
+    const adminVerified = await verifiedApiHeaders(request, admin);
+    const token = `agent-restricted-${Date.now()}`;
+    const createdUsers: number[] = [];
+    const createdRoles: number[] = [];
+    try {
+      const host = await expectBusinessSuccess<CmdbHost>(
+        await request.post(`${apiBaseUrl}/business/cmdb/hosts`, {
+          headers: adminHeaders,
+          data: {
+            hostname: `${token}-linux`,
+            ip: `10.249.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`,
+            sshPort: 22,
+            os: 'linux',
+            osVersion: 'Ubuntu 24.04',
+            remark: token,
+          },
+        }),
+      );
+      await expectBusinessSuccess(
+        await request.post(`${apiBaseUrl}/business/cmdb/agents`, {
+          headers: adminHeaders,
+          data: { name: token, hostId: host.id },
+        }),
+      );
+      const menuResponse = await request.get(`${apiBaseUrl}/system/menu/tree`, {
+        headers: adminHeaders,
+      });
+      const menuPayload = (await menuResponse.json()) as ApiEnvelope<
+        Array<{
+          id: number;
+          path?: string;
+          children?: Array<{ id: number; path?: string; children?: unknown[] }>;
+        }>
+      >;
+      const findMenuId = (
+        nodes: Array<{
+          id: number;
+          path?: string;
+          children?: Array<{ id: number; path?: string; children?: unknown[] }>;
+        }>,
+      ): number | undefined => {
+        for (const node of nodes) {
+          if (node.path === '/business/cmdb/agent') return node.id;
+          const child = node.children ? findMenuId(node.children as typeof nodes) : undefined;
+          if (child) return child;
+        }
+        return undefined;
+      };
+      const agentMenuId = findMenuId(menuPayload.data || []);
+      expect(agentMenuId).toBeTruthy();
+      const role = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/role`, {
+          headers: adminVerified,
+          data: {
+            roleName: `${token}-role`,
+            roleKey: `${token}-role`,
+            dataScope: 'dept',
+            menuIds: [agentMenuId],
+            permissionKeys: ['business:cmdb:agent:view'],
+            sort: 99,
+            status: 1,
+          },
+        }),
+      );
+      createdRoles.push(role.id);
+      const credentials = { username: `${token}-user`, password: `Rt!${randomUUID()}` };
+      const user = await expectBusinessSuccess<{ id: number }>(
+        await request.post(`${apiBaseUrl}/system/user`, {
+          headers: adminVerified,
+          data: {
+            ...credentials,
+            nickname: credentials.username,
+            roleIds: [role.id],
+            status: 1,
+          },
+        }),
+      );
+      createdUsers.push(user.id);
+      await page.addInitScript(() => {
+        try {
+          globalThis.localStorage?.removeItem('pantheon_auth_user');
+        } catch {
+          // Ignore opaque-origin storage failures.
+        }
+      });
+      await page.context().clearCookies();
+      const restrictedLogin = await loginByApi(page.request, credentials);
+      await installClientSession(page, restrictedLogin);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/business/cmdb/agent', { waitUntil: 'networkidle' });
+      await expect(page.locator('.governance-summary-bar')).toBeVisible();
+      const restrictedRow = page.getByRole('row').filter({ hasText: token }).first();
+      await expect(restrictedRow).toBeVisible();
+      await expect(restrictedRow).toContainText(host.hostname);
+      await expect(page.getByRole('button', { name: '新增' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '接入说明' })).toBeVisible();
+      await expect(restrictedRow.getByRole('button', { name: '轮换令牌' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '禁用' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
+      await expect(restrictedRow.getByRole('button', { name: '删除' })).toHaveCount(0);
+      await expectNoVisibleCmdbI18nKeys(page);
+      await page.screenshot({
+        path: testInfo.outputPath('cmdb-agent-center-view-only.png'),
+        fullPage: true,
+      });
+      expect(consoleErrors).toEqual([]);
+    } finally {
+      for (const userId of createdUsers) {
+        await request.delete(`${apiBaseUrl}/system/user/${userId}`, { headers: adminVerified });
+      }
+      for (const roleId of createdRoles) {
+        await request.delete(`${apiBaseUrl}/system/role/${roleId}`, { headers: adminVerified });
       }
       await cleanupCmdbFixture(request, adminHeaders, token);
     }

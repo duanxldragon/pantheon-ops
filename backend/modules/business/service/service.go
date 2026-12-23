@@ -59,6 +59,7 @@ type Manager struct {
 	cmdbReader                  bizcap.CMDBHostReader
 	k8sReader                   bizcap.K8sTargetReader
 	environmentReader           EnvironmentReader
+	integrationEnabled          func(string) bool
 	lockReads                   bool
 	deploymentReader            bizcap.DeploymentReferenceReader
 	deploymentReaderTransaction func(*gorm.DB) bizcap.DeploymentReferenceReader
@@ -73,6 +74,21 @@ func NewManager(db *gorm.DB, deps Dependencies) *Manager {
 		k8sReader:         deps.K8sReader,
 		environmentReader: deps.EnvironmentReader,
 	}
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (m *Manager) SetIntegrationEnabledChecker(checker func(string) bool) {
+	if m == nil {
+		return
+	}
+	m.integrationEnabled = checker
+}
+
+func (m *Manager) integrationOn(integrationID string) bool {
+	if m == nil || m.integrationEnabled == nil {
+		return true
+	}
+	return m.integrationEnabled(integrationID)
 }
 
 // WithTenantContext binds the request tenant to a shallow clone. The receiver
@@ -158,8 +174,8 @@ func (m *Manager) CreateApplication(req CreateApplicationRequest, actor string, 
 	if req.Code == "" || req.Name == "" || req.BusinessScopeID == 0 {
 		return nil, errors.New(errTargetInvalid)
 	}
-	if m.bizScope == nil {
-		return nil, errors.New("business.service.bizscope_reader_not_configured")
+	if !m.integrationOn("service.bizscope.scope") || m.bizScope == nil {
+		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 	biz, err := m.bizScope.GetActive(tenantcontext.With(context.Background(), m.TenantCtx), req.BusinessScopeID, scope)
 	if err != nil {
@@ -769,8 +785,8 @@ func (m *Manager) validateVMTarget(ctx context.Context, row *ServiceInstance, sc
 	if row.HostID == 0 || row.K8sClusterID != 0 || row.Namespace != "" || row.WorkloadKind != "" || row.WorkloadName != "" {
 		return errors.New(errTargetInvalid)
 	}
-	if m.cmdbReader == nil {
-		return errors.New("business.service.cmdb_reader_not_configured")
+	if !m.integrationOn("service.cmdb.host") || m.cmdbReader == nil {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	hosts, err := m.cmdbReader.GetByIDs(tenantcontext.With(ctx, m.TenantCtx), bizcap.HostIDsQuery{HostIDs: []uint64{row.HostID}, DataScope: dataScope})
 	if err != nil {
@@ -790,8 +806,8 @@ func (m *Manager) validateK8sTarget(ctx context.Context, row *ServiceInstance, s
 	if row.K8sClusterID == 0 || row.Namespace == "" || row.WorkloadKind == "" || row.WorkloadName == "" || row.HostID != 0 {
 		return errors.New(errTargetInvalid)
 	}
-	if m.k8sReader == nil {
-		return errors.New("business.service.k8s_reader_not_configured")
+	if !m.integrationOn("service.k8s.target") || m.k8sReader == nil {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	target, err := m.k8sReader.ResolveTarget(tenantcontext.With(ctx, m.TenantCtx), bizcap.K8sTargetQuery{
 		ClusterID: row.K8sClusterID, Namespace: row.Namespace, WorkloadKind: row.WorkloadKind,

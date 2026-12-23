@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-cmdb-phase4-recording",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... exit 0 (after recording handler host-authorization fix and winrm HTTPS verification fix)."
+    },
+    {
+      "command": "cd backend && go test -count=1 -timeout 180s ./modules/business/cmdb/recording/... ./modules/business/cmdb/host/... ./modules/business/cmdb/webshell/... ./modules/business/opsinit/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS: recording 1.643s (includes new handler_test.go: fail-closed without resolver, invisible host 404, DataScope propagation + owner tenant, malformed host ID early reject), host 2.050s, webshell, opsinit 0.462s (includes new hideDisabledModuleMenus test)."
+    },
+    {
+      "command": "cd frontend && npm run type-check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b exit 0 after routeGuard.tsx empty-menu fix and routeGuardState.test.ts addition."
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2 files / 5 tests PASS (governanceDsl 3 + routeGuardState 2)."
+    },
+    {
+      "command": "npm run check:module-governance && npm run test:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real repo check passed (now also validates routeGuardState catalog mapping and opsinit hidden-menu startup call); checker tests updated to 8/8 PASS."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:31Z closeout rerun ok:true, 18 steps PASS (static gates, frontend type-check/lint/i18n/unit/build, cmdb CGO -race, build-server, real-backend Playwright CMDB smoke 26/26 3.1m)."
+    },
+    {
+      "command": "independent read-only reviewer subagent over closing changes",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "Independent reviewer pass requested for the closeout diff; see review.md."
+    }
+  ],
+  "knownGaps": [
+    "Live WebShell recording smoke (enable policy -> open WebShell -> replay) not added to Playwright smoke in this batch; covered by backend recording package tests and existing WebShell smoke.",
+    "Recording export/download/search/sharing and replay scrubbing out of scope.",
+    "Independent read-only review receipt recorded in review.md (reviewer subagent pass at closeout)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-recording.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/plan.md",
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-recording/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-cmdb-phase4-recording/verify-slice-closeout-report.json"
+  ]
+}

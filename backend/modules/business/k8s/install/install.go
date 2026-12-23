@@ -98,13 +98,14 @@ type CreateInstallRequest struct {
 //
 //nolint:revive // retained as the public service name for this package.
 type InstallService struct {
-	db               *gorm.DB
-	hostService      *host.HostService
-	clusterSvc       *cluster.ClusterService
-	clientsetFactory func(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error)
-	mu               sync.Mutex
-	cancels          map[uint64]context.CancelFunc
-	wg               sync.WaitGroup
+	db                 *gorm.DB
+	hostService        *host.HostService
+	integrationEnabled func(string) bool
+	clusterSvc         *cluster.ClusterService
+	clientsetFactory   func(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error)
+	mu                 sync.Mutex
+	cancels            map[uint64]context.CancelFunc
+	wg                 sync.WaitGroup
 }
 
 // NewInstallService creates an install record service.
@@ -119,6 +120,18 @@ func NewInstallService(db *gorm.DB, hostService *host.HostService) *InstallServi
 // SetClusterService attaches a ClusterService for live K8s component installation.
 func (s *InstallService) SetClusterService(clusterSvc *cluster.ClusterService) {
 	s.clusterSvc = clusterSvc
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (s *InstallService) SetIntegrationEnabledChecker(checker func(string) bool) {
+	s.integrationEnabled = checker
+}
+
+func (s *InstallService) hostIntegrationEnabled() bool {
+	if s.integrationEnabled == nil {
+		return true
+	}
+	return s.integrationEnabled("k8s.cmdb.remote_install")
 }
 
 // RegisterRoutes registers canonical /installs routes under the K8s business router group.
@@ -209,12 +222,14 @@ func (s *InstallService) Create(c *gin.Context) {
 		common.FailWithError(c, common.CodeError, errors.New("database.not_initialized"), "k8s.install.create_failed")
 		return
 	}
-	if s.hostService != nil {
-		hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(req.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
-		if err != nil || hostList == nil || hostList.Total == 0 {
-			common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
-			return
-		}
+	if s.hostService == nil || !s.hostIntegrationEnabled() {
+		common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
+		return
+	}
+	hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(req.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
+	if err != nil || hostList == nil || hostList.Total == 0 {
+		common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
+		return
 	}
 	ns := strings.TrimSpace(req.Namespace)
 	if ns == "" {
@@ -297,6 +312,15 @@ func (s *InstallService) Retry(c *gin.Context) {
 	}
 	if rec.Status == statusRunning {
 		common.Fail(c, 409, "k8s.install.already_running")
+		return
+	}
+	if s.hostService == nil || !s.hostIntegrationEnabled() {
+		common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
+		return
+	}
+	hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(rec.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
+	if err != nil || hostList == nil || hostList.Total == 0 {
+		common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
 		return
 	}
 	rec.Status = statusPending

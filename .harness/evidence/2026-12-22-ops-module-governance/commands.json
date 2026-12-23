@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-module-governance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./... && go test -count=1 ./modules/business/opsinit/... ./modules/business/modulegovernance/... ./modules/business/cmdb/... ./modules/business/k8s/... ./modules/business/service/... ./modules/business/deploy/... ./modules/business/filedist/... ./modules/business/cicd/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... 与目标业务包测试通过（k8s 首次并发运行 4 包瞬时 build failed，单独复跑 PASS）。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint ... && npx vitest run tests/unit/business/cmdb/host/integration.test.ts tests/unit/business/k8s/featureStatus.test.ts tests/unit/business/modulegovernance/governanceDsl.test.ts && npm run check:menu-contract && npm run check:i18n-hardcode && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0 issues；vitest 3 files / 10 tests PASS；menu-contract 54 菜单/63 路由/292 权限/60 组件键 PASS；i18n-hardcode 469 文件 PASS；vite build PASS。"
+    },
+    {
+      "command": "npm run check:module-governance && npm run test:module-governance && npm run check:checker-wiring && npm run check:business-overlay && npm run check:harness-encoding && npm run check:boundaries && npm run check:business-foundation && npm run check:harness-evidence",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "check-module-governance PASS（58 paths）；test 6/6（2026-12-23 扩充新增路由映射/opsinit 隐藏校验用例后为 8/8 PASS）；checker-wiring 40/39/1/0；overlay 58 paths；encoding 0 findings/6110 files；boundaries 0 findings；business-foundation 全链 PASS；harness-evidence 全 PASS。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/observability/...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "仅既有 TestQueryPermitActualRedisActorAndTenantCaps 因 127.0.0.1:26316 Redis 不可达失败。"
+    },
+    {
+      "command": "cd backend && go test -count=1 -timeout 180s ./modules/business/opsinit/... ./modules/business/cmdb/recording/... ./modules/business/cmdb/host/... ./modules/business/cmdb/webshell/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23 收尾修复后复跑 PASS：opsinit（含 hideDisabledModuleMenus 测试）、recording（含主机授权 fail-closed 测试）、host（含 WinRM HTTPS 校验测试）、webshell。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23 收尾修复后复跑：type-check PASS；modulegovernance 2 files / 5 tests PASS（governanceDsl 3 + routeGuardState 2）。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:59Z final rerun after RouteGuard.tsx rename ok:true, 17 steps PASS (including Playwright module-governance smoke 2/2); report archived as verify-slice-closeout-report.json."
+    },
+    {
+      "command": "cd backend && CGO_ENABLED=1 go test -race -count=1 -p 1 -timeout 600s ./...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "本机 ThreadSanitizer 报 ERROR: ThreadSanitizer failed to allocate 0x5f00000 bytes (error code: 87)，需重启或隔离 Linux/WSL2 环境复跑；模块治理切片 CGO -race 已由 verify:slice 的 backend:go-test-race 步骤覆盖 PASS。"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-closeout.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:31Z closeout rerun ok:true, 18 steps PASS, real-backend Playwright CMDB smoke 26/26 (3.1m)."
+    }
+  ],
+  "knownGaps": [
+    "全量 CGO -race 在本机因 ThreadSanitizer 内存分配错误（error 87）无法运行，需隔离 Linux/WSL2 环境复跑；模块治理切片 CGO -race 已通过 verify:slice 覆盖。",
+    "收尾编辑后已复跑：2026-12-23T16:59Z modulegovernance 17 步 PASS（smoke 2/2）、16:31Z cmdb 18 步 PASS（smoke 26/26）；RouteGuard.tsx 命名修复后结构门禁 PASS。",
+    "observability 既有测试依赖 Redis 127.0.0.1:26316 不可达（外部环境）。",
+    "架构残留：VMProbeAdapter 直接写 CMDB 表；Filedist 直接 import cmdb 类型；K8s rbac/sync Start 使用 context.Background()。",
+    "CI workflow 未修改（维护者门禁策略触点）。",
+    "收尾修复后的独立只读评审回执待补（Agent 工具不可用；修复已由新增单测覆盖）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-module-governance/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-module-governance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-module-governance/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-module-governance/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-module-governance/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

@@ -12,6 +12,10 @@ const (
 	cmdbHostBatchLabelsRoutePath    = "/api/v1/business/cmdb/hosts/batch/labels"
 	cmdbHostWebshellRoutePath       = "/api/v1/business/cmdb/hosts/:id/webshell/sessions"
 	cmdbHostWebshellAttachPath      = "/api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws"
+	cmdbHostRecordingsRoutePath     = "/api/v1/business/cmdb/hosts/:id/recordings"
+	cmdbHostRecordingDetailPath     = "/api/v1/business/cmdb/hosts/:id/recordings/:recordingId"
+	cmdbHostRecordingReplayPath     = "/api/v1/business/cmdb/hosts/:id/recordings/:recordingId/replay"
+	cmdbRecordingPolicyPath         = "/api/v1/business/cmdb/recording/policy"
 	cmdbHostFilesRoutePath          = "/api/v1/business/cmdb/hosts/:id/files"
 	cmdbHostFileDownloadPath        = "/api/v1/business/cmdb/hosts/:id/files/download"
 	cmdbHostFileUploadPath          = "/api/v1/business/cmdb/hosts/:id/files/upload"
@@ -33,6 +37,11 @@ const (
 	cmdbScheduleStateRoutePath      = "/api/v1/business/cmdb/schedules/:id/state"
 	cmdbScheduleRunRoutePath        = "/api/v1/business/cmdb/schedules/:id/run"
 	cmdbScheduleRunsRoutePath       = "/api/v1/business/cmdb/schedules/:id/runs"
+	cmdbAgentsRoutePath             = "/api/v1/business/cmdb/agents"
+	cmdbAgentDetailRoutePath        = "/api/v1/business/cmdb/agents/:id"
+	cmdbAgentStateRoutePath         = "/api/v1/business/cmdb/agents/:id/state"
+	cmdbAgentRotateRoutePath        = "/api/v1/business/cmdb/agents/:id/rotate"
+	cmdbAgentReportRoutePath        = "/api/v1/business/cmdb/agent/report"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -78,6 +87,15 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:host:webshell", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostWebshellRoutePath},
 			{Method: "GET", Path: cmdbHostWebshellAttachPath},
+		}},
+		{Permission: "business:cmdb:host:recording", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbHostRecordingsRoutePath},
+			{Method: "GET", Path: cmdbHostRecordingDetailPath},
+			{Method: "GET", Path: cmdbHostRecordingReplayPath},
+			{Method: "GET", Path: cmdbRecordingPolicyPath},
+		}},
+		{Permission: "business:cmdb:host:recording-config", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbRecordingPolicyPath},
 		}},
 		{Permission: "business:cmdb:host:file-read", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostFilesRoutePath},
@@ -130,6 +148,21 @@ func registerHostPermissionRoutes() error {
 		}},
 		{Permission: "business:cmdb:schedule:run", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbScheduleRunRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbAgentsRoutePath},
+			{Method: "GET", Path: cmdbAgentDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbAgentsRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbAgentDetailRoutePath},
+			{Method: "PATCH", Path: cmdbAgentStateRoutePath},
+			{Method: "POST", Path: cmdbAgentRotateRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbAgentDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostInspectionDetailPath},
