@@ -177,8 +177,10 @@ func seedMenus(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range menuSeeds {
 			var menuID uint64
-			if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
-				return err
+			if seed.Path != "" {
+				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+					return err
+				}
 			}
 			if menuID == 0 && seed.Perms != "" {
 				if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
