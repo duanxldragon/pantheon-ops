@@ -63,7 +63,7 @@ var menuSeeds = []menuSeed{
 		Icon:      "settings",
 		RouteName: governanceRouteName,
 		Module:    governanceModuleKey,
-		Sort:      110,
+		Sort:      9,
 	},
 	{Key: "module-governance-module-update", ParentKey: governanceRouteName, TitleKey: governanceModulePermUpdKey, Perms: "business:module-governance:module:update", Type: "F", Module: governanceModuleKey, Sort: 1},
 	{Key: "module-governance-integration-update", ParentKey: governanceRouteName, TitleKey: governanceIntegrationKey, Perms: "business:module-governance:integration:update", Type: "F", Module: governanceModuleKey, Sort: 2},
