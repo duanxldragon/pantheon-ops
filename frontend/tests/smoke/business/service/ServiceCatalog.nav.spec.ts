@@ -78,7 +78,6 @@ const BACKEND_SEED_ORDER = [
   '/business/k8s',
   '/business/cicd/argocd',
   '/business/observability',
-  '/business/module-governance',
 ];
 
 // Resolve the locale source regardless of whether the runner cwd is repo root or
@@ -229,7 +228,13 @@ test.describe.serial('Business navigation repair', () => {
       .allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
 
     const tree = await businessTree(page);
-    const roots = tree.filter((node) => node.path?.startsWith('/business/'));
+    // Module governance sorts after the ops workbench root (sort 110), so it sits
+    // outside the first contiguous business block. Verify it separately below.
+    const governanceRoot = tree.find((node) => node.path === '/business/module-governance');
+    const roots = tree.filter(
+      (node) =>
+        node.path?.startsWith('/business/') && node.path !== '/business/module-governance',
+    );
     const ordinal = (p: string) => BACKEND_SEED_ORDER.indexOf(p);
     const ordered = [...roots].sort((a, b) => {
       const diff = ordinal(a.path ?? '') - ordinal(b.path ?? '');
@@ -248,6 +253,8 @@ test.describe.serial('Business navigation repair', () => {
     for (const label of Array.from(new Set(expectedRootLabels))) {
       expect(afterBiz, `business root ${label} must not recur after the contiguous block`).not.toContain(label);
     }
+    expect(governanceRoot, 'module governance root must exist').toBeTruthy();
+    expect(rootLabels).toContain(menuLabel(governanceRoot?.titleKey));
   });
 
   test('every business parent/leaf entry loads the expected main content', async ({ page }) => {
