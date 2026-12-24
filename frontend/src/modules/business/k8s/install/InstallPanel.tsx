@@ -17,7 +17,14 @@ import { IconEye, IconPlus, IconRefresh } from '@arco-design/web-react/icon';
 import { AppDrawer, AppModal, AppTable, PageEmpty, PageLoading } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
 import { formatDateTime } from '../../../../core/format/dateTime';
+import { usePermission } from '../../../../hooks/usePermission';
 import '../../shared/ops-shared.css';
+import {
+  DEFAULT_K8S_FEATURE_STATES,
+  k8sFeatureStatusColor,
+  loadK8sFeatureStates,
+  type K8sFeatureState,
+} from '../featureStatus';
 import {
   cancelK8sInstall,
   createK8sInstall,
@@ -57,6 +64,9 @@ function splitNodes(raw: string): string[] {
 
 export default function InstallPanel({ canManage = false }: InstallPanelProps) {
   const { t } = useTranslation();
+  const { hasPerm } = usePermission();
+  const canReadGovernance = hasPerm('business:module-governance:view');
+  const [featureStates, setFeatureStates] = useState<K8sFeatureState[]>(DEFAULT_K8S_FEATURE_STATES);
   const [items, setItems] = useState<K8sInstallRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [createVisible, setCreateVisible] = useState(false);
@@ -83,6 +93,23 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
       void loadData();
     });
   }, [loadData]);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(async () => {
+      const states = await loadK8sFeatureStates(canReadGovernance);
+      if (!cancelled) {
+        setFeatureStates(states);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadGovernance]);
+
+  const remoteInstallStatus =
+    featureStates.find((item) => item.key === 'remoteInstall')?.status ?? 'available';
+  const remoteInstallAvailable = remoteInstallStatus === 'available';
 
   const loadLogs = useCallback(async (row: K8sInstallRow) => {
     setLogTarget(row);
@@ -196,10 +223,23 @@ export default function InstallPanel({ canManage = false }: InstallPanelProps) {
           {t('common.refresh')}
         </Button>
         {canManage ? (
-          <Button type="primary" icon={<IconPlus />} onClick={() => setCreateVisible(true)}>
+          <Button
+            type="primary"
+            icon={<IconPlus />}
+            disabled={!remoteInstallAvailable}
+            onClick={() => setCreateVisible(true)}
+          >
             {t('business.k8s.install.create')}
           </Button>
         ) : null}
+      </Space>
+      <Space wrap size={8}>
+        <span className="ops-text-caption">{t('business.k8s.feature.title')}</span>
+        {featureStates.map((item) => (
+          <Tag key={item.key} color={k8sFeatureStatusColor(item.status)}>
+            {t(`business.k8s.feature.${item.key}`)}: {t(`business.k8s.feature.status.${item.status}`)}
+          </Tag>
+        ))}
       </Space>
 
       {loading ? <PageLoading /> : null}

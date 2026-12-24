@@ -207,6 +207,12 @@ jobs:
       - name: Check cross-layer boundaries
         run: node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json
 
+      - name: Check business module boundaries
+        run: npm run check:business-boundaries
+
+      - name: Check module governance
+        run: npm run check:module-governance
+
       - name: Check checker wiring
         run: npm run check:checker-wiring
 

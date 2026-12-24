@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-baseline-inventory",
+  "title": "P0-1/P0-2 Ops 模块治理仓库基线与真实模块资产清单（只读）",
+  "goal": "确认 Ops 实际工作区、分支、commit、Foundation 锁定基线、overlay 所有权与质量门禁现状，并从代码而非目录名建立 backend/frontend/迁移/权限/菜单/后台任务/测试的真实模块资产清单，区分用户可启停模块与内部支撑目录。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "parentTask": "2026-12-22-ops-module-governance",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json",
+    "backend/modules/business/opsinit/opsinit.go",
+    "backend/modules/business/capability/capability.go"
+  ],
+  "scope": {
+    "in": [
+      "P0-1 确认实际执行工作区、分支、HEAD 与工作区状态、Foundation lock/VERSION、business-overlay.json、.business-overlay-report.json、docs/PROJECT_INHERITANCE.md、scripts/business-overlay 入口、CI overlay 检查与重建任务，记录继承文件所有权、变更应落 Ops 还是 Base、当前质量门禁及实际执行状态。",
+      "P0-2 从代码建立 backend/modules/business/*（bizscope、capability、cmdb、credential、deploy、filedist、k8s、observability、cicd、metrics、secrets、service、shared、opsinit）与前端业务页面的资产清单：入口/初始化函数/路由/model/service/repository/handler/迁移/seed/菜单/权限/后台任务/外部客户端/前端路由与组件/smoke/unit/integration 测试/overlay 路径声明；按任务书字段输出 module_inventory，并分开列出内部支撑目录与用户可启停候选模块及 open_questions。",
+      "只读审查证据：命令输出摘要、关键文件路径与符号引用；P0 阶段不改业务代码。"
+    ],
+    "out": [
+      "修改任何业务代码、迁移、overlay 生成文件或 Base 文件；",
+      "用 Base main 代替 foundation-release.lock.json 锁定基线；",
+      "把目录名直接等同于可启停模块；",
+      "在 P0-2 得出最终模块依赖/启停结论（留给 P0-3、P0-4/P0-5 与 ADR）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/architecture/module-governance/repository-baseline.md",
+      "docs/architecture/module-governance/module-inventory.md",
+      ".harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory/intake-card.md",
+      ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/** 与 frontend/src/modules/business/** 业务实现（只读审查）",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "docs/reviews/pantheon-ops-module-governance-taskbook.md（只读输入）",
+      "历史归档 evidence",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "architecture-fitness",
+      "behaviour",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 repository-baseline.md 记录 Ops 当前 HEAD/分支/工作区是否干净、Base 锁定 release/commit、Base sibling HEAD（仅参考）、关键继承文件所有权、overlay 声明的业务路径/迁移/前端注册表/生成文件、变更落 Ops/Base 判断、当前质量门禁及实际执行状态。",
+    "A2 module-inventory.md 按任务书 P0-2 字段从代码取证列出全部 business 目录与前端页面：source_path、owner、entrypoint、routes、frontend、permissions、menus、migrations、background_tasks、provides、required/optional/external dependencies、disable_safe、open_questions；内部支撑目录与用户可启停候选分开列出。",
+    "A3 每条关键结论附代码路径/符号/命令证据，不凭目录名推断；不修改任何产品代码；P0-1/P0-2 产物通过独立只读评审。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "git status --short --branch && git rev-parse HEAD && git branch --show-current",
+      "cat foundation-release.lock.json && cat VERSION && node -e \"JSON.parse(require('fs').readFileSync('business-overlay.json','utf8'))\"",
+      "node scripts/business-overlay/check-business-overlay.mjs",
+      "rg / codegraph 只读取证 backend/modules/business 与 frontend/src/modules/business",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/review.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "只读盘点任务：归档 git/overlay/门禁实际命令输出摘要与代码取证路径；不涉及运行时变更。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "严格只读；先核对真实工作区与锁定基线，再逐目录取证；不把任务书示例当结论。",
+    "reviewerPosture": [
+      "核对基线数据与真实 git/lock 一致，overlay 所有权与生成文件判断准确。",
+      "抽查模块清单字段是否有代码证据、是否错误地把内部支撑目录列为可启停模块。"
+    ]
+  },
+  "humanGates": [
+    "P0 只读阶段；开工前产出准入卡并通过 check:intake（Open Questions: none）。",
+    "P0 全部产出经维护者审查通过后才可启动 P1 代码改造。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

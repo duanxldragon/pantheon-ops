@@ -88,8 +88,8 @@ func (s *DeployService) visibleTaskHosts(hosts []DeployTaskHost, scope *common.D
 	if !requiresScopedTaskVisibility(scope) || len(hosts) == 0 {
 		return hosts, nil
 	}
-	if s.hostReader == nil {
-		return nil, errors.New("business.cmdb.readerNotConfigured")
+	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 	ids := make([]uint64, 0, len(hosts))
 	for _, host := range hosts {

@@ -22,6 +22,7 @@ func TestSeedHostMenusCreatesCmdbPagesAndActionPermissions(t *testing.T) {
 	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/host' AND page_perm = 'business:cmdb:host:view'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/group' AND page_perm = 'business:cmdb:group:view'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/label' AND page_perm = 'business:cmdb:label:view'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/script' AND page_perm = 'business:cmdb:script:view'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:host:create' AND type = 'F'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:host:collect' AND type = 'F'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:host:trust-key' AND type = 'F'", 1)
@@ -33,6 +34,9 @@ func TestSeedHostMenusCreatesCmdbPagesAndActionPermissions(t *testing.T) {
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:label:delete' AND type = 'F'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:label:export' AND type = 'F'", 1)
 	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:label:import' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:script:create' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:script:update' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:script:delete' AND type = 'F'", 1)
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:host:view'", 1)
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:group:view'", 1)
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:label:view'", 1)
@@ -58,10 +62,43 @@ func TestSeedHostMenusCreatesCmdbPagesAndActionPermissions(t *testing.T) {
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:label:delete'", 1)
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:label:export'", 1)
 	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:label:import'", 1)
-	assertCmdbRecordCount(t, db, "system_role_menu", "role_id = 1", 4)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:script:view'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:script:create'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:script:update'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:script:delete'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/schedule' AND page_perm = 'business:cmdb:schedule:view'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:schedule:create' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:schedule:update' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:schedule:delete' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:schedule:run' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:schedule:view'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:schedule:create'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:schedule:update'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:schedule:delete'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:schedule:run'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "path = '/business/cmdb/agent' AND page_perm = 'business:cmdb:agent:view'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:agent:create' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:agent:update' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:agent:delete' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:agent:view'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:agent:create'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:agent:update'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:agent:delete'", 1)
+	assertCmdbRecordCount(t, db, "system_role_menu", "role_id = 1", 7)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:host:recording' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:host:recording'", 1)
+	assertCmdbRecordCount(t, db, "system_menu", "perms = 'business:cmdb:host:recording-config' AND type = 'F'", 1)
+	assertCmdbRecordCount(t, db, "system_role_permission", "role_id = 1 AND permission_key = 'business:cmdb:host:recording-config'", 1)
 	assertCmdbRecordCount(t, db, "biz_cmdb_label_schema", "`key` = 'env' AND value_mode = 'dict'", 1)
 	assertCmdbRecordCount(t, db, "biz_cmdb_label_schema", "`key` = 'region' AND JSON_CONTAINS(options, '\"cn-east-1\"')", 1)
 	assertCmdbRecordCount(t, db, "biz_cmdb_label_schema", "`key` = 'env' AND category = 'environment'", 1)
+	assertCmdbRecordCount(t, db, "biz_cmdb_script", "tenant_id = 0 AND `key` IN ('uptime','disk-usage','service-status','linux-readiness')", 4)
+	assertCmdbRecordCount(t, db, "biz_cmdb_script", "tenant_id = 0 AND kind = 'inspection' AND `key` = 'linux-readiness'", 1)
+	// A second menu seed must remain idempotent for built-ins and menus.
+	if err := seedHostMenus(db); err != nil {
+		t.Fatalf("re-seed cmdb menus: %v", err)
+	}
+	assertCmdbRecordCount(t, db, "biz_cmdb_script", "tenant_id = 0", 4)
 }
 
 func TestSeedHostMenusNormalizesLegacyLabelSchemaCategory(t *testing.T) {
@@ -208,6 +245,26 @@ func mustCreateCmdbSeedTables(t *testing.T, db *gorm.DB) {
 			status INT,
 			created_at DATETIME,
 			updated_at DATETIME
+		)`,
+		`CREATE TABLE biz_cmdb_script (
+			id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+			tenant_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			` + "`key`" + ` VARCHAR(64) NOT NULL,
+			name VARCHAR(100) NOT NULL,
+			description VARCHAR(500) NOT NULL DEFAULT '',
+			kind VARCHAR(16) NOT NULL,
+			is_builtin TINYINT(1) NOT NULL DEFAULT 0,
+			body TEXT NOT NULL,
+			parameters JSON NULL,
+			checks JSON NULL,
+			timeout_seconds INT NOT NULL DEFAULT 30,
+			status VARCHAR(16) NOT NULL DEFAULT 'active',
+			version INT NOT NULL DEFAULT 1,
+			created_by VARCHAR(64) NOT NULL DEFAULT '',
+			updated_by VARCHAR(64) NOT NULL DEFAULT '',
+			created_at DATETIME(3) NULL,
+			updated_at DATETIME(3) NULL,
+			UNIQUE KEY uk_cmdb_script_tenant_key (tenant_id, ` + "`key`" + `)
 		)`,
 		`CREATE TABLE biz_cmdb_label_schema (
 			id BIGINT PRIMARY KEY AUTO_INCREMENT,

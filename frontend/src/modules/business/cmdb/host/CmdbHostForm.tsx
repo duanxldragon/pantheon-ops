@@ -11,6 +11,7 @@ import '../../shared/ops-shared.css';
 
 interface Props {
   readonly editing: HostRow | null;
+  readonly ownershipEnabled?: boolean;
   readonly onSubmit: (values: CreateHostPayload) => void;
   readonly onCancel: () => void;
   readonly submitting: boolean;
@@ -22,7 +23,13 @@ type HostFormValues = Omit<CreateHostPayload, 'labels'> & {
 
 const HOST_IP_PLACEHOLDER = '192.168.1.1'; // NOSONAR: example IP shown as a UI input placeholder, not infrastructure config.
 
-export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }: Props) {
+export default function CmdbHostForm({
+  editing,
+  ownershipEnabled = true,
+  onSubmit,
+  onCancel,
+  submitting,
+}: Props) {
   const { t } = useTranslation();
   const [form] = Form.useForm();
   const [labelSchemas, setLabelSchemas] = useState<LabelSchemaRow[]>([]);
@@ -49,9 +56,13 @@ export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }
   useEffect(() => {
     queueMicrotask(() => {
       loadLabelSchemas();
-      loadScopeOptions();
+      if (ownershipEnabled) {
+        loadScopeOptions();
+      } else {
+        setScopeOptions([]);
+      }
     });
-  }, [loadLabelSchemas, loadScopeOptions]);
+  }, [loadLabelSchemas, loadScopeOptions, ownershipEnabled]);
 
   useEffect(() => {
     if (editing) {
@@ -137,19 +148,25 @@ export default function CmdbHostForm({ editing, onSubmit, onCancel, submitting }
       <Form.Item label={t('business.cmdb.host.diskGb')} field="diskGb">
         <InputNumber min={0} />
       </Form.Item>
-      <Form.Item label={t('business.cmdb.host.businessScope')} field="businessScopeId">
-        <Select
-          allowClear
-          disabled={Boolean(editing)}
-          placeholder={t('business.cmdb.host.businessScopePlaceholder')}
-        >
-          {scopeOptions.map((item) => (
-            <Select.Option key={item.id} value={item.id}>
-              {item.name}
-            </Select.Option>
-          ))}
-        </Select>
-      </Form.Item>
+      {ownershipEnabled ? (
+        <Form.Item label={t('business.cmdb.host.businessScope')} field="businessScopeId">
+          <Select
+            allowClear
+            disabled={Boolean(editing)}
+            placeholder={t('business.cmdb.host.businessScopePlaceholder')}
+          >
+            {scopeOptions.map((item) => (
+              <Select.Option key={item.id} value={item.id}>
+                {item.name}
+              </Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+      ) : editing?.businessScopeName ? (
+        <Form.Item label={t('business.cmdb.host.businessScope')}>
+          <span>{editing.businessScopeName}</span>
+        </Form.Item>
+      ) : null}
       <Form.Item label={t('business.cmdb.host.labels')}>
         <Form.List field="labels">
           {(fields, { add, remove }) => (

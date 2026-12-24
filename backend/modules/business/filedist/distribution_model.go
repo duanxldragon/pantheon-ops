@@ -3,7 +3,7 @@ package filedist
 import (
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -83,12 +83,12 @@ func (DistributionTarget) TableName() string {
 
 // DistributionTaskDTO for API requests
 type DistributionTaskDTO struct {
-	Name         string                `json:"name" binding:"required"`
-	FileID       uint64                `json:"fileId" binding:"required"`
-	Targets      []TargetConfig        `json:"targets" binding:"required,min=1"`
-	ScheduledAt  *time.Time            `json:"scheduledAt"`
-	Selection    *cmdb.TargetSelection `json:"selection,omitempty"`
-	ScopeVersion string                `json:"scopeVersion,omitempty"`
+	Name         string                  `json:"name" binding:"required"`
+	FileID       uint64                  `json:"fileId" binding:"required"`
+	Targets      []TargetConfig          `json:"targets" binding:"required,min=1"`
+	ScheduledAt  *time.Time              `json:"scheduledAt"`
+	Selection    *bizcap.TargetSelection `json:"selection,omitempty"`
+	ScopeVersion string                  `json:"scopeVersion,omitempty"`
 }
 
 // TargetConfig describes where a distribution task pushes a file on one target.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -19,9 +20,9 @@ import (
 type ownershipExecutorFunc func(context.Context, DeployExecutionHostRequest) error
 
 func TestOwnershipCommandRechecksDeadlineAfterScopeRead(t *testing.T) {
-	_, a, _, task, host := ownershipFixture(t)
+	db, a, _, task, host := ownershipFixture(t)
 	inner, ctx := ownedClaim(t, a, task, host, "scope-deadline")
-	reader := inner.bizScopeReader
+	reader := bizscope.NewService(db)
 	inner.bizScopeReader = admissionScopeReader{BizScopeReader: reader, read: func(ctx context.Context, id uint64, scope *common.DataScopeReq) (bizcap.BizScopeRef, error) {
 		owner, err := reader.GetActive(ctx, id, scope)
 		// Model a valid read whose reply consumed the last confirmed horizon.
@@ -123,8 +124,8 @@ func ownershipFixture(t *testing.T) (*gorm.DB, *DeployService, *DeployService, D
 	if err := db.Create(&DeployTaskStep{TaskID: task.ID, TaskHostID: host.ID, StepKey: "owned", Status: StepStatusPending, StateVersion: 1}).Error; err != nil {
 		t.Fatal(err)
 	}
-	a := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
-	b := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	a := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
+	b := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	return db, a, b, task, host
 }
 
@@ -1086,7 +1087,7 @@ func TestOwnershipComponentSnapshot(t *testing.T) {
 	db := setupDeployTestDB(t)
 	_, hostID := seedDeployReliabilityFixture(t, db, "ownership-snapshot", "10.40.0.231")
 	owner := cmdb.NewDeployCMDBCapability(db)
-	svc := NewDeployService(db, owner)
+	svc := newDeployTestService(db, owner)
 	err := svc.deploymentTransaction(func(a *gorm.DB) error {
 		var h deployTestHost
 		if err := a.First(&h, hostID).Error; err != nil {

@@ -228,7 +228,13 @@ test.describe.serial('Business navigation repair', () => {
       .allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
 
     const tree = await businessTree(page);
-    const roots = tree.filter((node) => node.path?.startsWith('/business/'));
+    // Module governance sorts after the ops workbench root (sort 110), so it sits
+    // outside the first contiguous business block. Verify it separately below.
+    const governanceRoot = tree.find((node) => node.path === '/business/module-governance');
+    const roots = tree.filter(
+      (node) =>
+        node.path?.startsWith('/business/') && node.path !== '/business/module-governance',
+    );
     const ordinal = (p: string) => BACKEND_SEED_ORDER.indexOf(p);
     const ordered = [...roots].sort((a, b) => {
       const diff = ordinal(a.path ?? '') - ordinal(b.path ?? '');
@@ -237,7 +243,7 @@ test.describe.serial('Business navigation repair', () => {
     const expectedRootLabels = ordered.map((node) => menuLabel(node.titleKey));
 
     // The business run starts at the CMDB root (a workbench root precedes it, so it
-    // is not at index 0) and must be the exact, contiguous 8-label seed-order slice.
+    // is not at index 0) and must be the exact, contiguous seed-order slice.
     const bizStart = rootLabels.indexOf(expectedRootLabels[0]);
     expect(bizStart, 'business block should begin at the CMDB root').toBeGreaterThanOrEqual(0);
     expect(rootLabels.slice(bizStart, bizStart + expectedRootLabels.length)).toEqual(expectedRootLabels);
@@ -247,6 +253,8 @@ test.describe.serial('Business navigation repair', () => {
     for (const label of Array.from(new Set(expectedRootLabels))) {
       expect(afterBiz, `business root ${label} must not recur after the contiguous block`).not.toContain(label);
     }
+    expect(governanceRoot, 'module governance root must exist').toBeTruthy();
+    expect(rootLabels).toContain(menuLabel(governanceRoot?.titleKey));
   });
 
   test('every business parent/leaf entry loads the expected main content', async ({ page }) => {

@@ -2,7 +2,7 @@
 title: 消费官方 pantheon-base-v0.26.5 Foundation Release（requestlimits + Vite WS proxy + Unwrap）
 doc_type: Remediation
 layer: inheritance-sync
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md

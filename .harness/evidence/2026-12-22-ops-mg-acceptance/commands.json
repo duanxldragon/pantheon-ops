@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... exit 0 on 2026-12-23 after closeout edits."
+    },
+    {
+      "command": "cd backend && go test -count=1 -timeout 180s ./modules/business/opsinit/... ./modules/business/cmdb/recording/... ./modules/business/cmdb/host/... ./modules/business/cmdb/webshell/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All PASS on 2026-12-23: opsinit (includes hideDisabledModuleMenus test), recording (includes host authorization fail-closed tests), host (includes WinRM HTTPS verification test), webshell."
+    },
+    {
+      "command": "cd frontend && npm run type-check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b exit 0 after routeGuard.tsx empty-menu fix."
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2 files / 5 tests PASS (governanceDsl 3 + routeGuardState 2)."
+    },
+    {
+      "command": "npm run check:module-governance && npm run test:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real repo check passed; checker tests 8/8 PASS (new routeGuardState mapping and opsinit hidden-menu checks)."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:59Z final rerun after RouteGuard.tsx rename (report .tmp/verify-slice-modulegovernance-final.json) ok:true, 17 steps PASS, Playwright module-governance smoke 2/2; archived as verify-slice-closeout-report.json. Prior 16:21Z rerun 18 steps PASS."
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/observability/...",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Only pre-existing TestQueryPermitActualRedisActorAndTenantCaps fails because 127.0.0.1:26316 Redis is unreachable."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . && check-evidence --strict && check-review --strict && render-task-index --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ran after 2026-12-23 evidence updates; see summary for results."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:31Z closeout rerun (report .tmp/verify-slice-cmdb-closeout.json) ok:true, 18 steps PASS, real-backend Playwright CMDB smoke 26/26 (3.1m); archived as .harness/evidence/2026-12-22-ops-cmdb-phase4-recording/verify-slice-closeout-report.json."
+    }
+  ],
+  "knownGaps": [
+    "Observability package test requires Redis on 127.0.0.1:26316 (external environment).",
+    "Architecture residuals: VMProbeAdapter write to biz_cmdb_host, Filedist direct import of CMDB target types, K8s rbac/sync Start context.Background() (documented follow-up).",
+    "CI workflow not modified (maintainer gate-policy touchpoint).",
+    "Post-fix independent reviewer receipt pending (Agent tool unavailable at closeout; fixes covered by new unit tests)."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-acceptance/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-acceptance/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-acceptance/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-mg-acceptance/verify-slice-closeout-report.json",
+    ".harness/evidence/2026-12-22-ops-mg-acceptance/ui/"
+  ]
+}

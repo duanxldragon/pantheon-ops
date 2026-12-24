@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-script-dsl",
+  "title": "CMDB Phase 4 第二批：脚本市场与命令/巡检 DSL",
+  "goal": "交付 CMDB Phase 4 第二批脚本市场与命令/巡检 DSL：租户脚本 CRUD 与只读内置脚本、声明式参数校验与安全模板渲染、命令脚本复用既有 command.Service.Execute、巡检 DSL 复用 CommandProvider 并只保存检查状态/固定摘要；配套迁移、权限/菜单、requestlimits、metadata-only Audit、前端市场页与工作台执行弹窗、五语言 i18n、真实隔离 Linux 验收和独立评审。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": ["2026-12-21-ops-cmdb-phase4-batch"],
+  "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl.task.md",
+  "baseline": {
+    "mainCommit": "0b6f0f4b26d2533e5699363c495d63285a6641bc",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/script：租户脚本+只读内置脚本 CRUD；参数 schema/校验/{{key}} POSIX 单引号安全渲染；命令脚本复用 command.Service.Execute；巡检 DSL 1–5 个检查复用 CommandProvider 并只保存状态/固定摘要；稳定错误 key。",
+      "inspection.Service.RunCustom 写入既有 inspection run 历史与详情；检查原始输出不落库；无原始命令/输出持久化/日志/Audit。",
+      "迁移 000057（双副本+overlay manifest）；权限 script:view/create/update/delete，执行复用 command-exec/inspect；菜单/组件注册/i18n 五语言+后端 seed；requestlimits（64KiB body、CRUD 10s、脚本执行覆盖最长检查/命令）；metadata-only Audit + SafeMetadata 归因。",
+      "前端脚本市场列表/搜索/内置只读/CRUD 弹窗与工作台脚本执行弹窗（参数表单、临时命令输出/巡检检查项、1440/390、无原始 i18n key）；后端/前端单测、真实后端 smoke 扩展、本地 Docker 隔离 Linux 真实验收、文档/证据与独立评审。"
+    ],
+    "out": [
+      "定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续阶段）。",
+      "不修改 pantheon-base；不操作共享靶机；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/script/{model.go,dto.go,dsl.go,service.go,handler.go,dsl_test.go,service_test.go,handler_test.go}",
+      "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.up.sql",
+      "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.down.sql",
+      "backend/pkg/database/migrations/000057_cmdb_script_marketplace.up.sql",
+      "backend/pkg/database/migrations/000057_cmdb_script_marketplace.down.sql",
+      "frontend/src/modules/business/cmdb/script/{index.ts,api.ts,CmdbScriptList.tsx,CmdbScriptFormModal.tsx,scriptDsl.ts}",
+      "frontend/src/modules/business/cmdb/host/CmdbScriptRunModal.tsx",
+      "frontend/tests/unit/business/cmdb/scriptDsl.test.ts",
+      "frontend/tests/unit/business/cmdb/scriptApi.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE4-SCRIPT-DSL-DESIGN.md",
+      ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/{commands.json,summary.md,review.md,isolated-script-summary.json,isolated-script-acceptance.mjs,isolated-ssh.Dockerfile,verify-slice-report.json,ui/*.png}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{remote_access.go,permission_routes.go,request_limits.go,remote_audit.go,module.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go}",
+      "backend/modules/business/cmdb/inspection/{dto.go,service.go,custom.go,service_test.go}",
+      "business-overlay.json",
+      "frontend/src/modules/business/cmdb/{index.ts,host/CmdbHostWorkbench.tsx,host/api.ts,cmdb.css}",
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/** (except Ops business overlay allowlist backend/modules/system/iam/menu/business_overlay_component_registry.go for business/cmdb/script/CmdbScriptList)",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "脚本定义与参数 schema 是租户配置数据；渲染后的命令文本、参数值、原始 stdout/stderr 不落库/日志/Audit/历史；巡检 DSL 只存储检查状态与固定摘要。",
+    "参数替换 {{key}} 严格按声明 type/enum/pattern/min/max/default 校验并 POSIX 单引号转义；渲染后命令 ≤8KiB；内置脚本 tenant_id=0 只读且全局可见，租户脚本按 tenant_id 隔离。",
+    "执行复用单机 command.Service.Execute 与 inspection.Service.RunCustom（复用目标授权/CommandProvider/limits/历史），路由权限复用 command-exec/inspect；脚本 CRUD 权限新增 view/create/update/delete。",
+    "新路由注册 requestlimits 与 metadata-only Base Audit + SafeMetadata 归因；迁移 000057 同时进入 overlay businessMigrations。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npm run lint && npx vitest run tests/unit/business/cmdb && npm run build",
+      "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-script-dsl.json",
+      "node .tmp/isolated-script-acceptance.mjs"
+    ],
+    "runtimeEvidence": [
+      "后端真实 MySQL 测试覆盖脚本 CRUD/内置只读/跨租户/DSL 参数校验与转义/命令与巡检执行/历史仅固定摘要/路由权限/limits/Audit。",
+      "真实后端 Playwright CMDB smoke 覆盖脚本市场页面、CRUD、内置只读、权限隐藏、工作台运行脚本失败闭环与 1440/390 截图。",
+      "本地 Docker 隔离 Linux 容器验收脚本命令与巡检 DSL 真实执行、参数注入防护、超时、历史元数据与清理。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/",
+    "reviewPath": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现脚本市场与 DSL 编排；复用既有单机命令/巡检执行底座，不复制远程访问实现。",
+    "reviewerPosture": [
+      "只读核对 DSL 参数校验/转义/渲染边界、脚本 CRUD 租户隔离/内置只读、命令与巡检执行 fail-closed 与无原始输出落库。",
+      "核对路由权限复用、requestlimits、metadata-only Audit、迁移/overlay 与 i18n 五语言/seed 同步。",
+      "核对前端脚本市场/运行弹窗状态、权限、390 无溢出、单测/smoke/真实隔离验收证据真实性与边界。"
+    ]
+  },
+  "humanGates": [
+    "维护者已同意按顺序交付 Phase 4 各阶段，本任务为第 2 阶段（脚本市场与命令/巡检 DSL）；准入卡 Open Questions: none 经 check:intake 通过。"
+  ],
+  "acceptanceCriteria": [
+    "A1 后端脚本 CRUD/内置只读/租户隔离与 DSL 参数 schema/安全渲染完成，错误 key 稳定；命令/巡检脚本分别复用既有 command/inspection 执行与历史边界。",
+    "A2 迁移 000057、权限/菜单/五语言 i18n/后端 seed、requestlimits、metadata-only Audit 与 SafeMetadata 归因完整；无 Base/system 改动。",
+    "A3 前端脚本市场页面与工作台运行脚本弹窗完整，权限隐藏、参数/检查编辑、结果临时展示、1440/390 无溢出与无原始 i18n key。",
+    "A4 后端 CGO -race、前端 type-check/lint/unit/build、verify:slice 17/17、本地 Docker 隔离 Linux 脚本/巡检验收与 harness/overlay/drift/boundary/encoding 门禁全绿。",
+    "A5 独立只读评审无未解决 P0/P1；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/EXECUTION_QUEUE.md"
+    ]
+  }
+}

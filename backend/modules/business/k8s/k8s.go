@@ -2,6 +2,9 @@ package k8s
 
 import (
 	"context"
+	"strconv"
+	"sync/atomic"
+	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
@@ -119,12 +122,53 @@ const (
 
 const k8sRoutePath = "/business/k8s"
 
+var fallbackHookSeq atomic.Uint64
+
+// BackgroundLifecycle lets the composition root own K8s background task
+// lifecycle (start, reverse-order stop, timeout and diagnostics).
+type BackgroundLifecycle interface {
+	AddStarter(name, moduleID string, start func(context.Context) error, stop func())
+	AddRunner(name, moduleID string, run func(context.Context), stop func())
+}
+
+// Options carries optional composition-root seams for the K8s module.
+type Options struct {
+	// IntegrationEnabled reports whether an optional cross-module integration
+	// is enabled. Nil means enabled.
+	IntegrationEnabled func(string) bool
+	// Lifecycle receives background tasks instead of module-local hooks when set.
+	Lifecycle BackgroundLifecycle
+	// HostDiscovery lets the VM discovery adapter and lineage match hosts through
+	// the CMDB capability instead of reading CMDB tables directly.
+	HostDiscovery bizcap.CMDBHostDiscoveryCapability
+}
+
 // InitK8sModule registers Kubernetes business modules and returns target capabilities.
 func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
+	return InitK8sModuleWithOptions(r, db, hostService, Options{}, readers...)
+}
+
+// InitK8sModuleWithOptions is InitK8sModule with explicit optional seams.
+// hostService is optional: when nil (CMDB disabled), K8s core still starts and
+// the install sub-feature returns integration_disabled.
+func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
 	if err := registerK8sPermissionRoutes(); err != nil {
 		panic(err)
 	}
+	var fallbackCtx context.Context
+	if options.Lifecycle == nil {
+		var cancel context.CancelFunc
+		fallbackCtx, cancel = context.WithCancel(context.Background())
+		hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
+		contracts.RegisterShutdownHook(hookName, func(context.Context) error {
+			cancel()
+			return nil
+		})
+	}
 	clusterSvc := cluster.NewClusterService(db, readers...)
+	if options.IntegrationEnabled != nil {
+		clusterSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
+	}
 	clusterHandler := cluster.NewClusterHandler(clusterSvc)
 	namespaceSvc := namespace.NewNamespaceService(clusterSvc, db)
 	namespaceHandler := namespace.NewNamespaceHandler(namespaceSvc)
@@ -153,6 +197,9 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	installGroup.Use(k8sIdentityAndSecurityMiddleware())
 	installSvc := install.InitInstallModule(installGroup, db, hostService)
 	installSvc.SetClusterService(clusterSvc)
+	if options.IntegrationEnabled != nil {
+		installSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
+	}
 
 	// Velero Backup module (v1.2 real integration: CRD create/delete, status
 	// reconciler, tenant + data scope on reads). Routes use the same
@@ -163,6 +210,19 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	}
 	backupGroup.Use(k8sIdentityAndSecurityMiddleware())
 	backup.InitBackupModule(backupGroup, db, clusterSvc, namespaceSvc)
+	if options.Lifecycle != nil {
+		backupRuntime := backup.NewBackgroundRuntime(db, clusterSvc)
+		options.Lifecycle.AddStarter("k8s-backup-reconciler", "business.k8s",
+			func(ctx context.Context) error { backupRuntime.Start(ctx); return nil },
+			func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				_ = backupRuntime.Stop(ctx)
+			})
+	} else {
+		backupRuntime := backup.StartBackground(fallbackCtx, db, clusterSvc)
+		contracts.RegisterShutdownHook("k8s-backup-reconciler", backupRuntime.Stop)
+	}
 
 	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
 	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)
@@ -190,14 +250,40 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 				zap.Error(err))
 		}
 	})
-	contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
+	if options.Lifecycle != nil {
+		options.Lifecycle.AddStarter("k8s-rbac-sync", "business.k8s",
+			func(ctx context.Context) error { rbacSvc.Start(ctx); return nil },
+			func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				_ = rbacSvc.Stop(ctx)
+			})
+	} else {
+		contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
+	}
 
 	// Initialize Unified Sync Center module (Stage 3/5).
 	syncEngine := k8ssync.InitSyncCenterModule(db, database.RDB, clusterSvc)
+	if options.HostDiscovery != nil {
+		syncEngine.SetHostDiscoveryCapability(options.HostDiscovery)
+	}
 	if len(readers) > 0 && readers[0] != nil {
 		syncEngine.SetBizScopeReader(readers[0])
 	}
-	contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
+	if options.IntegrationEnabled != nil {
+		syncEngine.SetIntegrationEnabledChecker(options.IntegrationEnabled)
+	}
+	if options.Lifecycle != nil {
+		options.Lifecycle.AddStarter("k8s-sync-center", "business.k8s",
+			func(ctx context.Context) error { syncEngine.Start(ctx); return nil },
+			func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				_ = syncEngine.Stop(ctx)
+			})
+	} else {
+		contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
+	}
 
 	workloadHandler := workload.NewWorkloadHandler(workloadSvc, rbacSvc)
 	configMapHandler := configmap.NewConfigMapHandler(configMapSvc, rbacSvc)
@@ -212,16 +298,20 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 			if err := migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine); err != nil {
 				return err
 			}
-			rbacSvc.Start(context.Background())
-			syncEngine.Start(context.Background())
+			if options.Lifecycle == nil {
+				rbacSvc.Start(fallbackCtx)
+				syncEngine.Start(fallbackCtx)
+			}
 			return nil
 		},
 		BootstrapFunc: func(_ *gorm.DB) error {
 			if err := migrateAll(db, clusterSvc, namespaceSvc, releaseSvc, helmSvc, ingressSvc, storageSvc, rbacSvc, installSvc, syncEngine); err != nil {
 				return err
 			}
-			rbacSvc.Start(context.Background())
-			syncEngine.Start(context.Background())
+			if options.Lifecycle == nil {
+				rbacSvc.Start(fallbackCtx)
+				syncEngine.Start(fallbackCtx)
+			}
 			return nil
 		},
 		SeedMenusFunc: seedMenus,

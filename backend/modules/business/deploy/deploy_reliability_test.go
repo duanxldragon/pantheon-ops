@@ -37,7 +37,7 @@ func seedDeployReliabilityFixture(t *testing.T, db *gorm.DB, hostname, ip string
 
 func TestMarkHostResultDefersTerminalTaskUntilActiveAttemptFinishes(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "attempt-lease-host", "10.40.0.200")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "attempt-lease-package", Version: "1.0.0", InstallCommand: "exit 1", Status: PackageStatusEnabled,
@@ -116,7 +116,7 @@ func TestMarkHostResultDefersTerminalTaskUntilActiveAttemptFinishes(t *testing.T
 
 func TestHasActiveTaskAttemptRejectsLegacyNilOwnership(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	if err := db.Create(&DeployTaskAttempt{
 		TaskID: 100, TaskHostID: 200, AttemptNo: 1, Status: "running", WorkerID: "legacy-worker",
 	}).Error; err != nil {
@@ -133,7 +133,7 @@ func TestHasActiveTaskAttemptRejectsLegacyNilOwnership(t *testing.T) {
 
 func TestDeployPackageImmutableAfterTaskReference(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "immutable-host", "10.40.0.201")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -172,7 +172,7 @@ func TestDeployPackageImmutableAfterTaskReference(t *testing.T) {
 
 func TestDeployTaskExecutionSnapshotFrozenAgainstLiveMutation(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &fakeDeploySSHRunner{stdout: "ok"}
@@ -222,7 +222,7 @@ func TestDeployTaskExecutionSnapshotFrozenAgainstLiveMutation(t *testing.T) {
 
 func TestDeployTaskStartIdempotentReplay(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "replay-host", "10.40.0.203")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -263,7 +263,7 @@ func TestDeployTaskStartIdempotentReplay(t *testing.T) {
 
 func TestDeployTaskStartDifferentKeyWhileRunningConflict(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "conflict-host", "10.40.0.204")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -298,7 +298,7 @@ func TestDeployTaskStartDifferentKeyWhileRunningConflict(t *testing.T) {
 
 func TestDeployHostLeaseBlocksConcurrentStart(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "lease-host", "10.40.0.205")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -339,7 +339,7 @@ func TestDeployHostLeaseBlocksConcurrentStart(t *testing.T) {
 
 func TestDeployHostLeaseTakeoverAfterExpiry(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "takeover-host", "10.40.0.206")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -382,7 +382,7 @@ func TestDeployHostLeaseTakeoverAfterExpiry(t *testing.T) {
 
 func TestDeployTaskHostReportIdempotentAndStaleConflict(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "report-host", "10.40.0.207")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{

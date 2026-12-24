@@ -1,0 +1,217 @@
+{
+  "startedAt": "2026-12-21T12:55:32.063Z",
+  "isolation": "local-docker-isolated-linux",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-docker-linux-target-started",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-linux-host-created-and-trusted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "builtin-scripts-ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-preview-valid-five-times",
+      "ok": true,
+      "detail": "count=5"
+    },
+    {
+      "name": "schedule-preview-invalid-cron",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.cronInvalid"
+    },
+    {
+      "name": "schedule-preview-macro-cron",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.cronInvalid"
+    },
+    {
+      "name": "schedule-preview-invalid-timezone",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.timezoneInvalid"
+    },
+    {
+      "name": "schedule-cron-preview-validated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-name-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.nameRequired"
+    },
+    {
+      "name": "schedule-cron-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.cronInvalid"
+    },
+    {
+      "name": "schedule-timezone-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.timezoneInvalid"
+    },
+    {
+      "name": "schedule-hosts-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.hostsRequired"
+    },
+    {
+      "name": "schedule-host-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.invalidHost"
+    },
+    {
+      "name": "schedule-too-many-hosts-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.tooManyHosts"
+    },
+    {
+      "name": "schedule-script-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.scriptRequired"
+    },
+    {
+      "name": "schedule-script-not-found-rejected",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.script.notFound"
+    },
+    {
+      "name": "schedule-create-validation-rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-created-with-next-fire-and-script-snapshot",
+      "ok": true,
+      "detail": "nextFireAt=2026-12-21T13:00:00Z script=uptime"
+    },
+    {
+      "name": "schedule-duplicate-name-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.nameExists"
+    },
+    {
+      "name": "schedule-list-filter-finds-job",
+      "ok": true,
+      "detail": "items=1"
+    },
+    {
+      "name": "schedule-detail-visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-updated-cron-timezone",
+      "ok": true,
+      "detail": "nextFireAt=2026-12-22T01:00:00Z"
+    },
+    {
+      "name": "schedule-disabled-clears-next-fire",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-enabled-recomputes-next-fire",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-crud-state-updated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-run-now-success-metadata-only",
+      "ok": true,
+      "detail": "status=success success=1/1"
+    },
+    {
+      "name": "schedule-run-response-no-raw-output-or-host-address",
+      "ok": true,
+      "detail": "length=337"
+    },
+    {
+      "name": "schedule-run-history-metadata-only",
+      "ok": true,
+      "detail": "runs=1 length=339"
+    },
+    {
+      "name": "schedule-host-history-metadata-only",
+      "ok": true,
+      "detail": "length=401"
+    },
+    {
+      "name": "schedule-param-invalid-type-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.script.paramType"
+    },
+    {
+      "name": "schedule-param-too-long-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.schedule.paramsTooLong"
+    },
+    {
+      "name": "schedule-param-snapshot-run-success",
+      "ok": true,
+      "detail": "status=success"
+    },
+    {
+      "name": "schedule-param-snapshot-not-persisted-in-history",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-param-injection-no-container-side-effect",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "schedule-inspection-run-metadata-only",
+      "ok": true,
+      "detail": "status=success checks=4 overall=warn"
+    },
+    {
+      "name": "schedule-list-tenant-filter",
+      "ok": true,
+      "detail": "items=3"
+    },
+    {
+      "name": "schedule-delete-cleans-list-and-runs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deleted-schedule-runs-not-found",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.schedule.notFound"
+    },
+    {
+      "name": "schedule-cleanup-complete",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "cleanup": {
+    "resourcesAttempted": true,
+    "containerRemoved": true
+  },
+  "finishedAt": "2026-12-21T12:55:55.821Z",
+  "ok": true
+}

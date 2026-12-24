@@ -12,6 +12,10 @@ const (
 	cmdbHostBatchLabelsRoutePath    = "/api/v1/business/cmdb/hosts/batch/labels"
 	cmdbHostWebshellRoutePath       = "/api/v1/business/cmdb/hosts/:id/webshell/sessions"
 	cmdbHostWebshellAttachPath      = "/api/v1/business/cmdb/hosts/:id/webshell/sessions/:sessionId/ws"
+	cmdbHostRecordingsRoutePath     = "/api/v1/business/cmdb/hosts/:id/recordings"
+	cmdbHostRecordingDetailPath     = "/api/v1/business/cmdb/hosts/:id/recordings/:recordingId"
+	cmdbHostRecordingReplayPath     = "/api/v1/business/cmdb/hosts/:id/recordings/:recordingId/replay"
+	cmdbRecordingPolicyPath         = "/api/v1/business/cmdb/recording/policy"
 	cmdbHostFilesRoutePath          = "/api/v1/business/cmdb/hosts/:id/files"
 	cmdbHostFileDownloadPath        = "/api/v1/business/cmdb/hosts/:id/files/download"
 	cmdbHostFileUploadPath          = "/api/v1/business/cmdb/hosts/:id/files/upload"
@@ -23,6 +27,21 @@ const (
 	cmdbHostBatchCommandsPath       = "/api/v1/business/cmdb/hosts/batch/commands"
 	cmdbHostBatchInspectionsPath    = "/api/v1/business/cmdb/hosts/batch/inspections"
 	cmdbHostHistoryRoutePath        = "/api/v1/business/cmdb/hosts/:id/operations/history"
+	cmdbScriptsRoutePath            = "/api/v1/business/cmdb/scripts"
+	cmdbScriptDetailRoutePath       = "/api/v1/business/cmdb/scripts/:id"
+	cmdbHostScriptCommandRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId"
+	cmdbHostScriptInspectRoutePath  = "/api/v1/business/cmdb/hosts/:id/scripts/inspections/:scriptId"
+	cmdbSchedulesRoutePath          = "/api/v1/business/cmdb/schedules"
+	cmdbSchedulePreviewRoutePath    = "/api/v1/business/cmdb/schedules/preview"
+	cmdbScheduleDetailRoutePath     = "/api/v1/business/cmdb/schedules/:id"
+	cmdbScheduleStateRoutePath      = "/api/v1/business/cmdb/schedules/:id/state"
+	cmdbScheduleRunRoutePath        = "/api/v1/business/cmdb/schedules/:id/run"
+	cmdbScheduleRunsRoutePath       = "/api/v1/business/cmdb/schedules/:id/runs"
+	cmdbAgentsRoutePath             = "/api/v1/business/cmdb/agents"
+	cmdbAgentDetailRoutePath        = "/api/v1/business/cmdb/agents/:id"
+	cmdbAgentStateRoutePath         = "/api/v1/business/cmdb/agents/:id/state"
+	cmdbAgentRotateRoutePath        = "/api/v1/business/cmdb/agents/:id/rotate"
+	cmdbAgentReportRoutePath        = "/api/v1/business/cmdb/agent/report"
 	cmdbGroupDetailRoutePath        = "/api/v1/business/cmdb/groups/:id"
 )
 
@@ -69,6 +88,15 @@ func registerHostPermissionRoutes() error {
 			{Method: "POST", Path: cmdbHostWebshellRoutePath},
 			{Method: "GET", Path: cmdbHostWebshellAttachPath},
 		}},
+		{Permission: "business:cmdb:host:recording", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbHostRecordingsRoutePath},
+			{Method: "GET", Path: cmdbHostRecordingDetailPath},
+			{Method: "GET", Path: cmdbHostRecordingReplayPath},
+			{Method: "GET", Path: cmdbRecordingPolicyPath},
+		}},
+		{Permission: "business:cmdb:host:recording-config", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbRecordingPolicyPath},
+		}},
 		{Permission: "business:cmdb:host:file-read", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostFilesRoutePath},
 			{Method: "GET", Path: cmdbHostFileDownloadPath},
@@ -82,10 +110,59 @@ func registerHostPermissionRoutes() error {
 		{Permission: "business:cmdb:host:command-exec", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostCommandRoutePath},
 			{Method: "POST", Path: cmdbHostBatchCommandsPath},
+			{Method: "POST", Path: cmdbHostScriptCommandRoutePath},
 		}},
 		{Permission: "business:cmdb:host:inspect", Routes: []permissionroutes.Route{
 			{Method: "POST", Path: cmdbHostInspectionRoutePath},
 			{Method: "POST", Path: cmdbHostBatchInspectionsPath},
+			{Method: "POST", Path: cmdbHostScriptInspectRoutePath},
+		}},
+		{Permission: "business:cmdb:script:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbScriptsRoutePath},
+			{Method: "GET", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:script:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbScriptsRoutePath},
+		}},
+		{Permission: "business:cmdb:script:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:script:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbScriptDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbSchedulesRoutePath},
+			{Method: "GET", Path: cmdbScheduleDetailRoutePath},
+			{Method: "GET", Path: cmdbScheduleRunsRoutePath},
+			{Method: "POST", Path: cmdbSchedulePreviewRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbSchedulesRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbScheduleDetailRoutePath},
+			{Method: "PATCH", Path: cmdbScheduleStateRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbScheduleDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:schedule:run", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbScheduleRunRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:view", Routes: []permissionroutes.Route{
+			{Method: "GET", Path: cmdbAgentsRoutePath},
+			{Method: "GET", Path: cmdbAgentDetailRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:create", Routes: []permissionroutes.Route{
+			{Method: "POST", Path: cmdbAgentsRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:update", Routes: []permissionroutes.Route{
+			{Method: "PUT", Path: cmdbAgentDetailRoutePath},
+			{Method: "PATCH", Path: cmdbAgentStateRoutePath},
+			{Method: "POST", Path: cmdbAgentRotateRoutePath},
+		}},
+		{Permission: "business:cmdb:agent:delete", Routes: []permissionroutes.Route{
+			{Method: "DELETE", Path: cmdbAgentDetailRoutePath},
 		}},
 		{Permission: "business:cmdb:host:history", Routes: []permissionroutes.Route{
 			{Method: "GET", Path: cmdbHostInspectionDetailPath},

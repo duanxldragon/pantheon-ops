@@ -41,6 +41,7 @@ type AttachHandle struct {
 	UserID    uint64
 	CreatedAt time.Time
 	Shell     remoteaccess.ShellSession
+	Recording RecordingHandle
 }
 
 type userCountKey struct {
@@ -66,18 +67,22 @@ type session struct {
 	ClosedAt       time.Time
 	AttachUsed     bool
 	Shell          remoteaccess.ShellSession
+	Recording      RecordingHandle
 	forcedReason   string
 	countsReleased bool
 	finalized      bool
 }
 
 // Service owns in-memory WebShell sessions, concurrency accounting and
-// lifecycle events. No terminal input/output is persisted or logged.
+// lifecycle events. Terminal content is only persisted when the tenant
+// recording policy is enabled; it is encrypted at rest by the recording sink.
 type Service struct {
 	hosts    HostResolver
 	provider remoteaccess.ShellSessionProvider
 	events   remoteaccess.EventSink
 	limits   remoteaccess.Limits
+	recorder Recorder
+	policy   RecordingPolicy
 
 	mu        sync.Mutex
 	sessions  map[string]*session
@@ -102,6 +107,17 @@ func NewService(hosts HostResolver, provider remoteaccess.ShellSessionProvider, 
 		userCount: make(map[userCountKey]int),
 		hostCount: make(map[hostCountKey]int),
 	}
+}
+
+// SetRecording configures the optional session recorder and the effective
+// per-tenant recording switch/retention policy. Passing a nil recorder or a
+// disabled policy turns recording off without affecting WebShell behavior.
+func (s *Service) SetRecording(recorder Recorder, policy RecordingPolicy) {
+	if s == nil {
+		return
+	}
+	s.recorder = recorder
+	s.policy = policy
 }
 
 func (s *Service) record(event remoteaccess.Event) {
@@ -263,6 +279,25 @@ func (s *Service) CreateSession(ctx context.Context, tenantID, userID, hostID ui
 		return failCreate(err, evTenant)
 	}
 	expiresAt := started.Add(s.limits.AttachTimeout)
+	policy := RecordingPolicyFrom(ctx)
+	if !policy.Enabled && s.policy.Enabled {
+		policy = s.policy
+	}
+	var recording RecordingHandle
+	if s.recorder != nil && policy.Enabled {
+		if handle, recErr := s.recorder.Start(RecordingMeta{
+			TenantID:      evTenant,
+			HostID:        hostID,
+			HostName:      target.Hostname,
+			SessionID:     sessionID,
+			Actor:         actor,
+			Cols:          opts.Cols,
+			Rows:          opts.Rows,
+			RetentionDays: policy.RetentionDays,
+		}); recErr == nil {
+			recording = handle
+		}
+	}
 	sess := &session{
 		ID:        sessionID,
 		TenantID:  evTenant,
@@ -273,6 +308,7 @@ func (s *Service) CreateSession(ctx context.Context, tenantID, userID, hostID ui
 		CreatedAt: started,
 		ExpiresAt: expiresAt,
 		Shell:     shell,
+		Recording: recording,
 	}
 	s.mu.Lock()
 	if existing, exists := s.sessions[sessionID]; exists && existing.State != StateClosed {
@@ -364,6 +400,10 @@ func (s *Service) finishSession(sess *session, reason string) {
 		sess.ClosedAt = now
 	}
 	s.releaseSessionLocked(sess)
+	if sess.Recording != nil {
+		sess.Recording.Close(reason)
+		sess.Recording = nil
+	}
 	meta := remoteaccess.Event{
 		TenantID:   sess.TenantID,
 		HostID:     sess.HostID,
@@ -434,6 +474,7 @@ func (s *Service) PrepareAttach(ctx context.Context, tenantID, userID, hostID ui
 		UserID:    session.UserID,
 		CreatedAt: session.CreatedAt,
 		Shell:     session.Shell,
+		Recording: session.Recording,
 	}
 	s.mu.Unlock()
 	return handle, nil

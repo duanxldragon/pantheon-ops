@@ -51,11 +51,11 @@ Host labels and group conditions are JSON-backed; groups do not persist a physic
 
 ### 4.1 Host Entry and Configuration Collection
 
-| Mode           | Current status | Security boundary                                              |
-| :------------- | :------------- | :------------------------------------------------------------- |
-| manual entry   | implemented    | no credential exposure                                         |
-| SSH collection | implemented    | credentials exist only for the request and are never persisted |
-| Agent report   | reserved       | future token-authenticated, read-only reporting                |
+| Mode           | Current status    | Security boundary                                                                              |
+| :------------- | :---------------- | :--------------------------------------------------------------------------------------------- |
+| manual entry   | implemented       | no credential exposure                                                                         |
+| SSH collection | implemented       | credentials exist only for the request and are never persisted                                 |
+| Agent report   | implemented (#22) | token-authenticated, one-way read-only reporting; hash-only token storage and host state reuse |
 
 SSH collection calls `POST /api/v1/business/cmdb/hosts/:id/collect`, connects with `ssh.Dial`, runs inspection commands, updates capacity and OS fields, and releases credentials when the request ends. Windows hosts are manual-only for now; WinRM remains future work.
 
@@ -394,7 +394,7 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 - New permission keys: `business:cmdb:host:command-exec` (run commands), `business:cmdb:host:inspect` (run inspections) and `business:cmdb:host:history` (view unified history and inspection details). Backend route bindings, menu seeds, frontend permission declarations, 5-locale module/fallback resources and backend zh-CN/en-US i18n seeds stay aligned.
 - New routes register Base `requestlimits` (command/inspection POST body ≤64 KiB and timeout covering command max duration + 5 seconds; history GET 60 seconds) and metadata-only Audit policies so the middleware never reads or persists command request bodies. Authorized handlers write tenant/actor `SafeMetadata` attribution and rely on `common.Success/Fail` outcomes. Remote events still flow through `remote.Recorder`; audit/events/logs never contain command text or output.
 - Migration `000056_cmdb_host_operations` creates the command execution and inspection run tables; `AutoMigrate` keeps test/startup paths idempotent. `business-overlay.json` and generated migration copies are synchronized.
-- Explicitly out of scope for later independent phases: script marketplace, command policy DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM; batch commands/inspections are delivered in Phase 4 batch 1 (see #19).
+- Explicitly out of scope for later independent phases: scheduled task center, Agent management, bastion recording/replay and Windows WinRM; batch commands/inspections are delivered in Phase 4 batch 1 (see #19), and the script marketplace and command/inspection DSL in Phase 4 batch 2 (see #20).
 - Real Linux acceptance (OpenSSH) on the shared target covers non-destructive UTF-8 command output, non-zero exit recording, 1.1 MB output truncation (1 MiB stdout retained, 1.1 MB total observed), completion and detail read of the five fixed checks, history aggregation without command markers, and credential-inactive fail-closed behavior. A dedicated isolated Docker Linux target additionally covers destructive/fault-injection acceptance (see #18).
 
 # 18. Phase 3 Hardening: Streaming Download, Restricted-Role E2E and Isolated-Target Fault Injection Acceptance
@@ -415,7 +415,7 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 
 ## 18.4 Later Independent Phases
 
-- Script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain separate future product phases outside Phase 3 hardening; batch commands/inspections are covered by #19.
+- Scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain separate future product phases outside Phase 3 hardening; batch commands/inspections are covered by #19, and the script marketplace/command-inspection DSL by #20.
 
 # 19. Batch Commands and Batch Inspections (Phase 4 Batch 1)
 
@@ -445,4 +445,150 @@ Verify visible-host-only member calculations, condition validation, tree behavio
 ## 19.5 Verification and Explicit Scope
 
 - Backend unit/handler/real MySQL route/limits/Audit tests, frontend unit tests and real-backend Playwright smoke (two hosts without credentials fail closed, result/output/check rendering, 390 screenshot); local Docker dedicated isolated two-host Linux acceptance for real batch commands/inspections (both succeed, partial failure isolation, real timeout, metadata-only history, container/temporary resource cleanup).
-- Script marketplace, command/inspection DSL, scheduled task center, Agent management, bastion recording/replay and Windows WinRM remain later independent phases after this batch.
+- The scheduled task center is delivered by Phase 4 batch 3 (see #21), and Agent management by Phase 4 batch 4 (see #22); bastion recording/replay and Windows WinRM remain later independent phases; the script marketplace and command/inspection DSL are covered by #20.
+
+# 20. Script Marketplace and Command/Inspection DSL (Phase 4 Batch 2)
+
+## 20.1 Module Boundaries
+
+- New `cmdb/script` (`model/dto/dsl/service/handler`): tenant script CRUD, read-only built-in seed scripts, parameter-schema validation and safe `{{key}}` template rendering. Command scripts delegate directly to `command.Service.Execute`; inspection scripts delegate directly to `inspection.Service.RunCustom`. Remote access, credential resolution, Host Key verification, concurrency/output caps and operation history are not duplicated.
+- `cmdb/inspection` adds `RunCustom`: it validates bounded declarative checks and runs each through the existing `CommandProvider`, reusing target resolution, the `Run` history table and metadata persistence; only check statuses and fixed summaries are stored, never raw output, rendered commands or parameter values.
+- Migration `000057_cmdb_script_marketplace` creates `biz_cmdb_script` (`tenant_id`, `key`, `name`, `description`, `kind`, `is_builtin`, `body`, `parameters` JSON, `checks` JSON, `timeout_seconds`, `status`, `version`, audit timestamps/actors, unique `(tenant_id,key)`), with mirrored copies and `business-overlay.json businessMigrations`. The migration stores no command output, runtime parameter values or credentials. `pantheon-base` contains no script marketplace/DSL logic; only the Ops overlay component allowlist key is appended without touching system-domain logic.
+
+## 20.2 API, Permissions and Limits
+
+- `GET/POST /api/v1/business/cmdb/scripts`, `GET/PUT/DELETE /scripts/:id`; new permissions `business:cmdb:script:view/create/update/delete`, with menu `/business/cmdb/script`, component `business/cmdb/script/CmdbScriptList` and action permission seeds synchronized.
+- `POST /api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId` and `.../inspections/:scriptId` reuse `business:cmdb:host:command-exec` and `business:cmdb:host:inspect`; script CRUD and execution routes register metadata-only Base Audit and tenant/actor `SafeMetadata`; request bodies never reach Audit. Handlers additionally require `business:cmdb:script:view` and the matching execution permission to align with frontend gating; tenant-authored inspection scripts can declare arbitrary check commands and therefore also require `host:command-exec` beyond `host:inspect` (built-in read-only inspection scripts require only `script:view + host:inspect`).
+- `requestlimits`: script CRUD body ≤64 KiB and 10-second timeout; command script run body ≤64 KiB and `CommandMaxDuration + 5s`; inspection DSL body ≤64 KiB and 3-minute timeout (covering 5 checks × 30-second ceiling plus persistence headroom).
+- `is_builtin=true` (`tenant_id=0`) holds globally visible read-only built-ins (`uptime`, `disk-usage`, `service-status`, `linux-readiness`) that cannot be edited/deleted (`business.cmdb.script.builtinReadonly`). Regular tenant scripts are isolated by `tenant_id`; cross-tenant list/detail/update/delete are invisible or return `business.cmdb.script.notFound`. In single-tenant/compat mode (request tenant context 0), platform administrator custom scripts are stored with `tenant_id=0,is_builtin=false`, remain editable/deletable, and are not exposed to `tenant_id>0` tenants. `key` must match `^[a-z][a-z0-9_-]{0,47}$` and be unique in the visible scope (built-ins + current tenant).
+
+## 20.3 DSL, Execution Semantics and Data Boundaries
+
+- Up to 20 parameter definitions with types `string/number/boolean/enum`, `required/default/pattern/min/max/options/maxLength(≤500)/description`; enums have 1–50 unique options that also respect the parameter `maxLength`; patterns must compile and not match the empty string; placeholders are restricted to declared `{{key}}` and every template-referenced parameter must be `required` or declare a non-empty `default`; stray `{{`/`}}`, NUL and control characters are rejected (body allows newline/tab). The normalized definition (parameters/checks JSON plus body) is ≤48 KiB so canonical requests stay within the 64 KiB route cap; update rejects changing an existing script's `key` or `kind`.
+- Command body is trimmed non-empty and ≤8 KiB, default timeout 30s (range 1–60). Inspection checks are 1–5 items with unique IDs `^[a-z][a-z0-9_-]{0,31}$`, command ≤2 KiB, `expectExitCode` default 0 (0–255), `expectContains` ≤256 bytes, optional `warnOnly`, default timeout 15s (range 1–30).
+- Only declared runtime parameter keys are accepted; missing required/type/range/enum/pattern failures return stable error keys. String/enum values are validated then POSIX single-quoted (`'` → `'\''`); numbers/booleans are substituted canonically; rendered command ≤8 KiB. Command execution delegates to `command.Service.Execute` and returns stdout/stderr only in the transient response, never persisting them. Each inspection check runs through `CommandProvider`; any execution failure/truncation fails closed, and history stores only check statuses and fixed summaries (`exit N`, `exit N (expected M)`, `exit N, expected output matched/not found`) with `profile=dsl:<key>`; non-Linux hosts keep `unsupportedOS`.
+
+## 20.4 Frontend Script Marketplace and Workbench Run Modal
+
+- New `/business/cmdb/script` `CmdbScriptList`: summary metrics/governance drawer, keyword+kind+status search, standard action bar and table for key/name/kind/source/status/timeout/version/description/updatedAt; built-ins are marked read-only with edit/delete hidden, while tenant scripts show actions by permission.
+- `CmdbScriptFormModal` supports create/edit (key and kind locked on edit), body/status/timeout fields, parameter editor (type/required/default/pattern/length/enum/min/max) and check editor (ID/label/command/expected exit code/expected output/warn-only), with client-side validation and an inline error Alert; 5-locale module resources, fallback and backend seeds stay synchronized; 1440/390 viewports avoid overflow and raw i18n keys.
+- The host detail workbench adds a “Run script” entry shown only with `business:cmdb:script:view` plus `command-exec` or `inspect`; `CmdbScriptRunModal` loads active scripts grouped by permitted kind (without `command-exec`, only built-in inspection scripts are listed), renders required/type/enum/boolean/number parameter fields with field-level validation, and shows request errors inline. While running, script selection and parameter controls are disabled and in-flight requests are aborted so results cannot be misattributed; Command script results render transient stdout/stderr; inspection results reuse the existing check result table/summary. API requests set explicit 70s (60s command ceiling + headroom) and 160s (5×30s + headroom) timeouts with global error toasts disabled; closing refreshes operation history.
+
+## 20.5 Verification and Explicit Scope
+
+- Backend DSL/service/handler/real-MySQL tests and CGO `-race`; frontend type-check/lint/unit/build including `scriptDsl`/`scriptApi` unit tests; real-backend Playwright CMDB smoke (marketplace CRUD/search/read-only built-ins/restricted read-only role, parameter/check editors, workbench script failure loop and history refresh, 1440/390 screenshots); local Docker isolated Linux acceptance for real script commands, inspection DSL, shell-injection protection and metadata-only history.
+- The scheduled task center is delivered by Phase 4 batch 3 (see #21), and Agent management by Phase 4 batch 4 (see #22); bastion recording/replay and Windows WinRM remain later independent phases; bastion replay requires an explicit terminal-content persistence/encryption/retention policy first.
+
+# 21. Scheduled Task Center (Phase 4 Batch 3)
+
+## 21.1 Module Boundaries
+
+- New `cmdb/schedule` (`model/dto/cron/service/worker/handler`): tenant scheduled task CRUD, minimal five-field cron parsing with explicit IANA timezones, next-five preview, cross-instance MySQL lease single-flight, background tick loop and manual run-now; per-host execution delegates to `script.Service.RunCommand` / `RunInspection` (and thus to the existing single-host command/inspection safe base and history) without duplicating remote access, credential, Host Key, concurrency/output cap or inspection history logic.
+- Platform `SCHEDULER_CENTER_DESIGN.md` belongs to the Base `platform` layer and is unimplemented; this batch implements CMDB business scheduling only inside Ops `business/cmdb`, without modifying `pantheon-base` or adding a third-party cron dependency (Go standard `time` + `time/tzdata`).
+- Migration `000058_cmdb_schedule_center` creates `biz_cmdb_schedule_job` (tenant task configuration and scheduling state), `biz_cmdb_schedule_run` (metadata-only run history and fixed per-host summaries) and `biz_cmdb_schedule_lease` (cross-instance lease and fencing token), mirrored with `business-overlay.json businessMigrations`; it stores no command text/output, runtime parameter values, credentials or host addresses.
+
+## 21.2 API, Permissions and Limits
+
+- `GET/POST /api/v1/business/cmdb/schedules`; `POST /schedules/preview`; `GET/PUT/DELETE /schedules/:id`; `PATCH /schedules/:id/state`; `POST /schedules/:id/run`; `GET /schedules/:id/runs` (`limit` default 20, max 100).
+- New permissions `business:cmdb:schedule:view/create/update/delete/run`, with menu `/business/cmdb/schedule`, component `business/cmdb/schedule/CmdbScheduleList` and action/permission seeds synchronized; the Ops overlay allowlist only appends this component key without touching system-domain logic.
+- Create/update/enable/run-now handlers additionally require `business:cmdb:script:view` and the matching script execution permission (command scripts `business:cmdb:host:command-exec`; inspection scripts `business:cmdb:host:inspect`, with tenant-authored inspection DSL also requiring `host:command-exec`; built-in read-only inspection requires only `script:view + host:inspect`); disabling requires only the `schedule:update` route permission.
+- `requestlimits`: schedule CRUD/preview/state body ≤64 KiB and 10-second timeout; `GET` list/detail/history 10 seconds; run-now body ≤64 KiB and 11-minute timeout (covering the 10-minute job ceiling plus persistence headroom). All schedule routes register metadata-only Base Audit + `SafeMetadata`; request bodies never reach Audit.
+
+## 21.3 Scheduling, Leases and Data Boundaries
+
+- Cron supports only the minimal five-field grammar (`*`, `*/n`, `a`, `a-b`, `a,b,c`, `a-b/n` for minute/hour/day-of-month/month/day-of-week), rejecting seconds, macros, `L/W/#`, month aliases, `a/n` and signed numbers, with normalized expressions limited to 128 bytes; timezones are explicit IANA names (empty defaults to `UTC`, `Local` rejected); both restricted DOM/DOW use OR semantics while either `*`-prefixed field (including `*/1`) uses standard cron AND semantics, nonexistent DST wall-clock times are skipped and repeated times fire once. Preview returns the normalized expression, timezone and the next five RFC3339 fire times computed by the server.
+- Task names are unique per tenant (≤100 runes, control characters rejected), descriptions ≤500 runes; scripts must be visible to the tenant and active; 1–20 unique positive host IDs are verified for existence under the caller's tenant/DataScope on create/update; parameters are validated against the script schema before saving and capped at 16 KiB JSON, then revalidated against the reloaded script at execution. `next_fire_at` is stored as UTC DATETIME(3), preserved when cron/timezone/enabled state do not change, and automatic triggers coalesce missed points with `skip` semantics from the current time.
+- The background tick (every 60 seconds) claims up to 50 due jobs via conditional updates on `biz_cmdb_schedule_lease`; monotonically increasing `lease_version` is the fencing token. Holders renew every `lease_seconds/3`; renewal failure/loss cancels the execution context and never overwrites a new holder; claiming a new lease reconciles leftover `running` rows to `failed/leaseLost`. Automatic triggers use `cron:<scheduled_for UTC>` as idempotency key with the unique `(job_id, fire_instance)` constraint; run-now returns `business.cmdb.schedule.busy` when the lease is held.
+- One run is capped at 10 minutes with worker=2 across hosts; each host executes through the script service (command scripts via `command.Service.Execute`, inspection scripts via `inspection.Service.RunCustom`). Every trigger (including failure/cancellation/timeout/config errors) writes a run record; history stores only status/counts/duration/error key/fixed summaries/host IDs/inspection counts, never raw stdout/stderr, rendered commands, parameter values, credentials or addresses; each job retains its latest 50 runs and deleting a job cleans its lease and run history.
+
+## 21.4 Frontend Scheduled Task Page
+
+- New `/business/cmdb/schedule` `CmdbScheduleList`: governance metrics and rail drawer, keyword+enabled-state+script-kind filters, standard create action bar and table for task/script/host count/cron+timezone/enabled state/next fire/last run and error key; run-now, enable/disable, history, edit and delete are permission-gated, with duplicate run-now submission disabled and last-run state refreshed.
+- `CmdbScheduleFormModal` loads active scripts the user may execute and hosts (first 100 candidates, selection capped at 20), reuses `CmdbScriptParamFields` with field-level validation, clears stale preview on cron/timezone edits and supports server-side preview of the next five triggers; `CmdbScheduleRunsModal` shows metadata-only run history and per-host results (reusing inspection status tones and fixed summaries) with loading/empty/error/retry states.
+- 5-locale module resources, fallback and backend zh-CN/en-US seeds stay synchronized; 1440/390 viewports avoid horizontal overflow and raw i18n keys; smoke tests assert zero console errors.
+
+## 21.5 Verification and Explicit Scope
+
+- Backend tests for cron/timezone/preview/CRUD/tenant isolation/lease concurrency/expiry takeover/fencing/lease-loss cancellation/ProcessDue misfire+idempotency/RunLoop/run-now/history retention/handler permission matrix/limits/Audit and CGO `-race`; frontend type-check/lint/unit/build (`scheduleDsl`/`scheduleApi`); real-backend Playwright smoke (scheduled task CRUD/preview/enable-disable/run-now failure loop/history/restricted read-only role/1440/390 screenshots and console error assertions); local Docker isolated Linux acceptance for real run-now execution and metadata-only history.
+- Agent management is delivered by Phase 4 batch 4 (see #22); bastion recording/replay and Windows WinRM remain later independent phases; bastion replay requires an explicit terminal-content persistence/encryption/retention policy first, and Windows WinRM requires confirming a Windows target and dependency.
+
+# 22. Agent Management (Phase 4 Batch 4)
+
+## 22.1 Module Boundaries
+
+- New `cmdb/agent` (`model/token/dto/service/handler`): tenant-level agent registration, host binding, one-time token issue/rotation/toggle/delete and a token-authenticated one-way read-only report endpoint. The `host` package adds the minimal transactional method `ApplyAgentReportTx`, reusing existing host field validation, `hostStatusFromState` derivation and tenant isolation without duplicating remote access, credentials, Host Key checks, concurrency/output caps or operation history.
+- Migration `000059_cmdb_agent_management` creates `biz_cmdb_agent` (`tenant_id`, `name`, `host_id`, `token_hash`, `token_hint`, `status`, `last_report_at`, `last_agent_version`, `report_count`, audit fields) with unique keys `(tenant_id,name)`, `(tenant_id,host_id)` and `token_hash`, mirrored with `business-overlay.json businessMigrations`; it stores only the SHA-256 token digest and a short hint, never plaintext tokens, credentials, commands, output or terminal content.
+
+## 22.2 API, Permissions and Limits
+
+- Management routes: `GET/POST /api/v1/business/cmdb/agents`, `GET/PUT/DELETE /agents/:id`, `PATCH /agents/:id/state`, `POST /agents/:id/rotate`; new permissions `business:cmdb:agent:view/create/update/delete`, with menu `/business/cmdb/agent`, component `business/cmdb/agent/CmdbAgentList` and action/permission seeds synchronized; the Ops overlay allowlist only appends this component key without touching system-domain logic.
+- Create/update handlers additionally require `business:cmdb:host:view` to bind a host; toggle and token rotation require only `agent:update`, delete requires `agent:delete`, list/detail require `agent:view`. All management and report routes register metadata-only Base Audit and requestlimits; management routes write caller tenant/actor into `SafeMetadata`, while the report route writes the tenant resolved from the token (actor=0); request bodies and tokens never reach Audit/logs.
+- The report endpoint `POST /api/v1/business/cmdb/agent/report` is mounted on the `/api/v1` root group rather than the user-session/RBAC group and authenticates with `Authorization: Bearer <agent-token>`; because the global Base CSRF middleware covers non-safe methods, machine clients also send matching `X-CSRF-Token` and `pantheon_csrf_token` cookie headers (no user session needed). Disabled tokens return `business.cmdb.agent.disabled`; missing, unknown, rotated or deleted tokens return `business.cmdb.agent.unauthorized`.
+- `requestlimits`: agent management CRUD/state/rotate and report bodies ≤64 KiB with 10-second timeout; `GET`/`DELETE` 10-second timeout.
+
+## 22.3 Tokens, Reporting and Data Boundaries
+
+- Tokens are `pantheon_ca_` + base64url of 32 `crypto/rand` bytes; only the SHA-256 hex digest and a short hint are stored; the plaintext token appears once in create/rotate responses and never in list/detail/errors/Audit. Rotation invalidates the old token immediately; delete removes the credential and invalidates the token immediately.
+- Agent names are unique per tenant (≤100 runes, control characters rejected) and each tenant/host pair allows one agent; the bound host must belong to the current tenant, be non-deleted and non-retired, and pass the caller's DataScope check; cross-tenant and missing resources are invisible.
+- The report payload accepts only `agentVersion` (optional), `hostname` (optional), `os`, `osVersion`, `cpuCores`, `memoryGb`, `diskGb` and `installedComponents` (optional, ≤100 items with unique names carrying only name/version); control characters, negative resources, non-finite numbers and oversized structures are rejected (`business.cmdb.agent.reportInvalid`) and request bodies are capped at 64 KiB.
+- The server generates the UTC observation timestamp, locks the `id + token_hash + status=active` agent row `FOR UPDATE` inside a transaction, reuses `host.ApplyAgentReportTx` to lock the bound host and update allowed fields plus `connectivity_state=reachable`, `connectivity_observed_at`, `state_version+1`, `updated_by=agent:<id>` and lifecycle-derived `status`, then atomically updates `last_report_at/last_agent_version/report_count`; labels, business scope/department, credentials, lifecycle, IP/SSH port and provenance stay untouched. Old tokens after rotation/disable/delete are rejected immediately without updating the host.
+
+## 22.4 Frontend Agent Management Page
+
+- New `/business/cmdb/agent` `CmdbAgentList`: governance metrics and rail drawer, keyword+status filters, standard action bar (add/integration guide) and table for name/bound host/enabled state/report health/last report/report count/agent version/token hint/last management update; rotate token, enable/disable, edit and delete are permission-gated, with create/edit requiring `agent:create/update` plus `host:view`, duplicate submission prevented while toggling, and health derived from the 10-minute freshness window (healthy/stale/never reported/disabled).
+- `CmdbAgentFormModal` loads host candidates (first 100; larger inventories documented as host page or API binding), validates name and host selection; `CmdbAgentTokenModal` shows the plaintext token once after create/rotate (warning, copy button, gone after closing) together with the report endpoint, Bearer token and CSRF double-submit headers, sample payload and read-only boundary notes; the integration guide entry reuses the same modal without a plaintext token.
+- 5-locale module resources, fallback and backend zh-CN/en-US seeds stay synchronized; 1440/390 viewports avoid horizontal overflow and raw i18n keys; smoke tests assert zero console errors.
+
+## 22.5 Verification and Explicit Scope
+
+- Backend `cmdb/agent` and `host` tests cover token generation/hash/one-time return/rotation/toggle/delete, CRUD/name and host uniqueness/cross-tenant/retired hosts, report validation/transaction atomicity/field allowlist/connectivity and state version, old-token invalidation, handler permission matrix and Audit/SafeMetadata; CGO `-race`, frontend type-check/lint/unit/build (`agentDsl`/`agentApi`), real-backend Playwright smoke (agent CRUD/token modal/real report/rotate/toggle/edit/delete/restricted read-only role/1440/390 screenshots) and local isolated real-report acceptance.
+- Bastion recording/replay and Windows WinRM are delivered by Phase 4 batch 5 (see #23) and batch 6 (see #24); recording is disabled by default and enabled per tenant from the host workbench with a configurable retention window.
+
+# 23. Bastion Session Recording and Replay (Phase 4 Batch 5)
+
+## 23.1 Module Boundaries
+
+- New `cmdb/recording` (`model/dto/service/handler`): tenant-level WebShell recording switch and retention policy, asciicast v2 recording handle (`OnInput/OnOutput/OnResize/Close`), AES-256-GCM encrypted storage, metadata list/detail, authorized replay and retention cleanup; the `webshell` package adds the `RecordingHandle/Recorder/RecordingPolicy` hook, and `ws_bridge` forwards terminal events and closes the recording when the session ends.
+- Migration `000060_cmdb_webshell_recording` creates `biz_cmdb_webshell_recording` (tenant/host/unique session/actor/status/format/cols+rows/event count/bytes/`content_cipher`/start-end/expires) and `biz_cmdb_webshell_recording_setting` (one row per tenant with switch and retention days), mirrored with `business-overlay.json businessMigrations`; it never stores plaintext terminal content, credentials or raw commands.
+
+## 23.2 API, Permissions and Limits
+
+- Routes: `GET /api/v1/business/cmdb/hosts/:id/recordings`, `GET /hosts/:id/recordings/:recordingId`, `GET /hosts/:id/recordings/:recordingId/replay` and `GET/PUT /api/v1/business/cmdb/recording/policy`; new permissions `business:cmdb:host:recording` and `business:cmdb:host:recording-config`, with menu actions and zh-CN/en-US seeds synchronized.
+- Host-scoped routes must authorize through `host.HostService.ResolveRemoteTarget(ctx, hostID, common.GetDataScope(c))` (tenant + DataScope), fail closed with 403 `permission.denied` when no resolver is installed, and map invisible/cross-tenant hosts to 404 `business.cmdb.host.notFound`. Policy routes are tenant-scoped.
+- All routes use metadata-only Base Audit and requestlimits (GET 10s; PUT 64 KiB/10s); request bodies and terminal content never enter Audit/logs.
+
+## 23.3 Recording, Encryption and Cleanup
+
+- Recording is disabled by default (`Enabled=false`, retention 30 days by default, bounded 1–365, out-of-range falls back); WebShell `CreateSession` only creates a recording handle when the tenant policy is enabled.
+- Input/output/resize events are appended as asciicast v2 (header JSON line plus `[time,"i"|"o"|"r",data]` lines); one session is capped at 2 MiB and marked `truncated` when exceeded; out-of-range `cols/rows` fall back to 80×24; invalid UTF-8 events are dropped.
+- On session/bridge close the full content is encrypted with `secrets.Encrypt` (AES-256-GCM, `v1:` envelope) into `content_cipher`; list/detail return metadata only (never ciphertext or plaintext); replay decrypts only inside an authorized request and is not cached.
+- `PurgeExpired` deletes rows past `expires_at`; `RunRetention` runs hourly, started/canceled by the composition-root `LifecycleManager` task `cmdb-recording-retention` with a Base shutdown hook fallback.
+
+## 23.4 Frontend Recording Modal
+
+- The host workbench adds a "Session recordings" entry (visible with `business:cmdb:host:recording`); `CmdbRecordingModal` shows the history table (session ID/actor/status/event count/bytes/started/expires), a read-only xterm replay driven by event timestamps, and the policy switch/retention days (editable only with `recording-config`, otherwise disabled with save hidden), covering loading/empty/error/replay loading/replay error/policy saving states.
+- 5-locale module resources, fallback and backend zh-CN/en-US seeds stay synchronized; 1440/390 viewports avoid horizontal overflow and raw i18n keys.
+
+## 23.5 Verification and Explicit Scope
+
+- Backend `recording` tests cover policy bounds/tenant isolation, asciicast v2 encrypted storage and replay, retention purge, oversize truncation and host authorization fail-closed/DataScope propagation/malformed-ID early rejection; frontend type-check/build/unit tests and `verify:slice --scope cmdb`.
+- Recording export/download/search/sharing and replay timeline scrubbing are out of scope for this batch.
+
+# 24. Windows WinRM Inventory Collection (Phase 4 Batch 6)
+
+## 24.1 Module Boundaries
+
+- New `host_winrm.go` in the `host` package: `collectWindowsHost` runs a fixed read-only PowerShell inventory through `masterzen/winrm`, parses OS version/CPU cores/memory/disk, then reuses `applyCollectedInfo` and `recordCollectionRun` to update host fields, connectivity and collection history; no new routes, permissions or migrations.
+- `github.com/masterzen/winrm` is registered in `business-overlay.json goDependencies` and `backend/go.mod/go.sum`.
+
+## 24.2 Endpoint, Credential and Security Boundaries
+
+- Port/scheme: unset or default SSH port 22 maps to WinRM 5985 HTTP; explicit 5986 uses HTTPS; other explicit ports use HTTP; HTTPS endpoints use `Insecure=false` and always verify the server certificate with no bypass switch.
+- Credentials are ephemeral: managed credential first (resolved with the host business scope and request DataScope), otherwise request `SSHUser/SSHPassword`; `private_key` returns `business.cmdb.collect.winrmAuthUnsupported`; empty user/password returns `common.param_invalid`; passwords are never persisted, logged or returned in failure messages.
+- The fixed read-only PowerShell command only runs `Get-CimInstance` against `Win32_OperatingSystem`/`Win32_Processor`/`Win32_ComputerSystem`/`Win32_LogicalDisk` with no user input concatenation; key=value output is parsed and OS=windows, non-empty version and positive resources are enforced.
+- Timeouts follow `collectTimeout`/`collectCommandTimeout`; canceled contexts fail before sending; timeout errors map to `business.cmdb.collect.winrmTimeout`.
+
+## 24.3 Verification and Explicit Scope
+
+- `host_winrm_test.go` covers endpoint selection, inventory parsing, cancellation/incomplete rejection, credential validation, client construction and HTTPS verification; targeted `go test`, `go build` and frontend checks.
+- Windows command execution/inspection/WebShell/file management, certificate/Kerberos auth and custom CA are out of scope; live WinRM verification depends on a host WinRM service and account, with results or an explicit gap recorded in task evidence.

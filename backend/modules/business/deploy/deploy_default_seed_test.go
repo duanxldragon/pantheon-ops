@@ -186,7 +186,7 @@ func TestSeedDefaultCatalogInspectionTemplateCanCreateTask(t *testing.T) {
 	if err := SeedDefaultCatalog(db); err != nil {
 		t.Fatalf("seed default catalog: %v", err)
 	}
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scope := deployTestBizScope{Code: "acceptance-catalog-scope", Name: "验收目录", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
 		t.Fatalf("seed scope: %v", err)

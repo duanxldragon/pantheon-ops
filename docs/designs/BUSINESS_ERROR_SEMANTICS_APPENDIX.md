@@ -364,26 +364,107 @@ HTTP 实例编辑不得写入运行态 currentVersion；观测版本由 owner �
 
 ### 5.3 CMDB Phase 3 Second Batch Command, Inspection and History Keys
 
-| Key                                        | 说明                                                  |
-| :----------------------------------------- | :---------------------------------------------------- |
-| `business.cmdb.command.required`           | 命令内容为空                                          |
-| `business.cmdb.command.invalid`            | 命令参数或超时范围无效                                |
-| `business.cmdb.command.tooLong`            | 命令文本超过 8 KiB 上限                               |
-| `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                    |
-| `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）            |
-| `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                      |
-| `business.cmdb.batch.hostsRequired`        | 批量请求未选择任何主机                                |
-| `business.cmdb.batch.tooManyHosts`         | 批量请求主机数超过 20 台上限                          |
-| `business.cmdb.batch.invalidHost`          | 批量主机列表包含 0 或重复主机 ID                      |
-| `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                       |
-| `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                   |
-| `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                        |
-| `business.cmdb.inspection.outputTruncated` | 巡检输出超过命令输出上限                              |
-| `business.cmdb.inspection.historyFailed`   | 巡检前元数据保存失败，巡检未执行                      |
-| `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote |
-| `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                          |
+| Key                                        | 说明                                                    |
+| :----------------------------------------- | :------------------------------------------------------ |
+| `business.cmdb.command.required`           | 命令内容为空                                            |
+| `business.cmdb.command.invalid`            | 命令参数或超时范围无效                                  |
+| `business.cmdb.command.tooLong`            | 命令文本超过 8 KiB 上限                                 |
+| `business.cmdb.command.tooMany`            | 命令执行并发达到全局/用户/主机上限                      |
+| `business.cmdb.command.nonZeroExit`        | 远程命令以非零状态退出（历史失败结果分类）              |
+| `business.cmdb.command.historyFailed`      | 执行前元数据保存失败，命令未执行                        |
+| `business.cmdb.batch.hostsRequired`        | 批量请求未选择任何主机                                  |
+| `business.cmdb.batch.tooManyHosts`         | 批量请求主机数超过 20 台上限                            |
+| `business.cmdb.batch.invalidHost`          | 批量主机列表包含 0 或重复主机 ID                        |
+| `business.cmdb.script.notFound`            | 脚本不存在或不在当前租户/可见范围                       |
+| `business.cmdb.script.keyRequired`         | 脚本标识为空                                            |
+| `business.cmdb.script.keyInvalid`          | 脚本标识格式非法                                        |
+| `business.cmdb.script.keyImmutable`        | 更新时尝试修改已创建脚本的标识                          |
+| `business.cmdb.script.kindImmutable`       | 更新时尝试修改已创建脚本的类型                          |
+| `business.cmdb.script.definitionTooLong`   | 规范化脚本定义超过 48 KiB 上限（保证 ≤64 KiB 请求预算） |
+| `business.cmdb.script.keyExists`           | 脚本标识在当前租户/内置范围内已存在                     |
+| `business.cmdb.script.nameRequired`        | 脚本名称为空                                            |
+| `business.cmdb.script.nameTooLong`         | 脚本名称超长或含控制字符                                |
+| `business.cmdb.script.descriptionTooLong`  | 脚本描述超长或含控制字符                                |
+| `business.cmdb.script.kindInvalid`         | 脚本类型不是 command/inspection                         |
+| `business.cmdb.script.bodyRequired`        | 命令脚本模板为空                                        |
+| `business.cmdb.script.bodyTooLong`         | 命令脚本模板超过 8 KiB                                  |
+| `business.cmdb.script.bodyInvalid`         | 命令模板含未声明/非法占位符或禁止内容                   |
+| `business.cmdb.script.parametersInvalid`   | 参数定义数量/键/类型/正则/范围非法                      |
+| `business.cmdb.script.checksInvalid`       | 巡检检查项数量/ID/命令/占位符非法                       |
+| `business.cmdb.script.timeoutInvalid`      | 脚本超时超出命令 1–60 / 巡检 1–30 秒范围                |
+| `business.cmdb.script.statusInvalid`       | 脚本状态不是 active/disabled                            |
+| `business.cmdb.script.builtinReadonly`     | 尝试修改或删除只读内置脚本                              |
+| `business.cmdb.script.disabled`            | 脚本已停用，不能执行                                    |
+| `business.cmdb.script.kindMismatch`        | 脚本类型与执行入口不匹配                                |
+| `business.cmdb.script.paramRequired`       | 运行缺少必填脚本参数                                    |
+| `business.cmdb.script.paramInvalid`        | 运行参数未声明或值非法                                  |
+| `business.cmdb.script.paramType`           | 运行参数类型不匹配                                      |
+| `business.cmdb.script.paramRange`          | 运行参数超出长度/枚举/数值范围                          |
+| `business.cmdb.script.renderedTooLong`     | 渲染后命令超过 8 KiB 上限                               |
+| `business.cmdb.inspection.invalidCustom`   | 巡检 DSL 请求无效或超过检查/超时上限                    |
+| `business.cmdb.inspection.unsupportedOS`   | 非 Linux 主机不支持固定基线巡检                         |
+| `business.cmdb.inspection.notFound`        | 巡检记录不存在或不在主机/租户范围内                     |
+| `business.cmdb.inspection.executionFailed` | 固定巡检命令非零退出或执行失败                          |
+| `business.cmdb.inspection.outputTruncated` | 巡检输出超过命令输出上限                                |
+| `business.cmdb.inspection.historyFailed`   | 巡检前元数据保存失败，巡检未执行                        |
+| `business.cmdb.history.invalidCategory`    | 运维历史分类不在 command/inspection/collection/remote   |
+| `business.cmdb.history.unavailable`        | 运维历史服务未初始化或不可用                            |
 
-这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+### 5.4 CMDB Phase 4 Batch 3 Schedule Center Keys
+
+| Key                                         | 说明                                                       |
+| :------------------------------------------ | :--------------------------------------------------------- |
+| `business.cmdb.schedule.notFound`           | 定时任务不存在或不在当前租户范围内                         |
+| `business.cmdb.schedule.nameRequired`       | 定时任务名称为空                                           |
+| `business.cmdb.schedule.nameInvalid`        | 定时任务名称包含非法控制字符                               |
+| `business.cmdb.schedule.nameTooLong`        | 定时任务名称超过 100 字符                                  |
+| `business.cmdb.schedule.nameExists`         | 当前租户已存在同名定时任务                                 |
+| `business.cmdb.schedule.descriptionTooLong` | 定时任务描述超过 500 字符或含控制字符                      |
+| `business.cmdb.schedule.scriptRequired`     | 未选择执行脚本                                             |
+| `business.cmdb.schedule.hostsRequired`      | 未选择目标主机                                             |
+| `business.cmdb.schedule.tooManyHosts`       | 目标主机超过 20 台上限                                     |
+| `business.cmdb.schedule.invalidHost`        | 主机列表包含 0 或重复主机 ID                               |
+| `business.cmdb.schedule.cronInvalid`        | cron 表达式无效（仅支持 5 段最小语法且需存在有效触发时间） |
+| `business.cmdb.schedule.timezoneInvalid`    | IANA 时区无效                                              |
+| `business.cmdb.schedule.paramsTooLong`      | 脚本参数配置超过 16 KiB 上限                               |
+| `business.cmdb.schedule.busy`               | 任务租约被占用，立即执行被拒绝                             |
+| `business.cmdb.schedule.leaseLost`          | 执行期间租约丢失或遗留运行收敛的失败分类                   |
+
+这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、输出、参数运行值、凭据或目标地址；运行历史只保存状态/计数/耗时/固定摘要，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
+这些 key 只包含稳定分类，不回传底层 SSH 错误、命令文本、命令/巡检输出、凭据、主机密钥指纹或目标地址；脚本参数运行值、渲染后命令与巡检 DSL 原始输出同样不进入持久化/日志/Audit，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
+### 5.5 CMDB Phase 4 Batch 4 Agent Management Keys
+
+| Key                                 | 说明                                             |
+| :---------------------------------- | :----------------------------------------------- |
+| `business.cmdb.agent.notFound`      | Agent 不存在或不在当前租户范围内                 |
+| `business.cmdb.agent.nameRequired`  | Agent 名称为空                                   |
+| `business.cmdb.agent.nameInvalid`   | Agent 名称包含非法控制字符                       |
+| `business.cmdb.agent.nameTooLong`   | Agent 名称超过 100 字符                          |
+| `business.cmdb.agent.nameExists`    | 当前租户已存在同名 Agent                         |
+| `business.cmdb.agent.hostRequired`  | 未选择绑定主机                                   |
+| `business.cmdb.agent.hostNotFound`  | 绑定主机不存在、已删除或不在当前租户/数据范围内  |
+| `business.cmdb.agent.hostRetired`   | 已退役主机不能绑定或接收 Agent 上报              |
+| `business.cmdb.agent.hostBound`     | 该主机已绑定其他 Agent                           |
+| `business.cmdb.agent.statusInvalid` | Agent 状态不是 active/disabled                   |
+| `business.cmdb.agent.unauthorized`  | Agent 令牌缺失、格式错误、未知或已轮换/删除失效  |
+| `business.cmdb.agent.disabled`      | Agent 已被禁用，禁止上报                         |
+| `business.cmdb.agent.reportInvalid` | 上报负载无效（字段、长度、组件或资源值超出边界） |
+
+这些 key 只包含稳定分类，不回传明文令牌、令牌哈希、凭据、主机地址或底层错误；上报请求体与令牌不进入 Audit/日志，前端 5 locale/fallback 与后端 zh-CN/en-US seed 同步维护。
+
+### 5.6 CMDB Phase 4 Batch 5/6 Recording Replay and WinRM Keys
+
+| Key                                          | 说明                                        |
+| :------------------------------------------- | :------------------------------------------ |
+| `business.cmdb.recording.notFound`           | 会话录屏不存在或不在当前租户/主机范围内     |
+| `business.cmdb.recording.replayFailed`       | 会话录屏内容解密失败                        |
+| `business.cmdb.recording.disabled`           | 会话录屏功能未启用（保留错误分类）          |
+| `business.cmdb.collect.winrmTimeout`         | Windows 主机 WinRM 配置采集超时             |
+| `business.cmdb.collect.winrmAuthUnsupported` | Windows 主机 WinRM 采集仅支持用户名密码认证 |
+
+录屏错误 key 只包含稳定分类，不回传密文、明文终端内容、凭据或底层错误；终端内容仅在关闭时加密落库，列表/详情/回放/Audit/日志不暴露未授权内容。WinRM 采集错误 key 不回传口令、凭据、主机地址或底层传输错误；凭据即采即弃。前端 5 locale/fallback 同步维护。
 
 ## 6. 变更规则
 

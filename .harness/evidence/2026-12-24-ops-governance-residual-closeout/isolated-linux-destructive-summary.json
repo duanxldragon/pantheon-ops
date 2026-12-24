@@ -1,0 +1,117 @@
+{
+  "startedAt": "2026-12-24T01:24:56.969Z",
+  "isolation": "local-docker-container",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-docker-target-started",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "isolated-host-created-temp",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "host-key-missing-rejected-before-trust",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.hostKeyRequired"
+    },
+    {
+      "name": "host-key-pinned-via-trust-flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "baseline-command-over-isolated-ssh",
+      "ok": true,
+      "detail": "exit=0 bytes=21"
+    },
+    {
+      "name": "baseline-inspection-completes",
+      "ok": true,
+      "detail": "overall=unknown"
+    },
+    {
+      "name": "host-key-rotation-command-mismatch",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.hostKeyMismatch"
+    },
+    {
+      "name": "host-key-rotation-inspection-mismatch",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.hostKeyMismatch"
+    },
+    {
+      "name": "host-key-rotation-retrust-recovers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "host-key-clear-and-regenerate-mismatch",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.hostKeyMismatch"
+    },
+    {
+      "name": "host-key-clear-retrust-recovers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ssh-stopped-command-fails-closed",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.connectionFailed"
+    },
+    {
+      "name": "ssh-restart-recovers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "network-hang-command-times-out",
+      "ok": true,
+      "detail": "code=500 key=business.cmdb.remote.timeout"
+    },
+    {
+      "name": "network-hang-timeout-bounded",
+      "ok": true,
+      "detail": "elapsedMs=2146"
+    },
+    {
+      "name": "network-unpause-recovers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extreme-concurrency-rejects-third-command",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.command.tooMany"
+    },
+    {
+      "name": "extreme-concurrency-running-commands-finish",
+      "ok": true,
+      "detail": "first=200 second=200"
+    },
+    {
+      "name": "history-records-fault-injection-metadata-without-content",
+      "ok": true,
+      "detail": "items=22"
+    }
+  ],
+  "cleanup": {
+    "resourcesAttempted": true,
+    "containerRemoved": true
+  },
+  "finishedAt": "2026-12-24T01:26:01.275Z",
+  "ok": true
+}

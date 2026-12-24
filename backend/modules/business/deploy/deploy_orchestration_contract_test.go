@@ -29,7 +29,7 @@ func TestDeployTaskValidationErrorClassifiesTemplateDetail(t *testing.T) {
 // Script steps need no package lookup, so the snapshot builder can be exercised
 // without a database.
 func newSnapshotContractService() *DeployService {
-	return NewDeployService(nil, nil)
+	return newDeployTestService(nil, nil)
 }
 
 func snapshotContractTemplate(steps []TemplateStepResponse) *TemplateResponse {

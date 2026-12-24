@@ -47,7 +47,7 @@ func seedCredentialScopes(t *testing.T, svc *DeployService, db *gorm.DB) (scopeA
 // editable by ID.
 func TestDeployCredentialListRespectsBusinessScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, scopeB, _ := seedCredentialScopes(t, svc, db)
 
@@ -95,7 +95,7 @@ func TestDeployCredentialListRespectsBusinessScope(t *testing.T) {
 // the same-scope credential still starts normally.
 func TestDeployCredentialStartRequiresMatchingBusinessScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, scopeB, hostID := seedCredentialScopes(t, svc, db)
 	deptA := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
@@ -141,7 +141,7 @@ func TestDeployCredentialStartRequiresMatchingBusinessScope(t *testing.T) {
 
 func TestDeployCredentialScopeTransferBumpsVersion(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, scopeB, _ := seedCredentialScopes(t, svc, db)
 	credential, err := svc.CreateCredential(CreateDeployCredentialRequest{
@@ -164,7 +164,7 @@ func TestDeployCredentialScopeTransferBumpsVersion(t *testing.T) {
 
 func TestCredentialExecutionMetadataChangesBumpVersion(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, _, _ := seedCredentialScopes(t, svc, db)
 	credential, err := svc.CreateCredential(CreateDeployCredentialRequest{
@@ -214,7 +214,7 @@ func TestUpdateCredentialRechecksDataScopeUnderLock(t *testing.T) {
 	if db.Name() != "mysql" {
 		t.Skip("credential update locking requires MySQL")
 	}
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, scopeB, _ := seedCredentialScopes(t, svc, db)
 	deptA := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
@@ -304,7 +304,7 @@ func TestDeployCredentialStartClaimRechecksScopeUnderLock(t *testing.T) {
 	if db.Name() != "mysql" {
 		t.Skip("credential claim locking requires MySQL")
 	}
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, scopeB, hostID := seedCredentialScopes(t, svc, db)
 	deptA := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
@@ -400,7 +400,7 @@ func TestDeleteCredentialSerializesWithCredentialClaim(t *testing.T) {
 	if db.Name() != "mysql" {
 		t.Skip("credential claim locking requires MySQL")
 	}
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, _, hostID := seedCredentialScopes(t, svc, db)
 	credential, err := svc.CreateCredential(CreateDeployCredentialRequest{
@@ -481,7 +481,7 @@ func TestDeleteCredentialSerializesWithCredentialClaim(t *testing.T) {
 // create one, and a restricted-role start cannot use it on a scoped task.
 func TestDeployCredentialGlobalScopeIsAdminOnly(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, deployCredentialScopeTestKey)
 	scopeA, _, _ := seedCredentialScopes(t, svc, db)
 	deptA := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}

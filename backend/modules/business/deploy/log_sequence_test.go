@@ -11,7 +11,7 @@ import (
 
 func TestLogSequenceIsUniqueWithinEachTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, nil)
+	svc := newDeployTestService(db, nil)
 	first := DeployTask{Name: "first", Status: TaskStatusDraft}
 	second := DeployTask{Name: "second", Status: TaskStatusDraft}
 	if err := db.Create(&first).Error; err != nil {
@@ -111,7 +111,7 @@ func TestLogSequenceMigrationPreservesHistory(t *testing.T) {
 
 func TestConcurrentTaskLogSequencesStayScoped(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, nil)
+	svc := newDeployTestService(db, nil)
 	tasks := []DeployTask{{Name: "one", Status: TaskStatusDraft}, {Name: "two", Status: TaskStatusDraft}}
 	if err := db.Create(&tasks).Error; err != nil {
 		t.Fatal(err)

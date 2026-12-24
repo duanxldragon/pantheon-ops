@@ -18,7 +18,7 @@ import (
 
 func TestExecutionWorkbenchMetadataAndLogPagination(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "workbench", Status: TaskStatusPending, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestManualTaskCancellationFinishesWithoutWorker(t *testing.T) {
 
 func verifyManualTaskCancellationFinishes(t *testing.T, status string) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "manual-cancel", Status: status, ExecutorType: ExecutorTypeManual, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func assertCanceledManualTaskHostsAndEvents(t *testing.T, db *gorm.DB, svc *Depl
 
 func TestWorkbenchLogSourceIsolationAndFirstError(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task, hosts, steps := seedWorkbenchLogIsolationFixture(t, db)
 	gin.SetMode(gin.TestMode)
 	handler := NewDeployHandler(svc)
@@ -260,7 +260,7 @@ func verifyWorkbenchInvalidAndScopedLogQueries(t *testing.T, handler *DeployHand
 
 func TestWorkbenchLogAttemptSurvivesCheckpointRetry(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "immutable-log-attempt", Status: TaskStatusRunning, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)

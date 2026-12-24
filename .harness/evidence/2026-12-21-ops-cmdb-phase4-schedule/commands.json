@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-schedule",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-schedule",
+    "consumerMainCommit": "d7c55b34e38d5af7e428e14626a8d419200a08a7",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-schedule.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17/17 steps PASS（ok:true），报告归档 verify-slice-report.json：静态/边界/overlay/UI contract/GORM；前端 type-check/lint/i18n audit（5 语言 6388 keys，0 missing/extra）/unit 90 文件 587 用例/build；后端 cmdb/... CGO -race；后端 build-server；真实后端 Playwright CMDB smoke 24/24 passed (3.9m)，新增定时任务中心只读页面、CRUD/预览/启停/立即执行失败闭环与历史/受限角色只读/1440 与 390 截图及控制台无错误断言，归档 5 张截图。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "全部 cmdb 包（含新增 schedule 的 cron/时区/DST/预览、CRUD/隔离/校验、租约 claim/renew/fencing/失租取消、并发 ProcessDue、run-now 超时/取消/历史保留、处理器权限矩阵与调度 Audit 回归）CGO -race 全绿（真实 MySQL/Redis）。"
+    },
+    {
+      "command": "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... PASS；golangci-lint 0 issues（cron 算术转换边界、导出/内部常量命名与未使用字段清理）。"
+    },
+    {
+      "command": "node .tmp/isolated-schedule-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "本地 Docker 隔离 Linux 真实验收 41/41 checks PASS（ISOLATED_SCHEDULE_ACCEPTANCE_OK）：5 段 cron/时区/预览与非法/宏/超长/签名拒绝、任务创建校验/重复名/主机上限/脚本快照/next_fire_at、更新 cron+时区、停用清游标/启用重算、真实隔离容器 run-now 成功仅元数据历史且无 stdout/参数/主机地址、主机运维历史无原始输出、参数模板 POSIX 单引号注入防护且容器无副作用文件、参数类型/超长拒绝、巡检脚本固定摘要（4 项检查/overall warn）且历史无 checks/输出、列表租户过滤、删除清理租约/历史与 404、资源与容器清理。脱敏摘要归档 isolated-schedule-summary.json。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-21-ops-cmdb-phase4-schedule.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check && npm run check:intake -- --card .harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/intake-card.md --profile pantheon && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift -- --root . && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && npm run check:generated-modules && npm --prefix frontend run check:menu-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口门禁实际执行记录（全部 exit 0）：task packet、evidence、review、task index、intake card、docs frontmatter、business overlay、shared drift、inheritance contract、method consumption、boundaries、business boundaries、harness permission contract、business UI contract、structure、UI quality gate、gorm SQL literal、encoding、generated modules 与 menu contract；overlay 报告刷新后 ownedFiles 哈希核对 0 missing/mismatch。"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/schedule#cmdb-schedule-center",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center.png",
+      "checkedStates": [
+        "schedule-center-loaded",
+        "create-schedule-row-visible",
+        "cron-timezone-script-snapshot-rendered",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/schedule#cmdb-schedule-form",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-form.png",
+      "checkedStates": [
+        "schedule-form-open",
+        "script-and-host-selection",
+        "cron-timezone-preview-next-fires",
+        "shared-script-param-fields",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/schedule#cmdb-schedule-history",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-history.png",
+      "checkedStates": [
+        "schedule-history-modal-open",
+        "run-metadata-status-visible",
+        "per-host-results-visible",
+        "metadata-only-warning-visible",
+        "no-raw-output",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cmdb/schedule#cmdb-schedule-center-390",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-390.png",
+      "checkedStates": [
+        "mobile-schedule-center-loaded",
+        "no-horizontal-overflow",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/schedule#cmdb-schedule-center-view-only",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-view-only.png",
+      "checkedStates": [
+        "restricted-view-only-role",
+        "create-hidden",
+        "run-now-hidden",
+        "toggle-hidden",
+        "edit-delete-hidden",
+        "history-visible-readonly",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "knownGaps": [
+    "P3-2（P3，已记录）：定时任务表单主机候选加载首批 100 台（选择上限 20 台），超过 100 台的环境需通过 API 或后续服务端分页/搜索优化。",
+    "P3-7（P3，已记录）：极端 stale-fence 分支下 RunNow 的内存响应可能保留本地计算的计数/逐主机结果，数据库与历史保持接管后的 failed/leaseLost 事实。",
+    "Agent 管理（Stage 4）、堡垒机录屏回放（Stage 5，需先明确终端内容持久化/加密/保留策略）与 Windows WinRM（Stage 6，需 Windows 靶机与依赖确认）为后续独立阶段。",
+    "本地 Docker 隔离 Linux 验收使用专用容器镜像，不替代后续阶段生产网络或 Windows 真机验收。",
+    "为满足菜单契约追加 Ops business overlay 白名单键 business/cmdb/schedule/CmdbScheduleList 至 backend/modules/system/iam/menu/business_overlay_component_registry.go（Ops overlay 扩展点文件，未改共享系统域逻辑或 pantheon-base）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-schedule.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/review.md",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/verify-slice-report.json",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-390.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-view-only.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-form.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-history.png"
+  ]
+}

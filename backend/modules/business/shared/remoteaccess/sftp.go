@@ -202,8 +202,10 @@ func openSFTPFileSystem(ctx context.Context, target Target, credential Credentia
 	if err != nil {
 		stopCancel()
 		closeTransport()
-		if ctx.Err() != nil {
-			return openedFileSystem{}, classifyContextError(ctx, ctx.Err())
+		// The connection deadline can fire a few microseconds before the
+		// context timer updates ctx.Err(); classify the timeout on err too.
+		if classified := classifyContextError(ctx, err); classified != nil {
+			return openedFileSystem{}, classified
 		}
 		return openedFileSystem{}, ErrConnectionFailed
 	}
@@ -212,8 +214,8 @@ func openSFTPFileSystem(ctx context.Context, target Target, credential Credentia
 		stopCancel()
 		_ = sftpClient.Close()
 		closeTransport()
-		if ctx.Err() != nil {
-			return openedFileSystem{}, classifyContextError(ctx, ctx.Err())
+		if classified := classifyContextError(ctx, err); classified != nil {
+			return openedFileSystem{}, classified
 		}
 		return openedFileSystem{}, mapRemoteError(err)
 	}

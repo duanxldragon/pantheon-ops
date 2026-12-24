@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-schedule",
+  "title": "CMDB Phase 4 第三批：定时任务中心",
+  "goal": "交付 CMDB Phase 4 第三批定时任务中心：租户级定时任务 CRUD、5 段 cron + IANA 时区预览、显式主机脚本执行、MySQL 租约跨实例 single-flight、tick 循环与手动 run-now、元数据-only 运行历史与逐主机固定摘要；配套迁移 000058、权限/菜单/五语言 i18n、requestlimits、metadata-only Audit、前端页面/表单/历史弹窗、真实后端与隔离 Linux 验收和独立评审。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-21-ops-cmdb-phase4-script-dsl"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-schedule.task.md",
+  "baseline": {
+    "mainCommit": "d7c55b34e38d5af7e428e14626a8d419200a08a7",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/schedule：Job/Run/Lease 模型与迁移 000058；5 段 cron 解析/IANA 时区/Next/5 次预览；租户 CRUD、脚本/主机/参数校验、启停与 next_fire_at；MySQL 租约 claim/renew/release/fencing；worker tick 循环与手动 run-now；逐主机复用 script.Service.RunCommand/RunInspection（worker=2，总时长 10 分钟上限）；运行历史仅元数据/逐主机固定摘要、保留最近 50 条、删除清理。",
+      "script/dsl.go 导出无渲染参数校验 helper；InitCmdbRemoteAccess 启动定时循环并通过 shutdown hook 停止；全部路由 metadata-only Audit、requestlimits（CRUD 64KiB/10s、run-now ≥10 分钟）、SafeMetadata。",
+      "迁移 000058 双副本+overlay businessMigrations；权限 schedule:view/create/update/delete/run；菜单/组件白名单/五语言 locale+fallback 与后端 seed；前端定时任务页/CRUD 表单/服务端预览/历史与逐主机结果/权限隐藏/1440/390。",
+      "后端/前端单测、真实后端 smoke 扩展、本地 Docker 隔离 Linux 定时任务真实验收、文档/证据与独立只读评审。"
+    ],
+    "out": [
+      "Agent 管理、堡垒机录屏回放、Windows WinRM（后续阶段）。",
+      "平台级通用调度中心（属 Base platform 域）；不修改 pantheon-base；不引入新依赖；不操作共享靶机；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/schedule/{model.go,dto.go,cron.go,service.go,worker.go,handler.go,cron_test.go,service_test.go,handler_test.go}",
+      "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.up.sql",
+      "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.down.sql",
+      "backend/pkg/database/migrations/000058_cmdb_schedule_center.up.sql",
+      "backend/pkg/database/migrations/000058_cmdb_schedule_center.down.sql",
+      "frontend/src/modules/business/cmdb/schedule/{index.ts,api.ts,scheduleDsl.ts,CmdbScheduleList.tsx,CmdbScheduleFormModal.tsx,CmdbScheduleRunsModal.tsx}",
+      "frontend/tests/unit/business/cmdb/scheduleDsl.test.ts",
+      "frontend/tests/unit/business/cmdb/scheduleApi.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE4-SCHEDULE-CENTER-DESIGN.md",
+      ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/{commands.json,summary.md,review.md,isolated-schedule-summary.json,verify-slice-report.json,ui/*.png}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{remote_access.go,permission_routes.go,request_limits.go,remote_audit.go,module.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go,seeds_test.go}",
+      "backend/modules/business/cmdb/script/{dsl.go,dsl_test.go}",
+      "business-overlay.json",
+      "backend/modules/system/iam/menu/business_overlay_component_registry.go",
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css}",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/** (except Ops business overlay allowlist backend/modules/system/iam/menu/business_overlay_component_registry.go for business/cmdb/schedule/CmdbScheduleList)",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "定时任务引用脚本市场脚本并委托 script.Service.RunCommand/RunInspection；后台执行使用任务所属租户上下文（兼容 tenant_id=0），不复制远程访问逻辑。",
+    "5 段 cron 最小子集 + 显式 IANA 时区（标准库 time/tzdata），next_fire_at UTC 落库，错过触发按 skip 合并推进；服务端校验与预览共用解析器。",
+    "MySQL 租约条件更新原子领取 + lease_version fencing + 周期续租；失租取消任务并避免覆盖新持有者；(job_id, fire_instance) 唯一幂等。",
+    "运行历史与逐主机结果只保存状态/计数/耗时/错误 key/固定摘要/主机 ID，不保存 stdout/stderr/渲染命令/参数值/凭据/地址；任务参数仅在配置与执行内存使用。",
+    "新路由 requestlimits + metadata-only Audit；迁移 000058 进入 overlay businessMigrations；组件白名单仅追加 schedule 页面键。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npm run lint && npx vitest run tests/unit/business/cmdb && npm run build",
+      "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-schedule.json",
+      "node .tmp/isolated-schedule-acceptance.mjs"
+    ],
+    "runtimeEvidence": [
+      "后端真实 MySQL 测试覆盖 cron/时区/预览、CRUD/隔离/校验、租约 claim/renew/expire/fencing/并发 single-flight、ProcessDue/幂等、run-now、逐主机成功/失败/超时/取消、历史无原始输出、路由权限/limits/Audit。",
+      "真实后端 Playwright CMDB smoke 覆盖定时任务页面、CRUD/预览/启停/立即执行失败闭环/历史、受限角色只读、1440/390 截图与 console error 断言。",
+      "本地 Docker 隔离 Linux 容器验收真实 run-now 命令脚本执行成功/失败、历史仅元数据与清理。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/",
+    "reviewPath": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现 CMDB 定时任务中心，复用既有脚本/命令/巡检安全执行底座与 Base 通用能力，不修改 Base。",
+    "reviewerPosture": [
+      "只读核对 cron/时区/预览、租约 single-flight/fencing/失租取消/幂等、run-now 与逐主机执行边界、无原始输出落库。",
+      "核对权限复用与额外执行权限、租户隔离、requestlimits、metadata-only Audit、迁移/overlay 与五语言/seed 同步。",
+      "核对前端定时任务页面/表单/历史状态、权限隐藏、390 无溢出、单测/smoke/隔离验收证据真实性与边界。"
+    ]
+  },
+  "humanGates": [
+    "维护者已同意按顺序交付 Phase 4 各阶段，本任务为第 3 阶段（定时任务中心）；准入卡 Open Questions: none 经 check:intake 通过。"
+  ],
+  "acceptanceCriteria": [
+    "A1 后端定时任务 CRUD/cron/时区/预览/租约 single-flight/worker/run-now/逐主机执行/历史元数据/保留清理完成，复用脚本/命令/巡检服务。",
+    "A2 迁移 000058 双副本+overlay、权限/菜单/组件白名单/五语言 i18n+seed、requestlimits、metadata-only Audit 与 SafeMetadata 完整；无 Base/系统域逻辑改动。",
+    "A3 前端定时任务页面/表单/预览/历史/逐主机结果/权限隐藏完整，1440/390 无溢出且无原始 i18n key。",
+    "A4 后端 CGO -race、前端 type-check/lint/unit/build、verify:slice 全绿、本地 Docker 隔离 Linux 定时任务真实验收与 harness/overlay/drift/boundary/encoding 门禁全绿。",
+    "A5 独立只读评审无未解决 P0/P1/P2；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-schedule.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/EXECUTION_QUEUE.md"
+    ]
+  }
+}

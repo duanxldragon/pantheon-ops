@@ -521,6 +521,75 @@ export function buildWebshellWebSocketUrl(websocketPath: string): string {
   return `${protocol}//${host}${normalized}`;
 }
 
+export interface HostRecordingRow {
+  id: number;
+  hostId: number;
+  hostName: string;
+  sessionId: string;
+  actor: string;
+  status: string;
+  format: string;
+  cols: number;
+  rows: number;
+  eventCount: number;
+  bytes: number;
+  startedAt: string;
+  endedAt?: string;
+  expiresAt?: string;
+}
+
+export interface HostRecordingReplay {
+  id: number;
+  sessionId: string;
+  status: string;
+  format: string;
+  cols: number;
+  rows: number;
+  eventCount: number;
+  bytes: number;
+  startedAt: string;
+  endedAt?: string;
+  content: string;
+}
+
+export function listHostRecordings(hostId: number, limit = 50, signal?: AbortSignal) {
+  return apiRequest<HostRecordingRow[]>({
+    url: `/business/cmdb/hosts/${hostId}/recordings`,
+    method: 'get',
+    params: { limit },
+    signal,
+  });
+}
+
+export function getHostRecordingReplay(hostId: number, recordingId: number, signal?: AbortSignal) {
+  return apiRequest<HostRecordingReplay>({
+    url: `/business/cmdb/hosts/${hostId}/recordings/${recordingId}/replay`,
+    method: 'get',
+    signal,
+  });
+}
+
+export interface RecordingPolicy {
+  enabled: boolean;
+  retentionDays: number;
+}
+
+export function getRecordingPolicy(signal?: AbortSignal) {
+  return apiRequest<RecordingPolicy>({
+    url: '/business/cmdb/recording/policy',
+    method: 'get',
+    signal,
+  });
+}
+
+export function updateRecordingPolicy(data: RecordingPolicy) {
+  return apiRequest<RecordingPolicy>({
+    url: '/business/cmdb/recording/policy',
+    method: 'put',
+    data,
+  });
+}
+
 export function listHostFiles(hostId: number, path = '/', signal?: AbortSignal) {
   return apiRequest<HostFileList>({
     url: `/business/cmdb/hosts/${hostId}/files`,

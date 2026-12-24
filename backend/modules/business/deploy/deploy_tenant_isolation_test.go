@@ -31,8 +31,8 @@ func deployTenantRowTenantID(t *testing.T, db *gorm.DB, model any, id uint64) ui
 func TestDeployTenantIsolationAcrossPackagesTemplatesCredentialsAndTasks(t *testing.T) {
 	db := setupDeployTestDB(t)
 	t.Setenv("PANTHEON_DEPLOY_CREDENTIAL_KEY", deployTenantCredentialKey)
-	tenantOne := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(11))
-	tenantTwo := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(22))
+	tenantOne := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(11))
+	tenantTwo := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(22))
 
 	pkgA, pkgB := verifyDeployPackageTenantIsolation(t, db, tenantOne, tenantTwo)
 	verifyDeployTemplateTenantIsolation(t, db, tenantOne, tenantTwo, pkgA.ID, pkgB.ID)
@@ -216,8 +216,8 @@ func assertCrossTenantTaskDenied(t *testing.T, tenantTwo *DeployService, taskOne
 
 func TestDeployCompatModeKeepsTenantZeroPopulation(t *testing.T) {
 	db := setupDeployTestDB(t)
-	compat := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployCompatTenant())
-	multi := NewDeployService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(33))
+	compat := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployCompatTenant())
+	multi := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db)).WithTenantContext(deployMultiTenant(33))
 
 	compatPkg, err := compat.CreatePackage(CreatePackageRequest{Name: "compat-pkg", Version: "1.0.0", InstallCommand: "true", Status: PackageStatusEnabled}, "1")
 	if err != nil {

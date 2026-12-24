@@ -111,6 +111,20 @@ func classifyContextError(ctx context.Context, err error) error {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return ErrTimeout
 	}
+	// Never downgrade an already-classified remote error (host-key mismatch,
+	// auth failure, credential failure, etc.) into a timeout during the
+	// deadline race window.
+	if KeyOf(err) != "" {
+		return nil
+	}
+	// The connection deadline and the context timer share the same instant.
+	// The socket can fail with EOF just before the context timer records
+	// DeadlineExceeded, so also classify an expired context deadline.
+	if ctx != nil && ctx.Err() == nil {
+		if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+			return ErrTimeout
+		}
+	}
 	return nil
 }
 

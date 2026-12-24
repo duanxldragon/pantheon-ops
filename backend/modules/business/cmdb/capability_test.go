@@ -104,3 +104,30 @@ func TestOwnershipUnbindRejectsWrongOwner(t *testing.T) {
 		t.Fatalf("expected ownership conflict, got %v", err)
 	}
 }
+
+func TestOwnershipCommandsReturnIntegrationDisabled(t *testing.T) {
+	const disabledKey = "business.module_governance.integration_disabled"
+	db := setupCapabilityTestDB(t)
+	host := cmdbhost.Host{Hostname: "gated", IP: "10.2.0.4", OS: "linux"}
+	if err := db.Create(&host).Error; err != nil {
+		t.Fatalf("seed host: %v", err)
+	}
+	bindReq := bizcap.BindOwnershipRequest{BusinessScopeID: 41, HostIDs: []uint64{host.ID}}
+
+	noReader := NewDeployCMDBCapability(db)
+	if err := noReader.Bind(context.Background(), bindReq); err == nil || err.Error() != disabledKey {
+		t.Fatalf("bind without reader must return integration_disabled, got %v", err)
+	}
+
+	gated := NewDeployCMDBCapability(db, activeBizScopeReader{})
+	gated.SetIntegrationEnabledChecker(func(string) bool { return false })
+	if err := gated.Bind(context.Background(), bindReq); err == nil || err.Error() != disabledKey {
+		t.Fatalf("gated bind must return integration_disabled, got %v", err)
+	}
+	if err := gated.Unbind(context.Background(), bizcap.UnbindOwnershipRequest{BusinessScopeID: 41, HostID: host.ID}); err == nil || err.Error() != disabledKey {
+		t.Fatalf("gated unbind must return integration_disabled, got %v", err)
+	}
+	if _, err := gated.ResolveTargetSelection(context.Background(), TargetSelection{BusinessScopeID: 41}, nil, false); err == nil || err.Error() != disabledKey {
+		t.Fatalf("gated target selection must return integration_disabled, got %v", err)
+	}
+}

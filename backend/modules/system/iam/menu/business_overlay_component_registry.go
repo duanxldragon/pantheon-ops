@@ -9,6 +9,9 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/cmdb/host/CmdbHostDetail":               {},
 	"business/cmdb/group/CmdbGroupList":               {},
 	"business/cmdb/label/CmdbLabelSchemaList":         {},
+	"business/cmdb/script/CmdbScriptList":             {},
+	"business/cmdb/schedule/CmdbScheduleList":         {},
+	"business/cmdb/agent/CmdbAgentList":               {},
 	"business/deploy/package/DeployPackageList":       {},
 	"business/deploy/template/DeployTemplateList":     {},
 	"business/deploy/credential/DeployCredentialList": {},
@@ -34,4 +37,5 @@ var businessOverlayMenuComponentKeys = map[string]struct{}{
 	"business/filedist/FiledistDetail":                {},
 	"business/cicd/argocd/ArgoCDList":                 {},
 	"business/opsinit/OpsWorkbench":                   {},
+	"business/modulegovernance/ModuleGovernancePage":  {},
 }
