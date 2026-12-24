@@ -78,6 +78,7 @@ const BACKEND_SEED_ORDER = [
   '/business/k8s',
   '/business/cicd/argocd',
   '/business/observability',
+  '/business/module-governance',
 ];
 
 // Resolve the locale source regardless of whether the runner cwd is repo root or
@@ -237,7 +238,7 @@ test.describe.serial('Business navigation repair', () => {
     const expectedRootLabels = ordered.map((node) => menuLabel(node.titleKey));
 
     // The business run starts at the CMDB root (a workbench root precedes it, so it
-    // is not at index 0) and must be the exact, contiguous 8-label seed-order slice.
+    // is not at index 0) and must be the exact, contiguous seed-order slice.
     const bizStart = rootLabels.indexOf(expectedRootLabels[0]);
     expect(bizStart, 'business block should begin at the CMDB root').toBeGreaterThanOrEqual(0);
     expect(rootLabels.slice(bizStart, bizStart + expectedRootLabels.length)).toEqual(expectedRootLabels);
