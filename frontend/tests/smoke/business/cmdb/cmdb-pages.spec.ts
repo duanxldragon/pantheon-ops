@@ -1884,6 +1884,7 @@ test.describe('CMDB Business API Smoke', () => {
       await expect(modal).toBeVisible();
       await modal.getByLabel('任务名称').fill(token);
       const scriptItem = modal.locator('.arco-form-item').filter({ hasText: '执行脚本' }).first();
+      await expect(scriptItem.locator('.arco-select')).not.toHaveClass(/arco-select-disabled/);
       await scriptItem.locator('.arco-select-view').click();
       await page
         .locator('.arco-select-option:visible')

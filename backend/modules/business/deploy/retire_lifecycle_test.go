@@ -36,7 +36,11 @@ func (r *retireCMDBRecorder) WriteDeployHostResult(req cmdb.DeployHostWritebackR
 	return r.DeployCMDBCapability.WriteDeployHostResult(req)
 }
 
-func (r *retireCMDBRecorder) WithTargetTransaction(tx *gorm.DB) cmdb.TargetSelectionCapability {
+func (r *retireCMDBRecorder) WithTargetTransaction(handle any) cmdb.TargetSelectionCapability {
+	tx, ok := handle.(*gorm.DB)
+	if !ok || tx == nil {
+		return nil
+	}
 	bound := r.TargetSelectionCapability.WithTargetTransaction(tx)
 	return &retireCMDBRecorder{DeployCMDBCapability: bound.(cmdb.DeployCMDBCapability), TargetSelectionCapability: bound, writes: r.writes}
 }

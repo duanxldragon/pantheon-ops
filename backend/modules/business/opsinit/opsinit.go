@@ -176,6 +176,9 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 			},
 			Lifecycle: lifecycle,
 		}
+		if hostDiscovery, ok := cmdbCapability.(bizcap.CMDBHostDiscoveryCapability); ok {
+			k8sOptions.HostDiscovery = hostDiscovery
+		}
 		if bizScopeService != nil {
 			k8sReader = k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions, bizScopeService)
 		} else {

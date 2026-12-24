@@ -23,6 +23,8 @@ test.describe('K8s business module smoke', () => {
   test('cluster, release, and Kubernetes Service pages load on business routes', async ({
     page,
   }, testInfo) => {
+    // Cold Vite dependency optimization can exceed the default 30s budget on slow hosts.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/business/k8s/cluster', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/\/business\/k8s\/cluster$/);

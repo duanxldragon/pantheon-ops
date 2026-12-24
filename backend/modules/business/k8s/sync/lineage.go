@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 )
 
 // LineageQuery filters the `BizScope -> App -> Deployment -> Node -> CMDB VM`
@@ -171,11 +170,16 @@ func (e *SyncEngine) resolveLineageClusterNodes(ctx context.Context, deployments
 	return nodesByCluster
 }
 
-func (e *SyncEngine) loadCMDBHostIndex(ctx context.Context) (map[string]host.Host, map[string]host.Host) {
-	var cmdbHosts []host.Host
-	_ = e.Scoped(e.db.WithContext(ctx).Model(&host.Host{})).Find(&cmdbHosts).Error
-	hostByIP := make(map[string]host.Host, len(cmdbHosts))
-	hostByHostname := make(map[string]host.Host, len(cmdbHosts))
+func (e *SyncEngine) loadCMDBHostIndex(ctx context.Context) (map[string]bizcap.CMDBHostSnapshot, map[string]bizcap.CMDBHostSnapshot) {
+	hostByIP := make(map[string]bizcap.CMDBHostSnapshot)
+	hostByHostname := make(map[string]bizcap.CMDBHostSnapshot)
+	if e.hostDiscovery == nil || !e.discoveryIntegrationEnabled() {
+		return hostByIP, hostByHostname
+	}
+	cmdbHosts, err := e.hostDiscovery.ListHostSnapshots(ctx, e.TenantCtx)
+	if err != nil {
+		return hostByIP, hostByHostname
+	}
 	for _, h := range cmdbHosts {
 		if h.IP != "" {
 			hostByIP[strings.TrimSpace(h.IP)] = h
@@ -192,7 +196,7 @@ func appendDeploymentLineage(
 	dep SyncResourceState,
 	scopeNames map[uint64]bizcap.BizScopeRef,
 	clusterNodes []SyncResourceState,
-	hostByIP, hostByHostname map[string]host.Host,
+	hostByIP, hostByHostname map[string]bizcap.CMDBHostSnapshot,
 ) {
 	depNodeID := fmt.Sprintf("deployment:%d:%s/%s", dep.ClusterID, dep.Namespace, dep.ResourceName)
 	b.addNode(LineageNode{
@@ -257,7 +261,7 @@ func appendClusterNodeAndVMLineage(
 	depNodeID string,
 	clusterID uint64,
 	k8sNode SyncResourceState,
-	hostByIP, hostByHostname map[string]host.Host,
+	hostByIP, hostByHostname map[string]bizcap.CMDBHostSnapshot,
 ) {
 	kNodeID := fmt.Sprintf("node:%d:%s", clusterID, k8sNode.ResourceName)
 	var spec map[string]any
@@ -297,7 +301,7 @@ func appendClusterNodeAndVMLineage(
 	b.addEdge(kNodeID, vmNodeID, "backed_by_vm")
 }
 
-func matchCMDBHostForK8sNode(internalIP, nodeName string, hostByIP, hostByHostname map[string]host.Host) *host.Host {
+func matchCMDBHostForK8sNode(internalIP, nodeName string, hostByIP, hostByHostname map[string]bizcap.CMDBHostSnapshot) *bizcap.CMDBHostSnapshot {
 	if internalIP != "" {
 		if h, ok := hostByIP[internalIP]; ok {
 			return &h

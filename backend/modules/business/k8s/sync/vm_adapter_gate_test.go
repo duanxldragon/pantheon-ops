@@ -4,12 +4,10 @@ import (
 	"context"
 	"strings"
 	"testing"
-
-	"gorm.io/gorm"
 )
 
 func TestVMProbeAdapterHonorsIntegrationGate(t *testing.T) {
-	adapter := NewVMProbeAdapter(&gorm.DB{}, VMProbeConfig{}, nil)
+	adapter := NewVMProbeAdapter(nil, VMProbeConfig{}, nil)
 	adapter.SetIntegrationEnabledChecker(func(id string) bool {
 		return id != "k8s.cmdb.vm_discovery"
 	})

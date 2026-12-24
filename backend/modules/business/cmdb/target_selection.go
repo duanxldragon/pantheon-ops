@@ -25,54 +25,30 @@ import (
 // TargetSelectionBudget caps the number of explicit IDs a single selection may resolve.
 const TargetSelectionBudget = 10000
 
-// ErrTargetSelectionInvalid reports a malformed or unbounded target selection.
-var ErrTargetSelectionInvalid = errors.New("business.cmdb.selection.invalid")
+// ErrTargetSelectionInvalid reports a malformed or unbounded selection input.
+var ErrTargetSelectionInvalid = bizcap.ErrTargetSelectionInvalid
 
 // ErrTargetSelectionConflict reports mutually inconsistent selection inputs.
-var ErrTargetSelectionConflict = errors.New("business.cmdb.selection.conflict")
+var ErrTargetSelectionConflict = bizcap.ErrTargetSelectionConflict
 
 // TargetSelection is a provider-owned selection intent. Unavailable manual entries
 // combine unknown and unauthorized assets, so resolution cannot enumerate hidden assets.
-type TargetSelection struct {
-	BusinessScopeID uint64   `json:"businessScopeId"`
-	HostIDs         []uint64 `json:"hostIds"`
-	GroupIDs        []uint64 `json:"groupIds"`
-	IncludeScope    bool     `json:"includeScope"`
-	Manual          []string `json:"manual"`
-	ExcludedIDs     []uint64 `json:"excludedIds"`
-}
+type TargetSelection = bizcap.TargetSelection
 
 // SelectionHost is the resolved, authorized target host returned by a selection.
-type SelectionHost struct {
-	ID              uint64 `json:"id"`
-	Hostname        string `json:"hostname"`
-	IP              string `json:"ip"`
-	Status          string `json:"status"`
-	StateVersion    uint64 `json:"stateVersion"`
-	BusinessScopeID uint64 `json:"businessScopeId"`
-	Source          string `json:"source"`
-}
+type SelectionHost = bizcap.SelectionHost
 
 // TargetSelectionResult is the outcome of resolving a target selection.
-type TargetSelectionResult struct {
-	Selection        TargetSelection `json:"selection"`
-	ScopeVersion     string          `json:"scopeVersion"`
-	ResolvedAt       time.Time       `json:"resolvedAt"`
-	Hosts            []SelectionHost `json:"hosts"`
-	DuplicateCount   int             `json:"duplicateCount"`
-	UnavailableCount int             `json:"unavailableCount"`
-	IneligibleCount  int             `json:"ineligibleCount"`
-	ExcludedCount    int             `json:"excludedCount"`
-	Sources          map[string]int  `json:"sources"`
-}
+type TargetSelectionResult = bizcap.TargetSelectionResult
 
 // TargetSelectionCapability resolves and locks target selections within a scope.
-type TargetSelectionCapability interface {
-	ResolveTargetSelection(context.Context, TargetSelection, *common.DataScopeReq, bool) (*TargetSelectionResult, error)
-	WithTargetTransaction(*gorm.DB) TargetSelectionCapability
-}
+type TargetSelectionCapability = bizcap.TargetSelectionCapability
 
-func (c *deployCMDBCapability) WithTargetTransaction(tx *gorm.DB) TargetSelectionCapability {
+func (c *deployCMDBCapability) WithTargetTransaction(handle any) TargetSelectionCapability {
+	tx, ok := handle.(*gorm.DB)
+	if !ok || tx == nil {
+		return nil
+	}
 	reader := c.bizScopeReader
 	if owner, ok := reader.(interface {
 		WithBizScopeTransaction(*gorm.DB) bizcap.BizScopeReader

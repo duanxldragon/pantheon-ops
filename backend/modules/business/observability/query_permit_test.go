@@ -11,17 +11,27 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+func observabilityRedisConfig() (string, string) {
+	if addr := strings.TrimSpace(os.Getenv("PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR")); addr != "" {
+		return addr, os.Getenv("PANTHEON_OBSERVABILITY_TEST_REDIS_PASSWORD")
+	}
+	if addr := strings.TrimSpace(os.Getenv("PANTHEON_TEST_REDIS_ADDR")); addr != "" {
+		return addr, os.Getenv("PANTHEON_TEST_REDIS_PASSWORD")
+	}
+	if addr := strings.TrimSpace(os.Getenv("PANTHEON_REDIS_ADDR")); addr != "" {
+		return addr, os.Getenv("PANTHEON_REDIS_PASSWORD")
+	}
+	return "127.0.0.1:26316", os.Getenv("PANTHEON_OBSERVABILITY_TEST_REDIS_PASSWORD")
+}
+
 func openQueryTestRedis(t *testing.T) *redis.Client {
 	t.Helper()
-	addr := strings.TrimSpace(os.Getenv("PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR"))
-	if addr == "" {
-		addr = "127.0.0.1:26316"
-	}
+	addr, password := observabilityRedisConfig()
 	// This package owns its Redis instance; its cleanup must not flush a generic
 	// test database or inherit credentials from the application Redis instance.
 	t.Setenv("PANTHEON_TEST_REDIS_REQUIRED", "1")
 	t.Setenv("PANTHEON_TEST_REDIS_ADDR", addr)
-	t.Setenv("PANTHEON_TEST_REDIS_PASSWORD", os.Getenv("PANTHEON_OBSERVABILITY_TEST_REDIS_PASSWORD"))
+	t.Setenv("PANTHEON_TEST_REDIS_PASSWORD", password)
 	t.Setenv("PANTHEON_REDIS_PASSWORD", "")
 	t.Setenv("REDIS_PASSWORD", "")
 	return testredis.OpenDB(t, testredis.DBDefault)

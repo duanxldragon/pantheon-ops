@@ -13,10 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/security/ssrf"
-
-	"gorm.io/gorm"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 )
 
 var (
@@ -88,16 +87,23 @@ type VMProbeConfig struct {
 	ReadSSHBanner   bool          `json:"readSshBanner"`
 }
 
-// VMProbeAdapter periodically probes CMDB hosts (`biz_cmdb_host`) via SSRF-
-// protected TCP/SSH banner checks and updates ONLY `connectivity_state` and
-// `connectivity_observed_at`. Platform-authoritative CMDB fields
-// (`business_scope_id`, `label_values`, `owner`, `dept_id`, `remark`,
-// `lifecycle_state`) are NEVER overwritten.
+// VMProbeAdapter periodically probes CMDB hosts via SSRF-protected TCP/SSH
+// banner checks through the CMDB host discovery capability and records ONLY
+// `connectivity_state` and `connectivity_observed_at`. Platform-authoritative
+// CMDB fields are NEVER overwritten.
 type VMProbeAdapter struct {
-	db                 *gorm.DB
+	hosts              bizcap.CMDBHostDiscoveryCapability
 	dialer             DialFunc
 	cfg                VMProbeConfig
 	integrationEnabled func(string) bool
+}
+
+// SetHostDiscoveryCapability installs the CMDB host discovery provider.
+func (a *VMProbeAdapter) SetHostDiscoveryCapability(hosts bizcap.CMDBHostDiscoveryCapability) {
+	if a == nil {
+		return
+	}
+	a.hosts = hosts
 }
 
 // SetIntegrationEnabledChecker installs the composition-root integration gate.
@@ -116,7 +122,7 @@ func (a *VMProbeAdapter) discoveryIntegrationEnabled() bool {
 }
 
 // NewVMProbeAdapter constructs a VM connectivity probe adapter.
-func NewVMProbeAdapter(db *gorm.DB, cfg VMProbeConfig, dialer DialFunc) *VMProbeAdapter {
+func NewVMProbeAdapter(hosts bizcap.CMDBHostDiscoveryCapability, cfg VMProbeConfig, dialer DialFunc) *VMProbeAdapter {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 3 * time.Second
 	}
@@ -127,7 +133,7 @@ func NewVMProbeAdapter(db *gorm.DB, cfg VMProbeConfig, dialer DialFunc) *VMProbe
 		d := &net.Dialer{Timeout: cfg.Timeout}
 		dialer = d.DialContext
 	}
-	return &VMProbeAdapter{db: db, dialer: dialer, cfg: cfg}
+	return &VMProbeAdapter{hosts: hosts, dialer: dialer, cfg: cfg}
 }
 
 // SourceType implements DiscoveryAdapter.
@@ -135,22 +141,20 @@ func (a *VMProbeAdapter) SourceType() string {
 	return SourceTypeVMHost
 }
 
-// Discover probes every non-deleted CMDB host for the source's tenant, updates
-// ONLY connectivity_state & connectivity_observed_at on `biz_cmdb_host`, and
-// returns VMHost skeleton records for the Sync Center.
+// Discover probes every non-deleted CMDB host for the source's tenant, records
+// connectivity through the CMDB capability, and returns VMHost skeleton records
+// for the Sync Center.
 func (a *VMProbeAdapter) Discover(ctx context.Context, source *SyncSource) (*DiscoveryResult, error) {
-	if a.db == nil || source == nil {
+	if source == nil {
 		return nil, errors.New("sync.vm.adapter_not_configured")
 	}
-	if !a.discoveryIntegrationEnabled() {
+	if !a.discoveryIntegrationEnabled() || a.hosts == nil {
 		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 
-	var hosts []host.Host
-	if err := a.db.WithContext(ctx).
-		Where("tenant_id = ?", source.TenantID).
-		Order("id ASC").
-		Find(&hosts).Error; err != nil {
+	tenantCtx := &tenant.Context{TenantID: source.TenantID, Mode: tenant.ModeMulti}
+	hosts, err := a.hosts.ListHostSnapshots(ctx, tenantCtx)
+	if err != nil {
 		return nil, err
 	}
 
@@ -167,7 +171,7 @@ func (a *VMProbeAdapter) Discover(ctx context.Context, source *SyncSource) (*Dis
 			port = 22
 		}
 		now := time.Now().UTC()
-		state := host.HostConnectivityUnreachable
+		state := bizcap.HostConnectivityUnreachable
 		banner := ""
 		probeErr := ""
 
@@ -176,24 +180,16 @@ func (a *VMProbeAdapter) Discover(ctx context.Context, source *SyncSource) (*Dis
 		} else {
 			reachable, sshBanner, err := a.probeTCPAndSSHBanner(ctx, h.IP, port)
 			if reachable {
-				state = host.HostConnectivityReachable
+				state = bizcap.HostConnectivityReachable
 				banner = sshBanner
 			} else if err != nil {
 				probeErr = err.Error()
 			}
 		}
 
-		// STRICT PLATFORM-AUTHORITATIVE PROTECTION:
-		// Only connectivity_state and connectivity_observed_at are updated on
-		// biz_cmdb_host. BusinessScopeID, LabelValues, Owner, DeptID, Remark,
-		// and LifecycleState are NEVER touched!
-		if err := a.db.WithContext(ctx).Model(&host.Host{}).
-			Where("id = ? AND tenant_id = ?", h.ID, source.TenantID).
-			Updates(map[string]any{
-				"connectivity_state":       state,
-				"connectivity_observed_at": &now,
-				"updated_at":               now,
-			}).Error; err != nil {
+		// STRICT PLATFORM-AUTHORITATIVE PROTECTION: the capability records only
+		// connectivity_state and connectivity_observed_at.
+		if err := a.hosts.RecordHostConnectivity(ctx, tenantCtx, h.ID, state, now); err != nil {
 			return nil, err
 		}
 
@@ -385,7 +381,7 @@ func (a *MiddlewareDiscoveryAdapter) probeMySQLMetadata(ctx context.Context, tar
 		return map[string]any{
 			"host":              target.Host,
 			"port":              target.Port,
-			"connectivityState": host.HostConnectivityUnreachable,
+			"connectivityState": bizcap.HostConnectivityUnreachable,
 			"error":             err.Error(),
 		}
 	}
@@ -398,7 +394,7 @@ func (a *MiddlewareDiscoveryAdapter) probeMySQLMetadata(ctx context.Context, tar
 		return map[string]any{
 			"host":              target.Host,
 			"port":              target.Port,
-			"connectivityState": host.HostConnectivityUnreachable,
+			"connectivityState": bizcap.HostConnectivityUnreachable,
 			"error":             "handshake header read failed",
 		}
 	}
@@ -407,7 +403,7 @@ func (a *MiddlewareDiscoveryAdapter) probeMySQLMetadata(ctx context.Context, tar
 		return map[string]any{
 			"host":              target.Host,
 			"port":              target.Port,
-			"connectivityState": host.HostConnectivityReachable,
+			"connectivityState": bizcap.HostConnectivityReachable,
 			"version":           "unknown",
 		}
 	}
@@ -416,7 +412,7 @@ func (a *MiddlewareDiscoveryAdapter) probeMySQLMetadata(ctx context.Context, tar
 		return map[string]any{
 			"host":              target.Host,
 			"port":              target.Port,
-			"connectivityState": host.HostConnectivityUnreachable,
+			"connectivityState": bizcap.HostConnectivityUnreachable,
 			"error":             "handshake payload read failed",
 		}
 	}
@@ -432,7 +428,7 @@ func (a *MiddlewareDiscoveryAdapter) probeMySQLMetadata(ctx context.Context, tar
 	return map[string]any{
 		"host":              target.Host,
 		"port":              target.Port,
-		"connectivityState": host.HostConnectivityReachable,
+		"connectivityState": bizcap.HostConnectivityReachable,
 		"protocolVersion":   protocolVer,
 		"version":           serverVer,
 		"metadataOnly":      true,
@@ -452,7 +448,7 @@ func (a *MiddlewareDiscoveryAdapter) probeRedisMetadata(ctx context.Context, tar
 		return map[string]any{
 			"host":              target.Host,
 			"port":              target.Port,
-			"connectivityState": host.HostConnectivityUnreachable,
+			"connectivityState": bizcap.HostConnectivityUnreachable,
 			"error":             err.Error(),
 		}
 	}
@@ -462,19 +458,19 @@ func (a *MiddlewareDiscoveryAdapter) probeRedisMetadata(ctx context.Context, tar
 	reader := bufio.NewReader(conn)
 	if strings.TrimSpace(target.Password) != "" {
 		if _, err := writeRESPCommand(conn, "AUTH", target.Password); err != nil {
-			return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": host.HostConnectivityUnreachable, "error": err.Error()}
+			return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": bizcap.HostConnectivityUnreachable, "error": err.Error()}
 		}
 		if _, err := readRESPLine(reader); err != nil {
-			return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": host.HostConnectivityUnreachable, "error": err.Error()}
+			return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": bizcap.HostConnectivityUnreachable, "error": err.Error()}
 		}
 	}
 
 	if _, err := writeRESPCommand(conn, "PING"); err != nil {
-		return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": host.HostConnectivityUnreachable, "error": err.Error()}
+		return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": bizcap.HostConnectivityUnreachable, "error": err.Error()}
 	}
 	pong, err := readRESPLine(reader)
 	if err != nil || !strings.Contains(strings.ToUpper(pong), "PONG") {
-		return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": host.HostConnectivityUnreachable, "error": "unexpected ping reply"}
+		return map[string]any{"host": target.Host, "port": target.Port, "connectivityState": bizcap.HostConnectivityUnreachable, "error": "unexpected ping reply"}
 	}
 
 	infoFields := map[string]string{}
@@ -489,7 +485,7 @@ func (a *MiddlewareDiscoveryAdapter) probeRedisMetadata(ctx context.Context, tar
 	return map[string]any{
 		"host":              target.Host,
 		"port":              target.Port,
-		"connectivityState": host.HostConnectivityReachable,
+		"connectivityState": bizcap.HostConnectivityReachable,
 		"version":           infoFields["redis_version"],
 		"mode":              infoFields["redis_mode"],
 		"role":              infoFields["role"],

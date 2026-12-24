@@ -2,8 +2,10 @@ package capability
 
 import (
 	"context"
+	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"gorm.io/datatypes"
 )
@@ -110,6 +112,31 @@ type CMDBOwnershipCommand interface {
 // on a host that does not yet have one recorded.
 type CMDBHostFingerprintRecorder interface {
 	RecordSSHHostFingerprint(ctx context.Context, hostID uint64, fingerprint string) error
+}
+
+// Host connectivity values shared by probes and CMDB readers.
+const (
+	HostConnectivityReachable   = "reachable"
+	HostConnectivityUnreachable = "unreachable"
+	HostConnectivityUnknown     = "unknown"
+)
+
+// CMDBHostSnapshot is the minimal host projection needed by infrastructure
+// discovery adapters and lineage, without exposing CMDB tables.
+type CMDBHostSnapshot struct {
+	ID                uint64
+	Hostname          string
+	IP                string
+	SSHPort           int
+	ConnectivityState string
+	LifecycleState    string
+}
+
+// CMDBHostDiscoveryCapability lists hosts for tenant-scoped discovery and
+// records connectivity probe results through the owning CMDB module.
+type CMDBHostDiscoveryCapability interface {
+	ListHostSnapshots(ctx context.Context, tenantCtx *tenant.Context) ([]CMDBHostSnapshot, error)
+	RecordHostConnectivity(ctx context.Context, tenantCtx *tenant.Context, hostID uint64, state string, observedAt time.Time) error
 }
 
 // K8sTargetQuery identifies a Kubernetes workload target.

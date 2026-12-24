@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-24-ops-governance-residual-closeout",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... exit 0."
+    },
+    {
+      "command": "cd backend && go vet ./modules/business/capability/... ./modules/business/filedist/... ./modules/business/k8s/... ./modules/business/opsinit/... ./modules/business/cmdb/... ./modules/business/observability/... ./modules/business/deploy/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go vet exit 0."
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/filedist/... ./modules/business/capability/... ./modules/business/opsinit/... ./modules/business/cmdb/... ./modules/business/k8s/sync/...（本地 MySQL/Redis）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "filedist/modulegovernance、k8s/sync 3.368s、opsinit 5.224s、cmdb 15 包（cmdb 21.052s / host 33.400s 等）全部 PASS；sync 测试覆盖 VM probe、平台权威字段保留、租户 21/30、lineage、integration gate。"
+    },
+    {
+      "command": "cd backend && go test -count=1 -run 'Selection|Preview' ./modules/business/deploy/",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "deploy 125.176s PASS，验证 cmdb 类型别名对 deploy 目标选择/预览契约兼容。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/observability/...（本地 Redis 6379，PANTHEON_OBSERVABILITY_TEST_REDIS_ADDR/PASSWORD 指向本地实例）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "observability 68.183s PASS；关闭原 F-04 Redis 26316 不可达外部环境 gap。"
+    },
+    {
+      "command": "docker run --rm golang:1.26 go test -race -count=1 ./modules/business/capability/... ./modules/business/filedist/... ./modules/business/k8s/... ./modules/business/opsinit/... ./modules/business/cmdb/... ./modules/business/observability/... ./modules/business/modulegovernance/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Docker Linux CGO -race 全绿：filedist 63.371s、k8s 41.627s 及各子包、sync 20.304s、opsinit 4.418s、cmdb 15 包（cmdb 57.488s / host 62.824s 等）、observability 186.559s、modulegovernance 5.151s。Windows 宿主 cygwin64 CGO -race 尝试命中 ThreadSanitizer failed to allocate / error code 87 环境限制，按仓库机制回退 Linux 容器。"
+    },
+    {
+      "command": "npm exec node .tmp/isolated-schedule-acceptance.mjs（本地真实后端 + Docker Alpine Linux SSH 靶机）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "41/41 checks PASS（ISOLATED_SCHEDULE_ACCEPTANCE_OK）：Linux 主机创建/信任、内置脚本、cron/时区预览与校验、任务 CRUD/启停、真实 run-now 仅元数据历史、巡检脚本固定摘要、POSIX 引号注入防护无副作用、列表过滤/删除清理。"
+    },
+    {
+      "command": "npm exec node .tmp/isolated-batch-acceptance.mjs（本地真实后端 + 双 Docker Alpine Linux SSH 靶机）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "15/15 checks PASS（ISOLATED_BATCH_ACCEPTANCE_OK）：双 Linux 主机批量命令/巡检成功、部分失败逐主机隔离、真实超时映射、非 Linux 拒绝、历史仅元数据。"
+    },
+    {
+      "command": "npm exec node .tmp/isolated-agent-acceptance.mjs（本地真实后端 + 隔离栈）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "41/41 checks PASS（ISOLATED_AGENT_ACCEPTANCE_OK）：Agent CRUD、一次性令牌、Bearer+CSRF 上报、允许字段更新与受保护字段保留、非法 payload 不写库、禁用/轮换/删除即时失效、清理。"
+    },
+    {
+      "command": "npm exec node .tmp/isolated-destructive-acceptance.mjs（本地真实后端 + Docker Alpine Linux SSH 靶机）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "21/21 checks PASS（ISOLATED_ACCEPTANCE_OK）：Host Key 缺失/轮换/清除 mismatch 与重信任恢复、SSH 停服/重启、网络挂起约 2.1s 超时、并发上限拒绝第三条、历史仅元数据。"
+    },
+    {
+      "command": "npm run check:business-foundation",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "business boundaries/overlay/ui contract/shared design contract/module governance 及脚本测试全部 PASS（module-governance 8/8、shared-design-contract 4/4 等）。"
+    },
+    {
+      "command": "npm run check:module-governance && npm run check:business-overlay && npm run check:structure && npm run check:encoding && npm run check:inheritance-contract && npm run check:docs-frontmatter && npm run check:method-consumption && npm run check:shared-drift -- --root .",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "全部 exit 0：module governance passed；overlay 59 paths；structure 0 findings/7946；encoding 0/6325；inheritance 0 findings/0 warnings；docs frontmatter passed；method consumption 1.5.0/7 policies；shared drift 963 compared/953 identical/10 allowlisted/614 business skipped/52 migrations verified。"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local --scope cmdb --report .harness/evidence/2026-12-24-ops-governance-residual-closeout/verify-slice-cmdb-report.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "最终 refactor 后复跑 ok:true，18 steps PASS（静态/结构/边界/权限/UI/业务边界/overlay/UI contract/GORM 门禁、前端 type-check/lint/i18n audit/unit 96 文件 605 用例/build、后端 cmdb CGO -race 15 包、build-server、真实后端 Playwright CMDB smoke 26/26 passed 4.8m）；本地 MySQL/Redis infra；报告归档 verify-slice-cmdb-report.json。"
+    },
+    {
+      "command": "npm run verify:slice -- --infra local --scope k8s --report .harness/evidence/2026-12-24-ops-governance-residual-closeout/verify-slice-k8s-report.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "端口分配避开 Windows 保留段并延长 k8s 首用例冷启动预算后复跑 ok:true，18 steps PASS：静态/前端全门禁、k8s 17 包 CGO -race、build-server、真实后端 Playwright k8s smoke 20/20 passed 3.7m；报告归档 verify-slice-k8s-report.json。"
+    },
+    {
+      "command": "npm run test:quality-workflow",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "14/14 PASS；quality.yml docs-governance 接入 check:business-boundaries 与 check:module-governance 后 workflow 契约测试全部通过。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/capability/... ./modules/business/filedist/... ./modules/business/opsinit/... ./modules/business/k8s/sync/... ./modules/business/cmdb ./modules/business/observability && go test -count=1 -run 'Selection|Preview' ./modules/business/deploy/",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "最终 refactor 后定向测试全部 PASS（filedist 25.7s、opsinit 2.4s、k8s/sync 4.9s、cmdb 17.9s、observability 75.4s、deploy Selection|Preview 64.5s）。"
+    },
+    {
+      "command": "docker run --rm golang:1.26 go test -race -count=1 ./modules/business/capability/... ./modules/business/filedist/... ./modules/business/k8s/... ./modules/business/opsinit/... ./modules/business/cmdb/... ./modules/business/observability/... ./modules/business/modulegovernance/...（最终 refactor 后）",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "最终 refactor 后 Docker Linux CGO -race 全绿：filedist 63.3s、k8s 全 17 包（sync 11.8s）、opsinit 5.4s、cmdb 15 包（cmdb 39.4s / host 51.2s）、observability 114.0s、modulegovernance 6.0s。"
+    }
+  ],
+  "knownGaps": [
+    "Windows WinRM 真机验证按维护者要求搁置；本轮仅保证并验证 Linux 主机管理。",
+    "Windows 宿主 cygwin64 CGO -race 命中既有 TSan error code 87 环境限制；以 Docker Linux golang:1.26 容器执行 CGO -race 作为仓库既定回退机制。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-24-ops-governance-residual-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-24-ops-governance-residual-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/",
+    "reviewFile": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/review.md",
+    "summaryFile": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-24-ops-governance-residual-closeout/plan.md",
+      ".harness/tasks/2026-12-24-ops-governance-residual-closeout/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/isolated-linux-schedule-summary.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/isolated-linux-batch-summary.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/isolated-linux-agent-summary.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/isolated-linux-destructive-summary.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/verify-slice-cmdb-report.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/verify-slice-k8s-report.json",
+    ".harness/evidence/2026-12-24-ops-governance-residual-closeout/k8s-smoke-standalone.log"
+  ]
+}

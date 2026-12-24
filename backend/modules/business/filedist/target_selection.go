@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -48,7 +48,7 @@ type FileDistributionAuthorizer interface {
 
 // SetTargetSelectionCapability binds the CMDB target-selection provider after
 // module wiring so filedist can resolve hosts without a CMDB dependency.
-func (s *DistributionService) SetTargetSelectionCapability(provider cmdb.TargetSelectionCapability) {
+func (s *DistributionService) SetTargetSelectionCapability(provider bizcap.TargetSelectionCapability) {
 	s.targetSelection = provider
 }
 
@@ -148,7 +148,7 @@ type authorizedTargetRequest struct {
 	actorID   uint64
 	fileID    uint64
 	action    string
-	selection *cmdb.TargetSelection
+	selection *bizcap.TargetSelection
 	version   string
 	targets   []TargetConfig
 }
@@ -184,15 +184,15 @@ func (s *DistributionService) resolveAuthorizedTargets(ctx context.Context, tx *
 	return canonical, scope, ctx.Err()
 }
 
-func resolveSelectionEndpoints(ctx context.Context, provider cmdb.TargetSelectionCapability, req authorizedTargetRequest, scope *common.DataScopeReq) ([]cmdb.DeployHostTarget, error) {
+func resolveSelectionEndpoints(ctx context.Context, provider bizcap.TargetSelectionCapability, req authorizedTargetRequest, scope *common.DataScopeReq) ([]bizcap.DeployHostTarget, error) {
 	resolved, err := provider.ResolveTargetSelection(ctx, *req.selection, scope, true)
 	if err != nil || resolved == nil || resolved.ScopeVersion != req.version || resolved.UnavailableCount != 0 || resolved.IneligibleCount != 0 || len(resolved.Hosts) != len(req.targets) {
-		return nil, cmdb.ErrTargetSelectionConflict
+		return nil, bizcap.ErrTargetSelectionConflict
 	}
 	// The existing provider owns SSH ports as well as addresses. Never query
 	// another module's tables or let the client override the endpoint.
 	endpointReader, ok := provider.(interface {
-		ResolveDeployTargets(cmdb.DeployHostResolveRequest) ([]cmdb.DeployHostTarget, error)
+		ResolveDeployTargets(bizcap.DeployHostResolveRequest) ([]bizcap.DeployHostTarget, error)
 	})
 	if !ok {
 		return nil, common.NewForbidden(errPermissionDenied)
@@ -201,15 +201,15 @@ func resolveSelectionEndpoints(ctx context.Context, provider cmdb.TargetSelectio
 	for i, host := range resolved.Hosts {
 		ids[i] = host.ID
 	}
-	endpoints, err := endpointReader.ResolveDeployTargets(cmdb.DeployHostResolveRequest{BusinessScopeID: req.selection.BusinessScopeID, TargetType: "host", TargetIDs: ids, DataScope: scope})
+	endpoints, err := endpointReader.ResolveDeployTargets(bizcap.DeployHostResolveRequest{BusinessScopeID: req.selection.BusinessScopeID, TargetType: "host", TargetIDs: ids, DataScope: scope})
 	if err != nil || len(endpoints) != len(ids) {
-		return nil, cmdb.ErrTargetSelectionConflict
+		return nil, bizcap.ErrTargetSelectionConflict
 	}
 	return endpoints, nil
 }
 
-func canonicalizeResolvedTargets(endpoints []cmdb.DeployHostTarget, targets []TargetConfig) ([]TargetConfig, error) {
-	byID := make(map[uint64]cmdb.DeployHostTarget, len(endpoints))
+func canonicalizeResolvedTargets(endpoints []bizcap.DeployHostTarget, targets []TargetConfig) ([]TargetConfig, error) {
+	byID := make(map[uint64]bizcap.DeployHostTarget, len(endpoints))
 	for _, endpoint := range endpoints {
 		byID[endpoint.ID] = endpoint
 	}
@@ -222,7 +222,7 @@ func canonicalizeResolvedTargets(endpoints []cmdb.DeployHostTarget, targets []Ta
 			port = 22
 		}
 		if !ok || seen[target.HostID] || !matchesResolvedEndpoint(target, host, port) {
-			return nil, cmdb.ErrTargetSelectionConflict
+			return nil, bizcap.ErrTargetSelectionConflict
 		}
 		seen[target.HostID] = true
 		canonical[i].Host, canonical[i].Port = host.IP, port
@@ -230,7 +230,7 @@ func canonicalizeResolvedTargets(endpoints []cmdb.DeployHostTarget, targets []Ta
 	return canonical, nil
 }
 
-func matchesResolvedEndpoint(target TargetConfig, host cmdb.DeployHostTarget, port int) bool {
+func matchesResolvedEndpoint(target TargetConfig, host bizcap.DeployHostTarget, port int) bool {
 	if target.HostID == 0 || target.StateVersion != host.StateVersion || strings.TrimSpace(host.IP) == "" {
 		return false
 	}
@@ -241,7 +241,7 @@ func matchesResolvedEndpoint(target TargetConfig, host cmdb.DeployHostTarget, po
 }
 
 func (s *DistributionService) revalidateTask(ctx context.Context, tx *gorm.DB, task DistributionTask, targets []DistributionTarget, action string) error {
-	var selection cmdb.TargetSelection
+	var selection bizcap.TargetSelection
 	if task.OwnerID == 0 || task.ScopeVersion == "" || len(task.Selection) == 0 || json.Unmarshal(task.Selection, &selection) != nil {
 		return common.NewForbidden(errPermissionDenied)
 	}
@@ -290,7 +290,7 @@ func (s *DistributionService) validateTaskAction(taskID uint64, action string) e
 }
 
 func safeDistributionFailure(err error) string {
-	if errors.Is(err, cmdb.ErrTargetSelectionConflict) {
+	if errors.Is(err, bizcap.ErrTargetSelectionConflict) {
 		return "business.cmdb.selection.conflict"
 	}
 	return errPermissionDenied

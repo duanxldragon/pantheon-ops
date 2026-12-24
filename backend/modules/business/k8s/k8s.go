@@ -2,6 +2,8 @@ package k8s
 
 import (
 	"context"
+	"strconv"
+	"sync/atomic"
 	"time"
 
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
@@ -120,6 +122,8 @@ const (
 
 const k8sRoutePath = "/business/k8s"
 
+var fallbackHookSeq atomic.Uint64
+
 // BackgroundLifecycle lets the composition root own K8s background task
 // lifecycle (start, reverse-order stop, timeout and diagnostics).
 type BackgroundLifecycle interface {
@@ -134,6 +138,9 @@ type Options struct {
 	IntegrationEnabled func(string) bool
 	// Lifecycle receives background tasks instead of module-local hooks when set.
 	Lifecycle BackgroundLifecycle
+	// HostDiscovery lets the VM discovery adapter and lineage match hosts through
+	// the CMDB capability instead of reading CMDB tables directly.
+	HostDiscovery bizcap.CMDBHostDiscoveryCapability
 }
 
 // InitK8sModule registers Kubernetes business modules and returns target capabilities.
@@ -147,6 +154,16 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
 	if err := registerK8sPermissionRoutes(); err != nil {
 		panic(err)
+	}
+	var fallbackCtx context.Context
+	if options.Lifecycle == nil {
+		var cancel context.CancelFunc
+		fallbackCtx, cancel = context.WithCancel(context.Background())
+		hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
+		contracts.RegisterShutdownHook(hookName, func(context.Context) error {
+			cancel()
+			return nil
+		})
 	}
 	clusterSvc := cluster.NewClusterService(db, readers...)
 	if options.IntegrationEnabled != nil {
@@ -203,7 +220,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				_ = backupRuntime.Stop(ctx)
 			})
 	} else {
-		backupRuntime := backup.StartBackground(context.Background(), db, clusterSvc)
+		backupRuntime := backup.StartBackground(fallbackCtx, db, clusterSvc)
 		contracts.RegisterShutdownHook("k8s-backup-reconciler", backupRuntime.Stop)
 	}
 
@@ -247,6 +264,9 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 
 	// Initialize Unified Sync Center module (Stage 3/5).
 	syncEngine := k8ssync.InitSyncCenterModule(db, database.RDB, clusterSvc)
+	if options.HostDiscovery != nil {
+		syncEngine.SetHostDiscoveryCapability(options.HostDiscovery)
+	}
 	if len(readers) > 0 && readers[0] != nil {
 		syncEngine.SetBizScopeReader(readers[0])
 	}
@@ -279,8 +299,8 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				return err
 			}
 			if options.Lifecycle == nil {
-				rbacSvc.Start(context.Background())
-				syncEngine.Start(context.Background())
+				rbacSvc.Start(fallbackCtx)
+				syncEngine.Start(fallbackCtx)
 			}
 			return nil
 		},
@@ -289,8 +309,8 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				return err
 			}
 			if options.Lifecycle == nil {
-				rbacSvc.Start(context.Background())
-				syncEngine.Start(context.Background())
+				rbacSvc.Start(fallbackCtx)
+				syncEngine.Start(fallbackCtx)
 			}
 			return nil
 		},

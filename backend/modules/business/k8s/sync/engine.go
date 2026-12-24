@@ -54,18 +54,20 @@ type EngineOptions struct {
 // adapters, 3-tier ownership merging, 5-state lifecycle tracking, and lineage.
 type SyncEngine struct { //nolint:revive // domain-prefixed exported type matching Sync Center module convention
 	tenant.Scoper
-	db           *gorm.DB
-	rdb          *redis.Client
-	clusterSvc   *cluster.ClusterService
-	scopeReader  bizcap.BizScopeReader
-	leaseMgr     *LeaseManager
-	holderID     string
-	pollInterval time.Duration
-	leaseTTL     time.Duration
+	db            *gorm.DB
+	rdb           *redis.Client
+	clusterSvc    *cluster.ClusterService
+	scopeReader   bizcap.BizScopeReader
+	hostDiscovery bizcap.CMDBHostDiscoveryCapability
+	leaseMgr      *LeaseManager
+	holderID      string
+	pollInterval  time.Duration
+	leaseTTL      time.Duration
 
-	adapterMu sync.RWMutex
-	adapters  map[string]DiscoveryAdapter
-	vmAdapter *VMProbeAdapter
+	adapterMu          sync.RWMutex
+	adapters           map[string]DiscoveryAdapter
+	vmAdapter          *VMProbeAdapter
+	integrationEnabled func(string) bool
 
 	lifeMu   sync.Mutex
 	started  bool
@@ -106,12 +108,24 @@ func NewSyncEngine(db *gorm.DB, rdb *redis.Client, clusterSvc *cluster.ClusterSe
 		adapters:     make(map[string]DiscoveryAdapter),
 	}
 	eng.RegisterAdapter(NewK8sDiscoveryAdapter(clusterSvc, nil))
-	vmAdapter := NewVMProbeAdapter(db, VMProbeConfig{ReadSSHBanner: true}, nil)
+	vmAdapter := NewVMProbeAdapter(nil, VMProbeConfig{ReadSSHBanner: true}, nil)
 	eng.vmAdapter = vmAdapter
 	eng.RegisterAdapter(vmAdapter)
 	eng.RegisterAdapter(NewMySQLDiscoveryAdapter(nil, 3*time.Second))
 	eng.RegisterAdapter(NewRedisDiscoveryAdapter(nil, 3*time.Second))
 	return eng
+}
+
+// SetHostDiscoveryCapability wires the CMDB host discovery provider used by
+// the VM probe adapter and lineage matching.
+func (e *SyncEngine) SetHostDiscoveryCapability(hosts bizcap.CMDBHostDiscoveryCapability) {
+	if e == nil {
+		return
+	}
+	e.hostDiscovery = hosts
+	if e.vmAdapter != nil {
+		e.vmAdapter.SetHostDiscoveryCapability(hosts)
+	}
 }
 
 // SetIntegrationEnabledChecker installs the composition-root integration gate
@@ -120,9 +134,17 @@ func (e *SyncEngine) SetIntegrationEnabledChecker(checker func(string) bool) {
 	if e == nil {
 		return
 	}
+	e.integrationEnabled = checker
 	if e.vmAdapter != nil {
 		e.vmAdapter.SetIntegrationEnabledChecker(checker)
 	}
+}
+
+func (e *SyncEngine) discoveryIntegrationEnabled() bool {
+	if e == nil || e.integrationEnabled == nil {
+		return true
+	}
+	return e.integrationEnabled("k8s.cmdb.vm_discovery")
 }
 
 // InitSyncCenterModule initializes the Sync Center service and migrates tables.
@@ -135,15 +157,17 @@ func InitSyncCenterModule(db *gorm.DB, rdb *redis.Client, clusterSvc *cluster.Cl
 // WithTenantContext binds the request tenant to a shallow clone of SyncEngine.
 func (e *SyncEngine) WithTenantContext(ctx *tenant.Context) *SyncEngine {
 	clone := &SyncEngine{
-		Scoper:       tenant.Scoper{TenantCtx: ctx},
-		db:           e.db,
-		rdb:          e.rdb,
-		clusterSvc:   e.clusterSvc,
-		scopeReader:  e.scopeReader,
-		leaseMgr:     e.leaseMgr,
-		holderID:     e.holderID,
-		pollInterval: e.pollInterval,
-		leaseTTL:     e.leaseTTL,
+		Scoper:             tenant.Scoper{TenantCtx: ctx},
+		db:                 e.db,
+		rdb:                e.rdb,
+		clusterSvc:         e.clusterSvc,
+		scopeReader:        e.scopeReader,
+		hostDiscovery:      e.hostDiscovery,
+		integrationEnabled: e.integrationEnabled,
+		leaseMgr:           e.leaseMgr,
+		holderID:           e.holderID,
+		pollInterval:       e.pollInterval,
+		leaseTTL:           e.leaseTTL,
 	}
 	e.adapterMu.RLock()
 	clone.adapters = make(map[string]DiscoveryAdapter, len(e.adapters))

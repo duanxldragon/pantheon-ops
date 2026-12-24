@@ -12,7 +12,7 @@ linked_contracts:
 
 # Ops 模块治理静态检查设计
 
-任务书 §P3-2。门禁脚本：`scripts/harness/check-module-governance.mjs`（`npm run check:module-governance`），测试：`tests/scripts/check-module-governance.test.mjs`，并纳入 `check:business-foundation`。
+任务书 §P3-2。门禁脚本：`scripts/harness/check-module-governance.mjs`（`npm run check:module-governance`），测试：`tests/scripts/check-module-governance.test.mjs`，并纳入 `check:business-foundation` 与 `.github/workflows/quality.yml` `docs-governance` 阻断步骤（含 `check:business-boundaries`）。
 
 ## 检查项
 

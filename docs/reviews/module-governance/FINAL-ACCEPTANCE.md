@@ -20,8 +20,8 @@ linked_contracts:
 
 ## 残留 gap
 
-1. 收尾编辑后的完整 `verify:slice` 已复跑：modulegovernance 18 步 PASS（2026-12-23T16:21Z，smoke 2/2）、cmdb 18 步 PASS（16:31Z，smoke 26/26）。
-2. observability 既有测试依赖 Redis `127.0.0.1:26316`，当前不可达。
-3. 架构残留：VMProbeAdapter 直接写 CMDB 表、Filedist 直接 import cmdb 类型、K8s rbac/sync Start 使用 `context.Background()`（集成关闭 fail-closed；后续抽 capability）。
-4. CI workflow 未修改（维护者门禁策略触点）。
-5. 收尾修复后的独立只读评审回执待补（Agent 工具不可用）。
+1. 收尾编辑后的完整 `verify:slice` 已复跑：modulegovernance 18 步 PASS（2026-12-23T16:21Z，smoke 2/2）、cmdb 18 步 PASS（16:31Z，smoke 26/26）；2026-12-24 收尾任务再次复跑见 `2026-12-24-ops-governance-residual-closeout`。
+2. observability 既有测试依赖 Redis `127.0.0.1:26316`，当前不可达 —— **2026-12-24 已关闭**：本地 Redis 实例下 observability 测试与 Docker Linux CGO `-race` 全绿，见 `.harness/evidence/2026-12-24-ops-governance-residual-closeout/`。
+3. 架构残留：VMProbeAdapter 直接写 CMDB 表、Filedist 直接 import cmdb 类型、K8s rbac/sync Start 使用 `context.Background()` —— **2026-12-24 已关闭**：VMProbeAdapter/血缘改走 `capability.CMDBHostDiscoveryCapability`、Filedist 目标选择契约收敛到 `business/capability`、K8s 无 Lifecycle fallback 使用可取消模块上下文，见 `2026-12-24-ops-governance-residual-closeout`。
+4. CI workflow 未修改（维护者门禁策略触点）—— **2026-12-24 已关闭**：维护者授权后 `quality.yml` `docs-governance` 接入 `check:business-boundaries` 与 `check:module-governance`，见 `2026-12-24-ops-governance-residual-closeout`。
+5. 收尾修复后的评审回执 —— 2026-12-24 按维护者指示由执行代理独立完成代码评审，结论 `approved`（无未解决 P0/P1/P2，P3 follow-up 已记录），见 `.harness/evidence/2026-12-24-ops-governance-residual-closeout/review.md`；外部 Codex/Claude 评审通道当日不可用已如实注明。
