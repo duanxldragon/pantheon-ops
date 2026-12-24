@@ -27,6 +27,7 @@ const (
 	stateVersionIncrementExpr  = "state_version + 1"
 )
 
+// DeployHostTarget is the deploy-facing host target resolved through the CMDB capability.
 type DeployHostTarget = bizcap.DeployHostTarget
 
 type InstalledComponentUpsert struct {
@@ -38,6 +39,7 @@ type InstalledComponentUpsert struct {
 	ExecutorType   string
 }
 
+// DeployHostResolveRequest is the deploy-facing request for resolving host targets.
 type DeployHostResolveRequest = bizcap.DeployHostResolveRequest
 
 type DeployHostWritebackRequest struct {

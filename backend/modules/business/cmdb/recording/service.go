@@ -120,8 +120,8 @@ func (s *Service) UpdatePolicy(ctx context.Context, tenantID uint64, policy Poli
 	if err != nil {
 		return DefaultPolicy(), err
 	}
-	if err := s.db.WithContext(ctx).Model(&Setting{}).Where("id = ? AND tenant_id = ?", row.ID, tenantID).
-		Updates(map[string]interface{}{
+	if err := s.db.WithContext(ctx).Model(&Setting{}).Where("id = ? AND tenant_id = ?", row.ID, tenantID). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+														Updates(map[string]interface{}{
 			"enabled":        normalized.Enabled,
 			"retention_days": normalized.RetentionDays,
 			"updated_by":     actor,

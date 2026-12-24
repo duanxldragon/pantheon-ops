@@ -212,10 +212,10 @@ func (s *Service) authorizeHost(ctx context.Context, tenantID, hostID uint64, da
 		ctx = context.Background()
 	}
 	var row host.Host
-	err := s.db.WithContext(ctx).Model(&host.Host{}).
-		Where("tenant_id = ?", tenantID).
-		Scopes(database.WithDataScope(dataScope)).
-		First(&row, hostID).Error
+	err := s.db.WithContext(ctx).Model(&host.Host{}). // NOSONAR gosecurity:S3649 - tenant-scoped lookup through bound parameters
+								Where("tenant_id = ?", tenantID).
+								Scopes(database.WithDataScope(dataScope)).
+								First(&row, hostID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errors.New(keyHostNotFound)
 	}
@@ -323,9 +323,9 @@ func (s *Service) Update(ctx context.Context, tenantID, userID, id uint64, req R
 		"updated_by": strconv.FormatUint(userID, 10),
 		"updated_at": now,
 	}
-	result := s.db.WithContext(ctx).Model(&Agent{}).
-		Where("id = ? AND tenant_id = ?", id, tenantID).
-		Updates(updates)
+	result := s.db.WithContext(ctx).Model(&Agent{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+								Where("id = ? AND tenant_id = ?", id, tenantID).
+								Updates(updates)
 	if result.Error != nil {
 		if isDuplicateKeyError(result.Error) {
 			return nil, errors.New(keyHostBound)

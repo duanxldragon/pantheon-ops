@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type APIResponse, type TestInfo } from '@playwright/test';
 import {
   adminCredentials,
@@ -158,7 +159,7 @@ test.describe('Module governance settings entry smoke', () => {
         }),
       );
       createdRoles.push(role.id);
-      const credentials = { username: token, password: `Rt!${Math.random().toString(36).slice(2)}A1!` };
+      const credentials = { username: token, password: `Rt!${randomUUID().replace(/-/g, '').slice(0, 12)}A1!` };
       const user = await expectSuccess<{ id: number }>(
         await page.request.post(`${apiBaseUrl}/system/user`, {
           headers: adminVerified,
