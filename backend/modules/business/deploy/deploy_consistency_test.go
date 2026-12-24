@@ -67,7 +67,7 @@ func TestFixedTemplateAssetCoverageReportsMissingPackage(t *testing.T) {
 func deployExecutorFixture(t *testing.T) (*DeployService, uint64) {
 	t.Helper()
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "exec-nginx", Version: "1.26", InstallCommand: "apt-get install -y nginx", Status: "enabled",
 	}, "1")

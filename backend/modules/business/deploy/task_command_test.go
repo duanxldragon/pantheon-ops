@@ -36,7 +36,7 @@ func commandFixture(t *testing.T, db *gorm.DB, svc *DeployService, status string
 }
 func TestTaskCommandStateMatrix(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	states := []string{TaskStatusDraft, TaskStatusPending, TaskStatusRunning, TaskStatusPauseRequested, TaskStatusPaused, TaskStatusCancelRequested, TaskStatusCanceled, TaskStatusFailed, TaskStatusSuccess}
 	for _, action := range []string{"pause", "resume", "retry", "cancel"} {
 		for _, status := range states {
@@ -142,7 +142,7 @@ func assertLogAndSubEventsPreserveStateVersion(t *testing.T, db *gorm.DB, svc *D
 
 func TestTaskCommandConcurrentABAAndLogIsolation(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := commandFixture(t, db, svc, TaskStatusPaused)
 	runConcurrentTaskResumeRace(t, svc, task.ID, task.StateVersion)
 
@@ -182,7 +182,7 @@ func TestTaskCommandFailureRollbackAndPostCommitCancel(t *testing.T) {
 
 func runTaskCommandFailureRollbackCase(t *testing.T, failure string) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := commandFixture(t, db, svc, TaskStatusRunning)
 	if err := db.Model(&DeployTaskHost{}).Where(taskIDWhereClause, task.ID).Update("status", TaskHostStatusRunning).Error; err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func assertTaskCommandFailureRollbackOutcome(t *testing.T, db *gorm.DB, taskID u
 }
 func TestTaskCommandRetryHostFailureRollsBack(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := commandFixture(t, db, svc, TaskStatusFailed)
 	injected := errors.New("host reset unavailable")
 	db.Callback().Update().Before("gorm:update").Register("fail-reset", func(tx *gorm.DB) {
@@ -290,7 +290,7 @@ func TestTaskCommandRetryHostFailureRollsBack(t *testing.T) {
 
 func TestTaskCommandHandlersRequireViewedVersion(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	handler := NewDeployHandler(svc)

@@ -372,7 +372,7 @@ type loopbackSSHExecutionResult struct {
 
 func runSSHTransportBusinessExecutionCase(t *testing.T, exitCode uint32) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 
 	out := executeLoopbackSSHBusinessTask(t, db, svc, exitCode)
@@ -558,7 +558,7 @@ func TestDeploySSHTransportCanceledConnectionPreservesCommand(t *testing.T) {
 
 func runCanceledSSHConnectionPreservesCommandCase(t *testing.T, command string) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	owned, currentTask, taskHost, hostID := seedInterruptedSSHConnectionTask(t, db, svc, command)
 
 	ctx, cancel := context.WithCancel(context.Background())

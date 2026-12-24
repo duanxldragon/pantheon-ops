@@ -71,7 +71,7 @@ func runDeployLiveVMExecutionCase(t *testing.T, target cmdbHostSnapshot, req Sta
 func setupLiveVMCaseContext(t *testing.T, target cmdbHostSnapshot, req StartTaskRequest, name string, fail bool) *liveVMCaseContext {
 	t.Helper()
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	t.Setenv(deployCredentialKeyEnv, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	secret := req.SSHPassword
 	if secret == "" {
@@ -217,7 +217,7 @@ func verifyLiveVMLogAttributionAndRedaction(t *testing.T, logs []DeployTaskLogCh
 
 func verifyLiveVMRestartAndRollback(t *testing.T, c *liveVMCaseContext, expectedTask string) {
 	t.Helper()
-	restarted := NewDeployService(c.db, cmdb.NewDeployCMDBCapability(c.db))
+	restarted := newDeployTestService(c.db, cmdb.NewDeployCMDBCapability(c.db))
 	persisted, err := restarted.GetTask(c.taskID, nil)
 	if err != nil || persisted.Status != expectedTask || len(persisted.StepHistory) != 1 {
 		t.Fatal("persisted VM execution state unavailable after service restart")

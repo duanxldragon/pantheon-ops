@@ -7,7 +7,7 @@ import (
 
 func TestDeployScopeResolutionReturnsIntegrationDisabled(t *testing.T) {
 	const disabled = "business.module_governance.integration_disabled"
-	svc := NewDeployService(nil, nil)
+	svc := newDeployTestService(nil, nil)
 	if _, err := svc.resolveDeployScopeName(10, []uint64{1}, "install", nil); err == nil || !strings.Contains(err.Error(), disabled) {
 		t.Fatalf("missing bizscope reader must return integration_disabled, got %v", err)
 	}

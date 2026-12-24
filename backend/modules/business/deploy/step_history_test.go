@@ -20,7 +20,7 @@ import (
 
 func TestStepHistoryKeepsPriorAttemptCheckpoint(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "history", Status: TaskStatusRunning, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestStepHistoryKeepsPriorAttemptCheckpoint(t *testing.T) {
 func historyFixture(t *testing.T) (*DeployService, DeployTask, DeployTaskHost, DeployTaskStep) {
 	t.Helper()
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "history-fixture", Status: TaskStatusRunning, CreatedBy: "1"}
 	if err := db.Create(&task).Error; err != nil {
 		t.Fatal(err)
