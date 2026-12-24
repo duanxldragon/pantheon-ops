@@ -26,3 +26,21 @@ type RunResponse struct {
 	OccurredAt    string        `json:"occurredAt"`
 	Checks        []CheckResult `json:"checks"`
 }
+
+// CustomCheckSpec describes one bounded declarative inspection check produced
+// by the CMDB inspection DSL. Command is transient and never persisted; the
+// persisted run snapshot stores only check status and fixed summary text.
+type CustomCheckSpec struct {
+	ID             string `json:"id"`
+	Command        string `json:"command"`
+	ExpectExitCode int    `json:"expectExitCode"`
+	ExpectContains string `json:"expectContains,omitempty"`
+	WarnOnly       bool   `json:"warnOnly,omitempty"`
+}
+
+// CustomInspectionRequest is the bounded request for a DSL inspection run.
+type CustomInspectionRequest struct {
+	Profile        string            `json:"profile"`
+	Checks         []CustomCheckSpec `json:"checks"`
+	TimeoutSeconds int               `json:"timeoutSeconds"`
+}

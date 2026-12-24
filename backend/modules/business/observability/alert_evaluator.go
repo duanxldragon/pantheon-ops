@@ -31,6 +31,8 @@ type AlertEvaluator struct {
 	mu                  sync.RWMutex
 	stopCh              chan struct{}
 	stopOnce            sync.Once
+	stopped             bool
+	wg                  sync.WaitGroup
 }
 
 type ruleEvaluator struct {
@@ -76,10 +78,14 @@ func (e *AlertEvaluator) Start(ctx context.Context) {
 		e.AddRule(&rule)
 	}
 
-	// Watch for context cancellation
+	// Watch for context cancellation or explicit Stop; either releases the
+	// watcher so no permanent goroutine is left behind.
 	go func() {
-		<-ctx.Done()
-		e.Stop()
+		select {
+		case <-ctx.Done():
+			e.Stop()
+		case <-e.stopCh:
+		}
 	}()
 }
 
@@ -88,12 +94,16 @@ func (e *AlertEvaluator) Stop() {
 	e.stopOnce.Do(func() {
 		close(e.stopCh)
 		e.mu.Lock()
-		defer e.mu.Unlock()
+		e.stopped = true
 		for _, ev := range e.evaluators {
 			ev.ticker.Stop()
 			close(ev.stopCh)
 		}
 		e.evaluators = make(map[uint64]*ruleEvaluator)
+		e.mu.Unlock()
+		// Wait until every evaluation loop, including an in-flight rule
+		// evaluation, has returned before reporting the task stopped.
+		e.wg.Wait()
 	})
 }
 
@@ -125,6 +135,9 @@ func (e *AlertEvaluator) AddRule(rule *AlertRule) {
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.stopped {
+		return
+	}
 
 	// Stop existing evaluator if any
 	if existing, ok := e.evaluators[rule.ID]; ok {
@@ -146,7 +159,11 @@ func (e *AlertEvaluator) AddRule(rule *AlertRule) {
 	e.evaluators[rule.ID] = ev
 
 	// Start evaluation loop
-	go e.evaluateLoop(ev)
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		e.evaluateLoop(ev)
+	}()
 }
 
 // RemoveRule stops evaluating a rule.

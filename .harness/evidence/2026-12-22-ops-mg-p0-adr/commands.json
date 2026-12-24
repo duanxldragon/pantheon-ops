@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-adr",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "基于 P0-1~P0-8 报告编写 ADR-001~004 与 recommended-sequence-and-risks.md 并交叉引用",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "ADR-001 模块启停（模块清单/分类/CanDisable/状态模型/依赖/停用语义）、ADR-002 模块集成（13 个集成 ID/关闭语义/直接依赖收敛）、ADR-003 组合根（职责/Adapter/装配计划/回滚/后台任务/overlay 路径）、ADR-004 设置与作用域（配置类型表/Ops 专用表/作用域/权限审计/重启生效）；每份含采用设计/备选及原因/代码影响/兼容与迁移/风险/验收/未解决问题；P0 验收门槛 10 项齐全。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-adr/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-adr/review.md",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "写入本 evidence 后待复跑；预期 exit 0。"
+    }
+  ],
+  "knownGaps": [
+    "独立只读 Reviewer 子代理因执行器分类器间歇不可用未取得回执，登记为显式 review gap。",
+    "harness 门禁在 P0 只读快照时未取得退出码，收口复跑。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-adr/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-adr/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-adr/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-adr/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

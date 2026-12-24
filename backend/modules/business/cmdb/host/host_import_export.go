@@ -285,8 +285,8 @@ func (s *HostService) loadHostImportScopes(codes []string, dataScope *common.Dat
 	if len(codes) == 0 {
 		return map[string]bizcap.BizScopeRef{}, nil
 	}
-	if s.bizScopeReader == nil {
-		return nil, fmt.Errorf("business.bizscope.readerNotConfigured")
+	if !s.ownershipIntegrationEnabled() || s.bizScopeReader == nil {
+		return nil, fmt.Errorf("business.module_governance.integration_disabled")
 	}
 	return s.bizScopeReader.ResolveActiveByCodes(tenantcontext.With(context.Background(), s.TenantCtx), codes, dataScope)
 }

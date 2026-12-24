@@ -189,24 +189,11 @@ func (p *SSHCommandProvider) Run(ctx context.Context, target Target, actor strin
 	return result, nil
 }
 
-func commandContextError(parent, op context.Context) error {
-	if parent != nil {
-		if errors.Is(parent.Err(), context.Canceled) {
-			return ErrCancelled
-		}
-		if errors.Is(parent.Err(), context.DeadlineExceeded) {
-			return ErrTimeout
-		}
+func commandContextError(parent, op context.Context, cause error) error {
+	if classified := classifyContextError(parent, cause); classified != nil {
+		return classified
 	}
-	if op != nil {
-		if errors.Is(op.Err(), context.Canceled) {
-			return ErrCancelled
-		}
-		if errors.Is(op.Err(), context.DeadlineExceeded) {
-			return ErrTimeout
-		}
-	}
-	return nil
+	return classifyContextError(op, cause)
 }
 
 func runSSHCommand(ctx context.Context, target Target, credential Credential, req CommandRequest, limits Limits) (CommandResult, error) {
@@ -218,7 +205,7 @@ func runSSHCommand(ctx context.Context, target Target, credential Credential, re
 	deadline, _ := execCtx.Deadline()
 	client, conn, err := dialSSHConn(execCtx, target, credential, limits, deadline)
 	if err != nil {
-		if contextErr := commandContextError(ctx, execCtx); contextErr != nil {
+		if contextErr := commandContextError(ctx, execCtx, err); contextErr != nil {
 			return CommandResult{}, contextErr
 		}
 		return CommandResult{}, err
@@ -236,7 +223,7 @@ func runSSHCommand(ctx context.Context, target Target, credential Credential, re
 	defer stop()
 	session, err := client.NewSession()
 	if err != nil {
-		if contextErr := commandContextError(ctx, execCtx); contextErr != nil {
+		if contextErr := commandContextError(ctx, execCtx, err); contextErr != nil {
 			return CommandResult{}, contextErr
 		}
 		return CommandResult{}, ErrConnectionFailed
@@ -247,7 +234,7 @@ func runSSHCommand(ctx context.Context, target Target, credential Credential, re
 	session.Stderr = limitedStream{out: output, stdout: false}
 	runErr := session.Run(req.Command)
 	result, truncated, total := output.snapshot()
-	if contextErr := commandContextError(ctx, execCtx); contextErr != nil {
+	if contextErr := commandContextError(ctx, execCtx, runErr); contextErr != nil {
 		return CommandResult{}, contextErr
 	}
 	if runErr != nil {

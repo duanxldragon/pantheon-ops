@@ -303,27 +303,94 @@ func (r *Reconciler) CleanupExpiredBackups(ctx context.Context) error {
 	return nil
 }
 
-// StartAll starts all Velero reconcilers
-func StartAll(ctx context.Context, db *gorm.DB, clusterService *cluster.ClusterService) {
-	reconciler := NewReconciler(db, clusterService, 60*time.Second)
-	go reconciler.Start(ctx)
+// BackgroundRuntime owns the Velero reconciler and expired-backup cleanup loops.
+type BackgroundRuntime struct {
+	db             *gorm.DB
+	clusterService *cluster.ClusterService
+	cancel         context.CancelFunc
+	done           chan struct{}
+	once           sync.Once
+	startOnce      sync.Once
+}
 
-	// 过期备份清理 (每小时)
-	go func() {
-		ticker := time.NewTicker(1 * time.Hour)
-		defer ticker.Stop()
+// NewBackgroundRuntime creates a runtime that starts only when Start is called.
+func NewBackgroundRuntime(db *gorm.DB, clusterService *cluster.ClusterService) *BackgroundRuntime {
+	return &BackgroundRuntime{db: db, clusterService: clusterService, done: make(chan struct{})}
+}
 
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := reconciler.CleanupExpiredBackups(ctx); err != nil {
-					logging.Error("cleanup expired backups failed", zap.Error(err))
-				}
+// Start launches the Velero state reconciler and expired-backup cleanup bound
+// to parent. Repeated calls are ignored.
+func (r *BackgroundRuntime) Start(parent context.Context) {
+	if r == nil {
+		return
+	}
+	r.startOnce.Do(func() {
+		if parent == nil {
+			parent = context.Background()
+		}
+		ctx, cancel := context.WithCancel(parent)
+		r.cancel = cancel
+		go func() {
+			defer close(r.done)
+			reconciler := NewReconciler(r.db, r.clusterService, 60*time.Second)
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				reconciler.Start(ctx)
+			}()
+			go func() {
+				defer wg.Done()
+				cleanupExpiredLoop(ctx, reconciler)
+			}()
+			wg.Wait()
+		}()
+	})
+}
+
+// StartBackground starts the Velero state reconciler and expired-backup
+// cleanup bound to the supplied parent context. Callers must call Stop during
+// shutdown; cancellation of parent also stops both loops.
+func StartBackground(parent context.Context, db *gorm.DB, clusterService *cluster.ClusterService) *BackgroundRuntime {
+	runtime := NewBackgroundRuntime(db, clusterService)
+	runtime.Start(parent)
+	return runtime
+}
+
+func cleanupExpiredLoop(ctx context.Context, reconciler *Reconciler) {
+	ticker := time.NewTicker(1 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := reconciler.CleanupExpiredBackups(ctx); err != nil {
+				logging.Error("cleanup expired backups failed", zap.Error(err))
 			}
 		}
-	}()
+	}
+}
+
+// Stop cancels both loops and waits for them to exit, bounded by ctx.
+func (r *BackgroundRuntime) Stop(ctx context.Context) error {
+	if r == nil {
+		return nil
+	}
+	r.once.Do(func() {
+		if r.cancel != nil {
+			r.cancel()
+		}
+	})
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	select {
+	case <-r.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // mapVeleroPhase maps a Velero CRD phase to the local status vocabulary.

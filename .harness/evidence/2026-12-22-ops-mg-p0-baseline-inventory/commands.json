@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-baseline-inventory",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "git status --short --branch && git rev-parse HEAD && git branch --show-current && git log -1 --format='%H %ci %s'",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "分支 feat/ops-cmdb-phase4-agent，HEAD 0e10578806b85f44d4d976fb4868be2af2b5b68f；工作区 42 个已跟踪文件 M + 51 个未跟踪条目（Phase 4 未提交改动 + 本次模块化治理任务包 + 未跟踪用户任务书），已记录为脏基线风险。"
+    },
+    {
+      "command": "git -C ../pantheon-base rev-parse HEAD",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "sibling pantheon-base HEAD 337d3c39322b9b266de3eef79a13410a3f66ee4f，仅作未来演进参考，不作兼容性基准。"
+    },
+    {
+      "command": "读 foundation-release.lock.json / VERSION / business-overlay.json / .business-overlay-report.json 取证",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "锁定 pantheon-base-v0.26.5 / 767ec3eb13ce33baafb31a30213b16977308039a，VERSION 0.26.5；businessPaths 56 条、components 33 条、businessMigrations 25 对（000032–000060）、backendModules 1（opsinit）、frontendModules 9；报告 baseCommit 一致。"
+    },
+    {
+      "command": "rg/Grep 只读取证 backend/modules/business/** 与 frontend/src/modules/business/**",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "290 非测试 .go + 256 _test.go；识别 8 个用户可启停候选模块（cmdb/bizscope/k8s/service/deploy/filedist/observability/cicd）与 6 类内部支撑（credential/secrets/metrics/capability/shared/opsinit）；记录 7 项 open questions 移交 P0-3/P0-4/P0-5/P0-8/ADR。"
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "执行器分类器间歇不可用，本次只读快照未取得退出码；P0 只读不改 overlay，由后续实现任务/收口复跑。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "写入本 evidence 后待复跑；预期全部 exit 0。"
+    }
+  ],
+  "knownGaps": [
+    "独立只读 Reviewer 子代理因执行器分类器间歇不可用未取得回执，登记为显式 review gap。",
+    "harness 门禁与 check-business-overlay 在 P0 只读快照时未取得退出码，收口复跑。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p0-baseline-inventory.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-baseline-inventory/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "startedAt": "2026-12-24T00:58:17.354Z",
+  "isolation": "local-real-backend-isolated-test-stack",
+  "checks": [
+    {
+      "name": "backend-started-real-isolated-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "host-assigned",
+      "ok": true,
+      "detail": "status=assigned"
+    },
+    {
+      "name": "retired-host-prepared",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent-name-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.nameRequired"
+    },
+    {
+      "name": "agent-host-required-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.hostRequired"
+    },
+    {
+      "name": "agent-missing-host-rejected",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.agent.hostNotFound"
+    },
+    {
+      "name": "agent-retired-host-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.hostRetired"
+    },
+    {
+      "name": "agent-create-validation-rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent-created-one-time-token",
+      "ok": true,
+      "detail": "hint=pantheon_ca_VVl...cM7Y"
+    },
+    {
+      "name": "agent-duplicate-name-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.nameExists"
+    },
+    {
+      "name": "agent-duplicate-host-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.hostBound"
+    },
+    {
+      "name": "agent-list-one-time-secret-not-returned",
+      "ok": true,
+      "detail": "items=1"
+    },
+    {
+      "name": "agent-detail-secret-not-returned",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report-missing-csrf-rejected",
+      "ok": true,
+      "detail": "code=403 key=csrf.missing"
+    },
+    {
+      "name": "report-mismatched-csrf-rejected",
+      "ok": true,
+      "detail": "code=403 key=csrf.mismatch"
+    },
+    {
+      "name": "report-missing-bearer-rejected",
+      "ok": true,
+      "detail": "code=401 key=business.cmdb.agent.unauthorized"
+    },
+    {
+      "name": "report-unknown-token-rejected",
+      "ok": true,
+      "detail": "code=401 key=business.cmdb.agent.unauthorized"
+    },
+    {
+      "name": "report-authenticated-success-ack",
+      "ok": true,
+      "detail": "status=200 count=1"
+    },
+    {
+      "name": "report-updates-allowed-host-config-and-connectivity",
+      "ok": true,
+      "detail": "status=online version=3"
+    },
+    {
+      "name": "report-preserves-protected-host-fields",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report-updates-agent-metadata-only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report-invalid-payload-empty-os",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.reportInvalid"
+    },
+    {
+      "name": "report-invalid-payload-negative-cpu",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.reportInvalid"
+    },
+    {
+      "name": "report-invalid-payload-too-many-components",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.reportInvalid"
+    },
+    {
+      "name": "report-invalid-payload-duplicate-components",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.reportInvalid"
+    },
+    {
+      "name": "report-invalid-payload-long-agent-version",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.reportInvalid"
+    },
+    {
+      "name": "report-malformed-json-rejected",
+      "ok": true,
+      "detail": "code=400 key=common.param_invalid"
+    },
+    {
+      "name": "invalid-reports-do-not-mutate-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "disabled-agent-report-rejected",
+      "ok": true,
+      "detail": "code=403 key=business.cmdb.agent.disabled"
+    },
+    {
+      "name": "agent-invalid-state-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.agent.statusInvalid"
+    },
+    {
+      "name": "reenabled-agent-report-success",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "agent-token-rotated-one-time",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rotated-old-token-rejected",
+      "ok": true,
+      "detail": "code=401 key=business.cmdb.agent.unauthorized"
+    },
+    {
+      "name": "rotated-new-token-report-success",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "name": "rotated-secrets-never-returned",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent-updated-without-token",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deleted-agent-token-rejected",
+      "ok": true,
+      "detail": "code=401 key=business.cmdb.agent.unauthorized"
+    },
+    {
+      "name": "deleted-agent-not-found",
+      "ok": true,
+      "detail": "code=404 key=business.cmdb.agent.notFound"
+    },
+    {
+      "name": "agent-list-cleanup-complete",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "agent-acceptance-complete",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "cleanup": {
+    "resourcesAttempted": true
+  },
+  "finishedAt": "2026-12-24T00:58:43.296Z",
+  "ok": true
+}

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-cmdb-phase4-winrm",
+  "title": "CMDB Phase 4 第六批：Windows WinRM 配置采集",
+  "goal": "交付 CMDB Phase 4 第六批：Windows 主机的 WinRM 配置采集。在既有 host 采集入口按主机 OS=windows 分支，通过受控 WinRM（5985 HTTP / 5986 HTTPS，HTTPS 始终校验证书，不跳过验证）执行固定只读 PowerShell 清点命令解析 OS 版本/CPU 核数/内存/磁盘并复用既有主机字段校验、状态机、连通性观测与采集运行记录；凭据即采即弃（复用请求内凭据或托管凭据，拒绝私钥认证）；引入 github.com/masterzen/winrm 并登记 overlay goDependencies 与 go.mod/go.sum。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-22-ops-cmdb-phase4-recording"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-winrm.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/host WinRM 采集：winrmEndpoint 端口/协议解析（默认 SSH 端口 22 或未设置时走 WinRM 5985 HTTP；显式 5986 走 HTTPS；其他显式端口按 HTTP）、凭据解析（请求内凭据或托管凭据；拒绝 private_key；空用户/空口令拒绝）、固定只读 PowerShell 清点命令与解析（os/os_version/cpu_cores/memory_gb/disk_gb，缺项拒绝）、受控超时与上下文取消、HTTPS 证书校验不跳过。",
+      "Collect 入口按 host.OS=windows 分支调用 WinRM 采集，复用既有记录采集运行（成功/失败与稳定错误 key）及 applyCollectedInfo 更新字段/连通性/状态版本。",
+      "依赖与 overlay：新增 github.com/masterzen/winrm 直接依赖与传递依赖，登记 business-overlay.json goDependencies 与 backend/go.mod/go.sum。",
+      "错误 key：business.cmdb.collect.winrmTimeout / winrmAuthUnsupported 进入模块 locale（五语言）、fallback 与错误附录。",
+      "host 包 WinRM 单元测试覆盖端点解析、清点解析、取消/缺项拒绝、凭据校验、客户端构建与 HTTPS 校验。",
+      "可选真机验证：使用开发机 Windows WinRM 做只读采集（若服务不可用则显式记录 gap）。"
+    ],
+    "out": [
+      "Windows 命令执行/巡检/WebShell/WinRM 文件管理；证书/密钥（Kerberos/NTLM 证书）认证或自定义 CA 配置界面；不修改 pantheon-base 或系统域逻辑。",
+      "堡垒机录屏回放（第五批已完成）。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/host/host_winrm.go",
+      "backend/modules/business/cmdb/host/host_winrm_test.go",
+      "docs/reviews/cmdb/CMDB-PHASE4-WINRM-COLLECTION-DESIGN.md",
+      ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/{commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/host/host_service.go",
+      "backend/go.mod",
+      "backend/go.sum",
+      "business-overlay.json",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "已发布迁移文件",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "WinRM 端口/协议：Host.SSHPort 为空或 22 时使用 5985 HTTP；5986 使用 HTTPS；其他显式端口按 HTTP 直连；HTTPS 端点 Insecure=false，始终校验服务器证书。",
+    "凭据即采即弃：优先 effectiveCollectCredentialID 解析托管凭据，否则使用请求内 SSHUser/SSHPassword；private_key 返回 business.cmdb.collect.winrmAuthUnsupported；空用户/空口令返回 common.param_invalid；不持久化凭据、不日志输出口令。",
+    "固定只读 PowerShell 命令只读取 Win32_OperatingSystem/Win32_Processor/Win32_ComputerSystem/Win32_LogicalDisk，不执行任意用户命令；输出按 key=value 解析并校验 OS/版本/正资源值。",
+    "采集入口按 host.OS 小写等于 windows 分支；成功/失败都写入 recordCollectionRun，失败错误 key 经 collectionErrorKey 归一到 business.cmdb.collect.*；超时判定映射 business.cmdb.collect.winrmTimeout。",
+    "WinRM 客户端不保留在 HostService 上，单次采集结束即丢弃；不修改共享 host 状态机校验与租户/DataScope 查询。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go build ./... && go test -count=1 -timeout 300s ./modules/business/cmdb/host/...",
+      "cd frontend && npm run type-check",
+      "cd frontend && npx vitest run tests/unit/business/cmdb",
+      "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict"
+    ],
+    "runtimeEvidence": [
+      "host 包 WinRM 单元测试覆盖端点解析、清点解析、取消/缺项拒绝、凭据校验、客户端构建与 HTTPS 证书校验保持开启。",
+      "本机 Windows WinRM 服务实测为受控可选 lane，若服务未启用/认证不可用则显式登记为 gap，不伪造 PASS。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现 Windows WinRM 只读采集，复用既有主机更新/采集记录/校验逻辑与 Base 契约，不修改 Base。",
+    "reviewerPosture": [
+      "核对 WinRM 端点与证书校验（HTTPS 不跳验证）、凭据不落盘/不日志、命令固定只读、超时与取消边界、失败错误 key 归一。",
+      "核对依赖登记、overlay、i18n/错误附录与测试覆盖。"
+    ]
+  },
+  "humanGates": [
+    "维护者已确认可用其 Windows 开发机做 WinRM 实测；隔离库验证后清理临时库。"
+  ],
+  "acceptanceCriteria": [
+    "A1 Windows 主机 Collect 走 WinRM 只读清点并复用既有主机更新/连通性/采集记录，HTTPS 校验开启，凭据即采即弃。",
+    "A2 依赖登记 overlay/go.mod/go.sum，错误 key 进入五语言模块 locale/fallback 与错误附录，文档同步。",
+    "A3 定向 Go 测试与前端校验通过；可选真机 WinRM lane 结果或显式 gap 记录。",
+    "A4 独立只读评审无未解决 P0/P1/P2；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-winrm.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/plan.md",
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/EXECUTION_QUEUE.md"
+    ]
+  }
+}

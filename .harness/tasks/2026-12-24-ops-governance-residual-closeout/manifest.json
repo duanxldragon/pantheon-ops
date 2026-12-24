@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-24-ops-governance-residual-closeout",
+  "title": "Ops 模块治理收尾：能力契约解耦、Redis 验证与 Linux 主机验收",
+  "goal": "关闭模块治理验收矩阵残留 gap：K8s VM 发现/血缘与 File Distribution 目标选择改走共享 capability 契约、K8s 后台任务不再以 context.Background() 启动、用本地 Redis/MySQL 复验 observability 测试与 CGO -race，并在本地后端 + Docker 隔离 Linux SSH 靶机验证 CMDB Linux 主机管理闭环；Windows WinRM 真机验收搁置。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-22-ops-module-governance"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-24-ops-governance-residual-closeout.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/architecture/module-governance/module-dependency-matrix.md",
+    "docs/architecture/module-governance/k8s-cmdb-decoupling.md",
+    "docs/designs/MODULE_GOVERNANCE_DEVELOPMENT_GUIDE.md",
+    ".harness/tasks/2026-12-24-ops-governance-residual-closeout/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "新增 capability.CMDBHostDiscoveryCapability 与 cmdb 实现，VMProbeAdapter/血缘改走 capability，组合根仅在 CMDB 启用时注入。",
+      "目标选择 DTO/错误/主 capability 收敛到 business/capability（opaque 事务句柄），filedist 不再 import cmdb；cmdb 保留类型别名兼容 deploy。",
+      "K8s rbac/sync/backup 无 Lifecycle 兼容路径改用可取消模块上下文与唯一命名 shutdown hook，不以 context.Background() 启动后台循环。",
+      "本地 Redis 运行 observability 既有测试并归档证据；本地 MySQL/Redis + Docker Linux CGO -race 覆盖受影响包。",
+      "本地后端 + Docker 隔离 Linux SSH 靶机复验 CMDB Linux 主机管理闭环；Windows WinRM 真机验证搁置。",
+      "维护者 2026-12-24 授权关闭其余 gap：CI quality.yml 接入模块边界与模块治理静态门禁、修复 verify:slice Windows 端口与 smoke 稳定性、关闭评审 P3 follow-up（R-01~R-06）。",
+      "评审与验收矩阵/STATUS/TASK_INDEX 收口。"
+    ],
+    "out": [
+      "Windows WinRM 真机验证；Windows 命令执行/巡检/WebShell/文件管理。",
+      "Base 共享契约/系统域改动；HTTP API/权限/i18n/菜单/迁移变更。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/capability/target_selection.go",
+      "backend/modules/business/cmdb/capability_discovery_test.go",
+      ".harness/tasks/2026-12-24-ops-governance-residual-closeout/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-24-ops-governance-residual-closeout.task.md",
+      ".harness/evidence/2026-12-24-ops-governance-residual-closeout/{commands.json,summary.md,review.md,acceptance-matrix.md}"
+    ],
+    "modify": [
+      ".github/workflows/quality.yml",
+      "scripts/verify-slice.mjs",
+      "backend/modules/business/capability/capability.go",
+      "backend/modules/business/cmdb/capability.go",
+      "backend/modules/business/cmdb/target_selection.go",
+      "backend/modules/business/filedist/{distribution_model.go,distribution_service.go,module.go,target_selection.go,target_selection_test.go}",
+      "backend/modules/business/deploy/retire_lifecycle_test.go",
+      "backend/modules/business/observability/query_permit_test.go",
+      "backend/modules/business/k8s/k8s.go",
+      "backend/modules/business/k8s/sync/{engine.go,infra_adapters.go,lineage.go,sync_center_test.go,vm_adapter_gate_test.go}",
+      "backend/modules/business/opsinit/opsinit.go",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "frontend/tests/smoke/business/k8s/k8s-pages.spec.ts",
+      "docs/reviews/module-governance/FINAL-ACCEPTANCE.md",
+      ".harness/evidence/2026-12-22-ops-mg-acceptance/acceptance-matrix.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "已发布迁移文件",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md、docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md 与 docs/reviews/pantheon-ops-module-governance-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "capability 包禁止暴露 GORM 类型；目标选择 DTO/错误/主 capability 收敛到 business/capability，事务绑定使用 opaque any 句柄；cmdb 保留类型别名兼容 deploy。",
+    "CMDBHostDiscoveryCapability 只暴露最小投影与 tenant.Context，由 CMDB 实现表读写；RecordHostConnectivity 使用 observedAt.UTC()。",
+    "VMProbeAdapter/血缘在 capability 缺失或 k8s.cmdb.vm_discovery 集成关闭时 fail-closed/降级，不读写 CMDB 表。",
+    "K8s 无 Lifecycle 兼容路径创建可取消模块上下文并注册唯一命名 shutdown hook 取消。",
+    "CI quality.yml docs-governance 新增 check:business-boundaries 与 check:module-governance 阻断步骤。",
+    "CMDB smoke 定时任务用例在打开弹窗后等待脚本下拉完成加载（去掉 arco-select-disabled）再点击；k8s 首个 smoke 用例 timeout 90s；verify-slice 端口避开 Windows 保留端口段。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && go build ./...",
+      "cd backend && go test -count=1 ./modules/business/filedist/... ./modules/business/capability/... ./modules/business/opsinit/... ./modules/business/cmdb/... ./modules/business/k8s/sync/...",
+      "Docker Linux CGO: go test -race -count=1 ./modules/business/{capability,filedist,k8s,opsinit,cmdb,observability,modulegovernance}/...",
+      "本地 Redis observability: go test -race -count=1 ./modules/business/observability/...（标准 Redis env 回退）",
+      "npm run verify:slice -- --infra local --scope cmdb",
+      "npm run verify:slice -- --infra local --scope k8s（含独立 k8s smoke 兜底记录）",
+      "npm run test:quality-workflow && npm run test:scripts && npm run check:business-foundation && harness check-task-packet/check-evidence/check-review/render-task-index --check"
+    ],
+    "runtimeEvidence": [
+      "本地 Redis/MySQL 实例跑绿 observability 与 Go race；Docker Linux golang:1.26 容器执行 CGO -race（Windows TSan error 87 环境限制）。",
+      "本地真实后端 + Docker 隔离 Linux SSH 靶机验证 CMDB Linux 主机登记/采集/命令/巡检/文件/批量/脚本/定时/Agent 等既有闭环。",
+      "Windows WinRM 真机验证按维护者要求搁置并显式记录。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域做最小 capability/契约收尾，复用既有 capability 与组合根装配，保持 API/权限/i18n/迁移不变。",
+    "reviewerPosture": [
+      "核对跨模块解耦是否真正移除 k8s/sync VMProbe 与 filedist 对 CMDB 直接依赖，capability 不暴露 GORM 类型。",
+      "核对租户/数据权限与平台权威字段保护不回退，集成关闭 fail-closed。",
+      "核对验证与证据真实性，未执行项显式登记 gap。"
+    ]
+  },
+  "humanGates": [
+    "维护者 2026-12-24 明确授权关闭除 WinRM 外的其余 gap（含 CI workflow 门禁接线与评审 P3 follow-up）。",
+    "Windows WinRM 真机验收按维护者要求搁置；Linux 主机管理优先。"
+  ],
+  "acceptanceCriteria": [
+    "A1 VMProbeAdapter/血缘与 filedist 不再直接读写 CMDB 表或 import cmdb 类型；能力契约收敛到 capability 且别名兼容 deploy。",
+    "A2 K8s 后台任务不存在以 context.Background() 直接启动的路径；集成关闭/缺失时 fail-closed。",
+    "A3 本地 Redis/MySQL 下 observability 测试与受影响包（含 Docker Linux CGO -race）全绿。",
+    "A4 本地后端 + Docker 隔离 Linux 靶机验证 CMDB Linux 主机管理闭环通过（Windows WinRM 显式搁置）。",
+    "A5 CI workflow 接入 check:business-boundaries/check:module-governance；verify:slice cmdb/k8s smoke 稳定性关闭；评审 R-01~R-06 关闭且无未解决 P0/P1/P2；验收矩阵/STATUS/TASK_INDEX 与证据同步。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-24-ops-governance-residual-closeout/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-24-ops-governance-residual-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-24-ops-governance-residual-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-24-ops-governance-residual-closeout/plan.md",
+      ".harness/tasks/2026-12-24-ops-governance-residual-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

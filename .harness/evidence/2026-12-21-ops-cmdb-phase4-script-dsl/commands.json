@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-script-dsl",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-script-dsl",
+    "consumerMainCommit": "0b6f0f4b26d2533e5699363c495d63285a6641bc",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-script-dsl.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "17/17 steps PASS，报告归档 verify-slice-report.json：静态/边界/overlay/UI contract/GORM；前端 type-check/lint/i18n audit（5 语言 6290 keys，0 missing/extra）/unit 88 文件 580 用例/build；后端 cmdb/... CGO -race；真实后端 Playwright CMDB smoke 22/22 passed (2.4m)，新增脚本市场页只读/390、CRUD/搜索/参数与检查项编辑器、受限角色只读、工作台执行脚本失败闭环与历史刷新及各用例控制台无错误断言，归档 6 张截图。"
+    },
+    {
+      "command": "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "共享 remoteaccess 与全部 cmdb 包（含新增 script、inspection custom、remote 权限核验及脚本审计回归测试）CGO -race 全绿（真实 MySQL/Redis 环境）。"
+    },
+    {
+      "command": "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... PASS；golangci-lint 0 issues（参数类型常量、script.Request/Response 命名与新增权限/校验逻辑合规）。"
+    },
+    {
+      "command": "node .tmp/isolated-script-acceptance.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "本地 Docker 隔离 Linux 真实验收 36/36 checks PASS（ISOLATED_SCRIPT_ACCEPTANCE_OK）：内置只读、DSL/参数/超时校验、命令脚本 CRUD/版本与真实 uptime、POSIX 单引号参数注入防护且容器无副作用文件、禁用/类型不匹配/参数错误拒绝、巡检 DSL 固定摘要且无原始输出/命令落库、内置巡检 4 项、历史仅元数据、资源与容器清理。脱敏摘要归档 isolated-script-summary.json。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md && node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check && npm run check:intake -- --card .harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/intake-card.md --profile pantheon && npm run check:docs-frontmatter && npm run check:business-overlay && npm run check:shared-drift -- --root . && npm run check:inheritance-contract && npm run check:method-consumption && npm run check:boundaries && npm run check:business-boundaries && npm run check:harness-permission-contract && npm run check:business-ui-contract && npm run check:structure && npm run check:ui-quality-gate && npm run check:gorm-sql-literal && npm run check:encoding && npm --prefix frontend run check:menu-contract",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "收口门禁实际执行记录（全部 exit 0）：task packet、evidence、review、task index、intake card、docs frontmatter、business overlay、shared drift（963 文件/953 一致/10 允许漂移）、inheritance contract、method consumption、boundaries、business boundaries、harness permission contract、business UI contract、structure、UI quality gate、gorm SQL literal、encoding、generated modules 与 menu contract；overlay 报告刷新后 ownedFiles 哈希核对 0 missing/mismatch。"
+    },
+    {
+      "command": "cd backend && go test -race -count=10 ./modules/business/shared/remoteaccess && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "CI 发现既有 remoteaccess 超时分类竞态（连接 deadline 与 context timer 同刻触发，EOF/ExitMissingError 先于 ctx.Err 被误判为 connectionFailed）；修复 classifyContextError 检查已过期 deadline 并让 command/sftp 错误路径传入 cause，10/10 轮全绿、lint 0 issues。"
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1280x720",
+      "url": "/business/cmdb/script#cmdb-script-marketplace",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace.png",
+      "checkedStates": [
+        "script-marketplace-loaded",
+        "builtin-readonly-row",
+        "no-write-actions-on-builtin",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cmdb/script#cmdb-script-marketplace-mobile",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-mobile.png",
+      "checkedStates": [
+        "mobile-script-marketplace-loaded",
+        "no-horizontal-overflow",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x720",
+      "url": "/business/cmdb/script#cmdb-script-marketplace-crud",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-crud.png",
+      "checkedStates": [
+        "search-empty-state",
+        "create-command-script",
+        "edit-version-bump",
+        "inspection-parameter-check-editor",
+        "delete-confirm-cleanup",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1440x900",
+      "url": "/business/cmdb/script#cmdb-script-marketplace-view-only",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-view-only.png",
+      "checkedStates": [
+        "restricted-view-only-role",
+        "create-hidden",
+        "builtin-edit-delete-hidden",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "1280x720",
+      "url": "/business/cmdb/host/script-run#cmdb-host-script-run",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run.png",
+      "checkedStates": [
+        "script-run-entry",
+        "script-modal-open",
+        "grouped-builtin-selection",
+        "required-param-validation",
+        "fail-closed-credential-error",
+        "inspection-script-fail-closed",
+        "history-refresh",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    },
+    {
+      "viewport": "390x844",
+      "url": "/business/cmdb/host/script-run#cmdb-host-script-run-390",
+      "screenshot": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run-390.png",
+      "checkedStates": [
+        "mobile-script-run-modal-visible",
+        "no-horizontal-overflow",
+        "no-raw-i18n-keys"
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "knownGaps": [
+    "F-13（P3，已记录 follow-up）：前端 number 默认值校验使用 Number()，会接受 0x10/0b10 等后端 strconv.ParseFloat 拒绝的格式，最终由服务端稳定返回 parametersInvalid。",
+    "定时任务中心（Stage 3）、Agent 管理（Stage 4）、堡垒机录屏回放（Stage 5，需先明确终端内容持久化/加密/保留策略）与 Windows WinRM（Stage 6，需 Windows 靶机与依赖确认）为后续独立阶段。",
+    "本地 Docker 隔离 Linux 验收使用专用容器镜像，不替代后续阶段生产网络或 Windows 真机验收。",
+    "compat/单租户模式下平台管理员自定义脚本存储为 tenant_id=0,is_builtin=false，仅对平台作用域可见且与 tenant_id>0 租户隔离；内置脚本通过 is_builtin=true 区分并保持只读；本地曾应用旧版 000057 时通过 SeedBuiltins 缺列保护与回填恢复。",
+    "为满足菜单契约追加 Ops business overlay 白名单键 business/cmdb/script/CmdbScriptList 至 backend/modules/system/iam/menu/business_overlay_component_registry.go（Ops overlay 扩展点文件，未改共享系统域逻辑或 pantheon-base）。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/review.md",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/verify-slice-report.json",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run-390.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-crud.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-mobile.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-view-only.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace.png"
+  ]
+}

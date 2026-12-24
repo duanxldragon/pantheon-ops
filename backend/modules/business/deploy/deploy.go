@@ -6,7 +6,6 @@ import (
 	"runtime/debug"
 	"time"
 
-	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/service"
@@ -19,15 +18,13 @@ import (
 
 // InitDeployModule registers the deploy business module.
 func InitDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, readers ...bizcap.BizScopeReader) {
-	svc := initDeployModule(r, db, cmdbCapability, nil, nil, nil, readers...)
-	go svc.reconcileQueueOnce()
+	initDeployModule(r, db, cmdbCapability, nil, nil, nil, readers...)
 }
 
 // InitDeployModuleWithServiceState registers deploy with state callbacks and
 // their same-owner transaction factory, configured before reconciliation starts.
 func InitDeployModuleWithServiceState(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, stateApplier bizcap.ServiceInstanceStateApplier, stateTransaction func(*gorm.DB) bizcap.ServiceInstanceStateApplier, readers ...bizcap.BizScopeReader) {
-	svc := initDeployModule(r, db, cmdbCapability, nil, stateApplier, stateTransaction, readers...)
-	go svc.reconcileQueueOnce()
+	initDeployModule(r, db, cmdbCapability, nil, stateApplier, stateTransaction, readers...)
 }
 
 // InitDeployModuleWithServiceOwner connects admission, state commands and the
@@ -46,9 +43,6 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 	var bizScopeReader bizcap.BizScopeReader
 	if len(readers) > 0 {
 		bizScopeReader = readers[0]
-	}
-	if bizScopeReader == nil {
-		bizScopeReader = bizscope.NewService(db)
 	}
 	svc := NewDeployService(db, cmdbCapability, bizScopeReader)
 	svc.SetAsyncExecution(true)

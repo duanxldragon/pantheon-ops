@@ -63,6 +63,11 @@ import { formatDateTime } from '../../../../core/format/dateTime';
 import { hostReliability } from './reliability';
 import { hostStatusTone, reliabilityStatusTone } from './statusTone';
 import CmdbHostForm from './CmdbHostForm';
+import { loadCmdbIntegrationState } from './integration';
+import CmdbBatchCommandModal from './CmdbBatchCommandModal';
+import CmdbBatchInspectionModal from './CmdbBatchInspectionModal';
+import type { BatchHostTarget } from './hostBatch';
+import { HostBatchActionButtons } from './CmdbBatchModalParts';
 import '../../../../assets/list-page.css';
 import '../../shared/ops-shared.css';
 import '../cmdb.css';
@@ -342,9 +347,13 @@ export default function CmdbHostList() {
   const [editing, setEditing] = useState<HostRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [scopeOptions, setScopeOptions] = useState<BizScopeOptionItem[]>([]);
+  const [ownershipEnabled, setOwnershipEnabled] = useState(true);
   const [groupOptions, setGroupOptions] = useState<GroupFilterOption[]>([]);
   const [labelSchemas, setLabelSchemas] = useState<LabelSchemaRow[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<string | number>>([]);
+  const [hostNameById, setHostNameById] = useState<Record<number, string>>({});
+  const [batchCommandVisible, setBatchCommandVisible] = useState(false);
+  const [batchInspectionVisible, setBatchInspectionVisible] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [importPreview, setImportPreview] = useState<{
     file: File;
@@ -363,6 +372,22 @@ export default function CmdbHostList() {
   const canCollect = hasPerm('business:cmdb:host:collect');
   const canExport = hasPerm('business:cmdb:host:export');
   const canImport = hasPerm('business:cmdb:host:import');
+  const canCommand = hasPerm('business:cmdb:host:command-exec');
+  const canInspect = hasPerm('business:cmdb:host:inspect');
+  const canReadGovernance = hasPerm('business:module-governance:view');
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(async () => {
+      const state = await loadCmdbIntegrationState(canReadGovernance);
+      if (!cancelled) {
+        setOwnershipEnabled(state.ownershipEnabled);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadGovernance]);
 
   const loadData = useCallback(
     async (nextQuery = query) => {
@@ -372,6 +397,17 @@ export default function CmdbHostList() {
         const result = await getHostList(nextQuery);
         setData(result.items);
         setTotal(result.total);
+        setHostNameById((previous) => {
+          let changed = false;
+          const next = { ...previous };
+          for (const item of result.items) {
+            if (next[item.id] !== item.hostname) {
+              next[item.id] = item.hostname;
+              changed = true;
+            }
+          }
+          return changed ? next : previous;
+        });
       } catch (err) {
         setError(err);
         Message.error(t('common.loadFailed'));
@@ -400,6 +436,17 @@ export default function CmdbHostList() {
       setLabelSchemas(labels.status === 'fulfilled' ? labels.value : []);
     });
   }, []);
+
+  const selectedBatchHosts = useMemo<BatchHostTarget[]>(
+    () =>
+      selectedRowKeys
+        .map((key) => {
+          const id = Number(key);
+          return { id, hostname: hostNameById[id] || `#${id}` };
+        })
+        .filter((host) => Number.isSafeInteger(host.id) && host.id > 0),
+    [hostNameById, selectedRowKeys],
+  );
 
   const selectedLabelValues = useMemo(() => {
     if (!query.labelKey) {
@@ -759,6 +806,9 @@ export default function CmdbHostList() {
             </GovernanceRailToggleButton>
           }
         />
+        {!ownershipEnabled ? (
+          <Alert type="info" content={t('business.cmdb.host.bizscopeIntegrationDisabled')} />
+        ) : null}
         <SearchToolbar
           keyword={query.keyword || ''}
           keywordPlaceholder={t('common.keyword')}
@@ -811,22 +861,24 @@ export default function CmdbHostList() {
           }
           advancedFilters={
             <>
-              <Select
-                value={query.businessScopeId}
-                onChange={(value) => {
-                  setData([]);
-                  setTotal(0);
-                  updateQuery({ businessScopeId: value || undefined });
-                }}
-                placeholder={t('business.cmdb.host.businessScope')}
-                allowClear
-              >
-                {scopeOptions.map((item) => (
-                  <Select.Option key={item.id} value={item.id}>
-                    {item.name}
-                  </Select.Option>
-                ))}
-              </Select>
+              {ownershipEnabled ? (
+                <Select
+                  value={query.businessScopeId}
+                  onChange={(value) => {
+                    setData([]);
+                    setTotal(0);
+                    updateQuery({ businessScopeId: value || undefined });
+                  }}
+                  placeholder={t('business.cmdb.host.businessScope')}
+                  allowClear
+                >
+                  {scopeOptions.map((item) => (
+                    <Select.Option key={item.id} value={item.id}>
+                      {item.name}
+                    </Select.Option>
+                  ))}
+                </Select>
+              ) : null}
               <Select
                 value={query.groupId}
                 onChange={(value) => {
@@ -942,7 +994,14 @@ export default function CmdbHostList() {
             />
           }
           actions={
-            <Space>
+            <Space wrap size={8}>
+              <HostBatchActionButtons
+                canCommand={canCommand}
+                canInspect={canInspect}
+                disabled={selectedRowKeys.length === 0 || submitting}
+                onCommand={() => setBatchCommandVisible(true)}
+                onInspect={() => setBatchInspectionVisible(true)}
+              />
               {canUpdate ? (
                 <Button
                   disabled={selectedRowKeys.length === 0 || submitting}
@@ -1023,6 +1082,16 @@ export default function CmdbHostList() {
       >
         <GovernanceRailSummary items={governanceSummaryItems} />
       </GovernanceInsightDrawer>
+      <CmdbBatchCommandModal
+        visible={batchCommandVisible}
+        hosts={selectedBatchHosts}
+        onClose={() => setBatchCommandVisible(false)}
+      />
+      <CmdbBatchInspectionModal
+        visible={batchInspectionVisible}
+        hosts={selectedBatchHosts}
+        onClose={() => setBatchInspectionVisible(false)}
+      />
       <AppModal
         visible={batchLabelVisible}
         onCancel={() => setBatchLabelVisible(false)}
@@ -1080,6 +1149,7 @@ export default function CmdbHostList() {
       >
         <CmdbHostForm
           editing={editing}
+          ownershipEnabled={ownershipEnabled}
           onSubmit={handleFormSubmit}
           onCancel={() => {
             setVisible(false);

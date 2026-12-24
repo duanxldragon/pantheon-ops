@@ -8,6 +8,8 @@ import { K8sModule } from './business/k8s';
 import { CICDModule } from './business/cicd';
 import { ObservabilityModule } from './business/observability';
 import { OpsInitModule } from './business/opsinit';
+import { ModuleGovernanceModule } from './business/modulegovernance';
+import { applyBusinessModuleRouteGuards } from './business/modulegovernance/routeGuardRegistry';
 
 export const overlayBusinessModules: ModuleConfig[] = [
   CmdbModule,
@@ -19,4 +21,9 @@ export const overlayBusinessModules: ModuleConfig[] = [
   CICDModule,
   ObservabilityModule,
   OpsInitModule,
+  ModuleGovernanceModule,
 ];
+
+// Overlay-owned extension point: enforce module activation on business routes
+// without editing Base-owned App.tsx or RoutePermissionGuard.tsx.
+applyBusinessModuleRouteGuards(overlayBusinessModules);

@@ -2,7 +2,7 @@
 title: CMDB Phase 3 第二批（CMDB-14/15/16）单机命令、主机巡检与运维工作台
 doc_type: Remediation
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

@@ -8,7 +8,7 @@ import (
 
 func TestDeployPackageImportAndExport(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	result, err := svc.ImportPackages([][]string{
 		deployPackageCSVHeaders,
 		{"demo", "1.0.0", "demo package", "echo install", "", "fixed", "", "{}", "", "", "", "enabled"},
@@ -24,7 +24,7 @@ func TestDeployPackageImportAndExport(t *testing.T) {
 
 func TestDeployTaskExportScopesRows(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "export-host", "10.40.0.210")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{Name: "export-pkg", Version: "1.0.0", InstallCommand: "echo install"}, "1")
 	if err != nil {

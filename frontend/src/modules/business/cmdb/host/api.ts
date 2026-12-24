@@ -3,6 +3,7 @@ import { downloadFile } from '../../../../api/file';
 import { uploadImportFile } from '../../../../api/importExport';
 import { readStoredCsrfToken } from '../../../../core/auth/clientSession';
 import { businessTenantIdForHeader } from '../../../../core/tenant/viewpoint';
+import { BATCH_REQUEST_TIMEOUT_MS } from './hostBatch';
 
 export interface LabelEntry {
   key: string;
@@ -348,6 +349,78 @@ export interface HostFileInfo {
   mode: string;
 }
 
+export interface HostBatchCommandPayload {
+  hostIds: number[];
+  command: string;
+  timeoutSeconds?: number;
+}
+
+export interface HostBatchCommandHostResult {
+  hostId: number;
+  result: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  outputBytes: number;
+  durationMs: number;
+  errorKey?: string;
+}
+
+export interface HostBatchCommandResponse {
+  requested: number;
+  succeeded: number;
+  failed: number;
+  results: HostBatchCommandHostResult[];
+}
+
+export interface HostBatchInspectionHostResult {
+  hostId: number;
+  result: string;
+  runId?: number;
+  overallStatus?: string;
+  errorKey?: string;
+  checkCount: number;
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  unknownCount: number;
+  durationMs: number;
+  checks: HostInspectionCheck[];
+}
+
+export interface HostBatchInspectionResponse {
+  requested: number;
+  succeeded: number;
+  failed: number;
+  results: HostBatchInspectionHostResult[];
+}
+
+export function batchExecuteHostCommands(
+  payload: HostBatchCommandPayload,
+  signal?: AbortSignal,
+) {
+  return apiRequest<HostBatchCommandResponse>({
+    url: '/business/cmdb/hosts/batch/commands',
+    method: 'post',
+    data: payload,
+    signal,
+    timeout: BATCH_REQUEST_TIMEOUT_MS,
+    skipErrorMessage: true,
+  });
+}
+
+export function batchRunHostInspections(hostIds: number[], signal?: AbortSignal) {
+  return apiRequest<HostBatchInspectionResponse>({
+    url: '/business/cmdb/hosts/batch/inspections',
+    method: 'post',
+    data: { hostIds },
+    signal,
+    timeout: BATCH_REQUEST_TIMEOUT_MS,
+    skipErrorMessage: true,
+  });
+}
+
 export interface HostCommandResponse {
   id: number;
   hostId: number;
@@ -446,6 +519,75 @@ export function buildWebshellWebSocketUrl(websocketPath: string): string {
   const protocol = loc?.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = loc?.host || '127.0.0.1';
   return `${protocol}//${host}${normalized}`;
+}
+
+export interface HostRecordingRow {
+  id: number;
+  hostId: number;
+  hostName: string;
+  sessionId: string;
+  actor: string;
+  status: string;
+  format: string;
+  cols: number;
+  rows: number;
+  eventCount: number;
+  bytes: number;
+  startedAt: string;
+  endedAt?: string;
+  expiresAt?: string;
+}
+
+export interface HostRecordingReplay {
+  id: number;
+  sessionId: string;
+  status: string;
+  format: string;
+  cols: number;
+  rows: number;
+  eventCount: number;
+  bytes: number;
+  startedAt: string;
+  endedAt?: string;
+  content: string;
+}
+
+export function listHostRecordings(hostId: number, limit = 50, signal?: AbortSignal) {
+  return apiRequest<HostRecordingRow[]>({
+    url: `/business/cmdb/hosts/${hostId}/recordings`,
+    method: 'get',
+    params: { limit },
+    signal,
+  });
+}
+
+export function getHostRecordingReplay(hostId: number, recordingId: number, signal?: AbortSignal) {
+  return apiRequest<HostRecordingReplay>({
+    url: `/business/cmdb/hosts/${hostId}/recordings/${recordingId}/replay`,
+    method: 'get',
+    signal,
+  });
+}
+
+export interface RecordingPolicy {
+  enabled: boolean;
+  retentionDays: number;
+}
+
+export function getRecordingPolicy(signal?: AbortSignal) {
+  return apiRequest<RecordingPolicy>({
+    url: '/business/cmdb/recording/policy',
+    method: 'get',
+    signal,
+  });
+}
+
+export function updateRecordingPolicy(data: RecordingPolicy) {
+  return apiRequest<RecordingPolicy>({
+    url: '/business/cmdb/recording/policy',
+    method: 'put',
+    data,
+  });
 }
 
 export function listHostFiles(hostId: number, path = '/', signal?: AbortSignal) {

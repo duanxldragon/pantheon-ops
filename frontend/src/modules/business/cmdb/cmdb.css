@@ -142,3 +142,247 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.cmdb-batch-hosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p-space-1);
+  max-height: 88px;
+  overflow: auto;
+}
+
+.cmdb-batch-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-2);
+  width: 100%;
+}
+
+.cmdb-script-form__top {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--p-space-3);
+  align-items: start;
+}
+
+.cmdb-script-form__hint {
+  margin-bottom: var(--p-space-3);
+}
+
+.cmdb-script-editor-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-2);
+  width: 100%;
+  margin-bottom: var(--p-space-4);
+}
+
+.cmdb-script-editor-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-2);
+}
+
+.cmdb-script-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-3);
+  min-width: 0;
+  padding: var(--p-space-3);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--p-radius-md);
+  background: var(--ds-surface-subtle);
+}
+
+.cmdb-script-editor-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-2);
+}
+
+.cmdb-script-editor-card__title {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-script-param-grid,
+.cmdb-script-check-grid,
+.cmdb-script-run-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--p-space-3);
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-script-field,
+.cmdb-script-run-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-1);
+  min-width: 0;
+  width: 100%;
+}
+
+.cmdb-script-field > span {
+  color: var(--ds-text-secondary);
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-script-field .arco-input-number,
+.cmdb-script-field .arco-select,
+.cmdb-script-field .arco-input,
+.cmdb-script-run-field .arco-input-number,
+.cmdb-script-run-field .arco-select,
+.cmdb-script-run-field .arco-input {
+  width: 100%;
+}
+
+.cmdb-script-field--wide {
+  grid-column: span 2;
+}
+
+.cmdb-script-run-hint {
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-script-required {
+  color: var(--ds-status-error);
+}
+
+.cmdb-schedule-form__top {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--p-space-3);
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-schedule-form__cron-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--p-space-2);
+  width: 100%;
+  min-width: 0;
+  margin-bottom: var(--p-space-4);
+}
+
+.cmdb-schedule-name {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-schedule-desc {
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-schedule-runs,
+.cmdb-schedule-runs__detail {
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-schedule-runs__detail-title {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+@media (max-width: 1024px) {
+  .cmdb-schedule-form__top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .cmdb-script-form__top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cmdb-script-form__top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmdb-schedule-form__top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmdb-script-field--wide {
+    grid-column: auto;
+  }
+}
+
+.cmdb-agent-name {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-agent-desc {
+  font-size: var(--p-font-size-caption);
+}
+
+.cmdb-agent-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.cmdb-agent-token {
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__label {
+  color: var(--ds-text-primary);
+  font-weight: 500;
+}
+
+.cmdb-agent-token__input {
+  font-family: var(--p-font-family-mono, monospace);
+}
+
+.cmdb-agent-token__copy-row {
+  display: flex;
+  gap: var(--p-space-2);
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__copy-row .arco-input-wrapper {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cmdb-agent-token__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-1);
+  width: 100%;
+  min-width: 0;
+}
+
+.cmdb-agent-token__sample {
+  margin: 0;
+  padding: var(--p-space-3);
+  border-radius: var(--p-radius-md, 6px);
+  background: var(--ds-surface-subtle);
+  font-size: var(--p-font-size-caption);
+  overflow-x: auto;
+  white-space: pre;
+}

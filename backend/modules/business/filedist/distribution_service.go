@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -31,7 +31,7 @@ type DistributionService struct {
 	db               *gorm.DB
 	storageService   *StorageService
 	transferEngine   *TransferEngine
-	targetSelection  cmdb.TargetSelectionCapability
+	targetSelection  bizcap.TargetSelectionCapability
 	authorizer       FileDistributionAuthorizer
 	runtimeMu        sync.Mutex
 	runtimeCtxFn     func() context.Context

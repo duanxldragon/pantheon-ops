@@ -1,0 +1,87 @@
+{
+  "startedAt": "2026-12-24T00:57:28.306Z",
+  "isolation": "local-docker-two-containers",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "two-isolated-docker-targets-started",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "two-linux-hosts-and-one-windows-host-created-and-trusted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "batch-command-empty-hosts-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.batch.hostsRequired"
+    },
+    {
+      "name": "batch-command-duplicate-host-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.batch.invalidHost"
+    },
+    {
+      "name": "batch-command-too-many-hosts-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.batch.tooManyHosts"
+    },
+    {
+      "name": "batch-command-timeout-invalid-rejected",
+      "ok": true,
+      "detail": "code=400 key=business.cmdb.command.invalid"
+    },
+    {
+      "name": "batch-command-two-real-linux-hosts-succeed",
+      "ok": true,
+      "detail": "requested=2 ok=2 failed=0"
+    },
+    {
+      "name": "batch-command-partial-failure-isolated-per-host",
+      "ok": true,
+      "detail": "succeeded=1 failed=1 key=business.cmdb.remote.hostKeyRequired"
+    },
+    {
+      "name": "batch-command-real-timeout-mapped",
+      "ok": true,
+      "detail": "result=timeout key=business.cmdb.remote.timeout elapsedMs=1078"
+    },
+    {
+      "name": "batch-inspection-two-real-linux-hosts-succeed",
+      "ok": true,
+      "detail": "requested=2 ok=2 failed=0"
+    },
+    {
+      "name": "batch-inspection-non-linux-isolated-rejected",
+      "ok": true,
+      "detail": "succeeded=1 failed=1 key=business.cmdb.inspection.unsupportedOS"
+    },
+    {
+      "name": "batch-history-metadata-only-host-24",
+      "ok": true,
+      "detail": "items=6"
+    },
+    {
+      "name": "batch-history-metadata-only-host-25",
+      "ok": true,
+      "detail": "items=3"
+    }
+  ],
+  "cleanup": {
+    "resourcesAttempted": true,
+    "containersRemoved": true
+  },
+  "finishedAt": "2026-12-24T00:58:05.408Z",
+  "ok": true
+}

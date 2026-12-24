@@ -5,7 +5,7 @@ layer: business/cmdb
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # CMDB 业务模块设计
@@ -107,11 +107,11 @@ LabelSchema 可以维护 `options` 作为 CMDB 业务域内的常用值清单。
 
 主机支持三种配置获取模式：
 
-| 模式           | 说明                                                                             | 当前状态 | 安全约束                           |
-| :------------- | :------------------------------------------------------------------------------- | :------- | :--------------------------------- |
-| **手动录入**   | 用户在表单中直接填写主机信息                                                     | 实现     | 无凭据风险                         |
-| **SSH 探测**   | 输入 SSH 凭据 → 连接 → 采集 (`lscpu`/`free`/`df`/`uname`) → 写入 CMDB → 凭据释放 | 实现     | 凭据仅存在于请求内存，不写库不落盘 |
-| **Agent 上报** | 主机侧 Agent 定期推送配置信息                                                    | 预留     | Token 认证、单向只读上报           |
+| 模式           | 说明                                                                             | 当前状态    | 安全约束                                               |
+| :------------- | :------------------------------------------------------------------------------- | :---------- | :----------------------------------------------------- |
+| **手动录入**   | 用户在表单中直接填写主机信息                                                     | 实现        | 无凭据风险                                             |
+| **SSH 探测**   | 输入 SSH 凭据 → 连接 → 采集 (`lscpu`/`free`/`df`/`uname`) → 写入 CMDB → 凭据释放 | 实现        | 凭据仅存在于请求内存，不写库不落盘                     |
+| **Agent 上报** | 主机侧 Agent 定期推送配置信息                                                    | 实现（#22） | Token 认证、单向只读上报；仅存令牌哈希并复用主机状态机 |
 
 **SSH 采集流程：**
 
@@ -813,7 +813,7 @@ CMDB 模块需要以下 seed：
 - 新权限键：`business:cmdb:host:command-exec`（执行单机命令）、`business:cmdb:host:inspect`（发起巡检）、`business:cmdb:host:history`（查看统一运维历史与巡检历史详情）；后端路由绑定、菜单 seed、前端 permissions 声明、五语言 locale/fallback 与后端 i18n seed 保持一致。
 - 新路由注册 Base `requestlimits`（命令/巡检 POST body ≤64 KiB、timeout 覆盖命令最大时长 + 5 秒；历史 GET 60 秒）与 metadata-only Audit 策略，中间件不读取/不落盘命令请求体；授权处理器写入 `SafeMetadata` 租户/操作者归因，按 `common.Success/Fail` 记录 outcome。远程事件仍由 `remote.Recorder` 记录，审计/事件/日志不得包含命令内容或输出。
 - 迁移 `000056_cmdb_host_operations` 创建命令执行与巡检运行表；`AutoMigrate` 在测试与启动路径保持幂等。`business-overlay.json` 与生成迁移副本同步。
-- 范围外且显式延期：批量命令/批量巡检、脚本市场、命令策略 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）。
+- 范围外且显式延期：定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM（后续独立阶段）；批量命令/批量巡检已由 Phase 4 第一批实现（见 #19），脚本市场与命令/巡检 DSL 已由 Phase 4 第二批实现（见 #20）。
 - 真实 Linux 验收（OpenSSH）：共享靶机覆盖非破坏性命令成功输出 UTF-8、非零退出记录、1.1 MB 输出截断（stdout 保留 1 MiB、总字节记录 1.1 MB）、固定五项巡检完成与详情读取、历史聚合不包含命令标记、凭据停用 fail-closed；专用隔离 Docker Linux 靶机覆盖破坏性/故障注入验收（见 #18）。
 
 # 18. Phase 3 收尾：流式下载、受限角色 E2E 与隔离靶机故障注入验收
@@ -834,4 +834,180 @@ CMDB 模块需要以下 seed：
 
 ## 18.4 后续独立阶段
 
-- 批量命令/批量巡检、脚本市场、命令/巡检 DSL、定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围。
+- 定时任务中心、Agent 管理、堡垒机录屏回放、Windows WinRM 为后续独立产品阶段，不包含在 Phase 3 收尾范围；批量命令/批量巡检见 #19，脚本市场与命令/巡检 DSL 见 #20。
+
+# 19. 批量命令与批量巡检（Phase 4 第一批）
+
+## 19.1 模块边界
+
+- 新增 `cmdb/batch` 仅做批量输入校验、有界并发编排与逐主机结果映射；每台主机仍调用既有 `cmdb/command.Service.Execute` 与 `cmdb/inspection.Service.Run`，完整继承租户/DataScope 授权、凭据 fail-closed、Host Key 校验、超时/并发/输出上限与单机元数据落库边界。
+- 无新增数据库表/迁移、权限键、菜单或 Base 改动；`pantheon-base` 不包含批量/CMDB 逻辑。
+
+## 19.2 API、权限与限制
+
+- `POST /api/v1/business/cmdb/hosts/batch/commands`：`{hostIds, command, timeoutSeconds}`；`hostIds` 必须 1–20 个正整数且不重复；`command` 去除首尾空白后非空、无 NUL、UTF-8 字节长度 ≤8 KiB；`timeoutSeconds` 省略时默认 30，范围 1–60。空主机列表返回 `business.cmdb.batch.hostsRequired`，超过 20 台返回 `business.cmdb.batch.tooManyHosts`，0/重复主机返回 `business.cmdb.batch.invalidHost`；命令校验复用 `business.cmdb.command.required/invalid/tooLong`。
+- `POST /api/v1/business/cmdb/hosts/batch/inspections`：`{hostIds}`，同样 1–20 正整数唯一主机；对每台主机执行固定只读 Linux 基线 `linux-baseline-v1`。
+- 权限复用既有 `business:cmdb:host:command-exec`（包含批量命令）与 `business:cmdb:host:inspect`（包含批量巡检），不扩张其他动作或方法；两条新路由注册 `requestlimits`（JSON body ≤64 KiB、timeout 11 分钟，覆盖 20 台在 worker=2 与 60 秒单机上限下的最长执行）与 metadata-only Base Audit；授权处理器写入租户/操作者 `SafeMetadata` 归因，中间件不读取或持久化请求体。
+
+## 19.3 执行语义与结果
+
+- 批量编排使用 worker=2（与既有命令 Provider 单用户/单主机上限 2 对齐）并保持 `hostIds` 顺序；逐主机调用独立授权，跨租户/DataScope 外或不可见主机仅该主机失败，不短路其他主机。
+- 批量命令响应 `requested/succeeded/failed/results[]`；逐主机结果包含 `hostId/result/exitCode/stdout/stderr/truncated/outputBytes/durationMs/errorKey`。`stdout/stderr` 仅本次响应临时返回，不新增持久化；非零退出返回 `result=failed` 与退出码；超时/取消/被拒绝分别映射 `timeout/cancelled/rejected`，未知错误收敛为 `request.failed`，不泄漏底层错误。
+- 批量巡检响应同样包含 `requested/succeeded/failed/results[]`；逐主机结果包含 `hostId/result/runId/overallStatus/errorKey/checkCount/passCount/warnCount/failCount/unknownCount/durationMs/checks[]`。每台主机的巡检元数据与脱敏检查项快照仍由单机巡检服务保存，非 Linux 主机逐台返回 `rejected` + `business.cmdb.inspection.unsupportedOS` 且不建立 SSH 连接。
+- 请求 context 取消时未开始的主机返回 `cancelled`，已开始主机由单机服务关闭在途连接并落库取消/超时元数据；批量层不新增命令文本/输出/检查项之外内容存储。
+
+## 19.4 前端主机列表批量工作台
+
+- 主机列表多选后按权限显示“批量命令”“批量巡检”；弹窗展示已选主机（单次批量上限 20 台，超过 20 台时弹窗即时提示并禁用执行，服务端同样返回 `tooManyHosts`）、安全提示、命令/超时表单或巡检说明、运行态与请求级错误。前端两条批量 API 显式设置 11 分钟 + 5 秒响应缓冲的请求超时（覆盖后端最长执行）并设置 `skipErrorMessage`，由弹窗内联错误单一承载。
+- 批量命令结果表展示逐主机结果/退出码/耗时/输出字节/截断/错误，支持切换查看临时 stdout/stderr；批量巡检结果表展示整体状态、计数、耗时、错误，并支持查看逐项检查快照（隐藏按钮使用独立的 `business.cmdb.batch.hideChecks` 文案）。1440 与 390 视口无横向溢出、无原始 i18n key；五语言模块 locale 与 fallback、后端 zh-CN/en-US seed 同步。
+
+## 19.5 验证与显式范围
+
+- 后端单元/处理器/真实 MySQL 路由/limits/Audit 测试、前端单测与真实后端 Playwright smoke（两主机无凭据批量失败闭环、错误/输出/检查项展示、390 截图）；本地 Docker 专用隔离 Linux 双主机真实批量命令/巡检（两台成功、部分失败隔离、真实超时、历史仅元数据、容器与临时资源清理）。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21），Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；脚本市场与命令/巡检 DSL 见 #20。
+
+# 20. 脚本市场与命令/巡检 DSL（Phase 4 第二批）
+
+## 20.1 模块边界
+
+- 新增 `cmdb/script`（`model/dto/dsl/service/handler`）：租户脚本 CRUD、只读内置脚本 seed、参数 schema 校验与 `{{key}}` 模板安全渲染；命令脚本直接复用 `command.Service.Execute`，巡检脚本直接复用 `inspection.Service.RunCustom`，不复制远程访问、凭据解析、Host Key 校验、并发/输出上限或运维历史实现。
+- `cmdb/inspection` 新增 `RunCustom`：只解析有界声明式检查并逐项调用既有 `CommandProvider`，复用目标解析、`Run` 历史表与元数据落库；仅保存检查状态与固定摘要，不保存原始输出、渲染命令或参数值。
+- 迁移 `000057_cmdb_script_marketplace` 创建 `biz_cmdb_script`（`tenant_id`、`key`、`name`、`description`、`kind`、`is_builtin`、`body`、`parameters` JSON、`checks` JSON、`timeout_seconds`、`status`、`version`、审计时间与操作者，唯一键 `(tenant_id,key)`），双副本与 `business-overlay.json businessMigrations` 同步；迁移不保存命令输出/参数运行值/凭据。`pantheon-base` 不包含脚本市场或 DSL 逻辑；仅追加 Ops overlay 组件白名单键，不改系统域逻辑。
+
+## 20.2 API、权限与限制
+
+- `/api/v1/business/cmdb/scripts` `GET/POST`，`/scripts/:id` `GET/PUT/DELETE`；新增权限键 `business:cmdb:script:view/create/update/delete`，菜单 `/business/cmdb/script`、组件 `business/cmdb/script/CmdbScriptList` 与权限/动作 seed 同步。
+- `POST /api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId` 与 `.../inspections/:scriptId` 分别复用 `business:cmdb:host:command-exec` 与 `business:cmdb:host:inspect`；脚本 CRUD 与执行路由均注册 metadata-only Base Audit 与租户/操作者 `SafeMetadata`，请求体不进入 Audit。处理器额外要求 `business:cmdb:script:view` 与执行权限，匹配前端入口显隐；租户自定义巡检脚本可声明任意检查命令，因此除 `host:inspect` 外还要求 `host:command-exec`（内置只读巡检脚本仅需 `script:view + host:inspect`）。
+- `requestlimits`：脚本 CRUD 请求体 ≤64 KiB、超时 10 秒；命令脚本执行请求体 ≤64 KiB、超时 `CommandMaxDuration + 5s`；巡检 DSL 请求体 ≤64 KiB、超时 3 分钟（覆盖 5 项检查 × 30 秒上限与持久化余量）。
+- `is_builtin=true`（`tenant_id=0`）为全局可见只读内置脚本（`uptime`、`disk-usage`、`service-status`、`linux-readiness`），不可修改/删除（`business.cmdb.script.builtinReadonly`）。普通租户脚本按 `tenant_id` 隔离，跨租户列表/详情/更新/删除不可见/返回 `business.cmdb.script.notFound`；单租户/compat 模式（请求租户上下文为 0）的平台管理员自定义脚本保存为 `tenant_id=0,is_builtin=false`，保持可编辑/删除且不暴露给 `tenant_id>0` 租户。`key` 需匹配 `^[a-z][a-z0-9_-]{0,47}$` 且在可见范围（内置 + 当前租户）唯一。
+
+## 20.3 DSL、执行语义与数据边界
+
+- 参数定义最多 20 个，类型支持 `string/number/boolean/enum`；支持 `required/default/pattern/min/max/options/maxLength(≤500)/description`；`enum` 选项 1–50 且唯一并满足参数 `maxLength`，`pattern` 需为可编译且不匹配空串的正则；模板占位符仅允许 `{{key}}` 且必须已声明，被模板引用的参数必须 `required` 或声明非空 `default`，禁止孤立 `{{`/`}}`、NUL 与控制字符（body 允许换行/制表）。规范化定义（含参数/检查 JSON 与 body）≤48 KiB，确保规范请求体处于 64 KiB 路由上限内；更新操作拒绝修改既有脚本的 `key` 与 `kind`。
+- 命令脚本 body 去空白后非空、≤8 KiB，默认超时 30 秒（范围 1–60）；巡检脚本 checks 1–5 项、唯一 ID `^[a-z][a-z0-9_-]{0,31}$`、检查命令 ≤2 KiB、`expectExitCode` 默认 0（0–255）、`expectContains` ≤256 字节、可选 `warnOnly`，默认超时 15 秒（范围 1–30）。
+- 运行参数仅接受已声明 key，缺失必填/类型不符/范围/枚举/正则失败分别返回稳定错误 key；字符串/枚举值先校验再按 POSIX 单引号转义（`'` → `'\''`），数字/布尔以规范文本替换；渲染后命令 ≤8 KiB。命令执行直接委托 `command.Service.Execute`，stdout/stderr 仅本次响应返回且不落库；巡检逐项经 `CommandProvider` 执行，任一项执行失败/截断 fail-closed，历史仅保存检查状态与固定摘要（`exit N`、`exit N (expected M)`、`exit N, expected output matched/not found`）与 `profile=dsl:<key>`，非 Linux 主机沿用 `unsupportedOS` 拒绝。
+
+## 20.4 前端脚本市场与工作台执行弹窗
+
+- 新增 `/business/cmdb/script` `CmdbScriptList`：汇总指标/治理抽屉、关键词+类型+状态搜索、标准批量/新增操作条、表格展示标识/名称/类型/来源/状态/超时/版本/描述/更新时间；内置脚本标记只读并隐藏编辑/删除，租户脚本按权限显示编辑/删除。
+- `CmdbScriptFormModal` 支持新增/编辑（编辑锁定 key 与 kind）、命令体/状态/超时表单、参数定义编辑器（类型/必填/默认值/正则/长度/枚举/min/max）、检查项编辑器（ID/名称/命令/期望退出码/期望输出/仅警告），提交前客户端校验与统一错误 Alert；五语言模块 locale、fallback 与后端 seed 同步，1440/390 无溢出且无原始 i18n key。
+- 主机详情工作台新增“执行脚本”入口，仅当具备 `business:cmdb:script:view` 且具备 `command-exec` 或 `inspect` 时显示；`CmdbScriptRunModal` 加载启用脚本并按命令/巡检权限分组展示（无 `command-exec` 时仅展示内置巡检脚本，租户自定义巡检脚本隐藏），按参数定义生成必填/类型/枚举/布尔/数字控件并做字段级校验，运行异常内联展示；运行期间禁用脚本选择与参数控件并中止在途请求，避免结果错配；命令脚本响应展示临时 stdout/stderr，巡检脚本响应复用既有检查结果表与状态汇总；API 显式设置 70 秒（命令上限 60 秒+余量）与 160 秒（5×30 秒+余量）超时并关闭全局错误 toast，关闭后刷新运维历史。
+
+## 20.5 验证与显式范围
+
+- 后端 DSL/服务/处理器/真实 MySQL 测试与 CGO `-race`，前端 type-check/lint/unit/build（含 `scriptDsl`/`scriptApi` 单测），真实后端 Playwright CMDB smoke（脚本市场 CRUD/搜索/内置只读/受限角色只读、参数/检查编辑、工作台脚本失败闭环与历史刷新、1440/390 截图），本地 Docker 隔离 Linux 真实脚本命令/巡检 DSL/参数注入防护/历史元数据验收。
+- 定时任务中心已由 Phase 4 第三批实现（见 #21），Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略。
+
+# 21. 定时任务中心（Phase 4 第三批）
+
+## 21.1 模块边界
+
+- 新增 `cmdb/schedule`（`model/dto/cron/service/worker/handler`）：租户级定时任务 CRUD、5 段最小 cron 解析与显式 IANA 时区、未来 5 次触发预览、跨实例 MySQL 租约 single-flight、后台 tick 循环与手动 run-now；执行逐主机复用 `script.Service.RunCommand` / `RunInspection`（进而复用既有单机命令/巡检安全底座与历史），不复制远程访问、凭据、Host Key、并发/输出上限或巡检历史实现。
+- 平台 `SCHEDULER_CENTER_DESIGN.md` 属 Base `platform` 域且未实现；本批仅在 Ops `business/cmdb` 实现 CMDB 业务定时任务，不修改 `pantheon-base`，不引入 cron 第三方依赖（Go 标准库 `time` + `time/tzdata`）。
+- 迁移 `000058_cmdb_schedule_center` 创建 `biz_cmdb_schedule_job`（租户任务配置与调度状态）、`biz_cmdb_schedule_run`（元数据-only 运行历史与逐主机固定摘要）、`biz_cmdb_schedule_lease`（跨实例租约与 fencing token），双副本与 `business-overlay.json businessMigrations` 同步；迁移不保存命令文本/输出/参数运行值/凭据/主机地址。
+
+## 21.2 API、权限与限制
+
+- `/api/v1/business/cmdb/schedules` `GET/POST`；`/schedules/preview` `POST`；`/schedules/:id` `GET/PUT/DELETE`；`/schedules/:id/state` `PATCH`；`/schedules/:id/run` `POST`；`/schedules/:id/runs` `GET`（`limit` 默认 20、最大 100）。
+- 新增权限 `business:cmdb:schedule:view/create/update/delete/run`，菜单 `/business/cmdb/schedule`、组件 `business/cmdb/schedule/CmdbScheduleList` 与动作/权限 seed 同步；Ops overlay 白名单仅追加该组件键，不改系统域逻辑。
+- 创建/更新/启用/立即执行处理器额外校验 `business:cmdb:script:view` 与脚本类型执行权限（命令脚本 `business:cmdb:host:command-exec`；巡检脚本 `business:cmdb:host:inspect`，租户自定义巡检 DSL 额外要求 `host:command-exec`；内置只读巡检仅需 `script:view + host:inspect`）；停用仅需 `schedule:update` 路由权限。
+- `requestlimits`：schedule CRUD/preview/state 请求体 ≤64 KiB、超时 10 秒；`GET` 列表/详情/历史超时 10 秒；run-now 请求体 ≤64 KiB、超时 11 分钟（覆盖单任务 10 分钟执行上限与持久化余量）。所有 schedule 路由注册 metadata-only Base Audit + `SafeMetadata`，请求体不进入 Audit。
+
+## 21.3 调度、租约与数据边界
+
+- cron 仅支持 5 段最小语法（minute/hour/day-of-month/month/day-of-week 的 `*`、`*/n`、`a`、`a-b`、`a,b,c`、`a-b/n`），拒绝秒段、宏、`L/W/#`、别名月份、`a/n` 与带符号数字，规范化表达式 ≤128 字节；时区为显式 IANA 名（空值默认 `UTC`，拒绝 `Local`）；DOM/DOW 同时受限时按 OR 语义，任一字段以 `*` 开头（含 `*/1`）时按标准 cron AND 语义，DST 不存在时间跳过且重复时间只触发一次。服务端预览返回规范化表达式、时区与未来 5 次 RFC3339 触发时间。
+- 任务名称租户内唯一（≤100 rune，非法控制字符拒绝），描述 ≤500 rune；脚本必须为当前租户可见且启用；主机 1–20 台唯一正整数并在创建/更新时按调用者租户/DataScope 校验存在性；参数在保存前按脚本参数 schema 校验且 JSON ≤16 KiB，执行时重新加载脚本并再次校验；`next_fire_at` 以 UTC DATETIME(3) 落库，未变更 cron/时区/启用状态时保留原游标，停滞/停机后自动触发按 `skip` 合并推进。
+- 后台 tick 每 60 秒查询到期任务（最多 50 个），通过 `biz_cmdb_schedule_lease` 条件更新原子领取，`lease_version` 单调递增作为 fencing token；执行期间按 `lease_seconds/3` 续租，续租失败/失租取消执行 ctx 且不覆盖新持有者；领取新租约时将遗留 `running` 行收敛为 `failed/leaseLost`。自动触发以 `cron:<scheduled_for UTC>` 为幂等键，`(job_id, fire_instance)` 唯一键防重复执行；run-now 在租约占用时返回 `business.cmdb.schedule.busy`。
+- 单次运行最多 10 分钟、worker=2 并发主机，逐主机经脚本服务执行（命令脚本复用 `command.Service.Execute`，巡检脚本复用 `inspection.Service.RunCustom`）；每次触发（含失败/取消/超时/配置错误）均写运行记录，历史仅保存状态/计数/耗时/错误 key/固定摘要/主机 ID/巡检计数，不保存 raw stdout/stderr、渲染命令、参数值、凭据或地址；每任务保留最近 50 条运行，删除任务清理租约与运行历史。
+
+## 21.4 前端定时任务页面
+
+- 新增 `/business/cmdb/schedule` `CmdbScheduleList`：治理汇总指标与侧栏抽屉、关键词+启用状态+脚本类型筛选、标准新增操作条、表格展示任务/脚本/主机数/cron+时区/启用状态/下次触发/最近执行与错误 key；立即执行、启停、历史、编辑、删除按权限显隐，立即执行期间禁用重复提交并刷新最近执行状态。
+- `CmdbScheduleFormModal` 加载当前权限可执行的启用脚本与主机（最多 100 台候选，主机选择上限 20），复用 `CmdbScriptParamFields` 参数控件并做字段级校验，cron/时区变更清空旧预览，支持服务端预览未来 5 次触发；`CmdbScheduleRunsModal` 展示元数据-only 运行历史与逐主机结果（复用巡检状态 tone 与固定摘要展示），提供加载/空/错误/重试状态。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key；smoke 断言控制台无错误。
+
+## 21.5 验证与显式范围
+
+- 后端 cron/时区/预览/CRUD/租户隔离/租约并发/过期接管/fencing/失租取消/ProcessDue 错过点与幂等/RunLoop/run-now/历史保留/处理器权限矩阵/limits/Audit 测试与 CGO `-race`；前端 type-check/lint/unit/build（`scheduleDsl`/`scheduleApi`）；真实后端 Playwright smoke（定时任务 CRUD/预览/启停/立即执行失败闭环/历史/受限角色只读/1440/390 截图与 console error 断言）；本地 Docker 隔离 Linux 真实 run-now 执行与历史元数据验收。
+- Agent 管理已由 Phase 4 第四批实现（见 #22）；堡垒机录屏回放与 Windows WinRM 仍为后续独立阶段；其中堡垒机回放需先明确终端内容持久化/加密/保留策略，Windows WinRM 需确认 Windows 靶机与依赖。
+
+# 22. Agent 管理（Phase 4 第四批）
+
+## 22.1 模块边界
+
+- 新增 `cmdb/agent`（`model/token/dto/service/handler`）：租户级 Agent 注册、绑定主机、一次性令牌签发/轮换/启停/删除，以及 Token 认证的单向只读上报端点；在 `host` 包新增最小事务方法 `ApplyAgentReportTx`，复用既有主机字段校验、`hostStatusFromState` 状态计算和租户隔离，不复制远程访问、凭据、Host Key、并发/输出上限或运维历史逻辑。
+- 迁移 `000059_cmdb_agent_management` 创建 `biz_cmdb_agent`（`tenant_id`、`name`、`host_id`、`token_hash`、`token_hint`、`status`、`last_report_at`、`last_agent_version`、`report_count`、审计字段），唯一键 `(tenant_id,name)`、`(tenant_id,host_id)`、`token_hash`，双副本与 `business-overlay.json businessMigrations` 同步；数据库仅保存 SHA-256 令牌哈希和短提示，不保存明文令牌、凭据、命令、输出或终端内容。
+
+## 22.2 API、权限与限制
+
+- 管理路由：`/api/v1/business/cmdb/agents` `GET/POST`，`/agents/:id` `GET/PUT/DELETE`，`/agents/:id/state` `PATCH`，`/agents/:id/rotate` `POST`；新增权限 `business:cmdb:agent:view/create/update/delete`，菜单 `/business/cmdb/agent`、组件 `business/cmdb/agent/CmdbAgentList` 与动作/权限 seed 同步；Ops overlay 白名单仅追加该组件键，不改系统域逻辑。
+- 创建/更新绑定主机时处理器额外要求 `business:cmdb:host:view`；启停与令牌轮换仅需 `agent:update`，删除需 `agent:delete`，列表/详情需 `agent:view`。全部管理路由与上报路由注册 metadata-only Base Audit 与 requestlimits；管理路由 `SafeMetadata` 写入调用者租户/操作者，上报路由写入令牌解析出的租户（actor=0），请求体与令牌不进入 Audit/日志。
+- 上报端点 `POST /api/v1/business/cmdb/agent/report` 挂载在 `/api/v1` 根组而非用户会话/RBAC 组，使用 `Authorization: Bearer <agent-token>` 认证；因 Base 全局 CSRF 中间件覆盖非安全方法，机器客户端同时发送匹配的 `X-CSRF-Token` 与 `pantheon_csrf_token` cookie（不依赖用户会话）。禁用令牌返回 `business.cmdb.agent.disabled`，缺失/未知/轮换/删除后的令牌返回 `business.cmdb.agent.unauthorized`。
+- `requestlimits`：Agent 管理 CRUD/状态/轮换与上报请求体 ≤64 KiB、超时 10 秒；`GET`/`DELETE` 超时 10 秒。
+
+## 22.3 令牌、上报与数据边界
+
+- 令牌格式为 `pantheon_ca_` + 32 字节 `crypto/rand` 的 base64url 编码；数据库仅存 SHA-256 十六进制哈希与短提示；创建/轮换响应仅一次返回明文，列表/详情/错误/Audit 永不回显明文或哈希；轮换立即失效旧令牌，删除立即移除凭据并失效令牌。
+- Agent 名称租户内唯一（≤100 rune，控制字符拒绝），一租户一主机最多绑定一个 Agent；绑定主机必须属于当前租户、未删除且未退役，并按调用者 DataScope 校验；跨租户与不存在资源统一不可见。
+- 上报 payload 仅接受 `agentVersion`（可选）、`hostname`（可选）、`os`、`osVersion`、`cpuCores`、`memoryGb`、`diskGb` 与 `installedComponents`（可选，≤100 项且名称唯一，仅 name/version）；拒绝控制字符、负资源、非有限数值与超限结构（`business.cmdb.agent.reportInvalid`），请求体上限 64 KiB。
+- 上报服务端生成 UTC 观测时间，事务内 `FOR UPDATE` 锁定 `id + token_hash + status=active` 的 Agent 行，复用 `host.ApplyAgentReportTx` 锁定绑定主机并更新允许字段、`connectivity_state=reachable`、`connectivity_observed_at`、`state_version+1`、`updated_by=agent:<id>` 与按生命周期计算的 `status`，再原子更新 `last_report_at/last_agent_version/report_count`；不修改标签、业务域/部门、凭据、生命周期、IP/SSH 端口或来源；轮换/禁用/删除后的旧令牌即时拒绝且不更新主机。
+
+## 22.4 前端 Agent 管理页面
+
+- 新增 `/business/cmdb/agent` `CmdbAgentList`：治理汇总指标与侧栏抽屉、关键词+状态筛选、标准操作条（新增/接入说明）、表格展示名称/绑定主机/启用状态/上报健康度/最近上报/上报次数/Agent 版本/令牌提示/最近管理更新；轮换令牌、启停、编辑、删除按权限显隐，页面创建/编辑要求 `agent:create/update` 与 `host:view`，禁用期间防止重复提交，健康度基于 10 分钟新鲜度派生（正常/过期/从未上报/已禁用）。
+- `CmdbAgentFormModal` 加载主机候选（首 100 台，超出说明通过主机页或 API 绑定）、名称与主机选择校验；`CmdbAgentTokenModal` 在创建/轮换后一次性展示明文令牌（告警仅显示一次、复制按钮、关闭后不再可见），并展示上报端点、Bearer 令牌与 CSRF 双提交头、示例 payload 与只读边界说明；接入说明入口复用同一弹窗但不显示明文令牌。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key；smoke 断言控制台无错误。
+
+## 22.5 验证与显式范围
+
+- 后端 `cmdb/agent` 与 `host` 测试覆盖令牌生成/哈希/一次性返回/轮换/启停/删除、CRUD/名称与主机唯一/跨租户/退役主机、上报校验/事务原子性/字段白名单/连通性与状态版本、旧令牌失效、处理器权限矩阵与 Audit/SafeMetadata；CGO `-race`、前端 type-check/lint/unit/build（`agentDsl`/`agentApi`）、真实后端 Playwright smoke（Agent CRUD/令牌弹窗/真实上报/轮换/启停/编辑/删除/受限角色只读/1440/390 截图）与本地隔离真实上报验收。
+- 堡垒机录屏回放与 Windows WinRM 已由 Phase 4 第五批（见 #23）与第六批（见 #24）实现；录屏默认关闭，需租户在主机工作台开启并配置保留天数。
+
+# 23. 堡垒机录屏回放（Phase 4 第五批）
+
+## 23.1 模块边界
+
+- 新增 `cmdb/recording`（`model/dto/service/handler`）：租户级 WebShell 录屏开关与保留期策略、asciicast v2 录制句柄（`OnInput/OnOutput/OnResize/Close`）、AES-256-GCM 加密落库、元数据列表/详情、授权解密回放与保留期清理；`webshell` 包新增 `RecordingHandle/Recorder/RecordingPolicy` 接入点，`ws_bridge` 转发终端事件并在关闭时结束录制。
+- 迁移 `000060_cmdb_webshell_recording` 创建 `biz_cmdb_webshell_recording`（租户/主机/会话唯一键/操作者/状态/格式/列行/事件数/字节/`content_cipher`/起止/过期时间）与 `biz_cmdb_webshell_recording_setting`（每租户一行开关与保留天数），双副本与 `business-overlay.json businessMigrations` 同步；不保存明文终端内容、凭据或原始命令。
+
+## 23.2 API、权限与限制
+
+- 路由：`GET /api/v1/business/cmdb/hosts/:id/recordings`（元数据列表）、`GET /hosts/:id/recordings/:recordingId`（元数据详情）、`GET /hosts/:id/recordings/:recordingId/replay`（解密回放）、`GET/PUT /api/v1/business/cmdb/recording/policy`（租户策略）；新增权限 `business:cmdb:host:recording`（列表/详情/回放/读取策略）与 `business:cmdb:host:recording-config`（写入策略），菜单动作与中英文 seed 同步。
+- 主机 scoped 路由必须经 `host.HostService.ResolveRemoteTarget(ctx, hostID, common.GetDataScope(c))` 做租户 + DataScope 主机授权，未配置解析器时 fail-closed 返回 403 `permission.denied`；不可见/跨租户主机映射 404 `business.cmdb.host.notFound`。策略路由按租户隔离。
+- 全部路由 metadata-only Base Audit 与 requestlimits：GET 10 秒；PUT 64 KiB/10 秒；请求体与终端内容不进入 Audit/日志。
+
+## 23.3 录制、加密与清理
+
+- 录屏默认关闭（`Enabled=false`，保留期默认 30 天，限定 1–365 天，越界回落默认）；仅在租户策略开启时 WebShell `CreateSession` 才创建录制句柄。
+- 终端输入/输出/resize 事件以 asciicast v2（首行 header JSON，事件行 `[time,"i"|"o"|"r",data]`）追加内存；单会话原始数据上限 2 MiB，超限标记 `truncated` 并停止追加；`cols/rows` 越界回落 80×24；非法 UTF-8 事件丢弃。
+- 会话/桥接关闭时整体内容经 `secrets.Encrypt`（AES-256-GCM，`v1:` 信封）写入 `content_cipher`；列表/详情只返回元数据，不返回密文或明文；回放接口在授权请求内解密返回，不缓存。
+- `PurgeExpired` 删除 `expires_at` 已过期记录；`RunRetention` 后台每小时清理一次，由组合根 `LifecycleManager` 的 `cmdb-recording-retention` 启动/取消，并保留 shutdown hook 兜底。
+
+## 23.4 前端录屏弹窗
+
+- 主机工作台新增“会话录屏”入口（`business:cmdb:host:recording` 权限可见）；`CmdbRecordingModal` 展示历史列表（会话 ID/操作者/状态/事件数/大小/开始时间/保留至）、按事件时间回放的禁用输入 xterm 终端、策略开关与保留天数（仅 `recording-config` 可编辑，否则禁用且隐藏保存）；覆盖 loading/empty/error/回放加载/回放失败/策略保存中状态。
+- 五语言模块 locale、fallback 与后端 zh-CN/en-US seed 同步；1440/390 视口无横向溢出、无原始 i18n key。
+
+## 23.5 验证与显式范围
+
+- 后端 `recording` 测试覆盖策略边界/租户隔离、asciicast v2 加密存储与回放、保留清理、越界截断与主机授权 fail-closed/DataScope 传递/畸形 ID 早拒；前端 type-check/build/单测与 `verify:slice --scope cmdb`。
+- 录屏导出/下载/搜索/多人共享与回放进度拖动不在本批。
+
+# 24. Windows WinRM 配置采集（Phase 4 第六批）
+
+## 24.1 模块边界
+
+- 在 `host` 包新增 `host_winrm.go`：`collectWindowsHost` 通过 `masterzen/winrm` 执行固定只读 PowerShell 清点命令，解析 OS 版本/CPU 核数/内存/磁盘后复用 `applyCollectedInfo` 与 `recordCollectionRun` 更新主机配置、连通性与采集运行；不新增路由、权限或迁移。
+- 依赖 `github.com/masterzen/winrm` 登记 `business-overlay.json goDependencies` 与 `backend/go.mod/go.sum`。
+
+## 24.2 端点、凭据与安全边界
+
+- 端口/协议：`Host.SSHPort` 为空或 22 时使用 5985 HTTP；显式 5986 使用 HTTPS；其他显式端口按 HTTP；HTTPS 端点 `Insecure=false`，始终校验服务器证书，不提供跳过开关。
+- 凭据即采即弃：优先托管凭据（按主机业务域与请求 DataScope 解析），否则请求内 `SSHUser/SSHPassword`；`private_key` 返回 `business.cmdb.collect.winrmAuthUnsupported`；空用户/口令返回 `common.param_invalid`；口令不落库/不写日志/不进入失败消息。
+- 固定只读命令仅 `Get-CimInstance` 读取 `Win32_OperatingSystem`/`Win32_Processor`/`Win32_ComputerSystem`/`Win32_LogicalDisk`，不接受用户输入拼接；输出 key=value 解析并校验 OS=windows、版本非空与正资源值。
+- 超时受 `collectTimeout`/`collectCommandTimeout` 约束，上下文取消在发送前失败；超时错误映射 `business.cmdb.collect.winrmTimeout`。
+
+## 24.3 验证与显式范围
+
+- `host_winrm_test.go` 覆盖端点选择、清点解析、取消/缺项拒绝、凭据校验、客户端构建与 HTTPS 证书校验；定向 `go test`、`go build` 与前端校验。
+- Windows 命令执行/巡检/WebShell/文件管理、证书/Kerberos 认证与自定义 CA 不在本批；真机 WinRM 实测依赖开发机 WinRM 服务与可用账号，结果或显式 gap 记录在任务证据。

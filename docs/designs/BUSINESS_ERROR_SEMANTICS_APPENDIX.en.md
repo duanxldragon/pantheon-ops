@@ -5,7 +5,7 @@ layer: business/*
 status: Active
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
-updated_at: 2026-12-20
+updated_at: 2026-12-21
 ---
 
 # Ops Business Error Semantics Appendix
@@ -285,23 +285,107 @@ The new keys do not retain the six temporary FileDist short-key aliases. Handler
 
 ### 5.3 CMDB Phase 3 Second Batch Command, Inspection and History Keys
 
-| Key                                        | Meaning                                                         |
-| :----------------------------------------- | :-------------------------------------------------------------- |
-| `business.cmdb.command.required`           | Command text is empty                                           |
-| `business.cmdb.command.invalid`            | Command parameters or timeout range are invalid                 |
-| `business.cmdb.command.tooLong`            | Command text exceeds the 8 KiB limit                            |
-| `business.cmdb.command.tooMany`            | Command concurrency limit reached                               |
-| `business.cmdb.command.nonZeroExit`        | Remote command exited non-zero (history failure classification) |
-| `business.cmdb.command.historyFailed`      | Metadata could not be saved; command was not executed           |
-| `business.cmdb.inspection.unsupportedOS`   | Fixed baseline inspection only supports Linux hosts             |
-| `business.cmdb.inspection.notFound`        | Inspection run was not found inside host/tenant scope           |
-| `business.cmdb.inspection.executionFailed` | Fixed inspection command exited non-zero or failed              |
-| `business.cmdb.inspection.outputTruncated` | Inspection output exceeded the command output cap               |
-| `business.cmdb.inspection.historyFailed`   | Metadata could not be saved; inspection was not executed        |
-| `business.cmdb.history.invalidCategory`    | Category is not command/inspection/collection/remote            |
-| `business.cmdb.history.unavailable`        | Operation history service is not initialized or unavailable     |
+| Key                                        | Meaning                                                                                       |
+| :----------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| `business.cmdb.command.required`           | Command text is empty                                                                         |
+| `business.cmdb.command.invalid`            | Command parameters or timeout range are invalid                                               |
+| `business.cmdb.command.tooLong`            | Command text exceeds the 8 KiB limit                                                          |
+| `business.cmdb.command.tooMany`            | Command concurrency limit reached                                                             |
+| `business.cmdb.command.nonZeroExit`        | Remote command exited non-zero (history failure classification)                               |
+| `business.cmdb.command.historyFailed`      | Metadata could not be saved; command was not executed                                         |
+| `business.cmdb.batch.hostsRequired`        | Batch request selected no hosts                                                               |
+| `business.cmdb.batch.tooManyHosts`         | Batch request exceeds the 20-host limit                                                       |
+| `business.cmdb.batch.invalidHost`          | Batch host list contains a zero or duplicate host ID                                          |
+| `business.cmdb.script.notFound`            | Script was not found or is not visible to the current tenant                                  |
+| `business.cmdb.script.keyRequired`         | Script key is empty                                                                           |
+| `business.cmdb.script.keyInvalid`          | Script key format is invalid                                                                  |
+| `business.cmdb.script.keyImmutable`        | Update attempted to change an existing script key                                             |
+| `business.cmdb.script.kindImmutable`       | Update attempted to change an existing script kind                                            |
+| `business.cmdb.script.definitionTooLong`   | Normalized script definition exceeds the 48 KiB budget (keeps requests within the 64 KiB cap) |
+| `business.cmdb.script.keyExists`           | Script key already exists in the tenant/built-in scope                                        |
+| `business.cmdb.script.nameRequired`        | Script name is empty                                                                          |
+| `business.cmdb.script.nameTooLong`         | Script name exceeds length or contains control characters                                     |
+| `business.cmdb.script.descriptionTooLong`  | Script description exceeds length or contains control characters                              |
+| `business.cmdb.script.kindInvalid`         | Script kind is not command or inspection                                                      |
+| `business.cmdb.script.bodyRequired`        | Command script template is empty                                                              |
+| `business.cmdb.script.bodyTooLong`         | Command script template exceeds 8 KiB                                                         |
+| `business.cmdb.script.bodyInvalid`         | Command template has forbidden content or undeclared placeholders                             |
+| `business.cmdb.script.parametersInvalid`   | Parameter definitions violate key/type/pattern/range rules                                    |
+| `business.cmdb.script.checksInvalid`       | Inspection check definitions violate count/ID/command rules                                   |
+| `business.cmdb.script.timeoutInvalid`      | Timeout is outside command 1–60 / inspection 1–30 second bounds                               |
+| `business.cmdb.script.statusInvalid`       | Script status is not active or disabled                                                       |
+| `business.cmdb.script.builtinReadonly`     | Attempt to mutate or delete a read-only built-in script                                       |
+| `business.cmdb.script.disabled`            | Script is disabled and cannot run                                                             |
+| `business.cmdb.script.kindMismatch`        | Script kind does not match the execution endpoint                                             |
+| `business.cmdb.script.paramRequired`       | Required runtime parameter is missing                                                         |
+| `business.cmdb.script.paramInvalid`        | Runtime parameter is undeclared or has an invalid value                                       |
+| `business.cmdb.script.paramType`           | Runtime parameter type does not match                                                         |
+| `business.cmdb.script.paramRange`          | Runtime parameter exceeds length/enum/numeric range                                           |
+| `business.cmdb.script.renderedTooLong`     | Rendered command exceeds 8 KiB                                                                |
+| `business.cmdb.inspection.invalidCustom`   | Inspection DSL request is invalid or exceeds check/timeout caps                               |
+| `business.cmdb.inspection.unsupportedOS`   | Fixed baseline inspection only supports Linux hosts                                           |
+| `business.cmdb.inspection.notFound`        | Inspection run was not found inside host/tenant scope                                         |
+| `business.cmdb.inspection.executionFailed` | Fixed inspection command exited non-zero or failed                                            |
+| `business.cmdb.inspection.outputTruncated` | Inspection output exceeded the command output cap                                             |
+| `business.cmdb.inspection.historyFailed`   | Metadata could not be saved; inspection was not executed                                      |
+| `business.cmdb.history.invalidCategory`    | Category is not command/inspection/collection/remote                                          |
+| `business.cmdb.history.unavailable`        | Operation history service is not initialized or unavailable                                   |
 
-These keys carry only stable classifications and never return underlying SSH errors, command text, command/inspection output, credentials, host-key fingerprints or target addresses; 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+### 5.4 CMDB Phase 4 Batch 3 Schedule Center Keys
+
+| Key                                         | Meaning                                                                                    |
+| :------------------------------------------ | :----------------------------------------------------------------------------------------- |
+| `business.cmdb.schedule.notFound`           | Scheduled task was not found or is outside the current tenant scope                        |
+| `business.cmdb.schedule.nameRequired`       | Task name is empty                                                                         |
+| `business.cmdb.schedule.nameInvalid`        | Task name contains invalid control characters                                              |
+| `business.cmdb.schedule.nameTooLong`        | Task name exceeds 100 characters                                                           |
+| `business.cmdb.schedule.nameExists`         | A task with this name already exists in the tenant                                         |
+| `business.cmdb.schedule.descriptionTooLong` | Description exceeds 500 characters or contains control characters                          |
+| `business.cmdb.schedule.scriptRequired`     | No script was selected                                                                     |
+| `business.cmdb.schedule.hostsRequired`      | No target host was selected                                                                |
+| `business.cmdb.schedule.tooManyHosts`       | Target host count exceeds the 20-host limit                                                |
+| `business.cmdb.schedule.invalidHost`        | Host list contains zero or duplicate host IDs                                              |
+| `business.cmdb.schedule.cronInvalid`        | Cron expression is invalid (minimal five-field grammar and must have a valid next trigger) |
+| `business.cmdb.schedule.timezoneInvalid`    | IANA timezone is invalid                                                                   |
+| `business.cmdb.schedule.paramsTooLong`      | Script parameters exceed the 16 KiB limit                                                  |
+| `business.cmdb.schedule.busy`               | The task lease is held, so run-now is rejected                                             |
+| `business.cmdb.schedule.leaseLost`          | Lease loss during execution or reconciled orphan-run failure classification                |
+
+These keys carry only stable classifications and never return underlying SSH errors, command text, output, runtime parameter values, credentials or target addresses; run history stores only status/counts/duration/fixed summaries, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
+These keys carry only stable classifications and never return underlying SSH errors, command text, command/inspection output, credentials, host-key fingerprints or target addresses; runtime script parameter values, rendered commands and raw inspection DSL output are likewise never persisted to history/logs/Audit, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
+### 5.5 CMDB Phase 4 Batch 4 Agent Management Keys
+
+| Key                                 | Meaning                                                                            |
+| :---------------------------------- | :--------------------------------------------------------------------------------- |
+| `business.cmdb.agent.notFound`      | Agent was not found or is outside the current tenant scope                         |
+| `business.cmdb.agent.nameRequired`  | Agent name is empty                                                                |
+| `business.cmdb.agent.nameInvalid`   | Agent name contains invalid control characters                                     |
+| `business.cmdb.agent.nameTooLong`   | Agent name exceeds 100 characters                                                  |
+| `business.cmdb.agent.nameExists`    | An agent with this name already exists in the tenant                               |
+| `business.cmdb.agent.hostRequired`  | No bound host was selected                                                         |
+| `business.cmdb.agent.hostNotFound`  | Bound host does not exist, was deleted, or is outside the current tenant/DataScope |
+| `business.cmdb.agent.hostRetired`   | Retired hosts cannot bind an agent or receive agent reports                        |
+| `business.cmdb.agent.hostBound`     | This host is already bound to another agent                                        |
+| `business.cmdb.agent.statusInvalid` | Agent status is not active or disabled                                             |
+| `business.cmdb.agent.unauthorized`  | Agent token is missing, malformed, unknown, or invalidated by rotation/deletion    |
+| `business.cmdb.agent.disabled`      | Agent is disabled and cannot report                                                |
+| `business.cmdb.agent.reportInvalid` | Report payload is invalid (fields, lengths, components or resources out of bounds) |
+
+These keys carry only stable classifications and never return plaintext tokens, token hashes, credentials, host addresses or underlying errors; report bodies and tokens never enter Audit/logs, and 5-locale frontend resources/fallback and backend zh-CN/en-US seeds stay synchronized.
+
+### 5.6 CMDB Phase 4 Batch 5/6 Recording Replay and WinRM Keys
+
+| Key                                          | Meaning                                                                      |
+| :------------------------------------------- | :--------------------------------------------------------------------------- |
+| `business.cmdb.recording.notFound`           | Session recording does not exist or is outside the current tenant/host scope |
+| `business.cmdb.recording.replayFailed`       | Failed to decrypt the session recording content                              |
+| `business.cmdb.recording.disabled`           | Session recording is disabled (reserved classification)                      |
+| `business.cmdb.collect.winrmTimeout`         | Windows host WinRM inventory collection timed out                            |
+| `business.cmdb.collect.winrmAuthUnsupported` | Windows host WinRM collection supports username/password authentication only |
+
+Recording keys carry only stable classifications and never return ciphertext, plaintext terminal content, credentials or underlying errors; terminal content is encrypted on close, and list/detail/replay/Audit/logs never expose unauthorized content. WinRM collection keys never return passwords, credentials, host addresses or underlying transport errors; credentials are ephemeral. 5-locale frontend resources/fallback stay synchronized.
 
 ## 6. Change Rules
 

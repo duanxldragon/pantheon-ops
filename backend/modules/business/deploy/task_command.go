@@ -48,8 +48,8 @@ func (s *DeployService) validateActiveExecutionScope(ctx context.Context, task *
 	if task == nil || task.BusinessScopeID == 0 {
 		return errors.New("business.deploy.task.scopeRequired")
 	}
-	if s.bizScopeReader == nil {
-		return errors.New("business.bizscope.readerNotConfigured")
+	if !s.integrationOn("deploy.bizscope.scope") || s.bizScopeReader == nil {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	owner, err := s.bizScopeReader.GetActive(s.ownerContext(ctx), task.BusinessScopeID, scope)
 	if err != nil {
@@ -83,8 +83,8 @@ func (s *DeployService) validateExecutionHosts(ctx context.Context, task *Deploy
 	if task.TargetType == TargetTypeGroup && task.BusinessScopeID == 0 {
 		return ctx.Err()
 	}
-	if s.hostReader == nil {
-		return errors.New("business.cmdb.readerNotConfigured")
+	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	ids = common.NormalizeUint64IDs(ids)
 	if len(ids) == 0 {

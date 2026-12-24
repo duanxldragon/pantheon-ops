@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-21-ops-cmdb-phase4-agent",
+  "title": "CMDB Phase 4 第四批：Agent 管理",
+  "goal": "交付 CMDB Phase 4 第四批 Agent 管理：租户级 Agent 注册/绑定主机/一次性令牌签发与轮换/启停/删除、仅存令牌哈希与短提示、独立 Bearer Token + CSRF 双提交的单向只读上报端点、事务内复用主机状态机更新配置与连通性观测；配套迁移 000059、权限/菜单/五语言 i18n、requestlimits、metadata-only Audit、前端治理页面与接入说明、真实后端 smoke 与隔离真实上报验收和独立评审。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-21-ops-cmdb-phase4-schedule"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-agent.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    ".harness/tasks/2026-12-21-ops-cmdb-phase4-agent/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "后端 cmdb/agent：Agent 单表模型与迁移 000059；租户 CRUD/名称与主机唯一/主机存在且未退役校验；安全随机令牌仅存 SHA-256 哈希+提示，创建/轮换一次性返回；启停与删除；独立 Token 认证上报端点（Bearer + 平台 CSRF 双提交），严格 payload 校验，事务内锁定有效令牌行并复用 host 事务方法更新配置/连通性；管理路由 metadata-only Audit + SafeMetadata，上报路由 metadata-only Audit 不读请求体。",
+      "host 包最小 ApplyAgentReportTx：在调用方事务内按租户更新绑定主机允许字段、reachable/observedAt/state_version 与状态计算，复用 hostStatusFromState 与校验。",
+      "迁移 000059 双副本+overlay businessMigrations；权限 agent:view/create/update/delete；菜单/组件白名单/五语言 locale+fallback 与 seed；requestlimits 与管理/上报 metadata-only Audit；创建/更新额外要求 host:view。",
+      "前端 Agent 页面/筛选/表格/治理汇总/创建编辑弹窗/一次性令牌与接入说明弹窗/轮换启停删除/权限隐藏/1440 与 390；后端/前端单测、真实后端 smoke 扩展、本地隔离真实上报验收、文档/证据与独立只读评审。"
+    ],
+    "out": [
+      "堡垒机录屏回放、Windows WinRM（后续阶段）。",
+      "平台级通用 Agent/部署执行协议；不修改 pantheon-base；不引入新依赖；不操作共享靶机；不提交未跟踪用户任务书。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/cmdb/agent/{model.go,dto.go,token.go,service.go,handler.go,service_test.go,handler_test.go}",
+      "backend/modules/business/cmdb/migrations/000059_cmdb_agent_management.up.sql",
+      "backend/modules/business/cmdb/migrations/000059_cmdb_agent_management.down.sql",
+      "backend/pkg/database/migrations/000059_cmdb_agent_management.up.sql",
+      "backend/pkg/database/migrations/000059_cmdb_agent_management.down.sql",
+      "backend/modules/business/cmdb/host/host_agent_test.go",
+      "frontend/src/modules/business/cmdb/agent/{index.ts,api.ts,agentDsl.ts,CmdbAgentList.tsx,CmdbAgentFormModal.tsx,CmdbAgentTokenModal.tsx}",
+      "frontend/tests/unit/business/cmdb/agentDsl.test.ts",
+      "frontend/tests/unit/business/cmdb/agentApi.test.ts",
+      "docs/reviews/cmdb/CMDB-PHASE4-AGENT-MANAGEMENT-DESIGN.md",
+      ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/{commands.json,summary.md,review.md,isolated-agent-summary.json,isolated-agent-acceptance.mjs,verify-slice-report.json,ui/*.png}"
+    ],
+    "modify": [
+      "backend/modules/business/cmdb/{remote_access.go,permission_routes.go,request_limits.go,remote_audit.go,module.go,permission_routes_test.go,permission_route_actions_test.go,request_limits_test.go,remote_audit_test.go,seeds_test.go}",
+      "backend/modules/business/cmdb/host/{host_state.go,host_service.go}",
+      "business-overlay.json",
+      "backend/modules/system/iam/menu/business_overlay_component_registry.go",
+      "frontend/src/core/router/businessOverlayComponentRegistry.ts",
+      "frontend/src/modules/business/cmdb/{index.ts,cmdb.css}",
+      "frontend/src/modules/business/cmdb/locales/*.json",
+      "frontend/src/i18n/resources/business/*.ts",
+      "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",
+      "docs/designs/BUSINESS_CMDB_MODULE_DESIGN*.md",
+      "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX*.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/** (except Ops business overlay allowlist backend/modules/system/iam/menu/business_overlay_component_registry.go for business/cmdb/agent/CmdbAgentList)",
+      "foundation-release.lock.json",
+      "历史归档 evidence",
+      "未跟踪的 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "implementationNotes": [
+    "Agent 令牌 pantheon_ca_ + 32 字节随机 base64url；DB 仅存 SHA-256 十六进制哈希和短提示；列表/详情/日志/Audit 永不回显明文或哈希；创建/轮换一次性返回明文。",
+    "上报路由独立挂载于 /api/v1 根组 /business/cmdb/agent/report，使用 Bearer Token 认证并需满足 Base 全局 CSRF 双提交；上报事务锁有效 Agent 行，复用 host.ApplyAgentReportTx 更新绑定主机允许字段/连通性/状态版本，再更新 last_report_at/last_agent_version/report_count；禁用/轮换/删除后旧令牌即时失效。",
+    "上报只接收允许的主机配置字段与组件 name/version，跳过标签/归属/生命周期/凭据/IP/来源；服务端 UTC 观测时间；payload 64 KiB 与组件≤100 唯一名称。",
+    "创建/更新校验主机属于当前租户且未退役，名称租户内唯一，一主机一 Agent；处理器额外要求 host:view；全部 Agent 路由 metadata-only Audit，管理 SafeMetadata 租户/操作者，上报 SafeMetadata 租户。",
+    "迁移 000059 双副本进入 overlay businessMigrations；组件白名单仅追加 agent 页面键；不修改 Base 或共享系统域逻辑。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/shared/remoteaccess ./modules/business/cmdb/...",
+      "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/shared/remoteaccess/... ./modules/business/cmdb/...",
+      "cd frontend && npm run type-check && npm run lint && npx vitest run tests/unit/business/cmdb && npm run build",
+      "$env:VITEST_MAX_WORKERS='4'; node scripts/verify-slice.mjs --infra local --scope cmdb --report .tmp/verify-slice-cmdb-phase4-agent.json",
+      "node .tmp/isolated-agent-acceptance.mjs"
+    ],
+    "runtimeEvidence": [
+      "后端真实 MySQL 测试覆盖 Agent CRUD/租户隔离/名称与主机唯一/令牌哈希与一次返回/轮换/启停/删除、Token 上报事务校验/字段边界/主机状态与连通性更新/旧令牌失效/跨租户、处理器权限矩阵与 Audit 归因/无 body。",
+      "真实后端 Playwright CMDB smoke 覆盖 Agent 页面、创建/一次性令牌弹窗、真实上报更新主机、轮换/禁用/删除、受限角色只读、1440/390 截图与 console error 断言。",
+      "本地真实后端隔离验收覆盖 Bearer Token + CSRF 双提交上报、缺失/错误令牌/禁用/轮换/删除失效、跨租户隔离、Audit 请求体不读取与清理。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/",
+    "reviewPath": ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅在 pantheon-ops 业务域实现 CMDB Agent 管理与单向只读上报，复用既有主机状态机/租户作用域/Base 契约，不修改 Base。",
+    "reviewerPosture": [
+      "只读核对令牌生成/存储/一次性展示/轮换/禁用/删除失效、Token 上报认证/CSRF/事务原子性/字段白名单/主机状态更新、跨租户隔离与 payload 边界。",
+      "核对权限复用与 host:view 额外要求、租户隔离、requestlimits、metadata-only Audit、迁移/overlay 与五语言/seed 同步、无 Base/共享系统域逻辑改动。",
+      "核对前端 Agent 页面/表单/令牌弹窗/接入说明/权限隐藏/390 无溢出、单测/smoke/隔离验收证据真实性与边界。"
+    ]
+  },
+  "humanGates": [
+    "维护者已同意按顺序交付 Phase 4 各阶段，本任务为第 4 阶段（Agent 管理）；准入卡 Open Questions: none 经 check:intake 通过。"
+  ],
+  "acceptanceCriteria": [
+    "A1 后端 Agent 注册/CRUD/绑定校验/令牌哈希与一次性返回/轮换/启停/删除、Token 上报事务更新主机配置与连通性、跨租户/失效令牌/非法 payload 防护完成，复用 host 状态机与校验。",
+    "A2 迁移 000059 双副本+overlay、权限/菜单/组件白名单/五语言 i18n+seed、requestlimits、metadata-only Audit 与 SafeMetadata 完整；无 Base/系统域逻辑改动；明文令牌不落库/日志/Audit。",
+    "A3 前端 Agent 页面/创建编辑/一次性令牌与接入说明弹窗/轮换启停删除/权限隐藏完整，1440/390 无溢出且无原始 i18n key。",
+    "A4 后端 CGO -race、前端 type-check/lint/unit/build、verify:slice 全绿、本地隔离真实上报验收与 harness/overlay/drift/boundary/encoding 门禁全绿。",
+    "A5 独立只读评审无未解决 P0/P1/P2；残留 gap 显式记录。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-21-ops-cmdb-phase4-agent/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-21-ops-cmdb-phase4-agent.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/",
+    "summaryFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-21-ops-cmdb-phase4-agent/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-agent/plan.md",
+      ".harness/tasks/2026-12-21-ops-cmdb-phase4-agent/EXECUTION_QUEUE.md"
+    ]
+  }
+}

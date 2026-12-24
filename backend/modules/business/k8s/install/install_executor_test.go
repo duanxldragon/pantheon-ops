@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
@@ -23,12 +25,24 @@ import (
 func TestInstallRegisterRoutesAndAsyncExecutor(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db := testmysql.Open(t)
-	if err := db.AutoMigrate(&Install{}); err != nil {
+	if err := db.AutoMigrate(&Install{}, &host.Host{}, &group.Group{}); err != nil {
 		t.Fatalf("migrate: %v", err)
+	}
+	if err := db.Create(&host.Host{
+		TenantID:       7,
+		Hostname:       "node-01",
+		IP:             "10.0.1.10",
+		SSHPort:        22,
+		OS:             "linux",
+		Status:         host.HostLifecyclePending,
+		LifecycleState: host.HostLifecyclePending,
+		StateVersion:   1,
+	}).Error; err != nil {
+		t.Fatalf("seed host: %v", err)
 	}
 
 	clientset := fake.NewSimpleClientset()
-	svc := NewInstallService(db, nil)
+	svc := NewInstallService(db, host.NewHostService(db))
 	svc.clientsetFactory = func(_ context.Context, _ *tenant.Context, _ uint64, _ *common.DataScopeReq) (kubernetes.Interface, error) {
 		return clientset, nil
 	}
@@ -92,5 +106,40 @@ data:
 	router.ServeHTTP(logsRec, logsReq)
 	if logsRec.Code != http.StatusOK || !strings.Contains(logsRec.Body.String(), `"status":"succeeded"`) || !strings.Contains(logsRec.Body.String(), `"progress":100`) {
 		t.Fatalf("unexpected logs response: HTTP %d %s", logsRec.Code, logsRec.Body.String())
+	}
+}
+
+func TestInstallCreateReturnsIntegrationDisabledWhenCMDBUnavailable(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&Install{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	body, _ := json.Marshal(CreateInstallRequest{
+		ClusterCode: "prod-01",
+		HostIP:      "10.0.1.10",
+		InstallType: "k3s",
+	})
+	for i, svc := range []*InstallService{
+		NewInstallService(db, nil),
+		func() *InstallService {
+			gated := NewInstallService(db, host.NewHostService(db))
+			gated.SetIntegrationEnabledChecker(func(string) bool { return false })
+			return gated
+		}(),
+	} {
+		router := gin.New()
+		router.Use(func(c *gin.Context) {
+			tenant.SetGin(c, &tenant.Context{TenantID: 7, Mode: tenant.ModeMulti, ResolvedBy: tenant.ResolvedByHeader})
+			c.Next()
+		})
+		svc.RegisterRoutes(router.Group("/api/v1/business/k8s"))
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/business/k8s/installs", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(rec, req)
+		if !strings.Contains(rec.Body.String(), `"code":403`) || !strings.Contains(rec.Body.String(), "business.module_governance.integration_disabled") {
+			t.Fatalf("case %d: expected integration_disabled envelope, got HTTP %d %s", i, rec.Code, rec.Body.String())
+		}
 	}
 }

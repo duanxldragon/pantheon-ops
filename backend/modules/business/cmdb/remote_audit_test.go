@@ -13,11 +13,16 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/internal/middleware"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/agent"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/batch"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/command"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/filemanager"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/history"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/inspection"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/recording"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/schedule"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/script"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/webshell"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/auditpolicy"
@@ -64,6 +69,12 @@ func TestRemoteAuditRoutesAreMetadataOnly(t *testing.T) {
 	command.NewHandler(nil).RegisterRoutes(group)
 	inspection.NewHandler(nil).RegisterRoutes(group)
 	history.NewHandler(nil).RegisterRoutes(group)
+	batch.NewHandler(nil).RegisterRoutes(group)
+	script.NewHandler(nil).RegisterRoutes(group)
+	schedule.NewHandler(nil).RegisterRoutes(group)
+	agent.NewHandler(nil).RegisterRoutes(group)
+	agent.NewHandler(nil).RegisterReportRoute(routeEngine.Group("/api/v1"))
+	recording.NewHandler(nil).RegisterRoutes(group)
 
 	ensureRemoteAuditRoutes(t)
 	if err := auditpolicy.ValidateRoutes(routeEngine.Routes()); err != nil {
@@ -266,6 +277,81 @@ func TestDownloadHandlerPersistsMetadataAttributionAndSuccessOutcome(t *testing.
 	}
 }
 
+func TestScriptRoutesAuditDoesNotReadOrPersistParameterBodies(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const sentinel = "script-param-secret-sentinel-must-not-enter-audit"
+	for _, tc := range []struct {
+		name        string
+		routePath   string
+		requestPath string
+		body        string
+		title       string
+	}{
+		{
+			name: "run script", routePath: "/api/v1/business/cmdb/hosts/:id/scripts/commands/:scriptId",
+			requestPath: "/api/v1/business/cmdb/hosts/42/scripts/commands/9",
+			body:        `{"params":{"value":"` + sentinel + `"}}`, title: "cmdb.script.run.command.title",
+		},
+		{
+			name: "create script", routePath: "/api/v1/business/cmdb/scripts",
+			requestPath: "/api/v1/business/cmdb/scripts",
+			body:        `{"key":"audit-demo","name":"Audit","kind":"command","body":"echo ` + sentinel + `"}`,
+			title:       "cmdb.script.create.title",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+			engine.Use(func(c *gin.Context) {
+				c.Set("userID", uint64(7))
+				tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+				c.Next()
+			})
+			engine.POST(tc.routePath, func(c *gin.Context) {
+				common.SetAuditMetadata(c, tc.title, common.BusinessOther)
+				common.Success(c, gin.H{"ok": true})
+			})
+			body := &readCountingBody{reader: strings.NewReader(tc.body)}
+			req := httptest.NewRequest(http.MethodPost, tc.requestPath, body)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Request-ID", "script-audit-"+strings.ReplaceAll(tc.name, " ", "-"))
+			recorder := httptest.NewRecorder()
+			engine.ServeHTTP(recorder, req)
+			if recorder.Code != http.StatusOK || body.reads != 0 {
+				t.Fatalf("status=%d reads=%d", recorder.Code, body.reads)
+			}
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			middleware.ShutdownOperationLog(shutdownCtx)
+			cancel()
+			requestID := recorder.Header().Get(common.HeaderRequestID)
+			var row middleware.SystemLogOper
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+				if err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("script audit row not written: %v", err)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			serialized := strings.Join([]string{row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg}, "|")
+			if strings.Contains(serialized, sentinel) {
+				t.Fatal("script parameter body leaked into Base Audit operation log")
+			}
+			if row.OperURL != tc.routePath {
+				t.Fatalf("unexpected audit route template: %q", row.OperURL)
+			}
+		})
+	}
+}
+
 func TestCommandRequestAuditDoesNotReadOrPersistCommandBody(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ensureRemoteAuditRoutes(t)
@@ -325,5 +411,128 @@ func TestCommandRequestAuditDoesNotReadOrPersistCommandBody(t *testing.T) {
 	}
 	if row.OperURL != "/api/v1/business/cmdb/hosts/:id/commands" {
 		t.Fatalf("unexpected command audit route template: %q", row.OperURL)
+	}
+}
+
+func TestBatchCommandRequestAuditDoesNotReadOrPersistCommandBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const sentinel = "batch-command-secret-sentinel-must-not-enter-audit"
+	engine := gin.New()
+	engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", uint64(7))
+		tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+		c.Next()
+	})
+	engine.POST("/api/v1/business/cmdb/hosts/batch/commands", func(c *gin.Context) {
+		common.SetAuditMetadata(c, "cmdb.host.batch.command.title", common.BusinessOther)
+		common.Success(c, gin.H{"requested": 1})
+	})
+
+	body := &readCountingBody{reader: strings.NewReader(`{"hostIds":[5],"command":"` + sentinel + `"}`)}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/business/cmdb/hosts/batch/commands", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Request-ID", "batch-command-audit-body-test")
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("unexpected batch command audit response status: %d", recorder.Code)
+	}
+	if body.reads != 0 {
+		t.Fatalf("legacy audit middleware read batch command body %d time(s)", body.reads)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	middleware.ShutdownOperationLog(shutdownCtx)
+	cancel()
+	requestID := recorder.Header().Get(common.HeaderRequestID)
+	if requestID == "" {
+		t.Fatal("response missing server request id")
+	}
+	var row middleware.SystemLogOper
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("batch command metadata audit row not written: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	serialized := strings.Join([]string{
+		row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg, row.OperName, row.RequestID,
+	}, "|")
+	if strings.Contains(serialized, sentinel) {
+		t.Fatal("batch command text leaked into Base Audit operation log")
+	}
+	if row.OperURL != "/api/v1/business/cmdb/hosts/batch/commands" {
+		t.Fatalf("unexpected batch command audit route template: %q", row.OperURL)
+	}
+}
+
+func TestAgentReportAuditDoesNotReadOrPersistTokenOrBody(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ensureRemoteAuditRoutes(t)
+	db := testmysql.Open(t)
+	if err := db.AutoMigrate(&middleware.SystemLogOper{}); err != nil {
+		t.Fatalf("migrate operation log: %v", err)
+	}
+	const tokenSentinel = "agent-bearer-token-sentinel-must-not-enter-audit"
+	const bodySentinel = "agent-report-body-sentinel-must-not-enter-audit"
+	engine := gin.New()
+	engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+	engine.POST("/api/v1/business/cmdb/agent/report", func(c *gin.Context) {
+		auditpolicy.SetMetadata(c, auditpolicy.SafeMetadata{TenantID: 101, ActorID: 0})
+		common.Success(c, gin.H{"reported": true})
+	})
+	body := &readCountingBody{reader: strings.NewReader(`{"agentVersion":"` + bodySentinel + `","os":"linux"}`)}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/business/cmdb/agent/report", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tokenSentinel)
+	req.Header.Set("X-Request-ID", "agent-report-audit-test")
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("unexpected agent report audit response status: %d", recorder.Code)
+	}
+	if body.reads != 0 {
+		t.Fatalf("legacy audit middleware read agent report body %d time(s)", body.reads)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	middleware.ShutdownOperationLog(shutdownCtx)
+	cancel()
+	requestID := recorder.Header().Get(common.HeaderRequestID)
+	if requestID == "" {
+		t.Fatal("response missing server request id")
+	}
+	var row middleware.SystemLogOper
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("agent report metadata audit row not written: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	serialized := strings.Join([]string{
+		row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg, row.OperName, row.RequestID,
+	}, "|")
+	if strings.Contains(serialized, tokenSentinel) || strings.Contains(serialized, bodySentinel) {
+		t.Fatal("agent token or report body leaked into Base Audit operation log")
+	}
+	if row.OperURL != "/api/v1/business/cmdb/agent/report" {
+		t.Fatalf("unexpected agent report audit route template: %q", row.OperURL)
+	}
+	if row.TenantID != 101 || !strings.Contains(row.OperParam, `"tenantId":101`) {
+		t.Fatalf("agent report audit tenant attribution mismatch: tenant=%d param=%s", row.TenantID, row.OperParam)
 	}
 }

@@ -103,6 +103,8 @@ func parseClientControl(raw []byte, maxInput int) (clientControl, bool) {
 func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remoteaccess.Limits) {
 	writer := &wsWriter{conn: conn, writeWait: limits.WriteWait}
 	shell := handle.Shell
+	recording := handle.Recording
+	recordedAt := time.Now()
 	done := make(chan struct{})
 	var closeOnce sync.Once
 	closeAll := func() {
@@ -115,6 +117,11 @@ func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remo
 		})
 	}
 	defer closeAll()
+	defer func() {
+		if recording != nil {
+			recording.Close("bridge_closed")
+		}
+	}()
 
 	conn.SetReadLimit(limits.WSReadLimit)
 	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
@@ -134,6 +141,9 @@ func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remo
 		for {
 			n, err := shell.Read(buffer)
 			if n > 0 {
+				if recording != nil {
+					recording.OnOutput(time.Since(recordedAt), string(buffer[:n]))
+				}
 				if writeErr := writer.writeMessage(websocket.BinaryMessage, buffer[:n]); writeErr != nil {
 					return
 				}
@@ -197,10 +207,16 @@ readLoop:
 		}
 		switch message.Type {
 		case "input":
+			if recording != nil {
+				recording.OnInput(time.Since(recordedAt), message.Data)
+			}
 			if _, writeErr := shell.Write([]byte(message.Data)); writeErr != nil {
 				break readLoop
 			}
 		case "resize":
+			if recording != nil {
+				recording.OnResize(time.Since(recordedAt), message.Cols, message.Rows)
+			}
 			if resizeErr := shell.Resize(message.Cols, message.Rows); resizeErr != nil {
 				break readLoop
 			}

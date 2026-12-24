@@ -17,7 +17,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	bizscope "github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/credential"
@@ -40,6 +39,7 @@ type DeployService struct {
 	cmdbCapability           cmdb.DeployCMDBCapability
 	bizScopeReader           bizcap.BizScopeReader
 	hostReader               bizcap.CMDBHostReader
+	integrationEnabled       func(string) bool
 	serviceState             bizcap.ServiceInstanceStateApplier
 	serviceStateTransaction  func(*gorm.DB) bizcap.ServiceInstanceStateApplier
 	serviceReader            service.Reader
@@ -170,9 +170,6 @@ func NewDeployService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, rea
 	if len(readers) > 0 {
 		bizScopeReader = readers[0]
 	}
-	if bizScopeReader == nil {
-		bizScopeReader = bizscope.NewService(db)
-	}
 	hostReader, _ := cmdbCapability.(bizcap.CMDBHostReader)
 	service := &DeployService{
 		db:               db,
@@ -212,6 +209,18 @@ func (s *DeployService) inheritTenant(inner *DeployService) *DeployService {
 // SetAsyncExecution enables the same-process durable worker used by production
 // module wiring. Tests can leave it disabled to exercise execution inline.
 func (s *DeployService) SetAsyncExecution(enabled bool) { s.asyncExecution = enabled }
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (s *DeployService) SetIntegrationEnabledChecker(checker func(string) bool) {
+	s.integrationEnabled = checker
+}
+
+func (s *DeployService) integrationOn(integrationID string) bool {
+	if s == nil || s.integrationEnabled == nil {
+		return true
+	}
+	return s.integrationEnabled(integrationID)
+}
 
 // SetExecutor replaces the remote execution provider. A nil provider restores
 // the SSH provider used by this module.
@@ -636,8 +645,11 @@ func (s *DeployService) resolveDeployScopeName(businessScopeID uint64, targetIDs
 	if businessScopeID == 0 {
 		return "", errors.New("business.deploy.task.scopeRequired")
 	}
-	if s.bizScopeReader == nil {
-		return "", errors.New("business.bizscope.readerNotConfigured")
+	if !s.integrationOn("deploy.bizscope.scope") || s.bizScopeReader == nil {
+		return "", errors.New("business.module_governance.integration_disabled")
+	}
+	if !s.integrationOn("deploy.cmdb.hosts") || s.cmdbCapability == nil {
+		return "", errors.New("business.module_governance.integration_disabled")
 	}
 	scope, err := s.bizScopeReader.GetActive(s.requestContext(), businessScopeID, dataScope)
 	if err != nil {
@@ -770,8 +782,8 @@ func (s *DeployService) verifyScopedQueryHostVisible(hostID uint64, dataScope *c
 	if !requiresScopedTaskVisibility(dataScope) {
 		return true, nil
 	}
-	if s.hostReader == nil {
-		return false, errors.New("business.cmdb.readerNotConfigured")
+	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+		return false, errors.New("business.module_governance.integration_disabled")
 	}
 	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: []uint64{hostID}, DataScope: dataScope})
 	if err != nil {
@@ -3504,8 +3516,8 @@ func (s *DeployService) loadVisiblePhysicalHostSet(hostIDs []uint64, dataScope *
 	if len(hostIDs) == 0 {
 		return visibleHosts, nil
 	}
-	if s.hostReader == nil {
-		return nil, errors.New("business.cmdb.readerNotConfigured")
+	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: dataScope})
 	if err != nil {
@@ -3599,8 +3611,8 @@ func (s *DeployService) taskHasVisibleTaskHost(taskID uint64, dataScope *common.
 	if taskHostCount == 0 {
 		return false, false, nil
 	}
-	if s.hostReader == nil {
-		return false, true, errors.New("business.cmdb.readerNotConfigured")
+	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+		return false, true, errors.New("business.module_governance.integration_disabled")
 	}
 	var taskHosts []DeployTaskHost
 	if err := s.db.Where(taskIDWhereClause, taskID).Find(&taskHosts).Error; err != nil {

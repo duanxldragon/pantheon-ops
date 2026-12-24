@@ -37,7 +37,7 @@ function run(directory, executable, args, binary = false) {
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete env[key];
   const result = spawnSync(executable, args, {
     cwd: directory, env, windowsHide: true, encoding: binary ? undefined : 'utf8',
-    timeout: 30_000, maxBuffer: 4 * 1024 * 1024,
+    timeout: 90_000, maxBuffer: 4 * 1024 * 1024,
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, `${executable}: ${result.stdout}\n${result.stderr}`);

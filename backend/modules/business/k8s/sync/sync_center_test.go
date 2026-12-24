@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
@@ -256,6 +257,7 @@ func TestK8sSkeletonDiscoveryExcludesPodsAndEventsAndPreservesPlatformOwnershipA
 		t.Fatalf("AutoMigrate cmdb/bizscope: %v", err)
 	}
 	eng := NewSyncEngine(db, nil, nil)
+	eng.SetHostDiscoveryCapability(cmdb.NewDeployCMDBCapability(db))
 	if err := eng.Migrate(); err != nil {
 		t.Fatalf("Migrate sync tables: %v", err)
 	}
@@ -524,6 +526,7 @@ func TestStage5VMAndMiddlewareAdaptersPreservePlatformAuthoritativeFields(t *tes
 		t.Fatalf("AutoMigrate host: %v", err)
 	}
 	eng := NewSyncEngine(db, nil, nil)
+	eng.SetHostDiscoveryCapability(cmdb.NewDeployCMDBCapability(db))
 	if err := eng.Migrate(); err != nil {
 		t.Fatalf("Migrate sync: %v", err)
 	}
@@ -563,7 +566,7 @@ func TestStage5VMAndMiddlewareAdaptersPreservePlatformAuthoritativeFields(t *tes
 		t.Fatalf("seed host: %v", err)
 	}
 
-	eng.RegisterAdapter(NewVMProbeAdapter(db, VMProbeConfig{
+	eng.RegisterAdapter(NewVMProbeAdapter(cmdb.NewDeployCMDBCapability(db), VMProbeConfig{
 		Timeout:         2 * time.Second,
 		AllowedPorts:    []int{22},
 		AllowPrivateIPs: true,

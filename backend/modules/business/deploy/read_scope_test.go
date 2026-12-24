@@ -22,7 +22,7 @@ import (
 func mixedReadFixture(t *testing.T) (*gorm.DB, *DeployService, DeployTask, []DeployTaskHost, []DeployTaskStep) {
 	t.Helper()
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	task := DeployTask{Name: "mixed-read", Status: TaskStatusRunning}
 	mustCreate := func(value any) {
 		t.Helper()
@@ -201,7 +201,7 @@ func TestReviewRetryExhaustedPreservesAllFacts(t *testing.T) {
 
 func runRetryExhaustedPreservesFactsCase(t *testing.T, versioned bool) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	view, hostID := seedExhaustedRetryTaskFixture(t, db, svc)
 	before, _ := json.Marshal(view)
 

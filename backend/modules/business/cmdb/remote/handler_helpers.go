@@ -8,6 +8,8 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/remoteaccess"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/shared/tenantcontext"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
+	"github.com/duanxldragon/pantheon-base/backend/pkg/permissionroutes"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 
 	"github.com/gin-gonic/gin"
@@ -52,6 +54,22 @@ func RequestIdentity(c *gin.Context) (tenantID, userID uint64, ctx context.Conte
 	return tenantCtx.TenantID, actorID, tenantcontext.With(c.Request.Context(), tenantCtx), true
 }
 
+// AuthorizeRequest validates caller identity for a host-independent batch
+// route and records tenant/actor attribution for metadata-only Base Audit.
+func AuthorizeRequest(c *gin.Context) (HostRequest, bool) {
+	tenantID, userID, ctx, validIdentity := RequestIdentity(c)
+	if !validIdentity {
+		common.Fail(c, common.CodeForbidden, MsgPermissionDenied)
+		return HostRequest{}, false
+	}
+	SetSafeAuditIdentity(c, tenantID, userID)
+	return HostRequest{
+		TenantID: tenantID,
+		UserID:   userID,
+		Context:  ctx,
+	}, true
+}
+
 // AuthorizeHost validates the host route parameter and caller identity, then
 // records tenant/actor attribution for metadata-only Base Audit. It writes the
 // unified error envelope and returns false when validation fails.
@@ -73,6 +91,36 @@ func AuthorizeHost(c *gin.Context) (HostRequest, bool) {
 		HostID:   hostID,
 		Context:  ctx,
 	}, true
+}
+
+// AllowsPermission reports whether the current request's authenticated role
+// set holds any Casbin API policy generated for the given business permission
+// key. It is used by business handlers that must enforce an additional
+// least-privilege permission beyond the route-level binding.
+func AllowsPermission(c *gin.Context, permissionKey string) bool {
+	if c == nil || database.Enforcer == nil {
+		return false
+	}
+	routes := permissionroutes.Lookup(permissionKey)
+	if len(routes) == 0 {
+		return false
+	}
+	roleKeys := common.GetRoleKeys(c)
+	if len(roleKeys) == 0 {
+		roleKeys = []string{"guest"}
+	}
+	tenantCtx := tenant.FromGin(c)
+	for _, roleKey := range roleKeys {
+		for _, subject := range tenant.CasbinDomainPolicySubjects(roleKey, tenantCtx) {
+			for _, route := range routes {
+				allowed, err := database.Enforcer.Enforce(subject, route.Path, route.Method)
+				if err == nil && allowed {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // ErrorKey extracts a stable business, validation or remote error key from an
