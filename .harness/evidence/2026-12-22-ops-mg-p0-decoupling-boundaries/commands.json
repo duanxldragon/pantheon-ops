@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-decoupling-boundaries",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "Grep/Read cmdb host model/service/import-export/capability 与 bizscope service/handler",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "P0-4 核查 BusinessScopeID 可空/0 语义、创建/更新/导入/同步/批量是否强制 BizScope、列表详情过滤、VisibleIDs 调用方（仅 credential）、ListByBusinessScope/ListAvailable 调用方、绑定解绑职责、HasBusinessScopeReferences 保护、HostRef 投影、历史兼容；回答 5 个设计问题。"
+    },
+    {
+      "command": "Grep/Read k8s InitK8sModule、install、sync/infra_adapters、cluster、lineage 与各子目录构造函数",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "P0-5 确认核心子目录不依赖 CMDB；install 持有 *host.HostService；sync VMProbeAdapter 直接写 biz_cmdb_host；BizScope 仅用于 cluster 归属校验与 sync 血缘名称；回答 6 个设计问题并列出必须显式标注依赖的子功能。"
+    },
+    {
+      "command": "Grep/Read frontend ModuleConfig/businessOverlay/modules.ts/businessOverlayComponentRegistry/useLayoutMenu 与 overlay generator",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "P0-7 确认路由静态聚合、无后端模块状态门控；发现 business-overlay.json components 33 条 vs 前端 registry/后端白名单各 36 条（缺 cmdb script/schedule/agent 三键）与前端双聚合入口不一致；回答 7 个问题。"
+    },
+    {
+      "command": "Read contracts/business_runtime_settings.go、system/config/setting/*、system/business_runtime_settings.go 与 business 环境变量",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "P0-8 确认 Base Business Runtime Settings 为只读、非公开、非加密、无写入/版本契约；Ops 当前无业务模块注册；cmdb.ssh.* 已有 ConfigReader 接缝；按配置类型表给出归属结论与 Base-first 建议。"
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md && node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/commands.json && node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/review.md",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "写入本 evidence 后待复跑；预期 exit 0。"
+    }
+  ],
+  "knownGaps": [
+    "独立只读 Reviewer 子代理因执行器分类器间歇不可用未取得回执，登记为显式 review gap。",
+    "harness 门禁在 P0 只读快照时未取得退出码，收口复跑。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

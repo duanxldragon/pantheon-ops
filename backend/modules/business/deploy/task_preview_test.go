@@ -25,7 +25,7 @@ func previewFixture(t *testing.T, selected bool) (*gorm.DB, *DeployService, *Tas
 		t.Fatal(err)
 	}
 	reader := bizscope.NewService(db)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db, reader), reader)
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db, reader), reader)
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "preview-host", "10.40.9.1")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{Name: "preview-package", Version: "2.0.0", InstallCommand: "echo install", Status: PackageStatusEnabled}, "1")
 	if err != nil {

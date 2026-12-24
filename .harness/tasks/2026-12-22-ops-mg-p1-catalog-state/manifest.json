@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p1-catalog-state",
+  "title": "P1-1~P1-5 Ops 模块治理模型：Catalog、状态、依赖校验、集成配置与存储迁移",
+  "goal": "建立 Ops 内置模块的唯一稳定描述来源（Module Catalog），区分 desired/runtime 状态，实现保存与启动双校验的依赖校验器、独立模块集成配置模型，并按 P0/ADR 决策完成存储与迁移。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "parentTask": "2026-12-22-ops-module-governance",
+  "dependencies": [
+    "2026-12-22-ops-mg-p0-adr"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p1-catalog-state.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "business-overlay.json",
+    "backend/modules/business/opsinit/opsinit.go",
+    "backend/modules/business/capability/capability.go"
+  ],
+  "scope": {
+    "in": [
+      "P1-1 Module Catalog：模块描述（ID/名称/描述/分类/RequiredModules/OptionalModules/Provides/Requires/CanDisable/Scope 等按现有代码风格确定），ID 稳定唯一、无敏感信息、与真实装配入口一致；仅编译期代码控制入口，不支持数据库记录任意装载或反射加载；依赖可静态校验；内部支撑模块 CanDisable=false 或不进入用户可见 Catalog；放置路径经 P0/ADR 确认属于 Ops-owned 路径。",
+      "P1-2 状态模型：desired state（enabled/disabled）与 runtime state（starting/active/blocked/failed/restart_required 等）分离；状态字段包含 module_id、desired_state、runtime_state、config_version、last_started_at、last_error_code、last_error_message（脱敏）、restart_required、dependency_status、updated_by/updated_at（或复用审计）。",
+      "P1-3 依赖校验器：保存时校验模块 ID 存在、允许停用、必需依赖启用、循环依赖、互斥模块、可选集成前置模块、不可中断任务（如确有需要）、部署模式冲突；启动时再次校验；返回稳定错误 key 与清晰原因。",
+      "P1-4 模块集成配置模型：integration_id、source_module、target_module、capability、enabled、required/optional、config_schema_version、config_scope、validation_status、last_validation_error、changed_by/changed_at；按 P0/ADR 校正集成 ID；不提供含义模糊的 enableIntegration。",
+      "P1-5 配置存储与迁移：优先评估复用 Base 业务运行时设置；仅在 P0 证明不适合时设计 Ops 专用表（期望状态/集成配置/配置版本变更记录），放在真实 Ops-owned migration 目录并登记 business-overlay.json，遵守编号与 up/down 成对规范，不修改 Base migration、不重编号已发布迁移，升级兼容且默认保持现有生产行为。"
+    ],
+    "out": [
+      "实现设置入口 UI、组合根改造或模块业务解耦（由后续子任务承接）；",
+      "运行时热卸载 Go 模块；反射式任意包加载；",
+      "停用即删表/删数据/删源码；",
+      "把模块启停写入 Base system/dynamicmodule 或复制 Base System Settings CRUD；",
+      "修改 pantheon-base 或 foundation-release.lock.json。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "backend/modules/business/<governance-path>/（以 P0/ADR-003 确认的 Ops-owned 路径为准，含 catalog/state/validator/integration 模型与单元测试）",
+      "backend/modules/business/<governance-path>/migrations/0000NN_*.{up,down}.sql（仅当 ADR-004 证明需要 Ops 专用表）",
+      "backend/pkg/database/migrations/0000NN_*.{up,down}.sql（对应生成副本，若新增迁移）",
+      "docs/reviews/module-governance/MODULE-GOVERNANCE-MODEL-DESIGN.md（或 P0 约定的设计文档路径）",
+      ".harness/tasks/2026-12-22-ops-mg-p1-catalog-state/intake-card.md",
+      ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [
+      "business-overlay.json（仅当新增 Ops-owned 路径或迁移）",
+      ".business-overlay-report.json",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件（不修改、不重编号）",
+      "docs/reviews/pantheon-ops-module-governance-taskbook.md（只读输入）",
+      "历史归档 evidence",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "behaviour",
+      "architecture-fitness",
+      "maintainability",
+      "runtime-quality",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 Module Catalog 与 P0 模块清单/真实装配入口一致，ID 唯一稳定，内部支撑模块不可被用户停用；无反射加载。",
+    "A2 desired/runtime 状态分离，数据库 enabled 不会直接显示为 active；restart_required 与脱敏错误字段完整。",
+    "A3 依赖校验器在保存与启动均执行，覆盖 ID 存在、不可停用、必需依赖、循环依赖、互斥、可选集成前置与冲突；错误清晰稳定。",
+    "A4 集成配置为独立模型，覆盖任务书 P1-4 字段，校验目标模块启用与能力前置。",
+    "A5 存储/迁移按 ADR-004 落地：复用 Base 或 Ops 表；迁移双副本与 overlay 登记；up/down 成对；默认配置保持现有行为；不修改 Base。",
+    "A6 单元测试覆盖 Catalog 唯一性、拓扑排序、循环依赖识别、必需/可选依赖校验、禁用不可停用模块、状态转换、配置版本变更、脱敏错误；定向 Go 测试与 CGO -race 通过；overlay/继承/边界/编码门禁通过。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "npm run check:intake -- --card .harness/tasks/2026-12-22-ops-mg-p1-catalog-state/intake-card.md --profile pantheon",
+      "cd backend && $env:PATH='D:\\msys64\\mingw64\\bin;' + $env:PATH; $env:CGO_ENABLED='1'; go test -race -count=1 -p 1 -timeout 600s ./modules/business/<governance-path>/...",
+      "cd backend && go build ./... && golangci-lint run --new-from-rev=origin/main ./modules/business/<governance-path>/...",
+      "npm run test:business-overlay && npm run check:business-overlay && npm run check:inheritance-contract && npm run check:boundaries && npm run check:encoding",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p1-catalog-state.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p1-catalog-state/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p1-catalog-state/review.md"
+    ],
+    "runtimeEvidence": [
+      "真实 MySQL 集成测试验证状态持久化、配置版本与迁移 up/down（如新增表）；单元测试覆盖全部校验分支；记录实际命令与结果。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "严格按 P0 报告与 ADR 实施；优先复用 Base 业务运行时设置与既有契约；最小新增代码，不造通用插件框架。",
+    "reviewerPosture": [
+      "核对 Catalog 与 P0 清单/真实入口一致性、ID 稳定性、内部支撑不可停用。",
+      "核对依赖校验保存/启动双执行、循环依赖与集成前置、默认状态兼容。",
+      "核对存储选择、迁移规范、overlay 登记与未修改 Base/已发布迁移。"
+    ]
+  },
+  "humanGates": [
+    "P0 门禁通过且维护者确认 ADR 后才可开工；开工前准入卡 Open Questions: none 通过 check:intake。",
+    "若需扩展 Base 共享契约，先形成 Base-first 任务并通过正式 Foundation Release 消费，不直接修改 Base。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p1-catalog-state/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p1-catalog-state.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

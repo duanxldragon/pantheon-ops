@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-cmdb-phase4-winrm",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... exit 0."
+    },
+    {
+      "command": "cd backend && go test -count=1 -timeout 180s ./modules/business/cmdb/host/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "host 2.050s PASS; host_winrm_test.go covers endpoint selection, inventory parse, cancellation/incomplete reject, credential validation, client build, newWinRMEndpoint HTTPS Insecure=false, default 5985/timeout."
+    },
+    {
+      "command": "cd frontend && npm run type-check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "tsc -b exit 0."
+    },
+    {
+      "command": "live WinRM read-only collection against dev Windows host",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "Local WinRM service/account not confirmed in this closeout pass; recorded as explicit gap."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2026-12-23T16:31Z closeout rerun ok:true, 18 steps PASS (static gates, frontend type-check/lint/i18n/unit/build, cmdb CGO -race including host WinRM tests, build-server, real-backend Playwright CMDB smoke 26/26 3.1m)."
+    }
+  ],
+  "knownGaps": [
+    "EXTERNAL_HARDWARE_BLOCKED: Live Windows WinRM read-only collection on the dev host depends on WinRM service/listener/account and was not executed.",
+    "verify:slice --scope cmdb 已复跑通过（2026-12-23T16:31Z，18 steps PASS，smoke 26/26）。",
+    "Windows command execution/inspection/WebShell/file management, certificate/Kerberos auth and custom CA are out of scope.",
+    "Independent read-only review receipt recorded in review.md."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-cmdb-phase4-winrm.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/plan.md",
+      ".harness/tasks/2026-12-22-ops-cmdb-phase4-winrm/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-cmdb-phase4-winrm/verify-slice-closeout-report.json"
+  ]
+}

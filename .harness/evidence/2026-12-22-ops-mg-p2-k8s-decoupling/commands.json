@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p2-k8s-decoupling",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/k8s/install ./modules/business/k8s/sync ./modules/business/k8s/cluster ./modules/business/k8s ./modules/business/opsinit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "install 集成关闭返回 403 integration_disabled、VM 发现 gate、cluster BizScope gate、K8s 模块与 opsinit 测试通过。"
+    },
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/k8s/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "k8s 全部子包通过（backup 使用 BackgroundRuntime/Shutdown Hook）。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npx eslint src/modules/business/k8s/install src/modules/business/k8s/featureStatus.ts tests/unit/business/k8s/featureStatus.test.ts && npx vitest run tests/unit/business/k8s/featureStatus.test.ts",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "type-check PASS；eslint 0 issues；featureStatus 单测 PASS。"
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "vite build PASS。"
+    },
+    {
+      "command": "真实后端 Playwright K8s smoke（子功能状态 + 1440/390 截图）",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "隔离栈与 Playwright 尚未执行；ui/*.png 未产出。"
+    }
+  ],
+  "knownGaps": [
+    "真实后端 Playwright smoke 与 1440/390 渲染截图未执行。",
+    "CGO -race 在本机因 ThreadSanitizer 内存分配错误（error 87）无法运行，需隔离环境复跑。",
+    "verify:slice --scope k8s 未执行。",
+    "独立只读 Reviewer 子代理未取得回执（执行器分类器间歇不可用）。",
+    "VMProbeAdapter 仍直接读写 biz_cmdb_host 连通性字段（集成关闭时已 fail-closed），未抽成 capability。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p2-k8s-decoupling/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p2-k8s-decoupling.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p2-k8s-decoupling/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p2-k8s-decoupling/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p2-k8s-decoupling/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

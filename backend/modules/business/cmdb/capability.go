@@ -27,23 +27,8 @@ const (
 	stateVersionIncrementExpr  = "state_version + 1"
 )
 
-type DeployHostTarget struct {
-	StateVersion           uint64
-	UpdatedAt              time.Time
-	InstalledComponents    datatypes.JSON
-	ID                     uint64
-	Hostname               string
-	IP                     string
-	SSHPort                int
-	SSHHostFingerprint     string
-	DefaultCredentialRefID uint64
-	OS                     string
-	Status                 string
-	BusinessScopeID        uint64
-	BusinessScopeName      string
-	LabelValues            datatypes.JSON
-	DeptID                 uint64
-}
+// DeployHostTarget is the deploy-facing host target resolved through the CMDB capability.
+type DeployHostTarget = bizcap.DeployHostTarget
 
 type InstalledComponentUpsert struct {
 	Name           string
@@ -54,13 +39,8 @@ type InstalledComponentUpsert struct {
 	ExecutorType   string
 }
 
-type DeployHostResolveRequest struct {
-	Tenant          *tenant.Context
-	BusinessScopeID uint64
-	TargetType      string
-	TargetIDs       []uint64
-	DataScope       *common.DataScopeReq
-}
+// DeployHostResolveRequest is the deploy-facing request for resolving host targets.
+type DeployHostResolveRequest = bizcap.DeployHostResolveRequest
 
 type DeployHostWritebackRequest struct {
 	Tenant                *tenant.Context
@@ -79,9 +59,22 @@ type DeployCMDBCapability interface {
 }
 
 type deployCMDBCapability struct {
-	db             *gorm.DB
-	bizScopeReader bizcap.BizScopeReader
-	selectionLock  bool
+	db                 *gorm.DB
+	bizScopeReader     bizcap.BizScopeReader
+	selectionLock      bool
+	integrationEnabled func(string) bool
+}
+
+func (c *deployCMDBCapability) integrationOn(integrationID string) bool {
+	if c.integrationEnabled == nil {
+		return true
+	}
+	return c.integrationEnabled(integrationID)
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (c *deployCMDBCapability) SetIntegrationEnabledChecker(checker func(string) bool) {
+	c.integrationEnabled = checker
 }
 
 // NewDeployCMDBCapability creates the CMDB capability consumed by deploy and bizscope.
@@ -100,6 +93,38 @@ func (c *deployCMDBCapability) SetBizScopeReader(reader bizcap.BizScopeReader) {
 var _ bizcap.CMDBHostReader = (*deployCMDBCapability)(nil)
 var _ bizcap.CMDBOwnershipCommand = (*deployCMDBCapability)(nil)
 var _ bizcap.CMDBHostFingerprintRecorder = (*deployCMDBCapability)(nil)
+var _ bizcap.CMDBHostDiscoveryCapability = (*deployCMDBCapability)(nil)
+
+func (c *deployCMDBCapability) ListHostSnapshots(ctx context.Context, tenantCtx *tenant.Context) ([]bizcap.CMDBHostSnapshot, error) {
+	if c.db == nil {
+		return nil, errors.New("database.not_initialized")
+	}
+	var rows []bizcap.CMDBHostSnapshot
+	err := c.db.WithContext(ctx).Table("biz_cmdb_host").
+		Scopes(tenant.WithTenantScope(tenantCtx)).
+		Select("id, hostname, ip, ssh_port, connectivity_state, lifecycle_state").
+		Where("deleted_at IS NULL").
+		Order("id ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (c *deployCMDBCapability) RecordHostConnectivity(ctx context.Context, tenantCtx *tenant.Context, hostID uint64, state string, observedAt time.Time) error {
+	if c.db == nil {
+		return errors.New("database.not_initialized")
+	}
+	return c.db.WithContext(ctx).Table("biz_cmdb_host").
+		Scopes(tenant.WithTenantScope(tenantCtx)).
+		Where("id = ? AND deleted_at IS NULL", hostID).
+		Updates(map[string]any{
+			"connectivity_state":       state,
+			"connectivity_observed_at": &observedAt,
+			"updated_at":               observedAt.UTC(),
+		}).Error
+}
 
 func cmdbTenantScope(db *gorm.DB) *gorm.DB {
 	return tenant.WithTenantScope(tenantcontext.From(db.Statement.Context))(db)
@@ -253,9 +278,12 @@ func (c *deployCMDBCapability) Bind(ctx context.Context, req bizcap.BindOwnershi
 	if req.BusinessScopeID == 0 {
 		return errors.New("business.bizscope.notFound")
 	}
+	if !c.integrationOn("cmdb.bizscope.ownership") {
+		return errors.New("business.module_governance.integration_disabled")
+	}
 	return c.WithBusinessScopeOwnershipLock(ctx, req.BusinessScopeID, func() error {
 		if c.bizScopeReader == nil {
-			return errors.New("business.bizscope.readerNotConfigured")
+			return errors.New("business.module_governance.integration_disabled")
 		}
 		if _, err := c.bizScopeReader.GetActive(ctx, req.BusinessScopeID, req.DataScope); err != nil {
 			return err
@@ -341,6 +369,9 @@ func (c *deployCMDBCapability) WithBusinessScopeOwnershipLock(ctx context.Contex
 func (c *deployCMDBCapability) Unbind(ctx context.Context, req bizcap.UnbindOwnershipRequest) error {
 	if c.db == nil {
 		return errors.New("database.not_initialized")
+	}
+	if !c.integrationOn("cmdb.bizscope.ownership") {
+		return errors.New("business.module_governance.integration_disabled")
 	}
 	return c.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		updates := map[string]any{

@@ -16,7 +16,7 @@ import (
 // caller cannot see.
 func TestListTasksFiltersByServiceAndInstanceWithinDataScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	deptScope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
 
 	a1, a2, b1, c1 := seedServiceFilterTasksFixture(t, db, svc, deptScope)
@@ -255,7 +255,7 @@ func listTaskIDSetForHost(t *testing.T, svc *DeployService, hostID uint64, ds *c
 // The filter narrows in SQL but never widens host data-scope visibility.
 func TestListTasksFiltersByHostWithinDataScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	deptScope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 20}
 	fx := seedHostFilterFixture(t, db, svc)
 

@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-decoupling-boundaries",
+  "title": "P0-4/P0-5/P0-7/P0-8 解耦边界、前后端注册与设置边界审查（只读）",
+  "goal": "分析 CMDB/BizScope 与 K8s/CMDB 独立运行边界、前端与后端模块注册一致性、配置能力与设置入口边界，回答任务书要求的设计问题并给出代码证据与阻断条件。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "parentTask": "2026-12-22-ops-module-governance",
+  "dependencies": [
+    "2026-12-22-ops-mg-p0-baseline-inventory"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "backend/modules/business/cmdb",
+    "backend/modules/business/k8s",
+    "backend/modules/business/opsinit/opsinit.go",
+    "frontend/src/modules/businessOverlay.ts"
+  ],
+  "scope": {
+    "in": [
+      "P0-4 CMDB/BizScope：Host Model 的 BusinessScopeID 非空/0/NULL 语义、创建/更新/导入/同步/批量是否强制 BizScope、列表详情是否经 BizScope Reader 过滤、VisibleIDs 用途、ListByBusinessScope/ListAvailable 调用方、绑定/解绑职责归属、HasBusinessScopeReferences 保护语义、HostRef 业务域投影可空性、历史数据兼容；回答任务书 5 个设计问题。",
+      "P0-5 K8s/CMDB：检查 cluster/workload/namespace/configmap/secret/release(helm)/ingress/service/storage/sync/install/backup/rbac/pkg，追踪 InitK8sModule 中 HostService 与 BizScope 的真实使用场景；回答任务书 6 个设计问题。",
+      "P0-7 前后端注册一致性：检查 businessOverlay.ts、businessOverlayComponentRegistry.ts、modules.ts、Ops 菜单/权限注册代码、模块页面/API、Base ModuleConfig/菜单/权限契约、business-overlay.json 与 overlay generator；回答任务书 7 个问题（含模块状态 API 与前端缓存一致性）。",
+      "P0-8 设置边界：检查 Base business_runtime_settings.go、system/config/setting 现有 API/模型/权限/页面、Ops credential/secrets、现有配置项与环境变量、tenant/global 作用域、加密/脱敏/审计/版本机制；按任务书配置类型表给出归属结论。"
+    ],
+    "out": [
+      "实施任何解耦、迁移、设置入口或前端改造；",
+      "修改 Base 或新增 Base 专属能力；",
+      "仅凭目录名或任务书示例推断结论。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/architecture/module-governance/cmdb-bizscope-decoupling.md",
+      "docs/architecture/module-governance/k8s-cmdb-decoupling.md",
+      "docs/architecture/module-governance/frontend-backend-module-registration.md",
+      "docs/architecture/module-governance/settings-boundary.md",
+      ".harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries/intake-card.md",
+      ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/** 与 frontend/src/modules/business/** 业务实现（只读审查）",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "docs/reviews/pantheon-ops-module-governance-taskbook.md（只读输入）",
+      "历史归档 evidence",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "architecture-fitness",
+      "behaviour",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 cmdb-bizscope-decoupling.md 逐项核查任务书 P0-4 字段与调用点，明确回答 5 个设计问题，并对“关闭过滤是否扩大数据可见范围”给出阻断结论。",
+    "A2 k8s-cmdb-decoupling.md 覆盖 P0-5 全部子目录并追踪 InitK8sModule HostService/BizScope 使用，明确回答 6 个设计问题，标注必须显式依赖 CMDB 的子功能。",
+    "A3 frontend-backend-module-registration.md 回答 P0-7 全部 7 个问题，明确路由是否静态聚合、停用后旧 URL/API 预期行为、模块状态 API 与缓存一致性方案及安全边界。",
+    "A4 settings-boundary.md 按任务书配置类型表区分 Base 系统配置、Ops 业务运行参数、模块治理状态/集成开关、密钥/Token/私钥、外部连接信息与部署环境变量，并记录 Base 契约缺口（如有）与 Base-first 建议。",
+    "A5 全部结论附代码路径/符号证据，不修改产品代码，产物通过独立只读评审。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "rg / codegraph 只读检查 cmdb host 模型与 BizScope 过滤、k8s InitK8sModule 注入、前端 overlay/registry/menu 注册、Base business_runtime_settings 与 setting 能力",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/review.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "只读审查任务：归档代码证据路径/符号与 harness 门禁输出摘要；不涉及运行时变更。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "只读分析并明确回答任务书问题；对数据权限扩大风险给出硬阻断结论。",
+    "reviewerPosture": [
+      "抽查各设计问题是否逐一有明确答案和代码证据，是否存在推测性结论。",
+      "核对前后端注册与设置边界是否基于当前锁定 Base 快照，确认未修改产品代码。"
+    ]
+  },
+  "humanGates": [
+    "P0 只读阶段；开工前产出准入卡并通过 check:intake（Open Questions: none）。",
+    "P0 全部产出经维护者审查通过后才可启动 P1 代码改造。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-decoupling-boundaries.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-decoupling-boundaries/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

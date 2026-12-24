@@ -1,8 +1,6 @@
 package backup
 
 import (
-	"context"
-
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/namespace"
 
@@ -24,9 +22,6 @@ func InitBackupModule(r gin.IRoutes, db *gorm.DB, clusterService *cluster.Cluste
 
 	// Register routes
 	handler.RegisterRoutes(r)
-
-	// Start the Velero state reconciler + expired-backup cleanup.
-	StartAll(context.Background(), db, clusterService)
 
 	return service
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/secrets"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
@@ -28,21 +28,22 @@ func (a *distributionAuthorityStub) AuthorizeFileDistribution(_ context.Context,
 
 type distributionSelectionStub struct {
 	version string
-	host    cmdb.DeployHostTarget
+	host    bizcap.DeployHostTarget
 	tx      *gorm.DB
 }
 
-func (p *distributionSelectionStub) WithTargetTransaction(tx *gorm.DB) cmdb.TargetSelectionCapability {
+func (p *distributionSelectionStub) WithTargetTransaction(handle any) bizcap.TargetSelectionCapability {
+	tx, _ := handle.(*gorm.DB)
 	p.tx = tx
 	return p
 }
 
-func (p *distributionSelectionStub) ResolveTargetSelection(context.Context, cmdb.TargetSelection, *common.DataScopeReq, bool) (*cmdb.TargetSelectionResult, error) {
-	return &cmdb.TargetSelectionResult{ScopeVersion: p.version, Hosts: []cmdb.SelectionHost{{ID: p.host.ID, IP: p.host.IP, StateVersion: p.host.StateVersion}}}, nil
+func (p *distributionSelectionStub) ResolveTargetSelection(context.Context, bizcap.TargetSelection, *common.DataScopeReq, bool) (*bizcap.TargetSelectionResult, error) {
+	return &bizcap.TargetSelectionResult{ScopeVersion: p.version, Hosts: []bizcap.SelectionHost{{ID: p.host.ID, IP: p.host.IP, StateVersion: p.host.StateVersion}}}, nil
 }
 
-func (p *distributionSelectionStub) ResolveDeployTargets(cmdb.DeployHostResolveRequest) ([]cmdb.DeployHostTarget, error) {
-	return []cmdb.DeployHostTarget{p.host}, nil
+func (p *distributionSelectionStub) ResolveDeployTargets(bizcap.DeployHostResolveRequest) ([]bizcap.DeployHostTarget, error) {
+	return []bizcap.DeployHostTarget{p.host}, nil
 }
 
 func TestFileOwnerVisibility(t *testing.T) {
@@ -84,11 +85,11 @@ func TestAuthorizedDistributionPersistsCanonicalTargetsAndRechecksAuthority(t *t
 	engine := NewTransferEngine(db, storage, 1)
 	service := NewDistributionService(db, storage, engine)
 	authority := &distributionAuthorityStub{scope: &common.DataScopeReq{UserID: 7, DeptID: 3, Mode: common.DataScopeModeSelf}}
-	provider := &distributionSelectionStub{version: "version-1", host: cmdb.DeployHostTarget{ID: 11, IP: "127.0.0.1", SSHPort: 2222, StateVersion: 4}}
+	provider := &distributionSelectionStub{version: "version-1", host: bizcap.DeployHostTarget{ID: 11, IP: "127.0.0.1", SSHPort: 2222, StateVersion: 4}}
 	service.SetTargetSelectionCapability(provider)
 	service.SetFileDistributionAuthorizer(authority)
 	scheduled := time.Now().Add(time.Hour)
-	dto := DistributionTaskDTO{Name: "stable", FileID: file.ID, ScheduledAt: &scheduled, ScopeVersion: provider.version, Selection: &cmdb.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, Targets: []TargetConfig{{HostID: 11, StateVersion: 4, TargetPath: "/tmp/payload", Username: "ssh-user", HostFingerprint: "SHA256:" + strings.Repeat("A", 43), Password: "fixture-secret"}}}
+	dto := DistributionTaskDTO{Name: "stable", FileID: file.ID, ScheduledAt: &scheduled, ScopeVersion: provider.version, Selection: &bizcap.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, Targets: []TargetConfig{{HostID: 11, StateVersion: 4, TargetPath: "/tmp/payload", Username: "ssh-user", HostFingerprint: "SHA256:" + strings.Repeat("A", 43), Password: "fixture-secret"}}}
 	created, err := service.CreateAuthorizedTask(context.Background(), dto, 7, "display-name")
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +123,7 @@ func TestAuthorizedDistributionPersistsCanonicalTargetsAndRechecksAuthority(t *t
 	}
 	authority.err = nil
 	provider.host.IP = "127.0.0.2"
-	if err := service.validateTaskAction(task.ID, "execute"); !errors.Is(err, cmdb.ErrTargetSelectionConflict) {
+	if err := service.validateTaskAction(task.ID, "execute"); !errors.Is(err, bizcap.ErrTargetSelectionConflict) {
 		t.Fatalf("endpoint drift allowed: %v", err)
 	}
 	provider.host.IP = "127.0.0.1"
@@ -145,17 +146,17 @@ func TestAuthorizedDistributionRejectsForgedAndLegacyFactsWithoutRows(t *testing
 	}
 	s := NewDistributionService(db, NewStorageService(db), nil)
 	a := &distributionAuthorityStub{scope: &common.DataScopeReq{UserID: 7, IsAdmin: true}}
-	p := &distributionSelectionStub{version: "v1", host: cmdb.DeployHostTarget{ID: 11, IP: "127.0.0.1", StateVersion: 1}}
+	p := &distributionSelectionStub{version: "v1", host: bizcap.DeployHostTarget{ID: 11, IP: "127.0.0.1", StateVersion: 1}}
 	s.SetTargetSelectionCapability(p)
 	s.SetFileDistributionAuthorizer(a)
-	dto := DistributionTaskDTO{Name: "forged", FileID: file.ID, Selection: &cmdb.TargetSelection{BusinessScopeID: 2}, ScopeVersion: "v1", Targets: []TargetConfig{{HostID: 11, StateVersion: 1, Host: "attacker.example"}}}
+	dto := DistributionTaskDTO{Name: "forged", FileID: file.ID, Selection: &bizcap.TargetSelection{BusinessScopeID: 2}, ScopeVersion: "v1", Targets: []TargetConfig{{HostID: 11, StateVersion: 1, Host: "attacker.example"}}}
 	if _, err := s.CreateAuthorizedTask(context.Background(), dto, 7, "7"); !errors.Is(err, common.ErrForbidden) {
 		t.Fatalf("legacy username treated as owner: %v", err)
 	}
 	if err := db.Model(&file).Update("owner_id", 7).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateAuthorizedTask(context.Background(), dto, 7, "7"); !errors.Is(err, cmdb.ErrTargetSelectionConflict) {
+	if _, err := s.CreateAuthorizedTask(context.Background(), dto, 7, "7"); !errors.Is(err, bizcap.ErrTargetSelectionConflict) {
 		t.Fatalf("client endpoint override allowed: %v", err)
 	}
 	dto.Targets[0].Host = ""
@@ -183,10 +184,10 @@ func TestAuthorizedDistributionRejectsUnsafeFingerprintsBeforeRows(t *testing.T)
 	}
 	s := NewDistributionService(db, NewStorageService(db), nil)
 	a := &distributionAuthorityStub{scope: &common.DataScopeReq{UserID: 7, DeptID: 3, Mode: common.DataScopeModeSelf}}
-	p := &distributionSelectionStub{version: "v1", host: cmdb.DeployHostTarget{ID: 11, IP: "127.0.0.1", StateVersion: 1}}
+	p := &distributionSelectionStub{version: "v1", host: bizcap.DeployHostTarget{ID: 11, IP: "127.0.0.1", StateVersion: 1}}
 	s.SetTargetSelectionCapability(p)
 	s.SetFileDistributionAuthorizer(a)
-	base := DistributionTaskDTO{Name: "unsafe", FileID: file.ID, Selection: &cmdb.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, ScopeVersion: "v1", Targets: []TargetConfig{{HostID: 11, StateVersion: 1, TargetPath: "/tmp/payload", Username: "ssh-user", Password: "fixture-secret"}}}
+	base := DistributionTaskDTO{Name: "unsafe", FileID: file.ID, Selection: &bizcap.TargetSelection{BusinessScopeID: 2, HostIDs: []uint64{11}}, ScopeVersion: "v1", Targets: []TargetConfig{{HostID: 11, StateVersion: 1, TargetPath: "/tmp/payload", Username: "ssh-user", Password: "fixture-secret"}}}
 	for _, tc := range []struct{ name, fingerprint string }{
 		{"missing", ""},
 		{"malformed", "SHA256:fixture"},

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/database"
@@ -107,7 +107,7 @@ func (m *FileDistModule) Start(ctx context.Context) error {
 }
 
 // SetTargetSelectionCapability wires the provider-owned stable-ID resolver.
-func (m *FileDistModule) SetTargetSelectionCapability(provider cmdb.TargetSelectionCapability) {
+func (m *FileDistModule) SetTargetSelectionCapability(provider bizcap.TargetSelectionCapability) {
 	m.distributionService.SetTargetSelectionCapability(provider)
 }
 

@@ -21,6 +21,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -28,6 +29,7 @@ const (
 	stateVersionIncrementExpr       = "state_version + 1"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
 	errHostNotFound                 = "business.cmdb.host.notFound"
+	maxAgentReportComponents        = 100
 )
 
 // ResolvedSSHCredential holds decrypted SSH credentials resolved from a
@@ -66,6 +68,9 @@ type HostService struct {
 	// behavior. It must be a tenant-scoped view consistent with the host's
 	// owning tenant; see SetConfigReader.
 	configReader ConfigReader
+	// integrationEnabled is the optional composition-root gate for optional
+	// integrations such as cmdb.bizscope.ownership. Nil means enabled.
+	integrationEnabled func(string) bool
 }
 
 // NewHostService creates the CMDB host service with its optional BizScope reader.
@@ -102,6 +107,18 @@ func (s *HostService) SetServiceInstanceReferenceReader(reader bizcap.ServiceIns
 // SetCredentialResolver configures the optional credential resolver used when Collect passes credentialId.
 func (s *HostService) SetCredentialResolver(resolver CredentialResolver) {
 	s.credentialResolver = resolver
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (s *HostService) SetIntegrationEnabledChecker(checker func(string) bool) {
+	s.integrationEnabled = checker
+}
+
+func (s *HostService) ownershipIntegrationEnabled() bool {
+	if s.integrationEnabled == nil {
+		return true
+	}
+	return s.integrationEnabled("cmdb.bizscope.ownership")
 }
 
 func (s *HostService) Migrate() error {
@@ -867,6 +884,14 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		s.recordCollectionRun(&host, HostCollectionStatusFailed, collectionErrorKey(err, fallback), time.Since(started), actor, req.TrustNewHostKey)
 		return nil, err
 	}
+	if strings.EqualFold(strings.TrimSpace(host.OS), "windows") {
+		resp, err := s.collectWindowsHost(&host, req, dataScope, failRun)
+		if err != nil {
+			return nil, err
+		}
+		s.recordCollectionRun(&host, HostCollectionStatusSuccess, "", time.Since(started), actor, req.TrustNewHostKey)
+		return resp, nil
+	}
 
 	fingerprint, err := resolveCollectFingerprint(req, &host)
 	if err != nil {
@@ -1559,12 +1584,121 @@ func hostGroupPath(group hostGroupSnapshot, groupsByID map[uint64]hostGroupSnaps
 	return strings.Join(names, " / ")
 }
 
+// AgentReportUpdate carries the bounded host configuration snapshot reported
+// by a token-authenticated Agent. It never carries labels, ownership,
+// lifecycle, credentials, addresses or lifecycle commands.
+type AgentReportUpdate struct {
+	Hostname            string
+	OS                  string
+	OSVersion           string
+	CPUCores            int
+	MemoryGB            float64
+	DiskGB              float64
+	InstalledComponents *[]ComponentEntry
+	ObservedAt          time.Time
+	Actor               string
+}
+
+// ApplyAgentReportTx applies one bounded Agent report to the bound host inside
+// the caller's transaction. It locks the tenant-scoped host row, reuses the
+// host scalar validation and status derivation, and updates only reported
+// configuration plus reachable connectivity observation. Lifecycle, labels,
+// ownership, credentials, IP/port and provenance stay untouched.
+func ApplyAgentReportTx(tx *gorm.DB, tenantID, hostID uint64, update AgentReportUpdate) (*Host, error) {
+	if tx == nil {
+		return nil, errors.New("database.not_initialized")
+	}
+	update.Hostname = strings.TrimSpace(update.Hostname)
+	update.OS = strings.ToLower(strings.TrimSpace(update.OS))
+	update.OSVersion = strings.TrimSpace(update.OSVersion)
+	update.Actor = strings.TrimSpace(update.Actor)
+	validation := UpdateHostRequest{
+		OS:        &update.OS,
+		OSVersion: &update.OSVersion,
+		CPUCores:  &update.CPUCores,
+		MemoryGB:  &update.MemoryGB,
+		DiskGB:    &update.DiskGB,
+	}
+	if update.Hostname != "" {
+		name := update.Hostname
+		validation.Hostname = &name
+	}
+	if err := validateHostUpdateRequest(validation); err != nil {
+		return nil, err
+	}
+	if update.InstalledComponents != nil && len(*update.InstalledComponents) > maxAgentReportComponents {
+		return nil, errors.New("common.param_invalid")
+	}
+	var row Host
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("tenant_id = ? AND id = ?", tenantID, hostID).
+		First(&row).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("business.cmdb.agent.hostNotFound")
+		}
+		return nil, err
+	}
+	normalizeHostState(&row)
+	if row.LifecycleState == HostLifecycleRetired {
+		return nil, errors.New("business.cmdb.agent.hostRetired")
+	}
+	observedAt := update.ObservedAt.UTC()
+	if observedAt.IsZero() {
+		observedAt = time.Now().UTC()
+	}
+	status := hostStatusFromState(row.LifecycleState, HostConnectivityReachable)
+	updates := map[string]interface{}{
+		"os":                       update.OS,
+		"os_version":               update.OSVersion,
+		"cpu_cores":                update.CPUCores,
+		"memory_gb":                update.MemoryGB,
+		"disk_gb":                  update.DiskGB,
+		"connectivity_state":       HostConnectivityReachable,
+		"connectivity_observed_at": observedAt,
+		"status":                   status,
+		"state_version":            gorm.Expr(stateVersionIncrementExpr),
+		"updated_by":               update.Actor,
+		"updated_at":               observedAt,
+	}
+	if update.Hostname != "" {
+		updates["hostname"] = update.Hostname
+		row.Hostname = update.Hostname
+	}
+	if update.InstalledComponents != nil {
+		raw, err := json.Marshal(*update.InstalledComponents)
+		if err != nil {
+			return nil, err
+		}
+		updates["installed_components"] = datatypes.JSON(raw)
+		row.InstalledComponents = datatypes.JSON(raw)
+	}
+	result := tx.Model(&Host{}).Where("tenant_id = ? AND id = ?", tenantID, hostID).Updates(updates)
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	if result.RowsAffected != 1 {
+		return nil, errors.New("business.cmdb.agent.hostNotFound")
+	}
+	row.OS = update.OS
+	row.OSVersion = update.OSVersion
+	row.CPUCores = update.CPUCores
+	row.MemoryGB = update.MemoryGB
+	row.DiskGB = update.DiskGB
+	row.ConnectivityState = HostConnectivityReachable
+	row.ConnectivityObservedAt = &observedAt
+	row.Status = status
+	row.StateVersion++
+	row.UpdatedBy = update.Actor
+	row.UpdatedAt = observedAt
+	return &row, nil
+}
+
 func (s *HostService) getBusinessScope(id uint64, dataScope *common.DataScopeReq) (bizcap.BizScopeRef, error) {
 	if id == 0 {
 		return bizcap.BizScopeRef{}, errors.New("business.bizscope.notFound")
 	}
-	if s.bizScopeReader == nil {
-		return bizcap.BizScopeRef{}, errors.New("business.bizscope.readerNotConfigured")
+	if !s.ownershipIntegrationEnabled() || s.bizScopeReader == nil {
+		return bizcap.BizScopeRef{}, errors.New("business.module_governance.integration_disabled")
 	}
 	return s.bizScopeReader.GetActive(tenantcontext.With(context.Background(), s.TenantCtx), id, dataScope)
 }

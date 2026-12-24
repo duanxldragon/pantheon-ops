@@ -2,7 +2,7 @@
 title: CMDB Phase 3 收尾：隔离靶机故障注入验收、受限角色 E2E 与大文件流式下载
 doc_type: Remediation
 layer: business/*
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -19,7 +19,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

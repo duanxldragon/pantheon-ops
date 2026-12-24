@@ -31,6 +31,23 @@ test('deriveSlicePlan maps business/deploy edits to Go race, i18n audit, build, 
   assert.ok(plan.staticRootScripts.includes('check:harness-permission-contract'));
 });
 
+test('deriveSlicePlan maps module governance edits to its Go race package and real-backend smoke', () => {
+  const root = process.cwd();
+  const plan = deriveSlicePlan({
+    root,
+    repoKind: 'pantheon-ops',
+    changedFiles: [
+      'backend/modules/business/modulegovernance/service.go',
+      'frontend/src/modules/business/modulegovernance/ModuleGovernancePage.tsx',
+    ],
+    scope: 'modulegovernance',
+  });
+
+  assert.equal(plan.requiresIsolatedStack, true);
+  assert.ok(plan.goPackages.includes('./modules/business/modulegovernance/...'));
+  assert.ok(plan.smokeSuites.includes('test:smoke:business:module-governance'));
+});
+
 test('deriveSlicePlan skips isolated runtime stack for pure documentation edits', () => {
   const root = process.cwd();
   const plan = deriveSlicePlan({

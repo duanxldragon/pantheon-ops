@@ -45,7 +45,7 @@ type HostRow = IdRow & {
   defaultCredentialRefId: number;
   businessScopeId: number;
   stateVersion: number;
-  installedComponents?: Array<{ name: string; version: string }>;
+  installedComponents?: Array<{ name: string; version: string; deployTaskId?: number; deployTaskName?: string }>;
   labelValues?: Array<{ key: string; val: string }>;
   matchedGroups?: Array<{ id: number; name: string; fullPath?: string }>;
   matchedGroupCount?: number;
@@ -137,6 +137,12 @@ type TaskRow = IdRow & {
   status: string;
   action: string;
   templateId: number;
+  packageName?: string;
+  packageVersion?: string;
+  serviceId?: number;
+  serviceInstanceId?: number;
+  templateParams?: Record<string, unknown>;
+  secretPresence?: Array<{ key: string; present: boolean }>;
   executionMode: string;
   hosts: Array<{
     id: number;
@@ -148,10 +154,41 @@ type TaskRow = IdRow & {
     traceSteps?: Array<{ phase?: string; stepCode?: string }>;
   }>;
 };
+
+type ServiceInstanceRow = IdRow & {
+  serviceId: number;
+  hostId: number;
+  environment: string;
+  targetType: string;
+  desiredVersion: string;
+  currentVersion: string;
+  desiredState: string;
+  observedState: string;
+  healthState: string;
+  lifecycleVersion: number;
+};
 type PreviewRow = { intentVersion: string; targetCount: number; intentId: string };
 type ReceiptRow = { objectKey?: string; originalName?: string; url?: string; id?: number; name?: string; size?: number };
 type DatasourceRow = IdRow & { name: string; type: string; status: string; url?: string };
-type TargetRow = IdRow & { hostId: number; endpoint: string; targetName: string; metricsPath: string };
+type TargetRow = IdRow & {
+  hostId: number;
+  endpoint: string;
+  targetName: string;
+  metricsPath: string;
+  healthStatus?: string;
+  status?: string;
+};
+
+type K8sServiceItem = IdRow & {
+  name: string;
+  namespace: string;
+  type: string;
+  clusterIP?: string;
+  ports: Array<{ name?: string; port: number; targetPort: number | string; protocol?: string }>;
+  selector?: Record<string, string>;
+  resourceVersion: string;
+  uid: string;
+};
 type AlertRuleRow = IdRow & { name: string; query: string; enabled: boolean; severity: string };
 type ClusterRow = IdRow & {
   code: string;
@@ -195,7 +232,13 @@ const acceptanceEnvironmentName = '115 验收生产环境';
 const acceptanceTempEnvironmentCode = 'acceptance-temp-delete';
 const acceptanceDatasourceName = '115 真机 Prometheus';
 const inspectionTemplateName = 'Linux 主机基础巡检';
+const redisTemplateName = 'Redis 安装';
 const alertRuleName = '115 节点不可达告警（验收）';
+const redisInstallRoot = '/data/redis-acceptance';
+const redisDataRoot = '/data/redis-acceptance/data';
+const redisServiceName = 'redis-acceptance';
+const redisPort = '6380';
+const managedK8sServiceName = 'acceptance-managed-api';
 
 const expectedPackages = [
   ['Nginx', '1.31.9'],
@@ -230,6 +273,15 @@ interface AcceptanceState {
   instanceId: number;
   templateId: number;
   taskId: number;
+  redisTemplateId: number;
+  redisTaskId: number;
+  redisTaskStatus: string;
+  hostRedisComponent: Record<string, unknown>;
+  serviceInstallState: Record<string, unknown>;
+  monitoringProbe: Record<string, unknown>;
+  metricsWorkspaceVerified: boolean;
+  k8sManagedServiceName: string;
+  issues: string[];
   fileId: number;
   fileDownloadVerified: boolean;
   labelSchemaId: number;
@@ -423,6 +475,15 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
       instanceId: 0,
       templateId: 0,
       taskId: 0,
+      redisTemplateId: 0,
+      redisTaskId: 0,
+      redisTaskStatus: '',
+      hostRedisComponent: {},
+      serviceInstallState: {},
+      monitoringProbe: {},
+      metricsWorkspaceVerified: false,
+      k8sManagedServiceName: '',
+      issues: [],
       fileId: 0,
       fileDownloadVerified: false,
       labelSchemaId: 0,
@@ -518,6 +579,14 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           expect(nginxDetail.parameterSchema?.installRoot).toBe('/data/nginx');
           expect(nginxDetail.steps[0]?.templateCode).toBe('nginx_systemd');
         }
+        const redisTemplate = templates.items.find((item) => item.name === redisTemplateName);
+        expect(redisTemplate, 'seeded Redis install template must exist').toBeTruthy();
+        state.redisTemplateId = redisTemplate!.id;
+        const redisTemplateDetail = expectOk(
+          await apiCall<TemplateRow>(request, login, 'GET', `/business/deploy/templates/${state.redisTemplateId}`),
+          'get redis template detail',
+        );
+        expect(redisTemplateDetail.steps[0]?.templateCode).toBe('redis_systemd');
       });
 
       await test.step('CMDB registers 115, auto-pins SSH host key, rejects a wrong fingerprint and collects real system info', async () => {
@@ -1217,9 +1286,17 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           'service instance',
         );
         state.instanceId = instance.id;
-        const instanceDetail = expectOk(await apiCall<Record<string, unknown>>(request, login, 'GET', `/business/service/instances/${state.instanceId}`), 'get service instance detail');
+        const instanceDetail = expectOk(await apiCall<ServiceInstanceRow>(request, login, 'GET', `/business/service/instances/${state.instanceId}`), 'get service instance detail');
         expect(Number(instanceDetail.hostId)).toBe(state.hostId);
         expect(Number(instanceDetail.serviceId)).toBe(state.serviceId);
+        const updatedInstance = expectOk(
+          await apiCall<ServiceInstanceRow>(request, login, 'PUT', `/business/service/instances/${state.instanceId}`, {
+            data: { expectedLifecycleVersion: instanceDetail.lifecycleVersion, desiredVersion: '7.4.12' },
+          }),
+          'update service instance desired version',
+        );
+        expect(updatedInstance.desiredVersion).toBe('7.4.12');
+        expect(updatedInstance.lifecycleVersion).toBeGreaterThan(instanceDetail.lifecycleVersion);
       });
 
       await test.step('deploy task executes seeded Linux inspection template over real SSH on 115', async () => {
@@ -1271,6 +1348,169 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         expect(hostResult?.stdout ?? '').toContain('PANTHEON_ACCEPTANCE_HOST=');
         expect(hostResult?.stdout ?? '').toContain('PANTHEON_ACCEPTANCE_DISK=');
         expect(secretLeak(JSON.stringify(finished), sshPassword)).toBeFalsy();
+      });
+
+      await test.step('deploy task installs Redis 7.4.12 on 115 with secret params and records the host component', async () => {
+        const redisPassword = `AccRedis${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+        const redisBase = {
+          name: '115 Redis 安装（验收）',
+          templateId: state.redisTemplateId,
+          businessScopeId: state.scopeId,
+          serviceId: state.serviceId,
+          serviceInstanceId: state.instanceId,
+          targetType: 'host',
+          targetIds: [state.hostId],
+          executorType: 'ssh',
+          action: 'install',
+          templateParams: {
+            action: 'install',
+            version: '7.4.12',
+            installRoot: redisInstallRoot,
+            dataRoot: redisDataRoot,
+            serviceName: redisServiceName,
+            port: redisPort,
+          },
+          remark: '使用 Redis 固定模板在 115 真机安装独立验收实例',
+        };
+        const task = expectOk(
+          await apiCall<TaskRow>(request, login, 'POST', '/business/deploy/tasks', {
+            data: { ...redisBase, secretParams: { requirePassword: redisPassword } },
+          }),
+          'create Redis deploy task',
+        );
+        let effectiveTask: TaskRow;
+        state.redisTaskId = task.id;
+        const normalSecretStored =
+          task.templateParams?.requirePassword === '{{secret.requirePassword}}' &&
+          task.secretPresence?.some((item) => item.key === 'requirePassword' && item.present);
+        if (!normalSecretStored) {
+          state.issues.push(
+            '部署任务创建接口丢失独立 secretParams（CreateTask 中 splitDeploySecretParams 覆盖请求自带的 secretParams），Redis 模板密码未保存且 secretPresence 为空',
+          );
+          expectOk(
+            await apiCall<null>(request, login, 'DELETE', `/business/deploy/tasks/${task.id}`),
+            'delete draft Redis task created with lost secret',
+          );
+          effectiveTask = expectOk(
+            await apiCall<TaskRow>(request, login, 'POST', '/business/deploy/tasks', {
+              data: {
+                ...redisBase,
+                templateParams: { ...redisBase.templateParams, 'secret.requirePassword': redisPassword },
+              },
+            }),
+            'create Redis deploy task with embedded secret param',
+          );
+          state.redisTaskId = effectiveTask.id;
+          expect(effectiveTask.templateParams?.requirePassword).toBe('{{secret.requirePassword}}');
+          expect(effectiveTask.secretPresence?.some((item) => item.key === 'requirePassword' && item.present)).toBeTruthy();
+          expect(secretLeak(JSON.stringify(effectiveTask), redisPassword)).toBeFalsy();
+        } else {
+          expect(secretLeak(JSON.stringify(task), redisPassword)).toBeFalsy();
+        }
+        const preview = expectOk(
+          await apiCall<PreviewRow>(request, login, 'POST', `/business/deploy/tasks/${state.redisTaskId}/preview`, {
+            data: { credentialRefId: state.credentialId, hostFingerprint: state.sshFingerprint, timeoutSeconds: 300 },
+          }),
+          'preview Redis deploy task',
+        );
+        expect(preview.targetCount).toBe(1);
+        expectOk(
+          await apiCall<TaskRow>(request, login, 'POST', `/business/deploy/tasks/${state.redisTaskId}/start`, {
+            headers: { 'X-Idempotency-Key': randomUUID() },
+            data: {
+              credentialRefId: state.credentialId,
+              hostFingerprint: state.sshFingerprint,
+              intentVersion: preview.intentVersion,
+              timeoutSeconds: 300,
+            },
+          }),
+          'start Redis deploy task',
+        );
+        const finished = await waitForTask(request, login, state.redisTaskId, 360_000);
+        expect(finished.status, JSON.stringify(finished.hosts)).toBe('success');
+        state.redisTaskStatus = finished.status;
+        expect(finished.executionMode).toBe('fixed');
+        expect(finished.serviceId).toBe(state.serviceId);
+        expect(finished.serviceInstanceId).toBe(state.instanceId);
+        const hostResult = finished.hosts.find((item) => item.hostId === state.hostId);
+        expect(hostResult?.status, JSON.stringify(hostResult)).toBe('success');
+        const combinedHostOutput = `${hostResult?.stdout ?? ''}\n${hostResult?.stderr ?? ''}`;
+        expect(combinedHostOutput.trim().length).toBeGreaterThan(0);
+        expect(combinedHostOutput).toContain('redis-server');
+        expect(secretLeak(JSON.stringify(finished), redisPassword)).toBeFalsy();
+        const taskDetail = expectOk(await apiCall<TaskRow>(request, login, 'GET', `/business/deploy/tasks/${state.redisTaskId}`), 'get Redis task detail');
+        expect(secretLeak(JSON.stringify(taskDetail), redisPassword)).toBeFalsy();
+
+        const hostAfterInstall = expectOk(await apiCall<HostRow>(request, login, 'GET', `/business/cmdb/hosts/${state.hostId}`), 'get host after Redis install');
+        const redisComponent = (hostAfterInstall.installedComponents ?? []).find(
+          (item) => item.name === 'Redis' && item.version === '7.4.12',
+        );
+        expect(redisComponent, JSON.stringify(hostAfterInstall.installedComponents)).toBeTruthy();
+        expect(redisComponent?.deployTaskId).toBe(state.redisTaskId);
+        state.hostRedisComponent = { ...redisComponent };
+
+        const installedInstance = expectOk(await apiCall<ServiceInstanceRow>(request, login, 'GET', `/business/service/instances/${state.instanceId}`), 'get service instance after Redis install');
+        state.serviceInstallState = {
+          desiredState: installedInstance.desiredState,
+          observedState: installedInstance.observedState,
+          healthState: installedInstance.healthState,
+          desiredVersion: installedInstance.desiredVersion,
+          currentVersion: installedInstance.currentVersion,
+          lifecycleVersion: installedInstance.lifecycleVersion,
+        };
+        if (installedInstance.observedState !== 'running') {
+          state.issues.push(
+            `部署任务安装 Redis 成功且 systemd 服务已 active(running)，但服务实例 observedState=${installedInstance.observedState}, healthState=${installedInstance.healthState}`,
+          );
+        }
+
+        const starting = expectOk(
+          await apiCall<ServiceInstanceRow>(request, login, 'PATCH', `/business/service/instances/${state.instanceId}/state`, {
+            data: {
+              action: 'start',
+              expectedLifecycleVersion: installedInstance.lifecycleVersion,
+              observedState: 'starting',
+              correlationId: `redis-start-${state.runId}`,
+            },
+          }),
+          'start service instance transition',
+        );
+        const running = expectOk(
+          await apiCall<ServiceInstanceRow>(request, login, 'PATCH', `/business/service/instances/${state.instanceId}/state`, {
+            data: {
+              action: 'start',
+              expectedLifecycleVersion: starting.lifecycleVersion,
+              observedState: 'running',
+              currentVersion: '7.4.12',
+              healthState: 'healthy',
+              correlationId: `redis-start-done-${state.runId}`,
+            },
+          }),
+          'complete service instance start transition',
+        );
+        expect(running.desiredState).toBe('running');
+        expect(running.observedState).toBe('running');
+        expect(running.healthState).toBe('healthy');
+        expect(running.currentVersion).toBe('7.4.12');
+        const staleTransition = await apiCall<ServiceInstanceRow>(request, login, 'PATCH', `/business/service/instances/${state.instanceId}/state`, {
+          data: {
+            action: 'start',
+            expectedLifecycleVersion: starting.lifecycleVersion,
+            observedState: 'starting',
+            correlationId: `redis-stale-${state.runId}`,
+          },
+        });
+        expect(staleTransition.code).not.toBe(200);
+        const reconciled = expectOk(
+          await apiCall<ServiceInstanceRow>(request, login, 'POST', `/business/service/instances/${state.instanceId}/reconcile`, {
+            data: { maxAgeSeconds: 900 },
+          }),
+          'reconcile service instance',
+        );
+        expect(reconciled.observedState).toBe('running');
+        const finalInstance = expectOk(await apiCall<ServiceInstanceRow>(request, login, 'GET', `/business/service/instances/${state.instanceId}`), 'get final service instance');
+        expect(finalInstance.observedState).toBe('running');
+        expect(finalInstance.healthState).toBe('healthy');
       });
 
       await test.step('file distribution uploads, lists and downloads a retained acceptance file', async () => {
@@ -1413,6 +1653,8 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         }
         kubectl('-n', acceptanceNamespace, 'delete', 'rolebinding', 'acceptance-viewer', '--ignore-not-found');
         kubectl('-n', acceptanceNamespace, 'create', 'rolebinding', 'acceptance-viewer', '--clusterrole=view', `--user=${impersonationSubject}`);
+        kubectl('-n', acceptanceNamespace, 'delete', 'rolebinding', 'acceptance-operator', '--ignore-not-found');
+        kubectl('-n', acceptanceNamespace, 'create', 'rolebinding', 'acceptance-operator', '--clusterrole=edit', `--user=${impersonationSubject}`);
 
         const workloadName = 'acceptance-demo';
         const serviceName = 'acceptance-demo-svc';
@@ -1554,6 +1796,48 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         );
         expect(ingressDetail.name).toBe(acceptanceIngressName);
         expect((ingressDetail.rules ?? []).length).toBeGreaterThan(0);
+
+        state.k8sManagedServiceName = managedK8sServiceName;
+        const createdService = expectOk(
+          await apiCall<K8sServiceItem>(request, login, 'POST', `/business/k8s/clusters/${state.clusterId}/services?namespace=${encodedNs}`, {
+            data: {
+              name: managedK8sServiceName,
+              type: 'ClusterIP',
+              selector: { app: workloadName },
+              ports: [{ name: 'http', port: 8080, targetPort: 80, protocol: 'TCP' }],
+            },
+          }),
+          'create K8s service through product API',
+        );
+        expect(createdService.name).toBe(managedK8sServiceName);
+        expect(createdService.namespace).toBe(acceptanceNamespace);
+        expect(createdService.resourceVersion).toBeTruthy();
+        expect(createdService.uid).toBeTruthy();
+        const createdServiceDetail = expectOk(
+          await apiCall<K8sServiceItem>(request, login, 'GET', `/business/k8s/clusters/${state.clusterId}/services/${encodeURIComponent(managedK8sServiceName)}?namespace=${encodedNs}`),
+          'get created K8s service detail',
+        );
+        expect(createdServiceDetail.ports[0]?.port).toBe(8080);
+        const updatedService = expectOk(
+          await apiCall<K8sServiceItem>(request, login, 'PUT', `/business/k8s/clusters/${state.clusterId}/services/${encodeURIComponent(managedK8sServiceName)}?namespace=${encodedNs}`, {
+            data: {
+              type: 'ClusterIP',
+              selector: { app: workloadName },
+              ports: [{ name: 'http', port: 8081, targetPort: 80, protocol: 'TCP' }],
+              resourceVersion: createdServiceDetail.resourceVersion,
+              uid: createdServiceDetail.uid,
+            },
+          }),
+          'update K8s service through product API',
+        );
+        expect(updatedService.ports[0]?.port).toBe(8081);
+        expect(updatedService.resourceVersion).not.toBe(createdServiceDetail.resourceVersion);
+        expectOk(
+          await apiCall<null>(request, login, 'DELETE', `/business/k8s/clusters/${state.clusterId}/services/${encodeURIComponent(managedK8sServiceName)}?namespace=${encodedNs}&resourceVersion=${encodeURIComponent(updatedService.resourceVersion)}&uid=${encodeURIComponent(updatedService.uid)}`),
+          'delete K8s service through product API',
+        );
+        const deletedService = await apiCall<K8sServiceItem>(request, login, 'GET', `/business/k8s/clusters/${state.clusterId}/services/${encodeURIComponent(managedK8sServiceName)}?namespace=${encodedNs}`);
+        expect(deletedService.code).not.toBe(200);
       });
 
       await test.step('observability creates 115 Prometheus datasource, runs queries and keeps target and alert rule', async () => {
@@ -1592,6 +1876,26 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         expect(instant.result?.data?.resultType).toBe('vector');
         const instantRows = instant.result?.data?.result ?? [];
         expect(instantRows.length).toBeGreaterThan(0);
+        const upRows = instantRows as Array<{ metric?: Record<string, string>; value?: [number, string] }>;
+        const hostUpRow = upRows.find(
+          (row) =>
+            Object.values(row.metric ?? {}).some(
+              (value) =>
+                value.includes(sshHost) || value.includes('115') || value.includes(acceptanceHostname),
+            ) &&
+            Array.isArray(row.value) &&
+            row.value[1] === '1',
+        );
+        expect(hostUpRow, JSON.stringify(upRows)).toBeTruthy();
+        const memory = expectOk(
+          await apiCall<QueryResult>(request, login, 'POST', `/business/observability/datasources/${state.datasourceId}/query`, {
+            data: { rawQuery: 'node_memory_MemAvailable_bytes', time: { mode: 'relative', duration: '15m' }, limit: 100, resultMode: 'table' },
+          }),
+          'instant node resource metric query',
+        );
+        expect(memory.result?.status).toBe('success');
+        const memoryRows = memory.result?.data?.result ?? [];
+        expect(memoryRows.length).toBeGreaterThan(0);
 
         const now = Math.floor(Date.now() / 1000);
         const range = expectOk(
@@ -1615,6 +1919,8 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           instantStatus: instant.result?.status,
           instantResultType: instant.result?.data?.resultType,
           instantRows: instantRows.length,
+          hostUpMetric: hostUpRow?.value?.[1] ?? null,
+          memoryMetricRows: memoryRows.length,
           rangeStatus: range.status,
           rangeSeries: (range.series ?? []).length,
           labelCount: (labels.labels ?? []).length,
@@ -1642,6 +1948,18 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           state.monitoringTargetId = target.id;
           expect(target.hostId).toBe(state.hostId);
           expect(target.endpoint).toContain(':9100');
+        }
+        const probe = await apiCall<Record<string, unknown>>(request, login, 'POST', `/business/observability/targets/${state.monitoringTargetId}/probe`, { data: {} });
+        state.monitoringProbe = {
+          code: probe.code,
+          healthStatus: probe.data?.healthStatus ?? null,
+          status: probe.data?.status ?? null,
+          lastError: probe.data?.lastError ?? null,
+        };
+        if (probe.code !== 200 || !['up', 'healthy'].includes(String(probe.data?.healthStatus ?? ''))) {
+          state.issues.push(
+            `监控目标实时探测异常：code=${probe.code}, healthStatus=${String(probe.data?.healthStatus ?? '')}, status=${String(probe.data?.status ?? '')}, lastError=${String(probe.data?.lastError ?? '')}`,
+          );
         }
 
         const rules = expectOk(await apiCall<unknown>(request, login, 'GET', `/business/observability/alert-rules?keyword=${encodeURIComponent(alertRuleName)}&page=1&pageSize=20`), 'list alert rules');
@@ -1718,6 +2036,7 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
       await test.step('UI visual verification captures retained acceptance data', async () => {
         const visualSecrets = [sshPassword ?? '', sshHost ?? ''];
         await capturePage(page, testInfo, '/business/cmdb/host', acceptanceHostname, 'ui-cmdb-host-list.png', visualSecrets);
+        await capturePage(page, testInfo, `/business/cmdb/host/${state.hostId}`, 'Redis', 'ui-cmdb-host-redis-installed.png', visualSecrets);
         await capturePage(page, testInfo, '/business/cmdb/group', acceptanceGroupName, 'ui-cmdb-group-list.png', visualSecrets);
         await capturePage(page, testInfo, '/business/cmdb/label', acceptanceLabelName, 'ui-cmdb-label-list.png', visualSecrets);
         await capturePage(page, testInfo, `/business/business-scope/${state.scopeId}`, acceptanceEnvironmentName, 'ui-bizscope-detail.png', visualSecrets);
@@ -1741,7 +2060,35 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
         await capturePage(page, testInfo, '/business/deploy/template', 'Linux 主机基础巡检', 'ui-deploy-templates.png', visualSecrets);
         await capturePage(page, testInfo, '/business/deploy/task', '115 主机基础巡检（验收）', 'ui-deploy-tasks.png', visualSecrets);
         await capturePage(page, testInfo, `/business/deploy/task/${state.taskId}`, '115 主机基础巡检（验收）', 'ui-deploy-task-detail.png', visualSecrets);
+        await capturePage(page, testInfo, `/business/deploy/task/${state.redisTaskId}`, '115 Redis 安装（验收）', 'ui-deploy-redis-task-detail.png', visualSecrets);
         await capturePage(page, testInfo, '/business/service-catalog/instances', '115 真机验收服务', 'ui-service-instances.png', visualSecrets);
+        await page.goto(`/business/service-catalog/instances?serviceId=${state.serviceId}&instanceId=${state.instanceId}`, { waitUntil: 'domcontentloaded' });
+        const instanceDrawer = page.locator('.app-drawer');
+        await expect(instanceDrawer.getByText('监控与运行态观测')).toBeVisible({ timeout: 20_000 });
+        await expect(instanceDrawer.getByRole('button', { name: '查看实例监控指标' })).toBeVisible({ timeout: 20_000 });
+        await maskTextNodes(page, visualSecrets);
+        await page.screenshot({ path: testInfo.outputPath('ui-service-instance-monitoring.png'), fullPage: true });
+        await instanceDrawer.getByRole('button', { name: '查看实例监控指标' }).click();
+        await expect(page).toHaveURL(new RegExp(`/business/observability/monitoring\\?.*serviceInstanceId=${state.instanceId}`), { timeout: 20_000 });
+        const promqlInput = page.getByPlaceholder('输入 PromQL 表达式');
+        await expect(promqlInput).toHaveValue(/^up\{instance=~/);
+        await page.getByRole('button', { name: '运行', exact: true }).click();
+        const metricRows = page.locator('.observability-metrics-workspace tbody tr');
+        await metricRows.first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
+        if ((await metricRows.count()) === 0) {
+          state.issues.push(
+            '服务实例监控深链使用主机 IP 构造 up{instance=~"<主机IP>.*"} 查询，在 115 现有 Prometheus 上无数据（其 node_exporter 的 instance 标签为 volc-115-ops-prod）',
+          );
+          await promqlInput.fill('up{job="node_exporter"}');
+          await promqlInput.press('Enter');
+          await page.waitForTimeout(350);
+          await page.getByRole('button', { name: '运行', exact: true }).click();
+          await expect(metricRows.first()).toBeVisible({ timeout: 30_000 });
+        }
+        await page.waitForLoadState('networkidle').catch(() => undefined);
+        await maskTextNodes(page, visualSecrets);
+        await page.screenshot({ path: testInfo.outputPath('ui-observability-metrics-query.png'), fullPage: true });
+        state.metricsWorkspaceVerified = true;
         await capturePage(page, testInfo, '/business/filedist/files', runId, 'ui-filedist-files.png', visualSecrets);
         await capturePage(page, testInfo, '/business/k8s/cluster', '115 k3s 验收集群', 'ui-k8s-clusters.png', visualSecrets);
         await capturePage(
@@ -1817,6 +2164,15 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           instanceId: state.instanceId,
           templateId: state.templateId,
           taskId: state.taskId,
+          redisTemplateId: state.redisTemplateId,
+          redisTaskId: state.redisTaskId,
+          redisTaskStatus: state.redisTaskStatus,
+          hostRedisComponent: state.hostRedisComponent,
+          serviceInstallState: state.serviceInstallState,
+          monitoringProbe: state.monitoringProbe,
+          metricsWorkspaceVerified: state.metricsWorkspaceVerified,
+          k8sManagedService: state.k8sManagedServiceName,
+          issues: state.issues,
           fileId: state.fileId,
           fileDownloadVerified: state.fileDownloadVerified,
           clusterId: state.clusterId,

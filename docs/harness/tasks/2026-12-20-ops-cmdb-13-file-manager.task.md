@@ -2,7 +2,7 @@
 title: CMDB-13 主机文件管理（SFTP 流式文件闭环）
 doc_type: Remediation
 layer: business/cmdb
-status: Active
+status: Archived
 updated_at: 2026-12-20
 linked_contracts:
   - docs/PROJECT_INHERITANCE.md
@@ -18,7 +18,7 @@ linked_contracts:
 
 ## Primary Layer
 
-business/cmdb
+business/*
 
 ## Workspace Context
 

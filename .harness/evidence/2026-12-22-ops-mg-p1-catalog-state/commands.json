@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p1-catalog-state",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "feat/ops-cmdb-phase4-agent",
+    "consumerMainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "baseVersion": "pantheon-base-v0.26.5",
+    "baseCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "productVersion": "0.26.5"
+  },
+  "commands": [
+    {
+      "command": "cd backend && go test -count=1 ./modules/business/modulegovernance/... ./modules/business/opsinit/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "modulegovernance ok (0.436s) + opsinit ok (0.423s)；覆盖 Catalog 唯一性、依赖校验、拓扑排序、循环依赖、集成校验、desired 持久化/版本递增、集成持久化、权限/审计/requestlimits 路由绑定、403 反例。"
+    },
+    {
+      "command": "cd backend && go build ./...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go build ./... exit 0（含 modulegovernance 与 opsinit 接线）。"
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK business overlay contract (57 declared paths, rebuilt tree)。"
+    },
+    {
+      "command": "npm run test:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "61 tests / 61 pass / 0 fail。"
+    },
+    {
+      "command": "cd frontend && npm run type-check && npm run check:menu-contract && npm run check:i18n-hardcode && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "type-check PASS；menu contract 54 菜单/63 路由/292 权限/60 组件键 PASS；i18n hardcode 467 文件 PASS；vite build 23.27s PASS。"
+    },
+    {
+      "command": "cd frontend && npx eslint src/modules/business/modulegovernance tests/unit/business/modulegovernance && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "eslint 0 issues；vitest 1 file / 3 tests PASS。"
+    },
+    {
+      "command": "cd backend && PATH=MinGW64 CGO_ENABLED=1 go test -race -count=1 ./modules/business/modulegovernance/...",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "执行器分类器间歇不可用，未取得退出码；收口复跑。"
+    }
+  ],
+  "knownGaps": [
+    "独立只读 Reviewer 子代理因执行器分类器间歇不可用未取得回执，登记为显式 review gap。",
+    "CGO -race 与其余全量门禁待收口复跑。",
+    "模块停用尚未在组合根门控路由/后台任务（P1-composition-root 承接）；前端设置页 build/prebuild/Playwright 由 P1-settings-entry 收口。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p1-catalog-state/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-22-ops-mg-p1-catalog-state.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/review.md",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p1-catalog-state/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-22-ops-module-governance/verify-slice-closeout-report.json"
+  ]
+}

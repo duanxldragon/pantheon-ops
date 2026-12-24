@@ -4,7 +4,10 @@
   "repo": "pantheon-ops",
   "evidenceState": "exercised",
   "runtimeSensitive": true,
-  "agent": { "tool": "other", "adapter": "opencode" },
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
   "candidate": {
     "workingTreeDirty": true,
     "branch": "feat/ops-cmdb-phase4-batch",
@@ -110,5 +113,11 @@
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/plan.md",
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-batch/EXECUTION_QUEUE.md"
     ]
-  }
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/verify-slice-report.json",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command-390.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-command.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-batch/ui/cmdb-host-batch-inspection.png"
+  ]
 }

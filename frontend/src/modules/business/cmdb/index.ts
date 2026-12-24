@@ -49,6 +49,13 @@ export const CmdbModule = defineModule({
       componentKey: 'business/cmdb/schedule/CmdbScheduleList',
       pagePermission: 'business:cmdb:schedule:view',
     },
+    {
+      path: 'business/cmdb/agent',
+      routeName: 'cmdb-agent-list',
+      titleKey: 'operations.cmdb.agent.menu',
+      componentKey: 'business/cmdb/agent/CmdbAgentList',
+      pagePermission: 'business:cmdb:agent:view',
+    },
   ],
   menus: [
     {
@@ -86,6 +93,13 @@ export const CmdbModule = defineModule({
       routeName: 'cmdb-schedule-list',
       module: 'business.cmdb',
     },
+    {
+      path: '/business/cmdb/agent',
+      titleKey: 'operations.cmdb.agent.menu',
+      icon: 'desktop',
+      routeName: 'cmdb-agent-list',
+      module: 'business.cmdb',
+    },
   ],
   permissions: [
     'business:cmdb:host:view',
@@ -99,6 +113,8 @@ export const CmdbModule = defineModule({
     'business:cmdb:host:export',
     'business:cmdb:host:import',
     'business:cmdb:host:webshell',
+    'business:cmdb:host:recording',
+    'business:cmdb:host:recording-config',
     'business:cmdb:host:file-read',
     'business:cmdb:host:file-write',
     'business:cmdb:host:command-exec',
@@ -126,6 +142,10 @@ export const CmdbModule = defineModule({
     'business:cmdb:schedule:update',
     'business:cmdb:schedule:delete',
     'business:cmdb:schedule:run',
+    'business:cmdb:agent:view',
+    'business:cmdb:agent:create',
+    'business:cmdb:agent:update',
+    'business:cmdb:agent:delete',
   ],
   i18nNamespaces: ['business.cmdb'],
 });

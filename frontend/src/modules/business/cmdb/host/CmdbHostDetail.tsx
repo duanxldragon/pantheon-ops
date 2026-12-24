@@ -60,6 +60,7 @@ import {
 import { isRequestError } from '../../../../api/request';
 import { formatDateTime } from '../../../../core/format/dateTime';
 import { usePermission } from '../../../../hooks/usePermission';
+import { loadCmdbIntegrationState } from './integration';
 import CmdbHostWorkbench from './CmdbHostWorkbench';
 import { hostReliability } from './reliability';
 import { isHostKeyMismatchError } from './collectError';
@@ -146,11 +147,11 @@ function buildHostStats(host: HostRow | null, t: (key: string) => string) {
   ];
 }
 
-function renderHostBusinessScope(host: HostRow): ReactNode {
+function renderHostBusinessScope(host: HostRow, ownershipEnabled = true): ReactNode {
   if (!host.businessScopeName) {
     return '-';
   }
-  if (host.businessScopeId) {
+  if (host.businessScopeId && ownershipEnabled) {
     return (
       <Link to={`/business/business-scope/${host.businessScopeId}`}>{host.businessScopeName}</Link>
     );
@@ -239,7 +240,10 @@ async function notifyNewHostMonitoringProbe(
   }
 }
 
-function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
+function HostBaseInfoCard({
+  host,
+  ownershipEnabled = true,
+}: Readonly<{ host: HostRow; ownershipEnabled?: boolean }>) {
   const { t } = useTranslation();
   const reliability = hostReliability(host);
   const sourceKey = host.sourceType === 'import' ? 'import' : 'manual';
@@ -285,7 +289,7 @@ function HostBaseInfoCard({ host }: Readonly<{ host: HostRow }>) {
             },
             {
               label: t('business.cmdb.host.businessScope'),
-              value: renderHostBusinessScope(host),
+              value: renderHostBusinessScope(host, ownershipEnabled),
             },
             {
               label: t('business.cmdb.host.reliability'),
@@ -1439,6 +1443,21 @@ export default function CmdbHostDetail() {
   const canViewMonitoring = hasPerm('business:observability:metric_source:view');
   const canCreateMonitoring = hasPerm('business:observability:metric_source:create');
   const canProbeMonitoring = hasPerm('business:observability:metric_source:update');
+  const canReadGovernance = hasPerm('business:module-governance:view');
+  const [ownershipEnabled, setOwnershipEnabled] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(async () => {
+      const state = await loadCmdbIntegrationState(canReadGovernance);
+      if (!cancelled) {
+        setOwnershipEnabled(state.ownershipEnabled);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadGovernance]);
 
   const hostStats = useMemo(() => buildHostStats(host, t), [host, t]);
 
@@ -1618,7 +1637,10 @@ export default function CmdbHostDetail() {
         summary={<MetricCardGrid items={hostStats} />}
       >
         <Space direction="vertical" size={16} className="system-page-template">
-          <HostBaseInfoCard host={host} />
+          {!ownershipEnabled ? (
+            <Alert type="info" content={t('business.cmdb.host.bizscopeIntegrationDisabled')} />
+          ) : null}
+          <HostBaseInfoCard host={host} ownershipEnabled={ownershipEnabled} />
           <CmdbHostWorkbench
             host={host}
             refreshToken={operationsRefreshToken}

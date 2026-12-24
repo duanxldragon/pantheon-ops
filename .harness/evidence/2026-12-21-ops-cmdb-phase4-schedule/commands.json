@@ -133,5 +133,13 @@
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/plan.md",
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-schedule/EXECUTION_QUEUE.md"
     ]
-  }
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/verify-slice-report.json",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-390.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center-view-only.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-center.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-form.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-schedule/ui/cmdb-schedule-history.png"
+  ]
 }

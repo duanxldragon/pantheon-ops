@@ -15,7 +15,7 @@ import (
 
 func TestDeployDashboardSummaryBoundScopeAndCancellation(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	hosts := []deployTestHost{{Hostname: "visible-dashboard", IP: "10.71.0.91", DeptID: 71}, {Hostname: "hidden-dashboard", IP: "10.72.0.92", DeptID: 72}}
 	if err := db.Create(&hosts).Error; err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestDeployDashboardSummaryBoundScopeAndCancellation(t *testing.T) {
 
 func TestDeployDashboardTimeWindowAndDrilldown(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	now := time.Now().UTC()
 	for _, offset := range []time.Duration{-48 * time.Hour, -time.Hour, time.Hour} {
 		row := DeployTask{Name: "time-window", Status: TaskStatusFailed, CreatedAt: now.Add(offset)}

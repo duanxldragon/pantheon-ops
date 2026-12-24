@@ -104,6 +104,22 @@ type ObservabilityModule struct {
 	notificationService *NotificationService
 	alertEvaluator      *AlertEvaluator
 	handler             *ObservabilityHandler
+	integrationEnabled  func(string) bool
+}
+
+// SetIntegrationEnabledChecker installs the composition-root integration gate.
+func (m *ObservabilityModule) SetIntegrationEnabledChecker(checker func(string) bool) {
+	if m == nil {
+		return
+	}
+	m.integrationEnabled = checker
+}
+
+func (m *ObservabilityModule) integrationOn(integrationID string) bool {
+	if m == nil || m.integrationEnabled == nil {
+		return true
+	}
+	return m.integrationEnabled(integrationID)
 }
 
 // InitObservabilityModule creates the observability module.
@@ -177,7 +193,26 @@ func (m *ObservabilityModule) RegisterRoutes(r *gin.RouterGroup) {
 	m.handler.RegisterWorkspaceRoutes(tenantCanonical)
 	m.registerTargetRoutes(tenantCanonical)
 	m.registerTargetRoutes(tenantAlias)
-	m.alertEvaluator.Start(context.Background())
+}
+
+// StartBackground starts the alert evaluator bound to the supplied lifecycle
+// context. The composition root owns when background loops run.
+func (m *ObservabilityModule) StartBackground(ctx context.Context) {
+	if m == nil || m.alertEvaluator == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.alertEvaluator.Start(ctx)
+}
+
+// StopBackground stops the alert evaluator. It is safe to call repeatedly.
+func (m *ObservabilityModule) StopBackground() {
+	if m == nil || m.alertEvaluator == nil {
+		return
+	}
+	m.alertEvaluator.Stop()
 }
 
 // registerTargetRoutes wires the monitoring target endpoints onto obs.
@@ -195,6 +230,9 @@ func (m *ObservabilityModule) registerTargetRoutes(obs gin.IRoutes) {
 // the caller's tenant and data scope. A host outside scope is indistinguishable
 // from a missing host so the endpoint cannot be probed by id.
 func (m *ObservabilityModule) cmdbHostForTarget(c *gin.Context, hostID uint64) (*host.Host, error) {
+	if !m.integrationOn("observability.cmdb.host_target") {
+		return nil, errors.New("business.module_governance.integration_disabled")
+	}
 	base, _, bindErr := m.tenantTargetDB(c)
 	if bindErr != nil {
 		return nil, bindErr
@@ -325,6 +363,10 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 
 	// A linked CMDB host is the source of truth for name, address and scope.
 	if req.HostID > 0 {
+		if !m.integrationOn("observability.cmdb.host_target") {
+			common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
+			return
+		}
 		record, hostErr := m.cmdbHostForTarget(c, req.HostID)
 		if hostErr != nil {
 			common.FailWithError(c, common.CodeForbidden, hostErr, "observability.cmdb_host_forbidden")
@@ -351,12 +393,14 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	}
 
 	var businessScope bizscope.BizScope
-	if err := base.Model(&bizscope.BizScope{}).
-		Scopes(database.WithDataScope(common.GetDataScope(c))).
-		Where("id = ? AND status = ?", req.BusinessScopeID, "active").
-		First(&businessScope).Error; err != nil {
-		common.FailWithError(c, common.CodeForbidden, err, "observability.business_scope_forbidden")
-		return
+	if m.integrationOn("observability.bizscope.filter") {
+		if err := base.Model(&bizscope.BizScope{}).
+			Scopes(database.WithDataScope(common.GetDataScope(c))).
+			Where("id = ? AND status = ?", req.BusinessScopeID, "active").
+			First(&businessScope).Error; err != nil {
+			common.FailWithError(c, common.CodeForbidden, err, "observability.business_scope_forbidden")
+			return
+		}
 	}
 	target := MonitoringTarget{
 		TenantID:        tenantID,

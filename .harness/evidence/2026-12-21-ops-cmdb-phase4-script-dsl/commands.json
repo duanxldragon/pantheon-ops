@@ -150,5 +150,14 @@
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/plan.md",
       ".harness/tasks/2026-12-21-ops-cmdb-phase4-script-dsl/EXECUTION_QUEUE.md"
     ]
-  }
+  },
+  "runtimeLogs": [
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/verify-slice-report.json",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run-390.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-host-script-run.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-crud.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-mobile.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace-view-only.png",
+    ".harness/evidence/2026-12-21-ops-cmdb-phase4-script-dsl/ui/cmdb-script-marketplace.png"
+  ]
 }

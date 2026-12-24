@@ -10,7 +10,8 @@
     "k8s.io/apimachinery": "v0.36.3",
     "k8s.io/client-go": "v0.36.3",
     "gorm.io/datatypes": "v1.2.7",
-    "github.com/pkg/sftp": "v1.13.13"
+    "github.com/pkg/sftp": "v1.13.13",
+    "github.com/masterzen/winrm": "v0.0.0-20261203182748-da935e8e1142"
   },
   "replaceRoots": [
     ".github",
@@ -34,42 +35,32 @@
     "backend/modules/business/credential",
     "backend/modules/business/deploy",
     "backend/modules/business/filedist",
-    "backend/modules/business/metrics",
     "backend/modules/business/k8s",
+    "backend/modules/business/metrics",
+    "backend/modules/business/modulegovernance",
     "backend/modules/business/observability",
+    "backend/modules/business/opsinit",
+    "backend/modules/business/retired_modules_overlay.go",
     "backend/modules/business/secrets",
     "backend/modules/business/service",
-    "backend/modules/business/retired_modules_overlay.go",
-    "frontend/src/modules/business",
-    "frontend/src/modules/business/k8s/service",
-    "frontend/src/modules/business/filedist",
-    "frontend/tests/smoke/business/cmdb",
-    "frontend/tests/smoke/business/deploy",
+    "backend/modules/business/shared",
+    "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.en.md",
+    "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.md",
+    "docs/designs/BUSINESS_ARGOCD_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_BACKUP_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_BIZSCOPE_MODULE_DESIGN.en.md",
     "docs/designs/BUSINESS_BIZSCOPE_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.en.md",
     "docs/designs/BUSINESS_CMDB_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.en.md",
     "docs/designs/BUSINESS_DEPLOY_MODULE_DESIGN.md",
-    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.en.md",
-    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md",
-    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
-    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
-    "docs/designs/BUSINESS_SMOKE_OVERLAY.md",
-    "backend/modules/business/shared",
-    "backend/modules/business/opsinit",
-    "frontend/tests/smoke/business/k8s",
-    "frontend/tests/smoke/business/helpers",
-    "frontend/tests/smoke/business/service",
-    "frontend/tests/smoke/business/observability-filedist-pages.spec.ts",
-    "frontend/tests/smoke/business/observability-menu.spec.ts",
-    "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.en.md",
-    "docs/designs/BUSINESS_ARCHITECTURE_REVIEW.md",
-    "docs/designs/BUSINESS_ARGOCD_MODULE_DESIGN.md",
-    "docs/designs/BUSINESS_BACKUP_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_DEVELOPMENT_PLAN.en.md",
     "docs/designs/BUSINESS_DEVELOPMENT_PLAN.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.en.md",
+    "docs/designs/BUSINESS_ERROR_SEMANTICS_APPENDIX.md",
     "docs/designs/BUSINESS_FUNCTIONAL_DESIGN.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.en.md",
+    "docs/designs/BUSINESS_K8S_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_MODULE_LICENSING_DESIGN.md",
     "docs/designs/BUSINESS_OBSERVABILITY_MODULE_DESIGN.md",
     "docs/designs/BUSINESS_OPERATIONAL_WORKBENCH_DESIGN.md",
@@ -77,11 +68,24 @@
     "docs/designs/BUSINESS_QA_ACCEPTANCE_PLAN.md",
     "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.en.md",
     "docs/designs/BUSINESS_SERVICE_MODULE_DESIGN.md",
+    "docs/designs/BUSINESS_SMOKE_OVERLAY.md",
     "docs/designs/BUSINESS_TARGET_ARCHITECTURE_DESIGN.en.md",
     "docs/designs/BUSINESS_TARGET_ARCHITECTURE_DESIGN.md",
     "docs/designs/BUSINESS_TEST_PLAN.en.md",
     "docs/designs/BUSINESS_TEST_PLAN.md",
     "docs/designs/K8S_PROXY_SA_MINIMAL_RBAC.yaml",
+    "docs/designs/MODULE_GOVERNANCE_DEVELOPMENT_GUIDE.md",
+    "frontend/src/modules/business",
+    "frontend/src/modules/business/filedist",
+    "frontend/src/modules/business/k8s/service",
+    "frontend/tests/smoke/business/cmdb",
+    "frontend/tests/smoke/business/deploy",
+    "frontend/tests/smoke/business/helpers",
+    "frontend/tests/smoke/business/k8s",
+    "frontend/tests/smoke/business/module-governance",
+    "frontend/tests/smoke/business/observability-filedist-pages.spec.ts",
+    "frontend/tests/smoke/business/observability-menu.spec.ts",
+    "frontend/tests/smoke/business/service",
     "frontend/tests/unit/business"
   ],
   "repositoryOverlayPaths": [
@@ -150,6 +154,8 @@
     "tests/scripts/check-business-ui-contract.test.mjs",
     "tests/scripts/check-shared-design-contract.test.mjs",
     "tests/scripts/check-inheritance-contract.test.mjs",
+    "scripts/harness/check-module-governance.mjs",
+    "tests/scripts/check-module-governance.test.mjs",
     "config/business-ui-contract-baseline.json",
     "docs/V1_RELEASE_CHECKLIST.md",
     "docs/migrations/legacy-ops-business-v010x",
@@ -217,6 +223,10 @@
     {
       "export": "OpsInitModule",
       "importPath": "./business/opsinit"
+    },
+    {
+      "export": "ModuleGovernanceModule",
+      "importPath": "./business/modulegovernance"
     }
   ],
   "components": [
@@ -251,6 +261,22 @@
     {
       "key": "business/cmdb/label/CmdbLabelSchemaList",
       "importPath": "../../modules/business/cmdb/label/CmdbLabelSchemaList"
+    },
+    {
+      "key": "business/cmdb/script/CmdbScriptList",
+      "importPath": "../../modules/business/cmdb/script/CmdbScriptList"
+    },
+    {
+      "key": "business/cmdb/schedule/CmdbScheduleList",
+      "importPath": "../../modules/business/cmdb/schedule/CmdbScheduleList"
+    },
+    {
+      "key": "business/cmdb/agent/CmdbAgentList",
+      "importPath": "../../modules/business/cmdb/agent/CmdbAgentList"
+    },
+    {
+      "key": "business/modulegovernance/ModuleGovernancePage",
+      "importPath": "../../modules/business/modulegovernance/ModuleGovernancePage"
     },
     {
       "key": "business/deploy/package/DeployPackageList",
@@ -414,6 +440,12 @@
     "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.up.sql",
     "backend/modules/business/cmdb/migrations/000057_cmdb_script_marketplace.down.sql",
     "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.up.sql",
-    "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.down.sql"
+    "backend/modules/business/cmdb/migrations/000058_cmdb_schedule_center.down.sql",
+    "backend/modules/business/cmdb/migrations/000059_cmdb_agent_management.up.sql",
+    "backend/modules/business/cmdb/migrations/000059_cmdb_agent_management.down.sql",
+    "backend/modules/business/cmdb/migrations/000060_cmdb_webshell_recording.up.sql",
+    "backend/modules/business/cmdb/migrations/000060_cmdb_webshell_recording.down.sql",
+    "backend/modules/business/modulegovernance/migrations/000061_ops_module_governance.up.sql",
+    "backend/modules/business/modulegovernance/migrations/000061_ops_module_governance.down.sql"
   ]
 }

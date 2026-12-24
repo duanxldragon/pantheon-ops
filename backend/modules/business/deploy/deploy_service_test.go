@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/business/bizscope"
 	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
@@ -22,10 +23,17 @@ import (
 	"gorm.io/gorm"
 )
 
+func newDeployTestService(db *gorm.DB, cmdbCapability cmdb.DeployCMDBCapability, readers ...bizcap.BizScopeReader) *DeployService {
+	if len(readers) == 0 && db != nil {
+		readers = []bizcap.BizScopeReader{bizscope.NewService(db)}
+	}
+	return NewDeployService(db, cmdbCapability, readers...)
+}
+
 func setupDeployTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db := testmysql.Open(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	if err := svc.Migrate(); err != nil {
 		t.Fatalf("migrate deploy tables: %v", err)
 	}
@@ -198,7 +206,7 @@ func corruptTaskExecutionSnapshot(t *testing.T, db *gorm.DB, taskID uint64, muta
 
 func TestDeployTaskLifecycleCreatesHostDetailsAndSummarizesResult(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name:           "nginx",
@@ -284,7 +292,7 @@ func TestDeployTaskLifecycleCreatesHostDetailsAndSummarizesResult(t *testing.T) 
 
 func TestDeployTaskRoutesServiceInstanceStateThroughTypedCommand(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	stateApplier := &recordingServiceStateApplier{}
 	svc.SetServiceInstanceStateApplierWithTransaction(stateApplier, stateApplier.WithServiceInstanceStateTransaction)
 
@@ -328,7 +336,7 @@ func TestDeployTaskRoutesServiceInstanceStateThroughTypedCommand(t *testing.T) {
 
 func TestDeployTaskUsesGroupTargets(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{Name: "node-exporter", Version: "1.8", InstallCommand: "install node-exporter"}, "1")
 	if err != nil {
@@ -395,7 +403,7 @@ func TestDeployTaskUsesGroupTargets(t *testing.T) {
 
 func TestGetPackageReturnsDeploymentStats(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name:           "nginx",
@@ -459,7 +467,7 @@ func TestGetPackageReturnsDeploymentStats(t *testing.T) {
 
 func TestDeployTaskGroupTargetInheritsParentConditions(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{Name: "node-exporter", Version: "1.9", InstallCommand: "install node-exporter"}, "1")
 	if err != nil {
@@ -547,7 +555,7 @@ func TestDeployTaskGroupTargetInheritsParentConditions(t *testing.T) {
 
 func TestDeployTaskSSHExecutorRunsInstallAndWritesBackHostState(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 	svc.sshRunnerFactory = func(_ context.Context, host cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
 		if req.SSHUser != "root" {
@@ -629,7 +637,7 @@ func TestDeployTaskSSHExecutorRunsInstallAndWritesBackHostState(t *testing.T) {
 
 func TestDeployPackageFixedTemplateRoundTrip(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name:           "nginx",
@@ -652,7 +660,7 @@ func TestDeployPackageFixedTemplateRoundTrip(t *testing.T) {
 
 func TestDeployTaskCreatesWithTemplateParams(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "his-dev", Name: "HIS 开发", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -706,7 +714,7 @@ func TestDeployTaskCreatesWithTemplateParams(t *testing.T) {
 
 func TestDeployTaskFixedTemplateSSHExecutorRendersScript(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &fakeDeploySSHRunner{stdout: "nginx template installed"}
@@ -801,7 +809,7 @@ func TestDeployTaskFixedTemplateSSHExecutorRendersScript(t *testing.T) {
 
 func TestDeployTaskFixedTemplateRejectsMissingParams(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "his-dev", Name: "HIS 开发", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -847,7 +855,7 @@ func TestDeployTaskFixedTemplateRejectsMissingParams(t *testing.T) {
 
 func TestStartDeployTaskReturnsCanonicalSSHValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "ssh-validate-scope", Name: "SSH Validate Scope", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -912,7 +920,7 @@ func TestStartDeployTaskReturnsCanonicalSSHValidationErrors(t *testing.T) {
 
 func TestStartDeployTaskReturnsCanonicalExecutionPlanValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "ssh-plan-scope", Name: "SSH Plan Scope", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -1040,7 +1048,7 @@ func TestStartDeployTaskReturnsCanonicalExecutionPlanValidationErrors(t *testing
 
 func TestStartDeployTaskPersistsCanonicalSSHRunnerErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 	svc.sshRunnerFactory = func(_ context.Context, host cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
 		return nil, errors.New(errDeployTaskSSHConnectFailed)
@@ -1105,7 +1113,7 @@ func TestStartDeployTaskPersistsCanonicalSSHRunnerErrors(t *testing.T) {
 
 func TestDeployTaskFixedTemplateUsesUploadedSourceURL(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &fakeDeploySSHRunner{stdout: "nginx offline installed"}
@@ -1359,7 +1367,7 @@ func TestContinueOnHostFailureMapsToExecutionPolicy(t *testing.T) {
 
 func TestDeployTaskTruncatesLargeExecutionLogs(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	largeStdout := strings.Repeat("x", 70000)
@@ -1428,7 +1436,7 @@ func TestDeployTaskTruncatesLargeExecutionLogs(t *testing.T) {
 
 func TestDeployTaskUninstallWritebackReturnsHostToAssignedAndRemovesComponent(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 	svc.sshRunnerFactory = func(_ context.Context, host cmdbHostSnapshot, req StartTaskRequest) (deploySSHRunner, error) {
 		return &fakeDeploySSHRunner{stdout: "nginx removed"}, nil
@@ -1511,7 +1519,7 @@ func TestDeployTaskUninstallWritebackReturnsHostToAssignedAndRemovesComponent(t 
 
 func TestDeployTaskReinstallAllowsAssignedHost(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "his-dev", Name: "HIS 开发", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -1562,7 +1570,7 @@ func TestDeployTaskReinstallAllowsAssignedHost(t *testing.T) {
 
 func TestUpsertHostInstalledComponentHandlesExistingJSONColumn(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	host := deployTestHost{
 		Hostname:            "deploy-host-json-1",
@@ -1602,7 +1610,7 @@ func TestUpsertHostInstalledComponentHandlesExistingJSONColumn(t *testing.T) {
 
 func TestDeployTaskDerivesPackageAndActionFromTemplate(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "his-dev", Name: "HIS 开发", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -1672,7 +1680,7 @@ func TestDeployTaskDerivesPackageAndActionFromTemplate(t *testing.T) {
 
 func TestDeployTaskUpdateRebuildsTemplateSnapshotAndScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeA := deployTestBizScope{Code: "his-dev-a", Name: "HIS 开发 A", Status: "active"}
 	scopeB := deployTestBizScope{Code: "his-dev-b", Name: "HIS 开发 B", Status: "active"}
@@ -1808,7 +1816,7 @@ func TestDeployTaskUpdateRebuildsTemplateSnapshotAndScope(t *testing.T) {
 
 func TestDeployTaskUpdateSwitchesToDirectPackageAndTemplateParams(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "his-direct", Name: "HIS 直连", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -1910,7 +1918,7 @@ func TestDeployTaskUpdateSwitchesToDirectPackageAndTemplateParams(t *testing.T) 
 
 func TestDeployTemplateTaskSSHExecutorRunsAllTemplateSteps(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &multiStepDeploySSHRunner{stdouts: []string{"nginx installed", "redis installed"}, errAt: -1}
@@ -2073,7 +2081,7 @@ func TestMergeDeployTemplateParamsPrefersTaskOverrides(t *testing.T) {
 
 func TestDeployTemplateTaskSSHExecutorRunsScriptStepsWithChecks(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &multiStepDeploySSHRunner{
@@ -2202,7 +2210,7 @@ func TestDeployTemplateTaskSSHExecutorRunsScriptStepsWithChecks(t *testing.T) {
 
 func TestDeployTemplateTaskSSHExecutorFailsOnScriptPrecheck(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 
 	runner := &multiStepDeploySSHRunner{
@@ -2305,7 +2313,7 @@ func TestDeployTemplateTaskSSHExecutorFailsOnScriptPrecheck(t *testing.T) {
 
 func TestDeployTemplateAllowsScriptOnlyPlaybookAndExplicitOrchestrationFields(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scope := deployTestBizScope{Code: "playbook-scope", Name: "Playbook Scope", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
 		t.Fatalf("seed scope: %v", err)
@@ -2351,7 +2359,7 @@ func TestDeployTemplateAllowsScriptOnlyPlaybookAndExplicitOrchestrationFields(t 
 
 func TestDeployTaskVisibilityRespectsHostDataScope(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name:           "nginx",
@@ -2421,7 +2429,7 @@ func TestDeployTaskVisibilityRespectsHostDataScope(t *testing.T) {
 
 func TestDeployTaskCreateReturnsCanonicalValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "create-validate", Name: "Create Validate", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -2581,7 +2589,7 @@ func TestDeployTaskCreateReturnsCanonicalValidationErrors(t *testing.T) {
 
 func TestDeployTaskUpdateReturnsCanonicalValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "update-validate", Name: "Update Validate", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -2648,7 +2656,7 @@ func TestDeployTaskUpdateReturnsCanonicalValidationErrors(t *testing.T) {
 
 func TestDraftDeployTaskVisibilityRespectsResolvedTargets(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name:           "redis",
@@ -2717,7 +2725,7 @@ func TestDraftDeployTaskVisibilityRespectsResolvedTargets(t *testing.T) {
 
 func TestListDeployTasksIncludesHostExecutionSummary(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "task-summary-scope", Name: "任务汇总作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -2843,7 +2851,7 @@ func TestListDeployTasksIncludesHostExecutionSummary(t *testing.T) {
 // same task that sits outside the caller's scope.
 func TestListDeployTasksHidesOutOfScopeHosts(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "mixed-host-scope", Name: "混合主机作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -2904,7 +2912,7 @@ func TestListDeployTasksHidesOutOfScopeHosts(t *testing.T) {
 
 func TestDeleteDeployTaskRemovesPendingTaskAndHosts(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "delete-task-scope", Name: "删除任务作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -2979,7 +2987,7 @@ func TestDeleteDeployTaskRemovesPendingTaskAndHosts(t *testing.T) {
 
 func TestDeleteDeployTaskRejectsRunningTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "delete-locked-scope", Name: "删除锁定作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3029,7 +3037,7 @@ func TestDeleteDeployTaskRejectsRunningTask(t *testing.T) {
 
 func TestDeleteDeployTaskReconcilesStaleRunningTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "delete-stale-scope", Name: "陈旧任务作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3069,7 +3077,7 @@ func TestDeleteDeployTaskReconcilesStaleRunningTask(t *testing.T) {
 
 func TestDeleteDeployTaskAllowsTerminalTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "delete-terminal-scope", Name: "删除终态作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3107,7 +3115,7 @@ func TestDeleteDeployTaskAllowsTerminalTask(t *testing.T) {
 
 func TestStartDeployTaskAllowsDraftTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "draft-start-scope", Name: "草稿启动作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3163,7 +3171,7 @@ func TestStartDeployTaskAllowsDraftTask(t *testing.T) {
 
 func TestCancelDeployTaskRejectsDraftTask(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "draft-cancel-scope", Name: "草稿取消作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3210,7 +3218,7 @@ func TestCancelDeployTaskRejectsDraftTask(t *testing.T) {
 
 func TestMarkHostResultRejectsFailedWithoutErrorMessage(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "failed-reason-scope", Name: "失败原因作用域", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3268,7 +3276,7 @@ func TestMarkHostResultRejectsFailedWithoutErrorMessage(t *testing.T) {
 
 func TestDeployTaskDetailHandlerReturnsForbiddenAndNotFound(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	handler := NewDeployHandler(svc)
 
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
@@ -3346,7 +3354,7 @@ func TestDeployTaskDetailHandlerReturnsForbiddenAndNotFound(t *testing.T) {
 
 func TestDeployTaskActionHandlersReturnCanonicalStatusCodes(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	handler := NewDeployHandler(svc)
 
 	scope := deployTestBizScope{Code: "handler-action-scope", Name: "Handler Action Scope", Status: "active"}
@@ -3495,7 +3503,7 @@ func TestDeployTaskActionHandlersReturnCanonicalStatusCodes(t *testing.T) {
 
 func TestDeployTaskCreateAndUpdateReturnTargetScopeCanonicalErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scopeA := deployTestBizScope{Code: "scope-a", Name: "Scope A", Status: "active"}
 	scopeB := deployTestBizScope{Code: "scope-b", Name: "Scope B", Status: "active"}
@@ -3572,7 +3580,7 @@ func TestDeployTaskCreateAndUpdateReturnTargetScopeCanonicalErrors(t *testing.T)
 
 func TestDeployTaskCreateAndUpdateReturnTargetStatusCanonicalError(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 
 	scope := deployTestBizScope{Code: "status-mismatch-scope", Name: "Status Mismatch Scope", Status: "active"}
 	if err := db.Create(&scope).Error; err != nil {
@@ -3633,7 +3641,7 @@ func TestDeployTaskCreateAndUpdateReturnTargetStatusCanonicalError(t *testing.T)
 
 func TestDeployTaskMutationHandlersReturnCanonicalValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	handler := NewDeployHandler(svc)
 
 	scope := deployTestBizScope{Code: "handler-validate-scope", Name: "Handler Validate Scope", Status: "active"}
@@ -3764,7 +3772,7 @@ func TestDeployTaskMutationHandlersReturnCanonicalValidationErrors(t *testing.T)
 
 func TestDeployTaskMutationHandlersReturnCanonicalScopeValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	handler := NewDeployHandler(svc)
 
 	scope := deployTestBizScope{Code: "handler-scope-validation", Name: "Handler Scope Validation", Status: "active"}
@@ -3816,7 +3824,7 @@ func TestDeployTaskMutationHandlersReturnCanonicalScopeValidationErrors(t *testi
 
 func TestDeployTaskMutationHandlersReturnCanonicalTargetStatusValidationError(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	handler := NewDeployHandler(svc)
 
 	scope := deployTestBizScope{Code: "handler-status-validation", Name: "Handler Status Validation", Status: "active"}
@@ -3868,7 +3876,7 @@ func TestDeployTaskMutationHandlersReturnCanonicalTargetStatusValidationError(t 
 
 func TestStartDeployTaskHandlerReturnsCanonicalValidationErrors(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	credID := setupDeployTestCredential(t, svc)
 	handler := NewDeployHandler(svc)
 
@@ -4070,7 +4078,7 @@ func TestStartDeployTaskHandlerReturnsCanonicalValidationErrors(t *testing.T) {
 // and a non-running task is rejected.
 func TestPauseTaskTransition(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "pause-host", "10.40.0.240")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "pause-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4108,7 +4116,7 @@ func TestPauseTaskTransition(t *testing.T) {
 
 func TestAsyncPauseResumeUsesCheckpointAndAccurateAttempts(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	svc.SetAsyncExecution(true)
 	credID := setupDeployTestCredential(t, svc)
 
@@ -4220,7 +4228,7 @@ func waitForDeployWorkerStop(t *testing.T, svc *DeployService, taskID uint64) {
 // is rejected.
 func TestResumeTaskTransition(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "resume-host", "10.40.0.241")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "resume-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4262,7 +4270,7 @@ func TestResumeTaskTransition(t *testing.T) {
 // task is rejected.
 func TestRetryTaskTransition(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "retry-host", "10.40.0.242")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "retry-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4315,7 +4323,7 @@ func TestRetryTaskTransition(t *testing.T) {
 // terminal result while failed/skipped targets are reopened for re-execution.
 func TestRetryTaskOnlyResetsFailedHosts(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "retry-success-host", "10.40.0.244")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "retry-partial-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4386,7 +4394,7 @@ func TestRetryTaskOnlyResetsFailedHosts(t *testing.T) {
 // TestCancelTaskCAS proves that concurrent cancel calls are serialized by CAS.
 func TestCancelTaskCAS(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "cas-host", "10.40.0.243")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "cas-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4422,7 +4430,7 @@ func TestCancelTaskCAS(t *testing.T) {
 // (pause, resume, cancel, retry, start) appends an event record.
 func TestControlTransitionsRecordEvents(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	svc.SetAsyncExecution(true)
 	credID := setupDeployTestCredential(t, svc)
 	blockingRunner := &blockingDeploySSHRunner{started: make(chan struct{})}
@@ -4514,7 +4522,7 @@ func containsString(values []string, expected string) bool {
 // TestRetryTaskRecordsEvent proves that retry appends a retried event.
 func TestRetryTaskRecordsEvent(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "retry-event-host", "10.40.0.251")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "retry-event-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,
@@ -4564,7 +4572,7 @@ func TestRetryTaskRecordsEvent(t *testing.T) {
 // paused during ReconcileDeployQueue.
 func TestPauseReconciliation(t *testing.T) {
 	db := setupDeployTestDB(t)
-	svc := NewDeployService(db, cmdb.NewDeployCMDBCapability(db))
+	svc := newDeployTestService(db, cmdb.NewDeployCMDBCapability(db))
 	scopeID, hostID := seedDeployReliabilityFixture(t, db, "reconcile-host", "10.40.0.252")
 	pkg, err := svc.CreatePackage(CreatePackageRequest{
 		Name: "reconcile-pkg", Version: "1.0.0", InstallCommand: "echo ok", Status: PackageStatusEnabled,

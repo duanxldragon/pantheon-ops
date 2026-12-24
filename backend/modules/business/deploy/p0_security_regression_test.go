@@ -162,7 +162,7 @@ func TestDeployRollbackPermissionRouteRegistered(t *testing.T) {
 
 func TestCSVImportValidationRejectsDirtyBatchWithoutDBWrite(t *testing.T) {
 	// Using nil DB proves validation fails BEFORE any transaction / persistence attempt.
-	svc := NewDeployService(nil, nil)
+	svc := newDeployTestService(nil, nil)
 
 	// Row 1 valid, row 2 has disallowed file:// sourceUrl -> must fail atomically with Applied=false.
 	pkgRes, err := svc.ImportPackages([][]string{

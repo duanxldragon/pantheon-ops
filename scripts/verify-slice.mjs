@@ -176,8 +176,8 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
 
   const forceFull = scope === 'full';
   const explicitBusinessModule =
-    /^business:(cmdb|deploy|service|k8s|observability)$/.exec(scope)?.[1] ??
-    (/^(cmdb|deploy|service|k8s|observability)$/.test(scope) ? scope : null);
+    /^business:(cmdb|deploy|service|k8s|observability|modulegovernance)$/.exec(scope)?.[1] ??
+    (/^(cmdb|deploy|service|k8s|observability|modulegovernance)$/.test(scope) ? scope : null);
 
   const nonDocFiles = normalized.filter((f) => !DOC_OR_GOVERNANCE_ONLY.some((re) => re.test(f)));
   const backendTouched =
@@ -281,6 +281,7 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
         service: ['test:smoke:business:service'],
         k8s: ['test:smoke:business:k8s'],
         observability: ['test:smoke:business:observability'],
+        modulegovernance: ['test:smoke:business:module-governance'],
       };
       for (const s of map[explicitBusinessModule] ?? []) {
         if (hasFrontendScript(s)) smokeSuites.add(s);
@@ -310,6 +311,9 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
           if (/modules\/business\/(?:observability|filedist)\//.test(file) && hasFrontendScript('test:smoke:business:observability')) {
             smokeSuites.add('test:smoke:business:observability');
           }
+          if (/modules\/business\/modulegovernance\//.test(file) && hasFrontendScript('test:smoke:business:module-governance')) {
+            smokeSuites.add('test:smoke:business:module-governance');
+          }
         }
       }
       if (smokeSuites.size === 0 && nonDocFiles.some((f) => f.startsWith('frontend/src/') || f.startsWith('backend/'))) {
@@ -333,16 +337,41 @@ export function deriveSlicePlan({ root, repoKind, changedFiles, scope = 'auto', 
   };
 }
 
+const allocatedPorts = new Set();
+
 function getFreePort() {
   return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.unref();
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      const port = typeof addr === 'object' && addr ? addr.port : 0;
-      srv.close(() => resolve(port));
-    });
+    let attempts = 0;
+    const tryPort = () => {
+      attempts += 1;
+      if (attempts > 500) {
+        reject(new Error('unable to allocate a free port in 41000-41999'));
+        return;
+      }
+      // Avoid the OS ephemeral range: Windows reserves large slices of it for
+      // Hyper-V/WinNAT, which can surface as EACCES after a probe bind succeeds.
+      const port = 41000 + Math.floor(Math.random() * 1000);
+      if (allocatedPorts.has(port)) {
+        tryPort();
+        return;
+      }
+      const srv = net.createServer();
+      srv.unref();
+      srv.once('error', (err) => {
+        if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
+          tryPort();
+          return;
+        }
+        reject(err);
+      });
+      srv.listen(port, '127.0.0.1', () => {
+        const addr = srv.address();
+        const actual = typeof addr === 'object' && addr ? addr.port : port;
+        allocatedPorts.add(actual);
+        srv.close(() => resolve(actual));
+      });
+    };
+    tryPort();
   });
 }
 

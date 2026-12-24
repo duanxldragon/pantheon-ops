@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-22-ops-mg-p0-adr",
+  "title": "P0-9 模块治理 ADR-001~004、推荐实施顺序与风险清单",
+  "goal": "基于 P0-1~P0-8 代码证据提交 ADR-001 模块启停、ADR-002 模块集成、ADR-003 组合根、ADR-004 设置与作用域四份架构决策记录，以及推荐实施顺序与风险清单，作为 P1 代码改造的唯一准入依据。",
+  "status": "completed",
+  "priority": "P0",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "parentTask": "2026-12-22-ops-module-governance",
+  "dependencies": [
+    "2026-12-22-ops-mg-p0-baseline-inventory",
+    "2026-12-22-ops-mg-p0-dependency-lifecycle",
+    "2026-12-22-ops-mg-p0-decoupling-boundaries"
+  ],
+  "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md",
+  "baseline": {
+    "mainCommit": "0e10578806b85f44d4d976fb4868be2af2b5b68f",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a",
+    "recheckBeforeImplementation": true
+  },
+  "contractAnchors": [
+    "docs/reviews/pantheon-ops-module-governance-taskbook.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json"
+  ],
+  "scope": {
+    "in": [
+      "ADR-001 module-activation：最终模块清单与分类（独立核心/可选集成/强依赖/内部支撑/外部集成）、允许管理员停用范围、desired/runtime 状态与重启生效语义、启停校验与失败策略、默认配置兼容。",
+      "ADR-002 module-integration：集成维度模型与 ID、source/target/capability、关闭后历史数据展示/只读/禁止新建策略、目标模块未启用时不可启用、默认集成状态。",
+      "ADR-003 composition-root：组合根职责边界、模块运行时接口/轻量 Adapter 策略、装配计划与拓扑顺序、失败回滚与 Shutdown Hook、后台任务生命周期、新治理/设置路径的 Ops-owned overlay 归属。",
+      "ADR-004 settings-and-scope：配置类型归属表、模块治理状态存储选择（复用 Base Business Runtime Settings 或 Ops 专用表）、作用域（实例/租户/部门/用户）、权限/菜单/审计、Base 契约缺口与 Base-first 扩展建议。",
+      "每份 ADR 明确：采用设计、不采用的备选方案及原因、对现有代码影响、兼容策略、数据迁移需求、风险、验收方式、未解决问题。",
+      "推荐实施顺序与风险清单（供 P1/P2/P3 任务校正依赖）。"
+    ],
+    "out": [
+      "开始任何 P1 代码改造、迁移或权限变更；",
+      "在缺少 P0 代码证据时拍板；",
+      "修改任务书原文或 Base 文件。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/architecture/module-governance/ADR-001-module-activation.md",
+      "docs/architecture/module-governance/ADR-002-module-integration.md",
+      "docs/architecture/module-governance/ADR-003-composition-root.md",
+      "docs/architecture/module-governance/ADR-004-settings-and-scope.md",
+      "docs/architecture/module-governance/recommended-sequence-and-risks.md",
+      ".harness/tasks/2026-12-22-ops-mg-p0-adr/intake-card.md",
+      ".harness/evidence/2026-12-22-ops-mg-p0-adr/{summary.md,commands.json,review.md}"
+    ],
+    "modify": [],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/** 与 frontend/src/modules/business/** 业务实现",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "docs/reviews/pantheon-ops-module-governance-taskbook.md（只读输入）",
+      "历史归档 evidence",
+      "未跟踪用户任务书 .harness/CMDB_Phase3_First_Batch_Task_Pack.md 与 docs/reviews/pantheon-ops-cmdb-phase1-taskbook.md"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "coverageDimensions": [
+      "architecture-fitness",
+      "method-health"
+    ]
+  },
+  "acceptanceCriteria": [
+    "A1 ADR-001~004 全部交付，每份包含任务书 P0-9 要求的采用设计/备选方案及原因/代码影响/兼容策略/数据迁移需求/风险/验收方式/未解决问题。",
+    "A2 四份 ADR 与 P0-1~P0-8 报告一致，明确校正任务书示例（模块清单、集成 ID、存储选择、路径归属）；如发现代码与任务书不一致已记录差异。",
+    "A3 推荐实施顺序与风险清单明确 P1/P2/P3 依赖、P0 门禁、Base-first 扩展点与数据权限阻断项。",
+    "A4 P0 验收门槛 10 项齐全（基线/清单/依赖矩阵/CMDB-BizScope/K8s-CMDB/生命周期/前后端注册/设置边界/ADR/顺序与风险），通过独立只读评审。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "核对 P0-1~P0-8 报告与 ADR 交叉引用、证据路径存在",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-adr/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-22-ops-mg-p0-adr/review.md",
+      "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check"
+    ],
+    "runtimeEvidence": [
+      "决策任务：归档 ADR 交叉核对与 harness 门禁输出摘要；不涉及运行时变更。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-adr/",
+    "reviewPath": ".harness/evidence/2026-12-22-ops-mg-p0-adr/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "基于 P0 代码证据做决策，不照抄任务书示例；明确列出备选方案与未解决问题。",
+    "reviewerPosture": [
+      "核对 ADR 是否与 P0 报告和任务书硬约束一致，是否遗漏数据权限/停用不删数据/Base 边界。",
+      "核对 P0 验收门槛 10 项是否齐全，确认未修改产品代码。"
+    ]
+  },
+  "humanGates": [
+    "P0 决策任务；开工前产出准入卡并通过 check:intake（Open Questions: none）。",
+    "维护者审查 P0 报告与 ADR 通过后，才可启动 P1 代码改造。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-22-ops-mg-p0-adr/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-22-ops-mg-p0-adr.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-22-ops-mg-p0-adr/",
+    "summaryFile": ".harness/evidence/2026-12-22-ops-mg-p0-adr/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-22-ops-mg-p0-adr/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-22-ops-module-governance/plan.md",
+      ".harness/tasks/2026-12-22-ops-module-governance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -22,6 +22,8 @@ const (
 	cmdbHostPermExportKey     = "business.cmdb.host.permission.export"
 	cmdbHostPermImportKey     = "business.cmdb.host.permission.import"
 	cmdbHostPermWebshellKey   = "business.cmdb.host.permission.webshell"
+	cmdbHostPermRecordingKey  = "business.cmdb.host.permission.recording"
+	cmdbHostPermRecordingCfg  = "business.cmdb.host.permission.recordingConfig"
 	cmdbHostPermFileReadKey   = "business.cmdb.host.permission.fileRead"
 	cmdbHostPermFileWriteKey  = "business.cmdb.host.permission.fileWrite"
 	cmdbHostPermCommandKey    = "business.cmdb.host.permission.commandExec"
@@ -49,12 +51,17 @@ const (
 	cmdbSchedulePermUpdateKey = "business.cmdb.schedule.permission.update"
 	cmdbSchedulePermDeleteKey = "business.cmdb.schedule.permission.delete"
 	cmdbSchedulePermRunKey    = "business.cmdb.schedule.permission.run"
+	cmdbAgentMenuKey          = "operations.cmdb.agent.menu"
+	cmdbAgentPermCreateKey    = "business.cmdb.agent.permission.create"
+	cmdbAgentPermUpdateKey    = "business.cmdb.agent.permission.update"
+	cmdbAgentPermDeleteKey    = "business.cmdb.agent.permission.delete"
 	cmdbMenuKey               = "operations.cmdb.menu"
 	cmdbHostListRoute         = "cmdb-host-list"
 	cmdbGroupListRoute        = "cmdb-group-list"
 	cmdbLabelListRoute        = "cmdb-label-list"
 	cmdbScriptListRoute       = "cmdb-script-list"
 	cmdbScheduleListRoute     = "cmdb-schedule-list"
+	cmdbAgentListRoute        = "cmdb-agent-list"
 )
 
 type cmdbMenuSeed struct {
@@ -111,6 +118,8 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-host-command", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermCommandKey, Perms: "business:cmdb:host:command-exec", Type: "F", Module: cmdbModuleKey, Sort: 13},
 		{Key: "operations-cmdb-host-inspect", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermInspectKey, Perms: "business:cmdb:host:inspect", Type: "F", Module: cmdbModuleKey, Sort: 14},
 		{Key: "operations-cmdb-host-history", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermHistoryKey, Perms: "business:cmdb:host:history", Type: "F", Module: cmdbModuleKey, Sort: 15},
+		{Key: "operations-cmdb-host-recording", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermRecordingKey, Perms: "business:cmdb:host:recording", Type: "F", Module: cmdbModuleKey, Sort: 16},
+		{Key: "operations-cmdb-host-recording-config", ParentKey: cmdbHostListRoute, TitleKey: cmdbHostPermRecordingCfg, Perms: "business:cmdb:host:recording-config", Type: "F", Module: cmdbModuleKey, Sort: 17},
 		{
 			Key:       "operations-cmdb-group",
 			ParentKey: "cmdb",
@@ -181,6 +190,22 @@ func hostMenuSeeds() []cmdbMenuSeed {
 		{Key: "operations-cmdb-schedule-update", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermUpdateKey, Perms: "business:cmdb:schedule:update", Type: "F", Module: cmdbModuleKey, Sort: 2},
 		{Key: "operations-cmdb-schedule-delete", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermDeleteKey, Perms: "business:cmdb:schedule:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
 		{Key: "operations-cmdb-schedule-run", ParentKey: cmdbScheduleListRoute, TitleKey: cmdbSchedulePermRunKey, Perms: "business:cmdb:schedule:run", Type: "F", Module: cmdbModuleKey, Sort: 4},
+		{
+			Key:       "operations-cmdb-agent",
+			ParentKey: "cmdb",
+			TitleKey:  cmdbAgentMenuKey,
+			Path:      "/business/cmdb/agent",
+			Component: "business/cmdb/agent/CmdbAgentList",
+			PagePerm:  "business:cmdb:agent:view",
+			Type:      "C",
+			Icon:      "desktop",
+			Module:    cmdbModuleKey,
+			RouteName: cmdbAgentListRoute,
+			Sort:      6,
+		},
+		{Key: "operations-cmdb-agent-create", ParentKey: cmdbAgentListRoute, TitleKey: cmdbAgentPermCreateKey, Perms: "business:cmdb:agent:create", Type: "F", Module: cmdbModuleKey, Sort: 1},
+		{Key: "operations-cmdb-agent-update", ParentKey: cmdbAgentListRoute, TitleKey: cmdbAgentPermUpdateKey, Perms: "business:cmdb:agent:update", Type: "F", Module: cmdbModuleKey, Sort: 2},
+		{Key: "operations-cmdb-agent-delete", ParentKey: cmdbAgentListRoute, TitleKey: cmdbAgentPermDeleteKey, Perms: "business:cmdb:agent:delete", Type: "F", Module: cmdbModuleKey, Sort: 3},
 	}
 }
 
@@ -385,6 +410,14 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.delete", Value: "Delete scheduled tasks"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.schedule.permission.run", Value: "立即执行定时任务"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.schedule.permission.run", Value: "Run scheduled tasks now"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "menu", Key: cmdbAgentMenuKey, Value: "Agent 管理"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "menu", Key: cmdbAgentMenuKey, Value: "Agent Management"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.agent.permission.create", Value: "注册 Agent"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.agent.permission.create", Value: "Register agents"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.agent.permission.update", Value: "编辑/启停/轮换 Agent 令牌"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.agent.permission.update", Value: "Edit, toggle or rotate agent tokens"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: "business.cmdb.agent.permission.delete", Value: "删除 Agent"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: "business.cmdb.agent.permission.delete", Value: "Delete agents"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.title", Value: "主机管理"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "page", Key: "business.cmdb.host.title", Value: "Host Management"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "page", Key: "business.cmdb.host.hero.eyebrow", Value: "运维平台 / 主机台账"},
@@ -513,6 +546,16 @@ func seedHostI18n(db *gorm.DB) error {
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermImportKey, Value: "Import hosts"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermWebshellKey, Value: "访问 WebShell"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermWebshellKey, Value: "Access WebShell"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermRecordingKey, Value: "查看与回放会话录屏"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermRecordingKey, Value: "View and replay session recordings"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermRecordingCfg, Value: "配置会话录屏开关与保留期"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermRecordingCfg, Value: "Configure session recording switch and retention"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.recording.notFound", Value: "会话录屏不存在"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.recording.notFound", Value: "Session recording was not found"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.recording.replayFailed", Value: "会话录屏解密失败"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.recording.replayFailed", Value: "Failed to decrypt session recording"},
+		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "error", Key: "business.cmdb.recording.disabled", Value: "会话录屏功能未启用"},
+		{Module: cmdbModuleKey, Locale: "en-US", Group: "error", Key: "business.cmdb.recording.disabled", Value: "Session recording is disabled"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermFileReadKey, Value: "浏览与下载主机文件"},
 		{Module: cmdbModuleKey, Locale: "en-US", Group: "permission", Key: cmdbHostPermFileReadKey, Value: "Browse and download host files"},
 		{Module: cmdbModuleKey, Locale: "zh-CN", Group: "permission", Key: cmdbHostPermFileWriteKey, Value: "管理主机文件"},
