@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-24-ops-v0266-foundation-consume",
+  "title": "消费官方 pantheon-base-v0.26.6 Foundation Release（依赖维护补丁）",
+  "goal": "通过官方 Foundation release 资产锁定并重建 pantheon-ops 到 pantheon-base-v0.26.6，同步依赖维护补丁与继承锚点，保持 Ops 业务 overlay、权限、i18n 与迁移不变。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "platform",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-24-ops-v0266-foundation-consume.task.md",
+  "baseline": {
+    "mainCommit": "7d20b76036c43e697da8271410d804fbd828e802",
+    "foundationVersion": "pantheon-base-v0.26.5",
+    "foundationCommit": "767ec3eb13ce33baafb31a30213b16977308039a"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json"
+  ],
+  "scope": {
+    "in": [
+      "使用官方 Foundation release 流程校验 pantheon-base-v0.26.6 tag/资产 SHA-256 并锁定缓存。",
+      "执行 clean rebuild，验证 overlay/shared-drift/inheritance，并同步锁文件、VERSION、继承文档与依赖清单。",
+      "验证 overlay、shared-drift、inheritance contract 与文档/任务门禁。"
+    ],
+    "out": [
+      "在 Ops 手抄 Base 依赖维护实现或编辑 Base release 资产/tag。",
+      "改变 Ops 业务 overlay、权限/菜单/i18n/迁移语义。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/{commands.json,summary.md,review.md}",
+      "docs/harness/tasks/2026-12-24-ops-v0266-foundation-consume.task.md",
+      "docs/release-notes/RELEASE_NOTES_v0.26.6.md"
+    ],
+    "modify": [
+      "foundation-release.lock.json",
+      "VERSION",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "docs/release-notes/README.md",
+      "docs/release-notes/README.en.md",
+      "frontend/package.json",
+      "package.json",
+      "package-lock.json",
+      ".business-overlay-report.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/business/**",
+      "backend/modules/system/**"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "inheritance-sync",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 官方 pantheon-base-v0.26.6 release/tag/资产 SHA-256 校验通过，lock 指向 base commit 8f6bfda1032663550a76d6ff4b51a0a66e88c6cc，VERSION=0.26.6。",
+    "A2 clean rebuild、overlay、shared-drift 与 inheritance contract 检查通过，10 项 allowlisted drift 不变。",
+    "A3 Ops 业务 overlay、权限、i18n 与迁移保持不变。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.6",
+      "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs",
+      "node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict"
+    ],
+    "runtimeEvidence": [
+      "官方 Release Gate Summary success on 8f6bfda1; four checksum-valid assets verified"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/",
+    "reviewPath": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "仅消费官方 Foundation release，不本地 override Base。",
+    "reviewerPosture": [
+      "核对 lock/tag/资产摘要",
+      "核对 clean rebuild 与 drift 检查",
+      "确认业务 overlay 保留"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: after completing pantheon-ops cleanup, publish a new pantheon-base version and make pantheon-ops consume it.",
+    "Independent reviewer unavailable in this session; review gap recorded in review.md."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-24-ops-v0266-foundation-consume/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-24-ops-v0266-foundation-consume.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/",
+    "summaryFile": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  }
+}

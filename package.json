@@ -100,6 +100,6 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.3"
   }
 }
