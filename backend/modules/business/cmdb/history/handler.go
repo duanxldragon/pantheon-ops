@@ -44,7 +44,7 @@ func (h *Handler) List(c *gin.Context) {
 		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
-	scope, ok := remote.AuthorizeHost(c)
+	scope, reqCtx, ok := remote.AuthorizeHost(c)
 	if !ok {
 		return
 	}
@@ -58,7 +58,7 @@ func (h *Handler) List(c *gin.Context) {
 		limit = parsed
 	}
 	category := strings.TrimSpace(c.Query("category"))
-	resp, err := h.service.List(scope.Context, scope.HostID, category, limit, common.GetDataScope(c))
+	resp, err := h.service.List(reqCtx, scope.HostID, category, limit, common.GetDataScope(c))
 	if err != nil {
 		key := historyErrorKey(err)
 		code := common.CodeError

@@ -102,11 +102,11 @@ func (h *Handler) List(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
-	resp, err := h.service.List(scope.Context, scope.TenantID, ListQuery{
+	resp, err := h.service.List(reqCtx, scope.TenantID, ListQuery{
 		Keyword: c.Query("keyword"),
 		Kind:    c.Query("kind"),
 		Status:  c.Query("status"),
@@ -125,7 +125,7 @@ func (h *Handler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -134,7 +134,7 @@ func (h *Handler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.Get(scope.Context, scope.TenantID, id)
+	resp, err := h.service.Get(reqCtx, scope.TenantID, id)
 	if err != nil {
 		failScript(c, err)
 		return
@@ -149,7 +149,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -158,7 +158,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.Create(scope.Context, scope.TenantID, scope.UserID, req)
+	resp, err := h.service.Create(reqCtx, scope.TenantID, scope.UserID, req)
 	if err != nil {
 		failScript(c, err)
 		return
@@ -173,7 +173,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -187,7 +187,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.Update(scope.Context, scope.TenantID, scope.UserID, id, req)
+	resp, err := h.service.Update(reqCtx, scope.TenantID, scope.UserID, id, req)
 	if err != nil {
 		failScript(c, err)
 		return
@@ -202,7 +202,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -211,7 +211,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	if err := h.service.Delete(scope.Context, scope.TenantID, id); err != nil {
+	if err := h.service.Delete(reqCtx, scope.TenantID, id); err != nil {
 		failScript(c, err)
 		return
 	}
@@ -234,7 +234,7 @@ func (h *Handler) RunCommand(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeHost(c)
+	scope, reqCtx, ok := remote.AuthorizeHost(c)
 	if !ok {
 		return
 	}
@@ -249,7 +249,7 @@ func (h *Handler) RunCommand(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.RunCommand(scope.Context, scope.TenantID, scope.UserID, scope.HostID, scriptID, req.Params, common.GetDataScope(c))
+	resp, err := h.service.RunCommand(reqCtx, scope.TenantID, scope.UserID, scope.HostID, scriptID, req.Params, common.GetDataScope(c))
 	if err != nil {
 		failScript(c, err)
 		return
@@ -265,7 +265,7 @@ func (h *Handler) RunInspection(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeHost(c)
+	scope, reqCtx, ok := remote.AuthorizeHost(c)
 	if !ok {
 		return
 	}
@@ -276,7 +276,7 @@ func (h *Handler) RunInspection(c *gin.Context) {
 	if !ok {
 		return
 	}
-	scriptRow, err := h.service.Get(scope.Context, scope.TenantID, scriptID)
+	scriptRow, err := h.service.Get(reqCtx, scope.TenantID, scriptID)
 	if err != nil {
 		failScript(c, err)
 		return
@@ -292,7 +292,7 @@ func (h *Handler) RunInspection(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.RunInspection(scope.Context, scope.TenantID, scope.UserID, scope.HostID, scriptID, req.Params, common.GetDataScope(c))
+	resp, err := h.service.RunInspection(reqCtx, scope.TenantID, scope.UserID, scope.HostID, scriptID, req.Params, common.GetDataScope(c))
 	if err != nil {
 		failScript(c, err)
 		return

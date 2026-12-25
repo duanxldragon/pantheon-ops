@@ -117,11 +117,11 @@ func (h *Handler) List(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
-	resp, err := h.service.List(scope.Context, scope.TenantID, ListQuery{
+	resp, err := h.service.List(reqCtx, scope.TenantID, ListQuery{
 		Keyword: c.Query("keyword"),
 		Status:  c.Query("status"),
 	})
@@ -139,7 +139,7 @@ func (h *Handler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -147,7 +147,7 @@ func (h *Handler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.Get(scope.Context, scope.TenantID, id)
+	resp, err := h.service.Get(reqCtx, scope.TenantID, id)
 	if err != nil {
 		failAgent(c, err)
 		return
@@ -162,7 +162,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -174,7 +174,7 @@ func (h *Handler) Create(c *gin.Context) {
 	if !h.requirePermission(c, permissionHostView) {
 		return
 	}
-	resp, err := h.service.Create(scope.Context, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
+	resp, err := h.service.Create(reqCtx, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
 	if err != nil {
 		failAgent(c, err)
 		return
@@ -189,7 +189,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -205,7 +205,7 @@ func (h *Handler) Update(c *gin.Context) {
 	if !h.requirePermission(c, permissionHostView) {
 		return
 	}
-	resp, err := h.service.Update(scope.Context, scope.TenantID, scope.UserID, id, req, common.GetDataScope(c))
+	resp, err := h.service.Update(reqCtx, scope.TenantID, scope.UserID, id, req, common.GetDataScope(c))
 	if err != nil {
 		failAgent(c, err)
 		return
@@ -220,7 +220,7 @@ func (h *Handler) SetState(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -233,7 +233,7 @@ func (h *Handler) SetState(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.SetState(scope.Context, scope.TenantID, scope.UserID, id, req.Status)
+	resp, err := h.service.SetState(reqCtx, scope.TenantID, scope.UserID, id, req.Status)
 	if err != nil {
 		failAgent(c, err)
 		return
@@ -248,7 +248,7 @@ func (h *Handler) Rotate(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -256,7 +256,7 @@ func (h *Handler) Rotate(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.Rotate(scope.Context, scope.TenantID, scope.UserID, id)
+	resp, err := h.service.Rotate(reqCtx, scope.TenantID, scope.UserID, id)
 	if err != nil {
 		failAgent(c, err)
 		return
@@ -271,7 +271,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -279,7 +279,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.service.Delete(scope.Context, scope.TenantID, id); err != nil {
+	if err := h.service.Delete(reqCtx, scope.TenantID, id); err != nil {
 		failAgent(c, err)
 		return
 	}

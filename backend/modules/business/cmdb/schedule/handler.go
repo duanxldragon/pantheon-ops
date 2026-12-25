@@ -126,11 +126,11 @@ func (h *Handler) List(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
-	resp, err := h.service.List(scope.Context, scope.TenantID, ListQuery{
+	resp, err := h.service.List(reqCtx, scope.TenantID, ListQuery{
 		Keyword:    c.Query("keyword"),
 		Enabled:    c.Query("enabled"),
 		ScriptKind: c.Query("scriptKind"),
@@ -149,7 +149,7 @@ func (h *Handler) Preview(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	if _, ok := remote.AuthorizeRequest(c); !ok {
+	if _, _, ok := remote.AuthorizeRequest(c); !ok {
 		return
 	}
 	var req PreviewRequest
@@ -172,7 +172,7 @@ func (h *Handler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -180,7 +180,7 @@ func (h *Handler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.Get(scope.Context, scope.TenantID, id)
+	resp, err := h.service.Get(reqCtx, scope.TenantID, id)
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -195,7 +195,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -208,7 +208,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
 		return
 	}
-	scriptRow, err := h.service.Script(scope.Context, scope.TenantID, req.ScriptID)
+	scriptRow, err := h.service.Script(reqCtx, scope.TenantID, req.ScriptID)
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -217,7 +217,7 @@ func (h *Handler) Create(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
 		return
 	}
-	resp, err := h.service.Create(scope.Context, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
+	resp, err := h.service.Create(reqCtx, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -232,7 +232,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -249,7 +249,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
 		return
 	}
-	scriptRow, err := h.service.Script(scope.Context, scope.TenantID, req.ScriptID)
+	scriptRow, err := h.service.Script(reqCtx, scope.TenantID, req.ScriptID)
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -258,7 +258,7 @@ func (h *Handler) Update(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
 		return
 	}
-	resp, err := h.service.Update(scope.Context, scope.TenantID, scope.UserID, id, req, common.GetDataScope(c))
+	resp, err := h.service.Update(reqCtx, scope.TenantID, scope.UserID, id, req, common.GetDataScope(c))
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -273,7 +273,7 @@ func (h *Handler) Delete(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -281,7 +281,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.service.Delete(scope.Context, scope.TenantID, id); err != nil {
+	if err := h.service.Delete(reqCtx, scope.TenantID, id); err != nil {
 		failSchedule(c, err)
 		return
 	}
@@ -295,7 +295,7 @@ func (h *Handler) SetState(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -309,7 +309,7 @@ func (h *Handler) SetState(c *gin.Context) {
 		return
 	}
 	if *req.Enabled {
-		job, err := h.service.Get(scope.Context, scope.TenantID, id)
+		job, err := h.service.Get(reqCtx, scope.TenantID, id)
 		if err != nil {
 			failSchedule(c, err)
 			return
@@ -319,7 +319,7 @@ func (h *Handler) SetState(c *gin.Context) {
 			return
 		}
 	}
-	resp, err := h.service.SetEnabled(scope.Context, scope.TenantID, scope.UserID, id, *req.Enabled)
+	resp, err := h.service.SetEnabled(reqCtx, scope.TenantID, scope.UserID, id, *req.Enabled)
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -334,7 +334,7 @@ func (h *Handler) RunNow(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -342,7 +342,7 @@ func (h *Handler) RunNow(c *gin.Context) {
 	if !ok {
 		return
 	}
-	job, err := h.service.Get(scope.Context, scope.TenantID, id)
+	job, err := h.service.Get(reqCtx, scope.TenantID, id)
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -351,7 +351,7 @@ func (h *Handler) RunNow(c *gin.Context) {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
 		return
 	}
-	resp, err := h.service.RunNow(scope.Context, scope.TenantID, scope.UserID, id, common.GetDataScope(c))
+	resp, err := h.service.RunNow(reqCtx, scope.TenantID, scope.UserID, id, common.GetDataScope(c))
 	if err != nil {
 		failSchedule(c, err)
 		return
@@ -366,7 +366,7 @@ func (h *Handler) ListRuns(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -383,7 +383,7 @@ func (h *Handler) ListRuns(c *gin.Context) {
 		}
 		limit = parsed
 	}
-	resp, err := h.service.ListRuns(scope.Context, scope.TenantID, id, limit)
+	resp, err := h.service.ListRuns(reqCtx, scope.TenantID, id, limit)
 	if err != nil {
 		failSchedule(c, err)
 		return

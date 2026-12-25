@@ -562,9 +562,16 @@ type downloadStream struct {
 	onClose   func()
 	finish    func(error, int64)
 	finishOne sync.Once
-	ctx       context.Context
+	ctxFn     func() context.Context
 	bytes     int64
 	maxBytes  int64
+}
+
+func (d *downloadStream) operationContext() context.Context {
+	if d == nil || d.ctxFn == nil {
+		return nil
+	}
+	return d.ctxFn()
 }
 
 func (d *downloadStream) Read(p []byte) (int, error) {
@@ -587,8 +594,8 @@ func (d *downloadStream) Read(p []byte) (int, error) {
 	}
 	if err != nil {
 		mapped := mapRemoteError(err)
-		if d.ctx != nil && d.ctx.Err() != nil {
-			mapped = classifyContextError(d.ctx, d.ctx.Err())
+		if ctx := d.operationContext(); ctx != nil && ctx.Err() != nil {
+			mapped = classifyContextError(ctx, ctx.Err())
 		}
 		d.finishOne.Do(func() { d.finish(mapped, d.bytes) })
 		return n, err
@@ -599,8 +606,8 @@ func (d *downloadStream) Read(p []byte) (int, error) {
 func (d *downloadStream) Close() error {
 	d.finishOne.Do(func() {
 		var err error = ErrCancelled
-		if d.ctx != nil && d.ctx.Err() != nil {
-			err = classifyContextError(d.ctx, d.ctx.Err())
+		if ctx := d.operationContext(); ctx != nil && ctx.Err() != nil {
+			err = classifyContextError(ctx, ctx.Err())
 		}
 		d.finish(err, d.bytes)
 	})
@@ -653,6 +660,8 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 			p.release(actor)
 		}
 	}
+	// The transfer context stays alive until the caller closes the returned
+	// stream; cleanup() cancels it there. It must not be deferred here.
 	transferCtx, cancel := context.WithTimeout(ctx, p.limits.FileTransferTimeout)
 	opened, err := p.connect(transferCtx, target)
 	if err != nil {
@@ -701,7 +710,7 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 	stream := &downloadStream{
 		reader:   file,
 		onClose:  cleanup,
-		ctx:      transferCtx,
+		ctxFn:    func() context.Context { return transferCtx },
 		maxBytes: p.limits.MaxDownloadBytes,
 		finish: func(err error, bytes int64) {
 			result, key := newOpenedError(err)

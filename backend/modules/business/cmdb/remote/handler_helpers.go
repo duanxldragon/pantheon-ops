@@ -23,12 +23,12 @@ const (
 )
 
 // HostRequest is the validated tenant, actor and host scope for a host-scoped
-// CMDB route.
+// CMDB route. The request-scoped context is returned separately so the caller
+// can pass it as a parameter instead of storing it in the struct.
 type HostRequest struct {
 	TenantID uint64
 	UserID   uint64
 	HostID   uint64
-	Context  context.Context
 }
 
 // ParsePositiveID parses a positive uint64 route or query identifier.
@@ -56,41 +56,39 @@ func RequestIdentity(c *gin.Context) (tenantID, userID uint64, ctx context.Conte
 
 // AuthorizeRequest validates caller identity for a host-independent batch
 // route and records tenant/actor attribution for metadata-only Base Audit.
-func AuthorizeRequest(c *gin.Context) (HostRequest, bool) {
+func AuthorizeRequest(c *gin.Context) (HostRequest, context.Context, bool) {
 	tenantID, userID, ctx, validIdentity := RequestIdentity(c)
 	if !validIdentity {
 		common.Fail(c, common.CodeForbidden, MsgPermissionDenied)
-		return HostRequest{}, false
+		return HostRequest{}, nil, false
 	}
 	SetSafeAuditIdentity(c, tenantID, userID)
 	return HostRequest{
 		TenantID: tenantID,
 		UserID:   userID,
-		Context:  ctx,
-	}, true
+	}, ctx, true
 }
 
 // AuthorizeHost validates the host route parameter and caller identity, then
 // records tenant/actor attribution for metadata-only Base Audit. It writes the
 // unified error envelope and returns false when validation fails.
-func AuthorizeHost(c *gin.Context) (HostRequest, bool) {
+func AuthorizeHost(c *gin.Context) (HostRequest, context.Context, bool) {
 	hostID, validHost := ParsePositiveID(c.Param("id"))
 	if !validHost {
 		common.Fail(c, common.CodeParamInvalid, MsgParamInvalid)
-		return HostRequest{}, false
+		return HostRequest{}, nil, false
 	}
 	tenantID, userID, ctx, validIdentity := RequestIdentity(c)
 	if !validIdentity {
 		common.Fail(c, common.CodeForbidden, MsgPermissionDenied)
-		return HostRequest{}, false
+		return HostRequest{}, nil, false
 	}
 	SetSafeAuditIdentity(c, tenantID, userID)
 	return HostRequest{
 		TenantID: tenantID,
 		UserID:   userID,
 		HostID:   hostID,
-		Context:  ctx,
-	}, true
+	}, ctx, true
 }
 
 // AllowsPermission reports whether the current request's authenticated role

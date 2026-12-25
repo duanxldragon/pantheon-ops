@@ -67,7 +67,9 @@ type NoopEventSink struct{}
 
 // Record discards the event. The no-op body is intentional: callers that
 // supply their own audit sink use this default without wiring persistence.
-func (NoopEventSink) Record(context.Context, Event) {}
+func (NoopEventSink) Record(context.Context, Event) {
+	// Intentionally empty: no-op sink for callers with their own audit path.
+}
 
 // Operation result constants stored with remote events.
 const (

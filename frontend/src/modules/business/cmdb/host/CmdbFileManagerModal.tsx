@@ -250,7 +250,7 @@ export default function CmdbFileManagerModal({
           signal: controller.signal,
           onProgress: (progress) => {
             setUploadState((prev) => {
-              if (!prev || prev.controller !== controller) {
+              if (prev?.controller !== controller) {
                 return prev;
               }
               return { ...prev, loaded: progress.loaded, total: progress.total || file.size };
