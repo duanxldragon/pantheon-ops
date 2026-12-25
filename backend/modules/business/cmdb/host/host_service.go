@@ -27,6 +27,7 @@ import (
 const (
 	idWhereClause                   = "id = ?"
 	stateVersionIncrementExpr       = "state_version + 1"
+	collectExecutionFailedKey       = "business.cmdb.collect.executionFailed"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
 	errHostNotFound                 = "business.cmdb.host.notFound"
 	maxAgentReportComponents        = 100
@@ -267,6 +268,41 @@ const (
 	hostOrderUpdatedAtDesc            = "updated_at DESC, id DESC"
 )
 
+var hostOrderByKey = map[string]string{
+	"id:asc":                    hostOrderIDAsc,
+	"id:desc":                   hostOrderIDDesc,
+	"hostname:asc":              hostOrderHostnameAsc,
+	"hostname:desc":             hostOrderHostnameDesc,
+	"ip:asc":                    hostOrderIPAsc,
+	"ip:desc":                   hostOrderIPDesc,
+	"os:asc":                    hostOrderOSAsc,
+	"os:desc":                   hostOrderOSDesc,
+	"status:asc":                hostOrderStatusAsc,
+	"status:desc":               hostOrderStatusDesc,
+	"lifecycleState:asc":        hostOrderLifecycleStateAsc,
+	"lifecycleState:desc":       hostOrderLifecycleStateDesc,
+	"connectivityState:asc":     hostOrderConnectivityStateAsc,
+	"connectivityState:desc":    hostOrderConnectivityStateDesc,
+	"sourceType:asc":            hostOrderSourceTypeAsc,
+	"sourceType:desc":           hostOrderSourceTypeDesc,
+	"sshPort:asc":               hostOrderSSHPortAsc,
+	"sshPort:desc":              hostOrderSSHPortDesc,
+	"cpuCores:asc":              hostOrderCPUCoresAsc,
+	"cpuCores:desc":             hostOrderCPUCoresDesc,
+	"memoryGb:asc":              hostOrderMemoryGbAsc,
+	"memoryGb:desc":             hostOrderMemoryGbDesc,
+	"diskGb:asc":                hostOrderDiskGbAsc,
+	"diskGb:desc":               hostOrderDiskGbDesc,
+	"businessScopeName:asc":     hostOrderBusinessScopeNameAsc,
+	"businessScopeName:desc":    hostOrderBusinessScopeNameDesc,
+	"connectivityObserved:asc":  hostOrderConnectivityObservedAsc,
+	"connectivityObserved:desc": hostOrderConnectivityObservedDesc,
+	"createdAt:asc":             hostOrderCreatedAtAsc,
+	"createdAt:desc":            hostOrderCreatedAtDesc,
+	"updatedAt:asc":             hostOrderUpdatedAtAsc,
+	"updatedAt:desc":            hostOrderUpdatedAtDesc,
+}
+
 func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	sortBy := strings.TrimSpace(query.SortBy)
 	if sortBy == "" {
@@ -279,74 +315,11 @@ func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	if order != "asc" && order != "desc" {
 		return nil, errors.New("common.param_invalid")
 	}
-	switch sortBy + ":" + order {
-	case "id:asc":
-		return db.Order(hostOrderIDAsc), nil
-	case "id:desc":
-		return db.Order(hostOrderIDDesc), nil
-	case "hostname:asc":
-		return db.Order(hostOrderHostnameAsc), nil
-	case "hostname:desc":
-		return db.Order(hostOrderHostnameDesc), nil
-	case "ip:asc":
-		return db.Order(hostOrderIPAsc), nil
-	case "ip:desc":
-		return db.Order(hostOrderIPDesc), nil
-	case "os:asc":
-		return db.Order(hostOrderOSAsc), nil
-	case "os:desc":
-		return db.Order(hostOrderOSDesc), nil
-	case "status:asc":
-		return db.Order(hostOrderStatusAsc), nil
-	case "status:desc":
-		return db.Order(hostOrderStatusDesc), nil
-	case "lifecycleState:asc":
-		return db.Order(hostOrderLifecycleStateAsc), nil
-	case "lifecycleState:desc":
-		return db.Order(hostOrderLifecycleStateDesc), nil
-	case "connectivityState:asc":
-		return db.Order(hostOrderConnectivityStateAsc), nil
-	case "connectivityState:desc":
-		return db.Order(hostOrderConnectivityStateDesc), nil
-	case "sourceType:asc":
-		return db.Order(hostOrderSourceTypeAsc), nil
-	case "sourceType:desc":
-		return db.Order(hostOrderSourceTypeDesc), nil
-	case "sshPort:asc":
-		return db.Order(hostOrderSSHPortAsc), nil
-	case "sshPort:desc":
-		return db.Order(hostOrderSSHPortDesc), nil
-	case "cpuCores:asc":
-		return db.Order(hostOrderCPUCoresAsc), nil
-	case "cpuCores:desc":
-		return db.Order(hostOrderCPUCoresDesc), nil
-	case "memoryGb:asc":
-		return db.Order(hostOrderMemoryGbAsc), nil
-	case "memoryGb:desc":
-		return db.Order(hostOrderMemoryGbDesc), nil
-	case "diskGb:asc":
-		return db.Order(hostOrderDiskGbAsc), nil
-	case "diskGb:desc":
-		return db.Order(hostOrderDiskGbDesc), nil
-	case "businessScopeName:asc":
-		return db.Order(hostOrderBusinessScopeNameAsc), nil
-	case "businessScopeName:desc":
-		return db.Order(hostOrderBusinessScopeNameDesc), nil
-	case "connectivityObserved:asc":
-		return db.Order(hostOrderConnectivityObservedAsc), nil
-	case "connectivityObserved:desc":
-		return db.Order(hostOrderConnectivityObservedDesc), nil
-	case "createdAt:asc":
-		return db.Order(hostOrderCreatedAtAsc), nil
-	case "createdAt:desc":
-		return db.Order(hostOrderCreatedAtDesc), nil
-	case "updatedAt:asc":
-		return db.Order(hostOrderUpdatedAtAsc), nil
-	case "updatedAt:desc":
-		return db.Order(hostOrderUpdatedAtDesc), nil
-	default:
+	clause, ok := hostOrderByKey[sortBy+":"+order]
+	if !ok {
 		return nil, errors.New("common.param_invalid")
 	}
+	return db.Order(clause), nil
 }
 
 func (s *HostService) resolveGroupMemberIDs(query HostListQuery, dataScope *common.DataScopeReq) ([]uint64, error) {
@@ -905,7 +878,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	effectiveCredID := effectiveCollectCredentialID(req, &host)
 	sshUser, authMethods, err := s.resolveCollectAuth(req, &host, dataScope)
 	if err != nil {
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 
 	addr := collectDialAddress(host.IP, s.effectiveSSHPort(host.SSHPort))
@@ -931,8 +904,8 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	defer cancel()
 	info, err := collectSystemInfoWithContext(cmdCtx, client)
 	if err != nil {
-		mapped := errors.New("business.cmdb.collect.executionFailed")
-		return failRun(mapped, "business.cmdb.collect.executionFailed")
+		mapped := errors.New(collectExecutionFailedKey)
+		return failRun(mapped, collectExecutionFailedKey)
 	}
 
 	pinnedFingerprint := strings.TrimSpace(capturedFingerprint)
@@ -952,17 +925,17 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		"connectivity_observed_at": &now,
 		"status":                   nextStatus,
 		"ssh_host_fingerprint":     pinnedFingerprint,
-		"state_version":            gorm.Expr("state_version + 1"),
+		"state_version":            gorm.Expr(stateVersionIncrementExpr),
 		"updated_at":               now,
 	}
 	if effectiveCredID > 0 && (req.SaveDefaultCredential || host.DefaultCredentialRefID == 0) {
 		updates["default_credential_ref_id"] = effectiveCredID
 	}
 	if err := s.db.Model(&host).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 	s.recordCollectionRun(&host, HostCollectionStatusSuccess, "", time.Since(started), actor, req.TrustNewHostKey)
 	groupIndex, err := s.loadGroupIndex()
@@ -1200,7 +1173,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 		"status":             status,
 		"lifecycle_state":    lifecycle,
 		"connectivity_state": connectivity,
-		"state_version":      gorm.Expr("state_version + 1"),
+		"state_version":      gorm.Expr(stateVersionIncrementExpr),
 		"updated_at":         time.Now(),
 	})
 	if result.Error != nil {

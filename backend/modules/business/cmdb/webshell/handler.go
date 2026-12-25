@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
-	permissionDeny  = "permission.denied"
+	msgParamInvalid  = "common.param_invalid"
+	msgRequestFailed = "request.failed"
+	permissionDeny   = "permission.denied"
 )
 
 var wsUpgrader = websocket.Upgrader{
@@ -133,7 +134,7 @@ func (h *Handler) recordingRequestContext(ctx context.Context, c *gin.Context) c
 func (h *Handler) CreateSession(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.webshell.create.title", common.BusinessOther)
 	if h == nil || h.service == nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	hostID, ok := parseID(c.Param("id"))
@@ -150,7 +151,7 @@ func (h *Handler) CreateSession(c *gin.Context) {
 	ctx = h.recordingRequestContext(ctx, c)
 	resp, err := h.service.CreateSession(ctx, tenantID, userID, hostID, common.GetDataScope(c))
 	if err != nil {
-		failWebshell(c, err, "request.failed")
+		failWebshell(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -163,7 +164,7 @@ func (h *Handler) CreateSession(c *gin.Context) {
 func (h *Handler) AttachSession(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.webshell.attach.title", common.BusinessOther)
 	if h == nil || h.service == nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	hostID, ok := parseID(c.Param("id"))
@@ -194,7 +195,7 @@ func (h *Handler) AttachSession(c *gin.Context) {
 	if err != nil {
 		key := webshellErrorKey(err)
 		if key == "" {
-			key = "request.failed"
+			key = msgRequestFailed
 		}
 		reject(key)
 		return

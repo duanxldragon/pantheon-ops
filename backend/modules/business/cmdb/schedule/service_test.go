@@ -648,9 +648,12 @@ func TestScheduleFinalizeFencingDoesNotOverwriteTakeover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svcA.finalizeRun(ctx, jobRow, &stale, versionA, false, StatusSuccess, "", []HostResult{{
-		HostID: 10, Result: remoteaccess.ResultSuccess, DurationMs: 5,
-	}}, clock.Now()); err != nil {
+	if err := svcA.finalizeRun(ctx, finalizeRunInput{
+		job: jobRow, run: &stale, leaseVersion: versionA, leaseLost: false,
+		status: StatusSuccess, errorKey: "", results: []HostResult{{
+			HostID: 10, Result: remoteaccess.ResultSuccess, DurationMs: 5,
+		}}, finishedAt: clock.Now(),
+	}); err != nil {
 		t.Fatalf("stale finalize returned error: %v", err)
 	}
 	var stored Run

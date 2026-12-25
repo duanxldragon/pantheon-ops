@@ -42,11 +42,8 @@ function toNumber(value: unknown, fallback = 0): number {
 }
 
 export function normalizeAgentStatus(value: unknown): AgentStatus {
-  return String(value || '')
-    .trim()
-    .toLowerCase() === 'disabled'
-    ? 'disabled'
-    : 'active';
+  const raw = typeof value === 'string' ? value : '';
+  return raw.trim().toLowerCase() === 'disabled' ? 'disabled' : 'active';
 }
 
 export function normalizeAgentRow(raw: Partial<AgentRow>): AgentRow {
@@ -131,7 +128,7 @@ export function agentHostStatusLabelKey(status: string): string {
 
 function hasControlChars(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
+    const code = value.codePointAt(index) ?? 0;
     if (code <= 31 || code === 127) {
       return true;
     }

@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	msgParamInvalid = "common.param_invalid"
-	groupIDRoute    = "/groups/:id"
+	msgParamInvalid  = "common.param_invalid"
+	msgRequestFailed = "request.failed"
+	groupIDRoute     = "/groups/:id"
 )
 
 type GroupHandler struct {
@@ -49,7 +50,7 @@ func (h *GroupHandler) RegisterRoutes(r gin.IRoutes) {
 func (h *GroupHandler) List(c *gin.Context) {
 	items, err := h.svc.WithTenantContext(tenant.FromGin(c)).List(common.GetDataScope(c))
 	if err != nil {
-		failGroupError(c, err, "request.failed")
+		failGroupError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, items)
@@ -97,7 +98,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.svc.WithTenantContext(tenant.FromGin(c)).Create(req, common.GetDataScope(c))
 	if err != nil {
-		failGroupError(c, err, "request.failed")
+		failGroupError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -118,7 +119,7 @@ func (h *GroupHandler) Update(c *gin.Context) {
 	}
 	resp, err := h.svc.WithTenantContext(tenant.FromGin(c)).Update(id, req, common.GetDataScope(c))
 	if err != nil {
-		failGroupError(c, err, "request.failed")
+		failGroupError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -133,7 +134,7 @@ func (h *GroupHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc.WithTenantContext(tenant.FromGin(c)).Delete(id); err != nil {
-		failGroupError(c, err, "request.failed")
+		failGroupError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, nil)
@@ -145,7 +146,7 @@ func (h *GroupHandler) Export(c *gin.Context) {
 
 	file, err := h.svc.WithTenantContext(tenant.FromGin(c)).Export(common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -173,7 +174,7 @@ func (h *GroupHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc.WithTenantContext(tenant.FromGin(c)).Import(records, createdBy)
 	if err != nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	common.Success(c, result)

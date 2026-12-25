@@ -249,11 +249,12 @@ export default function CmdbFileManagerModal({
         await uploadHostFile(host.id, targetPath, file, overwrite, {
           signal: controller.signal,
           onProgress: (progress) => {
-            setUploadState((prev) =>
-              prev && prev.controller === controller
-                ? { ...prev, loaded: progress.loaded, total: progress.total || file.size }
-                : prev,
-            );
+            setUploadState((prev) => {
+              if (!prev || prev.controller !== controller) {
+                return prev;
+              }
+              return { ...prev, loaded: progress.loaded, total: progress.total || file.size };
+            });
           },
         });
         setOpNotice(t('business.cmdb.file.uploadSuccess', { name: file.name }));
@@ -270,7 +271,7 @@ export default function CmdbFileManagerModal({
         if (uploadAbortRef.current === controller) {
           uploadAbortRef.current = null;
         }
-        setUploadState((prev) => (prev && prev.controller === controller ? null : prev));
+        setUploadState((prev) => (prev?.controller === controller ? null : prev));
       }
     },
     [currentPath, host.id, reload, t],
@@ -316,11 +317,12 @@ export default function CmdbFileManagerModal({
         const mode = await downloadHostFile(host.id, entry.path, {
           signal: controller.signal,
           onProgress: (progress) => {
-            setDownloadState((prev) =>
-              prev && prev.controller === controller
-                ? { ...prev, loaded: progress.loaded, total: progress.total || entry.size }
-                : prev,
-            );
+            setDownloadState((prev) => {
+              if (!prev || prev.controller !== controller) {
+                return prev;
+              }
+              return { ...prev, loaded: progress.loaded, total: progress.total || entry.size };
+            });
           },
         });
         setOpNotice(
@@ -342,7 +344,7 @@ export default function CmdbFileManagerModal({
         if (downloadAbortRef.current === controller) {
           downloadAbortRef.current = null;
         }
-        setDownloadState((prev) => (prev && prev.controller === controller ? null : prev));
+        setDownloadState((prev) => (prev?.controller === controller ? null : prev));
       }
     },
     [host.id, navigateTo, t],

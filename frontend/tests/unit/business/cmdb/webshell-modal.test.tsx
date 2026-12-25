@@ -200,7 +200,7 @@ describe('CmdbWebshellModal', () => {
     const { unmount } = render(
       <CmdbWebshellModal visible host={host} onClose={() => undefined} />,
     );
-    await waitFor(() => expect(MockWebSocket.instances.length).toBe(1));
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
     const socket = MockWebSocket.instances[0];
     expect(socket.url).toContain('/api/v1/business/cmdb/hosts/5/webshell/sessions/s1/ws');
 
@@ -248,14 +248,14 @@ describe('CmdbWebshellModal', () => {
     const reconnect = screen.getByText('business.cmdb.webshell.reconnect');
     fireEvent.click(reconnect);
     await waitFor(() => expect(mocks.createWebshellSession).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(MockWebSocket.instances.length).toBe(1));
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
   });
 
   it('disposes the websocket when the modal becomes hidden', async () => {
     const { rerender } = render(
       <CmdbWebshellModal visible host={host} onClose={() => undefined} />,
     );
-    await waitFor(() => expect(MockWebSocket.instances.length).toBe(1));
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
     const socket = MockWebSocket.instances[0];
     rerender(<CmdbWebshellModal visible={false} host={host} onClose={() => undefined} />);
     expect(socket.closed).toBe(true);

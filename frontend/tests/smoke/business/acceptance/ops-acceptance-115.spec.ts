@@ -452,10 +452,12 @@ async function expectNoPermissionFailure(page: Page, label: string): Promise<voi
 
 test.describe('Ops 115 fresh-db acceptance E2E', () => {
   test('CMDB hosts/groups/labels → BizScope host binding/environments/credential → Service → Deploy → FileDist → K8s workload/service/ingress → Monitoring with retained data', async ({ page, request }, testInfo) => {
+    // Opt-in acceptance: skip when the 115 SSH target is not configured in .env.local.
     test.skip(
       !sshHost || !sshUser || !sshPassword,
       'Set ACCEPT_SSH_HOST / ACCEPT_SSH_USER / ACCEPT_SSH_PASSWORD in pantheon-ops/.env.local to run the 115 acceptance E2E.',
     );
+    // Opt-in acceptance: skip when no live kubeconfig is configured.
     test.skip(
       !kubeconfigConfigured,
       'Set ACCEPT_K8S_KUBECONFIG_PATH / ACCEPT_K8S_API_SERVER (or PANTHEON_LIVE_K8S_KUBECONFIG_BASE64) to run the 115 K8s acceptance step.',
@@ -2081,7 +2083,7 @@ test.describe('Ops 115 fresh-db acceptance E2E', () => {
           );
           await promqlInput.fill('up{job="node_exporter"}');
           await promqlInput.press('Enter');
-          await page.waitForTimeout(350);
+          await expect(promqlInput).toHaveValue('up{job="node_exporter"}');
           await page.getByRole('button', { name: '运行', exact: true }).click();
           await expect(metricRows.first()).toBeVisible({ timeout: 30_000 });
         }

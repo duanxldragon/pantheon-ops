@@ -170,34 +170,34 @@ func (f *memFS) Lstat(p string) (os.FileInfo, error) {
 func (f *memFS) Stat(p string) (os.FileInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	real, err := f.realPathLocked(p)
+	realPath, err := f.realPathLocked(p)
 	if err != nil {
 		return nil, err
 	}
-	return f.lstatLocked(real)
+	return f.lstatLocked(realPath)
 }
 
 func (f *memFS) ReadDir(p string) ([]os.FileInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	real, err := f.realPathLocked(p)
+	realPath, err := f.realPathLocked(p)
 	if err != nil {
 		return nil, err
 	}
-	node := f.nodes[real]
+	node := f.nodes[realPath]
 	if node == nil || node.kind != 'd' {
 		return nil, errors.New("not a directory")
 	}
-	prefix := real
+	prefix := realPath
 	if prefix == "/" {
 		prefix = ""
 	}
 	var entries []os.FileInfo
 	for key, child := range f.nodes {
-		if key == "/" || key == real {
+		if key == "/" || key == realPath {
 			continue
 		}
-		if memParent(key) == real {
+		if memParent(key) == realPath {
 			entries = append(entries, memInfoFor(path.Base(key), child))
 		}
 	}
@@ -209,11 +209,11 @@ func (f *memFS) ReadDir(p string) ([]os.FileInfo, error) {
 func (f *memFS) OpenRead(p string) (remoteFile, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	real, err := f.realPathLocked(p)
+	realPath, err := f.realPathLocked(p)
 	if err != nil {
 		return nil, err
 	}
-	node := f.nodes[real]
+	node := f.nodes[realPath]
 	if node == nil || node.kind != 'f' {
 		return nil, os.ErrNotExist
 	}

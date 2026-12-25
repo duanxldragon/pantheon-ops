@@ -56,7 +56,7 @@ func newRecordingTestEngine(t *testing.T, resolver HostResolver) *gin.Engine {
 				tenant.SetGin(c, &tenant.Context{TenantID: id, Mode: tenant.ModeMulti})
 			}
 		}
-		if raw := c.GetHeader("X-Test-Scope"); raw == "restricted" {
+		if c.GetHeader("X-Test-Scope") == "restricted" {
 			c.Set(common.DataScopeContextKey, &common.DataScopeReq{UserID: 7, DeptID: 9, Mode: common.DataScopeModeDept, Resource: "host"})
 		}
 		c.Next()

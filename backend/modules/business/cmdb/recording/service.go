@@ -304,8 +304,8 @@ func (s *Service) Start(meta webshell.RecordingMeta) (webshell.RecordingHandle, 
 	return handle, nil
 }
 
-func clamp(value, min, max, fallback int) int {
-	if value < min || value > max {
+func clamp(value, lower, upper, fallback int) int {
+	if value < lower || value > upper {
 		return fallback
 	}
 	return value

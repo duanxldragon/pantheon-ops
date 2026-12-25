@@ -101,10 +101,10 @@ func trim64(value string) string {
 	return trimBytes(value, 64)
 }
 
-func trimBytes(value string, max int) string {
+func trimBytes(value string, limit int) string {
 	value = strings.TrimSpace(value)
-	if len(value) <= max {
+	if len(value) <= limit {
 		return value
 	}
-	return value[:max]
+	return value[:limit]
 }

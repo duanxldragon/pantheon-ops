@@ -46,7 +46,6 @@ type backgroundTask struct {
 type LifecycleManager struct {
 	mu          sync.Mutex
 	tasks       []*backgroundTask
-	ctx         context.Context
 	cancel      context.CancelFunc
 	started     bool
 	stopped     bool
@@ -136,7 +135,6 @@ func (m *LifecycleManager) Start(parent context.Context) error {
 		return errors.New("business.module_governance.already_stopped")
 	}
 	ctx, cancel := context.WithCancel(parent)
-	m.ctx = ctx
 	m.cancel = cancel
 	m.started = true
 	tasks := append([]*backgroundTask(nil), m.tasks...)

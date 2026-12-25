@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	// Embed the IANA timezone database so cron schedules resolve named
+	// locations on hosts without a system tzdata package.
 	_ "time/tzdata"
 )
 
@@ -52,7 +54,7 @@ type CronSchedule struct {
 	dowWildcard bool
 }
 
-func parseCronField(raw string, min, max int) (uint64, error) {
+func parseCronField(raw string, lower, upper int) (uint64, error) {
 	if raw == "" {
 		return 0, errors.New(keyCronInvalid)
 	}
@@ -83,7 +85,7 @@ func parseCronField(raw string, min, max int) (uint64, error) {
 		start, end := 0, 0
 		switch {
 		case rangePart == "*":
-			start, end = min, max
+			start, end = lower, upper
 		case strings.Contains(rangePart, "-"):
 			if strings.Count(rangePart, "-") != 1 {
 				return 0, errors.New(keyCronInvalid)
@@ -94,7 +96,7 @@ func parseCronField(raw string, min, max int) (uint64, error) {
 			}
 			a, errA := strconv.Atoi(parts[0])
 			b, errB := strconv.Atoi(parts[1])
-			if errA != nil || errB != nil || a < min || b > max || a > b {
+			if errA != nil || errB != nil || a < lower || b > upper || a > b {
 				return 0, errors.New(keyCronInvalid)
 			}
 			start, end = a, b
@@ -107,7 +109,7 @@ func parseCronField(raw string, min, max int) (uint64, error) {
 				return 0, errors.New(keyCronInvalid)
 			}
 			value, err := strconv.Atoi(rangePart)
-			if err != nil || value < min || value > max {
+			if err != nil || value < lower || value > upper {
 				return 0, errors.New(keyCronInvalid)
 			}
 			start, end = value, value

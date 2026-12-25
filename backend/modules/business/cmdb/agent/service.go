@@ -32,6 +32,8 @@ func NewService(db *gorm.DB) *Service {
 	return &Service{db: db, now: time.Now}
 }
 
+const agentByIDAndTenantWhere = "id = ? AND tenant_id = ?"
+
 // Migrate ensures the agent table exists for tests and AutoMigrate
 // deployments; production schema changes also ship SQL 000059.
 func (s *Service) Migrate() error {
@@ -139,7 +141,7 @@ func (s *Service) getRow(ctx context.Context, tenantID, id uint64) (*Agent, erro
 		ctx = context.Background()
 	}
 	var row Agent
-	err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", id, tenantID).First(&row).Error
+	err := s.db.WithContext(ctx).Where(agentByIDAndTenantWhere, id, tenantID).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errors.New(keyNotFound)
 	}
@@ -324,7 +326,7 @@ func (s *Service) Update(ctx context.Context, tenantID, userID, id uint64, req R
 		"updated_at": now,
 	}
 	result := s.db.WithContext(ctx).Model(&Agent{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-								Where("id = ? AND tenant_id = ?", id, tenantID).
+								Where(agentByIDAndTenantWhere, id, tenantID).
 								Updates(updates)
 	if result.Error != nil {
 		if isDuplicateKeyError(result.Error) {
@@ -350,7 +352,7 @@ func (s *Service) SetState(ctx context.Context, tenantID, userID, id uint64, sta
 	}
 	now := s.now().UTC()
 	result := s.db.WithContext(ctx).Model(&Agent{}).
-		Where("id = ? AND tenant_id = ?", id, tenantID).
+		Where(agentByIDAndTenantWhere, id, tenantID).
 		Updates(map[string]interface{}{
 			"status":     status,
 			"updated_by": strconv.FormatUint(userID, 10),
@@ -373,7 +375,7 @@ func (s *Service) Rotate(ctx context.Context, tenantID, userID, id uint64) (*Res
 	}
 	now := s.now().UTC()
 	result := s.db.WithContext(ctx).Model(&Agent{}).
-		Where("id = ? AND tenant_id = ?", id, tenantID).
+		Where(agentByIDAndTenantWhere, id, tenantID).
 		Updates(map[string]interface{}{
 			"token_hash": hashAgentToken(token),
 			"token_hint": agentTokenHint(token),
@@ -395,7 +397,7 @@ func (s *Service) Delete(ctx context.Context, tenantID, id uint64) error {
 	if _, err := s.getRow(ctx, tenantID, id); err != nil {
 		return err
 	}
-	result := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", id, tenantID).Delete(&Agent{})
+	result := s.db.WithContext(ctx).Where(agentByIDAndTenantWhere, id, tenantID).Delete(&Agent{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -405,7 +407,7 @@ func (s *Service) Delete(ctx context.Context, tenantID, id uint64) error {
 	return nil
 }
 
-func validateReportPayload(req ReportPayload) error {
+func validateReportTextFields(req ReportPayload) error {
 	agentVersion := strings.TrimSpace(req.AgentVersion)
 	hostname := strings.TrimSpace(req.Hostname)
 	osName := strings.ToLower(strings.TrimSpace(req.OS))
@@ -422,6 +424,10 @@ func validateReportPayload(req ReportPayload) error {
 	if hasControlChars(osVersion) || len(osVersion) > maxAgentOSVersionBytes {
 		return errors.New(keyReportInvalid)
 	}
+	return nil
+}
+
+func validateReportMetricFields(req ReportPayload) error {
 	if req.CPUCores < 0 {
 		return errors.New(keyReportInvalid)
 	}
@@ -429,6 +435,10 @@ func validateReportPayload(req ReportPayload) error {
 		math.IsNaN(req.DiskGB) || math.IsInf(req.DiskGB, 0) || req.DiskGB < 0 {
 		return errors.New(keyReportInvalid)
 	}
+	return nil
+}
+
+func validateReportComponents(req ReportPayload) error {
 	if len(req.InstalledComponents) > maxAgentReportComps {
 		return errors.New(keyReportInvalid)
 	}
@@ -446,6 +456,16 @@ func validateReportPayload(req ReportPayload) error {
 		seen[key] = struct{}{}
 	}
 	return nil
+}
+
+func validateReportPayload(req ReportPayload) error {
+	if err := validateReportTextFields(req); err != nil {
+		return err
+	}
+	if err := validateReportMetricFields(req); err != nil {
+		return err
+	}
+	return validateReportComponents(req)
 }
 
 func reportComponents(req ReportPayload) *[]host.ComponentEntry {
@@ -523,7 +543,7 @@ func (s *Service) Report(ctx context.Context, token string, req ReportPayload, a
 		}
 		reportCount := locked.ReportCount + 1
 		if err := tx.Model(&Agent{}).
-			Where("id = ? AND tenant_id = ?", locked.ID, locked.TenantID).
+			Where(agentByIDAndTenantWhere, locked.ID, locked.TenantID).
 			Updates(map[string]interface{}{
 				"last_report_at":     now,
 				"last_agent_version": strings.TrimSpace(req.AgentVersion),

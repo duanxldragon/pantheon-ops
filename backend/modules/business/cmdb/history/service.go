@@ -18,8 +18,10 @@ import (
 )
 
 const (
-	defaultHistoryLimit = 20
-	maxHistoryLimit     = 100
+	defaultHistoryLimit    = 20
+	maxHistoryLimit        = 100
+	historyTenantHostWhere = "tenant_id = ? AND host_id = ?"
+	historyOrderDesc       = "occurred_at DESC, id DESC"
 )
 
 // HostResolver authorizes a host inside the caller's tenant and DataScope.
@@ -77,8 +79,8 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	if category == "" || category == CategoryCommand {
 		var rows []commandmodel.Execution
 		if err := s.db.WithContext(ctx).
-			Where("tenant_id = ? AND host_id = ?", tenantID, target.HostID).
-			Order("occurred_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
+			Where(historyTenantHostWhere, tenantID, target.HostID).
+			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
 			return nil, err
 		}
 		for i := range rows {
@@ -107,8 +109,8 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	if category == "" || category == CategoryInspection {
 		var rows []inspectionmodel.Run
 		if err := s.db.WithContext(ctx).
-			Where("tenant_id = ? AND host_id = ?", tenantID, target.HostID).
-			Order("occurred_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
+			Where(historyTenantHostWhere, tenantID, target.HostID).
+			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
 			return nil, err
 		}
 		for i := range rows {
@@ -140,7 +142,7 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	if category == "" || category == CategoryCollection {
 		var rows []host.CollectionRun
 		if err := s.db.WithContext(ctx).
-			Where("tenant_id = ? AND host_id = ?", tenantID, target.HostID).
+			Where(historyTenantHostWhere, tenantID, target.HostID).
 			Order("collected_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
 			return nil, err
 		}
@@ -168,7 +170,7 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 		if err := s.db.WithContext(ctx).
 			Where("tenant_id = ? AND host_id = ? AND (kind LIKE ? OR kind LIKE ? OR kind = ?)",
 				tenantID, target.HostID, "webshell.%", "files.%", "security.host_key").
-			Order("occurred_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
+			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
 			return nil, err
 		}
 		for i := range rows {

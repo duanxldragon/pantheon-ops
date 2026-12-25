@@ -14,6 +14,64 @@ interface CmdbScriptParamFieldsProps {
   readonly translateKey: (key: string) => string;
 }
 
+interface ParamControlProps {
+  readonly def: ScriptParameterDef;
+  readonly value: ScriptParamValue;
+  readonly disabled: boolean;
+  readonly onChange: (key: string, value: ScriptParamValue) => void;
+}
+
+function ParamControl({ def, value, disabled, onChange }: Readonly<ParamControlProps>) {
+  const label = def.label || def.key;
+  if (def.type === 'enum') {
+    return (
+      <Select
+        value={typeof value === 'string' && value !== '' ? value : undefined}
+        onChange={(next) => onChange(def.key, String(next || ''))}
+        aria-label={label}
+        disabled={disabled}
+      >
+        {(def.options || []).map((option) => (
+          <Select.Option key={option} value={option}>
+            {option}
+          </Select.Option>
+        ))}
+      </Select>
+    );
+  }
+  if (def.type === 'number') {
+    return (
+      <InputNumber
+        value={typeof value === 'number' ? value : undefined}
+        min={def.min}
+        max={def.max}
+        onChange={(next) => onChange(def.key, typeof next === 'number' ? next : undefined)}
+        aria-label={label}
+        className="ops-full-width"
+        disabled={disabled}
+      />
+    );
+  }
+  if (def.type === 'boolean') {
+    return (
+      <Switch
+        checked={Boolean(value)}
+        onChange={(checked) => onChange(def.key, checked)}
+        disabled={disabled}
+      />
+    );
+  }
+  return (
+    <Input
+      value={typeof value === 'string' ? value : ''}
+      maxLength={def.maxLength && def.maxLength > 0 ? def.maxLength : undefined}
+      onChange={(next) => onChange(def.key, next)}
+      aria-label={label}
+      disabled={disabled}
+    />
+  );
+}
+
 export default function CmdbScriptParamFields({
   parameters,
   values,
@@ -26,62 +84,19 @@ export default function CmdbScriptParamFields({
     <div className="cmdb-script-run-grid">
       {parameters.map((def) => {
         const label = def.label || def.key;
-        const value = values[def.key];
         const fieldError = fieldErrors[def.key];
-        let control;
-        if (def.type === 'enum') {
-          control = (
-            <Select
-              value={typeof value === 'string' && value !== '' ? value : undefined}
-              onChange={(next) => onChange(def.key, String(next || ''))}
-              aria-label={label}
-              disabled={disabled}
-            >
-              {(def.options || []).map((option) => (
-                <Select.Option key={option} value={option}>
-                  {option}
-                </Select.Option>
-              ))}
-            </Select>
-          );
-        } else if (def.type === 'number') {
-          control = (
-            <InputNumber
-              value={typeof value === 'number' ? value : undefined}
-              min={def.min}
-              max={def.max}
-              onChange={(next) => onChange(def.key, typeof next === 'number' ? next : undefined)}
-              aria-label={label}
-              className="ops-full-width"
-              disabled={disabled}
-            />
-          );
-        } else if (def.type === 'boolean') {
-          control = (
-            <Switch
-              checked={Boolean(value)}
-              onChange={(checked) => onChange(def.key, checked)}
-              disabled={disabled}
-            />
-          );
-        } else {
-          control = (
-            <Input
-              value={typeof value === 'string' ? value : ''}
-              maxLength={def.maxLength && def.maxLength > 0 ? def.maxLength : undefined}
-              onChange={(next) => onChange(def.key, next)}
-              aria-label={label}
-              disabled={disabled}
-            />
-          );
-        }
         return (
           <div key={def.key} className="cmdb-script-run-field">
             <Typography.Text>
               {label}
               {def.required ? <span className="cmdb-script-required"> *</span> : null}
             </Typography.Text>
-            {control}
+            <ParamControl
+              def={def}
+              value={values[def.key]}
+              disabled={disabled}
+              onChange={onChange}
+            />
             {def.description ? (
               <Typography.Text type="secondary" className="cmdb-script-run-hint">
                 {def.description}

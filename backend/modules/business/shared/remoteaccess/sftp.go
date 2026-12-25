@@ -18,6 +18,14 @@ import (
 	"github.com/pkg/sftp"
 )
 
+const (
+	fileOpDownload = "files.download"
+	fileOpUpload   = "files.upload"
+	fileOpMkdir    = "files.mkdir"
+	fileOpRename   = "files.rename"
+	fileOpDelete   = "files.delete"
+)
+
 type remoteFile interface {
 	io.Reader
 	io.Writer
@@ -315,11 +323,11 @@ func joinRoot(root, virtualPath string) string {
 
 func resolveExisting(fs remoteFS, root, normalized string) (string, error) {
 	full := joinRoot(root, normalized)
-	real, err := fs.RealPath(full)
+	realPath, err := fs.RealPath(full)
 	if err != nil {
 		return "", mapRemoteError(err)
 	}
-	cleaned := cleanAbsolute(real)
+	cleaned := cleanAbsolute(realPath)
 	if cleaned == "" || !WithinRoot(root, cleaned) {
 		return "", ErrFilePathEscape
 	}
@@ -377,14 +385,22 @@ func newOpenedError(err error) (string, string) {
 	return result, key
 }
 
-func (p *FileProvider) withFS(
-	ctx context.Context,
-	target Target,
-	actor, kind, eventPath, eventTargetPath string,
-	timeout time.Duration,
-	cancelClosesConnection bool,
-	fn func(opCtx context.Context, fs remoteFS, root string) (int64, error),
-) (int64, error) {
+type withFSInput struct {
+	ctx                    context.Context
+	target                 Target
+	actor                  string
+	kind                   string
+	eventPath              string
+	eventTargetPath        string
+	timeout                time.Duration
+	cancelClosesConnection bool
+	fn                     func(opCtx context.Context, fs remoteFS, root string) (int64, error)
+}
+
+func (p *FileProvider) withFS(input withFSInput) (int64, error) {
+	ctx, target, actor, kind := input.ctx, input.target, input.actor, input.kind
+	eventPath, eventTargetPath := input.eventPath, input.eventTargetPath
+	timeout, cancelClosesConnection, fn := input.timeout, input.cancelClosesConnection, input.fn
 	if p == nil {
 		return 0, ErrFileOperationFailed
 	}
@@ -458,8 +474,9 @@ func (p *FileProvider) List(ctx context.Context, target Target, actor, virtualPa
 		return FileList{}, normErr
 	}
 	var result FileList
-	_, err = p.withFS(ctx, target, actor, "files.list", normalized, "", p.limits.FileOpTimeout, true,
-		func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
+	_, err = p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: "files.list",
+		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
+		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			canonical, err := resolveExisting(fs, root, normalized)
 			if err != nil {
 				return 0, err
@@ -505,7 +522,8 @@ func (p *FileProvider) List(ctx context.Context, target Target, actor, virtualPa
 			}
 			result = FileList{Path: normalized, Entries: entries, Truncated: truncated}
 			return int64(len(entries)), nil
-		})
+		},
+	})
 	if err != nil {
 		return FileList{}, err
 	}
@@ -592,15 +610,15 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 	rawPath := sanitizeEventPath(virtualPath)
 	normalized, normErr := NormalizeVirtualPath(virtualPath, p.limits.MaxPathBytes)
 	if normErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.download", rawPath, normErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpDownload, rawPath, normErr)
 		return nil, normErr
 	}
 	baseEvent := Event{
 		TenantID:  target.TenantID,
 		HostID:    target.HostID,
 		Actor:     actor,
-		Kind:      "files.download",
-		Operation: "files.download",
+		Kind:      fileOpDownload,
+		Operation: fileOpDownload,
 		Path:      normalized,
 	}
 	failOpen := func(err error) (*FileDownload, error) {
@@ -609,7 +627,7 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 		baseEvent.ErrorKey = key
 		baseEvent.DurationMs = time.Since(started).Milliseconds()
 		recordEvent(ctx, p.events, baseEvent)
-		recordHostKeyEvent(ctx, p.events, target, actor, "", "files.download", err)
+		recordHostKeyEvent(ctx, p.events, target, actor, "", fileOpDownload, err)
 		return nil, err
 	}
 	if err := p.acquire(actor); err != nil {
@@ -711,18 +729,19 @@ func (p *FileProvider) Upload(ctx context.Context, target Target, actor, virtual
 	rawPath := sanitizeEventPath(virtualPath)
 	normalized, normErr := NormalizeVirtualPath(virtualPath, p.limits.MaxPathBytes)
 	if normErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.upload", rawPath, normErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpUpload, rawPath, normErr)
 		return FileInfo{}, normErr
 	}
 	if normalized == "/" {
-		p.recordInvalidPath(ctx, target, actor, "files.upload", normalized, ErrFileInvalidPath)
+		p.recordInvalidPath(ctx, target, actor, fileOpUpload, normalized, ErrFileInvalidPath)
 		return FileInfo{}, ErrFileInvalidPath
 	}
 	var uploaded FileInfo
 	var tempToClean string
 	committedUpload := false
-	_, err := p.withFS(ctx, target, actor, "files.upload", normalized, "", p.limits.FileTransferTimeout, true,
-		func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
+	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpUpload,
+		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileTransferTimeout, cancelClosesConnection: true,
+		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			if sizeHint > p.limits.MaxUploadBytes {
 				return 0, ErrFileTooLarge
 			}
@@ -775,7 +794,8 @@ func (p *FileProvider) Upload(ctx context.Context, target Target, actor, virtual
 				Mode:       info.Mode().Perm().String(),
 			}
 			return total, nil
-		})
+		},
+	})
 	if err != nil {
 		if tempToClean != "" && !committedUpload {
 			// Cancellation/timeout closes the in-flight connection to unblock
@@ -958,15 +978,16 @@ func (p *FileProvider) Mkdir(ctx context.Context, target Target, actor, virtualP
 	rawPath := sanitizeEventPath(virtualPath)
 	normalized, normErr := NormalizeVirtualPath(virtualPath, p.limits.MaxPathBytes)
 	if normErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.mkdir", rawPath, normErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpMkdir, rawPath, normErr)
 		return normErr
 	}
 	if normalized == "/" {
-		p.recordInvalidPath(ctx, target, actor, "files.mkdir", normalized, ErrFileInvalidPath)
+		p.recordInvalidPath(ctx, target, actor, fileOpMkdir, normalized, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(ctx, target, actor, "files.mkdir", normalized, "", p.limits.FileOpTimeout, true,
-		func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
+	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpMkdir,
+		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
+		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()
 			defer p.mutationMu.Unlock()
 			_, _, targetFull, err := resolveParent(fs, root, normalized)
@@ -982,7 +1003,8 @@ func (p *FileProvider) Mkdir(ctx context.Context, target Target, actor, virtualP
 				return 0, mapRemoteError(err)
 			}
 			return 0, nil
-		})
+		},
+	})
 	return err
 }
 
@@ -992,20 +1014,21 @@ func (p *FileProvider) Rename(ctx context.Context, target Target, actor, fromPat
 	rawTo := sanitizeEventPath(toPath)
 	fromNorm, fromErr := NormalizeVirtualPath(fromPath, p.limits.MaxPathBytes)
 	if fromErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.rename", rawFrom, fromErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpRename, rawFrom, fromErr)
 		return fromErr
 	}
 	toNorm, toErr := NormalizeVirtualPath(toPath, p.limits.MaxPathBytes)
 	if toErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.rename", rawTo, toErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpRename, rawTo, toErr)
 		return toErr
 	}
 	if fromNorm == "/" || toNorm == "/" || fromNorm == toNorm {
-		p.recordInvalidPath(ctx, target, actor, "files.rename", fromNorm, ErrFileInvalidPath)
+		p.recordInvalidPath(ctx, target, actor, fileOpRename, fromNorm, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(ctx, target, actor, "files.rename", fromNorm, toNorm, p.limits.FileOpTimeout, true,
-		func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
+	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpRename,
+		eventPath: fromNorm, eventTargetPath: toNorm, timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
+		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()
 			defer p.mutationMu.Unlock()
 			_, _, sourceFull, err := resolveParent(fs, root, fromNorm)
@@ -1034,7 +1057,8 @@ func (p *FileProvider) Rename(ctx context.Context, target Target, actor, fromPat
 				return 0, mapNoReplaceRenameError(fs, destFull, err)
 			}
 			return 0, nil
-		})
+		},
+	})
 	return err
 }
 
@@ -1044,15 +1068,16 @@ func (p *FileProvider) Delete(ctx context.Context, target Target, actor, virtual
 	rawPath := sanitizeEventPath(virtualPath)
 	normalized, normErr := NormalizeVirtualPath(virtualPath, p.limits.MaxPathBytes)
 	if normErr != nil {
-		p.recordInvalidPath(ctx, target, actor, "files.delete", rawPath, normErr)
+		p.recordInvalidPath(ctx, target, actor, fileOpDelete, rawPath, normErr)
 		return normErr
 	}
 	if normalized == "/" {
-		p.recordInvalidPath(ctx, target, actor, "files.delete", normalized, ErrFileInvalidPath)
+		p.recordInvalidPath(ctx, target, actor, fileOpDelete, normalized, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(ctx, target, actor, "files.delete", normalized, "", p.limits.FileOpTimeout, true,
-		func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
+	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpDelete,
+		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
+		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()
 			defer p.mutationMu.Unlock()
 			_, _, targetFull, err := resolveParent(fs, root, normalized)
@@ -1087,6 +1112,7 @@ func (p *FileProvider) Delete(ctx context.Context, target Target, actor, virtual
 			default:
 				return 0, ErrFileUnsupported
 			}
-		})
+		},
+	})
 	return err
 }

@@ -25,9 +25,9 @@ export function resolveCmdbIntegrationState(
   integrations: IntegrationLike[],
 ): CmdbIntegrationState {
   const bizscope = modules.find((item) => item.moduleId === 'business.bizscope');
-  const bizscopeModuleEnabled = !bizscope || bizscope.desiredState !== 'disabled';
+  const bizscopeModuleEnabled = bizscope?.desiredState !== 'disabled';
   const ownership = integrations.find((item) => item.integrationId === 'cmdb.bizscope.ownership');
-  const ownershipEnabled = bizscopeModuleEnabled && (ownership ? ownership.enabled : true);
+  const ownershipEnabled = bizscopeModuleEnabled && (ownership?.enabled ?? true);
   return { ownershipEnabled, bizscopeModuleEnabled };
 }
 

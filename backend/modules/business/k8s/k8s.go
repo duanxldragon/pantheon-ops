@@ -157,11 +157,11 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	}
 	var fallbackCtx context.Context
 	if options.Lifecycle == nil {
-		var cancel context.CancelFunc
-		fallbackCtx, cancel = context.WithCancel(context.Background())
+		fallback := newFallbackBackgroundContext()
+		fallbackCtx = fallback.ctx
 		hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
 		contracts.RegisterShutdownHook(hookName, func(context.Context) error {
-			cancel()
+			fallback.stop()
 			return nil
 		})
 	}
@@ -212,7 +212,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	backup.InitBackupModule(backupGroup, db, clusterSvc, namespaceSvc)
 	if options.Lifecycle != nil {
 		backupRuntime := backup.NewBackgroundRuntime(db, clusterSvc)
-		options.Lifecycle.AddStarter("k8s-backup-reconciler", "business.k8s",
+		options.Lifecycle.AddStarter("k8s-backup-reconciler", k8sModuleKey,
 			func(ctx context.Context) error { backupRuntime.Start(ctx); return nil },
 			func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
@@ -251,7 +251,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 		}
 	})
 	if options.Lifecycle != nil {
-		options.Lifecycle.AddStarter("k8s-rbac-sync", "business.k8s",
+		options.Lifecycle.AddStarter("k8s-rbac-sync", k8sModuleKey,
 			func(ctx context.Context) error { rbacSvc.Start(ctx); return nil },
 			func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
@@ -274,7 +274,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 		syncEngine.SetIntegrationEnabledChecker(options.IntegrationEnabled)
 	}
 	if options.Lifecycle != nil {
-		options.Lifecycle.AddStarter("k8s-sync-center", "business.k8s",
+		options.Lifecycle.AddStarter("k8s-sync-center", k8sModuleKey,
 			func(ctx context.Context) error { syncEngine.Start(ctx); return nil },
 			func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
@@ -397,6 +397,24 @@ type dbOwnerActiveChecker struct {
 
 func newDBOwnerActiveChecker(db *gorm.DB) *dbOwnerActiveChecker {
 	return &dbOwnerActiveChecker{db: db}
+}
+
+// fallbackBackgroundContext owns the cancelable context used by background
+// loops when the composition root did not supply an external lifecycle.
+type fallbackBackgroundContext struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+func newFallbackBackgroundContext() *fallbackBackgroundContext {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &fallbackBackgroundContext{ctx: ctx, cancel: cancel}
+}
+
+func (f *fallbackBackgroundContext) stop() {
+	if f != nil && f.cancel != nil {
+		f.cancel()
+	}
 }
 
 // IsOwnerActive checks live enabled status in system_user and system_tenant

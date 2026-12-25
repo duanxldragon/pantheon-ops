@@ -11,10 +11,11 @@ function guardedComponent(
   return lazy(() => {
     const Target = route.component ?? getRegisteredComponent(route.componentKey);
     const Guarded: ComponentType = () =>
-      createElement(BusinessModuleRouteGuard, {
-        moduleId,
-        children: Target ? createElement(Target) : createElement(RouteContentFallback),
-      });
+      createElement(
+        BusinessModuleRouteGuard,
+        { moduleId },
+        Target ? createElement(Target) : createElement(RouteContentFallback),
+      );
     return Promise.resolve({ default: Guarded });
   });
 }

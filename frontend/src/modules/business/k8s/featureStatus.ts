@@ -41,7 +41,7 @@ export function resolveK8sFeatureStates(
   return FEATURE_DEFS.map((def) => {
     const integration = integrations.find((item) => item.integrationId === def.integrationId);
     const dependency = modules.find((item) => item.moduleId === def.dependencyModule);
-    const dependencyEnabled = !dependency || dependency.desiredState !== 'disabled';
+    const dependencyEnabled = dependency?.desiredState !== 'disabled';
     if (!dependencyEnabled) {
       return { key: def.key, status: 'dependency_disabled' as const };
     }

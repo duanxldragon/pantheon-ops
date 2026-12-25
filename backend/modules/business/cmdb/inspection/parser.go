@@ -12,6 +12,11 @@ import (
 // fixed, read-only Linux baseline and is not a user script or DSL engine.
 const ProfileLinuxBaselineV1 = "linux-baseline-v1"
 
+const (
+	loadUnavailableMsg   = "load information unavailable"
+	memoryUnavailableMsg = "memory information unavailable"
+)
+
 const linuxBaselineScript = `export LC_ALL=C
 printf '__CMDB_SECTION_SYSTEM__\n'
 uname -srm 2>/dev/null || true
@@ -130,20 +135,20 @@ func parseSystemCheck(lines []string) CheckResult {
 func parseLoadCheck(lines []string) CheckResult {
 	items := nonEmptyLines(lines)
 	if len(items) < 2 {
-		return checkResult(CheckLoad, CheckStatusUnknown, "load information unavailable")
+		return checkResult(CheckLoad, CheckStatusUnknown, loadUnavailableMsg)
 	}
 	fields := strings.Fields(items[0])
 	if len(fields) < 3 {
-		return checkResult(CheckLoad, CheckStatusUnknown, "load information unavailable")
+		return checkResult(CheckLoad, CheckStatusUnknown, loadUnavailableMsg)
 	}
 	load1, err1 := strconv.ParseFloat(fields[0], 64)
 	coreFields := strings.Fields(items[1])
 	if len(coreFields) == 0 {
-		return checkResult(CheckLoad, CheckStatusUnknown, "load information unavailable")
+		return checkResult(CheckLoad, CheckStatusUnknown, loadUnavailableMsg)
 	}
 	cores, err2 := strconv.Atoi(coreFields[0])
 	if err1 != nil || err2 != nil || cores <= 0 || load1 < 0 || math.IsNaN(load1) || math.IsInf(load1, 0) {
-		return checkResult(CheckLoad, CheckStatusUnknown, "load information unavailable")
+		return checkResult(CheckLoad, CheckStatusUnknown, loadUnavailableMsg)
 	}
 	ratio := load1 / float64(cores)
 	status := CheckStatusPass
@@ -184,11 +189,11 @@ func parseMemoryCheck(lines []string) CheckResult {
 		values[key] = value
 	}
 	if invalid["MemTotal"] || invalid["MemAvailable"] || invalid["MemFree"] || invalid["Buffers"] || invalid["Cached"] {
-		return checkResult(CheckMemory, CheckStatusUnknown, "memory information unavailable")
+		return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
 	}
 	total, hasTotal := values["MemTotal"]
 	if !hasTotal || total <= 0 {
-		return checkResult(CheckMemory, CheckStatusUnknown, "memory information unavailable")
+		return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
 	}
 	available, hasAvailable := values["MemAvailable"]
 	if !hasAvailable {
@@ -196,7 +201,7 @@ func parseMemoryCheck(lines []string) CheckResult {
 		buffers, hasBuffers := values["Buffers"]
 		cached, hasCached := values["Cached"]
 		if !hasFree && !hasBuffers && !hasCached {
-			return checkResult(CheckMemory, CheckStatusUnknown, "memory information unavailable")
+			return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
 		}
 		available = memFree + buffers + cached
 	}

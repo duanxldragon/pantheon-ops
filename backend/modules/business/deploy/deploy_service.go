@@ -56,6 +56,8 @@ type DeployService struct {
 
 const deployAttemptMax = 3
 
+const deployCMDBHostsIntegrationID = "deploy.cmdb.hosts"
+
 const (
 	defaultDeployExecutionTimeout = 30 * time.Minute
 	maxDeployExecutionTimeout     = 24 * time.Hour
@@ -648,7 +650,7 @@ func (s *DeployService) resolveDeployScopeName(businessScopeID uint64, targetIDs
 	if !s.integrationOn("deploy.bizscope.scope") || s.bizScopeReader == nil {
 		return "", errors.New("business.module_governance.integration_disabled")
 	}
-	if !s.integrationOn("deploy.cmdb.hosts") || s.cmdbCapability == nil {
+	if !s.integrationOn(deployCMDBHostsIntegrationID) || s.cmdbCapability == nil {
 		return "", errors.New("business.module_governance.integration_disabled")
 	}
 	scope, err := s.bizScopeReader.GetActive(s.requestContext(), businessScopeID, dataScope)
@@ -782,7 +784,7 @@ func (s *DeployService) verifyScopedQueryHostVisible(hostID uint64, dataScope *c
 	if !requiresScopedTaskVisibility(dataScope) {
 		return true, nil
 	}
-	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+	if !s.integrationOn(deployCMDBHostsIntegrationID) || s.hostReader == nil {
 		return false, errors.New("business.module_governance.integration_disabled")
 	}
 	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: []uint64{hostID}, DataScope: dataScope})
@@ -3516,7 +3518,7 @@ func (s *DeployService) loadVisiblePhysicalHostSet(hostIDs []uint64, dataScope *
 	if len(hostIDs) == 0 {
 		return visibleHosts, nil
 	}
-	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+	if !s.integrationOn(deployCMDBHostsIntegrationID) || s.hostReader == nil {
 		return nil, errors.New("business.module_governance.integration_disabled")
 	}
 	page, err := s.hostReader.GetByIDs(s.requestContext(), bizcap.HostIDsQuery{HostIDs: hostIDs, DataScope: dataScope})
@@ -3611,7 +3613,7 @@ func (s *DeployService) taskHasVisibleTaskHost(taskID uint64, dataScope *common.
 	if taskHostCount == 0 {
 		return false, false, nil
 	}
-	if !s.integrationOn("deploy.cmdb.hosts") || s.hostReader == nil {
+	if !s.integrationOn(deployCMDBHostsIntegrationID) || s.hostReader == nil {
 		return false, true, errors.New("business.module_governance.integration_disabled")
 	}
 	var taskHosts []DeployTaskHost

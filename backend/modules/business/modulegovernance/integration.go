@@ -32,67 +32,67 @@ type IntegrationConfig struct {
 
 var integrations = []IntegrationDescriptor{
 	{
-		ID: "cmdb.bizscope.ownership", SourceModule: "business.cmdb", TargetModule: "business.bizscope",
+		ID: "cmdb.bizscope.ownership", SourceModule: moduleIDCMDB, TargetModule: moduleIDBizScope,
 		Capability: "host business-scope ownership", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "主机业务域归属（绑定/解绑/按业务域筛选/删除引用检查）",
 	},
 	{
-		ID: "k8s.cmdb.remote_install", SourceModule: "business.k8s", TargetModule: "business.cmdb",
+		ID: "k8s.cmdb.remote_install", SourceModule: moduleIDK8s, TargetModule: moduleIDCMDB,
 		Capability: "host validation and remote install", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "K8s install 主机校验/主机安装/远程执行",
 	},
 	{
-		ID: "k8s.cmdb.vm_discovery", SourceModule: "business.k8s", TargetModule: "business.cmdb",
+		ID: "k8s.cmdb.vm_discovery", SourceModule: moduleIDK8s, TargetModule: moduleIDCMDB,
 		Capability: "vm host connectivity discovery", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "Sync Center VM 适配器探测并回写主机连通性",
 	},
 	{
-		ID: "k8s.bizscope.scope", SourceModule: "business.k8s", TargetModule: "business.bizscope",
+		ID: "k8s.bizscope.scope", SourceModule: moduleIDK8s, TargetModule: moduleIDBizScope,
 		Capability: "cluster business-scope ownership", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "集群业务域归属校验与 Sync 血缘业务域名称解析",
 	},
 	{
-		ID: "service.k8s.target", SourceModule: "business.service", TargetModule: "business.k8s",
+		ID: "service.k8s.target", SourceModule: moduleIDService, TargetModule: moduleIDK8s,
 		Capability: "k8s workload target resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例关联 K8s Workload 目标",
 	},
 	{
-		ID: "service.cmdb.host", SourceModule: "business.service", TargetModule: "business.cmdb",
+		ID: "service.cmdb.host", SourceModule: moduleIDService, TargetModule: moduleIDCMDB,
 		Capability: "cmdb host instance resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例关联 CMDB 主机",
 	},
 	{
-		ID: "service.bizscope.scope", SourceModule: "business.service", TargetModule: "business.bizscope",
+		ID: "service.bizscope.scope", SourceModule: moduleIDService, TargetModule: moduleIDBizScope,
 		Capability: "service business-scope and environment resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "服务实例业务域/环境解析",
 	},
 	{
-		ID: "filedist.cmdb.targets", SourceModule: "business.filedist", TargetModule: "business.cmdb",
+		ID: "filedist.cmdb.targets", SourceModule: moduleIDFiledist, TargetModule: moduleIDCMDB,
 		Capability: "cmdb target selection", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "从 CMDB 按业务域与主机选择分发目标",
 	},
 	{
-		ID: "observability.bizscope.filter", SourceModule: "business.observability", TargetModule: "business.bizscope",
+		ID: "observability.bizscope.filter", SourceModule: moduleIDObservability, TargetModule: moduleIDBizScope,
 		Capability: "business-scope filter and association", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "可观测数据按业务域过滤/关联",
 	},
 	{
-		ID: "observability.cmdb.host_target", SourceModule: "business.observability", TargetModule: "business.cmdb",
+		ID: "observability.cmdb.host_target", SourceModule: moduleIDObservability, TargetModule: moduleIDCMDB,
 		Capability: "cmdb host monitoring target", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "监控目标绑定 CMDB 主机",
 	},
 	{
-		ID: "deploy.cmdb.hosts", SourceModule: "business.deploy", TargetModule: "business.cmdb",
+		ID: "deploy.cmdb.hosts", SourceModule: moduleIDDeploy, TargetModule: moduleIDCMDB,
 		Capability: "deploy host target resolution and writeback", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "部署目标主机解析/安装组件回写/主机指纹",
 	},
 	{
-		ID: "deploy.bizscope.scope", SourceModule: "business.deploy", TargetModule: "business.bizscope",
+		ID: "deploy.bizscope.scope", SourceModule: moduleIDDeploy, TargetModule: moduleIDBizScope,
 		Capability: "deploy business-scope resolution", DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "部署业务域解析",
 	},
 	{
-		ID: "deploy.service.state", SourceModule: "business.deploy", TargetModule: "business.service",
+		ID: "deploy.service.state", SourceModule: moduleIDDeploy, TargetModule: moduleIDService,
 		Capability: "service instance state and reference", Required: true, DefaultEnabled: true, ConfigSchemaVersion: 1, ConfigScope: ScopeInstance,
 		Description: "部署任务关联服务实例、状态回写与引用检查（强依赖，不可关闭）",
 	},

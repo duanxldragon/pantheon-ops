@@ -59,7 +59,6 @@ type setIntegrationRequest struct {
 type requestScope struct {
 	TenantID uint64
 	UserID   uint64
-	Context  context.Context
 }
 
 // AllowsPermission reports whether the current request's authenticated role
@@ -90,23 +89,22 @@ func AllowsPermission(c *gin.Context, permissionKey string) bool {
 	return false
 }
 
-func authorizeRequest(c *gin.Context) (requestScope, bool) {
+func authorizeRequest(c *gin.Context) (requestScope, context.Context, bool) {
 	if c == nil {
 		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
-		return requestScope{}, false
+		return requestScope{}, nil, false
 	}
 	tenantCtx := tenant.FromGin(c)
 	actorID := common.GetUserID(c)
 	if tenantCtx == nil || actorID == 0 || tenant.IsTenantScoped(tenantCtx) {
 		common.Fail(c, common.CodeForbidden, msgPermissionDenied)
-		return requestScope{}, false
+		return requestScope{}, nil, false
 	}
 	auditpolicy.SetMetadata(c, auditpolicy.SafeMetadata{TenantID: tenantCtx.TenantID, ActorID: actorID})
 	return requestScope{
 		TenantID: tenantCtx.TenantID,
 		UserID:   actorID,
-		Context:  tenantcontext.With(c.Request.Context(), tenantCtx),
-	}, true
+	}, tenantcontext.With(c.Request.Context(), tenantCtx), true
 }
 
 func (h *Handler) requirePermission(c *gin.Context, permission string) bool {
@@ -123,11 +121,11 @@ func (h *Handler) ListModules(c *gin.Context) {
 	if !h.requirePermission(c, permView) {
 		return
 	}
-	scope, ok := authorizeRequest(c)
+	_, reqCtx, ok := authorizeRequest(c)
 	if !ok {
 		return
 	}
-	items, err := h.service.ListModules(scope.Context)
+	items, err := h.service.ListModules(reqCtx)
 	if err != nil {
 		failGovernance(c, err)
 		return
@@ -141,7 +139,7 @@ func (h *Handler) SetModuleState(c *gin.Context) {
 	if !h.requirePermission(c, permModuleUpd) {
 		return
 	}
-	scope, ok := authorizeRequest(c)
+	scope, reqCtx, ok := authorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -152,7 +150,7 @@ func (h *Handler) SetModuleState(c *gin.Context) {
 	}
 	moduleID := c.Param("id")
 	beforeState := string(DesiredEnabled)
-	if modules, listErr := h.service.ListModules(scope.Context); listErr == nil {
+	if modules, listErr := h.service.ListModules(reqCtx); listErr == nil {
 		for _, item := range modules {
 			if item.ModuleID == moduleID {
 				beforeState = string(item.DesiredState)
@@ -160,7 +158,7 @@ func (h *Handler) SetModuleState(c *gin.Context) {
 			}
 		}
 	}
-	state, err := h.service.SetDesiredState(scope.Context, moduleID, req.DesiredState, auditActor(c))
+	state, err := h.service.SetDesiredState(reqCtx, moduleID, req.DesiredState, auditActor(c))
 	entry := ChangeAuditRecord{
 		TenantID:    scope.TenantID,
 		TargetType:  "module",
@@ -174,11 +172,11 @@ func (h *Handler) SetModuleState(c *gin.Context) {
 	if err != nil {
 		entry.Result = "failed"
 		entry.ErrorMessage = governanceErrorKey(err)
-		h.service.RecordChangeAudit(scope.Context, entry)
+		h.service.RecordChangeAudit(reqCtx, entry)
 		failGovernance(c, err)
 		return
 	}
-	h.service.RecordChangeAudit(scope.Context, entry)
+	h.service.RecordChangeAudit(reqCtx, entry)
 	common.Success(c, state)
 }
 
@@ -188,11 +186,11 @@ func (h *Handler) ListIntegrations(c *gin.Context) {
 	if !h.requirePermission(c, permView) {
 		return
 	}
-	scope, ok := authorizeRequest(c)
+	_, reqCtx, ok := authorizeRequest(c)
 	if !ok {
 		return
 	}
-	items, err := h.service.ListIntegrations(scope.Context)
+	items, err := h.service.ListIntegrations(reqCtx)
 	if err != nil {
 		failGovernance(c, err)
 		return
@@ -206,7 +204,7 @@ func (h *Handler) SetIntegration(c *gin.Context) {
 	if !h.requirePermission(c, permIntegUpd) {
 		return
 	}
-	scope, ok := authorizeRequest(c)
+	scope, reqCtx, ok := authorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -217,7 +215,7 @@ func (h *Handler) SetIntegration(c *gin.Context) {
 	}
 	integrationID := c.Param("id")
 	beforeState := "unknown"
-	if items, listErr := h.service.ListIntegrations(scope.Context); listErr == nil {
+	if items, listErr := h.service.ListIntegrations(reqCtx); listErr == nil {
 		for _, item := range items {
 			if item.IntegrationID == integrationID {
 				if item.Enabled {
@@ -233,7 +231,7 @@ func (h *Handler) SetIntegration(c *gin.Context) {
 	if req.Enabled {
 		afterState = "enabled"
 	}
-	cfg, err := h.service.SetIntegrationEnabled(scope.Context, integrationID, req.Enabled, auditActor(c))
+	cfg, err := h.service.SetIntegrationEnabled(reqCtx, integrationID, req.Enabled, auditActor(c))
 	entry := ChangeAuditRecord{
 		TenantID:    scope.TenantID,
 		TargetType:  "integration",
@@ -247,11 +245,11 @@ func (h *Handler) SetIntegration(c *gin.Context) {
 	if err != nil {
 		entry.Result = "failed"
 		entry.ErrorMessage = governanceErrorKey(err)
-		h.service.RecordChangeAudit(scope.Context, entry)
+		h.service.RecordChangeAudit(reqCtx, entry)
 		failGovernance(c, err)
 		return
 	}
-	h.service.RecordChangeAudit(scope.Context, entry)
+	h.service.RecordChangeAudit(reqCtx, entry)
 	common.Success(c, cfg)
 }
 
@@ -261,11 +259,11 @@ func (h *Handler) Diagnostics(c *gin.Context) {
 	if !h.requirePermission(c, permDiagnose) {
 		return
 	}
-	scope, ok := authorizeRequest(c)
+	_, reqCtx, ok := authorizeRequest(c)
 	if !ok {
 		return
 	}
-	items, err := h.service.ListModules(scope.Context)
+	items, err := h.service.ListModules(reqCtx)
 	if err != nil {
 		failGovernance(c, err)
 		return

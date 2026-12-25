@@ -41,6 +41,156 @@ function historyDetailKey(item: HostOperationHistoryItem): string {
   return '';
 }
 
+interface WorkbenchHistoryListProps {
+  readonly items: HostOperationHistoryItem[];
+  readonly translateKey: (key: string) => string;
+  readonly onOpenInspection: (runId: number | null) => void;
+}
+
+function WorkbenchHistoryList({
+  items,
+  translateKey,
+  onOpenInspection,
+}: Readonly<WorkbenchHistoryListProps>) {
+  const { t } = useTranslation();
+  return (
+    <div className="ops-divided-list cmdb-workbench-history">
+      {items.map((item) => {
+        const detailKey = historyDetailKey(item);
+        return (
+          <div key={item.id} className="ops-divided-list__item">
+            <Space direction="vertical" size={4} className="ops-full-width">
+              <Space wrap size={8} align="center">
+                <Status
+                  status={historyResultTone(item.result)}
+                  label={t(`business.cmdb.history.result.${item.result}`, {
+                    defaultValue: item.result,
+                  })}
+                  size="small"
+                />
+                <span className="cmdb-workbench-history__kind">{t(historyKindKey(item))}</span>
+                <span className="ops-text-caption">{formatDateTime(item.occurredAt)}</span>
+                {item.actor ? (
+                  <span className="ops-text-caption">
+                    {t('business.cmdb.history.actor', { actor: item.actor })}
+                  </span>
+                ) : null}
+                {item.durationMs !== undefined ? (
+                  <span className="ops-text-caption">
+                    {t('business.cmdb.history.duration', { duration: item.durationMs })}
+                  </span>
+                ) : null}
+                {item.category === 'command' && item.exitCode !== undefined ? (
+                  <span className="ops-text-caption">
+                    {t('business.cmdb.history.exitCode', { code: item.exitCode })}
+                  </span>
+                ) : null}
+                {item.truncated ? (
+                  <span className="ops-text-caption">{t('business.cmdb.history.truncated')}</span>
+                ) : null}
+                {detailKey ? <span className="ops-text-caption">{t(detailKey)}</span> : null}
+                {item.category === 'inspection' && item.inspectionRunId ? (
+                  <>
+                    <span className="ops-text-caption">
+                      {t('business.cmdb.inspection.counts', {
+                        pass: item.passCount || 0,
+                        warn: item.warnCount || 0,
+                        fail: item.failCount || 0,
+                        unknown: item.unknownCount || 0,
+                      })}
+                    </span>
+                    <Button
+                      size="mini"
+                      onClick={() => onOpenInspection(item.inspectionRunId || null)}
+                    >
+                      {t('business.cmdb.history.viewInspection')}
+                    </Button>
+                  </>
+                ) : null}
+              </Space>
+              {item.errorKey ? (
+                <span className="ops-text-caption">{translateKey(item.errorKey)}</span>
+              ) : null}
+              {item.path ? (
+                <span className="ops-text-caption">
+                  {item.path}
+                  {item.targetPath ? ` → ${item.targetPath}` : ''}
+                </span>
+              ) : null}
+            </Space>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface WorkbenchActionsProps {
+  readonly canWebshell: boolean;
+  readonly canRecording: boolean;
+  readonly canFileRead: boolean;
+  readonly canCommand: boolean;
+  readonly canRunScripts: boolean;
+  readonly canInspect: boolean;
+  readonly onOpenWebshell: () => void;
+  readonly onOpenRecording: () => void;
+  readonly onOpenFileManager: () => void;
+  readonly onOpenCommand: () => void;
+  readonly onOpenScript: () => void;
+  readonly onOpenInspection: () => void;
+}
+
+function WorkbenchActions({
+  canWebshell,
+  canRecording,
+  canFileRead,
+  canCommand,
+  canRunScripts,
+  canInspect,
+  onOpenWebshell,
+  onOpenRecording,
+  onOpenFileManager,
+  onOpenCommand,
+  onOpenScript,
+  onOpenInspection,
+}: Readonly<WorkbenchActionsProps>) {
+  const { t } = useTranslation();
+  return (
+    <Space wrap size={8}>
+      {canWebshell ? (
+        <Button icon={<IconCommand />} onClick={onOpenWebshell}>
+          {t('business.cmdb.host.webshell')}
+        </Button>
+      ) : null}
+      {canRecording ? (
+        <Button icon={<IconHistory />} onClick={onOpenRecording}>
+          {t('business.cmdb.host.recording')}
+        </Button>
+      ) : null}
+      {canFileRead ? (
+        <Button icon={<IconFolder />} onClick={onOpenFileManager}>
+          {t('business.cmdb.host.fileManager')}
+        </Button>
+      ) : null}
+      {canCommand ? (
+        <Button icon={<IconCode />} onClick={onOpenCommand}>
+          {t('business.cmdb.host.command')}
+        </Button>
+      ) : null}
+      {canRunScripts ? (
+        <Button icon={<IconCode />} onClick={onOpenScript}>
+          {t('business.cmdb.script.run.entry')}
+        </Button>
+      ) : null}
+      {canInspect ? (
+        <Button icon={<IconTool />} onClick={onOpenInspection}>
+          {t('business.cmdb.host.inspect')}
+        </Button>
+      ) : null}
+    </Space>
+  );
+}
+
 export default function CmdbHostWorkbench({
   host,
   refreshToken = 0,
@@ -146,83 +296,11 @@ export default function CmdbHostWorkbench({
     historyContent = <PageEmpty description={t('business.cmdb.history.empty')} />;
   } else {
     historyContent = (
-      <div className="ops-divided-list cmdb-workbench-history">
-        {historyItems.map((item) => {
-          const detailKey = historyDetailKey(item);
-          return (
-            <div key={item.id} className="ops-divided-list__item">
-              <Space direction="vertical" size={4} className="ops-full-width">
-                <Space wrap size={8} align="center">
-                  <Status
-                    status={historyResultTone(item.result)}
-                    label={t(`business.cmdb.history.result.${item.result}`, {
-                      defaultValue: item.result,
-                    })}
-                    size="small"
-                  />
-                  <span className="cmdb-workbench-history__kind">
-                    {t(historyKindKey(item))}
-                  </span>
-                  <span className="ops-text-caption">{formatDateTime(item.occurredAt)}</span>
-                  {item.actor ? (
-                    <span className="ops-text-caption">
-                      {t('business.cmdb.history.actor', { actor: item.actor })}
-                    </span>
-                  ) : null}
-                  {item.durationMs !== undefined ? (
-                    <span className="ops-text-caption">
-                      {t('business.cmdb.history.duration', { duration: item.durationMs })}
-                    </span>
-                  ) : null}
-                  {item.category === 'command' && item.exitCode !== undefined ? (
-                    <span className="ops-text-caption">
-                      {t('business.cmdb.history.exitCode', { code: item.exitCode })}
-                    </span>
-                  ) : null}
-                  {item.truncated ? (
-                    <span className="ops-text-caption">{t('business.cmdb.history.truncated')}</span>
-                  ) : null}
-                  {detailKey ? (
-                    <span className="ops-text-caption">{t(detailKey)}</span>
-                  ) : null}
-                  {item.category === 'inspection' && item.inspectionRunId ? (
-                    <>
-                      <span className="ops-text-caption">
-                        {t('business.cmdb.inspection.counts', {
-                          pass: item.passCount || 0,
-                          warn: item.warnCount || 0,
-                          fail: item.failCount || 0,
-                          unknown: item.unknownCount || 0,
-                        })}
-                      </span>
-                      <Button
-                        size="mini"
-                        onClick={() =>
-                          setInspectionState({
-                            visible: true,
-                            runId: item.inspectionRunId || null,
-                          })
-                        }
-                      >
-                        {t('business.cmdb.history.viewInspection')}
-                      </Button>
-                    </>
-                  ) : null}
-                </Space>
-                {item.errorKey ? (
-                  <span className="ops-text-caption">{translateKey(item.errorKey)}</span>
-                ) : null}
-                {item.path ? (
-                  <span className="ops-text-caption">
-                    {item.path}
-                    {item.targetPath ? ` → ${item.targetPath}` : ''}
-                  </span>
-                ) : null}
-              </Space>
-            </div>
-          );
-        })}
-      </div>
+      <WorkbenchHistoryList
+        items={historyItems}
+        translateKey={translateKey}
+        onOpenInspection={(runId) => setInspectionState({ visible: true, runId })}
+      />
     );
   }
 
@@ -235,41 +313,20 @@ export default function CmdbHostWorkbench({
         >
           <Space direction="vertical" size={14} className="ops-full-width">
             {canAnyAction ? (
-              <Space wrap size={8}>
-                {canWebshell ? (
-                  <Button icon={<IconCommand />} onClick={onOpenWebshell}>
-                    {t('business.cmdb.host.webshell')}
-                  </Button>
-                ) : null}
-                {canRecording ? (
-                  <Button icon={<IconHistory />} onClick={() => setRecordingVisible(true)}>
-                    {t('business.cmdb.host.recording')}
-                  </Button>
-                ) : null}
-                {canFileRead ? (
-                  <Button icon={<IconFolder />} onClick={onOpenFileManager}>
-                    {t('business.cmdb.host.fileManager')}
-                  </Button>
-                ) : null}
-                {canCommand ? (
-                  <Button icon={<IconCode />} onClick={() => setCommandVisible(true)}>
-                    {t('business.cmdb.host.command')}
-                  </Button>
-                ) : null}
-                {canRunScripts ? (
-                  <Button icon={<IconCode />} onClick={() => setScriptVisible(true)}>
-                    {t('business.cmdb.script.run.entry')}
-                  </Button>
-                ) : null}
-                {canInspect ? (
-                  <Button
-                    icon={<IconTool />}
-                    onClick={() => setInspectionState({ visible: true, runId: null })}
-                  >
-                    {t('business.cmdb.host.inspect')}
-                  </Button>
-                ) : null}
-              </Space>
+              <WorkbenchActions
+                canWebshell={canWebshell}
+                canRecording={canRecording}
+                canFileRead={canFileRead}
+                canCommand={canCommand}
+                canRunScripts={canRunScripts}
+                canInspect={canInspect}
+                onOpenWebshell={onOpenWebshell}
+                onOpenRecording={() => setRecordingVisible(true)}
+                onOpenFileManager={onOpenFileManager}
+                onOpenCommand={() => setCommandVisible(true)}
+                onOpenScript={() => setScriptVisible(true)}
+                onOpenInspection={() => setInspectionState({ visible: true, runId: null })}
+              />
             ) : null}
             <Space direction="vertical" size={8} className="ops-full-width">
               <Space wrap size={8} align="center" className="cmdb-workbench-history__header">

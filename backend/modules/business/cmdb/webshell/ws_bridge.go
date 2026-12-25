@@ -77,7 +77,7 @@ func parseClientControl(raw []byte, maxInput int) (clientControl, bool) {
 		return clientControl{}, false
 	}
 	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
+	if decoder.Decode(&extra) != io.EOF {
 		return clientControl{}, false
 	}
 	switch message.Type {

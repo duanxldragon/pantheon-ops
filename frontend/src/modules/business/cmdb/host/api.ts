@@ -148,7 +148,7 @@ export interface HostStateTransitionPayload {
 export interface HostCollectionRunRow {
   id: number;
   hostId: number;
-  status: 'success' | 'failed' | string;
+  status: 'success' | 'failed' | (string & {});
   errorKey?: string;
   durationMs: number;
   actor?: string;
@@ -328,7 +328,7 @@ export interface WebshellSessionResponse {
 export interface HostFileEntry {
   name: string;
   path: string;
-  type: 'file' | 'directory' | 'symlink' | 'other' | string;
+  type: 'file' | 'directory' | 'symlink' | 'other' | (string & {});
   size: number;
   modifiedAt: string;
   mode: string;
@@ -671,7 +671,7 @@ function hostFileDownloadUrl(hostId: number, path: string): string {
 }
 
 function hostFileName(path: string): string {
-  return path.split('/').filter(Boolean).pop() || 'download';
+  return path.split('/').findLast((segment) => segment !== '') || 'download';
 }
 
 function isAbortLikeError(error: unknown): boolean {
@@ -694,6 +694,48 @@ async function rejectHostFileResponse(response: Response): Promise<never> {
   throw new Error(messageKey);
 }
 
+async function copyStreamToWritable(
+  reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
+  writable: FileSystemWritableFileStream,
+  totalHint: number,
+  options: FileTransferOptions,
+): Promise<boolean> {
+  let loaded = 0;
+  let reported = false;
+  for (;;) {
+    if (options.signal?.aborted) {
+      throw new Error(FILE_TRANSFER_CANCELLED_KEY);
+    }
+    const { value, done } = await reader.read();
+    if (done) {
+      return reported;
+    }
+    if (!value || value.byteLength === 0) {
+      continue;
+    }
+    await writable.write(value);
+    loaded += value.byteLength;
+    reported = true;
+    options.onProgress?.({ loaded, total: totalHint });
+  }
+}
+
+async function abortStream(
+  reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
+  writable: FileSystemWritableFileStream,
+): Promise<void> {
+  try {
+    await reader.cancel();
+  } catch {
+    // Reader may already be closed after fetch abort.
+  }
+  try {
+    await writable.abort();
+  } catch {
+    // The browser may already have discarded the writable stream.
+  }
+}
+
 async function streamResponseToWritable(
   response: Response,
   writable: FileSystemWritableFileStream,
@@ -705,43 +747,14 @@ async function streamResponseToWritable(
     await writable.close();
     return;
   }
-  let loaded = 0;
-  let reported = false;
   try {
-    while (true) {
-      if (options.signal?.aborted) {
-        throw new Error(FILE_TRANSFER_CANCELLED_KEY);
-      }
-      const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-      if (!value || value.byteLength === 0) {
-        continue;
-      }
-      await writable.write(value);
-      loaded += value.byteLength;
-      reported = true;
-      options.onProgress?.({
-        loaded,
-        total: totalHint,
-      });
-    }
+    const reported = await copyStreamToWritable(reader, writable, totalHint, options);
     await writable.close();
     if (!reported) {
-      options.onProgress?.({ loaded, total: totalHint });
+      options.onProgress?.({ loaded: 0, total: totalHint });
     }
   } catch (error) {
-    try {
-      await reader.cancel();
-    } catch {
-      // Reader may already be closed after fetch abort.
-    }
-    try {
-      await writable.abort();
-    } catch {
-      // The browser may already have discarded the writable stream.
-    }
+    await abortStream(reader, writable);
     if (options.signal?.aborted || isAbortLikeError(error)) {
       throw new Error(FILE_TRANSFER_CANCELLED_KEY, { cause: error });
     }
@@ -958,11 +971,9 @@ export function downloadHostFile(
     return Promise.reject(new Error(FILE_TRANSFER_CANCELLED_KEY));
   }
   const picker = (globalThis as unknown as SaveFilePickerWindow).showSaveFilePicker;
-  if (
-    typeof picker === 'function' &&
-    typeof globalThis.fetch === 'function' &&
-    typeof globalThis.ReadableStream !== 'undefined'
-  ) {
+  const hasFetch = typeof globalThis.fetch === 'function';
+  const hasStreams = globalThis.ReadableStream !== undefined;
+  if (typeof picker === 'function' && hasFetch && hasStreams) {
     return downloadHostFileStreaming(hostId, path, options);
   }
   return fallbackDownloadHostFile(hostId, path, options);
