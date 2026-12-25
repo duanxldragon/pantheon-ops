@@ -142,17 +142,17 @@ func (s *HostService) collectWindowsHost(
 ) (*HostResponse, error) {
 	user, password, err := s.resolveWinRMCredential(req, hostRow, dataScope)
 	if err != nil {
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 	client, err := newWinRMClient(hostRow, user, password, s.collectTimeout())
 	if err != nil {
-		return failRun(errors.New("business.cmdb.collect.executionFailed"), "business.cmdb.collect.executionFailed")
+		return failRun(errors.New(collectExecutionFailedKey), collectExecutionFailedKey)
 	}
 	cmdCtx, cancel := context.WithTimeout(context.Background(), s.collectCommandTimeout())
 	defer cancel()
 	info, err := collectWindowsSystemInfo(cmdCtx, client)
 	if err != nil {
-		key := "business.cmdb.collect.executionFailed"
+		key := collectExecutionFailedKey
 		if strings.Contains(strings.ToLower(err.Error()), "timeout") {
 			key = "business.cmdb.collect.winrmTimeout"
 		}

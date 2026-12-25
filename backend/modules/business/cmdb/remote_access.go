@@ -124,30 +124,30 @@ func InitCmdbRemoteAccess(
 	agentHandler.RegisterReportRoute(r)
 	if len(registrars) > 0 && registrars[0] != nil {
 		registrar := registrars[0]
-		registrar.AddStarter("cmdb-webshell-sessions", "business.cmdb",
+		registrar.AddStarter("cmdb-webshell-sessions", cmdbModuleKey,
 			func(context.Context) error { return nil },
 			func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 				defer cancel()
 				_ = webshellService.Shutdown(ctx)
 			})
-		registrar.AddRunner("cmdb-schedule-scheduler", "business.cmdb",
+		registrar.AddRunner("cmdb-schedule-scheduler", cmdbModuleKey,
 			func(ctx context.Context) { scheduleService.RunLoop(ctx, schedule.DefaultTickInterval) }, nil)
-		registrar.AddRunner("cmdb-recording-retention", "business.cmdb",
+		registrar.AddRunner("cmdb-recording-retention", cmdbModuleKey,
 			func(ctx context.Context) { recordingService.RunRetention(ctx, time.Hour) }, nil)
 		return nil
 	}
 	contracts.RegisterShutdownHook("cmdb-webshell-sessions", func(ctx context.Context) error {
 		return webshellService.Shutdown(ctx)
 	})
-	schedulerCtx, stopScheduler := context.WithCancel(context.Background())
+	scheduler := newBackgroundLoop()
 	schedulerDone := make(chan struct{})
 	go func() {
 		defer close(schedulerDone)
-		scheduleService.RunLoop(schedulerCtx, schedule.DefaultTickInterval)
+		scheduleService.RunLoop(scheduler.ctx(), schedule.DefaultTickInterval)
 	}()
 	contracts.RegisterShutdownHook("cmdb-schedule-scheduler", func(ctx context.Context) error {
-		stopScheduler()
+		scheduler.stop()
 		select {
 		case <-schedulerDone:
 			return nil
@@ -155,14 +155,14 @@ func InitCmdbRemoteAccess(
 			return ctx.Err()
 		}
 	})
-	retentionCtx, stopRetention := context.WithCancel(context.Background())
+	retention := newBackgroundLoop()
 	retentionDone := make(chan struct{})
 	go func() {
 		defer close(retentionDone)
-		recordingService.RunRetention(retentionCtx, time.Hour)
+		recordingService.RunRetention(retention.ctx(), time.Hour)
 	}()
 	contracts.RegisterShutdownHook("cmdb-recording-retention", func(ctx context.Context) error {
-		stopRetention()
+		retention.stop()
 		select {
 		case <-retentionDone:
 			return nil
@@ -171,4 +171,27 @@ func InitCmdbRemoteAccess(
 		}
 	})
 	return nil
+}
+
+type backgroundLoop struct {
+	ctxFn  func() context.Context
+	cancel context.CancelFunc
+}
+
+func newBackgroundLoop() *backgroundLoop {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &backgroundLoop{ctxFn: func() context.Context { return ctx }, cancel: cancel}
+}
+
+func (b *backgroundLoop) ctx() context.Context {
+	if b == nil || b.ctxFn == nil {
+		return context.Background()
+	}
+	return b.ctxFn()
+}
+
+func (b *backgroundLoop) stop() {
+	if b != nil && b.cancel != nil {
+		b.cancel()
+	}
 }

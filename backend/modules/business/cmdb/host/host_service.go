@@ -27,6 +27,7 @@ import (
 const (
 	idWhereClause                   = "id = ?"
 	stateVersionIncrementExpr       = "state_version + 1"
+	collectExecutionFailedKey       = "business.cmdb.collect.executionFailed"
 	defaultSSHCollectCommandTimeout = 30 * time.Second
 	errHostNotFound                 = "business.cmdb.host.notFound"
 	maxAgentReportComponents        = 100
@@ -905,7 +906,7 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	effectiveCredID := effectiveCollectCredentialID(req, &host)
 	sshUser, authMethods, err := s.resolveCollectAuth(req, &host, dataScope)
 	if err != nil {
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 
 	addr := collectDialAddress(host.IP, s.effectiveSSHPort(host.SSHPort))
@@ -931,8 +932,8 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 	defer cancel()
 	info, err := collectSystemInfoWithContext(cmdCtx, client)
 	if err != nil {
-		mapped := errors.New("business.cmdb.collect.executionFailed")
-		return failRun(mapped, "business.cmdb.collect.executionFailed")
+		mapped := errors.New(collectExecutionFailedKey)
+		return failRun(mapped, collectExecutionFailedKey)
 	}
 
 	pinnedFingerprint := strings.TrimSpace(capturedFingerprint)
@@ -952,17 +953,17 @@ func (s *HostService) Collect(id uint64, req CollectRequest, dataScope *common.D
 		"connectivity_observed_at": &now,
 		"status":                   nextStatus,
 		"ssh_host_fingerprint":     pinnedFingerprint,
-		"state_version":            gorm.Expr("state_version + 1"),
+		"state_version":            gorm.Expr(stateVersionIncrementExpr),
 		"updated_at":               now,
 	}
 	if effectiveCredID > 0 && (req.SaveDefaultCredential || host.DefaultCredentialRefID == 0) {
 		updates["default_credential_ref_id"] = effectiveCredID
 	}
 	if err := s.db.Model(&host).Updates(updates).Error; err != nil { // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 	if err := s.hostQuery(dataScope).First(&host, id).Error; err != nil {
-		return failRun(err, "business.cmdb.collect.executionFailed")
+		return failRun(err, collectExecutionFailedKey)
 	}
 	s.recordCollectionRun(&host, HostCollectionStatusSuccess, "", time.Since(started), actor, req.TrustNewHostKey)
 	groupIndex, err := s.loadGroupIndex()
@@ -1200,7 +1201,7 @@ func (s *HostService) UpdateStatus(id uint64, status string, dataScope *common.D
 		"status":             status,
 		"lifecycle_state":    lifecycle,
 		"connectivity_state": connectivity,
-		"state_version":      gorm.Expr("state_version + 1"),
+		"state_version":      gorm.Expr(stateVersionIncrementExpr),
 		"updated_at":         time.Now(),
 	})
 	if result.Error != nil {

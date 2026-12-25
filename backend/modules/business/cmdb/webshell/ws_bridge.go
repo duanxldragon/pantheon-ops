@@ -77,7 +77,7 @@ func parseClientControl(raw []byte, maxInput int) (clientControl, bool) {
 		return clientControl{}, false
 	}
 	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
+	if decoder.Decode(&extra) != io.EOF {
 		return clientControl{}, false
 	}
 	switch message.Type {
@@ -217,7 +217,7 @@ readLoop:
 			if recording != nil {
 				recording.OnResize(time.Since(recordedAt), message.Cols, message.Rows)
 			}
-			if resizeErr := shell.Resize(message.Cols, message.Rows); resizeErr != nil {
+			if shell.Resize(message.Cols, message.Rows) != nil {
 				break readLoop
 			}
 		case "ping":

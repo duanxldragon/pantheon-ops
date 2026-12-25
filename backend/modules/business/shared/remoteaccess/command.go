@@ -255,7 +255,7 @@ func runSSHCommand(ctx context.Context, target Target, credential Credential, re
 
 type limitedOutput struct {
 	mu        sync.Mutex
-	max       int64
+	limit     int64
 	stdout    bytes.Buffer
 	stderr    bytes.Buffer
 	captured  int64
@@ -263,8 +263,8 @@ type limitedOutput struct {
 	truncated bool
 }
 
-func newLimitedOutput(max int64) *limitedOutput {
-	return &limitedOutput{max: max}
+func newLimitedOutput(limit int64) *limitedOutput {
+	return &limitedOutput{limit: limit}
 }
 
 type limitedStream struct {
@@ -282,10 +282,10 @@ func (o *limitedOutput) write(stdout bool, p []byte) {
 	defer o.mu.Unlock()
 	n := int64(len(p))
 	o.total += n
-	if o.max <= 0 || n == 0 {
+	if o.limit <= 0 || n == 0 {
 		return
 	}
-	remaining := o.max - o.captured
+	remaining := o.limit - o.captured
 	if remaining <= 0 {
 		o.truncated = true
 		return

@@ -180,7 +180,11 @@ func (h *Handler) Upload(c *gin.Context) {
 		}
 		overwrite = parsed
 	}
-	info, err := h.service.Upload(ctx, tenantID, userID, hostID, rawPath, c.Request.Body, c.Request.ContentLength, overwrite, common.GetDataScope(c))
+	info, err := h.service.Upload(ctx, UploadRequest{
+		TenantID: tenantID, UserID: userID, HostID: hostID, RawPath: rawPath,
+		Body: c.Request.Body, SizeHint: c.Request.ContentLength, Overwrite: overwrite,
+		DataScope: common.GetDataScope(c),
+	})
 	if err != nil {
 		failFileError(c, err)
 		return

@@ -92,11 +92,12 @@ export default function CmdbAgentFormModal({
     }));
     const known = new Set(options.map((item) => item.id));
     if (agent && agent.hostId > 0 && !known.has(agent.hostId)) {
+      const fallbackLabel = `#${agent.hostId}`;
       options.unshift({
         id: agent.hostId,
         label: agent.hostName
-          ? `${agent.hostName} (${agent.hostIp || `#${agent.hostId}`})`
-          : `#${agent.hostId}`,
+          ? `${agent.hostName} (${agent.hostIp || fallbackLabel})`
+          : fallbackLabel,
       });
     }
     return options;

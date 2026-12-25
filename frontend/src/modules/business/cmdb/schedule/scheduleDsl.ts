@@ -167,37 +167,27 @@ export function normalizeScheduleRow(raw: Partial<ScheduleRow>): ScheduleRow {
   };
 }
 
+function optionalFiniteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
 export function normalizeScheduleHostResult(raw: Partial<ScheduleHostResult>): ScheduleHostResult {
   return {
     hostId: finiteNumber(raw.hostId),
     result: String(raw.result || 'failed'),
     errorKey: raw.errorKey ? String(raw.errorKey) : undefined,
     durationMs: finiteNumber(raw.durationMs),
-    exitCode:
-      typeof raw.exitCode === 'number' && Number.isFinite(raw.exitCode) ? raw.exitCode : undefined,
-    outputBytes:
-      typeof raw.outputBytes === 'number' && Number.isFinite(raw.outputBytes)
-        ? raw.outputBytes
-        : undefined,
-    recordId:
-      typeof raw.recordId === 'number' && Number.isFinite(raw.recordId) ? raw.recordId : undefined,
+    exitCode: optionalFiniteNumber(raw.exitCode),
+    outputBytes: optionalFiniteNumber(raw.outputBytes),
+    recordId: optionalFiniteNumber(raw.recordId),
     inspectionOverallStatus: raw.inspectionOverallStatus
       ? String(raw.inspectionOverallStatus)
       : undefined,
-    checkCount:
-      typeof raw.checkCount === 'number' && Number.isFinite(raw.checkCount)
-        ? raw.checkCount
-        : undefined,
-    passCount:
-      typeof raw.passCount === 'number' && Number.isFinite(raw.passCount) ? raw.passCount : undefined,
-    warnCount:
-      typeof raw.warnCount === 'number' && Number.isFinite(raw.warnCount) ? raw.warnCount : undefined,
-    failCount:
-      typeof raw.failCount === 'number' && Number.isFinite(raw.failCount) ? raw.failCount : undefined,
-    unknownCount:
-      typeof raw.unknownCount === 'number' && Number.isFinite(raw.unknownCount)
-        ? raw.unknownCount
-        : undefined,
+    checkCount: optionalFiniteNumber(raw.checkCount),
+    passCount: optionalFiniteNumber(raw.passCount),
+    warnCount: optionalFiniteNumber(raw.warnCount),
+    failCount: optionalFiniteNumber(raw.failCount),
+    unknownCount: optionalFiniteNumber(raw.unknownCount),
   };
 }
 
@@ -217,10 +207,7 @@ export function normalizeScheduleRun(raw: Partial<ScheduleRunRow>): ScheduleRunR
     failedCount: finiteNumber(raw.failedCount),
     errorKey: String(raw.errorKey || ''),
     durationMs: finiteNumber(raw.durationMs),
-    operatorId:
-      typeof raw.operatorId === 'number' && Number.isFinite(raw.operatorId)
-        ? raw.operatorId
-        : undefined,
+    operatorId: optionalFiniteNumber(raw.operatorId),
     hostResults: Array.isArray(raw.hostResults)
       ? raw.hostResults.map((item) => normalizeScheduleHostResult(item || {}))
       : [],
@@ -233,7 +220,7 @@ export function normalizeSchedulePreview(raw: Partial<SchedulePreviewResponse>):
   return {
     cronExpr: String(raw.cronExpr || ''),
     timezone: String(raw.timezone || 'UTC'),
-    nextFireAt: Array.isArray(raw.nextFireAt) ? raw.nextFireAt.map((item) => String(item)) : [],
+    nextFireAt: Array.isArray(raw.nextFireAt) ? raw.nextFireAt.map(String) : [],
   };
 }
 
@@ -303,7 +290,7 @@ export function validateScheduleDraft(draft: {
     seen.add(id);
   }
   const cron = normalizeCronExpression(draft.cronExpr);
-  if (!cron || cron.split(' ').length !== 5) {
+  if (cron?.split(' ').length !== 5) {
     return 'business.cmdb.schedule.cronInvalid';
   }
   const timezone = draft.timezone.trim();

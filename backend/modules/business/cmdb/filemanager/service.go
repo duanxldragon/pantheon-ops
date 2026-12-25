@@ -68,7 +68,20 @@ func safeEventPath(raw string) string {
 	return value
 }
 
-func (s *Service) recordAuthFailure(ctx context.Context, tenantID, userID, hostID uint64, kind, rawPath, targetPath string, err error) {
+type fileCall struct {
+	tenantID  uint64
+	userID    uint64
+	hostID    uint64
+	dataScope *common.DataScopeReq
+}
+
+type eventContext struct {
+	kind       string
+	rawPath    string
+	targetPath string
+}
+
+func (s *Service) recordAuthFailure(ctx context.Context, call fileCall, event eventContext, err error) {
 	key := errorKey(err)
 	result := remoteaccess.ResultFailed
 	switch key {
@@ -85,34 +98,34 @@ func (s *Service) recordAuthFailure(ctx context.Context, tenantID, userID, hostI
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	s.events.Record(writeCtx, remoteaccess.Event{
-		TenantID:   tenantID,
-		HostID:     hostID,
-		Actor:      strconv.FormatUint(userID, 10),
-		Kind:       kind,
-		Operation:  kind,
-		Path:       safeEventPath(rawPath),
-		TargetPath: safeEventPath(targetPath),
+		TenantID:   call.tenantID,
+		HostID:     call.hostID,
+		Actor:      strconv.FormatUint(call.userID, 10),
+		Kind:       event.kind,
+		Operation:  event.kind,
+		Path:       safeEventPath(event.rawPath),
+		TargetPath: safeEventPath(event.targetPath),
 		Result:     result,
 		ErrorKey:   key,
 	})
 }
 
-func (s *Service) target(ctx context.Context, tenantID, userID, hostID uint64, kind, rawPath, targetPath string, dataScope *common.DataScopeReq) (remoteaccess.Target, error) {
+func (s *Service) target(ctx context.Context, call fileCall, event eventContext) (remoteaccess.Target, error) {
 	if s == nil || s.files == nil || s.hosts == nil {
 		return remoteaccess.Target{}, remoteaccess.ErrFileOperationFailed
 	}
-	resolved, err := s.hosts.ResolveRemoteTarget(ctx, hostID, dataScope)
+	resolved, err := s.hosts.ResolveRemoteTarget(ctx, call.hostID, call.dataScope)
 	if err != nil {
-		s.recordAuthFailure(ctx, tenantID, userID, hostID, kind, rawPath, targetPath, err)
+		s.recordAuthFailure(ctx, call, event, err)
 		return remoteaccess.Target{}, err
 	}
 	evTenant := resolved.TenantID
 	if evTenant == 0 {
-		evTenant = tenantID
+		evTenant = call.tenantID
 	}
 	if resolved.HostID == 0 {
 		err = errors.New("business.cmdb.host.notFound")
-		s.recordAuthFailure(ctx, tenantID, userID, hostID, kind, rawPath, targetPath, err)
+		s.recordAuthFailure(ctx, call, event, err)
 		return remoteaccess.Target{}, err
 	}
 	return remoteaccess.Target{
@@ -123,13 +136,14 @@ func (s *Service) target(ctx context.Context, tenantID, userID, hostID uint64, k
 		HostKeyFingerprint: resolved.HostKeyFingerprint,
 		BusinessScopeID:    resolved.BusinessScopeID,
 		CredentialRefID:    resolved.CredentialRefID,
-		DataScope:          dataScope,
+		DataScope:          call.dataScope,
 	}, nil
 }
 
 // List returns one directory listing for an authorized host.
 func (s *Service) List(ctx context.Context, tenantID, userID, hostID uint64, rawPath string, dataScope *common.DataScopeReq) (remoteaccess.FileList, error) {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindList, rawPath, "", dataScope)
+	call := fileCall{tenantID: tenantID, userID: userID, hostID: hostID, dataScope: dataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindList, rawPath: rawPath})
 	if err != nil {
 		return remoteaccess.FileList{}, err
 	}
@@ -138,26 +152,41 @@ func (s *Service) List(ctx context.Context, tenantID, userID, hostID uint64, raw
 
 // Download opens a streaming file download for an authorized host.
 func (s *Service) Download(ctx context.Context, tenantID, userID, hostID uint64, rawPath string, dataScope *common.DataScopeReq) (*remoteaccess.FileDownload, error) {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindDownload, rawPath, "", dataScope)
+	call := fileCall{tenantID: tenantID, userID: userID, hostID: hostID, dataScope: dataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindDownload, rawPath: rawPath})
 	if err != nil {
 		return nil, err
 	}
 	return s.files.Download(ctx, target, strconv.FormatUint(userID, 10), rawPath)
 }
 
+// UploadRequest describes one raw stream upload to an authorized host.
+type UploadRequest struct {
+	TenantID  uint64
+	UserID    uint64
+	HostID    uint64
+	RawPath   string
+	Body      io.Reader
+	SizeHint  int64
+	Overwrite bool
+	DataScope *common.DataScopeReq
+}
+
 // Upload streams one raw body to an authorized host with bounded size and
 // optional explicit overwrite.
-func (s *Service) Upload(ctx context.Context, tenantID, userID, hostID uint64, rawPath string, body io.Reader, sizeHint int64, overwrite bool, dataScope *common.DataScopeReq) (remoteaccess.FileInfo, error) {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindUpload, rawPath, "", dataScope)
+func (s *Service) Upload(ctx context.Context, req UploadRequest) (remoteaccess.FileInfo, error) {
+	call := fileCall{tenantID: req.TenantID, userID: req.UserID, hostID: req.HostID, dataScope: req.DataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindUpload, rawPath: req.RawPath})
 	if err != nil {
 		return remoteaccess.FileInfo{}, err
 	}
-	return s.files.Upload(ctx, target, strconv.FormatUint(userID, 10), rawPath, body, sizeHint, overwrite)
+	return s.files.Upload(ctx, target, strconv.FormatUint(req.UserID, 10), req.RawPath, req.Body, req.SizeHint, req.Overwrite)
 }
 
 // Mkdir creates one directory on an authorized host.
 func (s *Service) Mkdir(ctx context.Context, tenantID, userID, hostID uint64, rawPath string, dataScope *common.DataScopeReq) error {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindMkdir, rawPath, "", dataScope)
+	call := fileCall{tenantID: tenantID, userID: userID, hostID: hostID, dataScope: dataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindMkdir, rawPath: rawPath})
 	if err != nil {
 		return err
 	}
@@ -166,7 +195,8 @@ func (s *Service) Mkdir(ctx context.Context, tenantID, userID, hostID uint64, ra
 
 // Rename moves one path on an authorized host without overwriting a target.
 func (s *Service) Rename(ctx context.Context, tenantID, userID, hostID uint64, fromPath, toPath string, dataScope *common.DataScopeReq) error {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindRename, fromPath, toPath, dataScope)
+	call := fileCall{tenantID: tenantID, userID: userID, hostID: hostID, dataScope: dataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindRename, rawPath: fromPath, targetPath: toPath})
 	if err != nil {
 		return err
 	}
@@ -175,7 +205,8 @@ func (s *Service) Rename(ctx context.Context, tenantID, userID, hostID uint64, f
 
 // Delete deletes one regular file or empty directory on an authorized host.
 func (s *Service) Delete(ctx context.Context, tenantID, userID, hostID uint64, rawPath string, dataScope *common.DataScopeReq) error {
-	target, err := s.target(ctx, tenantID, userID, hostID, kindDelete, rawPath, "", dataScope)
+	call := fileCall{tenantID: tenantID, userID: userID, hostID: hostID, dataScope: dataScope}
+	target, err := s.target(ctx, call, eventContext{kind: kindDelete, rawPath: rawPath})
 	if err != nil {
 		return err
 	}

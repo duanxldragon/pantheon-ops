@@ -20,7 +20,10 @@ import (
 // maxHostExportRows 限制单次主机资产导出的最大行数（var 便于测试降低阈值）。
 var maxHostExportRows = 10000
 
-const importMsgParamInvalid = "param.invalid"
+const (
+	importMsgParamInvalid    = "param.invalid"
+	importErrParamInvalidKey = "common.param_invalid"
+)
 
 var hostImportStatuses = map[string]struct{}{
 	"pending":     {},
@@ -299,6 +302,26 @@ func parseHostImportRow(
 	scopesByCode map[string]bizcap.BizScopeRef,
 	dataScope *common.DataScopeReq,
 ) hostImportRow {
+	row := parseHostImportIdentity(record, headerIndex, rowNumber, result)
+	parseHostImportCapacity(record, headerIndex, rowNumber, result, &row)
+	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
+	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
+	deptID := parseHostImportInt(
+		impexp.ReadCSVField(record, headerIndex, "deptId"),
+		rowNumber,
+		"deptId",
+		result,
+	)
+	applyHostImportDept(deptID, rowNumber, dataScope, &row, result)
+	if row.Status != "" {
+		if _, ok := hostImportStatuses[row.Status]; !ok {
+			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.host.statusInvalid")
+		}
+	}
+	return row
+}
+
+func parseHostImportIdentity(record []string, headerIndex map[string]int, rowNumber int, result *impexp.ImportResult) hostImportRow {
 	row := hostImportRow{
 		RowNumber: rowNumber,
 		Hostname:  strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "hostname")),
@@ -310,7 +333,6 @@ func parseHostImportRow(
 		Remark:    strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "remark")),
 		Labels:    []LabelEntry{},
 	}
-
 	if row.Hostname == "" {
 		impexp.AppendImportError(result, rowNumber, "hostname", "business.cmdb.host.hostnameRequired")
 	}
@@ -323,10 +345,21 @@ func parseHostImportRow(
 	validateHostImportScalarFields(&row, rowNumber, result)
 	if row.IP != "" {
 		if err := validateHostIP(row.IP); err != nil {
-			impexp.AppendImportError(result, rowNumber, "ip", "common.param_invalid")
+			impexp.AppendImportError(result, rowNumber, "ip", importErrParamInvalidKey)
 		}
 	}
+	row.Labels = parseHostImportLabels(
+		impexp.ReadCSVField(record, headerIndex, "labels"),
+		rowNumber,
+		result,
+	)
+	if err := validateHostLabels(row.Labels); err != nil {
+		impexp.AppendImportError(result, rowNumber, "labels", importErrParamInvalidKey)
+	}
+	return row
+}
 
+func parseHostImportCapacity(record []string, headerIndex map[string]int, rowNumber int, result *impexp.ImportResult, row *hostImportRow) {
 	sshPortRaw := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "sshPort"))
 	if sshPortRaw == "" {
 		row.SSHPort = 22
@@ -334,7 +367,7 @@ func parseHostImportRow(
 		parsedPort, parseErr := impexp.ParseCSVInt(sshPortRaw)
 		row.SSHPort = parsedPort
 		if parseErr != nil || validateHostSSHPort(parsedPort, false) != nil {
-			impexp.AppendImportError(result, rowNumber, "sshPort", "common.param_invalid")
+			impexp.AppendImportError(result, rowNumber, "sshPort", importErrParamInvalidKey)
 		}
 	}
 	row.CPUCores = parseHostImportInt(
@@ -344,7 +377,7 @@ func parseHostImportRow(
 		result,
 	)
 	if row.CPUCores < 0 {
-		impexp.AppendImportError(result, rowNumber, "cpuCores", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "cpuCores", importErrParamInvalidKey)
 	}
 	row.MemoryGB = parseHostImportFloat(
 		impexp.ReadCSVField(record, headerIndex, "memoryGb"),
@@ -353,7 +386,7 @@ func parseHostImportRow(
 		result,
 	)
 	if !isFiniteNonNegative(row.MemoryGB) {
-		impexp.AppendImportError(result, rowNumber, "memoryGb", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "memoryGb", importErrParamInvalidKey)
 	}
 	row.DiskGB = parseHostImportFloat(
 		impexp.ReadCSVField(record, headerIndex, "diskGb"),
@@ -362,51 +395,25 @@ func parseHostImportRow(
 		result,
 	)
 	if !isFiniteNonNegative(row.DiskGB) {
-		impexp.AppendImportError(result, rowNumber, "diskGb", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "diskGb", importErrParamInvalidKey)
 	}
-	row.Labels = parseHostImportLabels(
-		impexp.ReadCSVField(record, headerIndex, "labels"),
-		rowNumber,
-		result,
-	)
-	if err := validateHostLabels(row.Labels); err != nil {
-		impexp.AppendImportError(result, rowNumber, "labels", "common.param_invalid")
-	}
-
-	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
-	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
-
-	deptID := parseHostImportInt(
-		impexp.ReadCSVField(record, headerIndex, "deptId"),
-		rowNumber,
-		"deptId",
-		result,
-	)
-	applyHostImportDept(deptID, rowNumber, dataScope, &row, result)
-
-	if row.Status != "" {
-		if _, ok := hostImportStatuses[row.Status]; !ok {
-			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.host.statusInvalid")
-		}
-	}
-	return row
 }
 
 func validateHostImportScalarFields(row *hostImportRow, rowNumber int, result *impexp.ImportResult) {
 	if len(row.Hostname) > maxHostnameLength {
-		impexp.AppendImportError(result, rowNumber, "hostname", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "hostname", importErrParamInvalidKey)
 	}
 	if len(row.OS) > maxOSLength {
-		impexp.AppendImportError(result, rowNumber, "os", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "os", importErrParamInvalidKey)
 	}
 	if len(row.OSVersion) > maxOSVersionLength {
-		impexp.AppendImportError(result, rowNumber, "osVersion", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "osVersion", importErrParamInvalidKey)
 	}
 	if len(row.Owner) > maxOwnerLength {
-		impexp.AppendImportError(result, rowNumber, "owner", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "owner", importErrParamInvalidKey)
 	}
 	if len(row.Remark) > maxRemarkLength {
-		impexp.AppendImportError(result, rowNumber, "remark", "common.param_invalid")
+		impexp.AppendImportError(result, rowNumber, "remark", importErrParamInvalidKey)
 	}
 }
 

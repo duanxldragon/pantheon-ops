@@ -18,7 +18,7 @@ export const SCRIPT_MAX_PARAM_STRING_LENGTH = 500;
 export const SCRIPT_MAX_CHECK_CONTAINS_BYTES = 256;
 export const SCRIPT_MAX_DEFINITION_BYTES = 48 * 1024;
 export const SCRIPT_KEY_PATTERN = /^[a-z][a-z0-9_-]{0,47}$/;
-export const SCRIPT_PARAM_KEY_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/;
+export const SCRIPT_PARAM_KEY_PATTERN = /^[a-zA-Z]\w{0,31}$/;
 export const SCRIPT_CHECK_ID_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
 
 // API request timeouts cover the bounded script execution ceilings plus
@@ -92,7 +92,7 @@ export interface ScriptListQuery {
 export type ScriptParamValue = string | number | boolean | undefined;
 export type ScriptParamValues = Record<string, ScriptParamValue>;
 
-const PLACEHOLDER_PATTERN = /\{\{\s*([a-zA-Z][a-zA-Z0-9_]{0,31})\s*\}\}/g;
+const PLACEHOLDER_PATTERN = /\{\{\s*([a-zA-Z]\w{0,31})\s*\}\}/g;
 
 export function utf8ByteLength(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -224,24 +224,15 @@ function validPattern(pattern: string): boolean {
   }
 }
 
-function validParameterDefault(def: ScriptParameterDef, options: string[]): boolean {
-  const raw = (def.default || '').trim();
-  if (!raw) {
-    return true;
-  }
-  if (def.type === 'number') {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) return false;
-    if (def.min !== undefined && parsed < def.min) return false;
-    if (def.max !== undefined && parsed > def.max) return false;
-    return true;
-  }
-  if (def.type === 'boolean') {
-    return raw.toLowerCase() === 'true' || raw.toLowerCase() === 'false';
-  }
-  if (def.type === 'enum' && !options.includes(raw)) {
-    return false;
-  }
+function validNumberDefault(def: ScriptParameterDef, raw: string): boolean {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return false;
+  if (def.min !== undefined && parsed < def.min) return false;
+  if (def.max !== undefined && parsed > def.max) return false;
+  return true;
+}
+
+function validStringDefault(def: ScriptParameterDef, raw: string): boolean {
   if (raw.includes('\0')) {
     return false;
   }
@@ -259,6 +250,66 @@ function validParameterDefault(def: ScriptParameterDef, options: string[]): bool
   return true;
 }
 
+function validParameterDefault(def: ScriptParameterDef, options: string[]): boolean {
+  const raw = (def.default || '').trim();
+  if (!raw) {
+    return true;
+  }
+  if (def.type === 'number') {
+    return validNumberDefault(def, raw);
+  }
+  if (def.type === 'boolean') {
+    return raw.toLowerCase() === 'true' || raw.toLowerCase() === 'false';
+  }
+  if (def.type === 'enum' && !options.includes(raw)) {
+    return false;
+  }
+  return validStringDefault(def, raw);
+}
+
+function validateParamOptions(type: ScriptParameterType, options: string[], maxLength?: number): boolean {
+  if (type !== 'enum') {
+    return options.length === 0;
+  }
+  if (options.length === 0 || options.length > 50) {
+    return false;
+  }
+  const unique = new Set<string>();
+  for (const option of options) {
+    if (!option || utf8ByteLength(option) > 100 || hasControlChars(option, false) || unique.has(option)) {
+      return false;
+    }
+    if (maxLength && ([...option].length > maxLength || utf8ByteLength(option) > maxLength * 4)) {
+      return false;
+    }
+    unique.add(option);
+  }
+  return true;
+}
+
+function validateParamPattern(type: ScriptParameterType, pattern?: string): boolean {
+  if (!pattern) {
+    return true;
+  }
+  if (type !== 'string' && type !== 'enum') {
+    return false;
+  }
+  return validPattern(pattern);
+}
+
+function validateParamRange(type: ScriptParameterType, min?: number, max?: number): boolean {
+  if (min === undefined && max === undefined) {
+    return true;
+  }
+  if (type !== 'number') {
+    return false;
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    return false;
+  }
+  return true;
+}
+
 function validateParameters(defs: ScriptParameterDef[]): string | null {
   if (defs.length > SCRIPT_MAX_PARAMETERS) {
     return 'business.cmdb.script.parametersInvalid';
@@ -267,13 +318,10 @@ function validateParameters(defs: ScriptParameterDef[]): string | null {
   for (const def of defs) {
     const key = def.key.trim();
     const type = def.type;
-    if (!SCRIPT_PARAM_KEY_PATTERN.test(key) || seen.has(key)) {
+    if (!SCRIPT_PARAM_KEY_PATTERN.test(key) || seen.has(key) || !SCRIPT_PARAM_TYPES.includes(type)) {
       return 'business.cmdb.script.parametersInvalid';
     }
     seen.add(key);
-    if (!SCRIPT_PARAM_TYPES.includes(type)) {
-      return 'business.cmdb.script.parametersInvalid';
-    }
     if (def.maxLength !== undefined && (def.maxLength < 0 || def.maxLength > SCRIPT_MAX_PARAM_STRING_LENGTH)) {
       return 'business.cmdb.script.parametersInvalid';
     }
@@ -281,38 +329,11 @@ function validateParameters(defs: ScriptParameterDef[]): string | null {
       return 'business.cmdb.script.parametersInvalid';
     }
     const options = (def.options || []).map((item) => item.trim());
-    if (type === 'enum') {
-      if (options.length === 0 || options.length > 50) {
-        return 'business.cmdb.script.parametersInvalid';
-      }
-      const unique = new Set<string>();
-      for (const option of options) {
-        if (!option || utf8ByteLength(option) > 100 || hasControlChars(option, false) || unique.has(option)) {
-          return 'business.cmdb.script.parametersInvalid';
-        }
-        if (def.maxLength && ([...option].length > def.maxLength || utf8ByteLength(option) > def.maxLength * 4)) {
-          return 'business.cmdb.script.parametersInvalid';
-        }
-        unique.add(option);
-      }
-    } else if (options.length > 0) {
+    if (!validateParamOptions(type, options, def.maxLength)) {
       return 'business.cmdb.script.parametersInvalid';
     }
-    if (def.pattern) {
-      if (type !== 'string' && type !== 'enum') {
-        return 'business.cmdb.script.parametersInvalid';
-      }
-      if (!validPattern(def.pattern)) {
-        return 'business.cmdb.script.parametersInvalid';
-      }
-    }
-    if (def.min !== undefined || def.max !== undefined) {
-      if (type !== 'number') {
-        return 'business.cmdb.script.parametersInvalid';
-      }
-      if (def.min !== undefined && def.max !== undefined && def.min > def.max) {
-        return 'business.cmdb.script.parametersInvalid';
-      }
+    if (!validateParamPattern(type, def.pattern) || !validateParamRange(type, def.min, def.max)) {
+      return 'business.cmdb.script.parametersInvalid';
     }
     if (!validParameterDefault(def, options)) {
       return 'business.cmdb.script.parametersInvalid';
@@ -335,6 +356,25 @@ function definitionTooLarge(payload: ScriptPayload): boolean {
   return utf8ByteLength(JSON.stringify(payload)) > SCRIPT_MAX_DEFINITION_BYTES;
 }
 
+function checkCommandValid(command: string, declaredParams: Map<string, ScriptParameterDef>): boolean {
+  if (!command || utf8ByteLength(command) > SCRIPT_MAX_CHECK_COMMAND_BYTES || hasControlChars(command, true)) {
+    return false;
+  }
+  const placeholders = extractScriptPlaceholders(command);
+  return placeholders.valid && templateParamsValid(placeholders.keys, declaredParams);
+}
+
+function checkExpectationsValid(check: ScriptCheckDef): boolean {
+  if (
+    check.expectExitCode !== undefined &&
+    (!Number.isInteger(check.expectExitCode) || check.expectExitCode < 0 || check.expectExitCode > 255)
+  ) {
+    return false;
+  }
+  const contains = (check.expectContains || '').trim();
+  return utf8ByteLength(contains) <= SCRIPT_MAX_CHECK_CONTAINS_BYTES && !hasControlChars(contains, false);
+}
+
 function validateChecks(checks: ScriptCheckDef[], declaredParams: Map<string, ScriptParameterDef>): string | null {
   if (checks.length === 0 || checks.length > SCRIPT_MAX_CHECKS) {
     return 'business.cmdb.script.checksInvalid';
@@ -342,28 +382,34 @@ function validateChecks(checks: ScriptCheckDef[], declaredParams: Map<string, Sc
   const seen = new Set<string>();
   for (const check of checks) {
     const id = check.id.trim();
-    const command = check.command.trim();
     if (!SCRIPT_CHECK_ID_PATTERN.test(id) || seen.has(id)) {
       return 'business.cmdb.script.checksInvalid';
     }
     seen.add(id);
-    if (!command || utf8ByteLength(command) > SCRIPT_MAX_CHECK_COMMAND_BYTES || hasControlChars(command, true)) {
+    if (!checkCommandValid(check.command.trim(), declaredParams) || !checkExpectationsValid(check)) {
       return 'business.cmdb.script.checksInvalid';
     }
-    const placeholders = extractScriptPlaceholders(command);
-    if (!placeholders.valid || !templateParamsValid(placeholders.keys, declaredParams)) {
-      return 'business.cmdb.script.checksInvalid';
-    }
-    if (
-      check.expectExitCode !== undefined &&
-      (!Number.isInteger(check.expectExitCode) || check.expectExitCode < 0 || check.expectExitCode > 255)
-    ) {
-      return 'business.cmdb.script.checksInvalid';
-    }
-    const contains = (check.expectContains || '').trim();
-    if (utf8ByteLength(contains) > SCRIPT_MAX_CHECK_CONTAINS_BYTES || hasControlChars(contains, false)) {
-      return 'business.cmdb.script.checksInvalid';
-    }
+  }
+  return null;
+}
+
+function validateCommandBody(payload: ScriptPayload, declaredParams: Map<string, ScriptParameterDef>): string | null {
+  const body = payload.body.trim();
+  if (!body) {
+    return 'business.cmdb.script.bodyRequired';
+  }
+  if (utf8ByteLength(body) > SCRIPT_MAX_BODY_BYTES) {
+    return 'business.cmdb.script.bodyTooLong';
+  }
+  if (hasControlChars(body, true)) {
+    return 'business.cmdb.script.bodyInvalid';
+  }
+  const placeholders = extractScriptPlaceholders(body);
+  if (!placeholders.valid || !templateParamsValid(placeholders.keys, declaredParams)) {
+    return 'business.cmdb.script.bodyInvalid';
+  }
+  if (payload.checks.length > 0) {
+    return 'business.cmdb.script.checksInvalid';
   }
   return null;
 }
@@ -405,32 +451,16 @@ export function validateScriptPayload(payload: ScriptPayload): string | null {
   const declaredParams = new Map(
     payload.parameters.map((def) => [def.key.trim(), def] as const),
   );
+  let contentError: string | null;
   if (payload.kind === 'command') {
-    const body = payload.body.trim();
-    if (!body) {
-      return 'business.cmdb.script.bodyRequired';
-    }
-    if (utf8ByteLength(body) > SCRIPT_MAX_BODY_BYTES) {
-      return 'business.cmdb.script.bodyTooLong';
-    }
-    if (hasControlChars(body, true)) {
-      return 'business.cmdb.script.bodyInvalid';
-    }
-    const placeholders = extractScriptPlaceholders(body);
-    if (!placeholders.valid || !templateParamsValid(placeholders.keys, declaredParams)) {
-      return 'business.cmdb.script.bodyInvalid';
-    }
-    if (payload.checks.length > 0) {
-      return 'business.cmdb.script.checksInvalid';
-    }
-    return definitionTooLarge(payload) ? 'business.cmdb.script.definitionTooLong' : null;
+    contentError = validateCommandBody(payload, declaredParams);
+  } else if (payload.body.trim()) {
+    contentError = 'business.cmdb.script.bodyInvalid';
+  } else {
+    contentError = validateChecks(payload.checks, declaredParams);
   }
-  if (payload.body.trim()) {
-    return 'business.cmdb.script.bodyInvalid';
-  }
-  const checkError = validateChecks(payload.checks, declaredParams);
-  if (checkError) {
-    return checkError;
+  if (contentError) {
+    return contentError;
   }
   return definitionTooLarge(payload) ? 'business.cmdb.script.definitionTooLong' : null;
 }
@@ -456,6 +486,51 @@ export function buildDefaultScriptParams(defs: ScriptParameterDef[]): ScriptPara
   return values;
 }
 
+function validateStringParamValue(def: ScriptParameterDef, raw: string): string | null {
+  if (raw.includes('\0')) {
+    return 'business.cmdb.script.paramInvalid';
+  }
+  const maxLength = def.maxLength && def.maxLength > 0 ? def.maxLength : SCRIPT_MAX_PARAM_STRING_LENGTH;
+  if ([...raw].length > maxLength || utf8ByteLength(raw) > maxLength * 4) {
+    return 'business.cmdb.script.paramRange';
+  }
+  if (def.type === 'enum' && !(def.options || []).includes(raw)) {
+    return 'business.cmdb.script.paramRange';
+  }
+  if (def.pattern) {
+    try {
+      if (!new RegExp(def.pattern).test(raw)) {
+        return 'business.cmdb.script.paramInvalid';
+      }
+    } catch {
+      return 'business.cmdb.script.paramInvalid';
+    }
+  }
+  return null;
+}
+
+function validateParamValue(def: ScriptParameterDef, raw: ScriptParamValue): string | null {
+  if (def.type === 'string' || def.type === 'enum') {
+    if (typeof raw !== 'string') {
+      return 'business.cmdb.script.paramType';
+    }
+    return validateStringParamValue(def, raw);
+  }
+  if (def.type === 'number') {
+    if (typeof raw !== 'number' || Number.isNaN(raw) || !Number.isFinite(raw)) {
+      return 'business.cmdb.script.paramType';
+    }
+    if ((def.min !== undefined && raw < def.min) || (def.max !== undefined && raw > def.max)) {
+      return 'business.cmdb.script.paramRange';
+    }
+    return null;
+  }
+  if (def.type === 'boolean' && typeof raw !== 'boolean') {
+    return 'business.cmdb.script.paramType';
+  }
+  return null;
+}
+
 export function validateScriptParamValues(
   defs: ScriptParameterDef[],
   values: ScriptParamValues,
@@ -471,47 +546,9 @@ export function validateScriptParamValues(
       }
       continue;
     }
-    if (def.type === 'string' || def.type === 'enum') {
-      if (typeof raw !== 'string') {
-        errors[def.key] = 'business.cmdb.script.paramType';
-        continue;
-      }
-      if (raw.includes('\0')) {
-        errors[def.key] = 'business.cmdb.script.paramInvalid';
-        continue;
-      }
-      const maxLength = def.maxLength && def.maxLength > 0 ? def.maxLength : SCRIPT_MAX_PARAM_STRING_LENGTH;
-      if ([...raw].length > maxLength || utf8ByteLength(raw) > maxLength * 4) {
-        errors[def.key] = 'business.cmdb.script.paramRange';
-        continue;
-      }
-      if (def.type === 'enum' && !(def.options || []).includes(raw)) {
-        errors[def.key] = 'business.cmdb.script.paramRange';
-        continue;
-      }
-      if (def.pattern) {
-        try {
-          if (!new RegExp(def.pattern).test(raw)) {
-            errors[def.key] = 'business.cmdb.script.paramInvalid';
-          }
-        } catch {
-          errors[def.key] = 'business.cmdb.script.paramInvalid';
-        }
-      }
-      continue;
-    }
-    if (def.type === 'number') {
-      if (typeof raw !== 'number' || Number.isNaN(raw) || !Number.isFinite(raw)) {
-        errors[def.key] = 'business.cmdb.script.paramType';
-        continue;
-      }
-      if ((def.min !== undefined && raw < def.min) || (def.max !== undefined && raw > def.max)) {
-        errors[def.key] = 'business.cmdb.script.paramRange';
-      }
-      continue;
-    }
-    if (def.type === 'boolean' && typeof raw !== 'boolean') {
-      errors[def.key] = 'business.cmdb.script.paramType';
+    const error = validateParamValue(def, raw);
+    if (error) {
+      errors[def.key] = error;
     }
   }
   for (const key of Object.keys(values)) {

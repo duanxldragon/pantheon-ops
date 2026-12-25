@@ -102,8 +102,12 @@ function buildHostColumns({
   handleDelete,
   navigate,
 }: BuildHostColumnsOptions): ColumnProps<HostRow>[] {
-  const sortOrderFor = (field: HostSortableField) =>
-    sortBy === field && sortOrder ? (sortOrder === 'asc' ? 'ascend' : 'descend') : undefined;
+  const sortOrderFor = (field: HostSortableField) => {
+    if (sortBy !== field || !sortOrder) {
+      return undefined;
+    }
+    return sortOrder === 'asc' ? 'ascend' : 'descend';
+  };
   return [
     {
       title: t('business.cmdb.host.hostname'),
@@ -315,6 +319,25 @@ function AsyncContentState({
   return <>{children}</>;
 }
 
+function initialHostQuery(search: string): HostListQuery {
+  // Business-scope and label deep links land here with the filter already applied.
+  const params = new URLSearchParams(search);
+  const scopeId = Number(params.get('businessScopeId') || 0);
+  const labelKey = (params.get('labelKey') || '').trim();
+  const labelValue = (params.get('labelValue') || '').trim();
+  const next: HostListQuery = { page: 1, pageSize: 10 };
+  if (Number.isSafeInteger(scopeId) && scopeId > 0) {
+    next.businessScopeId = scopeId;
+  }
+  if (labelKey) {
+    next.labelKey = labelKey;
+    if (labelValue) {
+      next.labelValue = labelValue;
+    }
+  }
+  return next;
+}
+
 export default function CmdbHostList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
@@ -325,24 +348,7 @@ export default function CmdbHostList() {
   const [data, setData] = useState<HostRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState<HostListQuery>(() => {
-    // Business-scope and label deep links land here with the filter already applied.
-    const params = new URLSearchParams(location.search);
-    const scopeId = Number(params.get('businessScopeId') || 0);
-    const labelKey = (params.get('labelKey') || '').trim();
-    const labelValue = (params.get('labelValue') || '').trim();
-    const next: HostListQuery = { page: 1, pageSize: 10 };
-    if (Number.isSafeInteger(scopeId) && scopeId > 0) {
-      next.businessScopeId = scopeId;
-    }
-    if (labelKey) {
-      next.labelKey = labelKey;
-      if (labelValue) {
-        next.labelValue = labelValue;
-      }
-    }
-    return next;
-  });
+  const [query, setQuery] = useState<HostListQuery>(() => initialHostQuery(location.search));
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<HostRow | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -579,13 +585,18 @@ export default function CmdbHostList() {
     }
     setSubmitting(true);
     try {
-      const targetedKeys = selectedRowKeys.map((rowKey) => Number(rowKey));
-      const nameById = new Map(data.map((item) => [item.id, item.hostname]));
+      const targetedKeys = selectedRowKeys.map(Number);
+      const nameById = new Map<number, string>(data.map((item) => [item.id, item.hostname]));
       const results = await Promise.allSettled(targetedKeys.map((id) => deleteHost(id)));
       const successNames: string[] = [];
       const failedLines: string[] = [];
       const translateDeleteReason = (reason: unknown) => {
-        const raw = reason instanceof Error ? reason.message : String(reason || '');
+        let raw = '';
+        if (reason instanceof Error) {
+          raw = reason.message;
+        } else if (typeof reason === 'string') {
+          raw = reason;
+        }
         if (raw === 'permission.denied') {
           return t('business.cmdb.host.action.permissionDenied');
         }
@@ -602,10 +613,11 @@ export default function CmdbHostList() {
         const name = nameById.get(id) || `#${id}`;
         if (item.status === 'fulfilled') {
           successNames.push(name);
-        } else {
-          const reason = translateDeleteReason(item.reason);
-          failedLines.push(`${name}${reason ? ` (${reason})` : ''}`);
+          return;
         }
+        const reason = translateDeleteReason(item.reason);
+        const detail = reason ? ` (${reason})` : '';
+        failedLines.push(`${name}${detail}`);
       });
       const failed = failedLines.length;
       if (failed === 0) {
@@ -654,7 +666,7 @@ export default function CmdbHostList() {
     }
     setSubmitting(true);
     try {
-      const hostIds = selectedRowKeys.map((rowKey) => Number(rowKey));
+      const hostIds = selectedRowKeys.map(Number);
       const result = await batchUpdateHostLabels({
         hostIds,
         addLabels: key ? [{ key, val }] : [],
@@ -665,7 +677,7 @@ export default function CmdbHostList() {
           t('business.cmdb.host.batchLabelsSuccess', { count: result.successCount }),
         );
       } else {
-        const nameById = new Map(data.map((item) => [item.id, item.hostname]));
+        const nameById = new Map<number, string>(data.map((item) => [item.id, item.hostname]));
         const lines = [
           t('business.cmdb.host.batchLabelsPartial', {
             success: result.successCount,
@@ -675,7 +687,9 @@ export default function CmdbHostList() {
             .filter((item) => !item.success)
             .map((item) => {
               const name = nameById.get(item.hostId) || `#${item.hostId}`;
-              return `${name}: ${t(item.errorKey || 'request.failed', { defaultValue: item.errorKey || 'request.failed' })}`;
+              const errorKey = item.errorKey || 'request.failed';
+              const reason = t(errorKey, { defaultValue: errorKey });
+              return `${name}: ${reason}`;
             }),
         ];
         showAppModalError({

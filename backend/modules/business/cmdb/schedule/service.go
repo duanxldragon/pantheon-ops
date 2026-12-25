@@ -64,6 +64,8 @@ func NewService(db *gorm.DB, scripts ScriptRunner, hosts HostAuthorizer) *Servic
 
 const defaultLeaseSeconds = 60
 
+const scheduleByIDAndTenantWhere = "id = ? AND tenant_id = ?"
+
 func newInstanceID() string {
 	return strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 }
@@ -394,7 +396,7 @@ func (s *Service) getJob(ctx context.Context, tenantID, id uint64) (*Job, error)
 		ctx = context.Background()
 	}
 	var row Job
-	err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", id, tenantID).First(&row).Error
+	err := s.db.WithContext(ctx).Where(scheduleByIDAndTenantWhere, id, tenantID).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errors.New(keyNotFound)
 	}
@@ -557,7 +559,7 @@ func (s *Service) Update(ctx context.Context, tenantID, userID, id uint64, req R
 	writeCtx, cancel := writeContext(ctx)
 	defer cancel()
 	result := s.db.WithContext(writeCtx).Model(&Job{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-								Where("id = ? AND tenant_id = ?", id, tenantID).
+								Where(scheduleByIDAndTenantWhere, id, tenantID).
 								Updates(updates) // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
 	if result.Error != nil {
 		if isDuplicateKeyError(result.Error) {
@@ -588,7 +590,7 @@ func (s *Service) Delete(ctx context.Context, tenantID, id uint64) error {
 		if err := tx.Where("tenant_id = ? AND job_id = ?", tenantID, id).Delete(&Run{}).Error; err != nil {
 			return err
 		}
-		result := tx.Where("id = ? AND tenant_id = ?", id, tenantID).Delete(&Job{})
+		result := tx.Where(scheduleByIDAndTenantWhere, id, tenantID).Delete(&Job{})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -626,7 +628,7 @@ func (s *Service) SetEnabled(ctx context.Context, tenantID, userID, id uint64, e
 		next = utcTimePtr(fireAt)
 	}
 	result := s.db.WithContext(ctx).Model(&Job{}).
-		Where("id = ? AND tenant_id = ?", id, tenantID).
+		Where(scheduleByIDAndTenantWhere, id, tenantID).
 		Updates(map[string]interface{}{
 			"enabled":      enabled,
 			"next_fire_at": next,

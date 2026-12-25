@@ -101,6 +101,7 @@ test.describe('K8s live cluster smoke (opt-in)', () => {
   test('registers a real cluster, creates a bound namespace and reads workloads, services and config maps', async ({
     request,
   }, testInfo) => {
+    // Opt-in live smoke: skip when no live kubeconfig is configured.
     test.skip(
       !kubeconfigConfigured,
       'Set ACCEPT_K8S_KUBECONFIG_PATH / PANTHEON_LIVE_K8S_KUBECONFIG_PATH or PANTHEON_LIVE_K8S_KUBECONFIG_BASE64 to run live K8s smoke.',
@@ -351,7 +352,7 @@ test.describe('K8s live cluster smoke (opt-in)', () => {
       expect(createdConfigMap.name).toBe(configMapName);
       expect(createdConfigMap.namespace).toBe(namespaceName);
       expect(createdConfigMap.data['live-verify']).toBe('ok');
-      expect(Object.keys(createdConfigMap.data ?? {}).length).toBe(2);
+      expect(Object.keys(createdConfigMap.data ?? {})).toHaveLength(2);
       const configMaps = await expectApiSuccess<{ items: LiveConfigMap[]; total: number }>(
         await request.get(
           `${apiBaseUrl}/business/k8s/clusters/${clusterId}/configmaps?namespace=${encodeURIComponent(namespaceName)}&limit=100`,

@@ -65,7 +65,8 @@ type EventSink interface {
 // the caller.
 type NoopEventSink struct{}
 
-// Record discards the event.
+// Record discards the event. The no-op body is intentional: callers that
+// supply their own audit sink use this default without wiring persistence.
 func (NoopEventSink) Record(context.Context, Event) {}
 
 // Operation result constants stored with remote events.

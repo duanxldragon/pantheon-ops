@@ -105,7 +105,7 @@ export default function CmdbWebshellModal({
     });
 
     const sendControl = (payload: Record<string, unknown>) => {
-      if (socket && socket.readyState === WebSocket.OPEN) {
+      if (socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(payload));
       }
     };

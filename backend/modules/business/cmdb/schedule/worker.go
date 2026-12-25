@@ -22,6 +22,11 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const (
+	jobByIDWhere       = "job_id = ?"
+	jobLeaseOwnerWhere = "job_id = ? AND holder = ? AND lease_version = ?"
+)
+
 // DefaultTickInterval is the background schedule polling interval.
 const DefaultTickInterval = 60 * time.Second
 
@@ -121,7 +126,7 @@ func (s *Service) claimLease(ctx context.Context, jobID uint64, now time.Time) (
 			return nil
 		}
 		var row Lease
-		if err := tx.Where("job_id = ?", jobID).First(&row).Error; err != nil {
+		if err := tx.Where(jobByIDWhere, jobID).First(&row).Error; err != nil {
 			return err
 		}
 		if row.Holder != s.instanceID {
@@ -186,7 +191,7 @@ func (s *Service) renewLease(ctx context.Context, jobID, version uint64, now tim
 	}
 	expireAt := now.Add(time.Duration(leaseSeconds) * time.Second)
 	result := s.db.WithContext(ctx).Model(&Lease{}).
-		Where("job_id = ? AND holder = ? AND lease_version = ?", jobID, s.instanceID, version).
+		Where(jobLeaseOwnerWhere, jobID, s.instanceID, version).
 		Updates(map[string]interface{}{
 			"lease_expire_at": expireAt,
 			"renewed_at":      now,
@@ -208,7 +213,7 @@ func (s *Service) releaseLease(ctx context.Context, jobID, version uint64, now t
 	writeCtx, cancel := writeContext(ctx)
 	defer cancel()
 	_ = s.db.WithContext(writeCtx).Model(&Lease{}).
-		Where("job_id = ? AND holder = ? AND lease_version = ?", jobID, s.instanceID, version).
+		Where(jobLeaseOwnerWhere, jobID, s.instanceID, version).
 		Updates(map[string]interface{}{
 			"holder":          "",
 			"lease_expire_at": nil,
@@ -261,7 +266,7 @@ func (s *Service) startLeaseRenew(ctx context.Context, jobID, version uint64) (*
 func (s *Service) ownsLease(ctx context.Context, jobID, version uint64) bool {
 	var count int64
 	err := s.db.WithContext(ctx).Model(&Lease{}).
-		Where("job_id = ? AND holder = ? AND lease_version = ?", jobID, s.instanceID, version).
+		Where(jobLeaseOwnerWhere, jobID, s.instanceID, version).
 		Count(&count).Error
 	return err == nil && count > 0
 }
@@ -410,24 +415,18 @@ func (s *Service) executeHosts(
 	return results
 }
 
-func (s *Service) finalizeRun(
-	ctx context.Context,
-	job *Job,
-	run *Run,
-	leaseVersion uint64,
-	leaseLost bool,
-	status string,
-	errorKey string,
-	results []HostResult,
-	finishedAt time.Time,
-) error {
-	if leaseLost {
-		status = StatusFailed
-		errorKey = keyLeaseLost
-	}
-	successCount := 0
-	failedCount := 0
-	firstErrorKey := ""
+type finalizeRunInput struct {
+	job          *Job
+	run          *Run
+	leaseVersion uint64
+	leaseLost    bool
+	status       string
+	errorKey     string
+	results      []HostResult
+	finishedAt   time.Time
+}
+
+func summarizeHostResults(results []HostResult) (successCount, failedCount int, firstErrorKey string) {
 	for _, item := range results {
 		if item.Result == remoteaccess.ResultSuccess {
 			successCount++
@@ -438,32 +437,31 @@ func (s *Service) finalizeRun(
 			firstErrorKey = item.ErrorKey
 		}
 	}
-	if len(results) == 0 && run.HostCount > 0 && status != StatusSuccess {
-		failedCount = run.HostCount
-	}
-	if errorKey == "" && firstErrorKey != "" {
-		errorKey = firstErrorKey
-	}
+	return successCount, failedCount, firstErrorKey
+}
+
+func applyFinalRunFields(run *Run, status, errorKey string, results []HostResult, finishedAt time.Time) {
 	duration := finishedAt.Sub(run.StartedAt).Milliseconds()
 	if duration < 0 {
 		duration = 0
 	}
 	run.Status = status
-	run.SuccessCount = successCount
-	run.FailedCount = failedCount
 	run.ErrorKey = errorKey
 	run.DurationMs = duration
 	run.HostResults = encodeHostResults(results)
 	finished := finishedAt.UTC()
 	run.FinishedAt = &finished
+}
+
+func (s *Service) finalizeRunTx(ctx context.Context, job *Job, run *Run, leaseVersion uint64, finishedAt time.Time) error {
 	writeCtx, cancel := writeContext(ctx)
 	defer cancel()
-	err := s.db.WithContext(writeCtx).Transaction(func(tx *gorm.DB) error {
+	return s.db.WithContext(writeCtx).Transaction(func(tx *gorm.DB) error {
 		// Lock the lease row so ownership and the final run/job writes are
 		// fenced atomically against a concurrent expiry takeover.
 		var lease Lease
 		leaseErr := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("job_id = ?", job.ID).First(&lease).Error
+			Where(jobByIDWhere, job.ID).First(&lease).Error
 		if errors.Is(leaseErr, gorm.ErrRecordNotFound) {
 			return errLeaseOwnershipLost
 		}
@@ -493,6 +491,26 @@ func (s *Service) finalizeRun(
 				"last_duration_ms": run.DurationMs,
 			}).Error
 	})
+}
+
+func (s *Service) finalizeRun(ctx context.Context, input finalizeRunInput) error {
+	job, run, leaseVersion, leaseLost := input.job, input.run, input.leaseVersion, input.leaseLost
+	status, errorKey, results, finishedAt := input.status, input.errorKey, input.results, input.finishedAt
+	if leaseLost {
+		status = StatusFailed
+		errorKey = keyLeaseLost
+	}
+	successCount, failedCount, firstErrorKey := summarizeHostResults(results)
+	if len(results) == 0 && run.HostCount > 0 && status != StatusSuccess {
+		failedCount = run.HostCount
+	}
+	if errorKey == "" && firstErrorKey != "" {
+		errorKey = firstErrorKey
+	}
+	run.SuccessCount = successCount
+	run.FailedCount = failedCount
+	applyFinalRunFields(run, status, errorKey, results, finishedAt)
+	err := s.finalizeRunTx(ctx, job, run, leaseVersion, finishedAt)
 	if errors.Is(err, errLeaseOwnershipLost) {
 		// Another holder already took over and reconciled this execution. Do
 		// not overwrite its run row or job summary; reflect the lost fence.
@@ -516,7 +534,7 @@ func (s *Service) pruneRuns(ctx context.Context, jobID uint64) {
 	defer cancel()
 	var cutoff uint64
 	if err := s.db.WithContext(writeCtx).Model(&Run{}).
-		Where("job_id = ?", jobID).
+		Where(jobByIDWhere, jobID).
 		Order("id DESC").Offset(maxRetainedRuns-1).Limit(1).
 		Pluck("id", &cutoff).Error; err != nil || cutoff == 0 {
 		return
@@ -586,7 +604,10 @@ func (s *Service) executeLeased(
 	}
 	guard.stop()
 	leaseLost := guard.lost.Load()
-	return s.finalizeRun(ctx, job, run, leaseVersion, leaseLost, status, errorKey, results, s.now())
+	return s.finalizeRun(ctx, finalizeRunInput{
+		job: job, run: run, leaseVersion: leaseVersion, leaseLost: leaseLost,
+		status: status, errorKey: errorKey, results: results, finishedAt: s.now(),
+	})
 }
 
 // ProcessDue claims due enabled jobs once, advances their next_fire_at cursor

@@ -43,6 +43,135 @@ interface CmdbScriptRunModalProps {
   readonly onClose: () => void;
 }
 
+function filterRunnableScripts(
+  rows: ScriptRow[],
+  canCommand: boolean,
+  canInspect: boolean,
+): ScriptRow[] {
+  return rows.filter((row) => {
+    if (row.status !== 'active') {
+      return false;
+    }
+    if (row.kind === 'command') {
+      return canCommand;
+    }
+    return row.kind === 'inspection' && canInspect && (canCommand || row.builtin);
+  });
+}
+
+interface ScriptRunResultProps {
+  readonly commandResult: ScriptCommandRunResponse | null;
+  readonly inspectionResult: ScriptInspectionRunResponse | null;
+  readonly translateKey: (key: string) => string;
+}
+
+function ScriptRunResult({
+  commandResult,
+  inspectionResult,
+  translateKey,
+}: Readonly<ScriptRunResultProps>) {
+  const { t } = useTranslation();
+  if (commandResult) {
+    return (
+      <Space direction="vertical" size={10} className="ops-full-width">
+        <Space wrap size={8} align="center">
+          <Status
+            status={commandResult.exitCode === 0 ? 'success' : 'error'}
+            label={t('business.cmdb.command.exitCode', { code: commandResult.exitCode })}
+            size="small"
+          />
+          <Typography.Text type="secondary">
+            {t('business.cmdb.command.duration', { duration: commandResult.durationMs })}
+          </Typography.Text>
+          <Typography.Text type="secondary">
+            {t('business.cmdb.command.outputBytes', { bytes: commandResult.outputBytes })}
+          </Typography.Text>
+        </Space>
+        <CmdbCommandOutput result={commandResult} />
+      </Space>
+    );
+  }
+  if (inspectionResult) {
+    return (
+      <Space direction="vertical" size={8} className="ops-full-width">
+        <Typography.Text type="secondary">
+          {t('business.cmdb.inspection.profile', { profile: inspectionResult.profile })}
+        </Typography.Text>
+        <CmdbInspectionRunDetails run={inspectionResult} translateKey={translateKey} />
+      </Space>
+    );
+  }
+  return null;
+}
+
+interface ScriptRunDetailsProps {
+  readonly script: ScriptRow;
+  readonly params: ScriptParamValues;
+  readonly fieldErrors: Record<string, string>;
+  readonly running: boolean;
+  readonly errorKey: string;
+  readonly commandResult: ScriptCommandRunResponse | null;
+  readonly inspectionResult: ScriptInspectionRunResponse | null;
+  readonly translateKey: (key: string) => string;
+  readonly onParamChange: (key: string, value: ScriptParamValues[string]) => void;
+}
+
+function ScriptRunDetails({
+  script,
+  params,
+  fieldErrors,
+  running,
+  errorKey,
+  commandResult,
+  inspectionResult,
+  translateKey,
+  onParamChange,
+}: Readonly<ScriptRunDetailsProps>) {
+  const { t } = useTranslation();
+  return (
+    <Space direction="vertical" size={10} className="ops-full-width">
+      <Space wrap size={6} align="center">
+        <Tag color={scriptKindTone(script.kind)}>{t(scriptKindLabelKey(script.kind))}</Tag>
+        <Status
+          status={scriptStatusTone(script.status)}
+          label={t(scriptStatusLabelKey(script.status))}
+          size="small"
+        />
+        {script.builtin ? <Tag color="gold">{t('business.cmdb.script.source.builtin')}</Tag> : null}
+        <Typography.Text type="secondary">
+          {t('business.cmdb.script.timeoutValue', { seconds: script.timeoutSeconds })}
+        </Typography.Text>
+        {script.description ? (
+          <Typography.Text type="secondary">{script.description}</Typography.Text>
+        ) : null}
+      </Space>
+      {script.parameters.length > 0 ? (
+        <div className="cmdb-script-run-grid">
+          <CmdbScriptParamFields
+            parameters={script.parameters}
+            values={params}
+            fieldErrors={fieldErrors}
+            disabled={running}
+            onChange={onParamChange}
+            translateKey={translateKey}
+          />
+        </div>
+      ) : (
+        <Typography.Text type="secondary">
+          {t('business.cmdb.script.run.noParameters')}
+        </Typography.Text>
+      )}
+      {errorKey ? <Alert type="error" content={translateKey(errorKey)} /> : null}
+      {running ? <Alert type="info" content={t('business.cmdb.script.run.running')} /> : null}
+      <ScriptRunResult
+        commandResult={commandResult}
+        inspectionResult={inspectionResult}
+        translateKey={translateKey}
+      />
+    </Space>
+  );
+}
+
 export default function CmdbScriptRunModal({
   visible,
   host,
@@ -108,16 +237,7 @@ export default function CmdbScriptRunModal({
         if (controller.signal.aborted) {
           return;
         }
-        setScripts(
-          rows.filter(
-            (row) =>
-              row.status === 'active' &&
-              ((row.kind === 'command' && canCommand) ||
-                (row.kind === 'inspection' &&
-                  canInspect &&
-                  (canCommand || row.builtin))),
-          ),
-        );
+        setScripts(filterRunnableScripts(rows, canCommand, canInspect));
         setListLoading(false);
       })
       .catch((error: unknown) => {
@@ -315,85 +435,17 @@ export default function CmdbScriptRunModal({
           </div>
         ) : null}
         {selectedScript ? (
-          <Space direction="vertical" size={10} className="ops-full-width">
-            <Space wrap size={6} align="center">
-              <Tag color={scriptKindTone(selectedScript.kind)}>
-                {t(scriptKindLabelKey(selectedScript.kind))}
-              </Tag>
-              <Status
-                status={scriptStatusTone(selectedScript.status)}
-                label={t(scriptStatusLabelKey(selectedScript.status))}
-                size="small"
-              />
-              {selectedScript.builtin ? (
-                <Tag color="gold">{t('business.cmdb.script.source.builtin')}</Tag>
-              ) : null}
-              <Typography.Text type="secondary">
-                {t('business.cmdb.script.timeoutValue', {
-                  seconds: selectedScript.timeoutSeconds,
-                })}
-              </Typography.Text>
-              {selectedScript.description ? (
-                <Typography.Text type="secondary">
-                  {selectedScript.description}
-                </Typography.Text>
-              ) : null}
-            </Space>
-            {selectedScript.parameters.length > 0 ? (
-              <div className="cmdb-script-run-grid">
-                <CmdbScriptParamFields
-                  parameters={selectedScript.parameters}
-                  values={params}
-                  fieldErrors={fieldErrors}
-                  disabled={running}
-                  onChange={updateParam}
-                  translateKey={translateKey}
-                />
-              </div>
-            ) : (
-              <Typography.Text type="secondary">
-                {t('business.cmdb.script.run.noParameters')}
-              </Typography.Text>
-            )}
-            {errorKey ? <Alert type="error" content={translateKey(errorKey)} /> : null}
-            {running ? (
-              <Alert type="info" content={t('business.cmdb.script.run.running')} />
-            ) : null}
-            {commandResult ? (
-              <Space direction="vertical" size={10} className="ops-full-width">
-                <Space wrap size={8} align="center">
-                  <Status
-                    status={commandResult.exitCode === 0 ? 'success' : 'error'}
-                    label={t('business.cmdb.command.exitCode', {
-                      code: commandResult.exitCode,
-                    })}
-                    size="small"
-                  />
-                  <Typography.Text type="secondary">
-                    {t('business.cmdb.command.duration', {
-                      duration: commandResult.durationMs,
-                    })}
-                  </Typography.Text>
-                  <Typography.Text type="secondary">
-                    {t('business.cmdb.command.outputBytes', {
-                      bytes: commandResult.outputBytes,
-                    })}
-                  </Typography.Text>
-                </Space>
-                <CmdbCommandOutput result={commandResult} />
-              </Space>
-            ) : null}
-            {inspectionResult ? (
-              <Space direction="vertical" size={8} className="ops-full-width">
-                <Typography.Text type="secondary">
-                  {t('business.cmdb.inspection.profile', {
-                    profile: inspectionResult.profile,
-                  })}
-                </Typography.Text>
-                <CmdbInspectionRunDetails run={inspectionResult} translateKey={translateKey} />
-              </Space>
-            ) : null}
-          </Space>
+          <ScriptRunDetails
+            script={selectedScript}
+            params={params}
+            fieldErrors={fieldErrors}
+            running={running}
+            errorKey={errorKey}
+            commandResult={commandResult}
+            inspectionResult={inspectionResult}
+            translateKey={translateKey}
+            onParamChange={updateParam}
+          />
         ) : null}
       </Space>
     </AppModal>

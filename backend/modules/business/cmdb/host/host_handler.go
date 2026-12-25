@@ -14,6 +14,7 @@ import (
 
 const (
 	msgParamInvalid         = "common.param_invalid"
+	msgRequestFailed        = "request.failed"
 	hostIDRoute             = "/hosts/:id"
 	hostCollectionRunsRoute = "/api/v1/business/cmdb/hosts/:id/collection-runs"
 	hostCollectTrustRoute   = "/hosts/:id/collect/trust-host-key"
@@ -70,7 +71,7 @@ func (h *HostHandler) List(c *gin.Context) {
 	}
 	resp, err := h.svc(c).List(query, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -87,7 +88,7 @@ func (h *HostHandler) Export(c *gin.Context) {
 	}
 	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -110,7 +111,7 @@ func (h *HostHandler) PreviewImport(c *gin.Context) {
 	}
 	preview, err := h.svc(c).Preview(records, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, preview)
@@ -127,7 +128,7 @@ func (h *HostHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc(c).Import(records, common.GetDataScope(c), createdBy)
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, result)
@@ -207,7 +208,7 @@ func (h *HostHandler) Create(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).Create(req, createdBy, dataScope)
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -225,7 +226,7 @@ func (h *HostHandler) BatchUpdateLabels(c *gin.Context) {
 	actor := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).BatchUpdateLabels(req, actor, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -247,7 +248,7 @@ func (h *HostHandler) Update(c *gin.Context) {
 	updatedBy := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).Update(id, req, updatedBy, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -262,7 +263,7 @@ func (h *HostHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).Delete(id, common.GetDataScope(c)); err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, nil)
@@ -321,7 +322,7 @@ func (h *HostHandler) UpdateStatus(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).UpdateStatus(id, req.Status, common.GetDataScope(c)); err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, nil)
@@ -344,7 +345,7 @@ func (h *HostHandler) TransitionState(c *gin.Context) {
 	actor := strconv.FormatUint(common.GetUserID(c), 10)
 	resp, err := h.svc(c).TransitionState(id, req, actor, common.GetDataScope(c))
 	if err != nil {
-		failHostError(c, err, "request.failed")
+		failHostError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)

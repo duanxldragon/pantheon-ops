@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	shellOpOpen      = "shell.open"
 	defaultShellTerm = "xterm-256color"
 	minShellCols     = 20
 	maxShellCols     = 500
@@ -153,8 +154,8 @@ func (p *ShellProvider) OpenShell(ctx context.Context, target Target, actor stri
 		HostID:    target.HostID,
 		Actor:     actor,
 		SessionID: opts.SessionID,
-		Kind:      "shell.open",
-		Operation: "shell.open",
+		Kind:      shellOpOpen,
+		Operation: shellOpOpen,
 	}
 	credential, err := resolveCredential(ctx, p.credentials, target)
 	if err != nil {
@@ -180,7 +181,7 @@ func (p *ShellProvider) OpenShell(ctx context.Context, target Target, actor stri
 		baseEvent.ErrorKey = key
 		baseEvent.DurationMs = time.Since(started).Milliseconds()
 		recordEvent(ctx, p.events, baseEvent)
-		recordHostKeyEvent(ctx, p.events, target, actor, opts.SessionID, "shell.open", err)
+		recordHostKeyEvent(ctx, p.events, target, actor, opts.SessionID, shellOpOpen, err)
 		return nil, err
 	}
 	baseEvent.Result = ResultSuccess

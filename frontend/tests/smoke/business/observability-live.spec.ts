@@ -71,6 +71,7 @@ test.describe('Observability live Prometheus smoke (opt-in)', () => {
         items.find((item) => item.type === 'prometheus');
     }
 
+    // Opt-in live smoke: skip when no healthy Prometheus datasource is discovered.
     test.skip(
       !datasource,
       'No Prometheus datasource found. Configure a healthy Prometheus datasource or set PANTHEON_LIVE_OBSERVABILITY_DATASOURCE_ID.',

@@ -270,9 +270,9 @@ export default function CmdbScheduleFormModal({
       return;
     }
     const formValues = form.getFieldsValue();
-    const cronExpr = normalizeCronExpression(formValues.cronExpr || '');
+    const cronExpr = normalizeCronExpression(formValues.cronExpr ?? '');
     const timezone = (formValues.timezone || '').trim();
-    if (!cronExpr || cronExpr.split(' ').length !== 5) {
+    if (cronExpr?.split(' ').length !== 5) {
       setPreviewErrorKey('business.cmdb.schedule.cronInvalid');
       setPreview(null);
       return;
@@ -472,7 +472,7 @@ export default function CmdbScheduleFormModal({
             aria-label={t('business.cmdb.schedule.field.hosts')}
             placeholder={t('business.cmdb.schedule.form.hostsPlaceholder')}
             onChange={(value) => {
-              setHostIds((Array.isArray(value) ? value : []).map((item) => Number(item)));
+              setHostIds((Array.isArray(value) ? value : []).map(Number));
               setErrorKey('');
             }}
           >

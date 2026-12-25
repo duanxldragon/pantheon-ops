@@ -7,10 +7,10 @@ import { moduleHasVisibleMenu, resolveGovernanceModuleId } from './routeGuardSta
 export function BusinessModuleRouteGuard({
   moduleId,
   children,
-}: {
+}: Readonly<{
   moduleId?: string;
-  children: ReactElement;
-}): ReactElement {
+  children?: ReactElement;
+}>): ReactElement | null {
   const token = useAuthStore((state) => state.token);
   const menuTree = useMenuStore((state) => state.menuTree);
   const menuLoading = useMenuStore((state) => state.loading);
@@ -41,7 +41,7 @@ export function BusinessModuleRouteGuard({
   }, [fetchMenuTree, loadedKey, menuLoadError, menuLoading, menuTree.length, resolvedKey]);
 
   if (!activeModuleId || !token) {
-    return children;
+    return children ?? null;
   }
 
   if (menuTree.length === 0) {
@@ -57,5 +57,5 @@ export function BusinessModuleRouteGuard({
     return <PageForbidden />;
   }
 
-  return children;
+  return children ?? null;
 }

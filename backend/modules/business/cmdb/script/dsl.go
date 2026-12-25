@@ -331,7 +331,10 @@ func ValidateDefinition(req Request) (*ValidatedDefinition, error) {
 		}
 		paramsJSON, _ := json.Marshal(params)
 		checksJSON, _ := json.Marshal([]CheckDef{})
-		if definitionTooLong(key, name, description, kind, body, timeout, status, paramsJSON, checksJSON) {
+		if definitionTooLong(definitionPayload{
+			key: key, name: name, description: description, kind: kind, body: body,
+			timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
+		}) {
 			return nil, errors.New(KeyDefinitionTooLong)
 		}
 		return &ValidatedDefinition{
@@ -355,7 +358,10 @@ func ValidateDefinition(req Request) (*ValidatedDefinition, error) {
 		}
 		paramsJSON, _ := json.Marshal(params)
 		checksJSON, _ := json.Marshal(checks)
-		if definitionTooLong(key, name, description, kind, "", timeout, status, paramsJSON, checksJSON) {
+		if definitionTooLong(definitionPayload{
+			key: key, name: name, description: description, kind: kind, body: "",
+			timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
+		}) {
 			return nil, errors.New(KeyDefinitionTooLong)
 		}
 		return &ValidatedDefinition{
@@ -368,7 +374,14 @@ func ValidateDefinition(req Request) (*ValidatedDefinition, error) {
 	}
 }
 
-func definitionTooLong(key, name, description, kind, body string, timeout int, status string, paramsJSON, checksJSON []byte) bool {
+type definitionPayload struct {
+	key, name, description, kind, body string
+	timeout                            int
+	status                             string
+	paramsJSON, checksJSON             []byte
+}
+
+func definitionTooLong(input definitionPayload) bool {
 	payload, err := json.Marshal(struct {
 		Key            string          `json:"key"`
 		Name           string          `json:"name"`
@@ -379,7 +392,7 @@ func definitionTooLong(key, name, description, kind, body string, timeout int, s
 		Checks         json.RawMessage `json:"checks"`
 		TimeoutSeconds int             `json:"timeoutSeconds"`
 		Status         string          `json:"status"`
-	}{key, name, description, kind, body, paramsJSON, checksJSON, timeout, status})
+	}{input.key, input.name, input.description, input.kind, input.body, input.paramsJSON, input.checksJSON, input.timeout, input.status})
 	return err == nil && len(payload) > maxDefinitionBytes
 }
 

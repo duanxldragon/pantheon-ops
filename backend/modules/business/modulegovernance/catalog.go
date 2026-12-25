@@ -10,6 +10,16 @@ import (
 	"strings"
 )
 
+const (
+	moduleIDCMDB          = "business.cmdb"
+	moduleIDBizScope      = "business.bizscope"
+	moduleIDK8s           = "business.k8s"
+	moduleIDService       = "business.service"
+	moduleIDDeploy        = "business.deploy"
+	moduleIDFiledist      = "business.filedist"
+	moduleIDObservability = "business.observability"
+)
+
 // Module categories follow the governance taskbook classification.
 const (
 	CategoryCore     = "core"
@@ -43,12 +53,12 @@ type ModuleDescriptor struct {
 
 var catalog = []ModuleDescriptor{
 	{
-		ID:          "business.cmdb",
+		ID:          moduleIDCMDB,
 		Name:        "CMDB 资产管理",
 		Description: "主机、分组、标签与远程运维能力；核心资产可在未启用 BizScope 时独立运行。",
 		Category:    CategoryCore,
 		OptionalModules: []string{
-			"business.bizscope",
+			moduleIDBizScope,
 		},
 		Provides:   []string{"cmdb.host.reader", "cmdb.ownership.command", "cmdb.target.selection"},
 		CanDisable: true,
@@ -56,7 +66,7 @@ var catalog = []ModuleDescriptor{
 		Scope:      ScopeInstance,
 	},
 	{
-		ID:          "business.bizscope",
+		ID:          moduleIDBizScope,
 		Name:        "业务域与环境",
 		Description: "业务域、环境与主机业务归属；为其他模块提供 BizScopeReader 与 EnvironmentReader。",
 		Category:    CategoryOptional,
@@ -66,13 +76,13 @@ var catalog = []ModuleDescriptor{
 		Scope:       ScopeInstance,
 	},
 	{
-		ID:          "business.k8s",
+		ID:          moduleIDK8s,
 		Name:        "Kubernetes 管理",
 		Description: "集群、命名空间、工作负载、发布、入口、存储、RBAC、同步与备份；主机安装依赖 CMDB。",
 		Category:    CategoryCore,
 		OptionalModules: []string{
-			"business.cmdb",
-			"business.bizscope",
+			moduleIDCMDB,
+			moduleIDBizScope,
 		},
 		Provides:   []string{"k8s.target.reader"},
 		CanDisable: true,
@@ -80,14 +90,14 @@ var catalog = []ModuleDescriptor{
 		Scope:      ScopeInstance,
 	},
 	{
-		ID:          "business.service",
+		ID:          moduleIDService,
 		Name:        "服务目录与实例",
 		Description: "应用、服务与服务实例；按实例类型使用 CMDB、K8s 与 BizScope 能力。",
 		Category:    CategoryStrong,
 		OptionalModules: []string{
-			"business.cmdb",
-			"business.k8s",
-			"business.bizscope",
+			moduleIDCMDB,
+			moduleIDK8s,
+			moduleIDBizScope,
 		},
 		Provides:   []string{"service.reader", "service.instance.state.applier", "service.instance.reference.reader"},
 		CanDisable: true,
@@ -95,24 +105,24 @@ var catalog = []ModuleDescriptor{
 		Scope:      ScopeInstance,
 	},
 	{
-		ID:              "business.deploy",
+		ID:              moduleIDDeploy,
 		Name:            "安装部署编排与执行",
 		Description:     "部署模板、任务与执行器；强依赖 Service 与 CMDB 主机能力。",
 		Category:        CategoryStrong,
-		RequiredModules: []string{"business.service", "business.cmdb"},
-		OptionalModules: []string{"business.bizscope"},
+		RequiredModules: []string{moduleIDService, moduleIDCMDB},
+		OptionalModules: []string{moduleIDBizScope},
 		Provides:        []string{"deploy.executor", "deploy.deployment.reference.reader"},
 		CanDisable:      true,
 		Visible:         true,
 		Scope:           ScopeInstance,
 	},
 	{
-		ID:          "business.filedist",
+		ID:          moduleIDFiledist,
 		Name:        "文件存储与分发",
 		Description: "文件库、存储与分发任务；CMDB 目标选择为可选集成。",
 		Category:    CategoryOptional,
 		OptionalModules: []string{
-			"business.cmdb",
+			moduleIDCMDB,
 		},
 		Provides:   []string{"filedist.storage", "filedist.distribution"},
 		CanDisable: true,
@@ -120,13 +130,13 @@ var catalog = []ModuleDescriptor{
 		Scope:      ScopeInstance,
 	},
 	{
-		ID:          "business.observability",
+		ID:          moduleIDObservability,
 		Name:        "可观测性",
 		Description: "监控目标、数据源、告警、日志与追踪；业务域过滤与主机目标为可选集成。",
 		Category:    CategoryOptional,
 		OptionalModules: []string{
-			"business.bizscope",
-			"business.cmdb",
+			moduleIDBizScope,
+			moduleIDCMDB,
 		},
 		Provides:   []string{"observability.query", "observability.alerting"},
 		CanDisable: true,

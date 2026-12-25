@@ -91,9 +91,13 @@ export default function CmdbHostForm({
   const handleFinish = async () => {
     const values = (await form.validate()) as HostFormValues;
     const labels = (values.labels || []).filter((label) => label.key && label.val);
+    let submittedLabels: LabelEntry[] | undefined = labels;
+    if (!editing && labels.length === 0) {
+      submittedLabels = undefined;
+    }
     const payload: CreateHostPayload = {
       ...values,
-      labels: editing ? labels : labels.length ? labels : undefined,
+      labels: submittedLabels,
     };
     if (editing) {
       delete payload.businessScopeId;
@@ -105,6 +109,34 @@ export default function CmdbHostForm({
     const labels = form.getFieldValue('labels') || [];
     labels[index] = { ...labels[index], val: undefined };
     form.setFieldValue('labels', labels);
+  };
+
+  const renderBusinessScopeField = () => {
+    if (ownershipEnabled) {
+      return (
+        <Form.Item label={t('business.cmdb.host.businessScope')} field="businessScopeId">
+          <Select
+            allowClear
+            disabled={Boolean(editing)}
+            placeholder={t('business.cmdb.host.businessScopePlaceholder')}
+          >
+            {scopeOptions.map((item) => (
+              <Select.Option key={item.id} value={item.id}>
+                {item.name}
+              </Select.Option>
+            ))}
+          </Select>
+        </Form.Item>
+      );
+    }
+    if (editing?.businessScopeName) {
+      return (
+        <Form.Item label={t('business.cmdb.host.businessScope')}>
+          <span>{editing.businessScopeName}</span>
+        </Form.Item>
+      );
+    }
+    return null;
   };
 
   return (
@@ -148,25 +180,7 @@ export default function CmdbHostForm({
       <Form.Item label={t('business.cmdb.host.diskGb')} field="diskGb">
         <InputNumber min={0} />
       </Form.Item>
-      {ownershipEnabled ? (
-        <Form.Item label={t('business.cmdb.host.businessScope')} field="businessScopeId">
-          <Select
-            allowClear
-            disabled={Boolean(editing)}
-            placeholder={t('business.cmdb.host.businessScopePlaceholder')}
-          >
-            {scopeOptions.map((item) => (
-              <Select.Option key={item.id} value={item.id}>
-                {item.name}
-              </Select.Option>
-            ))}
-          </Select>
-        </Form.Item>
-      ) : editing?.businessScopeName ? (
-        <Form.Item label={t('business.cmdb.host.businessScope')}>
-          <span>{editing.businessScopeName}</span>
-        </Form.Item>
-      ) : null}
+      {renderBusinessScopeField()}
       <Form.Item label={t('business.cmdb.host.labels')}>
         <Form.List field="labels">
           {(fields, { add, remove }) => (

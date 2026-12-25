@@ -11,7 +11,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const msgParamInvalid = "common.param_invalid"
+const (
+	msgParamInvalid  = "common.param_invalid"
+	msgRequestFailed = "request.failed"
+)
 
 type LabelHandler struct {
 	service *LabelService
@@ -56,7 +59,7 @@ func (h *LabelHandler) List(c *gin.Context) {
 	}
 	items, err := h.svc(c).List(query)
 	if err != nil {
-		failLabelError(c, err, "request.failed")
+		failLabelError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, items)
@@ -70,7 +73,7 @@ func (h *LabelHandler) ListOptions(c *gin.Context) {
 	}
 	items, err := h.svc(c).ListOptions(query)
 	if err != nil {
-		failLabelError(c, err, "request.failed")
+		failLabelError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, items)
@@ -86,7 +89,7 @@ func (h *LabelHandler) Create(c *gin.Context) {
 	}
 	resp, err := h.svc(c).Create(req)
 	if err != nil {
-		failLabelError(c, err, "request.failed")
+		failLabelError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -108,7 +111,7 @@ func (h *LabelHandler) Update(c *gin.Context) {
 	// gorm-sql-literal:allow h.svc(c).Update 是业务 service 方法（标签更新），不是 GORM 链式调用；id 来自路径参数且经 ParseUint 校验
 	resp, err := h.svc(c).Update(id, req)
 	if err != nil {
-		failLabelError(c, err, "request.failed")
+		failLabelError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, resp)
@@ -123,7 +126,7 @@ func (h *LabelHandler) Delete(c *gin.Context) {
 		return
 	}
 	if err := h.svc(c).Delete(id); err != nil {
-		failLabelError(c, err, "request.failed")
+		failLabelError(c, err, msgRequestFailed)
 		return
 	}
 	common.Success(c, nil)
@@ -141,7 +144,7 @@ func (h *LabelHandler) Export(c *gin.Context) {
 
 	file, err := h.svc(c).Export(query, common.GetDataScope(c))
 	if err != nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	_ = impexp.WriteCSV(c, *file)
@@ -175,7 +178,7 @@ func (h *LabelHandler) Import(c *gin.Context) {
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 	result, err := h.svc(c).Import(records, createdBy)
 	if err != nil {
-		common.Fail(c, common.CodeError, "request.failed")
+		common.Fail(c, common.CodeError, msgRequestFailed)
 		return
 	}
 	common.Success(c, result)
