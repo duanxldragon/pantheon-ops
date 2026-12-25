@@ -1473,6 +1473,29 @@ func (s *DeployService) StartTask(id uint64, req StartTaskRequest, actor string,
 }
 
 // StartTaskContext runs the admission and ownership checks for starting a task.
+func (s *DeployService) validateStartState(task *DeployTask, key string, dataScope *common.DataScopeReq) (*TaskResponse, error) {
+	switch task.Status {
+	case TaskStatusRunning:
+		if key != "" && key == task.StartRequestKey {
+			return s.getTaskReused(task.ID, dataScope)
+		}
+		return nil, errors.New(errDeployTaskAlreadyRunning)
+	case TaskStatusSuccess, TaskStatusFailed, TaskStatusCanceled,
+		TaskStatusPauseRequested, TaskStatusPaused, TaskStatusCancelRequested:
+		return nil, errors.New("business.deploy.task.invalidStartState")
+	}
+	if err := validateRetireTaskIntent(*task); err != nil {
+		return nil, err
+	}
+	// Legacy rows may still carry the agent type; reading and updating them is
+	// allowed, but nothing dispatches that executor, so starting one would only
+	// leave a task stuck in running.
+	if task.ExecutorType == ExecutorTypeAgent {
+		return nil, errors.New(errDeployExecutorTypeUnsupported)
+	}
+	return nil, nil
+}
+
 func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req StartTaskRequest, actor string, dataScope *common.DataScopeReq) (*TaskResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.ownershipTiming().operation)
 	defer cancel()
@@ -1488,24 +1511,8 @@ func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req Sta
 	key := strings.TrimSpace(req.IdempotencyKey)
 
 	// Reject or replay non-draft/pending states before attempting any claim.
-	switch task.Status {
-	case TaskStatusRunning:
-		if key != "" && key == task.StartRequestKey {
-			return s.getTaskReused(id, dataScope)
-		}
-		return nil, errors.New(errDeployTaskAlreadyRunning)
-	case TaskStatusSuccess, TaskStatusFailed, TaskStatusCanceled,
-		TaskStatusPauseRequested, TaskStatusPaused, TaskStatusCancelRequested:
-		return nil, errors.New("business.deploy.task.invalidStartState")
-	}
-	if err := validateRetireTaskIntent(*task); err != nil {
-		return nil, err
-	}
-	// Legacy rows may still carry the agent type; reading and updating them is
-	// allowed, but nothing dispatches that executor, so starting one would only
-	// leave a task stuck in running.
-	if task.ExecutorType == ExecutorTypeAgent {
-		return nil, errors.New(errDeployExecutorTypeUnsupported)
+	if reused, startErr := s.validateStartState(task, key, dataScope); startErr != nil || reused != nil {
+		return reused, startErr
 	}
 	if task.ExecutorType == ExecutorTypeSSH {
 		if err := rejectExternalDeployHostKeySentinels(req); err != nil {
@@ -1536,23 +1543,7 @@ func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req Sta
 		leaseOwner:        deployHostLeaseOwner(task.ID),
 		credentialVersion: credentialVersion,
 	}
-	var claimErr error
-	for discovery := 0; discovery < 3; discovery++ {
-		claimErr = s.targetRequestService(ctx).deploymentTransaction(claim.claim)
-		if !errors.Is(claimErr, ErrTaskPreviewConflict) || req.RequirePreview || req.IntentVersion != "" {
-			break
-		}
-		current, err := reads.loadVisibleTask(id, dataScope)
-		if err != nil {
-			return nil, err
-		}
-		candidates, err := reads.prepareStartTargets(current, req, dataScope)
-		if err != nil {
-			return nil, err
-		}
-		claim.task = current
-		claim.hosts = candidates
-	}
+	claimErr := s.claimStartWithRetry(ctx, reads, id, dataScope, req, &claim)
 	if claimErr != nil {
 		return s.rejectFailedStartClaim(id, claimErr, key, dataScope)
 	}
@@ -1562,6 +1553,34 @@ func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req Sta
 		return nil, err
 	}
 	return s.GetTask(id, dataScope)
+}
+
+func (s *DeployService) claimStartWithRetry(
+	ctx context.Context,
+	reads *DeployService,
+	id uint64,
+	dataScope *common.DataScopeReq,
+	req StartTaskRequest,
+	claim *startTaskClaim,
+) error {
+	var claimErr error
+	for discovery := 0; discovery < 3; discovery++ {
+		claimErr = s.targetRequestService(ctx).deploymentTransaction(claim.claim)
+		if !errors.Is(claimErr, ErrTaskPreviewConflict) || req.RequirePreview || req.IntentVersion != "" {
+			return claimErr
+		}
+		current, err := reads.loadVisibleTask(id, dataScope)
+		if err != nil {
+			return err
+		}
+		candidates, err := reads.prepareStartTargets(current, req, dataScope)
+		if err != nil {
+			return err
+		}
+		claim.task = current
+		claim.hosts = candidates
+	}
+	return claimErr
 }
 
 // prepareStartCredential resolves the SSH credential reference of a start
@@ -5304,31 +5323,39 @@ func mergeDeployTemplateParams(base, override map[string]any) map[string]any {
 	return result
 }
 
+func (s *DeployService) renderTemplateStepScript(step deployExecutionStep, task DeployTask, host cmdbHostSnapshot) (string, error) {
+	script := readDeployConfigString(step.StepConfig, "script")
+	if platformScripts := deployPlatformScripts(step.StepConfig); len(platformScripts) > 0 {
+		if selected := selectDeployPlatformScript(platformScripts, host.OS); selected != "" {
+			script = selected
+		}
+	}
+	if script == "" {
+		return "", errors.New(errDeployTaskTemplateInvalid)
+	}
+	return renderTemplateSnippet(script, buildDeployRenderContext(step, task, host))
+}
+
+func (s *DeployService) renderComponentStepScript(step deployExecutionStep, task DeployTask, host cmdbHostSnapshot) (string, error) {
+	plan, err := s.resolveComponentPlan(step, task, host)
+	if err != nil {
+		return "", err
+	}
+	if normalizeTaskAction(step.Action) == TaskActionUninstall {
+		return plan.UninstallScript, nil
+	}
+	return plan.InstallScript, nil
+}
+
 func (s *DeployService) renderExecutionStepScript(step deployExecutionStep, task DeployTask, host cmdbHostSnapshot) (string, error) {
 	if normalizeTaskAction(task.Action) == TaskActionRetire || normalizeTaskAction(step.Action) == TaskActionRetire {
 		return "", errors.New(errDeployTaskTemplateInvalid)
 	}
 	if step.StepType == TemplateStepTypeScript {
-		script := readDeployConfigString(step.StepConfig, "script")
-		if platformScripts := deployPlatformScripts(step.StepConfig); len(platformScripts) > 0 {
-			if selected := selectDeployPlatformScript(platformScripts, host.OS); selected != "" {
-				script = selected
-			}
-		}
-		if script == "" {
-			return "", errors.New(errDeployTaskTemplateInvalid)
-		}
-		return renderTemplateSnippet(script, buildDeployRenderContext(step, task, host))
+		return s.renderTemplateStepScript(step, task, host)
 	}
 	if isComponentType(step.StepType) {
-		plan, err := s.resolveComponentPlan(step, task, host)
-		if err != nil {
-			return "", err
-		}
-		if normalizeTaskAction(step.Action) == TaskActionUninstall {
-			return plan.UninstallScript, nil
-		}
-		return plan.InstallScript, nil
+		return s.renderComponentStepScript(step, task, host)
 	}
 	if step.Package.ID == 0 {
 		return "", errors.New(errDeployTaskTemplateInvalid)
@@ -5911,6 +5938,44 @@ func (s *DeployService) resolveInstallScript(pkg DeployPackage, task DeployTask)
 	return pkg.InstallCommand, nil
 }
 
+func nginxUninstallScript(serviceName, installRoot string) string {
+	if serviceName == "" {
+		serviceName = defaultNginxServiceName
+	}
+	if installRoot == "" {
+		installRoot = "/data/nginx"
+	}
+	return fmt.Sprintf(`set -e
+SERVICE_NAME="%s"
+INSTALL_ROOT="%s"
+systemctl stop "${SERVICE_NAME}" || true
+systemctl disable "${SERVICE_NAME}" || true
+rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
+systemctl daemon-reload
+rm -rf "$INSTALL_ROOT"
+id nginx >/dev/null 2>&1 && userdel nginx || true
+echo "Uninstall completed for ${SERVICE_NAME}"
+`, serviceName, installRoot)
+}
+
+func resolveNginxSourceDownload(sourceObjectKey, sourceURL string) (string, error) {
+	if sourceObjectKey == "" && sourceURL == "" {
+		return `if [ ! -f "$PKG_DIR/$TARBALL" ]; then
+  curl -fsSL -o "$PKG_DIR/$TARBALL" -- "https://nginx.org/download/$TARBALL"
+fi
+`, nil
+	}
+	if sourceURL == "" {
+		return "", errors.New(errDeployTaskPackageSourceMissing)
+	}
+	if err := validateDeploySourceURL(sourceURL); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(`SOURCE_URL=%s
+curl -fsSL -o "$PKG_DIR/$TARBALL" -- "$SOURCE_URL"
+`, shellQuoteSingle(sourceURL)), nil
+}
+
 func renderNginxSystemdScript(pkg DeployPackage, task DeployTask) (string, error) {
 	params := decodeJSONMap(task.TemplateParams)
 	action := normalizeTaskAction(task.Action)
@@ -5922,23 +5987,7 @@ func renderNginxSystemdScript(pkg DeployPackage, task DeployTask) (string, error
 		return "", errors.New(errDeployTaskTemplateParamsInvalid)
 	}
 	if action == TaskActionUninstall {
-		if serviceName == "" {
-			serviceName = defaultNginxServiceName
-		}
-		if installRoot == "" {
-			installRoot = "/data/nginx"
-		}
-		return fmt.Sprintf(`set -e
-SERVICE_NAME="%s"
-INSTALL_ROOT="%s"
-systemctl stop "${SERVICE_NAME}" || true
-systemctl disable "${SERVICE_NAME}" || true
-rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
-systemctl daemon-reload
-rm -rf "$INSTALL_ROOT"
-id nginx >/dev/null 2>&1 && userdel nginx || true
-echo "Uninstall completed for ${SERVICE_NAME}"
-`, serviceName, installRoot), nil
+		return nginxUninstallScript(serviceName, installRoot), nil
 	}
 	if action == TaskActionReinstall {
 		action = TaskActionUpgrade
@@ -5947,22 +5996,9 @@ echo "Uninstall completed for ${SERVICE_NAME}"
 	if version == "" {
 		return "", errors.New(errDeployTaskTemplateInvalid)
 	}
-	sourceDownload := ""
-	if sourceObjectKey != "" || sourceURL != "" {
-		if sourceURL == "" {
-			return "", errors.New(errDeployTaskPackageSourceMissing)
-		}
-		if err := validateDeploySourceURL(sourceURL); err != nil {
-			return "", err
-		}
-		sourceDownload = fmt.Sprintf(`SOURCE_URL=%s
-curl -fsSL -o "$PKG_DIR/$TARBALL" -- "$SOURCE_URL"
-`, shellQuoteSingle(sourceURL))
-	} else {
-		sourceDownload = fmt.Sprintf(`if [ ! -f "$PKG_DIR/$TARBALL" ]; then
-  curl -fsSL -o "$PKG_DIR/$TARBALL" -- "https://nginx.org/download/$TARBALL"
-fi
-`)
+	sourceDownload, err := resolveNginxSourceDownload(sourceObjectKey, sourceURL)
+	if err != nil {
+		return "", err
 	}
 	script := fmt.Sprintf(`set -e
 NGINX_VERSION="%s"

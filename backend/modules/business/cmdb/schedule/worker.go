@@ -426,16 +426,7 @@ type finalizeRunInput struct {
 	finishedAt   time.Time
 }
 
-func (s *Service) finalizeRun(ctx context.Context, input finalizeRunInput) error {
-	job, run, leaseVersion, leaseLost := input.job, input.run, input.leaseVersion, input.leaseLost
-	status, errorKey, results, finishedAt := input.status, input.errorKey, input.results, input.finishedAt
-	if leaseLost {
-		status = StatusFailed
-		errorKey = keyLeaseLost
-	}
-	successCount := 0
-	failedCount := 0
-	firstErrorKey := ""
+func summarizeHostResults(results []HostResult) (successCount, failedCount int, firstErrorKey string) {
 	for _, item := range results {
 		if item.Result == remoteaccess.ResultSuccess {
 			successCount++
@@ -446,27 +437,26 @@ func (s *Service) finalizeRun(ctx context.Context, input finalizeRunInput) error
 			firstErrorKey = item.ErrorKey
 		}
 	}
-	if len(results) == 0 && run.HostCount > 0 && status != StatusSuccess {
-		failedCount = run.HostCount
-	}
-	if errorKey == "" && firstErrorKey != "" {
-		errorKey = firstErrorKey
-	}
+	return successCount, failedCount, firstErrorKey
+}
+
+func applyFinalRunFields(run *Run, status, errorKey string, results []HostResult, finishedAt time.Time) {
 	duration := finishedAt.Sub(run.StartedAt).Milliseconds()
 	if duration < 0 {
 		duration = 0
 	}
 	run.Status = status
-	run.SuccessCount = successCount
-	run.FailedCount = failedCount
 	run.ErrorKey = errorKey
 	run.DurationMs = duration
 	run.HostResults = encodeHostResults(results)
 	finished := finishedAt.UTC()
 	run.FinishedAt = &finished
+}
+
+func (s *Service) finalizeRunTx(ctx context.Context, job *Job, run *Run, leaseVersion uint64, finishedAt time.Time) error {
 	writeCtx, cancel := writeContext(ctx)
 	defer cancel()
-	err := s.db.WithContext(writeCtx).Transaction(func(tx *gorm.DB) error {
+	return s.db.WithContext(writeCtx).Transaction(func(tx *gorm.DB) error {
 		// Lock the lease row so ownership and the final run/job writes are
 		// fenced atomically against a concurrent expiry takeover.
 		var lease Lease
@@ -501,6 +491,26 @@ func (s *Service) finalizeRun(ctx context.Context, input finalizeRunInput) error
 				"last_duration_ms": run.DurationMs,
 			}).Error
 	})
+}
+
+func (s *Service) finalizeRun(ctx context.Context, input finalizeRunInput) error {
+	job, run, leaseVersion, leaseLost := input.job, input.run, input.leaseVersion, input.leaseLost
+	status, errorKey, results, finishedAt := input.status, input.errorKey, input.results, input.finishedAt
+	if leaseLost {
+		status = StatusFailed
+		errorKey = keyLeaseLost
+	}
+	successCount, failedCount, firstErrorKey := summarizeHostResults(results)
+	if len(results) == 0 && run.HostCount > 0 && status != StatusSuccess {
+		failedCount = run.HostCount
+	}
+	if errorKey == "" && firstErrorKey != "" {
+		errorKey = firstErrorKey
+	}
+	run.SuccessCount = successCount
+	run.FailedCount = failedCount
+	applyFinalRunFields(run, status, errorKey, results, finishedAt)
+	err := s.finalizeRunTx(ctx, job, run, leaseVersion, finishedAt)
 	if errors.Is(err, errLeaseOwnershipLost) {
 		// Another holder already took over and reconciled this execution. Do
 		// not overwrite its run row or job summary; reflect the lost fence.

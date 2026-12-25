@@ -54,6 +54,59 @@ type CronSchedule struct {
 	dowWildcard bool
 }
 
+// parseCronStep splits one segment into its range part and step. A segment
+// without "/" has step 1 and hasStep false.
+func parseCronStep(segment string) (rangePart string, step int, hasStep, ok bool) {
+	rangePart = segment
+	step = 1
+	idx := strings.Index(segment, "/")
+	if idx < 0 {
+		return rangePart, step, false, true
+	}
+	if strings.Contains(segment[idx+1:], "/") {
+		return "", 0, true, false
+	}
+	rangePart = segment[:idx]
+	stepRaw := segment[idx+1:]
+	if rangePart == "" || !digitsOnly(stepRaw) {
+		return "", 0, true, false
+	}
+	parsedStep, err := strconv.Atoi(stepRaw)
+	if err != nil || parsedStep <= 0 {
+		return "", 0, true, false
+	}
+	return rangePart, parsedStep, true, true
+}
+
+func parseCronRange(rangePart string, lower, upper int) (int, int, bool) {
+	if rangePart == "*" {
+		return lower, upper, true
+	}
+	if strings.Contains(rangePart, "-") {
+		if strings.Count(rangePart, "-") != 1 {
+			return 0, 0, false
+		}
+		parts := strings.SplitN(rangePart, "-", 2)
+		if !digitsOnly(parts[0]) || !digitsOnly(parts[1]) {
+			return 0, 0, false
+		}
+		a, errA := strconv.Atoi(parts[0])
+		b, errB := strconv.Atoi(parts[1])
+		if errA != nil || errB != nil || a < lower || b > upper || a > b {
+			return 0, 0, false
+		}
+		return a, b, true
+	}
+	if !digitsOnly(rangePart) {
+		return 0, 0, false
+	}
+	value, err := strconv.Atoi(rangePart)
+	if err != nil || value < lower || value > upper {
+		return 0, 0, false
+	}
+	return value, value, true
+}
+
 func parseCronField(raw string, lower, upper int) (uint64, error) {
 	if raw == "" {
 		return 0, errors.New(keyCronInvalid)
@@ -63,56 +116,18 @@ func parseCronField(raw string, lower, upper int) (uint64, error) {
 		if segment == "" {
 			return 0, errors.New(keyCronInvalid)
 		}
-		rangePart := segment
-		step := 1
-		hasStep := false
-		if idx := strings.Index(segment, "/"); idx >= 0 {
-			if strings.Contains(segment[idx+1:], "/") {
-				return 0, errors.New(keyCronInvalid)
-			}
-			hasStep = true
-			rangePart = segment[:idx]
-			stepRaw := segment[idx+1:]
-			if rangePart == "" || !digitsOnly(stepRaw) {
-				return 0, errors.New(keyCronInvalid)
-			}
-			parsedStep, err := strconv.Atoi(stepRaw)
-			if err != nil || parsedStep <= 0 {
-				return 0, errors.New(keyCronInvalid)
-			}
-			step = parsedStep
+		rangePart, step, hasStep, ok := parseCronStep(segment)
+		if !ok {
+			return 0, errors.New(keyCronInvalid)
 		}
-		start, end := 0, 0
-		switch {
-		case rangePart == "*":
-			start, end = lower, upper
-		case strings.Contains(rangePart, "-"):
-			if strings.Count(rangePart, "-") != 1 {
-				return 0, errors.New(keyCronInvalid)
-			}
-			parts := strings.SplitN(rangePart, "-", 2)
-			if !digitsOnly(parts[0]) || !digitsOnly(parts[1]) {
-				return 0, errors.New(keyCronInvalid)
-			}
-			a, errA := strconv.Atoi(parts[0])
-			b, errB := strconv.Atoi(parts[1])
-			if errA != nil || errB != nil || a < lower || b > upper || a > b {
-				return 0, errors.New(keyCronInvalid)
-			}
-			start, end = a, b
-		default:
-			if hasStep {
-				// The minimal grammar allows steps only on * or a-b ranges.
-				return 0, errors.New(keyCronInvalid)
-			}
-			if !digitsOnly(rangePart) {
-				return 0, errors.New(keyCronInvalid)
-			}
-			value, err := strconv.Atoi(rangePart)
-			if err != nil || value < lower || value > upper {
-				return 0, errors.New(keyCronInvalid)
-			}
-			start, end = value, value
+		isRangeOrWildcard := rangePart == "*" || strings.Contains(rangePart, "-")
+		if hasStep && !isRangeOrWildcard {
+			// The minimal grammar allows steps only on * or a-b ranges.
+			return 0, errors.New(keyCronInvalid)
+		}
+		start, end, ok := parseCronRange(rangePart, lower, upper)
+		if !ok {
+			return 0, errors.New(keyCronInvalid)
 		}
 		for value := start; value <= end; value += step {
 			set |= uint64(1) << (value & 63)

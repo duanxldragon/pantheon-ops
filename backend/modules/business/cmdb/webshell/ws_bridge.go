@@ -217,7 +217,7 @@ readLoop:
 			if recording != nil {
 				recording.OnResize(time.Since(recordedAt), message.Cols, message.Rows)
 			}
-			if resizeErr := shell.Resize(message.Cols, message.Rows); resizeErr != nil {
+			if shell.Resize(message.Cols, message.Rows) != nil {
 				break readLoop
 			}
 		case "ping":

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/pkg/sftp"
+	"golang.org/x/crypto/ssh"
 )
 
 const (
@@ -174,6 +175,46 @@ func (p *FileProvider) release(actor string) {
 	}
 }
 
+func openSFTPClient(ctx context.Context, client *ssh.Client) (*sftp.Client, string, error) {
+	var closeOnce sync.Once
+	closeTransport := func() {
+		closeOnce.Do(func() {
+			_ = client.Close()
+		})
+	}
+	// Cancellation/disconnect must interrupt SFTP client initialization and
+	// RealPath as well as later operations. The callback only touches the
+	// transport, so it never races with assignment of the SFTP client.
+	stopCancel := context.AfterFunc(ctx, closeTransport)
+	sftpClient, err := sftp.NewClient(client)
+	if err != nil {
+		stopCancel()
+		closeTransport()
+		// The connection deadline can fire a few microseconds before the
+		// context timer updates ctx.Err(); classify the timeout on err too.
+		if classified := classifyContextError(ctx, err); classified != nil {
+			return nil, "", classified
+		}
+		return nil, "", ErrConnectionFailed
+	}
+	root, err := sftpClient.RealPath(".")
+	if err != nil {
+		stopCancel()
+		_ = sftpClient.Close()
+		closeTransport()
+		if classified := classifyContextError(ctx, err); classified != nil {
+			return nil, "", classified
+		}
+		return nil, "", mapRemoteError(err)
+	}
+	if !stopCancel() && ctx.Err() != nil {
+		_ = sftpClient.Close()
+		closeTransport()
+		return nil, "", classifyContextError(ctx, ctx.Err())
+	}
+	return sftpClient, root, nil
+}
+
 func openSFTPFileSystem(ctx context.Context, target Target, credential Credential, limits Limits) (openedFileSystem, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -202,45 +243,18 @@ func openSFTPFileSystem(ctx context.Context, target Target, credential Credentia
 			_ = client.Close()
 		})
 	}
-	// Cancellation/disconnect must interrupt SFTP client initialization and
-	// RealPath as well as later operations. The callback only touches the
-	// transport, so it never races with assignment of the SFTP client.
-	stopCancel := context.AfterFunc(ctx, closeTransport)
-	sftpClient, err := sftp.NewClient(client)
+	sftpClient, root, err := openSFTPClient(ctx, client)
 	if err != nil {
-		stopCancel()
 		closeTransport()
-		// The connection deadline can fire a few microseconds before the
-		// context timer updates ctx.Err(); classify the timeout on err too.
-		if classified := classifyContextError(ctx, err); classified != nil {
-			return openedFileSystem{}, classified
-		}
-		return openedFileSystem{}, ErrConnectionFailed
-	}
-	root, err := sftpClient.RealPath(".")
-	if err != nil {
-		stopCancel()
-		_ = sftpClient.Close()
-		closeTransport()
-		if classified := classifyContextError(ctx, err); classified != nil {
-			return openedFileSystem{}, classified
-		}
-		return openedFileSystem{}, mapRemoteError(err)
-	}
-	if !stopCancel() && ctx.Err() != nil {
-		_ = sftpClient.Close()
-		closeTransport()
-		return openedFileSystem{}, classifyContextError(ctx, ctx.Err())
-	}
-	if ctx.Err() != nil {
-		_ = sftpClient.Close()
-		closeTransport()
-		return openedFileSystem{}, classifyContextError(ctx, ctx.Err())
+		return openedFileSystem{}, err
 	}
 	cleanRoot := cleanAbsolute(root)
-	if cleanRoot == "" {
+	if cleanRoot == "" || ctx.Err() != nil {
 		_ = sftpClient.Close()
 		closeTransport()
+		if ctx.Err() != nil {
+			return openedFileSystem{}, classifyContextError(ctx, ctx.Err())
+		}
 		return openedFileSystem{}, ErrConnectionFailed
 	}
 	return openedFileSystem{
@@ -386,7 +400,6 @@ func newOpenedError(err error) (string, string) {
 }
 
 type withFSInput struct {
-	ctx                    context.Context
 	target                 Target
 	actor                  string
 	kind                   string
@@ -397,8 +410,8 @@ type withFSInput struct {
 	fn                     func(opCtx context.Context, fs remoteFS, root string) (int64, error)
 }
 
-func (p *FileProvider) withFS(input withFSInput) (int64, error) {
-	ctx, target, actor, kind := input.ctx, input.target, input.actor, input.kind
+func (p *FileProvider) withFS(ctx context.Context, input withFSInput) (int64, error) {
+	target, actor, kind := input.target, input.actor, input.kind
 	eventPath, eventTargetPath := input.eventPath, input.eventTargetPath
 	timeout, cancelClosesConnection, fn := input.timeout, input.cancelClosesConnection, input.fn
 	if p == nil {
@@ -474,7 +487,7 @@ func (p *FileProvider) List(ctx context.Context, target Target, actor, virtualPa
 		return FileList{}, normErr
 	}
 	var result FileList
-	_, err = p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: "files.list",
+	_, err = p.withFS(ctx, withFSInput{target: target, actor: actor, kind: "files.list",
 		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
 		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			canonical, err := resolveExisting(fs, root, normalized)
@@ -739,7 +752,7 @@ func (p *FileProvider) Upload(ctx context.Context, target Target, actor, virtual
 	var uploaded FileInfo
 	var tempToClean string
 	committedUpload := false
-	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpUpload,
+	_, err := p.withFS(ctx, withFSInput{target: target, actor: actor, kind: fileOpUpload,
 		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileTransferTimeout, cancelClosesConnection: true,
 		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			if sizeHint > p.limits.MaxUploadBytes {
@@ -985,7 +998,7 @@ func (p *FileProvider) Mkdir(ctx context.Context, target Target, actor, virtualP
 		p.recordInvalidPath(ctx, target, actor, fileOpMkdir, normalized, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpMkdir,
+	_, err := p.withFS(ctx, withFSInput{target: target, actor: actor, kind: fileOpMkdir,
 		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
 		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()
@@ -1026,7 +1039,7 @@ func (p *FileProvider) Rename(ctx context.Context, target Target, actor, fromPat
 		p.recordInvalidPath(ctx, target, actor, fileOpRename, fromNorm, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpRename,
+	_, err := p.withFS(ctx, withFSInput{target: target, actor: actor, kind: fileOpRename,
 		eventPath: fromNorm, eventTargetPath: toNorm, timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
 		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()
@@ -1075,7 +1088,7 @@ func (p *FileProvider) Delete(ctx context.Context, target Target, actor, virtual
 		p.recordInvalidPath(ctx, target, actor, fileOpDelete, normalized, ErrFileInvalidPath)
 		return ErrFileInvalidPath
 	}
-	_, err := p.withFS(withFSInput{ctx: ctx, target: target, actor: actor, kind: fileOpDelete,
+	_, err := p.withFS(ctx, withFSInput{target: target, actor: actor, kind: fileOpDelete,
 		eventPath: normalized, eventTargetPath: "", timeout: p.limits.FileOpTimeout, cancelClosesConnection: true,
 		fn: func(opCtx context.Context, fs remoteFS, root string) (int64, error) {
 			p.mutationMu.Lock()

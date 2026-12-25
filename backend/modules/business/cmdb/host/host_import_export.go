@@ -302,6 +302,26 @@ func parseHostImportRow(
 	scopesByCode map[string]bizcap.BizScopeRef,
 	dataScope *common.DataScopeReq,
 ) hostImportRow {
+	row := parseHostImportIdentity(record, headerIndex, rowNumber, result)
+	parseHostImportCapacity(record, headerIndex, rowNumber, result, &row)
+	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
+	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
+	deptID := parseHostImportInt(
+		impexp.ReadCSVField(record, headerIndex, "deptId"),
+		rowNumber,
+		"deptId",
+		result,
+	)
+	applyHostImportDept(deptID, rowNumber, dataScope, &row, result)
+	if row.Status != "" {
+		if _, ok := hostImportStatuses[row.Status]; !ok {
+			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.host.statusInvalid")
+		}
+	}
+	return row
+}
+
+func parseHostImportIdentity(record []string, headerIndex map[string]int, rowNumber int, result *impexp.ImportResult) hostImportRow {
 	row := hostImportRow{
 		RowNumber: rowNumber,
 		Hostname:  strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "hostname")),
@@ -313,7 +333,6 @@ func parseHostImportRow(
 		Remark:    strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "remark")),
 		Labels:    []LabelEntry{},
 	}
-
 	if row.Hostname == "" {
 		impexp.AppendImportError(result, rowNumber, "hostname", "business.cmdb.host.hostnameRequired")
 	}
@@ -329,7 +348,18 @@ func parseHostImportRow(
 			impexp.AppendImportError(result, rowNumber, "ip", importErrParamInvalidKey)
 		}
 	}
+	row.Labels = parseHostImportLabels(
+		impexp.ReadCSVField(record, headerIndex, "labels"),
+		rowNumber,
+		result,
+	)
+	if err := validateHostLabels(row.Labels); err != nil {
+		impexp.AppendImportError(result, rowNumber, "labels", importErrParamInvalidKey)
+	}
+	return row
+}
 
+func parseHostImportCapacity(record []string, headerIndex map[string]int, rowNumber int, result *impexp.ImportResult, row *hostImportRow) {
 	sshPortRaw := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "sshPort"))
 	if sshPortRaw == "" {
 		row.SSHPort = 22
@@ -367,32 +397,6 @@ func parseHostImportRow(
 	if !isFiniteNonNegative(row.DiskGB) {
 		impexp.AppendImportError(result, rowNumber, "diskGb", importErrParamInvalidKey)
 	}
-	row.Labels = parseHostImportLabels(
-		impexp.ReadCSVField(record, headerIndex, "labels"),
-		rowNumber,
-		result,
-	)
-	if err := validateHostLabels(row.Labels); err != nil {
-		impexp.AppendImportError(result, rowNumber, "labels", importErrParamInvalidKey)
-	}
-
-	scopeCode := strings.TrimSpace(impexp.ReadCSVField(record, headerIndex, "businessScopeCode"))
-	applyHostImportScope(scopeCode, rowNumber, scopesByCode, &row, result)
-
-	deptID := parseHostImportInt(
-		impexp.ReadCSVField(record, headerIndex, "deptId"),
-		rowNumber,
-		"deptId",
-		result,
-	)
-	applyHostImportDept(deptID, rowNumber, dataScope, &row, result)
-
-	if row.Status != "" {
-		if _, ok := hostImportStatuses[row.Status]; !ok {
-			impexp.AppendImportError(result, rowNumber, "status", "business.cmdb.host.statusInvalid")
-		}
-	}
-	return row
 }
 
 func validateHostImportScalarFields(row *hostImportRow, rowNumber int, result *impexp.ImportResult) {

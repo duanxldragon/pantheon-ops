@@ -318,7 +318,7 @@ export default function CmdbFileManagerModal({
           signal: controller.signal,
           onProgress: (progress) => {
             setDownloadState((prev) => {
-              if (!prev || prev.controller !== controller) {
+              if (prev?.controller !== controller) {
                 return prev;
               }
               return { ...prev, loaded: progress.loaded, total: progress.total || entry.size };

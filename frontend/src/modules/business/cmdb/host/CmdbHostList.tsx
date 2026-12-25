@@ -591,7 +591,12 @@ export default function CmdbHostList() {
       const successNames: string[] = [];
       const failedLines: string[] = [];
       const translateDeleteReason = (reason: unknown) => {
-        const raw = reason instanceof Error ? reason.message : (typeof reason === 'string' ? reason : '');
+        let raw = '';
+        if (reason instanceof Error) {
+          raw = reason.message;
+        } else if (typeof reason === 'string') {
+          raw = reason;
+        }
         if (raw === 'permission.denied') {
           return t('business.cmdb.host.action.permissionDenied');
         }

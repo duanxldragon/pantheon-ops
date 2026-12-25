@@ -144,7 +144,7 @@ func InitCmdbRemoteAccess(
 	schedulerDone := make(chan struct{})
 	go func() {
 		defer close(schedulerDone)
-		scheduleService.RunLoop(scheduler.ctx, schedule.DefaultTickInterval)
+		scheduleService.RunLoop(scheduler.ctx(), schedule.DefaultTickInterval)
 	}()
 	contracts.RegisterShutdownHook("cmdb-schedule-scheduler", func(ctx context.Context) error {
 		scheduler.stop()
@@ -159,7 +159,7 @@ func InitCmdbRemoteAccess(
 	retentionDone := make(chan struct{})
 	go func() {
 		defer close(retentionDone)
-		recordingService.RunRetention(retention.ctx, time.Hour)
+		recordingService.RunRetention(retention.ctx(), time.Hour)
 	}()
 	contracts.RegisterShutdownHook("cmdb-recording-retention", func(ctx context.Context) error {
 		retention.stop()
@@ -174,13 +174,20 @@ func InitCmdbRemoteAccess(
 }
 
 type backgroundLoop struct {
-	ctx    context.Context
+	ctxFn  func() context.Context
 	cancel context.CancelFunc
 }
 
 func newBackgroundLoop() *backgroundLoop {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &backgroundLoop{ctx: ctx, cancel: cancel}
+	return &backgroundLoop{ctxFn: func() context.Context { return ctx }, cancel: cancel}
+}
+
+func (b *backgroundLoop) ctx() context.Context {
+	if b == nil || b.ctxFn == nil {
+		return context.Background()
+	}
+	return b.ctxFn()
 }
 
 func (b *backgroundLoop) stop() {

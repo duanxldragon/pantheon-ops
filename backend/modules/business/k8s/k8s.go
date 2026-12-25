@@ -158,7 +158,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	var fallbackCtx context.Context
 	if options.Lifecycle == nil {
 		fallback := newFallbackBackgroundContext()
-		fallbackCtx = fallback.ctx
+		fallbackCtx = fallback.ctx()
 		hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
 		contracts.RegisterShutdownHook(hookName, func(context.Context) error {
 			fallback.stop()
@@ -402,13 +402,20 @@ func newDBOwnerActiveChecker(db *gorm.DB) *dbOwnerActiveChecker {
 // fallbackBackgroundContext owns the cancelable context used by background
 // loops when the composition root did not supply an external lifecycle.
 type fallbackBackgroundContext struct {
-	ctx    context.Context
+	ctxFn  func() context.Context
 	cancel context.CancelFunc
 }
 
 func newFallbackBackgroundContext() *fallbackBackgroundContext {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &fallbackBackgroundContext{ctx: ctx, cancel: cancel}
+	return &fallbackBackgroundContext{ctxFn: func() context.Context { return ctx }, cancel: cancel}
+}
+
+func (f *fallbackBackgroundContext) ctx() context.Context {
+	if f == nil || f.ctxFn == nil {
+		return context.Background()
+	}
+	return f.ctxFn()
 }
 
 func (f *fallbackBackgroundContext) stop() {
