@@ -386,13 +386,15 @@
     "test:smoke:business:deploy:api",
     "test:smoke:business:deploy:visual",
     "test:smoke:business:deploy:acceptance",
+    "test:smoke:business:acceptance-115",
     "test:smoke:business:deploy:experience",
     "test:smoke:business:observability",
     "test:smoke:business:observability:live",
     "test:smoke:business:service",
     "test:smoke:business:k8s",
     "test:smoke:business:k8s:backup",
-    "test:smoke:business:k8s:live"
+    "test:smoke:business:k8s:live",
+    "test:smoke:business:module-governance"
   ],
   "businessMigrations": [
     "backend/modules/business/bizscope/migrations/000040_biz_business_environment.down.sql",
