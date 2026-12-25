@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "bacc62af86b44d0973001529f23f885342642659",
+  "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -172,11 +172,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "b33b5739e747162a9b10f04fa809e671d1c7b7cd2070e6eff3c7b7476731e89d"
+      "sha256": "315cdaa9352eb0a9c1630d83c0c7815ca214b4d944e8334c124162dbf99f5e36"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "1f5581ffdaaeeb1ec5c3aeb944533ea5194ed10a24d4a7f2258e0e58808b04e1"
+      "sha256": "81f68a6a82c5c39bbfa4110f7b6086189eb5cab7c20671d6abc783464299aeb4"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -17043,6 +17043,18 @@
       "sha256": "75c0f1a321bba0ed037760f979cfdf0b4e73f4c899c866dc23bce3fb2366a8a0"
     },
     {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json",
+      "sha256": "bb8abf3cbc902b97bc313995c04ee23ef6539e289c039a819bb282d2c9231422"
+    },
+    {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+      "sha256": "1af14e807c40ed8968ee6ee7d8583647c50e9d4d8590ae834a219d079ca4c736"
+    },
+    {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+      "sha256": "43c70f6ff7c8bb841bf3ca3ead1ed12115811076d8d3313670f68bc608e960c2"
+    },
+    {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
       "sha256": "22e136bc2ae442bc675f9fa631e4c5e6d74e0121fc1634017ddf40ce6dfddda6"
     },
@@ -18788,7 +18800,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
-      "sha256": "3ce43cd789109a4d85bb32c6bbfbacffb119a248b4c23fa572dd6e6babceb38f"
+      "sha256": "672f45b867d819bb55d6b5a1ef39e2b3c940d3f1aaa18e1673936c71992ee78a"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -19148,11 +19160,11 @@
     },
     {
       "path": "README.en.md",
-      "sha256": "c474b731a48a527f95585e094883348be322eecc2f2a919f0165847b69e52b68"
+      "sha256": "0e44972d115ba9c57daa9dbea46cc7678d694dc5c375b12e579e5bc956521c82"
     },
     {
       "path": "README.md",
-      "sha256": "de7cdd4036ec066ddeb345c3ba02eae369b8014bf2d175e6cef56b1dd90faa02"
+      "sha256": "bbaf88f6aa83e7680ac29e3210b44d78a0811bc047c953a5edba61c939f3667e"
     },
     {
       "path": "RELEASE_NOTES_v1.2.0.md",
@@ -21368,7 +21380,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module.go",
-      "sha256": "aa88f3da140cc647aa24167b908701ac964b490c6315d71652eb1c6334af80eb"
+      "sha256": "ee44de9846701ccbf24c5ac516bae7009d8a6e4d7775a09ba89104153e4aaee2"
     },
     {
       "path": "backend/modules/business/opsinit/module_plan.go",
@@ -21884,19 +21896,19 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.en.md",
-      "sha256": "0e14ec88f8962965d6342b05448486da39fcefdd4856178229a2737794421944"
+      "sha256": "327618e05777538fe9a1ba0aca83fc553d1e3a27bbe690babcfeb63b8af06d24"
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "78fbcde1d5b0ee4574fdaab92c6b33cf05e7e42d3a235fd1c07c511a836ad18c"
+      "sha256": "47dcae373544292bf39c90aff73809a383e9589846bf109caee8b07cadf03574"
     },
     {
       "path": "docs/README.en.md",
-      "sha256": "a8df5352f132022850222f84a22ef5c275e21da1caaf80e9e695dc13ce1f40aa"
+      "sha256": "ba73321b3dfc0666c94fab9fc2b29e561bdc582acef471d88c52a2a45e345f05"
     },
     {
       "path": "docs/README.md",
-      "sha256": "aa98e3be60535893dd31faade3c8b02fb541ac9cb8b6340ac76d5771e9959bb8"
+      "sha256": "a946d0df568a87b9cbb535240e0da0d5e7aea59031272be0cd614cecff653be6"
     },
     {
       "path": "docs/TASK_PACKET_OPS_TEMPLATE.en.md",
@@ -23256,7 +23268,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
-      "sha256": "ba1b179cba40133502e550fc9ebae863367b5122a6a7bab18772f18d606f3410"
+      "sha256": "42c6e15e4b2eb77b11e50cf3ed947770a5c07b9ee6f9b3b4810a689fd84666f8"
     },
     {
       "path": "docs/harness/tasks/README.md",
@@ -23628,7 +23640,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "aa46a8a5f676ea217ab7653c4e3f404055c48f2a7418e6400a4a782a5b87646e"
+      "sha256": "c4c1045b9098dba36774f688e37969ce12a0773b1ee6828ff3bf0dcf49751aee"
     },
     {
       "path": "frontend/README.en.md",

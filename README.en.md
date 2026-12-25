@@ -8,11 +8,11 @@ Pantheon Ops is an operations business product built on [Pantheon Base](https://
 
 | Item | Current value |
 | --- | --- |
-| Ops product version ([`VERSION`](./VERSION)) | `0.26.7` |
-| Consumed official Base release | `pantheon-base-v0.26.7` (release line `release/0.26`) |
-| Consumed Base commit | `bacc62af86b44d0973001529f23f885342642659` (locked 2026-12-25) |
+| Ops product version ([`VERSION`](./VERSION)) | `0.26.8` |
+| Consumed official Base release | `pantheon-base-v0.26.8` (release line `release/0.26`) |
+| Consumed Base commit | `1bbf57854b89941bfa7178285e05b07423743adb` (locked 2026-12-25) |
 | Lock file | [`foundation-release.lock.json`](./foundation-release.lock.json) (`releaseVersion`, `baseCommit`, asset and shared-path SHA-256 are authoritative) |
-| Base change history | [Base release notes index](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.en.md) / [v0.26.7](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.7.md) |
+| Base change history | [Base release notes index](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.en.md) / [v0.26.8](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.8.md) |
 | Inheritance guide | [`docs/PROJECT_INHERITANCE.en.md`](./docs/PROJECT_INHERITANCE.en.md) (upgrade, rebuild, ownership and verification gates) |
 
 `VERSION` must match the numeric value of the lock file's `releaseVersion`. To upgrade Base, fetch and verify the official assets with `npm run fetch:base-release -- --release pantheon-base-vX.Y.Z`, then rebuild with `npm run rebuild:from-base`. Do not copy Base files by hand.

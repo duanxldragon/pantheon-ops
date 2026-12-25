@@ -6,10 +6,11 @@
 
 ## 评审范围
 
-- 官方 `pantheon-base-v0.26.7` Foundation Release 消费：`foundation-release.lock.json` 锁定 `bacc62af86b44d0973001529f23f885342642659`，4 个资产 SHA-256 已校验；`VERSION=0.26.7`。
+- 官方 `pantheon-base-v0.26.8` Foundation Release 消费：`foundation-release.lock.json` 锁定 `1bbf57854b89941bfa7178285e05b07423743adb`，4 个资产 SHA-256 已校验；`VERSION=0.26.8`。初版 v0.26.7 在 PR #310 CI 暴露跨层导入边界；Base v0.26.8 提供 `backend/pkg/contracts` i18n 钩子后 Ops 已切换。
 - 文档：README 中英文明确写出消费版本、提交、锁文件、能力边界、品牌、快速开始与门禁；继承说明与文档索引同步。
-- 品牌：Logo 为 Ops-only 资产路径，不覆盖 Base；seed 只替换缺失/Base 默认值，保留管理员自定义；调用 Base 缓存刷新。
+- 品牌：Logo 为 Ops-only 资产路径，不覆盖 Base；seed 只替换缺失/Base 默认值，保留管理员自定义；调用 `contracts.ReloadI18nDefaultCache()` 刷新缓存；`contracts.BuiltinI18nLocaleValue()` 识别 Base 默认行。
 - i18n：前端使用键、合并语言包、内置快照与业务 locale JSON 五语言无遗漏；后端字面量扫描候选作为已知后续项记录。
+- CI 修复：`opsinit` 不再导入 `backend/modules/system/i18n`；品牌翻译表改为 5 语言矩阵，消除 50 行重复表项。
 
 ## Findings
 
@@ -47,19 +48,23 @@
   "verified": {
     "foundationLock": {
       "status": "closed",
-      "notes": "pantheon-base-v0.26.7 / bacc62af86b44d0973001529f23f885342642659; VERSION=0.26.7; 4 release assets verified; bundle 79d66d24...c76c; repo.tar 4d8c2fae...d095."
+      "notes": "pantheon-base-v0.26.8 / 1bbf57854b89941bfa7178285e05b07423743adb; VERSION=0.26.8; 4 release assets verified; bundle bdac6037...4ecf; repo.tar 655d464f...4f57."
     },
     "overlayAndDrift": {
       "status": "closed",
-      "notes": "clean rebuild 6295 owned/generated; overlay 60 paths PASS; shared drift 963/953/10 allowlisted/52 migrations; shared design contract lock v0.26.7; inheritance contract 0 findings."
+      "notes": "clean rebuild 6298 owned/generated; overlay 60 paths PASS; shared drift 965/955/10 allowlisted/52 migrations; shared design contract lock v0.26.8; inheritance contract 0 findings."
+    },
+    "boundaryAndDuplication": {
+      "status": "closed",
+      "notes": "Ops boundary check 0 findings after contract hooks; brand seed matrix refactor removes repeated table rows; Base v0.26.8 cross-layer contract bridge published."
     },
     "brandingAndI18n": {
       "status": "closed",
-      "notes": "Ops-only logo asset declared; opsinit seed sets site.name/site.logo and 5-locale login/brand copy preserving custom rows; go test opsinit PASS; audit-i18n-locales missing=0 for all five locales (keys=6585); tsc -b and npm run build PASS."
+      "notes": "Ops-only logo asset declared; opsinit seed sets site.name/site.logo and 5-locale login/brand copy preserving custom rows; go test ./pkg/contracts ./modules/business/opsinit PASS; audit-i18n-locales missing=0 for all five locales (keys=6585); tsc -b and npm run build PASS."
     },
     "docs": {
       "status": "closed",
-      "notes": "README and docs index/inheritance state pantheon-base-v0.26.7 and base commit explicitly; frontmatter/encoding/structure/task-packet checks PASS."
+      "notes": "README and docs index/inheritance state pantheon-base-v0.26.8 and base commit explicitly; frontmatter/encoding/structure/task-packet checks PASS."
     }
   },
   "linkage": {

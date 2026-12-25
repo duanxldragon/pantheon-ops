@@ -4,7 +4,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/system/i18n"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -115,57 +114,90 @@ type opsBrandI18nSeed struct {
 
 // opsBrandI18nSeeds override Base brand copy only when the stored row is
 // missing or still equals the Base built-in default; operator customizations stay intact.
-var opsBrandI18nSeeds = []opsBrandI18nSeed{
-	{Locale: "zh-CN", Key: "app.name", Value: opsBrandName},
-	{Locale: "zh-CN", Key: "app.footer", Value: "Pantheon Ops · 运维业务工作台"},
-	{Locale: "zh-CN", Key: "auth.login.entryTag", Value: "统一运维入口"},
-	{Locale: "zh-CN", Key: "auth.login.consoleLabel", Value: "运维认证控制台"},
-	{Locale: "zh-CN", Key: "auth.login.visualTitle", Value: "运维业务统一工作台"},
-	{Locale: "zh-CN", Key: "auth.login.visualDesc", Value: "连接业务域、服务目录与基础设施，统一管理 CMDB、部署、Kubernetes 与可观测性，让运维变更可追溯、可恢复、可验证。"},
-	{Locale: "zh-CN", Key: "auth.login.feature.modules", Value: "CMDB 与资产服务目录"},
-	{Locale: "zh-CN", Key: "auth.login.feature.security", Value: "受控部署与集群变更"},
-	{Locale: "zh-CN", Key: "auth.login.feature.i18n", Value: "多语言运维体验"},
-	{Locale: "zh-CN", Key: "auth.login.subtitle", Value: "登录后进入运维工作台，统一管理业务域、服务目录、主机资源与部署任务。"},
-	{Locale: "en-US", Key: "app.name", Value: opsBrandName},
-	{Locale: "en-US", Key: "app.footer", Value: "Pantheon Ops · Operations Business Console"},
-	{Locale: "en-US", Key: "auth.login.entryTag", Value: "Unified Ops Entry"},
-	{Locale: "en-US", Key: "auth.login.consoleLabel", Value: "Ops Auth Console"},
-	{Locale: "en-US", Key: "auth.login.visualTitle", Value: "Unified Operations Workspace"},
-	{Locale: "en-US", Key: "auth.login.visualDesc", Value: "Connect business scopes, service catalogs, and infrastructure. Manage CMDB, deployments, Kubernetes, and observability with traceable, recoverable, and verifiable operations."},
-	{Locale: "en-US", Key: "auth.login.feature.modules", Value: "CMDB & Service Catalog"},
-	{Locale: "en-US", Key: "auth.login.feature.security", Value: "Controlled Deployments & Cluster Changes"},
-	{Locale: "en-US", Key: "auth.login.feature.i18n", Value: "Multilingual Operations Experience"},
-	{Locale: "en-US", Key: "auth.login.subtitle", Value: "Sign in to the operations workspace to manage business scopes, service catalogs, hosts, and deployment tasks."},
-	{Locale: "ja-JP", Key: "app.name", Value: opsBrandName},
-	{Locale: "ja-JP", Key: "app.footer", Value: "Pantheon Ops · 運用業務ワークスペース"},
-	{Locale: "ja-JP", Key: "auth.login.entryTag", Value: "統合運用入口"},
-	{Locale: "ja-JP", Key: "auth.login.consoleLabel", Value: "運用認証コンソール"},
-	{Locale: "ja-JP", Key: "auth.login.visualTitle", Value: "運用業務統合ワークスペース"},
-	{Locale: "ja-JP", Key: "auth.login.visualDesc", Value: "ビジネスドメイン、サービスカタログ、インフラを接続し、CMDB、デプロイ、Kubernetes、可観測性を統合管理します。運用変更を追跡・復旧・検証可能にします。"},
-	{Locale: "ja-JP", Key: "auth.login.feature.modules", Value: "CMDB と資産サービスカタログ"},
-	{Locale: "ja-JP", Key: "auth.login.feature.security", Value: "制御されたデプロイとクラスタ変更"},
-	{Locale: "ja-JP", Key: "auth.login.feature.i18n", Value: "多言語運用エクスペリエンス"},
-	{Locale: "ja-JP", Key: "auth.login.subtitle", Value: "サインインして運用ワークスペースに入り、ビジネスドメイン、サービスカタログ、ホストリソース、デプロイタスクを管理します。"},
-	{Locale: "ko-KR", Key: "app.name", Value: opsBrandName},
-	{Locale: "ko-KR", Key: "app.footer", Value: "Pantheon Ops · 운영 비즈니스 콘솔"},
-	{Locale: "ko-KR", Key: "auth.login.entryTag", Value: "통합 운영 진입점"},
-	{Locale: "ko-KR", Key: "auth.login.consoleLabel", Value: "운영 인증 콘솔"},
-	{Locale: "ko-KR", Key: "auth.login.visualTitle", Value: "운영 비즈니스 통합 워크스페이스"},
-	{Locale: "ko-KR", Key: "auth.login.visualDesc", Value: "비즈니스 도메인, 서비스 카탈로그, 인프라를 연결하고 CMDB, 배포, Kubernetes, 관측성을 통합 관리합니다. 운영 변경을 추적, 복구, 검증할 수 있습니다."},
-	{Locale: "ko-KR", Key: "auth.login.feature.modules", Value: "CMDB 및 자산 서비스 카탈로그"},
-	{Locale: "ko-KR", Key: "auth.login.feature.security", Value: "통제된 배포 및 클러스터 변경"},
-	{Locale: "ko-KR", Key: "auth.login.feature.i18n", Value: "다국어 운영 경험"},
-	{Locale: "ko-KR", Key: "auth.login.subtitle", Value: "로그인하여 운영 워크스페이스에서 비즈니스 도메인, 서비스 카탈로그, 호스트 리소스, 배포 작업을 관리하세요."},
-	{Locale: "fr-FR", Key: "app.name", Value: opsBrandName},
-	{Locale: "fr-FR", Key: "app.footer", Value: "Pantheon Ops · Console métier d’exploitation"},
-	{Locale: "fr-FR", Key: "auth.login.entryTag", Value: "Entrée unifiée d’exploitation"},
-	{Locale: "fr-FR", Key: "auth.login.consoleLabel", Value: "Console d’authentification Ops"},
-	{Locale: "fr-FR", Key: "auth.login.visualTitle", Value: "Espace de travail unifié des opérations"},
-	{Locale: "fr-FR", Key: "auth.login.visualDesc", Value: "Reliez les domaines métier, les catalogues de services et l’infrastructure. Gérez le CMDB, les déploiements, Kubernetes et l’observabilité avec des opérations traçables, récupérables et vérifiables."},
-	{Locale: "fr-FR", Key: "auth.login.feature.modules", Value: "CMDB et catalogue de services"},
-	{Locale: "fr-FR", Key: "auth.login.feature.security", Value: "Déploiements et changements de cluster contrôlés"},
-	{Locale: "fr-FR", Key: "auth.login.feature.i18n", Value: "Expérience d’exploitation multilingue"},
-	{Locale: "fr-FR", Key: "auth.login.subtitle", Value: "Connectez-vous à l’espace d’exploitation pour gérer les domaines métier, les catalogues de services, les hôtes et les tâches de déploiement."},
+var opsBrandLocaleOrder = [...]string{"zh-CN", "en-US", "ja-JP", "ko-KR", "fr-FR"}
+
+type opsBrandTranslation struct {
+	Key    string
+	Values [5]string
+}
+
+var opsBrandTranslations = []opsBrandTranslation{
+	{Key: "app.name", Values: [5]string{opsBrandName, opsBrandName, opsBrandName, opsBrandName, opsBrandName}},
+	{Key: "app.footer", Values: [5]string{
+		"Pantheon Ops · 运维业务工作台",
+		"Pantheon Ops · Operations Business Console",
+		"Pantheon Ops · 運用業務ワークスペース",
+		"Pantheon Ops · 운영 비즈니스 콘솔",
+		"Pantheon Ops · Console métier d’exploitation",
+	}},
+	{Key: "auth.login.entryTag", Values: [5]string{
+		"统一运维入口",
+		"Unified Ops Entry",
+		"統合運用入口",
+		"통합 운영 진입점",
+		"Entrée unifiée d’exploitation",
+	}},
+	{Key: "auth.login.consoleLabel", Values: [5]string{
+		"运维认证控制台",
+		"Ops Auth Console",
+		"運用認証コンソール",
+		"운영 인증 콘솔",
+		"Console d’authentification Ops",
+	}},
+	{Key: "auth.login.visualTitle", Values: [5]string{
+		"运维业务统一工作台",
+		"Unified Operations Workspace",
+		"運用業務統合ワークスペース",
+		"운영 비즈니스 통합 워크스페이스",
+		"Espace de travail unifié des opérations",
+	}},
+	{Key: "auth.login.visualDesc", Values: [5]string{
+		"连接业务域、服务目录与基础设施，统一管理 CMDB、部署、Kubernetes 与可观测性，让运维变更可追溯、可恢复、可验证。",
+		"Connect business scopes, service catalogs, and infrastructure. Manage CMDB, deployments, Kubernetes, and observability with traceable, recoverable, and verifiable operations.",
+		"ビジネスドメイン、サービスカタログ、インフラを接続し、CMDB、デプロイ、Kubernetes、可観測性を統合管理します。運用変更を追跡・復旧・検証可能にします。",
+		"비즈니스 도메인, 서비스 카탈로그, 인프라를 연결하고 CMDB, 배포, Kubernetes, 관측성을 통합 관리합니다. 운영 변경을 추적, 복구, 검증할 수 있습니다.",
+		"Reliez les domaines métier, les catalogues de services et l’infrastructure. Gérez le CMDB, les déploiements, Kubernetes et l’observabilité avec des opérations traçables, récupérables et vérifiables.",
+	}},
+	{Key: "auth.login.feature.modules", Values: [5]string{
+		"CMDB 与资产服务目录",
+		"CMDB & Service Catalog",
+		"CMDB と資産サービスカタログ",
+		"CMDB 및 자산 서비스 카탈로그",
+		"CMDB et catalogue de services",
+	}},
+	{Key: "auth.login.feature.security", Values: [5]string{
+		"受控部署与集群变更",
+		"Controlled Deployments & Cluster Changes",
+		"制御されたデプロイとクラスタ変更",
+		"통제된 배포 및 클러스터 변경",
+		"Déploiements et changements de cluster contrôlés",
+	}},
+	{Key: "auth.login.feature.i18n", Values: [5]string{
+		"多语言运维体验",
+		"Multilingual Operations Experience",
+		"多言語運用エクスペリエンス",
+		"다국어 운영 경험",
+		"Expérience d’exploitation multilingue",
+	}},
+	{Key: "auth.login.subtitle", Values: [5]string{
+		"登录后进入运维工作台，统一管理业务域、服务目录、主机资源与部署任务。",
+		"Sign in to the operations workspace to manage business scopes, service catalogs, hosts, and deployment tasks.",
+		"サインインして運用ワークスペースに入り、ビジネスドメイン、サービスカタログ、ホストリソース、デプロイタスクを管理します。",
+		"로그인하여 운영 워크스페이스에서 비즈니스 도메인, 서비스 카탈로그, 호스트 리소스, 배포 작업을 관리하세요.",
+		"Connectez-vous à l’espace d’exploitation pour gérer les domaines métier, les catalogues de services, les hôtes et les tâches de déploiement.",
+	}},
+}
+
+var opsBrandI18nSeeds = buildOpsBrandI18nSeeds()
+
+func buildOpsBrandI18nSeeds() []opsBrandI18nSeed {
+	seeds := make([]opsBrandI18nSeed, 0, len(opsBrandTranslations)*len(opsBrandLocaleOrder))
+	for _, entry := range opsBrandTranslations {
+		for index, value := range entry.Values {
+			seeds = append(seeds, opsBrandI18nSeed{Locale: opsBrandLocaleOrder[index], Key: entry.Key, Value: value})
+		}
+	}
+	return seeds
 }
 
 func opsInitBackendModule() contracts.FuncModule {
@@ -311,7 +343,7 @@ func seedOpsInitI18n(db *gorm.DB) error {
 	if err != nil {
 		return err
 	}
-	return i18n.ReloadDefaultCache()
+	return contracts.ReloadI18nDefaultCache()
 }
 
 func seedOpsBrandSettings(tx *gorm.DB) error {
@@ -395,7 +427,7 @@ func seedOpsBrandI18n(tx *gorm.DB) error {
 			}
 			continue
 		}
-		baseDefault, _ := i18n.BuiltinLocaleValue(seed.Locale, seed.Key)
+		baseDefault, _ := contracts.BuiltinI18nLocaleValue(seed.Locale, seed.Key)
 		for _, row := range rows {
 			trimmed := strings.TrimSpace(row.Value)
 			if trimmed == seed.Value {

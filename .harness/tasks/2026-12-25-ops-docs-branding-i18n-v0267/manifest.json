@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "taskId": "2026-12-25-ops-docs-branding-i18n-v0267",
-  "title": "完善 Ops 文档、切换 Ops 品牌与登录体验、补齐 i18n 并消费 pantheon-base-v0.26.7",
-  "goal": "更新 pantheon-ops 文档与 README，明确消费的 pantheon-base-v0.26.7 版本；将登录页描述与登录后左上角品牌切换为 Pantheon Ops；补齐 Ops 侧 i18n 遗漏键；通过官方 Foundation release 消费 Base v0.26.7 并验证 overlay/漂移/门禁。",
+  "title": "完善 Ops 文档、切换 Ops 品牌与登录体验、补齐 i18n 并消费 pantheon-base-v0.26.8",
+  "goal": "更新 pantheon-ops 文档与 README，明确消费的 pantheon-base-v0.26.8 版本；将登录页描述与登录后左上角品牌切换为 Pantheon Ops；补齐 Ops 侧 i18n 遗漏键；通过官方 Foundation release 消费 Base v0.26.8 并验证 overlay/漂移/门禁。",
   "status": "completed",
   "priority": "P1",
   "deliveryTier": "L2",
@@ -25,11 +25,11 @@
   ],
   "scope": {
     "in": [
-      "丰富 pantheon-ops README.md / README.en.md 与文档索引，明确消费 pantheon-base-v0.26.7 的标签、提交与锁文件口径",
+      "丰富 pantheon-ops README.md / README.en.md 与文档索引，明确消费 pantheon-base-v0.26.8 的标签、提交与锁文件口径",
       "在 Ops 业务 overlay 中增加 Pantheon Ops 品牌 Logo 资产与 business-overlay.json 声明",
-      "在 opsinit 启动 seed 中设置 site.name/site.logo、5 语言登录文案/app.name/app.footer，保留管理员自定义，并调用 Base i18n 缓存刷新",
+      "在 opsinit 启动 seed 中设置 site.name/site.logo、5 语言登录文案/app.name/app.footer，保留管理员自定义，并通过 Base v0.26.8 contracts i18n 钩子刷新缓存",
       "补齐 Ops 业务 locale 中文/英/日/韩/法 5 语言 common.* 遗漏键及 v12locales en-US 缺失的 5 个业务键",
-      "通过官方 Foundation release 锁定并重建消费 pantheon-base-v0.26.7，同步共享文件、VERSION、锁文件、继承文档、release notes 与 overlay 报告",
+      "通过官方 Foundation release 锁定并重建消费 pantheon-base-v0.26.8，同步共享文件、VERSION、锁文件、继承文档、release notes 与 overlay 报告",
       "运行 Go 单测、i18n 审计、前端类型检查、overlay/shared-drift/inheritance/文档任务包门禁，记录证据与评审差距"
     ],
     "out": [
@@ -43,6 +43,9 @@
     "create": [
       "frontend/public/brand/pantheon-ops.svg",
       "docs/release-notes/RELEASE_NOTES_v0.26.7.md",
+      "docs/release-notes/RELEASE_NOTES_v0.26.8.md",
+      "backend/pkg/contracts/i18n_hooks.go",
+      "backend/pkg/contracts/i18n_hooks_test.go",
       "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
       ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json",
       ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
@@ -62,13 +65,14 @@
       "VERSION",
       ".business-overlay-report.json",
       "backend/modules/business/opsinit/module.go",
+      "backend/modules/system/i18n/i18n_cache.go",
       "backend/modules/business/opsinit/module_test.go",
       "frontend/src/modules/business/shared/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
       "frontend/src/modules/business/v12locales/en-US.json"
     ],
     "doNotTouch": [
       "../pantheon-base/**",
-      "Published Base v0.26.7 tag/assets",
+      "Published Base v0.26.8 tag/assets",
       "Base shared business implementation outside declared overlay"
     ]
   },
@@ -80,16 +84,16 @@
     "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "method-health"]
   },
   "acceptanceCriteria": [
-    "A1 README 中英文明确说明消费 pantheon-base-v0.26.7、提交与锁文件，并准确覆盖当前能力、边界、快速开始与验证入口。",
+    "A1 README 中英文明确说明消费 pantheon-base-v0.26.8、提交与锁文件，并准确覆盖当前能力、边界、快速开始与验证入口。",
     "A2 Ops 启动 seed 将 site.name/site.logo 与 5 语言登录/品牌文案切换为 Pantheon Ops，保留管理员自定义并通过缓存刷新生效。",
-    "A3 Ops 前端 i18n 审计缺失键为 0，业务 locale JSON 五语言键集一致，Base 内置共享常见键由 v0.26.7 继承。",
-    "A4 官方 Foundation release 锁定/重建 v0.26.7 成功，overlay/shared-drift/inheritance/share-design 门禁通过。",
+    "A3 Ops 前端 i18n 审计缺失键为 0，业务 locale JSON 五语言键集一致，Base 内置共享常见键由 v0.26.8 继承。",
+    "A4 官方 Foundation release 锁定/重建 v0.26.8 成功，overlay/shared-drift/boundary/inheritance/shared-design 门禁通过。",
     "A5 Go opsinit 单测、前端 type-check/build 及文档任务包门禁通过；视觉未渲染差距显式记录。",
     "A6 无凭据泄漏或不相关改动。"
   ],
   "verificationPlan": {
     "commands": [
-      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.7",
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.8",
       "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
       "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
       "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs && node scripts/check-shared-design-contract.mjs",
@@ -100,7 +104,7 @@
       "docs/task-packet/evidence/review checks"
     ],
     "runtimeEvidence": [
-      "官方 Release Gate Summary success on bacc62af86b44d0973001529f23f885342642659, four checksum-valid assets verified"
+      "官方 Release Gate Summary success on 1bbf57854b89941bfa7178285e05b07423743adb, four checksum-valid assets verified"
     ]
   },
   "executionRoles": {

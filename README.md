@@ -8,11 +8,11 @@ Pantheon Ops 是构建在 [Pantheon Base](https://github.com/duanxldragon/panthe
 
 | 项 | 当前值 |
 | --- | --- |
-| Ops 产品版本（[`VERSION`](./VERSION)） | `0.26.7` |
-| 消费的 Base 正式发行 | `pantheon-base-v0.26.7`（release line `release/0.26`） |
-| 消费的 Base 提交 | `bacc62af86b44d0973001529f23f885342642659`（2026-12-25 锁定） |
+| Ops 产品版本（[`VERSION`](./VERSION)） | `0.26.8` |
+| 消费的 Base 正式发行 | `pantheon-base-v0.26.8`（release line `release/0.26`） |
+| 消费的 Base 提交 | `1bbf57854b89941bfa7178285e05b07423743adb`（2026-12-25 锁定） |
 | 锁文件 | [`foundation-release.lock.json`](./foundation-release.lock.json)（`releaseVersion`、`baseCommit`、资产与共享路径 SHA-256 的唯一权威来源） |
-| Base 变更记录 | [Base 发布说明索引](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.md) / [v0.26.7](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.7.md) |
+| Base 变更记录 | [Base 发布说明索引](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/README.md) / [v0.26.8](https://github.com/duanxldragon/pantheon-base/blob/main/docs/release-notes/RELEASE_NOTES_v0.26.8.md) |
 | 继承说明 | [`docs/PROJECT_INHERITANCE.md`](./docs/PROJECT_INHERITANCE.md)（升级、重建、所有权与验证门禁） |
 
 `VERSION` 必须与锁文件的 `releaseVersion` 数值一致。升级 Base 时使用 `npm run fetch:base-release -- --release pantheon-base-vX.Y.Z` 获取并校验官方资产，再通过 `npm run rebuild:from-base` 重建，不手工复制 Base 文件。

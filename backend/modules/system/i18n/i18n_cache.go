@@ -3,6 +3,8 @@ package i18n
 import (
 	"strings"
 	"sync/atomic"
+
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 )
 
 const (
@@ -11,6 +13,15 @@ const (
 )
 
 var defaultI18nService atomic.Pointer[I18nService]
+
+func init() {
+	if err := contracts.RegisterI18nHooks(contracts.I18nHooks{
+		ReloadDefaultCache: ReloadDefaultCache,
+		BuiltinLocaleValue: BuiltinLocaleValue,
+	}); err != nil {
+		panic(err)
+	}
+}
 
 // ReloadDefaultCache refreshes the process default i18n service cache.
 // Business overlays call it after seeding their own i18n rows at startup so
