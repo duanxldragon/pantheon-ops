@@ -3,9 +3,42 @@ package opsinit
 import (
 	"testing"
 
+	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
 	"gorm.io/gorm"
 )
+
+// Register a test-local hook stub so brand seeding can detect Base defaults
+// without importing system module internals (depguard blocks that import).
+func init() {
+	_ = contracts.RegisterI18nHooks(contracts.I18nHooks{
+		ReloadDefaultCache: func() error { return nil },
+		BuiltinLocaleValue: func(locale, key string) (string, bool) {
+			if locale == "en-US" && key == "app.name" {
+				return "Pantheon Base", true
+			}
+			return "", false
+		},
+	})
+}
+
+func TestBuildOpsBrandI18nSeeds(t *testing.T) {
+	if len(opsBrandI18nSeeds) == 0 {
+		t.Fatal("expected embedded brand i18n seeds")
+	}
+	perKey := map[string]int{}
+	for _, seed := range opsBrandI18nSeeds {
+		if seed.Key == "" || seed.Locale == "" || seed.Value == "" {
+			t.Fatalf("incomplete brand seed: %+v", seed)
+		}
+		perKey[seed.Key]++
+	}
+	for key, count := range perKey {
+		if count != len(opsBrandLocaleOrder) {
+			t.Fatalf("brand seed %s has %d locales, want %d", key, count, len(opsBrandLocaleOrder))
+		}
+	}
+}
 
 func TestSeedOpsInitModuleIsIdempotent(t *testing.T) {
 	db := testmysql.Open(t)

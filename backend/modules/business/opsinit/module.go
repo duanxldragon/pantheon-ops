@@ -1,6 +1,9 @@
 package opsinit
 
 import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -20,6 +23,7 @@ const (
 	opsInitWorkbenchPagePerm  = "business:opsinit:workbench:view"
 	opsBrandName              = "Pantheon Ops"
 	opsBrandLogo              = "/brand/pantheon-ops.svg"
+	idColumnWhere             = "id = ?"
 )
 
 type opsInitMenuSeed struct {
@@ -116,83 +120,26 @@ type opsBrandI18nSeed struct {
 // missing or still equals the Base built-in default; operator customizations stay intact.
 var opsBrandLocaleOrder = [...]string{"zh-CN", "en-US", "ja-JP", "ko-KR", "fr-FR"}
 
-type opsBrandTranslation struct {
-	Key    string
-	Values [5]string
-}
+//go:embed brand_i18n.json
+var opsBrandTranslationsJSON []byte
 
-var opsBrandTranslations = []opsBrandTranslation{
-	{Key: "app.name", Values: [5]string{opsBrandName, opsBrandName, opsBrandName, opsBrandName, opsBrandName}},
-	{Key: "app.footer", Values: [5]string{
-		"Pantheon Ops · 运维业务工作台",
-		"Pantheon Ops · Operations Business Console",
-		"Pantheon Ops · 運用業務ワークスペース",
-		"Pantheon Ops · 운영 비즈니스 콘솔",
-		"Pantheon Ops · Console métier d’exploitation",
-	}},
-	{Key: "auth.login.entryTag", Values: [5]string{
-		"统一运维入口",
-		"Unified Ops Entry",
-		"統合運用入口",
-		"통합 운영 진입점",
-		"Entrée unifiée d’exploitation",
-	}},
-	{Key: "auth.login.consoleLabel", Values: [5]string{
-		"运维认证控制台",
-		"Ops Auth Console",
-		"運用認証コンソール",
-		"운영 인증 콘솔",
-		"Console d’authentification Ops",
-	}},
-	{Key: "auth.login.visualTitle", Values: [5]string{
-		"运维业务统一工作台",
-		"Unified Operations Workspace",
-		"運用業務統合ワークスペース",
-		"운영 비즈니스 통합 워크스페이스",
-		"Espace de travail unifié des opérations",
-	}},
-	{Key: "auth.login.visualDesc", Values: [5]string{
-		"连接业务域、服务目录与基础设施，统一管理 CMDB、部署、Kubernetes 与可观测性，让运维变更可追溯、可恢复、可验证。",
-		"Connect business scopes, service catalogs, and infrastructure. Manage CMDB, deployments, Kubernetes, and observability with traceable, recoverable, and verifiable operations.",
-		"ビジネスドメイン、サービスカタログ、インフラを接続し、CMDB、デプロイ、Kubernetes、可観測性を統合管理します。運用変更を追跡・復旧・検証可能にします。",
-		"비즈니스 도메인, 서비스 카탈로그, 인프라를 연결하고 CMDB, 배포, Kubernetes, 관측성을 통합 관리합니다. 운영 변경을 추적, 복구, 검증할 수 있습니다.",
-		"Reliez les domaines métier, les catalogues de services et l’infrastructure. Gérez le CMDB, les déploiements, Kubernetes et l’observabilité avec des opérations traçables, récupérables et vérifiables.",
-	}},
-	{Key: "auth.login.feature.modules", Values: [5]string{
-		"CMDB 与资产服务目录",
-		"CMDB & Service Catalog",
-		"CMDB と資産サービスカタログ",
-		"CMDB 및 자산 서비스 카탈로그",
-		"CMDB et catalogue de services",
-	}},
-	{Key: "auth.login.feature.security", Values: [5]string{
-		"受控部署与集群变更",
-		"Controlled Deployments & Cluster Changes",
-		"制御されたデプロイとクラスタ変更",
-		"통제된 배포 및 클러스터 변경",
-		"Déploiements et changements de cluster contrôlés",
-	}},
-	{Key: "auth.login.feature.i18n", Values: [5]string{
-		"多语言运维体验",
-		"Multilingual Operations Experience",
-		"多言語運用エクスペリエンス",
-		"다국어 운영 경험",
-		"Expérience d’exploitation multilingue",
-	}},
-	{Key: "auth.login.subtitle", Values: [5]string{
-		"登录后进入运维工作台，统一管理业务域、服务目录、主机资源与部署任务。",
-		"Sign in to the operations workspace to manage business scopes, service catalogs, hosts, and deployment tasks.",
-		"サインインして運用ワークスペースに入り、ビジネスドメイン、サービスカタログ、ホストリソース、デプロイタスクを管理します。",
-		"로그인하여 운영 워크스페이스에서 비즈니스 도메인, 서비스 카탈로그, 호스트 리소스, 배포 작업을 관리하세요.",
-		"Connectez-vous à l’espace d’exploitation pour gérer les domaines métier, les catalogues de services, les hôtes et les tâches de déploiement.",
-	}},
+type opsBrandTranslation struct {
+	Key    string   `json:"key"`
+	Values []string `json:"values"`
 }
 
 var opsBrandI18nSeeds = buildOpsBrandI18nSeeds()
 
 func buildOpsBrandI18nSeeds() []opsBrandI18nSeed {
-	seeds := make([]opsBrandI18nSeed, 0, len(opsBrandTranslations)*len(opsBrandLocaleOrder))
-	for _, entry := range opsBrandTranslations {
+	var translations []opsBrandTranslation
+	if err := json.Unmarshal(opsBrandTranslationsJSON, &translations); err != nil {
+		panic(fmt.Sprintf("opsinit: decode brand_i18n.json: %v", err))
+	}
+	seeds := make([]opsBrandI18nSeed, 0, len(translations)*len(opsBrandLocaleOrder))
+	for _, entry := range translations {
+		if len(entry.Values) != len(opsBrandLocaleOrder) {
+			panic(fmt.Sprintf("opsinit: brand translation %q has %d locales, want %d", entry.Key, len(entry.Values), len(opsBrandLocaleOrder)))
+		}
 		for index, value := range entry.Values {
 			seeds = append(seeds, opsBrandI18nSeed{Locale: opsBrandLocaleOrder[index], Key: entry.Key, Value: value})
 		}
@@ -247,7 +194,7 @@ func seedOpsInitMenus(db *gorm.DB) error {
 					return err
 				}
 			} else {
-				if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(map[string]interface{}{
+				if err := tx.Table("system_menu").Where(idColumnWhere, menuID).Updates(map[string]interface{}{
 					"title_key":  seed.TitleKey,
 					"component":  seed.Component,
 					"page_perm":  seed.PagePerm,
@@ -328,7 +275,7 @@ func seedOpsInitI18n(db *gorm.DB) error {
 				}
 				continue
 			}
-			if err := tx.Table("system_i18n").Where("id = ?", existingID).Updates(payload).Error; err != nil {
+			if err := tx.Table("system_i18n").Where(idColumnWhere, existingID).Updates(payload).Error; err != nil {
 				return err
 			}
 		}
@@ -390,7 +337,7 @@ func seedOpsBrandSettings(tx *gorm.DB) error {
 			if !matchesBrandDefault(row.SettingValue, seed.BaseDefaults, seed.Value) {
 				continue
 			}
-			if err := tx.Table("system_setting").Where("id = ?", row.ID).Updates(map[string]interface{}{
+			if err := tx.Table("system_setting").Where(idColumnWhere, row.ID).Updates(map[string]interface{}{
 				"setting_value": seed.Value,
 				"is_public":     1,
 				"updated_at":    time.Now(),
@@ -436,7 +383,7 @@ func seedOpsBrandI18n(tx *gorm.DB) error {
 			if trimmed != "" && trimmed != strings.TrimSpace(baseDefault) {
 				continue
 			}
-			if err := tx.Table("system_i18n").Where("id = ?", row.ID).Updates(map[string]interface{}{
+			if err := tx.Table("system_i18n").Where(idColumnWhere, row.ID).Updates(map[string]interface{}{
 				"module":           opsInitModuleKey,
 				"group_name":       "brand",
 				"value":            seed.Value,
