@@ -74,11 +74,7 @@ func EnabledSet(desired map[string]DesiredState) map[string]bool {
 	return enabled
 }
 
-// ValidateActivation validates the desired state graph before saving or at
-// startup. It checks unknown IDs, non-disableable modules, required
-// dependencies, optional-dependency prerequisites, mutual exclusions and
-// cycles.
-func ValidateActivation(desired map[string]DesiredState) error {
+func validateDesiredStates(desired map[string]DesiredState) ValidationErrors {
 	var findings ValidationErrors
 	for id, state := range desired {
 		desc, ok := FindModule(id)
@@ -94,11 +90,11 @@ func ValidateActivation(desired map[string]DesiredState) error {
 			findings = append(findings, ValidationError{Key: ErrKeyNotDisableable, ModuleID: id})
 		}
 	}
-	if len(findings) > 0 {
-		return findings.Err()
-	}
+	return findings
+}
 
-	enabled := EnabledSet(desired)
+func validateEnabledDependencies(enabled map[string]bool) ValidationErrors {
+	var findings ValidationErrors
 	for _, d := range catalog {
 		if !enabled[d.ID] {
 			continue
@@ -114,7 +110,19 @@ func ValidateActivation(desired map[string]DesiredState) error {
 			}
 		}
 	}
-	if len(findings) > 0 {
+	return findings
+}
+
+// ValidateActivation validates the desired state graph before saving or at
+// startup. It checks unknown IDs, non-disableable modules, required
+// dependencies, optional-dependency prerequisites, mutual exclusions and
+// cycles.
+func ValidateActivation(desired map[string]DesiredState) error {
+	if findings := validateDesiredStates(desired); len(findings) > 0 {
+		return findings.Err()
+	}
+	enabled := EnabledSet(desired)
+	if findings := validateEnabledDependencies(enabled); len(findings) > 0 {
 		return findings.Err()
 	}
 	if _, err := TopologicalOrder(enabled); err != nil {
@@ -123,10 +131,7 @@ func ValidateActivation(desired map[string]DesiredState) error {
 	return nil
 }
 
-// TopologicalOrder returns enabled module IDs in dependency-first order.
-// Required and optional edges are both respected so dependency providers start
-// before consumers. Unknown edges are ignored; catalog validation covers them.
-func TopologicalOrder(enabled map[string]bool) ([]string, error) {
+func sortedEnabledIDs(enabled map[string]bool) []string {
 	ids := make([]string, 0, len(enabled))
 	for id, on := range enabled {
 		if on {
@@ -134,6 +139,10 @@ func TopologicalOrder(enabled map[string]bool) ([]string, error) {
 		}
 	}
 	sort.Strings(ids)
+	return ids
+}
+
+func buildDependencyGraph(ids []string) (map[string][]string, map[string]int) {
 	inSet := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		inSet[id] = true
@@ -158,6 +167,10 @@ func TopologicalOrder(enabled map[string]bool) ([]string, error) {
 			indegree[id]++
 		}
 	}
+	return edges, indegree
+}
+
+func readyTopologicalIDs(ids []string, indegree map[string]int) []string {
 	ready := make([]string, 0, len(ids))
 	for _, id := range ids {
 		if indegree[id] == 0 {
@@ -165,7 +178,11 @@ func TopologicalOrder(enabled map[string]bool) ([]string, error) {
 		}
 	}
 	sort.Strings(ready)
-	order := make([]string, 0, len(ids))
+	return ready
+}
+
+func drainTopologicalOrder(edges map[string][]string, indegree map[string]int, ready []string) []string {
+	order := make([]string, 0, len(indegree))
 	for len(ready) > 0 {
 		id := ready[0]
 		ready = ready[1:]
@@ -180,6 +197,16 @@ func TopologicalOrder(enabled map[string]bool) ([]string, error) {
 			}
 		}
 	}
+	return order
+}
+
+// TopologicalOrder returns enabled module IDs in dependency-first order.
+// Required and optional edges are both respected so dependency providers start
+// before consumers. Unknown edges are ignored; catalog validation covers them.
+func TopologicalOrder(enabled map[string]bool) ([]string, error) {
+	ids := sortedEnabledIDs(enabled)
+	edges, indegree := buildDependencyGraph(ids)
+	order := drainTopologicalOrder(edges, indegree, readyTopologicalIDs(ids, indegree))
 	if len(order) != len(ids) {
 		return nil, &ValidationError{Key: ErrKeyDependencyCycle}
 	}
