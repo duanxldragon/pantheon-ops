@@ -1942,4 +1942,10 @@
   "business.cicd.argocd.feedback.viewDiff": "Inspect Manifest Diff ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "View Release History",
   "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads"
+,
+  "business.cmdb.host.matchedGroups": "Matched groups",
+  "business.cmdb.host.matchedGroupsHint": "Number of groups matched by this host's label conditions.",
+  "business.cmdb.host.matchedGroupsEmpty": "No matched groups",
+  "business.deploy.package.latestDeployedAt": "Last deployed at",
+  "business.deploy.package.latestTask": "Latest task"
 }

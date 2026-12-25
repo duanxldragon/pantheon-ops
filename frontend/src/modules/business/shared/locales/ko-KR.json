@@ -97,4 +97,17 @@
   "business.ops.commandPalette.kindService": "서비스",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD 앱",
   "business.ops.commandPalette.kindAlertRule": "알림 규칙"
+,
+  "common.copied": "복사되었습니다",
+  "common.deleteFailed": "삭제에 실패했습니다",
+  "common.description": "설명",
+  "common.downloadFailed": "다운로드에 실패했습니다",
+  "common.downloadSuccess": "다운로드되었습니다",
+  "common.exportFailed": "내보내기에 실패했습니다",
+  "common.exportSuccess": "내보내기되었습니다",
+  "common.noPermission": "권한이 없습니다",
+  "common.remark": "비고",
+  "common.saveFailed": "저장에 실패했습니다",
+  "common.saveSuccess": "저장되었습니다",
+  "common.uploadSuccess": "업로드되었습니다"
 }

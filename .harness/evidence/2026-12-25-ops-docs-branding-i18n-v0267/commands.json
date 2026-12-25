@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-25-ops-docs-branding-i18n-v0267",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.6",
+    "baseCommit": "8f6bfda1032663550a76d6ff4b51a0a66e88c6cc",
+    "targetBaseVersion": "pantheon-base-v0.26.8",
+    "targetBaseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "branch": "chore/ops-docs-branding-i18n"
+  },
+  "commands": [
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.8",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK locked GitHub duanxldragon/pantheon-base@pantheon-base-v0.26.8 (1bbf57854b89941bfa7178285e05b07423743adb); bundle SHA-256 bdac60374c6ef4913a7823cf3114686703550bf865ea3e91a1bf467617474ecf; repo.tar SHA-256 655d464ff7e4e0b87a25701562df9fad812a8d1aeaf7bce4e8af03da33664f57; four assets verified."
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay-v0268",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK rebuilt clean Ops tree; Base commit 1bbf5785; 6298 declared/generated Ops files."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay-v0268 && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay-v0268",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Clean rebuilt tree: overlay contract (60 declared paths); shared drift 965 compared, 955 identical, 10 allowlisted, 615 business files skipped, 52 derived migrations verified."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs && node scripts/check-shared-design-contract.mjs && node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Root Ops tree: overlay contract (60 paths); shared drift 965/955/10 allowlisted/52 migrations; shared design contract 837 files / 240 business / lock pantheon-base-v0.26.8; inheritance contract 0 findings."
+    },
+    {
+      "command": "node scripts/harness/check-boundaries.mjs --strict --repo pantheon-ops --baseline config/boundary-baseline.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "0 findings after opsinit switched from backend/modules/system/i18n to backend/pkg/contracts i18n hooks provided by Base v0.26.8."
+    },
+    {
+      "command": "node frontend/scripts/audit-i18n-locales.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All five locales keys=6585 missing=0 extra=0 empty=0."
+    },
+    {
+      "command": "node ../.tmp/i18n_scan_full.mjs (from workspace root)",
+      "cwd": "..",
+      "status": "passed",
+      "notes": "Base/Ops frontend literal source keys used missing=0; builtin keys not in frontend merged=0; Ops business locale JSON five locales missing=0. Backend Go dotted literal candidates (Base 196, Ops 318) include settings/telemetry/audit metadata and are recorded as informational, not static frontend resource omissions."
+    },
+    {
+      "command": "cd backend && go test ./pkg/contracts ./modules/business/opsinit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS; covers Base contracts i18n hooks plus Ops brand settings/i18n seed, default replacement, custom preservation, idempotency and tenant setting isolation."
+    },
+    {
+      "command": "cd frontend && node node_modules/typescript/bin/tsc -b && node scripts/check-i18n-generated-scope.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontend TypeScript project build and generated i18n scope check passed."
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Prebuild contract/token/i18n checks and Vite production build passed; built in 11.69s before final docs/lock metadata and Go-only matrix refactor (frontend sources unchanged)."
+    },
+    {
+      "command": "node scripts/frontmatter-check.mjs && node scripts/harness/check-encoding.mjs --root . --strict && node scripts/harness/check-structure-contract.mjs --root . --strict && node scripts/harness/check-task-packet.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter/encoding/structure/task-packet checks passed on final candidate."
+    },
+    {
+      "command": "node scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence and review checks passed on final candidate."
+    }
+  ],
+  "knownGaps": [
+    "No independent reviewer available in this session; review gap recorded in review.md.",
+    "Browser-rendered visual verification of the new Pantheon Ops logo and login copy was not executed in this session; user should confirm in a running environment.",
+    "The first CI run of PR #310 found a system/i18n import boundary violation (fixed via Base v0.26.8 contracts hooks) and SonarCloud new-code duplication 18.4% (brand seed table refactored to a 5-locale matrix); final PR CI verification is pending at evidence write."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/",
+    "reviewFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+    "summaryFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  },
+  "completedAt": "2026-12-25"
+}

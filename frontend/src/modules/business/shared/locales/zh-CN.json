@@ -97,4 +97,17 @@
   "business.ops.commandPalette.kindService": "服务",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD 应用",
   "business.ops.commandPalette.kindAlertRule": "告警规则"
+,
+  "common.copied": "已复制",
+  "common.deleteFailed": "删除失败",
+  "common.description": "描述",
+  "common.downloadFailed": "下载失败",
+  "common.downloadSuccess": "下载成功",
+  "common.exportFailed": "导出失败",
+  "common.exportSuccess": "导出成功",
+  "common.noPermission": "无权限",
+  "common.remark": "备注",
+  "common.saveFailed": "保存失败",
+  "common.saveSuccess": "保存成功",
+  "common.uploadSuccess": "上传成功"
 }

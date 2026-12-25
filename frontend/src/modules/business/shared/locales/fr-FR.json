@@ -97,4 +97,17 @@
   "business.ops.commandPalette.kindService": "Service",
   "business.ops.commandPalette.kindArgoCD": "Application ArgoCD",
   "business.ops.commandPalette.kindAlertRule": "Règle d'alerte"
+,
+  "common.copied": "Copié",
+  "common.deleteFailed": "Échec de la suppression",
+  "common.description": "Description",
+  "common.downloadFailed": "Échec du téléchargement",
+  "common.downloadSuccess": "Téléchargement réussi",
+  "common.exportFailed": "Échec de l’exportation",
+  "common.exportSuccess": "Exportation réussie",
+  "common.noPermission": "Aucune autorisation",
+  "common.remark": "Remarque",
+  "common.saveFailed": "Échec de l’enregistrement",
+  "common.saveSuccess": "Enregistré",
+  "common.uploadSuccess": "Téléversement réussi"
 }

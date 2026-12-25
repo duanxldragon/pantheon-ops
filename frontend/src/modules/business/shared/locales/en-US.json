@@ -97,4 +97,17 @@
   "business.ops.commandPalette.kindService": "Service",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD App",
   "business.ops.commandPalette.kindAlertRule": "Alert Rule"
+,
+  "common.copied": "Copied",
+  "common.deleteFailed": "Delete failed",
+  "common.description": "Description",
+  "common.downloadFailed": "Download failed",
+  "common.downloadSuccess": "Download succeeded",
+  "common.exportFailed": "Export failed",
+  "common.exportSuccess": "Export succeeded",
+  "common.noPermission": "No permission",
+  "common.remark": "Remark",
+  "common.saveFailed": "Save failed",
+  "common.saveSuccess": "Save succeeded",
+  "common.uploadSuccess": "Upload succeeded"
 }

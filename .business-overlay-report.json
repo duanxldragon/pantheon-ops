@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "8f6bfda1032663550a76d6ff4b51a0a66e88c6cc",
+  "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
   "ownedFiles": [
     {
       "path": ".agents/README.md",
@@ -172,11 +172,11 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "81099779635edad8fb397f061c03316aa20fae4642b0093e46ac503b5f3764e6"
+      "sha256": "fd63911a7e55d4a6150a4db735319d4c3e319caf999bf3d70b2478c7af3c2355"
     },
     {
       "path": ".harness/TASK_INDEX.md",
-      "sha256": "79861690e59bbc54370ff1aaac6ec6511e5882bcd8892d81ef92cebe16a01445"
+      "sha256": "81f68a6a82c5c39bbfa4110f7b6086189eb5cab7c20671d6abc783464299aeb4"
     },
     {
       "path": ".harness/archive/2026-08/evidence/2026-08-17-ops-foundation-hardening/commands.json",
@@ -17031,6 +17031,30 @@
       "sha256": "1152ed098da5b45910a461bee347d81b118e3a92d3c8b9cd3f5b60e887e12fb2"
     },
     {
+      "path": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/commands.json",
+      "sha256": "124410ce1c84bc72eb64a7d2ebf895ae1931fd24848eb423a77c027069b57c38"
+    },
+    {
+      "path": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/review.md",
+      "sha256": "582a6ac9a729b869b7e082a2453728435cb4c96b2d2320a04ffb3df7a17251d4"
+    },
+    {
+      "path": ".harness/evidence/2026-12-24-ops-v0266-foundation-consume/summary.md",
+      "sha256": "75c0f1a321bba0ed037760f979cfdf0b4e73f4c899c866dc23bce3fb2366a8a0"
+    },
+    {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json",
+      "sha256": "0550c54da58dd7c5e7e83c8bc180838708f261317d799c258f8ae6c1a4fddc33"
+    },
+    {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+      "sha256": "df181852b67a23b3d7130e080b663b34753078de6916f589d777f2d5650b8a22"
+    },
+    {
+      "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+      "sha256": "05ba6af300f6c3cb688c32ec4f0ff6ee9ad2d872edc3e11267e94aaa2e88e69f"
+    },
+    {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
       "sha256": "22e136bc2ae442bc675f9fa631e4c5e6d74e0121fc1634017ddf40ce6dfddda6"
     },
@@ -18771,6 +18795,14 @@
       "sha256": "27c112f84935a19d1e236544551add8ffb64b4af7b3e45e51c7eed8d86569ab4"
     },
     {
+      "path": ".harness/tasks/2026-12-24-ops-v0266-foundation-consume/manifest.json",
+      "sha256": "a639af9374609b00b582855714353bb3fc0f0fb127e8140f631dca46d2c85bc9"
+    },
+    {
+      "path": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
+      "sha256": "581ca1db31c7e9c61291852d46ca16f8e8b077a51f7659944fb060674b185a2e"
+    },
+    {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
       "sha256": "20a90c9b3a1a0ede8c59e7bd222593b60c4b478e92abc75b5f38bdd52b6734bf"
     },
@@ -19128,11 +19160,11 @@
     },
     {
       "path": "README.en.md",
-      "sha256": "bcdefb90a444281f9bf544bb8d037a2edcdd133b0990193a7e81c59236f7ddd3"
+      "sha256": "0e44972d115ba9c57daa9dbea46cc7678d694dc5c375b12e579e5bc956521c82"
     },
     {
       "path": "README.md",
-      "sha256": "17632a830ced6ef08bbc43912f977adf1ef74281c976db46d782ac627d7e2a7a"
+      "sha256": "bbaf88f6aa83e7680ac29e3210b44d78a0811bc047c953a5edba61c939f3667e"
     },
     {
       "path": "RELEASE_NOTES_v1.2.0.md",
@@ -21315,6 +21347,10 @@
       "sha256": "1402ab47b01549332b531feb10d9de60ee444494ec9655ba401071772ceaaa49"
     },
     {
+      "path": "backend/modules/business/opsinit/brand_i18n.json",
+      "sha256": "9d8a82f57721457a1b4a78363edae298d52f04985dd7e151a3442ba4bcd8a1e6"
+    },
+    {
       "path": "backend/modules/business/opsinit/cmdb_credential_adapter.go",
       "sha256": "a027db2ab76419f1c8d794d011f3b50f95f5362e2597f52f686ff675e89fbda4"
     },
@@ -21348,7 +21384,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module.go",
-      "sha256": "e62d9d42f30a48bd72e706cc7c18f3e9c2c131f75e288c0b545f455fb3e54e89"
+      "sha256": "5ed95405d84df943dd6f644af547613363636e527bf2b9ceb5cde965c5c9d928"
     },
     {
       "path": "backend/modules/business/opsinit/module_plan.go",
@@ -21360,7 +21396,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module_test.go",
-      "sha256": "ebf06b8733e6c516778deaa80daca54e7578b95bd60dbce9ab3a28c231a023f8"
+      "sha256": "2062871658bc38c63c84a9ff9d86ddf3d948c2e5ec083657d1a5448636f29a12"
     },
     {
       "path": "backend/modules/business/opsinit/opsinit.go",
@@ -21840,7 +21876,7 @@
     },
     {
       "path": "business-overlay.json",
-      "sha256": "df519aae609d2c91ae507b610075854f77125cd0c1f6488a14b38a37975832c7"
+      "sha256": "b478366263f4095faa0ef5163dbeee747500a0d6c6c42bdc42f60be2f8e15cef"
     },
     {
       "path": "config/business-ui-contract-baseline.json",
@@ -21864,19 +21900,19 @@
     },
     {
       "path": "docs/PROJECT_INHERITANCE.en.md",
-      "sha256": "450df105e77b2106d2c590ac4ee4ae6a95d3b4948dd302110cab47f54a287bdb"
+      "sha256": "327618e05777538fe9a1ba0aca83fc553d1e3a27bbe690babcfeb63b8af06d24"
     },
     {
       "path": "docs/PROJECT_INHERITANCE.md",
-      "sha256": "6c546aa6592c800136c7f75b7649b37fd1a28ff655d3a86f64b7ad5468646e44"
+      "sha256": "47dcae373544292bf39c90aff73809a383e9589846bf109caee8b07cadf03574"
     },
     {
       "path": "docs/README.en.md",
-      "sha256": "d84edb081bb8e2f5d21aab4ab52f94bbb0c6cdec9eef69c05470e92f3341e8b9"
+      "sha256": "ba73321b3dfc0666c94fab9fc2b29e561bdc582acef471d88c52a2a45e345f05"
     },
     {
       "path": "docs/README.md",
-      "sha256": "fb85ce535825a81a2d970a9f0940de6d744ec6fec47c4203002f509cacce074e"
+      "sha256": "a946d0df568a87b9cbb535240e0da0d5e7aea59031272be0cd614cecff653be6"
     },
     {
       "path": "docs/TASK_PACKET_OPS_TEMPLATE.en.md",
@@ -23231,6 +23267,14 @@
       "sha256": "31e174239cdb71dd5d5bde96f95914ee74755d44c489d0a0c4a141ee4384a2da"
     },
     {
+      "path": "docs/harness/tasks/2026-12-24-ops-v0266-foundation-consume.task.md",
+      "sha256": "77aba8d9f38d6b3c219bd4f3397f49413fcf339962d9145d46aaaa477afbbdc2"
+    },
+    {
+      "path": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+      "sha256": "e8b12f629fd9af4a277d002caee99f0f0c1690865fb02cdaa0540f1bc5b465bf"
+    },
+    {
       "path": "docs/harness/tasks/README.md",
       "sha256": "0f32e80eff96ea75ac6ca942656087428bbd5ffb1d0c439d1639b26d1570c6eb"
     },
@@ -23600,7 +23644,7 @@
     },
     {
       "path": "foundation-release.lock.json",
-      "sha256": "97dbbc1a68a30082543074bd138d55e01c1bc2d7b029e5174e6f4285fd9702d4"
+      "sha256": "c4c1045b9098dba36774f688e37969ce12a0773b1ee6828ff3bf0dcf49751aee"
     },
     {
       "path": "frontend/README.en.md",
@@ -23612,7 +23656,11 @@
     },
     {
       "path": "frontend/package.json",
-      "sha256": "33f35a1aa533d9698f538ee49f469757a833ad5467cd346a6cecfd15b96c6269"
+      "sha256": "5728a102b9b5c44b1834fa6d7db94efa679579c3297b7ced52590665b76ef4fb"
+    },
+    {
+      "path": "frontend/public/brand/pantheon-ops.svg",
+      "sha256": "08ec054f28c2e58836128ed2e689050271b1d51a2343cdc1687f32ec78f156c9"
     },
     {
       "path": "frontend/scripts/cleanup-generated-modules.mjs",
@@ -23632,43 +23680,43 @@
     },
     {
       "path": "frontend/src/i18n/resources/business/en-US.ts",
-      "sha256": "4d67c7de01b7d5517af9da950c43f5a722a84b4633f47d552e95c50b5383192a"
+      "sha256": "9c1cf59d66822c6b506abbf88f4716da11d8f8c67f1508b1e56daeec05501b45"
     },
     {
       "path": "frontend/src/i18n/resources/business/fr-FR.ts",
-      "sha256": "e73af4ee8e56b8d6da7d5bcd5211d2f97ce7ebfa3e02367a54847f85bfac6144"
+      "sha256": "cc685452b6bfda7f83616ad2c0e2f095a7be7419b5cc6fa8184235d342d6a015"
     },
     {
       "path": "frontend/src/i18n/resources/business/ja-JP.ts",
-      "sha256": "5bd2f7633885aa3059fecce129bee0fe413d08744e895146c089bd008c50e5b4"
+      "sha256": "79312f1159aa4955cef17ac15ca3f68bc04e35d149d73ffacd60c6b976487c3b"
     },
     {
       "path": "frontend/src/i18n/resources/business/ko-KR.ts",
-      "sha256": "0f3d0ecf5999d8e6255b475ffd10dedfd7e265a1baaae762383f57264190de64"
+      "sha256": "9ca5cec9d4f63afc71cd08f21ac0df4174f5d09b2003aa8987866e8f0a94d530"
     },
     {
       "path": "frontend/src/i18n/resources/business/zh-CN.ts",
-      "sha256": "b6ec4f7ff73765fddda0f53f8cbcd498da029be16ecd66e2a6e6b72732f8eb14"
+      "sha256": "40eb24237851b206cabefdf0544714da941f089e3d99278431d0892a843278ec"
     },
     {
       "path": "frontend/src/i18n/resources/en-US.ts",
-      "sha256": "c024511ae9a4332c27aafba517aea3d363c7cdf3a2afdc918c8197e76a00ad76"
+      "sha256": "3694f7577886f45c7b1a990d354e3f607d414dd1c6ca08979753d26eafca3de0"
     },
     {
       "path": "frontend/src/i18n/resources/fr-FR.ts",
-      "sha256": "f52c6ddb3da8cf79bec97319b9e3b395e6ee419e58e137cae8082eb0375f7acb"
+      "sha256": "b38efd93082b25c8be5005538912ff6ac8d0c68d4d0afc079c5d874b4da190d5"
     },
     {
       "path": "frontend/src/i18n/resources/ja-JP.ts",
-      "sha256": "8538db880e4341cff67059919236101de7d7ea32b7606ce686abe185882a53e8"
+      "sha256": "a11c1d60c0df7d1a5f5c95bae4280440f95f97712d50cf8967dd646fef7281cf"
     },
     {
       "path": "frontend/src/i18n/resources/ko-KR.ts",
-      "sha256": "918142090ca5c9788ec8b4e08798c7eea1b76ff302d17319823f87792e58cfef"
+      "sha256": "ccebe6c8e0ce43e5352b642663d771780f363da91f22a3a0d783b1a4c501a73b"
     },
     {
       "path": "frontend/src/i18n/resources/zh-CN.ts",
-      "sha256": "313a3284b1244477f749700e3ea01760e74073b6ce9aaeb1e3954d9d9527c14a"
+      "sha256": "efd43acf2842bbaacc95dee88d41c4bbaa4fb37d1d18db00722408e38dbaaebb"
     },
     {
       "path": "frontend/src/modules/business/bizscope/BizScopeDetail.tsx",
@@ -24552,23 +24600,23 @@
     },
     {
       "path": "frontend/src/modules/business/shared/locales/en-US.json",
-      "sha256": "e40ccc68c62d3dc9f0f91a2a65f3058f7287de033779c8855df70312d3755bc7"
+      "sha256": "1dcf4511ea67effd3e954dc9d0eaf53dddae19e0354686a08ac6baf6b22b68b5"
     },
     {
       "path": "frontend/src/modules/business/shared/locales/fr-FR.json",
-      "sha256": "8665ed2e4c17193da6504380c286e6b3e981ef44c12d9f2ed71c0ae759477f87"
+      "sha256": "a99bed34fe2cb0c34ed9fe5681c9dece1168ceda5b62a05848be35d1e5b95b17"
     },
     {
       "path": "frontend/src/modules/business/shared/locales/ja-JP.json",
-      "sha256": "96ec089e232785bd07c86652bf6ac06016a3d15d350b66a85e4b61857e6f7016"
+      "sha256": "ff70739b881efa5be7625035efe0f6dd7007e814e3c070c7e48fb8c889cc1226"
     },
     {
       "path": "frontend/src/modules/business/shared/locales/ko-KR.json",
-      "sha256": "194e23f745ce44fa55cfea34604ce764a84733b565dfa3c88c481c3ebb1ceba9"
+      "sha256": "c804418a88e2decd2a83a8cef9492b7d9d8153c8370c36a12305b2be15b65399"
     },
     {
       "path": "frontend/src/modules/business/shared/locales/zh-CN.json",
-      "sha256": "b9f8e14c65ad6d43dd02e63112ea02731371ac129772319998b973e14a28a7b1"
+      "sha256": "cae959c2f3735d27878e77652bf0ad9a18d5a4980458f8268fbb4f476c9b9842"
     },
     {
       "path": "frontend/src/modules/business/shared/operational-log.css",
@@ -24612,7 +24660,7 @@
     },
     {
       "path": "frontend/src/modules/business/v12locales/en-US.json",
-      "sha256": "087416f37bf1361b27200b2c4deb7cbfceb0ef7532c4f186db384971a307e0ce"
+      "sha256": "58cb87b942e628b8591982db22caa11716fc91f37b187bb712425a0816b4dbcb"
     },
     {
       "path": "frontend/src/modules/business/v12locales/fr-FR.json",
@@ -24636,7 +24684,7 @@
     },
     {
       "path": "frontend/tests/smoke/README.md",
-      "sha256": "e15301b319e0dc4177394388053b1c3751277565b3ae5d4f8587308765101f94"
+      "sha256": "5e5c057e6b5db0726d81e3ab5bd12867980b4de342cf865639a83e3d835b02b1"
     },
     {
       "path": "frontend/tests/smoke/business/cmdb/cmdb-pages.spec.ts",

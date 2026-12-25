@@ -1,6 +1,9 @@
 package opsinit
 
 import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -18,6 +21,9 @@ const (
 	opsInitWorkbenchPath      = "/ops/workbench"
 	opsInitWorkbenchComponent = "business/opsinit/OpsWorkbench"
 	opsInitWorkbenchPagePerm  = "business:opsinit:workbench:view"
+	opsBrandName              = "Pantheon Ops"
+	opsBrandLogo              = "/brand/pantheon-ops.svg"
+	idColumnWhere             = "id = ?"
 )
 
 type opsInitMenuSeed struct {
@@ -104,6 +110,43 @@ var opsInitI18nSeeds = []opsInitI18nSeed{
 	{Module: opsInitModuleKey, Locale: "en-US", Group: "page", Key: "business.opsinit.entry.cmdbDesc", Value: "Review host assets and collection coverage"},
 }
 
+type opsBrandI18nSeed struct {
+	Locale string
+	Key    string
+	Value  string
+}
+
+// opsBrandI18nSeeds override Base brand copy only when the stored row is
+// missing or still equals the Base built-in default; operator customizations stay intact.
+var opsBrandLocaleOrder = [...]string{"zh-CN", "en-US", "ja-JP", "ko-KR", "fr-FR"}
+
+//go:embed brand_i18n.json
+var opsBrandTranslationsJSON []byte
+
+type opsBrandTranslation struct {
+	Key    string   `json:"key"`
+	Values []string `json:"values"`
+}
+
+var opsBrandI18nSeeds = buildOpsBrandI18nSeeds()
+
+func buildOpsBrandI18nSeeds() []opsBrandI18nSeed {
+	var translations []opsBrandTranslation
+	if err := json.Unmarshal(opsBrandTranslationsJSON, &translations); err != nil {
+		panic(fmt.Sprintf("opsinit: decode brand_i18n.json: %v", err))
+	}
+	seeds := make([]opsBrandI18nSeed, 0, len(translations)*len(opsBrandLocaleOrder))
+	for _, entry := range translations {
+		if len(entry.Values) != len(opsBrandLocaleOrder) {
+			panic(fmt.Sprintf("opsinit: brand translation %q has %d locales, want %d", entry.Key, len(entry.Values), len(opsBrandLocaleOrder)))
+		}
+		for index, value := range entry.Values {
+			seeds = append(seeds, opsBrandI18nSeed{Locale: opsBrandLocaleOrder[index], Key: entry.Key, Value: value})
+		}
+	}
+	return seeds
+}
+
 func opsInitBackendModule() contracts.FuncModule {
 	return contracts.FuncModule{
 		ModuleName:    opsInitModuleKey,
@@ -151,7 +194,7 @@ func seedOpsInitMenus(db *gorm.DB) error {
 					return err
 				}
 			} else {
-				if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(map[string]interface{}{
+				if err := tx.Table("system_menu").Where(idColumnWhere, menuID).Updates(map[string]interface{}{
 					"title_key":  seed.TitleKey,
 					"component":  seed.Component,
 					"page_perm":  seed.PagePerm,
@@ -208,7 +251,7 @@ func seedOpsInitI18n(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable("system_i18n") {
 		return nil
 	}
-	return db.Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range opsInitI18nSeeds {
 			var existingID uint64
 			if err := tx.Table("system_i18n").Select("id").
@@ -232,10 +275,137 @@ func seedOpsInitI18n(db *gorm.DB) error {
 				}
 				continue
 			}
-			if err := tx.Table("system_i18n").Where("id = ?", existingID).Updates(payload).Error; err != nil {
+			if err := tx.Table("system_i18n").Where(idColumnWhere, existingID).Updates(payload).Error; err != nil {
 				return err
 			}
 		}
+		if err := seedOpsBrandSettings(tx); err != nil {
+			return err
+		}
+		if err := seedOpsBrandI18n(tx); err != nil {
+			return err
+		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return contracts.ReloadI18nDefaultCache()
+}
+
+func seedOpsBrandSettings(tx *gorm.DB) error {
+	if !tx.Migrator().HasTable("system_setting") {
+		return nil
+	}
+	seeds := []struct {
+		Key          string
+		Value        string
+		BaseDefaults []string
+	}{
+		{Key: "site.name", Value: opsBrandName, BaseDefaults: []string{"", "Pantheon Base"}},
+		{Key: "site.logo", Value: opsBrandLogo, BaseDefaults: []string{"", "/favicon.svg"}},
+	}
+	for _, seed := range seeds {
+		var rows []struct {
+			ID           uint64
+			SettingValue string
+		}
+		if err := tx.Table("system_setting").Select("id, setting_value").
+			Where("tenant_id = ? AND setting_key = ?", 0, seed.Key).Find(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			payload := map[string]interface{}{
+				"tenant_id":     0,
+				"setting_key":   seed.Key,
+				"setting_value": seed.Value,
+				"value_type":    "string",
+				"group_key":     "basic",
+				"module":        "system",
+				"is_public":     1,
+				"is_encrypted":  0,
+				"remark":        "system.setting.remark." + seed.Key,
+				"created_at":    time.Now(),
+				"updated_at":    time.Now(),
+			}
+			if err := tx.Table("system_setting").Create(payload).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		for _, row := range rows {
+			if !matchesBrandDefault(row.SettingValue, seed.BaseDefaults, seed.Value) {
+				continue
+			}
+			if err := tx.Table("system_setting").Where(idColumnWhere, row.ID).Updates(map[string]interface{}{
+				"setting_value": seed.Value,
+				"is_public":     1,
+				"updated_at":    time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func seedOpsBrandI18n(tx *gorm.DB) error {
+	for _, seed := range opsBrandI18nSeeds {
+		var rows []struct {
+			ID    uint64
+			Value string
+		}
+		if err := tx.Table("system_i18n").Select("id, value").
+			Where("locale = ? AND `key` = ?", seed.Locale, seed.Key).Find(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			if err := tx.Table("system_i18n").Create(map[string]interface{}{
+				"module":           opsInitModuleKey,
+				"group_name":       "brand",
+				"key":              seed.Key,
+				"locale":           seed.Locale,
+				"value":            seed.Value,
+				"lifecycle_status": "active",
+				"created_at":       time.Now(),
+				"updated_at":       time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		baseDefault, _ := contracts.BuiltinI18nLocaleValue(seed.Locale, seed.Key)
+		for _, row := range rows {
+			trimmed := strings.TrimSpace(row.Value)
+			if trimmed == seed.Value {
+				continue
+			}
+			if trimmed != "" && trimmed != strings.TrimSpace(baseDefault) {
+				continue
+			}
+			if err := tx.Table("system_i18n").Where(idColumnWhere, row.ID).Updates(map[string]interface{}{
+				"module":           opsInitModuleKey,
+				"group_name":       "brand",
+				"value":            seed.Value,
+				"lifecycle_status": "active",
+				"updated_at":       time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func matchesBrandDefault(existing string, baseDefaults []string, brandValue string) bool {
+	trimmed := strings.TrimSpace(existing)
+	if trimmed == brandValue {
+		return false
+	}
+	for _, defaultValue := range baseDefaults {
+		if trimmed == strings.TrimSpace(defaultValue) {
+			return true
+		}
+	}
+	return false
 }

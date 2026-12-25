@@ -22,6 +22,7 @@ func NewI18nService(db *gorm.DB) *I18nService {
 		db:    db,
 		cache: make(map[string]map[string]string),
 	}
+	defaultI18nService.Store(s)
 	if db != nil && db.Migrator().HasTable("system_i18n") {
 		_ = s.ReloadCache()
 	}

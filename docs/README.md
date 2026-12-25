@@ -4,6 +4,8 @@ English version: [README.en.md](./README.en.md)
 
 Ops 文档聚焦业务设计、业务验收与本地继承说明；平台层和系统域规范以 [Base 文档](https://github.com/duanxldragon/pantheon-base/blob/main/docs/README.md)为准。
 
+当前消费官方 Base 正式发行 `pantheon-base-v0.26.8`（提交 `1bbf57854b89941bfa7178285e05b07423743adb`），权威锁定与共享文件摘要见 [`foundation-release.lock.json`](../foundation-release.lock.json)；当前产品版本 `0.26.8`。
+
 ## 当前交付与任务
 
 当前执行以 [审查整改父计划](../.harness/tasks/2026-11-20-ops-review-remediation/plan.md)、[任务索引](../.harness/TASK_INDEX.md) 和 [STATUS](../.harness/STATUS.md) 为准。原试点计划已归档，未验收 residual 由当前主线承接；历史完成证据按原范围保存。

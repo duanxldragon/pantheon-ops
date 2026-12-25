@@ -75,6 +75,7 @@
     "docs/designs/BUSINESS_TEST_PLAN.md",
     "docs/designs/K8S_PROXY_SA_MINIMAL_RBAC.yaml",
     "docs/designs/MODULE_GOVERNANCE_DEVELOPMENT_GUIDE.md",
+    "frontend/public/brand",
     "frontend/src/modules/business",
     "frontend/src/modules/business/filedist",
     "frontend/src/modules/business/k8s/service",

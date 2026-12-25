@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-25-ops-docs-branding-i18n-v0267",
+  "title": "完善 Ops 文档、切换 Ops 品牌与登录体验、补齐 i18n 并消费 pantheon-base-v0.26.8",
+  "goal": "更新 pantheon-ops 文档与 README，明确消费的 pantheon-base-v0.26.8 版本；将登录页描述与登录后左上角品牌切换为 Pantheon Ops；补齐 Ops 侧 i18n 遗漏键；通过官方 Foundation release 消费 Base v0.26.8 并验证 overlay/漂移/门禁。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": ["platform", "business/*"],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [],
+  "taskDoc": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+  "baseline": {
+    "mainCommit": "25e770546dfb925f571552c6346284963b7a37ed",
+    "foundationVersion": "pantheon-base-v0.26.6",
+    "foundationCommit": "8f6bfda1032663550a76d6ff4b51a0a66e88c6cc"
+  },
+  "contractAnchors": [
+    "docs/PROJECT_INHERITANCE.md",
+    "foundation-release.lock.json",
+    "business-overlay.json",
+    "README.md"
+  ],
+  "scope": {
+    "in": [
+      "丰富 pantheon-ops README.md / README.en.md 与文档索引，明确消费 pantheon-base-v0.26.8 的标签、提交与锁文件口径",
+      "在 Ops 业务 overlay 中增加 Pantheon Ops 品牌 Logo 资产与 business-overlay.json 声明",
+      "在 opsinit 启动 seed 中设置 site.name/site.logo、5 语言登录文案/app.name/app.footer，保留管理员自定义，并通过 Base v0.26.8 contracts i18n 钩子刷新缓存",
+      "补齐 Ops 业务 locale 中文/英/日/韩/法 5 语言 common.* 遗漏键及 v12locales en-US 缺失的 5 个业务键",
+      "通过官方 Foundation release 锁定并重建消费 pantheon-base-v0.26.8，同步共享文件、VERSION、锁文件、继承文档、release notes 与 overlay 报告",
+      "运行 Go 单测、i18n 审计、前端类型检查、overlay/shared-drift/inheritance/文档任务包门禁，记录证据与评审差距"
+    ],
+    "out": [
+      "在 Ops 手抄或私改 Base 共享实现",
+      "修改 Base release 资产/tag",
+      "改变 Ops 业务权限/菜单/迁移的其他语义",
+      "无法本地渲染的视觉截图标为已通过"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "frontend/public/brand/pantheon-ops.svg",
+      "docs/release-notes/RELEASE_NOTES_v0.26.7.md",
+      "docs/release-notes/RELEASE_NOTES_v0.26.8.md",
+      "backend/pkg/contracts/i18n_hooks.go",
+      "backend/pkg/contracts/i18n_hooks_test.go",
+      "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+      ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json",
+      ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+      ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md"
+    ],
+    "modify": [
+      "README.md",
+      "README.en.md",
+      "docs/README.md",
+      "docs/README.en.md",
+      "docs/PROJECT_INHERITANCE.md",
+      "docs/PROJECT_INHERITANCE.en.md",
+      "docs/release-notes/README.md",
+      "docs/release-notes/README.en.md",
+      "business-overlay.json",
+      "foundation-release.lock.json",
+      "VERSION",
+      ".business-overlay-report.json",
+      "backend/modules/business/opsinit/module.go",
+      "backend/modules/system/i18n/i18n_cache.go",
+      "backend/modules/business/opsinit/module_test.go",
+      "frontend/src/modules/business/shared/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/src/modules/business/v12locales/en-US.json"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "Published Base v0.26.8 tag/assets",
+      "Base shared business implementation outside declared overlay"
+    ]
+  },
+  "harnessProfile": {
+    "template": "admin-platform",
+    "overlay": "pantheon-ops",
+    "ownerLayer": "business/*",
+    "qualityProfile": "ci-workflow",
+    "coverageDimensions": ["behaviour", "architecture-fitness", "maintainability", "method-health"]
+  },
+  "acceptanceCriteria": [
+    "A1 README 中英文明确说明消费 pantheon-base-v0.26.8、提交与锁文件，并准确覆盖当前能力、边界、快速开始与验证入口。",
+    "A2 Ops 启动 seed 将 site.name/site.logo 与 5 语言登录/品牌文案切换为 Pantheon Ops，保留管理员自定义并通过缓存刷新生效。",
+    "A3 Ops 前端 i18n 审计缺失键为 0，业务 locale JSON 五语言键集一致，Base 内置共享常见键由 v0.26.8 继承。",
+    "A4 官方 Foundation release 锁定/重建 v0.26.8 成功，overlay/shared-drift/boundary/inheritance/shared-design 门禁通过。",
+    "A5 Go opsinit 单测、前端 type-check/build 及文档任务包门禁通过；视觉未渲染差距显式记录。",
+    "A6 无凭据泄漏或不相关改动。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.8",
+      "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs && node scripts/check-shared-design-contract.mjs",
+      "node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict",
+      "cd backend && go test ./modules/business/opsinit",
+      "node frontend/scripts/audit-i18n-locales.mjs",
+      "cd frontend && node node_modules/typescript/bin/tsc -b",
+      "docs/task-packet/evidence/review checks"
+    ],
+    "runtimeEvidence": [
+      "官方 Release Gate Summary success on 1bbf57854b89941bfa7178285e05b07423743adb, four checksum-valid assets verified"
+    ]
+  },
+  "executionRoles": {
+    "implementerPosture": "在 Ops 业务域完成文档、品牌、i18n 与官方 release 消费，不手抄 Base 共享实现。",
+    "reviewerPosture": [
+      "核对 README/锁文件/版本事实一致",
+      "核对品牌 seed 的默认替换与自定义保留语义",
+      "核对 i18n 五语言键集与审计结果",
+      "核对 clean rebuild、shared drift 与继承合同"
+    ]
+  },
+  "humanGates": [
+    "Maintainer instruction: complete 5 tasks including Ops docs/readme, login branding, i18n missing keys and issue zero.",
+    "Independent reviewer unavailable in this session; review gap recorded in review.md."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/",
+    "summaryFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  }
+}
