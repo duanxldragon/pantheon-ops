@@ -27,6 +27,9 @@ const (
 	// systemd unit the nginx/harbor templates fall back to when a task omits
 	// serviceName.
 	defaultNginxServiceName = "nginx"
+	// defaultNginxInstallRoot is the install root used when an uninstall task
+	// omits installRoot in its template params.
+	defaultNginxInstallRoot = "/data/nginx"
 	TemplateStepTypePackage = "package"
 	TemplateStepTypeScript  = "script"
 

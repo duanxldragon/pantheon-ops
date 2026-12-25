@@ -1472,7 +1472,6 @@ func (s *DeployService) StartTask(id uint64, req StartTaskRequest, actor string,
 	return s.StartTaskContext(context.Background(), id, req, actor, dataScope)
 }
 
-// StartTaskContext runs the admission and ownership checks for starting a task.
 func (s *DeployService) validateStartState(task *DeployTask, key string, dataScope *common.DataScopeReq) (*TaskResponse, error) {
 	switch task.Status {
 	case TaskStatusRunning:
@@ -1496,6 +1495,7 @@ func (s *DeployService) validateStartState(task *DeployTask, key string, dataSco
 	return nil, nil
 }
 
+// StartTaskContext runs the admission and ownership checks for starting a task.
 func (s *DeployService) StartTaskContext(ctx context.Context, id uint64, req StartTaskRequest, actor string, dataScope *common.DataScopeReq) (*TaskResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.ownershipTiming().operation)
 	defer cancel()
@@ -5943,7 +5943,7 @@ func nginxUninstallScript(serviceName, installRoot string) string {
 		serviceName = defaultNginxServiceName
 	}
 	if installRoot == "" {
-		installRoot = "/data/nginx"
+		installRoot = defaultNginxInstallRoot
 	}
 	return fmt.Sprintf(`set -e
 SERVICE_NAME="%s"
