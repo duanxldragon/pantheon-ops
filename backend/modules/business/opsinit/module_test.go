@@ -58,6 +58,20 @@ func TestSeedOpsInitModuleIsIdempotent(t *testing.T) {
 			"created_at DATETIME," +
 			"updated_at DATETIME" +
 			")",
+		"CREATE TABLE system_setting (" +
+			"id BIGINT PRIMARY KEY AUTO_INCREMENT," +
+			"tenant_id BIGINT UNSIGNED NOT NULL DEFAULT 0," +
+			"setting_key VARCHAR(128) NOT NULL," +
+			"setting_value TEXT," +
+			"value_type VARCHAR(16)," +
+			"group_key VARCHAR(32)," +
+			"module VARCHAR(64)," +
+			"is_public INT," +
+			"is_encrypted INT," +
+			"remark VARCHAR(255)," +
+			"created_at DATETIME," +
+			"updated_at DATETIME" +
+			")",
 	}
 	for _, statement := range statements {
 		if err := db.Exec(statement).Error; err != nil {
@@ -66,6 +80,17 @@ func TestSeedOpsInitModuleIsIdempotent(t *testing.T) {
 	}
 	if err := db.Exec("INSERT INTO system_role (id, tenant_id, role_key) VALUES (1, 0, 'admin'), (2, 101, 'admin')").Error; err != nil {
 		t.Fatalf("seed admin roles: %v", err)
+	}
+	if err := db.Exec("INSERT INTO system_setting (tenant_id, setting_key, setting_value, value_type, group_key, module, is_public, is_encrypted, remark, created_at, updated_at) VALUES " +
+		"(0, 'site.name', 'Pantheon Base', 'string', 'basic', 'system', 1, 0, '', NOW(), NOW())," +
+		"(0, 'site.logo', '', 'string', 'basic', 'system', 1, 0, '', NOW(), NOW())," +
+		"(77, 'site.name', 'Tenant Custom', 'string', 'basic', 'system', 1, 0, '', NOW(), NOW())").Error; err != nil {
+		t.Fatalf("seed system settings: %v", err)
+	}
+	if err := db.Exec("INSERT INTO system_i18n (module, group_name, `key`, locale, value, lifecycle_status, created_at, updated_at) VALUES " +
+		"('system', 'common', 'app.name', 'en-US', 'Pantheon Base', 'active', NOW(), NOW())," +
+		"('system', 'common', 'auth.login.visualTitle', 'zh-CN', '自定义标题', 'active', NOW(), NOW())").Error; err != nil {
+		t.Fatalf("seed system i18n defaults: %v", err)
 	}
 
 	for attempt := 0; attempt < 2; attempt++ {
@@ -98,8 +123,39 @@ func TestSeedOpsInitModuleIsIdempotent(t *testing.T) {
 	if err := db.Table("system_i18n").Count(&i18nCount).Error; err != nil {
 		t.Fatalf("count system_i18n: %v", err)
 	}
-	if i18nCount != int64(len(opsInitI18nSeeds)) {
-		t.Fatalf("expected %d opsinit i18n seeds after reseed, got %d", len(opsInitI18nSeeds), i18nCount)
+	wantI18nCount := int64(len(opsInitI18nSeeds) + len(opsBrandI18nSeeds))
+	if i18nCount != wantI18nCount {
+		t.Fatalf("expected %d opsinit/brand i18n seeds after reseed, got %d", wantI18nCount, i18nCount)
+	}
+	assertSettingValue(t, db, 0, "site.name", "Pantheon Ops")
+	assertSettingValue(t, db, 0, "site.logo", "/brand/pantheon-ops.svg")
+	assertSettingValue(t, db, 77, "site.name", "Tenant Custom")
+	assertI18nValue(t, db, "en-US", "app.name", "Pantheon Ops")
+	assertI18nValue(t, db, "zh-CN", "auth.login.visualTitle", "自定义标题")
+	assertI18nValue(t, db, "en-US", "auth.login.visualTitle", "Unified Operations Workspace")
+}
+
+func assertSettingValue(t *testing.T, db *gorm.DB, tenantID uint64, key, want string) {
+	t.Helper()
+	var got string
+	if err := db.Table("system_setting").Select("setting_value").
+		Where("tenant_id = ? AND setting_key = ?", tenantID, key).Limit(1).Scan(&got).Error; err != nil {
+		t.Fatalf("read setting %s: %v", key, err)
+	}
+	if got != want {
+		t.Fatalf("unexpected setting %s for tenant %d: got %q want %q", key, tenantID, got, want)
+	}
+}
+
+func assertI18nValue(t *testing.T, db *gorm.DB, locale, key, want string) {
+	t.Helper()
+	var got string
+	if err := db.Table("system_i18n").Select("value").
+		Where("locale = ? AND `key` = ?", locale, key).Limit(1).Scan(&got).Error; err != nil {
+		t.Fatalf("read i18n %s/%s: %v", locale, key, err)
+	}
+	if got != want {
+		t.Fatalf("unexpected i18n %s/%s: got %q want %q", locale, key, got, want)
 	}
 }
 

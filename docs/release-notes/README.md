@@ -12,6 +12,7 @@ English version: [README.en.md](./README.en.md)
 
 | 版本    | 发布日期   | 发布说明                                                                                           |
 | ------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| v0.26.7 | 2026-12-25 | [RELEASE_NOTES_v0.26.7.md](./RELEASE_NOTES_v0.26.7.md)                                             |
 | v0.26.6 | 2026-12-24 | [RELEASE_NOTES_v0.26.6.md](./RELEASE_NOTES_v0.26.6.md)                                             |
 | v0.26.5 | 2026-12-20 | [RELEASE_NOTES_v0.26.5.md](./RELEASE_NOTES_v0.26.5.md)                                             |
 | v0.26.4 | 2026-12-19 | [RELEASE_NOTES_v0.26.4.md](./RELEASE_NOTES_v0.26.4.md)                                             |

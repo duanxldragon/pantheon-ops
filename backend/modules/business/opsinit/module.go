@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duanxldragon/pantheon-base/backend/modules/system/i18n"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/contracts"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/rbacbind"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -18,6 +19,8 @@ const (
 	opsInitWorkbenchPath      = "/ops/workbench"
 	opsInitWorkbenchComponent = "business/opsinit/OpsWorkbench"
 	opsInitWorkbenchPagePerm  = "business:opsinit:workbench:view"
+	opsBrandName              = "Pantheon Ops"
+	opsBrandLogo              = "/brand/pantheon-ops.svg"
 )
 
 type opsInitMenuSeed struct {
@@ -102,6 +105,67 @@ var opsInitI18nSeeds = []opsInitI18nSeed{
 	{Module: opsInitModuleKey, Locale: "en-US", Group: "page", Key: "business.opsinit.entry.cmdb", Value: "Host inventory"},
 	{Module: opsInitModuleKey, Locale: "zh-CN", Group: "page", Key: "business.opsinit.entry.cmdbDesc", Value: "查看主机资产与采集覆盖"},
 	{Module: opsInitModuleKey, Locale: "en-US", Group: "page", Key: "business.opsinit.entry.cmdbDesc", Value: "Review host assets and collection coverage"},
+}
+
+type opsBrandI18nSeed struct {
+	Locale string
+	Key    string
+	Value  string
+}
+
+// opsBrandI18nSeeds override Base brand copy only when the stored row is
+// missing or still equals the Base built-in default; operator customizations stay intact.
+var opsBrandI18nSeeds = []opsBrandI18nSeed{
+	{Locale: "zh-CN", Key: "app.name", Value: opsBrandName},
+	{Locale: "zh-CN", Key: "app.footer", Value: "Pantheon Ops · 运维业务工作台"},
+	{Locale: "zh-CN", Key: "auth.login.entryTag", Value: "统一运维入口"},
+	{Locale: "zh-CN", Key: "auth.login.consoleLabel", Value: "运维认证控制台"},
+	{Locale: "zh-CN", Key: "auth.login.visualTitle", Value: "运维业务统一工作台"},
+	{Locale: "zh-CN", Key: "auth.login.visualDesc", Value: "连接业务域、服务目录与基础设施，统一管理 CMDB、部署、Kubernetes 与可观测性，让运维变更可追溯、可恢复、可验证。"},
+	{Locale: "zh-CN", Key: "auth.login.feature.modules", Value: "CMDB 与资产服务目录"},
+	{Locale: "zh-CN", Key: "auth.login.feature.security", Value: "受控部署与集群变更"},
+	{Locale: "zh-CN", Key: "auth.login.feature.i18n", Value: "多语言运维体验"},
+	{Locale: "zh-CN", Key: "auth.login.subtitle", Value: "登录后进入运维工作台，统一管理业务域、服务目录、主机资源与部署任务。"},
+	{Locale: "en-US", Key: "app.name", Value: opsBrandName},
+	{Locale: "en-US", Key: "app.footer", Value: "Pantheon Ops · Operations Business Console"},
+	{Locale: "en-US", Key: "auth.login.entryTag", Value: "Unified Ops Entry"},
+	{Locale: "en-US", Key: "auth.login.consoleLabel", Value: "Ops Auth Console"},
+	{Locale: "en-US", Key: "auth.login.visualTitle", Value: "Unified Operations Workspace"},
+	{Locale: "en-US", Key: "auth.login.visualDesc", Value: "Connect business scopes, service catalogs, and infrastructure. Manage CMDB, deployments, Kubernetes, and observability with traceable, recoverable, and verifiable operations."},
+	{Locale: "en-US", Key: "auth.login.feature.modules", Value: "CMDB & Service Catalog"},
+	{Locale: "en-US", Key: "auth.login.feature.security", Value: "Controlled Deployments & Cluster Changes"},
+	{Locale: "en-US", Key: "auth.login.feature.i18n", Value: "Multilingual Operations Experience"},
+	{Locale: "en-US", Key: "auth.login.subtitle", Value: "Sign in to the operations workspace to manage business scopes, service catalogs, hosts, and deployment tasks."},
+	{Locale: "ja-JP", Key: "app.name", Value: opsBrandName},
+	{Locale: "ja-JP", Key: "app.footer", Value: "Pantheon Ops · 運用業務ワークスペース"},
+	{Locale: "ja-JP", Key: "auth.login.entryTag", Value: "統合運用入口"},
+	{Locale: "ja-JP", Key: "auth.login.consoleLabel", Value: "運用認証コンソール"},
+	{Locale: "ja-JP", Key: "auth.login.visualTitle", Value: "運用業務統合ワークスペース"},
+	{Locale: "ja-JP", Key: "auth.login.visualDesc", Value: "ビジネスドメイン、サービスカタログ、インフラを接続し、CMDB、デプロイ、Kubernetes、可観測性を統合管理します。運用変更を追跡・復旧・検証可能にします。"},
+	{Locale: "ja-JP", Key: "auth.login.feature.modules", Value: "CMDB と資産サービスカタログ"},
+	{Locale: "ja-JP", Key: "auth.login.feature.security", Value: "制御されたデプロイとクラスタ変更"},
+	{Locale: "ja-JP", Key: "auth.login.feature.i18n", Value: "多言語運用エクスペリエンス"},
+	{Locale: "ja-JP", Key: "auth.login.subtitle", Value: "サインインして運用ワークスペースに入り、ビジネスドメイン、サービスカタログ、ホストリソース、デプロイタスクを管理します。"},
+	{Locale: "ko-KR", Key: "app.name", Value: opsBrandName},
+	{Locale: "ko-KR", Key: "app.footer", Value: "Pantheon Ops · 운영 비즈니스 콘솔"},
+	{Locale: "ko-KR", Key: "auth.login.entryTag", Value: "통합 운영 진입점"},
+	{Locale: "ko-KR", Key: "auth.login.consoleLabel", Value: "운영 인증 콘솔"},
+	{Locale: "ko-KR", Key: "auth.login.visualTitle", Value: "운영 비즈니스 통합 워크스페이스"},
+	{Locale: "ko-KR", Key: "auth.login.visualDesc", Value: "비즈니스 도메인, 서비스 카탈로그, 인프라를 연결하고 CMDB, 배포, Kubernetes, 관측성을 통합 관리합니다. 운영 변경을 추적, 복구, 검증할 수 있습니다."},
+	{Locale: "ko-KR", Key: "auth.login.feature.modules", Value: "CMDB 및 자산 서비스 카탈로그"},
+	{Locale: "ko-KR", Key: "auth.login.feature.security", Value: "통제된 배포 및 클러스터 변경"},
+	{Locale: "ko-KR", Key: "auth.login.feature.i18n", Value: "다국어 운영 경험"},
+	{Locale: "ko-KR", Key: "auth.login.subtitle", Value: "로그인하여 운영 워크스페이스에서 비즈니스 도메인, 서비스 카탈로그, 호스트 리소스, 배포 작업을 관리하세요."},
+	{Locale: "fr-FR", Key: "app.name", Value: opsBrandName},
+	{Locale: "fr-FR", Key: "app.footer", Value: "Pantheon Ops · Console métier d’exploitation"},
+	{Locale: "fr-FR", Key: "auth.login.entryTag", Value: "Entrée unifiée d’exploitation"},
+	{Locale: "fr-FR", Key: "auth.login.consoleLabel", Value: "Console d’authentification Ops"},
+	{Locale: "fr-FR", Key: "auth.login.visualTitle", Value: "Espace de travail unifié des opérations"},
+	{Locale: "fr-FR", Key: "auth.login.visualDesc", Value: "Reliez les domaines métier, les catalogues de services et l’infrastructure. Gérez le CMDB, les déploiements, Kubernetes et l’observabilité avec des opérations traçables, récupérables et vérifiables."},
+	{Locale: "fr-FR", Key: "auth.login.feature.modules", Value: "CMDB et catalogue de services"},
+	{Locale: "fr-FR", Key: "auth.login.feature.security", Value: "Déploiements et changements de cluster contrôlés"},
+	{Locale: "fr-FR", Key: "auth.login.feature.i18n", Value: "Expérience d’exploitation multilingue"},
+	{Locale: "fr-FR", Key: "auth.login.subtitle", Value: "Connectez-vous à l’espace d’exploitation pour gérer les domaines métier, les catalogues de services, les hôtes et les tâches de déploiement."},
 }
 
 func opsInitBackendModule() contracts.FuncModule {
@@ -208,7 +272,7 @@ func seedOpsInitI18n(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable("system_i18n") {
 		return nil
 	}
-	return db.Transaction(func(tx *gorm.DB) error {
+	err := db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range opsInitI18nSeeds {
 			var existingID uint64
 			if err := tx.Table("system_i18n").Select("id").
@@ -236,6 +300,133 @@ func seedOpsInitI18n(db *gorm.DB) error {
 				return err
 			}
 		}
+		if err := seedOpsBrandSettings(tx); err != nil {
+			return err
+		}
+		if err := seedOpsBrandI18n(tx); err != nil {
+			return err
+		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	return i18n.ReloadDefaultCache()
+}
+
+func seedOpsBrandSettings(tx *gorm.DB) error {
+	if !tx.Migrator().HasTable("system_setting") {
+		return nil
+	}
+	seeds := []struct {
+		Key          string
+		Value        string
+		BaseDefaults []string
+	}{
+		{Key: "site.name", Value: opsBrandName, BaseDefaults: []string{"", "Pantheon Base"}},
+		{Key: "site.logo", Value: opsBrandLogo, BaseDefaults: []string{"", "/favicon.svg"}},
+	}
+	for _, seed := range seeds {
+		var rows []struct {
+			ID           uint64
+			SettingValue string
+		}
+		if err := tx.Table("system_setting").Select("id, setting_value").
+			Where("tenant_id = ? AND setting_key = ?", 0, seed.Key).Find(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			payload := map[string]interface{}{
+				"tenant_id":     0,
+				"setting_key":   seed.Key,
+				"setting_value": seed.Value,
+				"value_type":    "string",
+				"group_key":     "basic",
+				"module":        "system",
+				"is_public":     1,
+				"is_encrypted":  0,
+				"remark":        "system.setting.remark." + seed.Key,
+				"created_at":    time.Now(),
+				"updated_at":    time.Now(),
+			}
+			if err := tx.Table("system_setting").Create(payload).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		for _, row := range rows {
+			if !matchesBrandDefault(row.SettingValue, seed.BaseDefaults, seed.Value) {
+				continue
+			}
+			if err := tx.Table("system_setting").Where("id = ?", row.ID).Updates(map[string]interface{}{
+				"setting_value": seed.Value,
+				"is_public":     1,
+				"updated_at":    time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func seedOpsBrandI18n(tx *gorm.DB) error {
+	for _, seed := range opsBrandI18nSeeds {
+		var rows []struct {
+			ID    uint64
+			Value string
+		}
+		if err := tx.Table("system_i18n").Select("id, value").
+			Where("locale = ? AND `key` = ?", seed.Locale, seed.Key).Find(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			if err := tx.Table("system_i18n").Create(map[string]interface{}{
+				"module":           opsInitModuleKey,
+				"group_name":       "brand",
+				"key":              seed.Key,
+				"locale":           seed.Locale,
+				"value":            seed.Value,
+				"lifecycle_status": "active",
+				"created_at":       time.Now(),
+				"updated_at":       time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		baseDefault, _ := i18n.BuiltinLocaleValue(seed.Locale, seed.Key)
+		for _, row := range rows {
+			trimmed := strings.TrimSpace(row.Value)
+			if trimmed == seed.Value {
+				continue
+			}
+			if trimmed != "" && trimmed != strings.TrimSpace(baseDefault) {
+				continue
+			}
+			if err := tx.Table("system_i18n").Where("id = ?", row.ID).Updates(map[string]interface{}{
+				"module":           opsInitModuleKey,
+				"group_name":       "brand",
+				"value":            seed.Value,
+				"lifecycle_status": "active",
+				"updated_at":       time.Now(),
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func matchesBrandDefault(existing string, baseDefaults []string, brandValue string) bool {
+	trimmed := strings.TrimSpace(existing)
+	if trimmed == brandValue {
+		return false
+	}
+	for _, defaultValue := range baseDefaults {
+		if trimmed == strings.TrimSpace(defaultValue) {
+			return true
+		}
+	}
+	return false
 }

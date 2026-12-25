@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-25-ops-docs-branding-i18n-v0267",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "windows"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "baseVersion": "pantheon-base-v0.26.6",
+    "baseCommit": "8f6bfda1032663550a76d6ff4b51a0a66e88c6cc",
+    "targetBaseVersion": "pantheon-base-v0.26.7",
+    "targetBaseCommit": "bacc62af86b44d0973001529f23f885342642659",
+    "branch": "chore/ops-docs-branding-i18n"
+  },
+  "commands": [
+    {
+      "command": "node scripts/business-overlay/foundation-release.mjs --release pantheon-base-v0.26.7",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK locked GitHub duanxldragon/pantheon-base@pantheon-base-v0.26.7 (bacc62af86b44d0973001529f23f885342642659); four release assets validated."
+    },
+    {
+      "command": "node scripts/business-overlay/rebuild-from-base.mjs --target .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK rebuilt clean Ops tree; Base commit bacc62af8; 6295 declared/generated Ops files."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs --root .tmp/clean-base-overlay && node scripts/business-overlay/check-shared-drift.mjs --root .tmp/clean-base-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "OK business overlay contract (60 declared paths, rebuilt tree); shared drift 963 compared, 953 identical, 10 allowlisted, 615 overlay skipped, 52 derived migrations verified."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs && node scripts/business-overlay/check-shared-drift.mjs && node scripts/check-shared-design-contract.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Root Ops tree: overlay contract (60 paths); shared drift 963/953/10 allowlisted/52 migrations; shared design contract 837 files / 240 business / lock pantheon-base-v0.26.7."
+    },
+    {
+      "command": "node ../pantheon-base/scripts/harness/check-inheritance-contract.mjs --root .. --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Inheritance contract check (strict): 0 findings, 0 warnings."
+    },
+    {
+      "command": "node frontend/scripts/audit-i18n-locales.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "All five locales keys=6585 missing=0 extra=0 empty=0."
+    },
+    {
+      "command": "node ../.tmp/i18n_scan_full.mjs (from workspace root)",
+      "cwd": "..",
+      "status": "passed",
+      "notes": "Base/Ops frontend literal source keys used missing=0; builtin keys not in frontend merged=0; Ops business locale JSON 5 locales missing=0. Backend Go dotted literal candidates (Base 196, Ops 318) include settings/telemetry/audit metadata and are recorded as informational, not static frontend resource omissions."
+    },
+    {
+      "command": "cd backend && go test ./modules/business/opsinit",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 0.479s; covers brand settings seed, 5-locale brand rows, Base default replacement, custom preservation, idempotency and tenant setting isolation."
+    },
+    {
+      "command": "cd frontend && node node_modules/typescript/bin/tsc -b",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontend TypeScript project build passed."
+    },
+    {
+      "command": "cd frontend && npm run build",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Prebuild contract/token/i18n checks and Vite production build passed; built in 11.69s."
+    },
+    {
+      "command": "node scripts/frontmatter-check.mjs && node scripts/harness/check-encoding.mjs --root . --strict && node scripts/harness/check-structure-contract.mjs --root . --strict && node scripts/harness/check-task-packet.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Frontmatter/encoding/structure/task-packet checks passed on final candidate."
+    },
+    {
+      "command": "node scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json && node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence and review checks passed on final candidate."
+    }
+  ],
+  "knownGaps": [
+    "No independent reviewer available in this session; review gap recorded in review.md.",
+    "Browser-rendered visual verification of the new Pantheon Ops logo and login copy was not executed in this session; user should confirm in a running environment.",
+    "Shared drift/shared design checks do not replace real provider or user-flow acceptance."
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/",
+    "reviewFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
+    "summaryFile": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
+    "changeRef": "none",
+    "planRefs": [
+      "docs/PROJECT_INHERITANCE.md",
+      "foundation-release.lock.json"
+    ]
+  },
+  "completedAt": "2026-12-25"
+}

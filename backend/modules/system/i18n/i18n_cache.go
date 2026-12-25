@@ -2,12 +2,33 @@ package i18n
 
 import (
 	"strings"
+	"sync/atomic"
 )
 
 const (
 	i18nSortModuleASC = "module ASC"
 	i18nSortKeyASC    = "`key` ASC"
 )
+
+var defaultI18nService atomic.Pointer[I18nService]
+
+// ReloadDefaultCache refreshes the process default i18n service cache.
+// Business overlays call it after seeding their own i18n rows at startup so
+// language packs served by the Base system module include the new entries.
+func ReloadDefaultCache() error {
+	s := defaultI18nService.Load()
+	if s == nil || s.db == nil {
+		return nil
+	}
+	return s.ReloadCache()
+}
+
+// BuiltinLocaleValue returns the Base built-in translation for a locale/key.
+// Business overlays use it to detect untouched default rows before replacing
+// brand copy while preserving operator customizations.
+func BuiltinLocaleValue(locale, key string) (string, bool) {
+	return getBuiltinLocaleValue(locale, key)
+}
 
 func (s *I18nService) ReloadCache() error {
 	var items []SystemI18n

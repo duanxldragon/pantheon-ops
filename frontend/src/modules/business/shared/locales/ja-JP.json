@@ -97,4 +97,17 @@
   "business.ops.commandPalette.kindService": "サービス",
   "business.ops.commandPalette.kindArgoCD": "ArgoCD アプリ",
   "business.ops.commandPalette.kindAlertRule": "アラートルール"
+,
+  "common.copied": "コピーしました",
+  "common.deleteFailed": "削除に失敗しました",
+  "common.description": "説明",
+  "common.downloadFailed": "ダウンロードに失敗しました",
+  "common.downloadSuccess": "ダウンロードしました",
+  "common.exportFailed": "エクスポートに失敗しました",
+  "common.exportSuccess": "エクスポートしました",
+  "common.noPermission": "権限がありません",
+  "common.remark": "備考",
+  "common.saveFailed": "保存に失敗しました",
+  "common.saveSuccess": "保存しました",
+  "common.uploadSuccess": "アップロードしました"
 }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Pantheon Ops">
+  <defs>
+    <linearGradient id="ops-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#ops-bg)"/>
+  <rect x="13" y="16" width="38" height="13" rx="4" fill="#ffffff" opacity=".96"/>
+  <rect x="13" y="34" width="38" height="13" rx="4" fill="#ffffff" opacity=".72"/>
+  <circle cx="21" cy="22.5" r="2.4" fill="#1d4ed8"/>
+  <circle cx="21" cy="40.5" r="2.4" fill="#1d4ed8"/>
+  <path d="M30 22.5h13M30 40.5h13" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+</svg>
