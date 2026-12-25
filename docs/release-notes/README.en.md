@@ -12,6 +12,17 @@ Current Foundation tags use `pantheon-base-vX.Y.Z`, with display titles `Pantheo
 
 | Version | Release date | Release notes                                                                                      |
 | ------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| v0.26.6 | 2026-12-24   | [RELEASE_NOTES_v0.26.6.md](./RELEASE_NOTES_v0.26.6.md)                                             |
+| v0.26.5 | 2026-12-20   | [RELEASE_NOTES_v0.26.5.md](./RELEASE_NOTES_v0.26.5.md)                                             |
+| v0.26.4 | 2026-12-19   | [RELEASE_NOTES_v0.26.4.md](./RELEASE_NOTES_v0.26.4.md)                                             |
+| v0.26.3 | 2026-12-18   | [RELEASE_NOTES_v0.26.3.md](./RELEASE_NOTES_v0.26.3.md)                                             |
+| v0.26.2 | 2026-12-17   | [RELEASE_NOTES_v0.26.2.md](./RELEASE_NOTES_v0.26.2.md)                                             |
+| v0.26.1 | 2026-12-17   | [RELEASE_NOTES_v0.26.1.md](./RELEASE_NOTES_v0.26.1.md)                                             |
+| v0.26.0 | 2026-12-16   | [RELEASE_NOTES_v0.26.0.md](./RELEASE_NOTES_v0.26.0.md)                                             |
+| v0.25.0 | 2026-12-16   | [RELEASE_NOTES_v0.25.0.md](./RELEASE_NOTES_v0.25.0.md)                                             |
+| v0.24.2 | 2026-12-15   | [RELEASE_NOTES_v0.24.2.md](./RELEASE_NOTES_v0.24.2.md)                                             |
+| v0.24.1 | 2026-12-15   | [RELEASE_NOTES_v0.24.1.md](./RELEASE_NOTES_v0.24.1.md)                                             |
+| v0.23.0 | 2026-12-14   | [RELEASE_NOTES_v0.23.0.md](./RELEASE_NOTES_v0.23.0.md)                                             |
 | v0.22.0 | 2026-12-11   | [RELEASE_NOTES_v0.22.0.md](./RELEASE_NOTES_v0.22.0.md)                                             |
 | v0.21.2 | 2026-12-09   | [RELEASE_NOTES_v0.21.2.md](./RELEASE_NOTES_v0.21.2.md)                                             |
 | v0.21.1 | 2026-12-08   | [RELEASE_NOTES_v0.21.1.md](./RELEASE_NOTES_v0.21.1.md)                                             |

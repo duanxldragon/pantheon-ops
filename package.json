@@ -74,8 +74,6 @@
     "test:business-ui-contract": "node --test tests/scripts/check-business-ui-contract.test.mjs",
     "check:business-ui-contract": "node scripts/check-business-ui-contract.mjs",
     "check:business-foundation": "npm run check:business-boundaries && npm run check:business-overlay && npm run check:business-ui-contract && npm run check:shared-design-contract && npm run check:module-governance && npm run test:business-boundaries && npm run test:business-overlay && npm run test:business-ui-contract && npm run test:shared-design-contract && npm run test:module-governance",
-    "check:module-governance": "node scripts/harness/check-module-governance.mjs --root . --strict",
-    "test:module-governance": "node --test tests/scripts/check-module-governance.test.mjs",
     "check:gorm-sql-literal": "node scripts/check-gorm-sql-literal.mjs",
     "test:gorm-sql-literal": "node --test tests/scripts/check-gorm-sql-literal.test.mjs",
     "check:shared-design-contract": "node scripts/check-shared-design-contract.mjs",
@@ -100,6 +98,6 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "playwright": "^1.66.1",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.3"
   }
 }
