@@ -172,7 +172,7 @@
     },
     {
       "path": ".harness/STATUS.md",
-      "sha256": "315cdaa9352eb0a9c1630d83c0c7815ca214b4d944e8334c124162dbf99f5e36"
+      "sha256": "fd63911a7e55d4a6150a4db735319d4c3e319caf999bf3d70b2478c7af3c2355"
     },
     {
       "path": ".harness/TASK_INDEX.md",
@@ -17044,15 +17044,15 @@
     },
     {
       "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/commands.json",
-      "sha256": "bb8abf3cbc902b97bc313995c04ee23ef6539e289c039a819bb282d2c9231422"
+      "sha256": "0550c54da58dd7c5e7e83c8bc180838708f261317d799c258f8ae6c1a4fddc33"
     },
     {
       "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/review.md",
-      "sha256": "1af14e807c40ed8968ee6ee7d8583647c50e9d4d8590ae834a219d079ca4c736"
+      "sha256": "df181852b67a23b3d7130e080b663b34753078de6916f589d777f2d5650b8a22"
     },
     {
       "path": ".harness/evidence/2026-12-25-ops-docs-branding-i18n-v0267/summary.md",
-      "sha256": "43c70f6ff7c8bb841bf3ca3ead1ed12115811076d8d3313670f68bc608e960c2"
+      "sha256": "05ba6af300f6c3cb688c32ec4f0ff6ee9ad2d872edc3e11267e94aaa2e88e69f"
     },
     {
       "path": ".harness/evidence/foundation-upgrade-base-v0.9.0/runbook.md",
@@ -18800,7 +18800,7 @@
     },
     {
       "path": ".harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267/manifest.json",
-      "sha256": "672f45b867d819bb55d6b5a1ef39e2b3c940d3f1aaa18e1673936c71992ee78a"
+      "sha256": "581ca1db31c7e9c61291852d46ca16f8e8b077a51f7659944fb060674b185a2e"
     },
     {
       "path": ".harness/tasks/ops-architecture-quality-gates/HANDOFF.md",
@@ -21347,6 +21347,10 @@
       "sha256": "1402ab47b01549332b531feb10d9de60ee444494ec9655ba401071772ceaaa49"
     },
     {
+      "path": "backend/modules/business/opsinit/brand_i18n.json",
+      "sha256": "9d8a82f57721457a1b4a78363edae298d52f04985dd7e151a3442ba4bcd8a1e6"
+    },
+    {
       "path": "backend/modules/business/opsinit/cmdb_credential_adapter.go",
       "sha256": "a027db2ab76419f1c8d794d011f3b50f95f5362e2597f52f686ff675e89fbda4"
     },
@@ -21380,7 +21384,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module.go",
-      "sha256": "ee44de9846701ccbf24c5ac516bae7009d8a6e4d7775a09ba89104153e4aaee2"
+      "sha256": "5ed95405d84df943dd6f644af547613363636e527bf2b9ceb5cde965c5c9d928"
     },
     {
       "path": "backend/modules/business/opsinit/module_plan.go",
@@ -21392,7 +21396,7 @@
     },
     {
       "path": "backend/modules/business/opsinit/module_test.go",
-      "sha256": "21f08c50c927554537594c2c4644c149cb43654065b8438c2d8962de26f1668f"
+      "sha256": "2062871658bc38c63c84a9ff9d86ddf3d948c2e5ec083657d1a5448636f29a12"
     },
     {
       "path": "backend/modules/business/opsinit/opsinit.go",
@@ -23268,7 +23272,7 @@
     },
     {
       "path": "docs/harness/tasks/2026-12-25-ops-docs-branding-i18n-v0267.task.md",
-      "sha256": "42c6e15e4b2eb77b11e50cf3ed947770a5c07b9ee6f9b3b4810a689fd84666f8"
+      "sha256": "e8b12f629fd9af4a277d002caee99f0f0c1690865fb02cdaa0540f1bc5b465bf"
     },
     {
       "path": "docs/harness/tasks/README.md",
