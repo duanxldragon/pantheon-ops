@@ -328,35 +328,43 @@ func (s *Service) runHost(
 	}
 	started := time.Now()
 	if scriptRow.Kind == script.KindCommand {
-		resp, err := s.scripts.RunCommand(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
-		elapsed := time.Since(started).Milliseconds()
-		if err != nil {
-			result, key := outcomeForError(err)
-			return HostResult{HostID: hostID, Result: result, ErrorKey: key, DurationMs: elapsed}
-		}
-		if resp == nil {
-			return HostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: keyRequestFailed, DurationMs: elapsed}
-		}
-		result := resp.Result
-		if result == "" {
-			result = remoteaccess.ResultSuccess
-		}
-		item := HostResult{
-			HostID:      hostID,
-			Result:      result,
-			DurationMs:  resp.DurationMs,
-			ExitCode:    intPointer(resp.ExitCode),
-			OutputBytes: resp.OutputBytes,
-			RecordID:    resp.ID,
-		}
-		if item.DurationMs <= 0 {
-			item.DurationMs = elapsed
-		}
-		if result != remoteaccess.ResultSuccess {
-			item.ErrorKey = remoteaccess.KeyCommandNonZeroExit
-		}
-		return item
+		return s.runHostCommand(ctx, job, scriptRow, actorID, hostID, params, dataScope, started)
 	}
+	return s.runHostInspection(ctx, job, scriptRow, actorID, hostID, params, dataScope, started)
+}
+
+func (s *Service) runHostCommand(ctx context.Context, job *Job, scriptRow *script.Response, actorID, hostID uint64, params map[string]interface{}, dataScope *common.DataScopeReq, started time.Time) HostResult {
+	resp, err := s.scripts.RunCommand(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
+	elapsed := time.Since(started).Milliseconds()
+	if err != nil {
+		result, key := outcomeForError(err)
+		return HostResult{HostID: hostID, Result: result, ErrorKey: key, DurationMs: elapsed}
+	}
+	if resp == nil {
+		return HostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: keyRequestFailed, DurationMs: elapsed}
+	}
+	result := resp.Result
+	if result == "" {
+		result = remoteaccess.ResultSuccess
+	}
+	item := HostResult{
+		HostID:      hostID,
+		Result:      result,
+		DurationMs:  resp.DurationMs,
+		ExitCode:    intPointer(resp.ExitCode),
+		OutputBytes: resp.OutputBytes,
+		RecordID:    resp.ID,
+	}
+	if item.DurationMs <= 0 {
+		item.DurationMs = elapsed
+	}
+	if result != remoteaccess.ResultSuccess {
+		item.ErrorKey = remoteaccess.KeyCommandNonZeroExit
+	}
+	return item
+}
+
+func (s *Service) runHostInspection(ctx context.Context, job *Job, scriptRow *script.Response, actorID, hostID uint64, params map[string]interface{}, dataScope *common.DataScopeReq, started time.Time) HostResult {
 	resp, err := s.scripts.RunInspection(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
 	elapsed := time.Since(started).Milliseconds()
 	if err != nil {
@@ -644,6 +652,83 @@ func (s *Service) executeLeased(
 // ProcessDue claims due enabled jobs once, advances their next_fire_at cursor
 // with skip-misfire semantics, inserts an idempotent run row and executes the
 // job under a fenced lease. It returns the number of runs started.
+func (s *Service) advanceDueJob(ctx context.Context, job *Job, jobNow time.Time, version uint64) (*Job, bool) {
+	parsed, err := ParseCron(job.CronExpr)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	timezone, location, err := ParseTimezone(job.Timezone)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	next, err := parsed.Next(jobNow, location)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	nextUTC := next.UTC()
+	result := s.db.WithContext(ctx).Model(&Job{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+							Where("id = ? AND tenant_id = ? AND enabled = ? AND cron_expr = ? AND timezone = ?",
+			job.ID, job.TenantID, true, job.CronExpr, timezone).
+		Updates(map[string]interface{}{
+			"next_fire_at": nextUTC,
+			"updated_at":   jobNow,
+		})
+	if result.Error != nil || result.RowsAffected == 0 {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	var fresh Job
+	if err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", job.ID, job.TenantID).First(&fresh).Error; err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	return &fresh, true
+}
+
+func (s *Service) createDueRun(ctx context.Context, job *Job, fresh *Job, jobNow time.Time, version uint64) (*Run, bool) {
+	scheduledFor := jobNow
+	if job.NextFireAt != nil {
+		scheduledFor = job.NextFireAt.UTC()
+	}
+	run := Run{
+		TenantID:      job.TenantID,
+		JobID:         job.ID,
+		TriggerSource: TriggerCron,
+		FireInstance:  "cron:" + scheduledFor.Format(time.RFC3339Nano),
+		ScheduledFor:  utcTimePtr(scheduledFor),
+		Status:        StatusRunning,
+		HostCount:     len(decodeUint64s(fresh.HostIDs)),
+		StartedAt:     jobNow,
+	}
+	if err := s.db.WithContext(ctx).Create(&run).Error; err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	return &run, true
+}
+
+func (s *Service) processDueJob(ctx context.Context, job *Job) bool {
+	jobNow := s.now()
+	version, claimed, err := s.claimLease(ctx, job.ID, jobNow)
+	if err != nil || !claimed {
+		return false
+	}
+	fresh, ok := s.advanceDueJob(ctx, job, jobNow, version)
+	if !ok {
+		return false
+	}
+	run, ok := s.createDueRun(ctx, job, fresh, jobNow, version)
+	if !ok {
+		return false
+	}
+	_ = s.executeLeased(ctx, fresh, run, version, nil)
+	s.releaseLease(ctx, job.ID, version, jobNow)
+	return true
+}
+
 func (s *Service) ProcessDue(ctx context.Context) (int, error) {
 	if s == nil || s.db == nil || s.scripts == nil {
 		return 0, errors.New(keyRequestFailed)
@@ -663,65 +748,9 @@ func (s *Service) ProcessDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		job := jobs[i]
-		jobNow := s.now()
-		version, claimed, err := s.claimLease(ctx, job.ID, jobNow)
-		if err != nil || !claimed {
-			continue
+		if s.processDueJob(ctx, &jobs[i]) {
+			processed++
 		}
-		parsed, err := ParseCron(job.CronExpr)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		timezone, location, err := ParseTimezone(job.Timezone)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		next, err := parsed.Next(jobNow, location)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		nextUTC := next.UTC()
-		result := s.db.WithContext(ctx).Model(&Job{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-								Where("id = ? AND tenant_id = ? AND enabled = ? AND cron_expr = ? AND timezone = ?",
-				job.ID, job.TenantID, true, job.CronExpr, timezone).
-			Updates(map[string]interface{}{
-				"next_fire_at": nextUTC,
-				"updated_at":   jobNow,
-			})
-		if result.Error != nil || result.RowsAffected == 0 {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		var fresh Job
-		if err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", job.ID, job.TenantID).First(&fresh).Error; err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		scheduledFor := jobNow
-		if job.NextFireAt != nil {
-			scheduledFor = job.NextFireAt.UTC()
-		}
-		run := Run{
-			TenantID:      job.TenantID,
-			JobID:         job.ID,
-			TriggerSource: TriggerCron,
-			FireInstance:  "cron:" + scheduledFor.Format(time.RFC3339Nano),
-			ScheduledFor:  utcTimePtr(scheduledFor),
-			Status:        StatusRunning,
-			HostCount:     len(decodeUint64s(fresh.HostIDs)),
-			StartedAt:     jobNow,
-		}
-		if err := s.db.WithContext(ctx).Create(&run).Error; err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		_ = s.executeLeased(ctx, &fresh, &run, version, nil)
-		s.releaseLease(ctx, job.ID, version, jobNow)
-		processed++
 	}
 	return processed, nil
 }

@@ -191,16 +191,21 @@ func validateParamDefConstraints(def ParameterDef) error {
 			return errors.New(KeyParametersInvalid)
 		}
 	}
+	return validateParamDefRange(def)
+}
+
+func validFiniteNumberPtr(value *float64) bool {
+	return value == nil || (!math.IsNaN(*value) && !math.IsInf(*value, 0))
+}
+
+func validateParamDefRange(def ParameterDef) error {
 	if def.Min == nil && def.Max == nil {
 		return nil
 	}
 	if def.Type != paramTypeNumber {
 		return errors.New(KeyParametersInvalid)
 	}
-	if def.Min != nil && (math.IsNaN(*def.Min) || math.IsInf(*def.Min, 0)) {
-		return errors.New(KeyParametersInvalid)
-	}
-	if def.Max != nil && (math.IsNaN(*def.Max) || math.IsInf(*def.Max, 0)) {
+	if !validFiniteNumberPtr(def.Min) || !validFiniteNumberPtr(def.Max) {
 		return errors.New(KeyParametersInvalid)
 	}
 	if def.Min != nil && def.Max != nil && *def.Min > *def.Max {

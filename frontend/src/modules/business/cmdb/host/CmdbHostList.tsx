@@ -339,12 +339,12 @@ function initialHostQuery(search: string): HostListQuery {
 }
 
 interface HostImportPreviewModalProps {
-  importPreview: { file: File; preview: HostImportPreview } | null;
-  importSubmitting: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-  translatePreviewError: (message: string) => string;
-  t: TFunction;
+  readonly importPreview: { file: File; preview: HostImportPreview } | null;
+  readonly importSubmitting: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+  readonly translatePreviewError: (message: string) => string;
+  readonly t: TFunction;
 }
 
 function HostImportPreviewModal({

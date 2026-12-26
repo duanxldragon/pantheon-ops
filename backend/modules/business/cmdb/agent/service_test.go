@@ -217,7 +217,7 @@ func verifyAgentInitialReport(t *testing.T, service *Service, db *gorm.DB, ctx c
 	return hostAfter
 }
 
-func assertAgentReportRejectsBadTokensAndPayloads(t *testing.T, service *Service, db *gorm.DB, ctx context.Context, token string, valid ReportPayload, hostRow *host.HostResponse, hostAfter *host.HostResponse) {
+func assertAgentReportRejectsBadTokensAndPayloads(t *testing.T, service *Service, ctx context.Context, token string, valid ReportPayload, hostRow, hostAfter *host.HostResponse) {
 	t.Helper()
 	for name, badToken := range map[string]string{"missing": " ", "unknown": "pantheon_ca_not-a-token"} {
 		if _, err := service.Report(ctx, badToken, valid, nil); err == nil || err.Error() != keyUnauthorized {
@@ -242,7 +242,7 @@ func assertAgentReportRejectsBadTokensAndPayloads(t *testing.T, service *Service
 			t.Fatalf("%s error = %v", name, err)
 		}
 	}
-	hostUnchanged, _ := host.NewHostService(db).WithTenantContext(testTenantContext(101)).GetByID(hostRow.ID, nil)
+	hostUnchanged, _ := host.NewHostService(service.db).WithTenantContext(testTenantContext(101)).GetByID(hostRow.ID, nil)
 	if hostUnchanged.StateVersion != hostBefore.StateVersion || hostUnchanged.OSVersion != hostBefore.OSVersion {
 		t.Fatalf("invalid report mutated host: before=%+v after=%+v", hostBefore, hostUnchanged)
 	}
@@ -337,7 +337,7 @@ func TestAgentReportTokenAuthRotationDisableAndBounds(t *testing.T) {
 	}
 
 	hostAfter := verifyAgentInitialReport(t, service, db, ctx, hostRow, created, valid)
-	assertAgentReportRejectsBadTokensAndPayloads(t, service, db, ctx, token, valid, hostRow, hostAfter)
+	assertAgentReportRejectsBadTokensAndPayloads(t, service, ctx, token, valid, hostRow, hostAfter)
 	assertAgentToggleBlocksReport(t, service, ctx, created, token, valid)
 	rotatedToken := assertAgentRotationAndConcurrentReports(t, service, ctx, created, token, valid)
 	assertAgentDeleteInvalidatesToken(t, service, ctx, created, rotatedToken, valid)

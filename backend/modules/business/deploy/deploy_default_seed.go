@@ -382,20 +382,38 @@ func ensureDefaultTemplate(tx *gorm.DB, item deployDefaultTemplateSeed, packageI
 			Sort:           1,
 		}}
 	}
-	return createDefaultTemplateSteps(tx, record.ID, steps, action, templateCode, packageID, packageName, packageVersion, packageIDs)
+	return createDefaultTemplateSteps(tx, steps, defaultTemplateStepSeedContext{
+		templateID:     record.ID,
+		action:         action,
+		templateCode:   templateCode,
+		packageID:      packageID,
+		packageName:    packageName,
+		packageVersion: packageVersion,
+		packageIDs:     packageIDs,
+	})
 }
 
-func buildDefaultTemplateStepModel(templateID uint64, step deployDefaultStepSeed, index int, action, templateCode string, packageID uint64, packageName, packageVersion string, packageIDs map[string]uint64) DeployTemplateStep {
+type defaultTemplateStepSeedContext struct {
+	templateID     uint64
+	action         string
+	templateCode   string
+	packageID      uint64
+	packageName    string
+	packageVersion string
+	packageIDs     map[string]uint64
+}
+
+func buildDefaultTemplateStepModel(seed defaultTemplateStepSeedContext, step deployDefaultStepSeed, index int) DeployTemplateStep {
 	stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
 	stepAction := normalizeTaskAction(step.Action)
 	if stepAction == "" {
-		stepAction = action
+		stepAction = seed.action
 	}
-	stepPackageID := packageID
-	stepPackageName := packageName
-	stepPackageVersion := packageVersion
+	stepPackageID := seed.packageID
+	stepPackageName := seed.packageName
+	stepPackageVersion := seed.packageVersion
 	if strings.TrimSpace(step.PackageName) != "" {
-		stepPackageID = packageIDs[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)]
+		stepPackageID = seed.packageIDs[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)]
 		stepPackageName = strings.TrimSpace(step.PackageName)
 		stepPackageVersion = strings.TrimSpace(step.PackageVersion)
 	}
@@ -412,7 +430,7 @@ func buildDefaultTemplateStepModel(templateID uint64, step deployDefaultStepSeed
 		stepTemplateCode = componentTypeToTemplateCode[stepType]
 	}
 	if stepTemplateCode == "" && stepType == TemplateStepTypePackage {
-		stepTemplateCode = templateCode
+		stepTemplateCode = seed.templateCode
 	}
 	stepParams := step.TemplateParams
 	if stepParams == nil {
@@ -424,7 +442,7 @@ func buildDefaultTemplateStepModel(templateID uint64, step deployDefaultStepSeed
 	}
 	return DeployTemplateStep{
 		TenantID:              0,
-		TemplateID:            templateID,
+		TemplateID:            seed.templateID,
 		StepCode:              stepCode,
 		StepName:              stepName,
 		StepType:              stepType,
@@ -442,9 +460,9 @@ func buildDefaultTemplateStepModel(templateID uint64, step deployDefaultStepSeed
 	}
 }
 
-func createDefaultTemplateSteps(tx *gorm.DB, templateID uint64, steps []deployDefaultStepSeed, action, templateCode string, packageID uint64, packageName, packageVersion string, packageIDs map[string]uint64) error {
+func createDefaultTemplateSteps(tx *gorm.DB, steps []deployDefaultStepSeed, seed defaultTemplateStepSeedContext) error {
 	for index, step := range steps {
-		model := buildDefaultTemplateStepModel(templateID, step, index, action, templateCode, packageID, packageName, packageVersion, packageIDs)
+		model := buildDefaultTemplateStepModel(seed, step, index)
 		if err := tx.Create(&model).Error; err != nil {
 			return err
 		}

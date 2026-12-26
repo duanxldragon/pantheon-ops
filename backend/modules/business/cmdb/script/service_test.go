@@ -300,6 +300,40 @@ func TestRunCommandRendersSafeParametersAndDelegates(t *testing.T) {
 	assertRunCommandDisabledRejected(t, service, created)
 }
 
+func assertScriptKindMismatch(t *testing.T, service *Service, cmdID, inspID uint64) {
+	t.Helper()
+	if _, err := service.RunInspection(context.Background(), 101, 7, 5, cmdID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
+		t.Fatalf("command kind inspection run error = %v", err)
+	}
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, inspID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
+		t.Fatalf("inspection kind command run error = %v", err)
+	}
+}
+
+func assertInspectionScriptDelegates(t *testing.T, service *Service, commands *fakeCommandExecutor, inspections *fakeInspectionExecutor, inspID uint64) {
+	t.Helper()
+	resp, err := service.RunInspection(context.Background(), 101, 7, 5, inspID, map[string]interface{}{"label": "a b"}, nil)
+	if err != nil {
+		t.Fatalf("run inspection script: %v", err)
+	}
+	if resp.Profile != "dsl:inspect-dsl" || resp.CheckCount != 2 || inspections.calls != 1 || commands.calls != 0 {
+		t.Fatalf("unexpected inspection response/calls: resp=%+v cmd=%d insp=%d", resp, commands.calls, inspections.calls)
+	}
+	req := inspections.lastReq
+	if req.Profile != "dsl:inspect-dsl" || req.TimeoutSeconds != 9 || len(req.Checks) != 2 || inspections.lastHst != 5 {
+		t.Fatalf("unexpected delegated inspection request: %+v host=%d", req, inspections.lastHst)
+	}
+	if req.Checks[0].ID != "kernel" || req.Checks[0].Command != "uname -s" || req.Checks[0].ExpectExitCode != 0 {
+		t.Fatalf("unexpected first check spec: %+v", req.Checks[0])
+	}
+	if req.Checks[1].Command != "echo 'a b'" || !req.Checks[1].WarnOnly || req.Checks[1].ExpectContains != "linux" {
+		t.Fatalf("unexpected second check spec: %+v", req.Checks[1])
+	}
+	if _, err := service.RunInspection(context.Background(), 101, 7, 5, inspID, map[string]interface{}{"label": "x\x00"}, nil); err == nil || err.Error() != KeyParamInvalid {
+		t.Fatalf("nul param inspection error = %v", err)
+	}
+}
+
 func TestRunCommandRejectsKindMismatchAndInspectionScriptDelegates(t *testing.T) {
 	service, commands, inspections := newTestService(t)
 	cmd, err := service.Create(context.Background(), 101, 7, Request{Key: "cmd-only", Name: "Cmd", Kind: KindCommand, Body: "id"})
@@ -317,30 +351,6 @@ func TestRunCommandRejectsKindMismatchAndInspectionScriptDelegates(t *testing.T)
 	if err != nil {
 		t.Fatalf("create inspection: %v", err)
 	}
-	if _, err := service.RunInspection(context.Background(), 101, 7, 5, cmd.ID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
-		t.Fatalf("command kind inspection run error = %v", err)
-	}
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, insp.ID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
-		t.Fatalf("inspection kind command run error = %v", err)
-	}
-	resp, err := service.RunInspection(context.Background(), 101, 7, 5, insp.ID, map[string]interface{}{"label": "a b"}, nil)
-	if err != nil {
-		t.Fatalf("run inspection script: %v", err)
-	}
-	if resp.Profile != "dsl:inspect-dsl" || resp.CheckCount != 2 || inspections.calls != 1 || commands.calls != 0 {
-		t.Fatalf("unexpected inspection response/calls: resp=%+v cmd=%d insp=%d", resp, commands.calls, inspections.calls)
-	}
-	req := inspections.lastReq
-	if req.Profile != "dsl:inspect-dsl" || req.TimeoutSeconds != 9 || len(req.Checks) != 2 || inspections.lastHst != 5 {
-		t.Fatalf("unexpected delegated inspection request: %+v host=%d", req, inspections.lastHst)
-	}
-	if req.Checks[0].ID != "kernel" || req.Checks[0].Command != "uname -s" || req.Checks[0].ExpectExitCode != 0 {
-		t.Fatalf("unexpected first check spec: %+v", req.Checks[0])
-	}
-	if req.Checks[1].Command != "echo 'a b'" || !req.Checks[1].WarnOnly || req.Checks[1].ExpectContains != "linux" {
-		t.Fatalf("unexpected second check spec: %+v", req.Checks[1])
-	}
-	if _, err := service.RunInspection(context.Background(), 101, 7, 5, insp.ID, map[string]interface{}{"label": "x\x00"}, nil); err == nil || err.Error() != KeyParamInvalid {
-		t.Fatalf("nul param inspection error = %v", err)
-	}
+	assertScriptKindMismatch(t, service, cmd.ID, insp.ID)
+	assertInspectionScriptDelegates(t, service, commands, inspections, insp.ID)
 }

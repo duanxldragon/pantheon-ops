@@ -104,15 +104,15 @@ func (p *ShellProvider) release(actor string, target Target) {
 	}
 }
 
-func clampShellDimension(value, fallback, min, max int) int {
+func clampShellDimension(value, fallback, minValue, maxValue int) int {
 	if value <= 0 {
 		return fallback
 	}
-	if value < min {
-		return min
+	if value < minValue {
+		return minValue
 	}
-	if value > max {
-		return max
+	if value > maxValue {
+		return maxValue
 	}
 	return value
 }

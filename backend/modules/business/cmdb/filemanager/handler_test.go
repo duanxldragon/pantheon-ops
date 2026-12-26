@@ -453,13 +453,7 @@ func TestFileManagerHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) 
 	t.Cleanup(ts.Close)
 
 	base := ts.URL + "/api/v1/business/cmdb/hosts/5/files"
-	cases := []struct {
-		name        string
-		method      string
-		url         string
-		body        string
-		wantOutcome auditpolicy.Outcome
-	}{
+	cases := []fmAuditCase{
 		{"list-success", http.MethodGet, base + "?path=/", "", auditpolicy.OutcomeSuccess},
 		{"download-success", http.MethodGet, base + "/download?path=/readme.txt", "", auditpolicy.OutcomeSuccess},
 		{"upload-success", http.MethodPost, base + "/upload?path=/a.txt&overwrite=false", "payload", auditpolicy.OutcomeSuccess},
@@ -470,7 +464,7 @@ func TestFileManagerHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) 
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			verifyFileManagerAuditCase(t, tc.name, tc.method, tc.url, tc.body, tc.wantOutcome, &capturedMu, &captured)
+			verifyFileManagerAuditCase(t, tc, &capturedMu, &captured)
 		})
 	}
 }
@@ -499,19 +493,27 @@ func fileManagerAuditCaptureMiddleware(mu *sync.Mutex, captured *[]auditpolicy.S
 	}
 }
 
-func verifyFileManagerAuditCase(t *testing.T, name, method, url, body string, wantOutcome auditpolicy.Outcome, capturedMu *sync.Mutex, captured *[]auditpolicy.SafeMetadata) {
+type fmAuditCase struct {
+	name        string
+	method      string
+	url         string
+	body        string
+	wantOutcome auditpolicy.Outcome
+}
+
+func verifyFileManagerAuditCase(t *testing.T, tc fmAuditCase, capturedMu *sync.Mutex, captured *[]auditpolicy.SafeMetadata) {
 	t.Helper()
-	_, data := fmDoRequest(t, method, url, body, "7", "3")
-	if name == "download-success" {
+	_, data := fmDoRequest(t, tc.method, tc.url, tc.body, "7", "3")
+	if tc.name == "download-success" {
 		if string(data) != "hello" {
 			t.Fatalf("download body = %q, want hello", data)
 		}
 	} else {
 		env := decodeFMEnvelope(t, data)
-		if wantOutcome == auditpolicy.OutcomeSuccess && (env.Code != http.StatusOK || env.Message != "success") {
+		if tc.wantOutcome == auditpolicy.OutcomeSuccess && (env.Code != http.StatusOK || env.Message != "success") {
 			t.Fatalf("response = %+v", env)
 		}
-		if wantOutcome == auditpolicy.OutcomeDenied && env.Message != "business.cmdb.host.notFound" {
+		if tc.wantOutcome == auditpolicy.OutcomeDenied && env.Message != "business.cmdb.host.notFound" {
 			t.Fatalf("response = %+v", env)
 		}
 	}
@@ -525,7 +527,7 @@ func verifyFileManagerAuditCase(t *testing.T, name, method, url, body string, wa
 	if meta.TenantID != 3 || meta.ActorID != 7 {
 		t.Fatalf("audit metadata identity = tenant %d actor %d, want 3/7", meta.TenantID, meta.ActorID)
 	}
-	if meta.Outcome != wantOutcome {
-		t.Fatalf("audit metadata outcome = %v, want %v", meta.Outcome, wantOutcome)
+	if meta.Outcome != tc.wantOutcome {
+		t.Fatalf("audit metadata outcome = %v, want %v", meta.Outcome, tc.wantOutcome)
 	}
 }

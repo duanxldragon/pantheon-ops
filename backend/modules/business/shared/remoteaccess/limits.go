@@ -108,19 +108,19 @@ func positiveLimit[T ~int | ~int64](value, fallback T) T {
 	return value
 }
 
-func boundedLimit[T ~int | ~int64](value, fallback, max T) T {
-	if value <= 0 || value > max {
+func boundedLimit[T ~int | ~int64](value, fallback, limit T) T {
+	if value <= 0 || value > limit {
 		return fallback
 	}
 	return value
 }
 
-func commandTimeoutLimit(value, fallback, max time.Duration) time.Duration {
-	if value <= 0 || value > max {
+func commandTimeoutLimit(value, fallback, limit time.Duration) time.Duration {
+	if value <= 0 || value > limit {
 		value = fallback
 	}
-	if value > max {
-		value = max
+	if value > limit {
+		value = limit
 	}
 	return value
 }

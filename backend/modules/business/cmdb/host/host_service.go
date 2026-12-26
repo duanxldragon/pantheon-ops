@@ -1153,7 +1153,7 @@ func hostAddLabelMap(add []LabelEntry) (map[string]string, []string) {
 	return addByKey, addOrder
 }
 
-func mergeExistingHostLabels(existing []LabelEntry, addByKey map[string]string, removeSet map[string]struct{}, seen map[string]struct{}) []LabelEntry {
+func mergeExistingHostLabels(existing []LabelEntry, addByKey map[string]string, removeSet, seen map[string]struct{}) []LabelEntry {
 	merged := make([]LabelEntry, 0, len(existing)+len(addByKey))
 	for _, label := range existing {
 		if _, removed := removeSet[label.Key]; removed {
