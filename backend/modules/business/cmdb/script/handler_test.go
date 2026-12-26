@@ -208,7 +208,12 @@ func assertScriptHandlerCRUD(t *testing.T, engine *gin.Engine, created Response)
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("invalid script id response = %+v", env)
 	}
-	_, env = doScriptRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
+}
+
+func assertScriptHandlerDelete(t *testing.T, engine *gin.Engine, created Response) {
+	t.Helper()
+	idPath := "/api/v1/business/cmdb/scripts/" + strconv.FormatUint(created.ID, 10)
+	_, env := doScriptRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("delete script response = %+v", env)
 	}
@@ -251,6 +256,7 @@ func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	created := createScriptThroughHandler(t, engine, capture)
 	assertScriptHandlerCRUD(t, engine, created)
 	assertScriptHandlerRunRoute(t, engine, capture, created)
+	assertScriptHandlerDelete(t, engine, created)
 }
 
 func TestScriptHandlerInspectionRouteAndOwnershipErrors(t *testing.T) {

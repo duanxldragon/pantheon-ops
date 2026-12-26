@@ -39,13 +39,6 @@ func Preflight(db *gorm.DB) error {
 	return err
 }
 
-// Init wires all Ops business modules into the business router group.
-//
-// Startup phases follow the module governance design: preflight, governance
-// migration + plan validation, capability creation, module initialization in
-// dependency order, route registration, background task start and the unified
-// shutdown hook. Default configuration enables every visible module, keeping
-// the pre-governance behavior unchanged.
 func bootstrapObservability(db *gorm.DB) {
 	if err := Preflight(db); err != nil {
 		panic(err)
@@ -389,6 +382,13 @@ func applyRuntimeStates(governance *modulegovernance.Service, plan *ModulePlan) 
 	}
 }
 
+// Init wires all Ops business modules into the business router group.
+//
+// Startup phases follow the module governance design: preflight, governance
+// migration + plan validation, capability creation, module initialization in
+// dependency order, route registration, background task start and the unified
+// shutdown hook. Default configuration enables every visible module, keeping
+// the pre-governance behavior unchanged.
 func Init(r *gin.RouterGroup, db *gorm.DB) {
 	bootstrapObservability(db)
 	governance, plan := initGovernancePlan(r, db)

@@ -595,7 +595,7 @@ func (d *downloadStream) Read(p []byte) (int, error) {
 	if err != nil {
 		mapped := mapRemoteError(err)
 		if ctxErr := d.contextError(); ctxErr != nil {
-			mapped = classifyContextError(nil, ctxErr)
+			mapped = classifyContextError(context.TODO(), ctxErr)
 		}
 		d.finishOne.Do(func() { d.finish(mapped, d.bytes) })
 		return n, err
@@ -607,7 +607,7 @@ func (d *downloadStream) Close() error {
 	d.finishOne.Do(func() {
 		var err error = ErrCancelled
 		if ctxErr := d.contextError(); ctxErr != nil {
-			err = classifyContextError(nil, ctxErr)
+			err = classifyContextError(context.TODO(), ctxErr)
 		}
 		d.finish(err, d.bytes)
 	})

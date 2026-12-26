@@ -107,12 +107,12 @@ func TestShellProviderLimitsEventsAndSanitization(t *testing.T) {
 	target := Target{TenantID: 1, HostID: 2, CredentialRefID: 9, HostKeyFingerprint: "SHA256:trusted"}
 	ctx := context.Background()
 
-	verifyShellDefaultOpenAndLimit(t, provider, sink, target, ctx, &lastOpts, &opened)
-	verifyShellHostKeyMismatchEvent(t, provider, sink, target, ctx, &openErr)
-	verifyShellCredentialFailureEvent(t, provider, sink, resolver, target, ctx, &openErr)
+	verifyShellDefaultOpenAndLimit(ctx, t, provider, sink, target, &lastOpts, &opened)
+	verifyShellHostKeyMismatchEvent(ctx, t, provider, sink, target, &openErr)
+	verifyShellCredentialFailureEvent(ctx, t, provider, sink, resolver, target, &openErr)
 }
 
-func verifyShellDefaultOpenAndLimit(t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, ctx context.Context, lastOpts *ShellOptions, opened *int) {
+func verifyShellDefaultOpenAndLimit(ctx context.Context, t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, lastOpts *ShellOptions, opened *int) {
 	t.Helper()
 	first, err := provider.OpenShell(ctx, target, "42", ShellOptions{SessionID: "sid-1"})
 	if err != nil {
@@ -136,7 +136,7 @@ func verifyShellDefaultOpenAndLimit(t *testing.T, provider *ShellProvider, sink 
 	}
 }
 
-func verifyShellHostKeyMismatchEvent(t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, ctx context.Context, openErr *error) {
+func verifyShellHostKeyMismatchEvent(ctx context.Context, t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, openErr *error) {
 	t.Helper()
 	*openErr = ErrHostKeyMismatch
 	if _, err := provider.OpenShell(ctx, target, "43", ShellOptions{SessionID: "sid-3"}); !errors.Is(err, ErrHostKeyMismatch) {
@@ -153,7 +153,7 @@ func verifyShellHostKeyMismatchEvent(t *testing.T, provider *ShellProvider, sink
 	}
 }
 
-func verifyShellCredentialFailureEvent(t *testing.T, provider *ShellProvider, sink *recordingSink, resolver *fakeResolver, target Target, ctx context.Context, openErr *error) {
+func verifyShellCredentialFailureEvent(ctx context.Context, t *testing.T, provider *ShellProvider, sink *recordingSink, resolver *fakeResolver, target Target, openErr *error) {
 	t.Helper()
 	*openErr = nil
 	resolver.err = ErrCredentialInactive

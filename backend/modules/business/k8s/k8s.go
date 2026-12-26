@@ -148,9 +148,6 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 	return InitK8sModuleWithOptions(r, db, hostService, Options{}, readers...)
 }
 
-// InitK8sModuleWithOptions is InitK8sModule with explicit optional seams.
-// hostService is optional: when nil (CMDB disabled), K8s core still starts and
-// the install sub-feature returns integration_disabled.
 func initFallbackBackgroundContext(options Options) context.Context {
 	if options.Lifecycle != nil {
 		return nil
@@ -276,6 +273,9 @@ func wireSyncLifecycle(syncEngine *k8ssync.SyncEngine, options Options) {
 	contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
 }
 
+// InitK8sModuleWithOptions is InitK8sModule with explicit optional seams.
+// hostService is optional: when nil (CMDB disabled), K8s core still starts and
+// the install sub-feature returns integration_disabled.
 func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
 	if err := registerK8sPermissionRoutes(); err != nil {
 		panic(err)

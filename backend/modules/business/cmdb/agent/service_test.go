@@ -49,7 +49,7 @@ func createTestHost(t *testing.T, db *gorm.DB, tenantID uint64, hostname, ip str
 	return created
 }
 
-func createAndVerifyAgentRecord(t *testing.T, db *gorm.DB, service *Service, ctx context.Context, hostOne *host.HostResponse) *Response {
+func createAndVerifyAgentRecord(ctx context.Context, t *testing.T, db *gorm.DB, service *Service, hostOne *host.HostResponse) *Response {
 	t.Helper()
 	created, err := service.Create(ctx, 101, 7, Request{Name: " agent-one ", HostID: hostOne.ID}, nil)
 	if err != nil {
@@ -75,7 +75,7 @@ func createAndVerifyAgentRecord(t *testing.T, db *gorm.DB, service *Service, ctx
 	return created
 }
 
-func assertAgentReadIsolation(t *testing.T, service *Service, ctx context.Context, created *Response) {
+func assertAgentReadIsolation(ctx context.Context, t *testing.T, service *Service, created *Response) {
 	t.Helper()
 	listed, err := service.List(ctx, 101, ListQuery{Keyword: "agent-host-one"})
 	if err != nil || len(listed) != 1 || listed[0].ID != created.ID {
@@ -93,7 +93,7 @@ func assertAgentReadIsolation(t *testing.T, service *Service, ctx context.Contex
 	}
 }
 
-func assertAgentCreateValidation(t *testing.T, service *Service, ctx context.Context, hostOne, hostTwo, otherTenantHost *host.HostResponse) {
+func assertAgentCreateValidation(ctx context.Context, t *testing.T, service *Service, hostOne, hostTwo, otherTenantHost *host.HostResponse) {
 	t.Helper()
 	for name, tc := range map[string]struct {
 		req   Request
@@ -116,7 +116,7 @@ func assertAgentCreateValidation(t *testing.T, service *Service, ctx context.Con
 	}
 }
 
-func assertAgentRetiredHostRejected(t *testing.T, db *gorm.DB, service *Service, ctx context.Context) {
+func assertAgentRetiredHostRejected(ctx context.Context, t *testing.T, db *gorm.DB, service *Service) {
 	t.Helper()
 	retired := createTestHost(t, db, 101, "agent-host-retired", "10.70.0.14")
 	retiredService := host.NewHostService(db).WithTenantContext(testTenantContext(101))
@@ -130,7 +130,7 @@ func assertAgentRetiredHostRejected(t *testing.T, db *gorm.DB, service *Service,
 	}
 }
 
-func assertAgentUpdateKeepsToken(t *testing.T, db *gorm.DB, service *Service, ctx context.Context, created *Response, hostTwo *host.HostResponse) {
+func assertAgentUpdateKeepsToken(ctx context.Context, t *testing.T, db *gorm.DB, service *Service, created *Response, hostTwo *host.HostResponse) {
 	t.Helper()
 	updated, err := service.Update(ctx, 101, 7, created.ID, Request{Name: "agent-renamed", HostID: hostTwo.ID}, nil)
 	if err != nil || updated.Name != "agent-renamed" || updated.HostID != hostTwo.ID || updated.Token != "" {
@@ -143,7 +143,7 @@ func assertAgentUpdateKeepsToken(t *testing.T, db *gorm.DB, service *Service, ct
 	}
 }
 
-func assertAgentStateAndDeleteIsolation(t *testing.T, service *Service, ctx context.Context, created *Response) {
+func assertAgentStateAndDeleteIsolation(ctx context.Context, t *testing.T, service *Service, created *Response) {
 	t.Helper()
 	if _, err := service.SetState(ctx, 101, 7, created.ID, "paused"); err == nil || err.Error() != keyStatusInvalid {
 		t.Fatalf("invalid state error = %v", err)
@@ -179,15 +179,15 @@ func TestAgentLifecycleTokenHandlingAndIsolation(t *testing.T) {
 	hostTwo := createTestHost(t, db, 101, "agent-host-two", "10.70.0.12")
 	otherTenantHost := createTestHost(t, db, 202, "agent-host-other", "10.70.0.13")
 
-	created := createAndVerifyAgentRecord(t, db, service, ctx, hostOne)
-	assertAgentReadIsolation(t, service, ctx, created)
-	assertAgentCreateValidation(t, service, ctx, hostOne, hostTwo, otherTenantHost)
-	assertAgentRetiredHostRejected(t, db, service, ctx)
-	assertAgentUpdateKeepsToken(t, db, service, ctx, created, hostTwo)
-	assertAgentStateAndDeleteIsolation(t, service, ctx, created)
+	created := createAndVerifyAgentRecord(ctx, t, db, service, hostOne)
+	assertAgentReadIsolation(ctx, t, service, created)
+	assertAgentCreateValidation(ctx, t, service, hostOne, hostTwo, otherTenantHost)
+	assertAgentRetiredHostRejected(ctx, t, db, service)
+	assertAgentUpdateKeepsToken(ctx, t, db, service, created, hostTwo)
+	assertAgentStateAndDeleteIsolation(ctx, t, service, created)
 }
 
-func verifyAgentInitialReport(t *testing.T, service *Service, db *gorm.DB, ctx context.Context, hostRow *host.HostResponse, created *Response, valid ReportPayload) *host.HostResponse {
+func verifyAgentInitialReport(ctx context.Context, t *testing.T, service *Service, db *gorm.DB, hostRow *host.HostResponse, created *Response, valid ReportPayload) *host.HostResponse {
 	t.Helper()
 	token := created.Token
 	var capturedTenant uint64
@@ -217,7 +217,7 @@ func verifyAgentInitialReport(t *testing.T, service *Service, db *gorm.DB, ctx c
 	return hostAfter
 }
 
-func assertAgentReportRejectsBadTokensAndPayloads(t *testing.T, service *Service, ctx context.Context, token string, valid ReportPayload, hostRow, hostAfter *host.HostResponse) {
+func assertAgentReportRejectsBadTokensAndPayloads(ctx context.Context, t *testing.T, service *Service, token string, valid ReportPayload, hostRow, hostAfter *host.HostResponse) {
 	t.Helper()
 	for name, badToken := range map[string]string{"missing": " ", "unknown": "pantheon_ca_not-a-token"} {
 		if _, err := service.Report(ctx, badToken, valid, nil); err == nil || err.Error() != keyUnauthorized {
@@ -248,7 +248,7 @@ func assertAgentReportRejectsBadTokensAndPayloads(t *testing.T, service *Service
 	}
 }
 
-func assertAgentToggleBlocksReport(t *testing.T, service *Service, ctx context.Context, created *Response, token string, valid ReportPayload) {
+func assertAgentToggleBlocksReport(ctx context.Context, t *testing.T, service *Service, created *Response, token string, valid ReportPayload) {
 	t.Helper()
 	if _, err := service.SetState(ctx, 101, 7, created.ID, StatusDisabled); err != nil {
 		t.Fatalf("disable: %v", err)
@@ -261,7 +261,7 @@ func assertAgentToggleBlocksReport(t *testing.T, service *Service, ctx context.C
 	}
 }
 
-func assertAgentRotationAndConcurrentReports(t *testing.T, service *Service, ctx context.Context, created *Response, oldToken string, valid ReportPayload) string {
+func assertAgentRotationAndConcurrentReports(ctx context.Context, t *testing.T, service *Service, created *Response, oldToken string, valid ReportPayload) string {
 	t.Helper()
 	rotated, err := service.Rotate(ctx, 101, 7, created.ID)
 	if err != nil {
@@ -301,7 +301,7 @@ func assertAgentRotationAndConcurrentReports(t *testing.T, service *Service, ctx
 	return rotated.Token
 }
 
-func assertAgentDeleteInvalidatesToken(t *testing.T, service *Service, ctx context.Context, created *Response, token string, valid ReportPayload) {
+func assertAgentDeleteInvalidatesToken(ctx context.Context, t *testing.T, service *Service, created *Response, token string, valid ReportPayload) {
 	t.Helper()
 	if err := service.Delete(ctx, 101, created.ID); err != nil {
 		t.Fatalf("delete: %v", err)
@@ -336,11 +336,11 @@ func TestAgentReportTokenAuthRotationDisableAndBounds(t *testing.T) {
 		},
 	}
 
-	hostAfter := verifyAgentInitialReport(t, service, db, ctx, hostRow, created, valid)
-	assertAgentReportRejectsBadTokensAndPayloads(t, service, ctx, token, valid, hostRow, hostAfter)
-	assertAgentToggleBlocksReport(t, service, ctx, created, token, valid)
-	rotatedToken := assertAgentRotationAndConcurrentReports(t, service, ctx, created, token, valid)
-	assertAgentDeleteInvalidatesToken(t, service, ctx, created, rotatedToken, valid)
+	hostAfter := verifyAgentInitialReport(ctx, t, service, db, hostRow, created, valid)
+	assertAgentReportRejectsBadTokensAndPayloads(ctx, t, service, token, valid, hostRow, hostAfter)
+	assertAgentToggleBlocksReport(ctx, t, service, created, token, valid)
+	rotatedToken := assertAgentRotationAndConcurrentReports(ctx, t, service, created, token, valid)
+	assertAgentDeleteInvalidatesToken(ctx, t, service, created, rotatedToken, valid)
 }
 
 func TestAgentReportRejectsRetiredHostWithoutMutating(t *testing.T) {
