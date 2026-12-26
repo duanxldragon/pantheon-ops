@@ -16,31 +16,39 @@ func NormalizeVirtualPath(raw string, maxBytes int) (string, error) {
 	if raw == "" || len(raw) > maxBytes {
 		return "", ErrFileInvalidPath
 	}
-	if raw[0] != '/' || strings.ContainsRune(raw, 0) || strings.Contains(raw, "\\") {
+	if raw[0] != '/' || strings.ContainsRune(raw, 0) || strings.Contains(raw, "\\") || hasInvalidPathByte(raw) {
 		return "", ErrFileInvalidPath
-	}
-	for i := 0; i < len(raw); i++ {
-		b := raw[i]
-		if b < 0x20 || b == 0x7f {
-			return "", ErrFileInvalidPath
-		}
-		if b == '%' && i+2 < len(raw) && isHexDigit(raw[i+1]) && isHexDigit(raw[i+2]) {
-			return "", ErrFileInvalidPath
-		}
 	}
 	if raw == "/" {
 		return "/", nil
 	}
-	if strings.HasSuffix(raw, "/") {
+	segments := strings.Split(raw[1:], "/")
+	if strings.HasSuffix(raw, "/") || hasInvalidPathSegment(segments) {
 		return "", ErrFileInvalidPath
 	}
-	segments := strings.Split(raw[1:], "/")
-	for _, segment := range segments {
-		if segment == "" || segment == "." || segment == ".." {
-			return "", ErrFileInvalidPath
+	return "/" + strings.Join(segments, "/"), nil
+}
+
+func hasInvalidPathByte(raw string) bool {
+	for i := 0; i < len(raw); i++ {
+		b := raw[i]
+		if b < 0x20 || b == 0x7f {
+			return true
+		}
+		if b == '%' && i+2 < len(raw) && isHexDigit(raw[i+1]) && isHexDigit(raw[i+2]) {
+			return true
 		}
 	}
-	return "/" + strings.Join(segments, "/"), nil
+	return false
+}
+
+func hasInvalidPathSegment(segments []string) bool {
+	for _, segment := range segments {
+		if segment == "" || segment == "." || segment == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func isHexDigit(b byte) bool {

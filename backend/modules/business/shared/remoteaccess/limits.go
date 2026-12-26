@@ -101,88 +101,57 @@ func (l Limits) WithDefaults() Limits {
 	return l.normalized()
 }
 
+func positiveLimit[T ~int | ~int64](value, fallback T) T {
+	if value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func boundedLimit[T ~int | ~int64](value, fallback, max T) T {
+	if value <= 0 || value > max {
+		return fallback
+	}
+	return value
+}
+
+func commandTimeoutLimit(value, fallback, max time.Duration) time.Duration {
+	if value <= 0 || value > max {
+		value = fallback
+	}
+	if value > max {
+		value = max
+	}
+	return value
+}
+
 func (l Limits) normalized() Limits {
 	defaults := DefaultLimits()
-	if l.ConnectTimeout <= 0 {
-		l.ConnectTimeout = defaults.ConnectTimeout
-	}
-	if l.HandshakeTimeout <= 0 {
-		l.HandshakeTimeout = defaults.HandshakeTimeout
-	}
-	if l.ShellIdleTimeout <= 0 {
-		l.ShellIdleTimeout = defaults.ShellIdleTimeout
-	}
-	if l.ShellMaxDuration <= 0 {
-		l.ShellMaxDuration = defaults.ShellMaxDuration
-	}
-	if l.MaxShellsPerUser <= 0 {
-		l.MaxShellsPerUser = defaults.MaxShellsPerUser
-	}
-	if l.MaxShellsPerHost <= 0 {
-		l.MaxShellsPerHost = defaults.MaxShellsPerHost
-	}
-	if l.MaxShellsGlobal <= 0 {
-		l.MaxShellsGlobal = defaults.MaxShellsGlobal
-	}
-	if l.FileOpTimeout <= 0 {
-		l.FileOpTimeout = defaults.FileOpTimeout
-	}
-	if l.FileTransferTimeout <= 0 {
-		l.FileTransferTimeout = defaults.FileTransferTimeout
-	}
-	if l.MaxUploadBytes <= 0 || l.MaxUploadBytes > defaultMaxUploadBytes {
-		l.MaxUploadBytes = defaults.MaxUploadBytes
-	}
-	if l.MaxDownloadBytes <= 0 || l.MaxDownloadBytes > defaultMaxDownloadBytes {
-		l.MaxDownloadBytes = defaults.MaxDownloadBytes
-	}
-	if l.MaxFileOpsGlobal <= 0 {
-		l.MaxFileOpsGlobal = defaults.MaxFileOpsGlobal
-	}
-	if l.MaxFileOpsPerUser <= 0 {
-		l.MaxFileOpsPerUser = defaults.MaxFileOpsPerUser
-	}
-	if l.MaxListEntries <= 0 || l.MaxListEntries > defaults.MaxListEntries {
-		l.MaxListEntries = defaults.MaxListEntries
-	}
-	if l.MaxPathBytes <= 0 || l.MaxPathBytes > defaults.MaxPathBytes {
-		l.MaxPathBytes = defaults.MaxPathBytes
-	}
-	if l.WriteWait <= 0 {
-		l.WriteWait = defaults.WriteWait
-	}
-	if l.WSReadLimit <= 0 || l.WSReadLimit > defaults.WSReadLimit {
-		l.WSReadLimit = defaults.WSReadLimit
-	}
-	if l.AttachTimeout <= 0 {
-		l.AttachTimeout = defaults.AttachTimeout
-	}
-	if l.MaxInputBytes <= 0 || l.MaxInputBytes > defaults.MaxInputBytes {
-		l.MaxInputBytes = defaults.MaxInputBytes
-	}
-	if l.CommandMaxDuration <= 0 || l.CommandMaxDuration > defaults.CommandMaxDuration {
-		l.CommandMaxDuration = defaults.CommandMaxDuration
-	}
-	if l.CommandTimeout <= 0 || l.CommandTimeout > l.CommandMaxDuration {
-		l.CommandTimeout = defaults.CommandTimeout
-		if l.CommandTimeout > l.CommandMaxDuration {
-			l.CommandTimeout = l.CommandMaxDuration
-		}
-	}
-	if l.MaxCommandBytes <= 0 || l.MaxCommandBytes > defaults.MaxCommandBytes {
-		l.MaxCommandBytes = defaults.MaxCommandBytes
-	}
-	if l.MaxCommandOutput <= 0 || l.MaxCommandOutput > defaults.MaxCommandOutput {
-		l.MaxCommandOutput = defaults.MaxCommandOutput
-	}
-	if l.MaxCommandsGlobal <= 0 {
-		l.MaxCommandsGlobal = defaults.MaxCommandsGlobal
-	}
-	if l.MaxCommandsPerUser <= 0 {
-		l.MaxCommandsPerUser = defaults.MaxCommandsPerUser
-	}
-	if l.MaxCommandsPerHost <= 0 {
-		l.MaxCommandsPerHost = defaults.MaxCommandsPerHost
-	}
+	l.ConnectTimeout = positiveLimit(l.ConnectTimeout, defaults.ConnectTimeout)
+	l.HandshakeTimeout = positiveLimit(l.HandshakeTimeout, defaults.HandshakeTimeout)
+	l.ShellIdleTimeout = positiveLimit(l.ShellIdleTimeout, defaults.ShellIdleTimeout)
+	l.ShellMaxDuration = positiveLimit(l.ShellMaxDuration, defaults.ShellMaxDuration)
+	l.MaxShellsPerUser = positiveLimit(l.MaxShellsPerUser, defaults.MaxShellsPerUser)
+	l.MaxShellsPerHost = positiveLimit(l.MaxShellsPerHost, defaults.MaxShellsPerHost)
+	l.MaxShellsGlobal = positiveLimit(l.MaxShellsGlobal, defaults.MaxShellsGlobal)
+	l.FileOpTimeout = positiveLimit(l.FileOpTimeout, defaults.FileOpTimeout)
+	l.FileTransferTimeout = positiveLimit(l.FileTransferTimeout, defaults.FileTransferTimeout)
+	l.MaxUploadBytes = boundedLimit(l.MaxUploadBytes, defaults.MaxUploadBytes, defaultMaxUploadBytes)
+	l.MaxDownloadBytes = boundedLimit(l.MaxDownloadBytes, defaults.MaxDownloadBytes, defaultMaxDownloadBytes)
+	l.MaxFileOpsGlobal = positiveLimit(l.MaxFileOpsGlobal, defaults.MaxFileOpsGlobal)
+	l.MaxFileOpsPerUser = positiveLimit(l.MaxFileOpsPerUser, defaults.MaxFileOpsPerUser)
+	l.MaxListEntries = boundedLimit(l.MaxListEntries, defaults.MaxListEntries, defaults.MaxListEntries)
+	l.MaxPathBytes = boundedLimit(l.MaxPathBytes, defaults.MaxPathBytes, defaults.MaxPathBytes)
+	l.WriteWait = positiveLimit(l.WriteWait, defaults.WriteWait)
+	l.WSReadLimit = boundedLimit(l.WSReadLimit, defaults.WSReadLimit, defaults.WSReadLimit)
+	l.AttachTimeout = positiveLimit(l.AttachTimeout, defaults.AttachTimeout)
+	l.MaxInputBytes = boundedLimit(l.MaxInputBytes, defaults.MaxInputBytes, defaults.MaxInputBytes)
+	l.CommandMaxDuration = boundedLimit(l.CommandMaxDuration, defaults.CommandMaxDuration, defaults.CommandMaxDuration)
+	l.CommandTimeout = commandTimeoutLimit(l.CommandTimeout, defaults.CommandTimeout, l.CommandMaxDuration)
+	l.MaxCommandBytes = boundedLimit(l.MaxCommandBytes, defaults.MaxCommandBytes, defaults.MaxCommandBytes)
+	l.MaxCommandOutput = boundedLimit(l.MaxCommandOutput, defaults.MaxCommandOutput, defaults.MaxCommandOutput)
+	l.MaxCommandsGlobal = positiveLimit(l.MaxCommandsGlobal, defaults.MaxCommandsGlobal)
+	l.MaxCommandsPerUser = positiveLimit(l.MaxCommandsPerUser, defaults.MaxCommandsPerUser)
+	l.MaxCommandsPerHost = positiveLimit(l.MaxCommandsPerHost, defaults.MaxCommandsPerHost)
 	return l
 }

@@ -100,6 +100,83 @@ func parseClientControl(raw []byte, maxInput int) (clientControl, bool) {
 	return message, true
 }
 
+func (h *Handler) streamShellOutput(writer *wsWriter, shell remoteaccess.ShellSession, recording RecordingHandle, recordedAt time.Time, done <-chan struct{}, closeAll func(), wg *sync.WaitGroup) {
+	defer wg.Done()
+	defer closeAll()
+	buffer := make([]byte, wsReadBufferSize)
+	for {
+		n, err := shell.Read(buffer)
+		if n > 0 {
+			if recording != nil {
+				recording.OnOutput(time.Since(recordedAt), string(buffer[:n]))
+			}
+			if writeErr := writer.writeMessage(websocket.BinaryMessage, buffer[:n]); writeErr != nil {
+				return
+			}
+		}
+		if err != nil {
+			reason := shell.CloseReason()
+			if reason == "" {
+				reason = "remote_exit"
+			}
+			_ = writer.writeJSON(serverControl{Type: "exit", Reason: reason})
+			writer.writeClose(websocket.CloseNormalClosure, "exit")
+			return
+		}
+		select {
+		case <-done:
+			return
+		default:
+		}
+	}
+}
+
+func pingLoop(writer *wsWriter, done <-chan struct{}, closeAll func(), wg *sync.WaitGroup) {
+	defer wg.Done()
+	ticker := time.NewTicker(wsPingPeriod)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			if err := writer.writeMessage(websocket.PingMessage, nil); err != nil {
+				closeAll()
+				return
+			}
+		}
+	}
+}
+
+func (h *Handler) handleControlMessage(message clientControl, shell remoteaccess.ShellSession, writer *wsWriter, recording RecordingHandle, recordedAt time.Time, sessionID string) bool {
+	switch message.Type {
+	case "input":
+		if recording != nil {
+			recording.OnInput(time.Since(recordedAt), message.Data)
+		}
+		if _, writeErr := shell.Write([]byte(message.Data)); writeErr != nil {
+			return false
+		}
+	case "resize":
+		if recording != nil {
+			recording.OnResize(time.Since(recordedAt), message.Cols, message.Rows)
+		}
+		if shell.Resize(message.Cols, message.Rows) != nil {
+			return false
+		}
+	case "ping":
+		if writeErr := writer.writeJSON(serverControl{Type: "pong"}); writeErr != nil {
+			return false
+		}
+	case "close":
+		_ = writer.writeJSON(serverControl{Type: "closed"})
+		writer.writeClose(websocket.CloseNormalClosure, "closed")
+		h.service.CancelSession(sessionID, "client_closed")
+		return false
+	}
+	return true
+}
+
 func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remoteaccess.Limits) {
 	writer := &wsWriter{conn: conn, writeWait: limits.WriteWait}
 	shell := handle.Shell
@@ -134,52 +211,8 @@ func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remo
 	}
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		defer closeAll()
-		buffer := make([]byte, wsReadBufferSize)
-		for {
-			n, err := shell.Read(buffer)
-			if n > 0 {
-				if recording != nil {
-					recording.OnOutput(time.Since(recordedAt), string(buffer[:n]))
-				}
-				if writeErr := writer.writeMessage(websocket.BinaryMessage, buffer[:n]); writeErr != nil {
-					return
-				}
-			}
-			if err != nil {
-				reason := shell.CloseReason()
-				if reason == "" {
-					reason = "remote_exit"
-				}
-				_ = writer.writeJSON(serverControl{Type: "exit", Reason: reason})
-				writer.writeClose(websocket.CloseNormalClosure, "exit")
-				return
-			}
-			select {
-			case <-done:
-				return
-			default:
-			}
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		ticker := time.NewTicker(wsPingPeriod)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				if err := writer.writeMessage(websocket.PingMessage, nil); err != nil {
-					closeAll()
-					return
-				}
-			}
-		}
-	}()
+	go h.streamShellOutput(writer, shell, recording, recordedAt, done, closeAll, &wg)
+	go pingLoop(writer, done, closeAll, &wg)
 
 	actor := strconv.FormatUint(handle.UserID, 10)
 	violate := func() {
@@ -205,29 +238,7 @@ readLoop:
 			violate()
 			break
 		}
-		switch message.Type {
-		case "input":
-			if recording != nil {
-				recording.OnInput(time.Since(recordedAt), message.Data)
-			}
-			if _, writeErr := shell.Write([]byte(message.Data)); writeErr != nil {
-				break readLoop
-			}
-		case "resize":
-			if recording != nil {
-				recording.OnResize(time.Since(recordedAt), message.Cols, message.Rows)
-			}
-			if shell.Resize(message.Cols, message.Rows) != nil {
-				break readLoop
-			}
-		case "ping":
-			if writeErr := writer.writeJSON(serverControl{Type: "pong"}); writeErr != nil {
-				break readLoop
-			}
-		case "close":
-			_ = writer.writeJSON(serverControl{Type: "closed"})
-			writer.writeClose(websocket.CloseNormalClosure, "closed")
-			h.service.CancelSession(handle.SessionID, "client_closed")
+		if !h.handleControlMessage(message, shell, writer, recording, recordedAt, handle.SessionID) {
 			break readLoop
 		}
 		select {

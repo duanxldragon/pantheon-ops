@@ -104,37 +104,35 @@ func (p *ShellProvider) release(actor string, target Target) {
 	}
 }
 
+func clampShellDimension(value, fallback, min, max int) int {
+	if value <= 0 {
+		return fallback
+	}
+	if value < min {
+		return min
+	}
+	if value > max {
+		return max
+	}
+	return value
+}
+
+func boundedShellDuration(value, limit time.Duration) time.Duration {
+	if value <= 0 || value > limit {
+		return limit
+	}
+	return value
+}
+
 func normalizeShellOptions(opts ShellOptions, limits Limits) ShellOptions {
 	if !shellTermPattern.MatchString(opts.Term) {
 		opts.Term = defaultShellTerm
 	}
-	if opts.Cols < minShellCols || opts.Cols > maxShellCols {
-		if opts.Cols <= 0 {
-			opts.Cols = 120
-		} else if opts.Cols < minShellCols {
-			opts.Cols = minShellCols
-		} else {
-			opts.Cols = maxShellCols
-		}
-	}
-	if opts.Rows < minShellRows || opts.Rows > maxShellRows {
-		if opts.Rows <= 0 {
-			opts.Rows = 36
-		} else if opts.Rows < minShellRows {
-			opts.Rows = minShellRows
-		} else {
-			opts.Rows = maxShellRows
-		}
-	}
-	if opts.IdleTimeout <= 0 || opts.IdleTimeout > limits.ShellIdleTimeout {
-		opts.IdleTimeout = limits.ShellIdleTimeout
-	}
-	if opts.MaxDuration <= 0 || opts.MaxDuration > limits.ShellMaxDuration {
-		opts.MaxDuration = limits.ShellMaxDuration
-	}
-	if opts.AttachExpiry <= 0 || opts.AttachExpiry > limits.AttachTimeout {
-		opts.AttachExpiry = limits.AttachTimeout
-	}
+	opts.Cols = clampShellDimension(opts.Cols, 120, minShellCols, maxShellCols)
+	opts.Rows = clampShellDimension(opts.Rows, 36, minShellRows, maxShellRows)
+	opts.IdleTimeout = boundedShellDuration(opts.IdleTimeout, limits.ShellIdleTimeout)
+	opts.MaxDuration = boundedShellDuration(opts.MaxDuration, limits.ShellMaxDuration)
+	opts.AttachExpiry = boundedShellDuration(opts.AttachExpiry, limits.AttachTimeout)
 	return opts
 }
 

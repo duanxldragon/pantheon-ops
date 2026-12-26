@@ -151,42 +151,21 @@ func InitK8sModule(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostServic
 // InitK8sModuleWithOptions is InitK8sModule with explicit optional seams.
 // hostService is optional: when nil (CMDB disabled), K8s core still starts and
 // the install sub-feature returns integration_disabled.
-func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
-	if err := registerK8sPermissionRoutes(); err != nil {
-		panic(err)
+func initFallbackBackgroundContext(options Options) context.Context {
+	if options.Lifecycle != nil {
+		return nil
 	}
-	var fallbackCtx context.Context
-	if options.Lifecycle == nil {
-		fallback := newFallbackBackgroundContext()
-		fallbackCtx = fallback.ctx()
-		hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
-		contracts.RegisterShutdownHook(hookName, func(context.Context) error {
-			fallback.stop()
-			return nil
-		})
-	}
-	clusterSvc := cluster.NewClusterService(db, readers...)
-	if options.IntegrationEnabled != nil {
-		clusterSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
-	}
-	clusterHandler := cluster.NewClusterHandler(clusterSvc)
-	namespaceSvc := namespace.NewNamespaceService(clusterSvc, db)
-	namespaceHandler := namespace.NewNamespaceHandler(namespaceSvc)
-	workloadSvc := workload.NewWorkloadService(clusterSvc, namespaceSvc)
-	releaseSvc := release.NewReleaseService(db, clusterSvc, namespaceSvc)
-	clusterSvc.SetReferenceChecker(releaseSvc)
-	releaseHandler := release.NewReleaseHandler(releaseSvc)
-	configMapSvc := configmap.NewConfigMapService(clusterSvc, namespaceSvc)
-	secretSvc := secret.NewSecretService(clusterSvc, namespaceSvc)
-	serviceSvc := service.NewServiceService(clusterSvc, namespaceSvc)
+	fallback := newFallbackBackgroundContext()
+	ctx := fallback.ctx()
+	hookName := "k8s-background-context-" + strconv.FormatUint(fallbackHookSeq.Add(1), 10)
+	contracts.RegisterShutdownHook(hookName, func(context.Context) error {
+		fallback.stop()
+		return nil
+	})
+	return ctx
+}
 
-	helmSvc := helm.NewHelmService(db)
-	helmSvc.SetK8sServices(clusterSvc, namespaceSvc)
-	helmHandler := helm.NewHelmHandler(helmSvc)
-
-	ingressSvc := ingress.NewIngressService(db, clusterSvc, namespaceSvc)
-	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
-
+func initInstallService(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, clusterSvc *cluster.ClusterService) *install.InstallService {
 	// Initialize K8s Install module: canonical routes live under
 	// /api/v1/business/k8s/installs (registered below), while retaining the
 	// legacy /api/v1/install group for backward compatibility.
@@ -200,7 +179,10 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	if options.IntegrationEnabled != nil {
 		installSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
 	}
+	return installSvc
+}
 
+func initBackupService(r *gin.RouterGroup, db *gorm.DB, options Options, fallbackCtx context.Context, clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) {
 	// Velero Backup module (v1.2 real integration: CRD create/delete, status
 	// reconciler, tenant + data scope on reads). Routes use the same
 	// fail-closed tenant group as the rest of the k8s module.
@@ -219,13 +201,13 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				defer cancel()
 				_ = backupRuntime.Stop(ctx)
 			})
-	} else {
-		backupRuntime := backup.StartBackground(fallbackCtx, db, clusterSvc)
-		contracts.RegisterShutdownHook("k8s-backup-reconciler", backupRuntime.Stop)
+		return
 	}
+	backupRuntime := backup.StartBackground(fallbackCtx, db, clusterSvc)
+	contracts.RegisterShutdownHook("k8s-backup-reconciler", backupRuntime.Stop)
+}
 
-	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
-	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)
+func registerRBACHooks(rbacSvc *rbac.K8sRBACService, db *gorm.DB) {
 	if ownerReader, oErr := contracts.RegisteredBusinessOwnerLifecycleReader(); oErr == nil && ownerReader != nil {
 		rbacSvc.Controller().SetOwnerLifecycleReader(ownerReader)
 	}
@@ -250,6 +232,9 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				zap.Error(err))
 		}
 	})
+}
+
+func wireRBACLifecycle(rbacSvc *rbac.K8sRBACService, options Options) {
 	if options.Lifecycle != nil {
 		options.Lifecycle.AddStarter("k8s-rbac-sync", k8sModuleKey,
 			func(ctx context.Context) error { rbacSvc.Start(ctx); return nil },
@@ -258,11 +243,12 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				defer cancel()
 				_ = rbacSvc.Stop(ctx)
 			})
-	} else {
-		contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
+		return
 	}
+	contracts.RegisterShutdownHook("k8s-rbac-sync", rbacSvc.Stop)
+}
 
-	// Initialize Unified Sync Center module (Stage 3/5).
+func initSyncCenter(db *gorm.DB, clusterSvc *cluster.ClusterService, options Options, readers []bizcap.BizScopeReader) *k8ssync.SyncEngine {
 	syncEngine := k8ssync.InitSyncCenterModule(db, database.RDB, clusterSvc)
 	if options.HostDiscovery != nil {
 		syncEngine.SetHostDiscoveryCapability(options.HostDiscovery)
@@ -273,6 +259,10 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	if options.IntegrationEnabled != nil {
 		syncEngine.SetIntegrationEnabledChecker(options.IntegrationEnabled)
 	}
+	return syncEngine
+}
+
+func wireSyncLifecycle(syncEngine *k8ssync.SyncEngine, options Options) {
 	if options.Lifecycle != nil {
 		options.Lifecycle.AddStarter("k8s-sync-center", k8sModuleKey,
 			func(ctx context.Context) error { syncEngine.Start(ctx); return nil },
@@ -281,9 +271,49 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 				defer cancel()
 				_ = syncEngine.Stop(ctx)
 			})
-	} else {
-		contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
+		return
 	}
+	contracts.RegisterShutdownHook("k8s-sync-center", syncEngine.Stop)
+}
+
+func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, options Options, readers ...bizcap.BizScopeReader) bizcap.K8sTargetReader {
+	if err := registerK8sPermissionRoutes(); err != nil {
+		panic(err)
+	}
+	fallbackCtx := initFallbackBackgroundContext(options)
+	clusterSvc := cluster.NewClusterService(db, readers...)
+	if options.IntegrationEnabled != nil {
+		clusterSvc.SetIntegrationEnabledChecker(options.IntegrationEnabled)
+	}
+	clusterHandler := cluster.NewClusterHandler(clusterSvc)
+	namespaceSvc := namespace.NewNamespaceService(clusterSvc, db)
+	namespaceHandler := namespace.NewNamespaceHandler(namespaceSvc)
+	workloadSvc := workload.NewWorkloadService(clusterSvc, namespaceSvc)
+	releaseSvc := release.NewReleaseService(db, clusterSvc, namespaceSvc)
+	clusterSvc.SetReferenceChecker(releaseSvc)
+	releaseHandler := release.NewReleaseHandler(releaseSvc)
+	configMapSvc := configmap.NewConfigMapService(clusterSvc, namespaceSvc)
+	secretSvc := secret.NewSecretService(clusterSvc, namespaceSvc)
+	serviceSvc := service.NewServiceService(clusterSvc, namespaceSvc)
+
+	helmSvc := helm.NewHelmService(db)
+	helmSvc.SetK8sServices(clusterSvc, namespaceSvc)
+	helmHandler := helm.NewHelmHandler(helmSvc)
+
+	ingressSvc := ingress.NewIngressService(db, clusterSvc, namespaceSvc)
+	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
+
+	installSvc := initInstallService(r, db, hostService, options, clusterSvc)
+	initBackupService(r, db, options, fallbackCtx, clusterSvc, namespaceSvc)
+
+	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
+	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)
+	registerRBACHooks(rbacSvc, db)
+	wireRBACLifecycle(rbacSvc, options)
+
+	// Initialize Unified Sync Center module (Stage 3/5).
+	syncEngine := initSyncCenter(db, clusterSvc, options, readers)
+	wireSyncLifecycle(syncEngine, options)
 
 	workloadHandler := workload.NewWorkloadHandler(workloadSvc, rbacSvc)
 	configMapHandler := configmap.NewConfigMapHandler(configMapSvc, rbacSvc)

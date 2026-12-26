@@ -121,6 +121,108 @@ func compilePattern(pattern string) (*regexp.Regexp, bool) {
 	return re, true
 }
 
+func normalizeParamDefBasics(raw ParameterDef) (ParameterDef, error) {
+	def := raw
+	def.Key = strings.TrimSpace(def.Key)
+	def.Label = strings.TrimSpace(def.Label)
+	def.Description = strings.TrimSpace(def.Description)
+	def.Type = strings.ToLower(strings.TrimSpace(def.Type))
+	if !paramKeyRe.MatchString(def.Key) {
+		return ParameterDef{}, errors.New(KeyParametersInvalid)
+	}
+	if _, ok := validParamTypes[def.Type]; !ok {
+		return ParameterDef{}, errors.New(KeyParametersInvalid)
+	}
+	if hasControlChars(def.Label, false) || utf8.RuneCountInString(def.Label) > maxParamLabelRunes ||
+		hasControlChars(def.Description, false) || utf8.RuneCountInString(def.Description) > maxParamDescriptionRunes {
+		return ParameterDef{}, errors.New(KeyParametersInvalid)
+	}
+	if def.MaxLength < 0 || def.MaxLength > maxParamStringRunes {
+		return ParameterDef{}, errors.New(KeyParametersInvalid)
+	}
+	if def.MaxLength > 0 && def.Type != paramTypeString && def.Type != paramTypeEnum {
+		return ParameterDef{}, errors.New(KeyParametersInvalid)
+	}
+	return def, nil
+}
+
+func normalizeParamOption(option string, def ParameterDef, seen map[string]struct{}) (string, error) {
+	option = strings.TrimSpace(option)
+	if option == "" || len(option) > maxParamOptionBytes || hasControlChars(option, false) {
+		return "", errors.New(KeyParametersInvalid)
+	}
+	if _, dup := seen[option]; dup {
+		return "", errors.New(KeyParametersInvalid)
+	}
+	if def.MaxLength > 0 && (utf8.RuneCountInString(option) > def.MaxLength || len(option) > def.MaxLength*4) {
+		return "", errors.New(KeyParametersInvalid)
+	}
+	seen[option] = struct{}{}
+	return option, nil
+}
+
+func normalizeParamDefOptions(def *ParameterDef) error {
+	if def.Type != paramTypeEnum {
+		if len(def.Options) > 0 {
+			return errors.New(KeyParametersInvalid)
+		}
+		return nil
+	}
+	if len(def.Options) == 0 || len(def.Options) > maxParamOptions {
+		return errors.New(KeyParametersInvalid)
+	}
+	seenOptions := make(map[string]struct{}, len(def.Options))
+	for i, option := range def.Options {
+		normalized, err := normalizeParamOption(option, *def, seenOptions)
+		if err != nil {
+			return err
+		}
+		def.Options[i] = normalized
+	}
+	return nil
+}
+
+func validateParamDefConstraints(def ParameterDef) error {
+	if def.Pattern != "" {
+		if def.Type != paramTypeString && def.Type != paramTypeEnum {
+			return errors.New(KeyParametersInvalid)
+		}
+		if _, ok := compilePattern(def.Pattern); !ok {
+			return errors.New(KeyParametersInvalid)
+		}
+	}
+	if def.Min == nil && def.Max == nil {
+		return nil
+	}
+	if def.Type != paramTypeNumber {
+		return errors.New(KeyParametersInvalid)
+	}
+	if def.Min != nil && (math.IsNaN(*def.Min) || math.IsInf(*def.Min, 0)) {
+		return errors.New(KeyParametersInvalid)
+	}
+	if def.Max != nil && (math.IsNaN(*def.Max) || math.IsInf(*def.Max, 0)) {
+		return errors.New(KeyParametersInvalid)
+	}
+	if def.Min != nil && def.Max != nil && *def.Min > *def.Max {
+		return errors.New(KeyParametersInvalid)
+	}
+	return nil
+}
+
+func validateParamDefDefault(def ParameterDef) error {
+	if def.Default == "" {
+		return nil
+	}
+	rawDefault, ok := typedDefault(def)
+	if !ok {
+		return errors.New(KeyParametersInvalid)
+	}
+	if _, err := prepareParamValue(def, rawDefault); err != nil {
+		return errors.New(KeyParametersInvalid)
+	}
+	return nil
+}
+
 func validateParameterDefs(defs []ParameterDef) ([]ParameterDef, map[string]ParameterDef, error) {
 	if len(defs) > maxScriptParameters {
 		return nil, nil, errors.New(KeyParametersInvalid)
@@ -128,88 +230,79 @@ func validateParameterDefs(defs []ParameterDef) ([]ParameterDef, map[string]Para
 	out := make([]ParameterDef, 0, len(defs))
 	byKey := make(map[string]ParameterDef, len(defs))
 	for _, raw := range defs {
-		def := raw
-		def.Key = strings.TrimSpace(def.Key)
-		def.Label = strings.TrimSpace(def.Label)
-		def.Description = strings.TrimSpace(def.Description)
-		def.Type = strings.ToLower(strings.TrimSpace(def.Type))
-		if !paramKeyRe.MatchString(def.Key) {
-			return nil, nil, errors.New(KeyParametersInvalid)
+		def, err := normalizeParamDefBasics(raw)
+		if err != nil {
+			return nil, nil, err
 		}
 		if _, duplicate := byKey[def.Key]; duplicate {
 			return nil, nil, errors.New(KeyParametersInvalid)
 		}
-		if _, ok := validParamTypes[def.Type]; !ok {
-			return nil, nil, errors.New(KeyParametersInvalid)
-		}
-		if hasControlChars(def.Label, false) || utf8.RuneCountInString(def.Label) > maxParamLabelRunes ||
-			hasControlChars(def.Description, false) || utf8.RuneCountInString(def.Description) > maxParamDescriptionRunes {
-			return nil, nil, errors.New(KeyParametersInvalid)
-		}
-		if def.MaxLength < 0 || def.MaxLength > maxParamStringRunes {
-			return nil, nil, errors.New(KeyParametersInvalid)
-		}
-		if def.MaxLength > 0 && def.Type != paramTypeString && def.Type != paramTypeEnum {
-			return nil, nil, errors.New(KeyParametersInvalid)
-		}
-		if def.Type == paramTypeEnum {
-			if len(def.Options) == 0 || len(def.Options) > maxParamOptions {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			seenOptions := make(map[string]struct{}, len(def.Options))
-			for i, option := range def.Options {
-				option = strings.TrimSpace(option)
-				if option == "" || len(option) > maxParamOptionBytes || hasControlChars(option, false) {
-					return nil, nil, errors.New(KeyParametersInvalid)
-				}
-				if _, dup := seenOptions[option]; dup {
-					return nil, nil, errors.New(KeyParametersInvalid)
-				}
-				if def.MaxLength > 0 && (utf8.RuneCountInString(option) > def.MaxLength || len(option) > def.MaxLength*4) {
-					return nil, nil, errors.New(KeyParametersInvalid)
-				}
-				seenOptions[option] = struct{}{}
-				def.Options[i] = option
-			}
-		} else if len(def.Options) > 0 {
-			return nil, nil, errors.New(KeyParametersInvalid)
-		}
-		if def.Pattern != "" {
-			if def.Type != paramTypeString && def.Type != paramTypeEnum {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			if _, ok := compilePattern(def.Pattern); !ok {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-		}
-		if def.Min != nil || def.Max != nil {
-			if def.Type != paramTypeNumber {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			if def.Min != nil && (math.IsNaN(*def.Min) || math.IsInf(*def.Min, 0)) {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			if def.Max != nil && (math.IsNaN(*def.Max) || math.IsInf(*def.Max, 0)) {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			if def.Min != nil && def.Max != nil && *def.Min > *def.Max {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
+		if err := normalizeParamDefOptions(&def); err != nil {
+			return nil, nil, err
 		}
 		def.Default = strings.TrimSpace(def.Default)
-		if def.Default != "" {
-			rawDefault, ok := typedDefault(def)
-			if !ok {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
-			if _, err := prepareParamValue(def, rawDefault); err != nil {
-				return nil, nil, errors.New(KeyParametersInvalid)
-			}
+		if err := validateParamDefConstraints(def); err != nil {
+			return nil, nil, err
+		}
+		if err := validateParamDefDefault(def); err != nil {
+			return nil, nil, err
 		}
 		out = append(out, def)
 		byKey[def.Key] = def
 	}
 	return out, byKey, nil
+}
+
+func placeholdersDeclared(template string, params map[string]ParameterDef) bool {
+	placeholders, ok := templatePlaceholders(template)
+	if !ok {
+		return false
+	}
+	for _, key := range placeholders {
+		def, declared := params[key]
+		if !declared || (!def.Required && strings.TrimSpace(def.Default) == "") {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeCheckExpectations(check *CheckDef) bool {
+	if check.ExpectExitCode == nil {
+		zero := 0
+		check.ExpectExitCode = &zero
+	} else if *check.ExpectExitCode < 0 || *check.ExpectExitCode > 255 {
+		return false
+	}
+	check.ExpectContains = strings.TrimSpace(check.ExpectContains)
+	return len(check.ExpectContains) <= maxCheckContainsBytes && !hasControlChars(check.ExpectContains, false)
+}
+
+func normalizeCheckDef(raw CheckDef, params map[string]ParameterDef, seen map[string]struct{}) (CheckDef, error) {
+	check := raw
+	check.ID = strings.TrimSpace(check.ID)
+	check.Label = strings.TrimSpace(check.Label)
+	if !checkIDRe.MatchString(check.ID) || len(check.ID) > maxCheckIDBytes {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	if _, dup := seen[check.ID]; dup {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	seen[check.ID] = struct{}{}
+	if hasControlChars(check.Label, false) || utf8.RuneCountInString(check.Label) > maxCheckLabelRunes {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	check.Command = strings.TrimSpace(check.Command)
+	if check.Command == "" || len(check.Command) > maxCheckCommandBytes || hasControlChars(check.Command, true) {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	if !placeholdersDeclared(check.Command, params) {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	if !normalizeCheckExpectations(&check) {
+		return CheckDef{}, errors.New(KeyChecksInvalid)
+	}
+	return check, nil
 }
 
 func validateChecks(checks []CheckDef, params map[string]ParameterDef) ([]CheckDef, error) {
@@ -219,156 +312,130 @@ func validateChecks(checks []CheckDef, params map[string]ParameterDef) ([]CheckD
 	out := make([]CheckDef, 0, len(checks))
 	seen := make(map[string]struct{}, len(checks))
 	for _, raw := range checks {
-		check := raw
-		check.ID = strings.TrimSpace(check.ID)
-		check.Label = strings.TrimSpace(check.Label)
-		if !checkIDRe.MatchString(check.ID) || len(check.ID) > maxCheckIDBytes {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		if _, dup := seen[check.ID]; dup {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		seen[check.ID] = struct{}{}
-		if hasControlChars(check.Label, false) || utf8.RuneCountInString(check.Label) > maxCheckLabelRunes {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		check.Command = strings.TrimSpace(check.Command)
-		if check.Command == "" || len(check.Command) > maxCheckCommandBytes || hasControlChars(check.Command, true) {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		placeholders, ok := templatePlaceholders(check.Command)
-		if !ok {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		for _, key := range placeholders {
-			def, declared := params[key]
-			if !declared || (!def.Required && strings.TrimSpace(def.Default) == "") {
-				return nil, errors.New(KeyChecksInvalid)
-			}
-		}
-		if check.ExpectExitCode == nil {
-			zero := 0
-			check.ExpectExitCode = &zero
-		} else if *check.ExpectExitCode < 0 || *check.ExpectExitCode > 255 {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		check.ExpectContains = strings.TrimSpace(check.ExpectContains)
-		if len(check.ExpectContains) > maxCheckContainsBytes || hasControlChars(check.ExpectContains, false) {
-			return nil, errors.New(KeyChecksInvalid)
+		check, err := normalizeCheckDef(raw, params, seen)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, check)
 	}
 	return out, nil
 }
 
-// ValidateDefinition validates and normalizes one script payload before any
-// database write or execution. Validation never echoes parameter/body details.
-func ValidateDefinition(req Request) (*ValidatedDefinition, error) {
-	key := strings.TrimSpace(req.Key)
+func validateDefinitionCommon(req Request) (key, name, description, kind, status string, err error) {
+	key = strings.TrimSpace(req.Key)
 	if key == "" {
-		return nil, errors.New(KeyKeyRequired)
+		return "", "", "", "", "", errors.New(KeyKeyRequired)
 	}
 	if !scriptKeyRe.MatchString(key) || len(key) > maxScriptKeyBytes {
-		return nil, errors.New(KeyKeyInvalid)
+		return "", "", "", "", "", errors.New(KeyKeyInvalid)
 	}
-	name := strings.TrimSpace(req.Name)
+	name = strings.TrimSpace(req.Name)
 	if name == "" {
-		return nil, errors.New(KeyNameRequired)
+		return "", "", "", "", "", errors.New(KeyNameRequired)
 	}
 	if utf8.RuneCountInString(name) > maxScriptNameRunes || hasControlChars(name, false) {
-		return nil, errors.New(KeyNameTooLong)
+		return "", "", "", "", "", errors.New(KeyNameTooLong)
 	}
-	description := strings.TrimSpace(req.Description)
+	description = strings.TrimSpace(req.Description)
 	if utf8.RuneCountInString(description) > maxScriptDescriptionRunes || hasControlChars(description, false) {
-		return nil, errors.New(KeyDescriptionTooLong)
+		return "", "", "", "", "", errors.New(KeyDescriptionTooLong)
 	}
-	kind := strings.ToLower(strings.TrimSpace(req.Kind))
+	kind = strings.ToLower(strings.TrimSpace(req.Kind))
 	if kind != KindCommand && kind != KindInspection {
-		return nil, errors.New(KeyKindInvalid)
+		return "", "", "", "", "", errors.New(KeyKindInvalid)
 	}
-	status := strings.ToLower(strings.TrimSpace(req.Status))
+	status = strings.ToLower(strings.TrimSpace(req.Status))
 	if status == "" {
 		status = StatusActive
 	}
 	if status != StatusActive && status != StatusDisabled {
-		return nil, errors.New(KeyStatusInvalid)
+		return "", "", "", "", "", errors.New(KeyStatusInvalid)
+	}
+	return key, name, description, kind, status, nil
+}
+
+func buildCommandDefinition(req Request, key, name, description, status string, params []ParameterDef, paramByKey map[string]ParameterDef) (*ValidatedDefinition, error) {
+	timeout := req.TimeoutSeconds
+	if timeout == 0 {
+		timeout = defaultCommandTimeout
+	}
+	if timeout < 1 || timeout > maxScriptTimeoutSeconds {
+		return nil, errors.New(KeyTimeoutInvalid)
+	}
+	if len(req.Checks) > 0 {
+		return nil, errors.New(KeyChecksInvalid)
+	}
+	body := strings.TrimSpace(req.Body)
+	if body == "" {
+		return nil, errors.New(KeyBodyRequired)
+	}
+	if len(body) > maxScriptBodyBytes {
+		return nil, errors.New(KeyBodyTooLong)
+	}
+	if hasControlChars(body, true) || !placeholdersDeclared(body, paramByKey) {
+		return nil, errors.New(KeyBodyInvalid)
+	}
+	paramsJSON, _ := json.Marshal(params)
+	checksJSON, _ := json.Marshal([]CheckDef{})
+	if definitionTooLong(definitionPayload{
+		key: key, name: name, description: description, kind: KindCommand, body: body,
+		timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
+	}) {
+		return nil, errors.New(KeyDefinitionTooLong)
+	}
+	return &ValidatedDefinition{
+		Key: key, Name: name, Description: description, Kind: KindCommand, Body: body,
+		Parameters: params, Checks: []CheckDef{}, TimeoutSeconds: timeout, Status: status,
+		ParametersJSON: datatypes.JSON(paramsJSON), ChecksJSON: datatypes.JSON(checksJSON),
+	}, nil
+}
+
+func buildInspectionDefinition(req Request, key, name, description, status string, params []ParameterDef, paramByKey map[string]ParameterDef) (*ValidatedDefinition, error) {
+	timeout := req.TimeoutSeconds
+	if timeout == 0 {
+		timeout = defaultInspectTimeout
+	}
+	if timeout < 1 || timeout > maxInspectTimeoutSeconds {
+		return nil, errors.New(KeyTimeoutInvalid)
+	}
+	if strings.TrimSpace(req.Body) != "" {
+		return nil, errors.New(KeyBodyInvalid)
+	}
+	checks, err := validateChecks(req.Checks, paramByKey)
+	if err != nil {
+		return nil, err
+	}
+	paramsJSON, _ := json.Marshal(params)
+	checksJSON, _ := json.Marshal(checks)
+	if definitionTooLong(definitionPayload{
+		key: key, name: name, description: description, kind: KindInspection, body: "",
+		timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
+	}) {
+		return nil, errors.New(KeyDefinitionTooLong)
+	}
+	return &ValidatedDefinition{
+		Key: key, Name: name, Description: description, Kind: KindInspection, Body: "",
+		Parameters: params, Checks: checks, TimeoutSeconds: timeout, Status: status,
+		ParametersJSON: datatypes.JSON(paramsJSON), ChecksJSON: datatypes.JSON(checksJSON),
+	}, nil
+}
+
+// ValidateDefinition validates and normalizes one script payload before any
+// database write or execution. Validation never echoes parameter/body details.
+func ValidateDefinition(req Request) (*ValidatedDefinition, error) {
+	key, name, description, kind, status, err := validateDefinitionCommon(req)
+	if err != nil {
+		return nil, err
 	}
 	params, paramByKey, err := validateParameterDefs(req.Parameters)
 	if err != nil {
 		return nil, err
 	}
-	timeout := req.TimeoutSeconds
 	switch kind {
 	case KindCommand:
-		if timeout == 0 {
-			timeout = defaultCommandTimeout
-		}
-		if timeout < 1 || timeout > maxScriptTimeoutSeconds {
-			return nil, errors.New(KeyTimeoutInvalid)
-		}
-		if len(req.Checks) > 0 {
-			return nil, errors.New(KeyChecksInvalid)
-		}
-		body := strings.TrimSpace(req.Body)
-		if body == "" {
-			return nil, errors.New(KeyBodyRequired)
-		}
-		if len(body) > maxScriptBodyBytes {
-			return nil, errors.New(KeyBodyTooLong)
-		}
-		if hasControlChars(body, true) {
-			return nil, errors.New(KeyBodyInvalid)
-		}
-		placeholders, ok := templatePlaceholders(body)
-		if !ok {
-			return nil, errors.New(KeyBodyInvalid)
-		}
-		for _, key := range placeholders {
-			def, declared := paramByKey[key]
-			if !declared || (!def.Required && strings.TrimSpace(def.Default) == "") {
-				return nil, errors.New(KeyBodyInvalid)
-			}
-		}
-		paramsJSON, _ := json.Marshal(params)
-		checksJSON, _ := json.Marshal([]CheckDef{})
-		if definitionTooLong(definitionPayload{
-			key: key, name: name, description: description, kind: kind, body: body,
-			timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
-		}) {
-			return nil, errors.New(KeyDefinitionTooLong)
-		}
-		return &ValidatedDefinition{
-			Key: key, Name: name, Description: description, Kind: kind, Body: body,
-			Parameters: params, Checks: []CheckDef{}, TimeoutSeconds: timeout, Status: status,
-			ParametersJSON: datatypes.JSON(paramsJSON), ChecksJSON: datatypes.JSON(checksJSON),
-		}, nil
+		return buildCommandDefinition(req, key, name, description, status, params, paramByKey)
 	case KindInspection:
-		if timeout == 0 {
-			timeout = defaultInspectTimeout
-		}
-		if timeout < 1 || timeout > maxInspectTimeoutSeconds {
-			return nil, errors.New(KeyTimeoutInvalid)
-		}
-		if strings.TrimSpace(req.Body) != "" {
-			return nil, errors.New(KeyBodyInvalid)
-		}
-		checks, err := validateChecks(req.Checks, paramByKey)
-		if err != nil {
-			return nil, err
-		}
-		paramsJSON, _ := json.Marshal(params)
-		checksJSON, _ := json.Marshal(checks)
-		if definitionTooLong(definitionPayload{
-			key: key, name: name, description: description, kind: kind, body: "",
-			timeout: timeout, status: status, paramsJSON: paramsJSON, checksJSON: checksJSON,
-		}) {
-			return nil, errors.New(KeyDefinitionTooLong)
-		}
-		return &ValidatedDefinition{
-			Key: key, Name: name, Description: description, Kind: kind, Body: "",
-			Parameters: params, Checks: checks, TimeoutSeconds: timeout, Status: status,
-			ParametersJSON: datatypes.JSON(paramsJSON), ChecksJSON: datatypes.JSON(checksJSON),
-		}, nil
+		return buildInspectionDefinition(req, key, name, description, status, params, paramByKey)
 	default:
 		return nil, errors.New(KeyKindInvalid)
 	}
@@ -467,57 +534,65 @@ func typedDefault(def ParameterDef) (interface{}, bool) {
 	}
 }
 
+func paramEnumAllowed(options []string, value string) bool {
+	for _, option := range options {
+		if option == value {
+			return true
+		}
+	}
+	return false
+}
+
+func prepareStringParamValue(def ParameterDef, raw interface{}) (string, error) {
+	value, ok := raw.(string)
+	if !ok {
+		return "", errors.New(KeyParamType)
+	}
+	if def.Required && strings.TrimSpace(value) == "" {
+		return "", errors.New(KeyParamRequired)
+	}
+	if strings.ContainsRune(value, '\x00') {
+		return "", errors.New(KeyParamInvalid)
+	}
+	maxLength := def.MaxLength
+	if maxLength <= 0 {
+		maxLength = maxParamStringRunes
+	}
+	if utf8.RuneCountInString(value) > maxLength || len(value) > maxLength*4 {
+		return "", errors.New(KeyParamRange)
+	}
+	if def.Type == paramTypeEnum && !paramEnumAllowed(def.Options, value) {
+		return "", errors.New(KeyParamRange)
+	}
+	if def.Pattern != "" {
+		re, ok := compilePattern(def.Pattern)
+		if !ok || !re.MatchString(value) {
+			return "", errors.New(KeyParamInvalid)
+		}
+	}
+	return shellQuote(value), nil
+}
+
+func prepareNumberParamValue(def ParameterDef, raw interface{}) (string, error) {
+	value, ok := toNumber(raw)
+	if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
+		return "", errors.New(KeyParamType)
+	}
+	if def.Min != nil && value < *def.Min {
+		return "", errors.New(KeyParamRange)
+	}
+	if def.Max != nil && value > *def.Max {
+		return "", errors.New(KeyParamRange)
+	}
+	return strconv.FormatFloat(value, 'f', -1, 64), nil
+}
+
 func prepareParamValue(def ParameterDef, raw interface{}) (string, error) {
 	switch def.Type {
 	case paramTypeString, paramTypeEnum:
-		value, ok := raw.(string)
-		if !ok {
-			return "", errors.New(KeyParamType)
-		}
-		if def.Required && strings.TrimSpace(value) == "" {
-			return "", errors.New(KeyParamRequired)
-		}
-		if strings.ContainsRune(value, '\x00') {
-			return "", errors.New(KeyParamInvalid)
-		}
-		maxLength := def.MaxLength
-		if maxLength <= 0 {
-			maxLength = maxParamStringRunes
-		}
-		if utf8.RuneCountInString(value) > maxLength || len(value) > maxLength*4 {
-			return "", errors.New(KeyParamRange)
-		}
-		if def.Type == paramTypeEnum {
-			found := false
-			for _, option := range def.Options {
-				if option == value {
-					found = true
-					break
-				}
-			}
-			if !found {
-				return "", errors.New(KeyParamRange)
-			}
-		}
-		if def.Pattern != "" {
-			re, ok := compilePattern(def.Pattern)
-			if !ok || !re.MatchString(value) {
-				return "", errors.New(KeyParamInvalid)
-			}
-		}
-		return shellQuote(value), nil
+		return prepareStringParamValue(def, raw)
 	case paramTypeNumber:
-		value, ok := toNumber(raw)
-		if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
-			return "", errors.New(KeyParamType)
-		}
-		if def.Min != nil && value < *def.Min {
-			return "", errors.New(KeyParamRange)
-		}
-		if def.Max != nil && value > *def.Max {
-			return "", errors.New(KeyParamRange)
-		}
-		return strconv.FormatFloat(value, 'f', -1, 64), nil
+		return prepareNumberParamValue(def, raw)
 	case paramTypeBoolean:
 		value, ok := raw.(bool)
 		if !ok {
@@ -527,6 +602,30 @@ func prepareParamValue(def ParameterDef, raw interface{}) (string, error) {
 	default:
 		return "", errors.New(KeyParametersInvalid)
 	}
+}
+
+func applyParameterDefaults(normalized []ParameterDef, values map[string]interface{}, prepared map[string]string) error {
+	for _, def := range normalized {
+		if _, ok := prepared[def.Key]; ok {
+			continue
+		}
+		if def.Default != "" {
+			rawDefault, ok := typedDefault(def)
+			if !ok {
+				return errors.New(KeyParametersInvalid)
+			}
+			value, prepErr := prepareParamValue(def, rawDefault)
+			if prepErr != nil {
+				return prepErr
+			}
+			prepared[def.Key] = value
+		} else if def.Required {
+			if _, supplied := values[def.Key]; !supplied {
+				return errors.New(KeyParamRequired)
+			}
+		}
+	}
+	return nil
 }
 
 func prepareParameters(defs []ParameterDef, values map[string]interface{}) ([]ParameterDef, map[string]ParameterDef, map[string]string, error) {
@@ -549,25 +648,8 @@ func prepareParameters(defs []ParameterDef, values map[string]interface{}) ([]Pa
 		}
 		prepared[key] = value
 	}
-	for _, def := range normalized {
-		if _, ok := prepared[def.Key]; ok {
-			continue
-		}
-		if def.Default != "" {
-			rawDefault, ok := typedDefault(def)
-			if !ok {
-				return nil, nil, nil, errors.New(KeyParametersInvalid)
-			}
-			value, prepErr := prepareParamValue(def, rawDefault)
-			if prepErr != nil {
-				return nil, nil, nil, prepErr
-			}
-			prepared[def.Key] = value
-		} else if def.Required {
-			if _, supplied := values[def.Key]; !supplied {
-				return nil, nil, nil, errors.New(KeyParamRequired)
-			}
-		}
+	if err := applyParameterDefaults(normalized, values, prepared); err != nil {
+		return nil, nil, nil, err
 	}
 	return normalized, byKey, prepared, nil
 }

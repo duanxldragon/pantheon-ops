@@ -114,112 +114,149 @@ func SeedDefaultCatalog(db *gorm.DB) error {
 	})
 }
 
+func validateDefaultPackageSeed(item deployDefaultPackageSeed, index int, seenPackages map[string]bool) error {
+	name := strings.TrimSpace(item.Name)
+	version := strings.TrimSpace(item.Version)
+	if name == "" || version == "" {
+		return fmt.Errorf("deploy default catalog package[%d]: name and version are required", index)
+	}
+	key := defaultCatalogPackageKey(name, version)
+	if seenPackages[key] {
+		return fmt.Errorf("deploy default catalog package[%d]: duplicate %s@%s", index, name, version)
+	}
+	seenPackages[key] = true
+	if !validPackageStatus(firstNonEmptySeedValue(item.Status, PackageStatusEnabled)) {
+		return fmt.Errorf("deploy default catalog package %s@%s: invalid status", name, version)
+	}
+	mode := firstNonEmptySeedValue(item.ExecutionMode, ExecutionModeFixed)
+	if !validExecutionMode(mode) {
+		return fmt.Errorf("deploy default catalog package %s@%s: invalid execution mode", name, version)
+	}
+	if err := validateTemplateDefinition(mode, item.TemplateCode, item.TemplateConfig); err != nil {
+		return fmt.Errorf("deploy default catalog package %s@%s: %w", name, version, err)
+	}
+	if err := validateDeployPackageSource(item.SourceFileName, item.SourceURL); err != nil {
+		return fmt.Errorf("deploy default catalog package %s@%s: %w", name, version, err)
+	}
+	return nil
+}
+
+func validateDefaultTemplateHeader(item deployDefaultTemplateSeed, index int, seenPackages, seenTemplates map[string]bool) (string, bool, error) {
+	name := strings.TrimSpace(item.Name)
+	version := strings.TrimSpace(item.Version)
+	if name == "" || version == "" {
+		return "", false, fmt.Errorf("deploy default catalog template[%d]: name and version are required", index)
+	}
+	key := name + "\x00" + version
+	if seenTemplates[key] {
+		return "", false, fmt.Errorf("deploy default catalog template[%d]: duplicate %s@%s", index, name, version)
+	}
+	seenTemplates[key] = true
+	mode := firstNonEmptySeedValue(item.ExecutionMode, ExecutionModeFixed)
+	action := normalizeTaskAction(item.DefaultAction)
+	if action == "" {
+		action = TaskActionInstall
+	}
+	status := firstNonEmptySeedValue(item.Status, TemplateStatusEnabled)
+	if !validTemplateStatus(status) || !validExecutionMode(mode) || !validTaskAction(action) {
+		return "", false, fmt.Errorf("deploy default catalog template %s@%s: invalid status, mode or action", name, version)
+	}
+	if err := validateTemplateDefinition(mode, item.TemplateCode, item.TemplateConfig); err != nil {
+		return "", false, fmt.Errorf("deploy default catalog template %s@%s: %w", name, version, err)
+	}
+	hasPackage := strings.TrimSpace(item.PackageName) != ""
+	if strings.TrimSpace(item.PackageName) != "" || strings.TrimSpace(item.PackageVersion) != "" {
+		if !hasPackage || strings.TrimSpace(item.PackageVersion) == "" {
+			return "", false, fmt.Errorf("deploy default catalog template %s@%s: package name and version must be paired", name, version)
+		}
+		if !seenPackages[defaultCatalogPackageKey(item.PackageName, item.PackageVersion)] {
+			return "", false, fmt.Errorf("deploy default catalog template %s@%s: unknown package %s@%s", name, version, item.PackageName, item.PackageVersion)
+		}
+	}
+	return action, hasPackage, nil
+}
+
+func validateDefaultTemplateStep(item deployDefaultTemplateSeed, step deployDefaultStepSeed, stepIndex int, action string, seenPackages map[string]bool) error {
+	name := strings.TrimSpace(item.Name)
+	version := strings.TrimSpace(item.Version)
+	stepCode := strings.TrimSpace(step.StepCode)
+	if stepCode == "" {
+		return fmt.Errorf("deploy default catalog template %s@%s step[%d]: stepCode is required", name, version, stepIndex)
+	}
+	stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
+	if !validStepType(stepType) {
+		return fmt.Errorf("deploy default catalog template %s@%s step %s: invalid step type", name, version, stepCode)
+	}
+	stepAction := normalizeTaskAction(step.Action)
+	if stepAction == "" {
+		stepAction = action
+	}
+	if !validTaskAction(stepAction) {
+		return fmt.Errorf("deploy default catalog template %s@%s step %s: invalid action", name, version, stepCode)
+	}
+	if err := validateStepConfigTypes(step.StepConfig); err != nil {
+		return fmt.Errorf("deploy default catalog template %s@%s step %s: %w", name, version, stepCode, err)
+	}
+	if step.PackageName != "" || step.PackageVersion != "" {
+		if strings.TrimSpace(step.PackageName) == "" || strings.TrimSpace(step.PackageVersion) == "" {
+			return fmt.Errorf("deploy default catalog template %s@%s step %s: package name and version must be paired", name, version, stepCode)
+		}
+		if !seenPackages[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)] {
+			return fmt.Errorf("deploy default catalog template %s@%s step %s: unknown package %s@%s", name, version, stepCode, step.PackageName, step.PackageVersion)
+		}
+	}
+	return nil
+}
+
+func validateDefaultTemplateDAG(item deployDefaultTemplateSeed, steps []deployDefaultStepSeed) error {
+	if len(steps) == 0 {
+		return nil
+	}
+	models := make([]DeployTemplateStep, 0, len(steps))
+	for stepIndex, step := range steps {
+		stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
+		models = append(models, DeployTemplateStep{
+			StepCode:   strings.TrimSpace(step.StepCode),
+			StepType:   stepType,
+			StepConfig: mustJSON(step.StepConfig),
+			Sort:       nextSeedSort(step.Sort, stepIndex),
+		})
+	}
+	if err := validateTemplateStepDAG(models); err != nil {
+		return fmt.Errorf("deploy default catalog template %s@%s: %w", strings.TrimSpace(item.Name), strings.TrimSpace(item.Version), err)
+	}
+	return nil
+}
+
+func validateDefaultTemplateSeed(item deployDefaultTemplateSeed, index int, seenPackages, seenTemplates map[string]bool) error {
+	action, hasPackage, err := validateDefaultTemplateHeader(item, index, seenPackages, seenTemplates)
+	if err != nil {
+		return err
+	}
+	mode := firstNonEmptySeedValue(item.ExecutionMode, ExecutionModeFixed)
+	steps := item.Steps
+	if len(steps) == 0 && !hasPackage && mode == ExecutionModeFixed {
+		return fmt.Errorf("deploy default catalog template %s@%s: fixed template requires a package or explicit steps", strings.TrimSpace(item.Name), strings.TrimSpace(item.Version))
+	}
+	for stepIndex, step := range steps {
+		if err := validateDefaultTemplateStep(item, step, stepIndex, action, seenPackages); err != nil {
+			return err
+		}
+	}
+	return validateDefaultTemplateDAG(item, steps)
+}
+
 func validateDefaultCatalogSeed(seed *deployDefaultCatalogSeed) error {
 	seenPackages := make(map[string]bool, len(seed.Packages))
 	for index, item := range seed.Packages {
-		name := strings.TrimSpace(item.Name)
-		version := strings.TrimSpace(item.Version)
-		if name == "" || version == "" {
-			return fmt.Errorf("deploy default catalog package[%d]: name and version are required", index)
-		}
-		key := defaultCatalogPackageKey(name, version)
-		if seenPackages[key] {
-			return fmt.Errorf("deploy default catalog package[%d]: duplicate %s@%s", index, name, version)
-		}
-		seenPackages[key] = true
-		if !validPackageStatus(firstNonEmptySeedValue(item.Status, PackageStatusEnabled)) {
-			return fmt.Errorf("deploy default catalog package %s@%s: invalid status", name, version)
-		}
-		mode := firstNonEmptySeedValue(item.ExecutionMode, ExecutionModeFixed)
-		if !validExecutionMode(mode) {
-			return fmt.Errorf("deploy default catalog package %s@%s: invalid execution mode", name, version)
-		}
-		if err := validateTemplateDefinition(mode, item.TemplateCode, item.TemplateConfig); err != nil {
-			return fmt.Errorf("deploy default catalog package %s@%s: %w", name, version, err)
-		}
-		if err := validateDeployPackageSource(item.SourceFileName, item.SourceURL); err != nil {
-			return fmt.Errorf("deploy default catalog package %s@%s: %w", name, version, err)
+		if err := validateDefaultPackageSeed(item, index, seenPackages); err != nil {
+			return err
 		}
 	}
 	seenTemplates := make(map[string]bool, len(seed.Templates))
 	for index, item := range seed.Templates {
-		name := strings.TrimSpace(item.Name)
-		version := strings.TrimSpace(item.Version)
-		if name == "" || version == "" {
-			return fmt.Errorf("deploy default catalog template[%d]: name and version are required", index)
-		}
-		key := name + "\x00" + version
-		if seenTemplates[key] {
-			return fmt.Errorf("deploy default catalog template[%d]: duplicate %s@%s", index, name, version)
-		}
-		seenTemplates[key] = true
-		mode := firstNonEmptySeedValue(item.ExecutionMode, ExecutionModeFixed)
-		action := normalizeTaskAction(item.DefaultAction)
-		if action == "" {
-			action = TaskActionInstall
-		}
-		status := firstNonEmptySeedValue(item.Status, TemplateStatusEnabled)
-		if !validTemplateStatus(status) || !validExecutionMode(mode) || !validTaskAction(action) {
-			return fmt.Errorf("deploy default catalog template %s@%s: invalid status, mode or action", name, version)
-		}
-		if err := validateTemplateDefinition(mode, item.TemplateCode, item.TemplateConfig); err != nil {
-			return fmt.Errorf("deploy default catalog template %s@%s: %w", name, version, err)
-		}
-		hasPackage := strings.TrimSpace(item.PackageName) != ""
-		if strings.TrimSpace(item.PackageName) != "" || strings.TrimSpace(item.PackageVersion) != "" {
-			if !hasPackage || strings.TrimSpace(item.PackageVersion) == "" {
-				return fmt.Errorf("deploy default catalog template %s@%s: package name and version must be paired", name, version)
-			}
-			if !seenPackages[defaultCatalogPackageKey(item.PackageName, item.PackageVersion)] {
-				return fmt.Errorf("deploy default catalog template %s@%s: unknown package %s@%s", name, version, item.PackageName, item.PackageVersion)
-			}
-		}
-		steps := item.Steps
-		if len(steps) == 0 && !hasPackage && mode == ExecutionModeFixed {
-			return fmt.Errorf("deploy default catalog template %s@%s: fixed template requires a package or explicit steps", name, version)
-		}
-		for stepIndex, step := range steps {
-			stepCode := strings.TrimSpace(step.StepCode)
-			if stepCode == "" {
-				return fmt.Errorf("deploy default catalog template %s@%s step[%d]: stepCode is required", name, version, stepIndex)
-			}
-			stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
-			if !validStepType(stepType) {
-				return fmt.Errorf("deploy default catalog template %s@%s step %s: invalid step type", name, version, stepCode)
-			}
-			stepAction := normalizeTaskAction(step.Action)
-			if stepAction == "" {
-				stepAction = action
-			}
-			if !validTaskAction(stepAction) {
-				return fmt.Errorf("deploy default catalog template %s@%s step %s: invalid action", name, version, stepCode)
-			}
-			if err := validateStepConfigTypes(step.StepConfig); err != nil {
-				return fmt.Errorf("deploy default catalog template %s@%s step %s: %w", name, version, stepCode, err)
-			}
-			if step.PackageName != "" || step.PackageVersion != "" {
-				if strings.TrimSpace(step.PackageName) == "" || strings.TrimSpace(step.PackageVersion) == "" {
-					return fmt.Errorf("deploy default catalog template %s@%s step %s: package name and version must be paired", name, version, stepCode)
-				}
-				if !seenPackages[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)] {
-					return fmt.Errorf("deploy default catalog template %s@%s step %s: unknown package %s@%s", name, version, stepCode, step.PackageName, step.PackageVersion)
-				}
-			}
-		}
-		if len(steps) > 0 {
-			models := make([]DeployTemplateStep, 0, len(steps))
-			for stepIndex, step := range steps {
-				stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
-				models = append(models, DeployTemplateStep{
-					StepCode:   strings.TrimSpace(step.StepCode),
-					StepType:   stepType,
-					StepConfig: mustJSON(step.StepConfig),
-					Sort:       nextSeedSort(step.Sort, stepIndex),
-				})
-			}
-			if err := validateTemplateStepDAG(models); err != nil {
-				return fmt.Errorf("deploy default catalog template %s@%s: %w", name, version, err)
-			}
+		if err := validateDefaultTemplateSeed(item, index, seenPackages, seenTemplates); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -345,61 +382,69 @@ func ensureDefaultTemplate(tx *gorm.DB, item deployDefaultTemplateSeed, packageI
 			Sort:           1,
 		}}
 	}
+	return createDefaultTemplateSteps(tx, record.ID, steps, action, templateCode, packageID, packageName, packageVersion, packageIDs)
+}
+
+func buildDefaultTemplateStepModel(templateID uint64, step deployDefaultStepSeed, index int, action, templateCode string, packageID uint64, packageName, packageVersion string, packageIDs map[string]uint64) DeployTemplateStep {
+	stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
+	stepAction := normalizeTaskAction(step.Action)
+	if stepAction == "" {
+		stepAction = action
+	}
+	stepPackageID := packageID
+	stepPackageName := packageName
+	stepPackageVersion := packageVersion
+	if strings.TrimSpace(step.PackageName) != "" {
+		stepPackageID = packageIDs[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)]
+		stepPackageName = strings.TrimSpace(step.PackageName)
+		stepPackageVersion = strings.TrimSpace(step.PackageVersion)
+	}
+	stepCode := strings.TrimSpace(step.StepCode)
+	stepName := strings.TrimSpace(step.StepName)
+	if stepName == "" {
+		stepName = stepPackageName
+	}
+	if stepName == "" {
+		stepName = stepCode
+	}
+	stepTemplateCode := strings.TrimSpace(step.TemplateCode)
+	if stepTemplateCode == "" && isComponentType(stepType) {
+		stepTemplateCode = componentTypeToTemplateCode[stepType]
+	}
+	if stepTemplateCode == "" && stepType == TemplateStepTypePackage {
+		stepTemplateCode = templateCode
+	}
+	stepParams := step.TemplateParams
+	if stepParams == nil {
+		stepParams = map[string]any{}
+	}
+	stepConfig := step.StepConfig
+	if stepConfig == nil {
+		stepConfig = map[string]any{}
+	}
+	return DeployTemplateStep{
+		TenantID:              0,
+		TemplateID:            templateID,
+		StepCode:              stepCode,
+		StepName:              stepName,
+		StepType:              stepType,
+		Action:                stepAction,
+		PackageID:             stepPackageID,
+		PackageName:           stepPackageName,
+		PackageVersion:        stepPackageVersion,
+		TemplateCode:          stepTemplateCode,
+		TemplateParams:        datatypes.JSON(mustJSON(stepParams)),
+		StepConfig:            datatypes.JSON(mustJSON(stepConfig)),
+		ContinueOnHostFailure: step.ContinueOnHostFailure,
+		Sort:                  nextSeedSort(step.Sort, index),
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
+	}
+}
+
+func createDefaultTemplateSteps(tx *gorm.DB, templateID uint64, steps []deployDefaultStepSeed, action, templateCode string, packageID uint64, packageName, packageVersion string, packageIDs map[string]uint64) error {
 	for index, step := range steps {
-		stepType := firstNonEmptySeedValue(step.StepType, TemplateStepTypePackage)
-		stepAction := normalizeTaskAction(step.Action)
-		if stepAction == "" {
-			stepAction = action
-		}
-		stepPackageID := packageID
-		stepPackageName := packageName
-		stepPackageVersion := packageVersion
-		if strings.TrimSpace(step.PackageName) != "" {
-			stepPackageID = packageIDs[defaultCatalogPackageKey(step.PackageName, step.PackageVersion)]
-			stepPackageName = strings.TrimSpace(step.PackageName)
-			stepPackageVersion = strings.TrimSpace(step.PackageVersion)
-		}
-		stepCode := strings.TrimSpace(step.StepCode)
-		stepName := strings.TrimSpace(step.StepName)
-		if stepName == "" {
-			stepName = stepPackageName
-		}
-		if stepName == "" {
-			stepName = stepCode
-		}
-		stepTemplateCode := strings.TrimSpace(step.TemplateCode)
-		if stepTemplateCode == "" && isComponentType(stepType) {
-			stepTemplateCode = componentTypeToTemplateCode[stepType]
-		}
-		if stepTemplateCode == "" && stepType == TemplateStepTypePackage {
-			stepTemplateCode = templateCode
-		}
-		stepParams := step.TemplateParams
-		if stepParams == nil {
-			stepParams = map[string]any{}
-		}
-		stepConfig := step.StepConfig
-		if stepConfig == nil {
-			stepConfig = map[string]any{}
-		}
-		model := DeployTemplateStep{
-			TenantID:              0,
-			TemplateID:            record.ID,
-			StepCode:              stepCode,
-			StepName:              stepName,
-			StepType:              stepType,
-			Action:                stepAction,
-			PackageID:             stepPackageID,
-			PackageName:           stepPackageName,
-			PackageVersion:        stepPackageVersion,
-			TemplateCode:          stepTemplateCode,
-			TemplateParams:        datatypes.JSON(mustJSON(stepParams)),
-			StepConfig:            datatypes.JSON(mustJSON(stepConfig)),
-			ContinueOnHostFailure: step.ContinueOnHostFailure,
-			Sort:                  nextSeedSort(step.Sort, index),
-			CreatedAt:             time.Now(),
-			UpdatedAt:             time.Now(),
-		}
+		model := buildDefaultTemplateStepModel(templateID, step, index, action, templateCode, packageID, packageName, packageVersion, packageIDs)
 		if err := tx.Create(&model).Error; err != nil {
 			return err
 		}

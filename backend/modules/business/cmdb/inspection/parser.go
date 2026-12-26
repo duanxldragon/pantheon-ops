@@ -172,6 +172,28 @@ func parseKBValue(line string) (int64, bool) {
 	return value, true
 }
 
+func memoryInvalid(invalid map[string]bool) bool {
+	for _, key := range []string{"MemTotal", "MemAvailable", "MemFree", "Buffers", "Cached"} {
+		if invalid[key] {
+			return true
+		}
+	}
+	return false
+}
+
+func memoryAvailable(values map[string]int64) (int64, bool) {
+	if value, ok := values["MemAvailable"]; ok {
+		return value, true
+	}
+	memFree, hasFree := values["MemFree"]
+	buffers, hasBuffers := values["Buffers"]
+	cached, hasCached := values["Cached"]
+	if !hasFree && !hasBuffers && !hasCached {
+		return 0, false
+	}
+	return memFree + buffers + cached, true
+}
+
 func parseMemoryCheck(lines []string) CheckResult {
 	values := make(map[string]int64, 6)
 	invalid := make(map[string]bool, 6)
@@ -188,22 +210,13 @@ func parseMemoryCheck(lines []string) CheckResult {
 		}
 		values[key] = value
 	}
-	if invalid["MemTotal"] || invalid["MemAvailable"] || invalid["MemFree"] || invalid["Buffers"] || invalid["Cached"] {
-		return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
-	}
 	total, hasTotal := values["MemTotal"]
-	if !hasTotal || total <= 0 {
+	if memoryInvalid(invalid) || !hasTotal || total <= 0 {
 		return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
 	}
-	available, hasAvailable := values["MemAvailable"]
-	if !hasAvailable {
-		memFree, hasFree := values["MemFree"]
-		buffers, hasBuffers := values["Buffers"]
-		cached, hasCached := values["Cached"]
-		if !hasFree && !hasBuffers && !hasCached {
-			return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
-		}
-		available = memFree + buffers + cached
+	available, ok := memoryAvailable(values)
+	if !ok {
+		return checkResult(CheckMemory, CheckStatusUnknown, memoryUnavailableMsg)
 	}
 	if available > total {
 		available = total

@@ -338,6 +338,37 @@ func (m *ObservabilityModule) attachHostIdentity(c *gin.Context, items []Monitor
 	}
 }
 
+func (m *ObservabilityModule) applyHostTargetFields(c *gin.Context, req *CreateTargetRequest) bool {
+	if req.HostID <= 0 {
+		return true
+	}
+	// A linked CMDB host is the source of truth for name, address and scope.
+	if !m.integrationOn("observability.cmdb.host_target") {
+		common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
+		return false
+	}
+	record, hostErr := m.cmdbHostForTarget(c, req.HostID)
+	if hostErr != nil {
+		common.FailWithError(c, common.CodeForbidden, hostErr, "observability.cmdb_host_forbidden")
+		return false
+	}
+	if req.BusinessScopeID == 0 {
+		req.BusinessScopeID = record.BusinessScopeID
+	}
+	if req.BusinessScopeID != 0 && req.BusinessScopeID != record.BusinessScopeID {
+		common.FailWithCode(c, common.CodeParamInvalid, "observability.cmdb_host_scope_mismatch")
+		return false
+	}
+	if strings.TrimSpace(req.TargetName) == "" {
+		req.TargetName = record.Hostname
+	}
+	if strings.TrimSpace(req.Endpoint) == "" {
+		req.Endpoint = "http://" + record.IP + ":9100" // NOSONAR gosecurity:S5332 - node_exporter listens on HTTP inside the management network; operators can override the endpoint.
+	}
+	req.TargetType = TargetTypeHost
+	return true
+}
+
 // CreateTarget creates a monitoring target bound to a business scope.
 func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	common.SetAuditMetadata(c, "observability.target.create", common.BusinessInsert)
@@ -361,31 +392,8 @@ func (m *ObservabilityModule) CreateTarget(c *gin.Context) {
 	}
 	createdBy := strconv.FormatUint(common.GetUserID(c), 10)
 
-	// A linked CMDB host is the source of truth for name, address and scope.
-	if req.HostID > 0 {
-		if !m.integrationOn("observability.cmdb.host_target") {
-			common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
-			return
-		}
-		record, hostErr := m.cmdbHostForTarget(c, req.HostID)
-		if hostErr != nil {
-			common.FailWithError(c, common.CodeForbidden, hostErr, "observability.cmdb_host_forbidden")
-			return
-		}
-		if req.BusinessScopeID == 0 {
-			req.BusinessScopeID = record.BusinessScopeID
-		}
-		if req.BusinessScopeID != 0 && req.BusinessScopeID != record.BusinessScopeID {
-			common.FailWithCode(c, common.CodeParamInvalid, "observability.cmdb_host_scope_mismatch")
-			return
-		}
-		if strings.TrimSpace(req.TargetName) == "" {
-			req.TargetName = record.Hostname
-		}
-		if strings.TrimSpace(req.Endpoint) == "" {
-			req.Endpoint = "http://" + record.IP + ":9100" // NOSONAR gosecurity:S5332 - node_exporter listens on HTTP inside the management network; operators can override the endpoint.
-		}
-		req.TargetType = TargetTypeHost
+	if !m.applyHostTargetFields(c, &req) {
+		return
 	}
 	if strings.TrimSpace(req.TargetName) == "" {
 		common.Fail(c, common.CodeParamInvalid, msgParamInvalid)

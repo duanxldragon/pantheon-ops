@@ -127,6 +127,25 @@ func (s *ServiceService) List(clusterID uint64, query ServiceListQuery, dataScop
 }
 
 // ListWithContext preserves the caller's cancellation and deadline.
+func (s *ServiceService) resolveListNamespaces(ctx context.Context, clusterID uint64, namespace string, dataScope *common.DataScopeReq) ([]string, error) {
+	if namespace != "" {
+		if err := s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, namespace, dataScope); err != nil {
+			return nil, err
+		}
+		return []string{namespace}, nil
+	}
+	readable, err := s.namespaceSvc.ReadableNamespaces(ctx, clusterID, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	namespaces := make([]string, 0, len(readable))
+	for item := range readable {
+		namespaces = append(namespaces, item)
+	}
+	sort.Strings(namespaces)
+	return namespaces, nil
+}
+
 func (s *ServiceService) ListWithContext(ctx context.Context, clusterID uint64, query ServiceListQuery, dataScope *common.DataScopeReq) (*ServiceListResponse, error) {
 	ctx, cancel := operationContext(ctx)
 	defer cancel()
@@ -137,25 +156,12 @@ func (s *ServiceService) ListWithContext(ctx context.Context, clusterID uint64, 
 	if s.namespaceSvc == nil {
 		return nil, errors.New("k8s.namespace.binding_required")
 	}
-	var namespaces []string
-	if query.Namespace == "" {
-		readable, err := s.namespaceSvc.ReadableNamespaces(ctx, clusterID, dataScope)
-		if err != nil {
-			return nil, err
-		}
-		if len(readable) == 0 {
-			return &ServiceListResponse{Items: []ServiceItem{}, Total: 0}, nil
-		}
-		namespaces = make([]string, 0, len(readable))
-		for namespace := range readable {
-			namespaces = append(namespaces, namespace)
-		}
-		sort.Strings(namespaces)
-	} else {
-		if err := s.namespaceSvc.RequireReadForClusterWithContext(ctx, clusterID, query.Namespace, dataScope); err != nil {
-			return nil, err
-		}
-		namespaces = []string{query.Namespace}
+	namespaces, err := s.resolveListNamespaces(ctx, clusterID, query.Namespace, dataScope)
+	if err != nil {
+		return nil, err
+	}
+	if len(namespaces) == 0 {
+		return &ServiceListResponse{Items: []ServiceItem{}, Total: 0}, nil
 	}
 	items := make([]ServiceItem, 0)
 	for _, namespace := range namespaces {

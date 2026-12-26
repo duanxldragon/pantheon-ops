@@ -562,16 +562,16 @@ type downloadStream struct {
 	onClose   func()
 	finish    func(error, int64)
 	finishOne sync.Once
-	ctxFn     func() context.Context
+	ctxErr    func() error
 	bytes     int64
 	maxBytes  int64
 }
 
-func (d *downloadStream) operationContext() context.Context {
-	if d == nil || d.ctxFn == nil {
+func (d *downloadStream) contextError() error {
+	if d == nil || d.ctxErr == nil {
 		return nil
 	}
-	return d.ctxFn()
+	return d.ctxErr()
 }
 
 func (d *downloadStream) Read(p []byte) (int, error) {
@@ -594,8 +594,8 @@ func (d *downloadStream) Read(p []byte) (int, error) {
 	}
 	if err != nil {
 		mapped := mapRemoteError(err)
-		if ctx := d.operationContext(); ctx != nil && ctx.Err() != nil {
-			mapped = classifyContextError(ctx, ctx.Err())
+		if ctxErr := d.contextError(); ctxErr != nil {
+			mapped = classifyContextError(nil, ctxErr)
 		}
 		d.finishOne.Do(func() { d.finish(mapped, d.bytes) })
 		return n, err
@@ -606,8 +606,8 @@ func (d *downloadStream) Read(p []byte) (int, error) {
 func (d *downloadStream) Close() error {
 	d.finishOne.Do(func() {
 		var err error = ErrCancelled
-		if ctx := d.operationContext(); ctx != nil && ctx.Err() != nil {
-			err = classifyContextError(ctx, ctx.Err())
+		if ctxErr := d.contextError(); ctxErr != nil {
+			err = classifyContextError(nil, ctxErr)
 		}
 		d.finish(err, d.bytes)
 	})
@@ -662,7 +662,7 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 	}
 	// The transfer context stays alive until the caller closes the returned
 	// stream; cleanup() cancels it there. It must not be deferred here.
-	transferCtx, cancel := context.WithTimeout(ctx, p.limits.FileTransferTimeout)
+	transferCtx, cancel := newTransferTimeoutContext(ctx, p.limits.FileTransferTimeout)
 	opened, err := p.connect(transferCtx, target)
 	if err != nil {
 		cancel()
@@ -710,7 +710,7 @@ func (p *FileProvider) Download(ctx context.Context, target Target, actor, virtu
 	stream := &downloadStream{
 		reader:   file,
 		onClose:  cleanup,
-		ctxFn:    func() context.Context { return transferCtx },
+		ctxErr:   func() error { return transferCtx.Err() },
 		maxBytes: p.limits.MaxDownloadBytes,
 		finish: func(err error, bytes int64) {
 			result, key := newOpenedError(err)
@@ -896,6 +896,37 @@ func isRemoteExist(err error) bool {
 	return errors.As(err, &statusErr) && statusErr != nil && statusErr.FxCode() == sftp.ErrSSHFxFailure
 }
 
+func newTransferTimeoutContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, timeout)
+}
+
+func writeUploadChunk(ctx context.Context, dst remoteFile, data []byte) error {
+	if _, err := dst.Write(data); err != nil {
+		if ctx.Err() != nil {
+			return classifyContextError(ctx, ctx.Err())
+		}
+		return ErrFileOperationFailed
+	}
+	return nil
+}
+
+func classifyUploadReadError(ctx context.Context, readErr error) error {
+	if ctx.Err() != nil {
+		return classifyContextError(ctx, ctx.Err())
+	}
+	if classified := classifyContextError(ctx, readErr); classified != nil {
+		return classified
+	}
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(readErr, &maxBytesErr) {
+		return ErrFileTooLarge
+	}
+	if errors.Is(readErr, io.ErrUnexpectedEOF) {
+		return ErrCancelled
+	}
+	return ErrFileOperationFailed
+}
+
 func copyUploadBody(ctx context.Context, dst remoteFile, src io.Reader, maxBytes int64) (int64, error) {
 	buf := make([]byte, 32*1024)
 	var total int64
@@ -909,31 +940,15 @@ func copyUploadBody(ctx context.Context, dst remoteFile, src io.Reader, maxBytes
 			if total > maxBytes {
 				return total, ErrFileTooLarge
 			}
-			if _, writeErr := dst.Write(buf[:n]); writeErr != nil {
-				if ctx.Err() != nil {
-					return total, classifyContextError(ctx, ctx.Err())
-				}
-				return total, ErrFileOperationFailed
+			if err := writeUploadChunk(ctx, dst, buf[:n]); err != nil {
+				return total, err
 			}
 		}
 		if errors.Is(readErr, io.EOF) {
 			return total, nil
 		}
 		if readErr != nil {
-			if ctx.Err() != nil {
-				return total, classifyContextError(ctx, ctx.Err())
-			}
-			if classified := classifyContextError(ctx, readErr); classified != nil {
-				return total, classified
-			}
-			var maxBytesErr *http.MaxBytesError
-			if errors.As(readErr, &maxBytesErr) {
-				return total, ErrFileTooLarge
-			}
-			if errors.Is(readErr, io.ErrUnexpectedEOF) {
-				return total, ErrCancelled
-			}
-			return total, ErrFileOperationFailed
+			return total, classifyUploadReadError(ctx, readErr)
 		}
 	}
 }

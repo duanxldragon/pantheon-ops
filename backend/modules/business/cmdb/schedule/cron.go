@@ -216,6 +216,25 @@ func (c *CronSchedule) dayMatches(day time.Time) bool {
 // month and day-of-week are combined with standard cron OR semantics when
 // both are restricted. Nonexistent DST wall-clock times are skipped to the
 // next valid match; repeated fall-back times fire once.
+func (c *CronSchedule) findMinuteMatch(day, start time.Time, loc *time.Location, startMinute int) (time.Time, bool) {
+	for minute := startMinute; minute < minutesPerDay; minute++ {
+		hour := minute / 60
+		minuteOfHour := minute % 60
+		if !c.has(c.hour, hour) || !c.has(c.minute, minuteOfHour) {
+			continue
+		}
+		candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minuteOfHour, 0, 0, loc)
+		if candidate.Hour() != hour || candidate.Minute() != minuteOfHour ||
+			candidate.Day() != day.Day() || candidate.Month() != day.Month() {
+			continue
+		}
+		if !candidate.Before(start) {
+			return candidate, true
+		}
+	}
+	return time.Time{}, false
+}
+
 func (c *CronSchedule) Next(from time.Time, loc *time.Location) (time.Time, error) {
 	if c == nil {
 		return time.Time{}, errors.New(keyCronInvalid)
@@ -235,20 +254,8 @@ func (c *CronSchedule) Next(from time.Time, loc *time.Location) (time.Time, erro
 		if offset == 0 {
 			startMinute = start.Hour()*60 + start.Minute()
 		}
-		for minute := startMinute; minute < minutesPerDay; minute++ {
-			hour := minute / 60
-			minuteOfHour := minute % 60
-			if !c.has(c.hour, hour) || !c.has(c.minute, minuteOfHour) {
-				continue
-			}
-			candidate := time.Date(day.Year(), day.Month(), day.Day(), hour, minuteOfHour, 0, 0, loc)
-			if candidate.Hour() != hour || candidate.Minute() != minuteOfHour ||
-				candidate.Day() != day.Day() || candidate.Month() != day.Month() {
-				continue
-			}
-			if !candidate.Before(start) {
-				return candidate, nil
-			}
+		if candidate, ok := c.findMinuteMatch(day, start, loc, startMinute); ok {
+			return candidate, nil
 		}
 	}
 	return time.Time{}, errors.New(keyCronInvalid)

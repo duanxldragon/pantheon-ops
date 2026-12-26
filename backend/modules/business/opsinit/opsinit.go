@@ -46,7 +46,7 @@ func Preflight(db *gorm.DB) error {
 // dependency order, route registration, background task start and the unified
 // shutdown hook. Default configuration enables every visible module, keeping
 // the pre-governance behavior unchanged.
-func Init(r *gin.RouterGroup, db *gorm.DB) {
+func bootstrapObservability(db *gorm.DB) {
 	if err := Preflight(db); err != nil {
 		panic(err)
 	}
@@ -61,7 +61,9 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if err := observability.QueryWorkspaceReady(db); err != nil {
 		panic(err)
 	}
+}
 
+func initGovernancePlan(r *gin.RouterGroup, db *gorm.DB) (*modulegovernance.Service, *ModulePlan) {
 	governance, err := modulegovernance.InitModule(r, db)
 	if err != nil {
 		panic(err)
@@ -74,7 +76,10 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if err := hideDisabledModuleMenus(db, plan); err != nil {
 		panic(err)
 	}
+	return governance, plan
+}
 
+func newInitLifecycle(governance *modulegovernance.Service) *LifecycleManager {
 	lifecycle := NewLifecycleManager(defaultBackgroundStopTimeout)
 	lifecycle.SetOnChange(func(statuses []BackgroundTaskStatus) {
 		tasks := make([]modulegovernance.BackgroundTaskState, 0, len(statuses))
@@ -88,17 +93,22 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 		}
 		governance.SetBackgroundTasks(tasks)
 	})
+	return lifecycle
+}
 
-	// Idempotency protection for business write endpoints. Scoped to the
-	// business router group (migrated from the former global main.go
-	// registration); requests without X-Idempotency-Key pass through.
+// Idempotency protection for business write endpoints. Scoped to the
+// business router group (migrated from the former global main.go
+// registration); requests without X-Idempotency-Key pass through.
+func installIdempotencyMiddleware(r *gin.RouterGroup) {
 	if database.RDB != nil {
 		r.Use(NewIdempotencyMiddleware(database.RDB).Handle())
 	}
+}
 
-	// Shared CMDB capability: created before BizScope because BizScope consumes
-	// host ownership operations, but only exposed to modules when CMDB is
-	// enabled in the plan.
+// Shared CMDB capability: created before BizScope because BizScope consumes
+// host ownership operations, but only exposed to modules when CMDB is
+// enabled in the plan.
+func initCMDBShared(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan) (cmdb.DeployCMDBCapability, *bizscope.Service, func(string) bool) {
 	cmdbConcrete := cmdb.NewDeployCMDBCapability(db)
 	cmdbIntegration := func(integrationID string) bool {
 		if !plan.IntegrationEnabled(integrationID) {
@@ -114,7 +124,6 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if plan.ModuleEnabled(moduleCMDB) {
 		cmdbCapability = cmdbConcrete
 	}
-
 	var bizScopeService *bizscope.Service
 	if plan.ModuleEnabled(moduleBizScope) {
 		deps := bizscope.ServiceDependencies{}
@@ -127,17 +136,24 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	if bizScopeService != nil {
 		cmdbConcrete.SetBizScopeReader(bizScopeService)
 	}
+	return cmdbCapability, bizScopeService, cmdbIntegration
+}
 
-	var hostService *host.HostService
-	if plan.ModuleEnabled(moduleCMDB) {
-		if bizScopeService != nil {
-			hostService = cmdb.InitCmdbModule(r, db, bizScopeService)
-		} else {
-			hostService = cmdb.InitCmdbModule(r, db)
-		}
-		hostService.SetIntegrationEnabledChecker(cmdbIntegration)
+func initHostService(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbIntegration func(string) bool, bizScopeService *bizscope.Service) *host.HostService {
+	if !plan.ModuleEnabled(moduleCMDB) {
+		return nil
 	}
+	var hostService *host.HostService
+	if bizScopeService != nil {
+		hostService = cmdb.InitCmdbModule(r, db, bizScopeService)
+	} else {
+		hostService = cmdb.InitCmdbModule(r, db)
+	}
+	hostService.SetIntegrationEnabledChecker(cmdbIntegration)
+	return hostService
+}
 
+func initCredentialAndRemote(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostService, bizScopeService *bizscope.Service, lifecycle *LifecycleManager) {
 	var credentialService *credential.Service
 	if bizScopeService != nil {
 		credentialService = credential.NewService(db, bizScopeService)
@@ -157,172 +173,202 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 			}
 		}
 	}
+}
 
-	var k8sReader bizcap.K8sTargetReader
-	if plan.ModuleEnabled(moduleK8s) {
-		k8sOptions := k8s.Options{
-			IntegrationEnabled: func(integrationID string) bool {
-				if !plan.IntegrationEnabled(integrationID) {
-					return false
-				}
-				switch integrationID {
-				case "k8s.cmdb.remote_install", "k8s.cmdb.vm_discovery":
-					return plan.ModuleEnabled(moduleCMDB)
-				case "k8s.bizscope.scope":
-					return plan.ModuleEnabled(moduleBizScope)
-				default:
-					return true
-				}
-			},
-			Lifecycle: lifecycle,
+func k8sIntegrationChecker(plan *ModulePlan) func(string) bool {
+	return func(integrationID string) bool {
+		if !plan.IntegrationEnabled(integrationID) {
+			return false
 		}
-		if hostDiscovery, ok := cmdbCapability.(bizcap.CMDBHostDiscoveryCapability); ok {
-			k8sOptions.HostDiscovery = hostDiscovery
-		}
-		if bizScopeService != nil {
-			k8sReader = k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions, bizScopeService)
-		} else {
-			k8sReader = k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions)
+		switch integrationID {
+		case "k8s.cmdb.remote_install", "k8s.cmdb.vm_discovery":
+			return plan.ModuleEnabled(moduleCMDB)
+		case "k8s.bizscope.scope":
+			return plan.ModuleEnabled(moduleBizScope)
+		default:
+			return true
 		}
 	}
+}
 
-	var serviceReader opsservice.Reader
-	if plan.ModuleEnabled(moduleService) {
-		deps := opsservice.Dependencies{}
-		if bizScopeService != nil {
-			deps.BizScopeReader = bizScopeService
-			deps.EnvironmentReader = bizScopeService
+func initK8sModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, hostService *host.HostService, cmdbCapability cmdb.DeployCMDBCapability, bizScopeService *bizscope.Service, lifecycle *LifecycleManager) bizcap.K8sTargetReader {
+	if !plan.ModuleEnabled(moduleK8s) {
+		return nil
+	}
+	k8sOptions := k8s.Options{
+		IntegrationEnabled: k8sIntegrationChecker(plan),
+		Lifecycle:          lifecycle,
+	}
+	if hostDiscovery, ok := cmdbCapability.(bizcap.CMDBHostDiscoveryCapability); ok {
+		k8sOptions.HostDiscovery = hostDiscovery
+	}
+	if bizScopeService != nil {
+		return k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions, bizScopeService)
+	}
+	return k8s.InitK8sModuleWithOptions(r, db, hostService, k8sOptions)
+}
+
+func serviceIntegrationChecker(plan *ModulePlan) func(string) bool {
+	return func(integrationID string) bool {
+		if !plan.IntegrationEnabled(integrationID) {
+			return false
 		}
-		if cmdbCapability != nil {
-			deps.CMDBReader = cmdbCapability
-		}
-		if k8sReader != nil {
-			deps.K8sReader = k8sReader
-		}
-		serviceReader = opsservice.InitServiceModule(r, db, deps)
-		if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
-			manager.SetIntegrationEnabledChecker(func(integrationID string) bool {
-				if !plan.IntegrationEnabled(integrationID) {
-					return false
-				}
-				switch integrationID {
-				case "service.cmdb.host":
-					return plan.ModuleEnabled(moduleCMDB)
-				case "service.k8s.target":
-					return plan.ModuleEnabled(moduleK8s)
-				case "service.bizscope.scope":
-					return plan.ModuleEnabled(moduleBizScope)
-				default:
-					return true
-				}
-			})
+		switch integrationID {
+		case "service.cmdb.host":
+			return plan.ModuleEnabled(moduleCMDB)
+		case "service.k8s.target":
+			return plan.ModuleEnabled(moduleK8s)
+		case "service.bizscope.scope":
+			return plan.ModuleEnabled(moduleBizScope)
+		default:
+			return true
 		}
 	}
+}
 
+func initServiceModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, cmdbCapability cmdb.DeployCMDBCapability, k8sReader bizcap.K8sTargetReader) opsservice.Reader {
+	if !plan.ModuleEnabled(moduleService) {
+		return nil
+	}
+	deps := opsservice.Dependencies{}
+	if bizScopeService != nil {
+		deps.BizScopeReader = bizScopeService
+		deps.EnvironmentReader = bizScopeService
+	}
+	if cmdbCapability != nil {
+		deps.CMDBReader = cmdbCapability
+	}
+	if k8sReader != nil {
+		deps.K8sReader = k8sReader
+	}
+	serviceReader := opsservice.InitServiceModule(r, db, deps)
+	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
+		manager.SetIntegrationEnabledChecker(serviceIntegrationChecker(plan))
+	}
+	return serviceReader
+}
+
+func deployIntegrationChecker(plan *ModulePlan) func(string) bool {
+	return func(integrationID string) bool {
+		if !plan.IntegrationEnabled(integrationID) {
+			return false
+		}
+		switch integrationID {
+		case "deploy.cmdb.hosts":
+			return plan.ModuleEnabled(moduleCMDB)
+		case "deploy.bizscope.scope":
+			return plan.ModuleEnabled(moduleBizScope)
+		case "deploy.service.state":
+			return plan.ModuleEnabled(moduleService)
+		default:
+			return true
+		}
+	}
+}
+
+func initDeployModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, serviceReader opsservice.Reader, bizScopeService *bizscope.Service) *deploy.DeployService {
+	if !plan.ModuleEnabled(moduleDeploy) || serviceReader == nil || cmdbCapability == nil {
+		return nil
+	}
+	var bizScopeReaders []bizcap.BizScopeReader
+	if bizScopeService != nil {
+		bizScopeReaders = append(bizScopeReaders, bizScopeService)
+	}
 	var deployService *deploy.DeployService
-	if plan.ModuleEnabled(moduleDeploy) && serviceReader != nil && cmdbCapability != nil {
-		var bizScopeReaders []bizcap.BizScopeReader
-		if bizScopeService != nil {
-			bizScopeReaders = append(bizScopeReaders, bizScopeService)
-		}
-		if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
-			deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, manager, manager.WithServiceInstanceStateTransaction, bizScopeReaders...)
-		} else if stateApplier, ok := serviceReader.(bizcap.ServiceInstanceStateApplier); ok {
-			deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, stateApplier, nil, bizScopeReaders...)
-		} else {
-			deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, nil, nil, bizScopeReaders...)
-		}
-		deployService.SetIntegrationEnabledChecker(func(integrationID string) bool {
-			if !plan.IntegrationEnabled(integrationID) {
-				return false
-			}
-			switch integrationID {
-			case "deploy.cmdb.hosts":
-				return plan.ModuleEnabled(moduleCMDB)
-			case "deploy.bizscope.scope":
-				return plan.ModuleEnabled(moduleBizScope)
-			case "deploy.service.state":
-				return plan.ModuleEnabled(moduleService)
-			default:
-				return true
-			}
-		})
+	if manager, ok := serviceReader.(*opsservice.Manager); ok && manager != nil {
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, manager, manager.WithServiceInstanceStateTransaction, bizScopeReaders...)
+	} else if stateApplier, ok := serviceReader.(bizcap.ServiceInstanceStateApplier); ok {
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, stateApplier, nil, bizScopeReaders...)
+	} else {
+		deployService = deploy.InitDeployModuleWithServiceOwner(r, db, cmdbCapability, serviceReader, nil, nil, bizScopeReaders...)
 	}
-	if hostService != nil {
-		if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
-			hostService.SetServiceInstanceReferenceReader(referenceReader)
-		} else {
-			// Service is disabled (or unavailable): keep host reference
-			// protection active against historical service instance rows.
-			hostService.SetServiceInstanceReferenceReader(disabledServiceReferenceGuard{db: db})
-		}
-	}
+	deployService.SetIntegrationEnabledChecker(deployIntegrationChecker(plan))
+	return deployService
+}
 
-	var observabilityModule *observability.ObservabilityModule
-	if plan.ModuleEnabled(moduleObservability) {
-		observabilityModule = observability.InitObservabilityModule(r, db, bizScopeService)
-		if err := observabilityModule.Migrate(db); err != nil {
-			panic(err)
-		}
-		observabilityModule.RegisterRoutes(r)
-		observabilityModule.SetIntegrationEnabledChecker(func(integrationID string) bool {
-			if !plan.IntegrationEnabled(integrationID) {
-				return false
-			}
-			switch integrationID {
-			case "observability.bizscope.filter":
-				return plan.ModuleEnabled(moduleBizScope)
-			case "observability.cmdb.host_target":
-				return plan.ModuleEnabled(moduleCMDB)
-			default:
-				return true
-			}
-		})
-		lifecycle.AddStarter("observability-alert-evaluator", moduleObservability, func(ctx context.Context) error {
-			observabilityModule.StartBackground(ctx)
-			return nil
-		}, observabilityModule.StopBackground)
+func wireHostServiceReference(hostService *host.HostService, serviceReader opsservice.Reader, db *gorm.DB) {
+	if hostService == nil {
+		return
 	}
+	if referenceReader, ok := serviceReader.(bizcap.ServiceInstanceReferenceReader); ok {
+		hostService.SetServiceInstanceReferenceReader(referenceReader)
+		return
+	}
+	// Service is disabled (or unavailable): keep host reference
+	// protection active against historical service instance rows.
+	hostService.SetServiceInstanceReferenceReader(disabledServiceReferenceGuard{db: db})
+}
 
-	// ArgoCD (CICD) module: v1.2 real integration is active — the client wires
-	// create/sync/rollback/delete to the ArgoCD API, credentials are encrypted,
-	// and routes run under the DataScopedGroup authz chain.
-	if plan.ModuleEnabled(moduleCICD) {
-		_ = cicd.InitCICDModule(r, db)
-		if plan.IntegrationEnabled("cicd.argocd.reconcile") {
-			reconciler := argocd.NewReconciler(db, 30*time.Second)
-			lifecycle.AddRunner("argocd-reconciler", moduleCICD, func(ctx context.Context) {
-				reconciler.Start(ctx)
-			}, reconciler.Stop)
+func observabilityIntegrationChecker(plan *ModulePlan) func(string) bool {
+	return func(integrationID string) bool {
+		if !plan.IntegrationEnabled(integrationID) {
+			return false
+		}
+		switch integrationID {
+		case "observability.bizscope.filter":
+			return plan.ModuleEnabled(moduleBizScope)
+		case "observability.cmdb.host_target":
+			return plan.ModuleEnabled(moduleCMDB)
+		default:
+			return true
 		}
 	}
+}
 
-	if plan.ModuleEnabled(moduleFileDist) {
-		fileDistModule := filedist.InitFileDistModule(r, db, resolveFileDistUploadDir())
-		if plan.IntegrationEnabled("filedist.cmdb.targets") {
-			if provider, ok := cmdbCapability.(cmdb.TargetSelectionCapability); ok {
-				fileDistModule.SetTargetSelectionCapability(provider)
-			}
-		}
-		if jobAuthorizer, err := contracts.RegisteredBusinessJobAuthorizationReader(); err == nil && jobAuthorizer != nil {
-			fileDistModule.SetFileDistributionAuthorizer(newFileDistJobAuthorizer(db, jobAuthorizer))
-		}
-		if err := fileDistModule.Migrate(db); err != nil {
-			panic(err)
-		}
-		fileDistModule.RegisterRoutes(r)
-		lifecycle.AddStarter("filedist-runtime", moduleFileDist, fileDistModule.Start, fileDistModule.Stop)
+func initObservabilityModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, bizScopeService *bizscope.Service, lifecycle *LifecycleManager) {
+	if !plan.ModuleEnabled(moduleObservability) {
+		return
 	}
-
-	if deployService != nil {
-		lifecycle.AddRunner("deploy-queue-reconciler", moduleDeploy, func(ctx context.Context) {
-			deployService.RunQueueReconciler(ctx)
-		}, nil)
+	observabilityModule := observability.InitObservabilityModule(r, db, bizScopeService)
+	if err := observabilityModule.Migrate(db); err != nil {
+		panic(err)
 	}
+	observabilityModule.RegisterRoutes(r)
+	observabilityModule.SetIntegrationEnabledChecker(observabilityIntegrationChecker(plan))
+	lifecycle.AddStarter("observability-alert-evaluator", moduleObservability, func(ctx context.Context) error {
+		observabilityModule.StartBackground(ctx)
+		return nil
+	}, observabilityModule.StopBackground)
+}
 
-	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db))
-	registerOpsInitModule(r, db)
+// ArgoCD (CICD) module: v1.2 real integration is active — the client wires
+// create/sync/rollback/delete to the ArgoCD API, credentials are encrypted,
+// and routes run under the DataScopedGroup authz chain.
+func initCICDModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, lifecycle *LifecycleManager) {
+	if !plan.ModuleEnabled(moduleCICD) {
+		return
+	}
+	_ = cicd.InitCICDModule(r, db)
+	if !plan.IntegrationEnabled("cicd.argocd.reconcile") {
+		return
+	}
+	reconciler := argocd.NewReconciler(db, 30*time.Second)
+	lifecycle.AddRunner("argocd-reconciler", moduleCICD, func(ctx context.Context) {
+		reconciler.Start(ctx)
+	}, reconciler.Stop)
+}
 
+func initFileDistModule(r *gin.RouterGroup, db *gorm.DB, plan *ModulePlan, cmdbCapability cmdb.DeployCMDBCapability, lifecycle *LifecycleManager) {
+	if !plan.ModuleEnabled(moduleFileDist) {
+		return
+	}
+	fileDistModule := filedist.InitFileDistModule(r, db, resolveFileDistUploadDir())
+	if plan.IntegrationEnabled("filedist.cmdb.targets") {
+		if provider, ok := cmdbCapability.(cmdb.TargetSelectionCapability); ok {
+			fileDistModule.SetTargetSelectionCapability(provider)
+		}
+	}
+	if jobAuthorizer, err := contracts.RegisteredBusinessJobAuthorizationReader(); err == nil && jobAuthorizer != nil {
+		fileDistModule.SetFileDistributionAuthorizer(newFileDistJobAuthorizer(db, jobAuthorizer))
+	}
+	if err := fileDistModule.Migrate(db); err != nil {
+		panic(err)
+	}
+	fileDistModule.RegisterRoutes(r)
+	lifecycle.AddStarter("filedist-runtime", moduleFileDist, fileDistModule.Start, fileDistModule.Stop)
+}
+
+func startLifecycle(lifecycle *LifecycleManager) {
 	if err := lifecycle.Start(context.Background()); err != nil {
 		_ = lifecycle.Stop(context.Background())
 		panic(err)
@@ -330,7 +376,9 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	contracts.RegisterShutdownHook("ops-background-loops", func(shutdownCtx context.Context) error {
 		return lifecycle.Stop(shutdownCtx)
 	})
+}
 
+func applyRuntimeStates(governance *modulegovernance.Service, plan *ModulePlan) {
 	now := time.Now()
 	for _, descriptor := range modulegovernance.Catalog() {
 		if plan.ModuleEnabled(descriptor.ID) {
@@ -339,4 +387,30 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 			governance.SetRuntimeState(descriptor.ID, modulegovernance.RuntimeDisabled, "", plan.ConfigVersion(descriptor.ID), nil)
 		}
 	}
+}
+
+func Init(r *gin.RouterGroup, db *gorm.DB) {
+	bootstrapObservability(db)
+	governance, plan := initGovernancePlan(r, db)
+	lifecycle := newInitLifecycle(governance)
+	installIdempotencyMiddleware(r)
+	cmdbCapability, bizScopeService, cmdbIntegration := initCMDBShared(r, db, plan)
+	hostService := initHostService(r, db, plan, cmdbIntegration, bizScopeService)
+	initCredentialAndRemote(r, db, hostService, bizScopeService, lifecycle)
+	k8sReader := initK8sModule(r, db, plan, hostService, cmdbCapability, bizScopeService, lifecycle)
+	serviceReader := initServiceModule(r, db, plan, bizScopeService, cmdbCapability, k8sReader)
+	deployService := initDeployModule(r, db, plan, cmdbCapability, serviceReader, bizScopeService)
+	wireHostServiceReference(hostService, serviceReader, db)
+	initObservabilityModule(r, db, plan, bizScopeService, lifecycle)
+	initCICDModule(r, db, plan, lifecycle)
+	initFileDistModule(r, db, plan, cmdbCapability, lifecycle)
+	if deployService != nil {
+		lifecycle.AddRunner("deploy-queue-reconciler", moduleDeploy, func(ctx context.Context) {
+			deployService.RunQueueReconciler(ctx)
+		}, nil)
+	}
+	contracts.RegisterDashboardSectionProvider(newOpsDashboardProvider(db))
+	registerOpsInitModule(r, db)
+	startLifecycle(lifecycle)
+	applyRuntimeStates(governance, plan)
 }

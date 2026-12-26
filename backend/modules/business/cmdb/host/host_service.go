@@ -1133,15 +1133,15 @@ func (s *HostService) applyBatchLabels(host *Host, add []LabelEntry, removeKeys 
 	return result.RowsAffected == 1, nil
 }
 
-func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelEntry {
-	var existing []LabelEntry
-	if host != nil && len(host.LabelValues) > 0 {
-		_ = json.Unmarshal(host.LabelValues, &existing)
-	}
+func hostRemoveLabelSet(removeKeys []string) map[string]struct{} {
 	removeSet := make(map[string]struct{}, len(removeKeys))
 	for _, key := range removeKeys {
 		removeSet[key] = struct{}{}
 	}
+	return removeSet
+}
+
+func hostAddLabelMap(add []LabelEntry) (map[string]string, []string) {
 	addByKey := make(map[string]string, len(add))
 	addOrder := make([]string, 0, len(add))
 	for _, label := range add {
@@ -1150,20 +1150,34 @@ func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelE
 		}
 		addByKey[label.Key] = label.Val
 	}
-	merged := make([]LabelEntry, 0, len(existing)+len(add))
-	seen := make(map[string]struct{}, len(existing)+len(add))
+	return addByKey, addOrder
+}
+
+func mergeExistingHostLabels(existing []LabelEntry, addByKey map[string]string, removeSet map[string]struct{}, seen map[string]struct{}) []LabelEntry {
+	merged := make([]LabelEntry, 0, len(existing)+len(addByKey))
 	for _, label := range existing {
 		if _, removed := removeSet[label.Key]; removed {
 			continue
 		}
 		if val, replaced := addByKey[label.Key]; replaced {
 			merged = append(merged, LabelEntry{Key: label.Key, Val: val})
-			seen[label.Key] = struct{}{}
-			continue
+		} else {
+			merged = append(merged, label)
 		}
-		merged = append(merged, label)
 		seen[label.Key] = struct{}{}
 	}
+	return merged
+}
+
+func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelEntry {
+	var existing []LabelEntry
+	if host != nil && len(host.LabelValues) > 0 {
+		_ = json.Unmarshal(host.LabelValues, &existing)
+	}
+	removeSet := hostRemoveLabelSet(removeKeys)
+	addByKey, addOrder := hostAddLabelMap(add)
+	seen := make(map[string]struct{}, len(existing)+len(add))
+	merged := mergeExistingHostLabels(existing, addByKey, removeSet, seen)
 	for _, key := range addOrder {
 		if _, already := seen[key]; already {
 			continue
