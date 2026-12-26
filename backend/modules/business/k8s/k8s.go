@@ -179,7 +179,7 @@ func initInstallService(r *gin.RouterGroup, db *gorm.DB, hostService *host.HostS
 	return installSvc
 }
 
-func initBackupService(r *gin.RouterGroup, db *gorm.DB, options Options, fallbackCtx context.Context, clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) {
+func initBackupService(ctx context.Context, r *gin.RouterGroup, db *gorm.DB, options Options, clusterSvc *cluster.ClusterService, namespaceSvc *namespace.NamespaceService) {
 	// Velero Backup module (v1.2 real integration: CRD create/delete, status
 	// reconciler, tenant + data scope on reads). Routes use the same
 	// fail-closed tenant group as the rest of the k8s module.
@@ -200,7 +200,7 @@ func initBackupService(r *gin.RouterGroup, db *gorm.DB, options Options, fallbac
 			})
 		return
 	}
-	backupRuntime := backup.StartBackground(fallbackCtx, db, clusterSvc)
+	backupRuntime := backup.StartBackground(ctx, db, clusterSvc)
 	contracts.RegisterShutdownHook("k8s-backup-reconciler", backupRuntime.Stop)
 }
 
@@ -304,7 +304,7 @@ func InitK8sModuleWithOptions(r *gin.RouterGroup, db *gorm.DB, hostService *host
 	storageSvc := storage.NewStorageService(db, clusterSvc, namespaceSvc)
 
 	installSvc := initInstallService(r, db, hostService, options, clusterSvc)
-	initBackupService(r, db, options, fallbackCtx, clusterSvc, namespaceSvc)
+	initBackupService(fallbackCtx, r, db, options, clusterSvc, namespaceSvc)
 
 	// Initialize RBAC module (Stage 1/2/4) and wire Base lifecycle + user revocation hooks.
 	rbacSvc := rbac.InitK8sRBACModule(r, db, clusterSvc)

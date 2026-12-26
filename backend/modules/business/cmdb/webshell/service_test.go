@@ -238,11 +238,11 @@ func TestCreateSessionBindingConcurrencyAndMissingCredential(t *testing.T) {
 	if resp.SessionID == "" || resp.HostID != 5 || resp.State != StatePending || resp.WebSocketPath == "" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
-	verifyWebShellCreateBinding(t, service, provider, resolver, sink, ctx, resp)
-	verifyWebShellInactiveCredential(t, ctx, provider)
+	verifyWebShellCreateBinding(ctx, t, service, provider, resolver, sink, resp)
+	verifyWebShellInactiveCredential(ctx, t, provider)
 }
 
-func verifyWebShellCreateBinding(t *testing.T, service *Service, provider *wsProvider, resolver *wsHostResolver, sink *wsEventSink, ctx context.Context, resp *CreateSessionResponse) {
+func verifyWebShellCreateBinding(ctx context.Context, t *testing.T, service *Service, provider *wsProvider, resolver *wsHostResolver, sink *wsEventSink, resp *CreateSessionResponse) {
 	t.Helper()
 	provider.mu.Lock()
 	if len(provider.targets) != 1 || provider.targets[0].CredentialRefID != 11 || provider.targets[0].HostKeyFingerprint != "SHA256:trusted" {
@@ -269,7 +269,7 @@ func verifyWebShellCreateBinding(t *testing.T, service *Service, provider *wsPro
 	}
 }
 
-func verifyWebShellInactiveCredential(t *testing.T, ctx context.Context, provider *wsProvider) {
+func verifyWebShellInactiveCredential(ctx context.Context, t *testing.T, provider *wsProvider) {
 	t.Helper()
 	provider.openErr = remoteaccess.ErrCredentialInactive
 	service2, provider2, _, sink2 := newTestWSFixture(t, remoteaccess.DefaultLimits())
@@ -285,7 +285,7 @@ func verifyWebShellInactiveCredential(t *testing.T, ctx context.Context, provide
 	}
 }
 
-func verifyAttachBindingErrors(t *testing.T, service *Service, ctx context.Context, resp *CreateSessionResponse) {
+func verifyAttachBindingErrors(ctx context.Context, t *testing.T, service *Service, resp *CreateSessionResponse) {
 	t.Helper()
 	if _, err := service.PrepareAttach(ctx, 3, 8, 5, resp.SessionID, &common.DataScopeReq{}); !errors.Is(err, ErrSessionNotFound) {
 		t.Fatalf("wrong user attach = %v", err)
@@ -301,7 +301,7 @@ func verifyAttachBindingErrors(t *testing.T, service *Service, ctx context.Conte
 	}
 }
 
-func verifyAttachCloseCleanup(t *testing.T, service *Service, provider *wsProvider, sink *wsEventSink, ctx context.Context, resp *CreateSessionResponse) {
+func verifyAttachCloseCleanup(ctx context.Context, t *testing.T, service *Service, provider *wsProvider, sink *wsEventSink, resp *CreateSessionResponse) {
 	t.Helper()
 	if !service.MarkAttached(resp.SessionID) {
 		t.Fatal("mark attached failed")
@@ -321,7 +321,7 @@ func verifyAttachCloseCleanup(t *testing.T, service *Service, provider *wsProvid
 	}
 }
 
-func verifyAttachExpiry(t *testing.T, service *Service, sink *wsEventSink, ctx context.Context) {
+func verifyAttachExpiry(ctx context.Context, t *testing.T, service *Service, sink *wsEventSink) {
 	t.Helper()
 	expiring, err := service.CreateSession(ctx, 3, 10, 5, &common.DataScopeReq{})
 	if err != nil {
@@ -348,9 +348,9 @@ func TestAttachOneTimeBindingExpiryAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	verifyAttachBindingErrors(t, service, ctx, resp)
-	verifyAttachCloseCleanup(t, service, provider, sink, ctx, resp)
-	verifyAttachExpiry(t, service, sink, ctx)
+	verifyAttachBindingErrors(ctx, t, service, resp)
+	verifyAttachCloseCleanup(ctx, t, service, provider, sink, resp)
+	verifyAttachExpiry(ctx, t, service, sink)
 }
 
 func TestCreateSessionHostKeyErrorRecordedAndNoSecretLeak(t *testing.T) {

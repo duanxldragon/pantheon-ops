@@ -236,7 +236,7 @@ func mustCreateSchedule(t *testing.T, svc *Service, tenantID, userID uint64, req
 	return resp
 }
 
-func assertScheduleCreateValidationFailures(t *testing.T, svc *Service, ctx context.Context) {
+func assertScheduleCreateValidationFailures(ctx context.Context, t *testing.T, svc *Service) {
 	t.Helper()
 	failCases := []struct {
 		name string
@@ -294,7 +294,7 @@ func assertScheduleCreateValidationFailures(t *testing.T, svc *Service, ctx cont
 func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	svc, _, hosts, _ := newScheduleTestService(t)
 	ctx := tenantCtx(3)
-	assertScheduleCreateValidationFailures(t, svc, ctx)
+	assertScheduleCreateValidationFailures(ctx, t, svc)
 	// Params oversized with a declared string parameter and valid schema.
 	oversize := validScheduleRequest()
 	oversize.ScriptID = 2
@@ -351,7 +351,7 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	}
 }
 
-func assertScheduleToggleCursorRules(t *testing.T, svc *Service, ctx context.Context, jobID uint64, clock *testClock) {
+func assertScheduleToggleCursorRules(ctx context.Context, t *testing.T, svc *Service, jobID uint64, clock *testClock) {
 	t.Helper()
 	// Disabling clears the cursor; enabling recomputes it.
 	disabled, err := svc.SetEnabled(ctx, 3, 9, jobID, false)
@@ -375,7 +375,7 @@ func assertScheduleToggleCursorRules(t *testing.T, svc *Service, ctx context.Con
 	}
 }
 
-func assertScheduleUpdateConflictsAndTenant(t *testing.T, svc *Service, ctx context.Context, jobID uint64, req Request) {
+func assertScheduleUpdateConflictsAndTenant(ctx context.Context, t *testing.T, svc *Service, jobID uint64, req Request) {
 	t.Helper()
 	// Duplicate name on update is rejected without changing the row.
 	dup := validScheduleRequest()
@@ -433,8 +433,8 @@ func TestScheduleUpdateCursorAndStateTransitions(t *testing.T) {
 		t.Fatalf("unexpected cron update: %+v", updated)
 	}
 
-	assertScheduleToggleCursorRules(t, svc, ctx, job.ID, clock)
-	assertScheduleUpdateConflictsAndTenant(t, svc, ctx, job.ID, req)
+	assertScheduleToggleCursorRules(ctx, t, svc, job.ID, clock)
+	assertScheduleUpdateConflictsAndTenant(ctx, t, svc, job.ID, req)
 }
 
 func verifyScheduleRunMetadata(t *testing.T, svc *Service, scripts *scheduleFakeScripts, job *Response, scope *common.DataScopeReq, run *RunResponse) {
@@ -466,7 +466,7 @@ func verifyScheduleRunMetadata(t *testing.T, svc *Service, scripts *scheduleFake
 	scripts.mu.Unlock()
 }
 
-func assertSchedulePartialAndFailedRuns(t *testing.T, svc *Service, scripts *scheduleFakeScripts, ctx context.Context, jobID uint64) {
+func assertSchedulePartialAndFailedRuns(ctx context.Context, t *testing.T, svc *Service, scripts *scheduleFakeScripts, jobID uint64) {
 	t.Helper()
 	// One host succeeds and one fails -> partial metadata.
 	scripts.mu.Lock()
@@ -515,7 +515,7 @@ func assertSchedulePartialAndFailedRuns(t *testing.T, svc *Service, scripts *sch
 	}
 }
 
-func assertScheduleBusyLease(t *testing.T, svc *Service, scripts *scheduleFakeScripts, ctx context.Context, jobID uint64) {
+func assertScheduleBusyLease(ctx context.Context, t *testing.T, svc *Service, scripts *scheduleFakeScripts, jobID uint64) {
 	t.Helper()
 	// A held lease makes run-now busy.
 	scripts.mu.Lock()
@@ -552,8 +552,8 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 		t.Fatalf("unexpected host results: %+v", run.HostResults)
 	}
 	verifyScheduleRunMetadata(t, svc, scripts, job, scope, run)
-	assertSchedulePartialAndFailedRuns(t, svc, scripts, ctx, job.ID)
-	assertScheduleBusyLease(t, svc, scripts, ctx, job.ID)
+	assertSchedulePartialAndFailedRuns(ctx, t, svc, scripts, job.ID)
+	assertScheduleBusyLease(ctx, t, svc, scripts, job.ID)
 
 	// Inspection script returns fixed summary counts only.
 	inspectReq := validScheduleRequest()
@@ -570,7 +570,7 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 	}
 }
 
-func verifyScheduleLeaseClaimRenewAndFencing(t *testing.T, svcA, svcB *Service, ctx context.Context, jobID uint64, clock *testClock) {
+func verifyScheduleLeaseClaimRenewAndFencing(ctx context.Context, t *testing.T, svcA, svcB *Service, jobID uint64, clock *testClock) {
 	t.Helper()
 	now := clock.Now()
 	versionA, claimed, err := svcA.claimLease(ctx, jobID, now)
@@ -607,7 +607,7 @@ func verifyScheduleLeaseClaimRenewAndFencing(t *testing.T, svcA, svcB *Service, 
 	}
 }
 
-func verifyScheduleOrphanRunReconciliation(t *testing.T, svcA *Service, ctx context.Context, jobID uint64, now time.Time) {
+func verifyScheduleOrphanRunReconciliation(ctx context.Context, t *testing.T, svcA *Service, jobID uint64, now time.Time) {
 	t.Helper()
 	// A running row left behind when a new lease is claimed is reconciled as
 	// failed/leaseLost instead of staying stuck.
@@ -646,8 +646,8 @@ func TestScheduleLeaseSingleFlightRenewalAndFencing(t *testing.T) {
 	ctx := tenantCtx(3)
 	job := mustCreateSchedule(t, svcA, 3, 7, validScheduleRequest())
 	now := clock.Now()
-	verifyScheduleLeaseClaimRenewAndFencing(t, svcA, svcB, ctx, job.ID, clock)
-	verifyScheduleOrphanRunReconciliation(t, svcA, ctx, job.ID, now)
+	verifyScheduleLeaseClaimRenewAndFencing(ctx, t, svcA, svcB, job.ID, clock)
+	verifyScheduleOrphanRunReconciliation(ctx, t, svcA, job.ID, now)
 }
 
 func TestScheduleFinalizeFencingDoesNotOverwriteTakeover(t *testing.T) {
@@ -863,7 +863,7 @@ func TestScheduleLeaseLossCancelsInFlightRun(t *testing.T) {
 	}
 }
 
-func assertScheduleDueProcessFirstRun(t *testing.T, svc *Service, ctx context.Context, jobID uint64, clock *testClock) {
+func assertScheduleDueProcessFirstRun(ctx context.Context, t *testing.T, svc *Service, jobID uint64, clock *testClock) {
 	t.Helper()
 	if processed, err := svc.ProcessDue(ctx); err != nil || processed != 0 {
 		t.Fatalf("not-yet-due ProcessDue = %d %v, want 0", processed, err)
@@ -897,7 +897,7 @@ func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
 	svc, scripts, _, clock := newScheduleTestService(t)
 	ctx := tenantCtx(3)
 	job := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
-	assertScheduleDueProcessFirstRun(t, svc, ctx, job.ID, clock)
+	assertScheduleDueProcessFirstRun(ctx, t, svc, job.ID, clock)
 
 	// Missed fires are coalesced: next cursor advances from now, not from the
 	// old scheduled point.

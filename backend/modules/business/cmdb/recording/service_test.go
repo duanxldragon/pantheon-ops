@@ -83,7 +83,7 @@ func assertRecordingRowEncrypted(t *testing.T, db *gorm.DB, sessionID string) Re
 	return row
 }
 
-func assertRecordingListAndIsolation(t *testing.T, service *Service, ctx context.Context, row Recording) {
+func assertRecordingListAndIsolation(ctx context.Context, t *testing.T, service *Service, row Recording) {
 	t.Helper()
 	listed, err := service.List(ctx, 101, 5, 10)
 	if err != nil || len(listed) != 1 || listed[0].SessionID != "sess-recording-1" {
@@ -97,7 +97,7 @@ func assertRecordingListAndIsolation(t *testing.T, service *Service, ctx context
 	}
 }
 
-func assertRecordingReplayCast(t *testing.T, service *Service, ctx context.Context, row Recording) {
+func assertRecordingReplayCast(ctx context.Context, t *testing.T, service *Service, row Recording) {
 	t.Helper()
 	replay, err := service.Replay(ctx, 101, 5, row.ID)
 	if err != nil {
@@ -145,8 +145,8 @@ func TestRecordingEncryptsContentAndReplayReturnsCast(t *testing.T) {
 	handle.Close("client_closed")
 
 	row := assertRecordingRowEncrypted(t, db, "sess-recording-1")
-	assertRecordingListAndIsolation(t, service, ctx, row)
-	assertRecordingReplayCast(t, service, ctx, row)
+	assertRecordingListAndIsolation(ctx, t, service, row)
+	assertRecordingReplayCast(ctx, t, service, row)
 }
 
 func TestRecordingRetentionAndPurge(t *testing.T) {
