@@ -96,6 +96,89 @@ func TestApplyAgentReportTxUpdatesOnlyReportedConfigAndConnectivity(t *testing.T
 	}
 }
 
+func assertAgentReportRetiredRejected(t *testing.T, db *gorm.DB, tenantService *HostService) {
+	t.Helper()
+	retiring, err := tenantService.Create(CreateHostRequest{Hostname: "retired-agent", IP: "10.60.0.22", OS: "linux"}, "7")
+	if err != nil {
+		t.Fatalf("create retired host: %v", err)
+	}
+	if _, err := tenantService.TransitionState(retiring.ID, HostStateTransitionRequest{
+		Action: HostTransitionRetire, ExpectedStateVersion: retiring.StateVersion,
+	}, "7", nil); err != nil {
+		t.Fatalf("retire host: %v", err)
+	}
+	beforeRetired := fetchHostRow(t, db, retiring.ID)
+	if _, err := ApplyAgentReportTx(db, 101, retiring.ID, AgentReportUpdate{
+		OS: "linux", OSVersion: "changed", CPUCores: 99, MemoryGB: 99, DiskGB: 99, Actor: "agent:1",
+	}); err == nil || err.Error() != "business.cmdb.agent.hostRetired" {
+		t.Fatalf("retired report error = %v", err)
+	}
+	afterRetired := fetchHostRow(t, db, retiring.ID)
+	if afterRetired.StateVersion != beforeRetired.StateVersion || afterRetired.OSVersion == "changed" {
+		t.Fatalf("retired report must not modify host: before=%+v after=%+v", beforeRetired, afterRetired)
+	}
+}
+
+func assertAgentReportInvalidPayloads(t *testing.T, db *gorm.DB, pending *HostResponse) Host {
+	t.Helper()
+	beforeInvalid := fetchHostRow(t, db, pending.ID)
+	tooMany := make([]ComponentEntry, 101)
+	for i := range tooMany {
+		tooMany[i] = ComponentEntry{Name: "driver"}
+	}
+	for name, tc := range map[string]struct {
+		update AgentReportUpdate
+		want   string
+	}{
+		"negative-cpu": {AgentReportUpdate{OS: "linux", CPUCores: -1, Actor: "agent:1"}, "common.param_invalid"},
+		"nan-memory":   {AgentReportUpdate{OS: "linux", MemoryGB: math.NaN(), Actor: "agent:1"}, "common.param_invalid"},
+		"empty-os":     {AgentReportUpdate{OS: " ", CPUCores: 1, Actor: "agent:1"}, "business.cmdb.host.osRequired"},
+		"too-many":     {AgentReportUpdate{OS: "linux", CPUCores: 1, InstalledComponents: &tooMany, Actor: "agent:1"}, "common.param_invalid"},
+	} {
+		if _, err := ApplyAgentReportTx(db, 101, pending.ID, tc.update); err == nil || err.Error() != tc.want {
+			t.Fatalf("%s error = %v", name, err)
+		}
+	}
+	afterInvalid := fetchHostRow(t, db, pending.ID)
+	if afterInvalid.StateVersion != beforeInvalid.StateVersion || afterInvalid.CPUCores != beforeInvalid.CPUCores {
+		t.Fatalf("invalid report must not modify host: before=%+v after=%+v", beforeInvalid, afterInvalid)
+	}
+	return beforeInvalid
+}
+
+func assertAgentReportRollback(t *testing.T, db *gorm.DB, pending *HostResponse, beforeInvalid Host) {
+	t.Helper()
+	sentinel := errors.New("rollback-sentinel")
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if _, err := ApplyAgentReportTx(tx, 101, pending.ID, AgentReportUpdate{
+			OS: "linux", OSVersion: "rolled-back", CPUCores: 64, MemoryGB: 64, DiskGB: 64, Actor: "agent:1",
+		}); err != nil {
+			return err
+		}
+		return sentinel
+	})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("transaction error = %v", err)
+	}
+	afterRollback := fetchHostRow(t, db, pending.ID)
+	if afterRollback.StateVersion != beforeInvalid.StateVersion || afterRollback.OSVersion == "rolled-back" {
+		t.Fatalf("rolled-back report persisted: %+v", afterRollback)
+	}
+}
+
+func assertAgentReportCrossTenantOtherHost(t *testing.T, db *gorm.DB, otherService *HostService) {
+	t.Helper()
+	otherHost, err := otherService.Create(CreateHostRequest{Hostname: "other-tenant-agent", IP: "10.60.0.23", OS: "linux"}, "8")
+	if err != nil {
+		t.Fatalf("create other tenant host: %v", err)
+	}
+	if _, err := ApplyAgentReportTx(db, 101, otherHost.ID, AgentReportUpdate{
+		OS: "linux", CPUCores: 1, Actor: "agent:1",
+	}); err == nil || err.Error() != "business.cmdb.agent.hostNotFound" {
+		t.Fatalf("cross-tenant other host error = %v", err)
+	}
+}
+
 func TestApplyAgentReportTxEnforcesTenantLifecycleValidationAndTransaction(t *testing.T) {
 	db := setupTestDB(t)
 	tenantService := NewHostService(db).WithTenantContext(multiTenantContext(101))
@@ -123,77 +206,8 @@ func TestApplyAgentReportTxEnforcesTenantLifecycleValidationAndTransaction(t *te
 		t.Fatalf("cross-tenant report error = %v", err)
 	}
 
-	// Retired host binding is rejected without modifying the row.
-	retiring, err := tenantService.Create(CreateHostRequest{Hostname: "retired-agent", IP: "10.60.0.22", OS: "linux"}, "7")
-	if err != nil {
-		t.Fatalf("create retired host: %v", err)
-	}
-	if _, err := tenantService.TransitionState(retiring.ID, HostStateTransitionRequest{
-		Action: HostTransitionRetire, ExpectedStateVersion: retiring.StateVersion,
-	}, "7", nil); err != nil {
-		t.Fatalf("retire host: %v", err)
-	}
-	beforeRetired := fetchHostRow(t, db, retiring.ID)
-	if _, err := ApplyAgentReportTx(db, 101, retiring.ID, AgentReportUpdate{
-		OS: "linux", OSVersion: "changed", CPUCores: 99, MemoryGB: 99, DiskGB: 99, Actor: "agent:1",
-	}); err == nil || err.Error() != "business.cmdb.agent.hostRetired" {
-		t.Fatalf("retired report error = %v", err)
-	}
-	afterRetired := fetchHostRow(t, db, retiring.ID)
-	if afterRetired.StateVersion != beforeRetired.StateVersion || afterRetired.OSVersion == "changed" {
-		t.Fatalf("retired report must not modify host: before=%+v after=%+v", beforeRetired, afterRetired)
-	}
-
-	// Invalid scalars/components fail before persistence.
-	beforeInvalid := fetchHostRow(t, db, pending.ID)
-	tooMany := make([]ComponentEntry, 101)
-	for i := range tooMany {
-		tooMany[i] = ComponentEntry{Name: "driver"}
-	}
-	for name, tc := range map[string]struct {
-		update AgentReportUpdate
-		want   string
-	}{
-		"negative-cpu": {AgentReportUpdate{OS: "linux", CPUCores: -1, Actor: "agent:1"}, "common.param_invalid"},
-		"nan-memory":   {AgentReportUpdate{OS: "linux", MemoryGB: math.NaN(), Actor: "agent:1"}, "common.param_invalid"},
-		"empty-os":     {AgentReportUpdate{OS: " ", CPUCores: 1, Actor: "agent:1"}, "business.cmdb.host.osRequired"},
-		"too-many":     {AgentReportUpdate{OS: "linux", CPUCores: 1, InstalledComponents: &tooMany, Actor: "agent:1"}, "common.param_invalid"},
-	} {
-		if _, err := ApplyAgentReportTx(db, 101, pending.ID, tc.update); err == nil || err.Error() != tc.want {
-			t.Fatalf("%s error = %v", name, err)
-		}
-	}
-	afterInvalid := fetchHostRow(t, db, pending.ID)
-	if afterInvalid.StateVersion != beforeInvalid.StateVersion || afterInvalid.CPUCores != beforeInvalid.CPUCores {
-		t.Fatalf("invalid report must not modify host: before=%+v after=%+v", beforeInvalid, afterInvalid)
-	}
-
-	// Caller transaction rollback also reverts the host report update.
-	sentinel := errors.New("rollback-sentinel")
-	err = db.Transaction(func(tx *gorm.DB) error {
-		if _, err := ApplyAgentReportTx(tx, 101, pending.ID, AgentReportUpdate{
-			OS: "linux", OSVersion: "rolled-back", CPUCores: 64, MemoryGB: 64, DiskGB: 64, Actor: "agent:1",
-		}); err != nil {
-			return err
-		}
-		return sentinel
-	})
-	if !errors.Is(err, sentinel) {
-		t.Fatalf("transaction error = %v", err)
-	}
-	afterRollback := fetchHostRow(t, db, pending.ID)
-	if afterRollback.StateVersion != beforeInvalid.StateVersion || afterRollback.OSVersion == "rolled-back" {
-		t.Fatalf("rolled-back report persisted: %+v", afterRollback)
-	}
-
-	// Other tenant's host still exists untouched and cannot be reached cross-tenant.
-	otherHost, err := otherService.Create(CreateHostRequest{Hostname: "other-tenant-agent", IP: "10.60.0.23", OS: "linux"}, "8")
-	if err != nil {
-		t.Fatalf("create other tenant host: %v", err)
-	}
-	if _, err := ApplyAgentReportTx(db, 101, otherHost.ID, AgentReportUpdate{
-		OS: "linux", CPUCores: 1, Actor: "agent:1",
-	}); err == nil || err.Error() != "business.cmdb.agent.hostNotFound" {
-		t.Fatalf("cross-tenant other host error = %v", err)
-	}
+	assertAgentReportRetiredRejected(t, db, tenantService)
+	beforeInvalid := assertAgentReportInvalidPayloads(t, db, pending)
+	assertAgentReportRollback(t, db, pending, beforeInvalid)
+	assertAgentReportCrossTenantOtherHost(t, db, otherService)
 }

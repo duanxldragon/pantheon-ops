@@ -49,6 +49,137 @@ func validCategory(category string) bool {
 	}
 }
 
+func (s *Service) commandHistoryItems(ctx context.Context, tenantID, hostID uint64, limit int) ([]sortableItem, error) {
+	var rows []commandmodel.Execution
+	if err := s.db.WithContext(ctx).
+		Where(historyTenantHostWhere, tenantID, hostID).
+		Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	items := make([]sortableItem, 0, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		exitCode := row.ExitCode
+		items = append(items, sortableItem{
+			occurred: row.OccurredAt,
+			sequence: row.ID,
+			item: Item{
+				ID:          fmt.Sprintf("command:%d", row.ID),
+				Category:    CategoryCommand,
+				Kind:        "command.execute",
+				Operation:   "command.execute",
+				Result:      row.Result,
+				ErrorKey:    row.ErrorKey,
+				Actor:       row.Actor,
+				DurationMs:  row.DurationMs,
+				OccurredAt:  row.OccurredAt.Format(time.RFC3339),
+				ExitCode:    &exitCode,
+				OutputBytes: row.OutputBytes,
+				Truncated:   row.Truncated,
+			},
+		})
+	}
+	return items, nil
+}
+
+func (s *Service) inspectionHistoryItems(ctx context.Context, tenantID, hostID uint64, limit int) ([]sortableItem, error) {
+	var rows []inspectionmodel.Run
+	if err := s.db.WithContext(ctx).
+		Where(historyTenantHostWhere, tenantID, hostID).
+		Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	items := make([]sortableItem, 0, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		items = append(items, sortableItem{
+			occurred: row.OccurredAt,
+			sequence: row.ID,
+			item: Item{
+				ID:              fmt.Sprintf("inspection:%d", row.ID),
+				Category:        CategoryInspection,
+				Kind:            "inspection.run",
+				Operation:       "inspection.run",
+				Result:          row.Result,
+				ErrorKey:        row.ErrorKey,
+				Actor:           row.Actor,
+				DurationMs:      row.DurationMs,
+				OccurredAt:      row.OccurredAt.Format(time.RFC3339),
+				InspectionRunID: row.ID,
+				OverallStatus:   row.OverallStatus,
+				CheckCount:      row.CheckCount,
+				PassCount:       row.PassCount,
+				WarnCount:       row.WarnCount,
+				FailCount:       row.FailCount,
+				UnknownCount:    row.UnknownCount,
+			},
+		})
+	}
+	return items, nil
+}
+
+func (s *Service) collectionHistoryItems(ctx context.Context, tenantID, hostID uint64, limit int) ([]sortableItem, error) {
+	var rows []host.CollectionRun
+	if err := s.db.WithContext(ctx).
+		Where(historyTenantHostWhere, tenantID, hostID).
+		Order("collected_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	items := make([]sortableItem, 0, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		items = append(items, sortableItem{
+			occurred: row.CollectedAt,
+			sequence: row.ID,
+			item: Item{
+				ID:         fmt.Sprintf("collection:%d", row.ID),
+				Category:   CategoryCollection,
+				Kind:       "host.collect",
+				Operation:  "host.collect",
+				Result:     row.Status,
+				ErrorKey:   row.ErrorKey,
+				Actor:      row.Actor,
+				DurationMs: row.DurationMs,
+				OccurredAt: row.CollectedAt.Format(time.RFC3339),
+			},
+		})
+	}
+	return items, nil
+}
+
+func (s *Service) remoteHistoryItems(ctx context.Context, tenantID, hostID uint64, limit int) ([]sortableItem, error) {
+	var rows []remotemodel.Event
+	if err := s.db.WithContext(ctx).
+		Where("tenant_id = ? AND host_id = ? AND (kind LIKE ? OR kind LIKE ? OR kind = ?)",
+			tenantID, hostID, "webshell.%", "files.%", "security.host_key").
+		Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	items := make([]sortableItem, 0, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		items = append(items, sortableItem{
+			occurred: row.OccurredAt,
+			sequence: row.ID,
+			item: Item{
+				ID:         fmt.Sprintf("remote:%d", row.ID),
+				Category:   CategoryRemote,
+				Kind:       row.Kind,
+				Operation:  row.Operation,
+				Result:     row.Result,
+				ErrorKey:   row.ErrorKey,
+				Actor:      row.Actor,
+				DurationMs: row.DurationMs,
+				OccurredAt: row.OccurredAt.Format(time.RFC3339),
+				Path:       row.Path,
+				TargetPath: row.TargetPath,
+				Bytes:      row.Bytes,
+			},
+		})
+	}
+	return items, nil
+}
+
 // List returns recent unified operation history for one authorized host.
 func (s *Service) List(ctx context.Context, hostID uint64, category string, limit int, dataScope *common.DataScopeReq) (*ListResponse, error) {
 	if s == nil || s.db == nil || s.hosts == nil {
@@ -76,124 +207,24 @@ func (s *Service) List(ctx context.Context, hostID uint64, category string, limi
 	}
 	tenantID := target.TenantID
 	items := make([]sortableItem, 0, limit*2)
-	if category == "" || category == CategoryCommand {
-		var rows []commandmodel.Execution
-		if err := s.db.WithContext(ctx).
-			Where(historyTenantHostWhere, tenantID, target.HostID).
-			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
-			return nil, err
-		}
-		for i := range rows {
-			row := &rows[i]
-			exitCode := row.ExitCode
-			items = append(items, sortableItem{
-				occurred: row.OccurredAt,
-				sequence: row.ID,
-				item: Item{
-					ID:          fmt.Sprintf("command:%d", row.ID),
-					Category:    CategoryCommand,
-					Kind:        "command.execute",
-					Operation:   "command.execute",
-					Result:      row.Result,
-					ErrorKey:    row.ErrorKey,
-					Actor:       row.Actor,
-					DurationMs:  row.DurationMs,
-					OccurredAt:  row.OccurredAt.Format(time.RFC3339),
-					ExitCode:    &exitCode,
-					OutputBytes: row.OutputBytes,
-					Truncated:   row.Truncated,
-				},
-			})
-		}
+	loaders := []struct {
+		category string
+		load     func() ([]sortableItem, error)
+	}{
+		{CategoryCommand, func() ([]sortableItem, error) { return s.commandHistoryItems(ctx, tenantID, target.HostID, limit) }},
+		{CategoryInspection, func() ([]sortableItem, error) { return s.inspectionHistoryItems(ctx, tenantID, target.HostID, limit) }},
+		{CategoryCollection, func() ([]sortableItem, error) { return s.collectionHistoryItems(ctx, tenantID, target.HostID, limit) }},
+		{CategoryRemote, func() ([]sortableItem, error) { return s.remoteHistoryItems(ctx, tenantID, target.HostID, limit) }},
 	}
-	if category == "" || category == CategoryInspection {
-		var rows []inspectionmodel.Run
-		if err := s.db.WithContext(ctx).
-			Where(historyTenantHostWhere, tenantID, target.HostID).
-			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
-			return nil, err
+	for _, loader := range loaders {
+		if category != "" && category != loader.category {
+			continue
 		}
-		for i := range rows {
-			row := &rows[i]
-			items = append(items, sortableItem{
-				occurred: row.OccurredAt,
-				sequence: row.ID,
-				item: Item{
-					ID:              fmt.Sprintf("inspection:%d", row.ID),
-					Category:        CategoryInspection,
-					Kind:            "inspection.run",
-					Operation:       "inspection.run",
-					Result:          row.Result,
-					ErrorKey:        row.ErrorKey,
-					Actor:           row.Actor,
-					DurationMs:      row.DurationMs,
-					OccurredAt:      row.OccurredAt.Format(time.RFC3339),
-					InspectionRunID: row.ID,
-					OverallStatus:   row.OverallStatus,
-					CheckCount:      row.CheckCount,
-					PassCount:       row.PassCount,
-					WarnCount:       row.WarnCount,
-					FailCount:       row.FailCount,
-					UnknownCount:    row.UnknownCount,
-				},
-			})
+		loaded, loadErr := loader.load()
+		if loadErr != nil {
+			return nil, loadErr
 		}
-	}
-	if category == "" || category == CategoryCollection {
-		var rows []host.CollectionRun
-		if err := s.db.WithContext(ctx).
-			Where(historyTenantHostWhere, tenantID, target.HostID).
-			Order("collected_at DESC, id DESC").Limit(limit).Find(&rows).Error; err != nil {
-			return nil, err
-		}
-		for i := range rows {
-			row := &rows[i]
-			items = append(items, sortableItem{
-				occurred: row.CollectedAt,
-				sequence: row.ID,
-				item: Item{
-					ID:         fmt.Sprintf("collection:%d", row.ID),
-					Category:   CategoryCollection,
-					Kind:       "host.collect",
-					Operation:  "host.collect",
-					Result:     row.Status,
-					ErrorKey:   row.ErrorKey,
-					Actor:      row.Actor,
-					DurationMs: row.DurationMs,
-					OccurredAt: row.CollectedAt.Format(time.RFC3339),
-				},
-			})
-		}
-	}
-	if category == "" || category == CategoryRemote {
-		var rows []remotemodel.Event
-		if err := s.db.WithContext(ctx).
-			Where("tenant_id = ? AND host_id = ? AND (kind LIKE ? OR kind LIKE ? OR kind = ?)",
-				tenantID, target.HostID, "webshell.%", "files.%", "security.host_key").
-			Order(historyOrderDesc).Limit(limit).Find(&rows).Error; err != nil {
-			return nil, err
-		}
-		for i := range rows {
-			row := &rows[i]
-			items = append(items, sortableItem{
-				occurred: row.OccurredAt,
-				sequence: row.ID,
-				item: Item{
-					ID:         fmt.Sprintf("remote:%d", row.ID),
-					Category:   CategoryRemote,
-					Kind:       row.Kind,
-					Operation:  row.Operation,
-					Result:     row.Result,
-					ErrorKey:   row.ErrorKey,
-					Actor:      row.Actor,
-					DurationMs: row.DurationMs,
-					OccurredAt: row.OccurredAt.Format(time.RFC3339),
-					Path:       row.Path,
-					TargetPath: row.TargetPath,
-					Bytes:      row.Bytes,
-				},
-			})
-		}
+		items = append(items, loaded...)
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].occurred.Equal(items[j].occurred) {

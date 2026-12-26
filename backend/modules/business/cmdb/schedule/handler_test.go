@@ -136,11 +136,8 @@ func marshalScheduleRequest(t *testing.T, req Request) string {
 	return string(raw)
 }
 
-func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
-	svc, _, _, _ := newScheduleTestService(t)
-	capture := &scheduleAuditCapture{}
-	engine := newScheduleTestRouter(t, svc, capture, allowAllPermissions)
-
+func assertScheduleHandlerRejectsAndPreviews(t *testing.T, engine *gin.Engine) {
+	t.Helper()
 	// Missing identity is denied before any validation or persistence.
 	_, env := doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules", "", "3", "")
 	if env.Code != http.StatusForbidden || env.Message != "permission.denied" {
@@ -164,7 +161,6 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &preview); err != nil || len(preview.NextFireAt) != 5 || preview.Timezone != "Asia/Shanghai" {
 		t.Fatalf("unexpected preview data: %+v err=%v", preview, err)
 	}
-
 	// Empty list before creation.
 	_, env = doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules", "7", "3", "")
 	if env.Code != http.StatusOK {
@@ -174,10 +170,12 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &listed); err != nil || len(listed) != 0 {
 		t.Fatalf("initial list = %+v err=%v", listed, err)
 	}
+}
 
+func createScheduleThroughHandler(t *testing.T, engine *gin.Engine, capture *scheduleAuditCapture, req Request) Response {
+	t.Helper()
 	// Create and verify audit safe attribution captured tenant/actor only.
-	req := validScheduleRequest()
-	_, env = doScheduleRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, req))
+	_, env := doScheduleRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, req))
 	if env.Code != http.StatusOK {
 		t.Fatalf("create response = %+v", env)
 	}
@@ -193,9 +191,13 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if strings.Contains(metaString(meta), "daily-uptime") || strings.Contains(metaString(meta), "uptime") {
 		t.Fatalf("audit metadata leaked request body content: %s", metaString(meta))
 	}
+	return created
+}
 
+func assertScheduleHandlerReadIsolation(t *testing.T, engine *gin.Engine, created Response) {
+	t.Helper()
 	// Tenant isolation on detail and list.
-	_, env = doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10), "7", "3", "")
+	_, env := doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10), "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("get response = %+v", env)
 	}
@@ -211,14 +213,19 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if env.Code != http.StatusOK {
 		t.Fatalf("filtered list response = %+v", env)
 	}
+	var listed []Response
 	if err := json.Unmarshal(env.Data, &listed); err != nil || len(listed) != 1 || listed[0].ID != created.ID {
 		t.Fatalf("filtered list = %+v err=%v", listed, err)
 	}
+}
 
+func assertScheduleHandlerUpdateStateAndRun(t *testing.T, engine *gin.Engine, created Response, req Request) {
+	t.Helper()
+	idPath := "/api/v1/business/cmdb/schedules/" + strconv.FormatUint(created.ID, 10)
 	// Update, state toggle, run-now and history.
 	updateReq := req
 	updateReq.Name = "daily-uptime-updated"
-	_, env = doScheduleRequest(t, engine, http.MethodPut, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10), "7", "3", marshalScheduleRequest(t, updateReq))
+	_, env := doScheduleRequest(t, engine, http.MethodPut, idPath, "7", "3", marshalScheduleRequest(t, updateReq))
 	if env.Code != http.StatusOK {
 		t.Fatalf("update response = %+v", env)
 	}
@@ -226,11 +233,11 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &updated); err != nil || updated.Name != updateReq.Name {
 		t.Fatalf("updated schedule = %+v err=%v", updated, err)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodPatch, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/state", "7", "3", `{}`)
+	_, env = doScheduleRequest(t, engine, http.MethodPatch, idPath+"/state", "7", "3", `{}`)
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("missing enabled state response = %+v", env)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodPatch, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/state", "7", "3", `{"enabled":false}`)
+	_, env = doScheduleRequest(t, engine, http.MethodPatch, idPath+"/state", "7", "3", `{"enabled":false}`)
 	if env.Code != http.StatusOK {
 		t.Fatalf("disable response = %+v", env)
 	}
@@ -238,7 +245,7 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &disabled); err != nil || disabled.Enabled || disabled.NextFireAt != nil {
 		t.Fatalf("disabled schedule = %+v err=%v", disabled, err)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/run", "7", "3", "")
+	_, env = doScheduleRequest(t, engine, http.MethodPost, idPath+"/run", "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("run-now response = %+v", env)
 	}
@@ -249,7 +256,7 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if strings.Contains(string(env.Data), "RAW-SECRET") {
 		t.Fatalf("run-now response leaked raw output: %s", env.Data)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/runs?limit=10", "7", "3", "")
+	_, env = doScheduleRequest(t, engine, http.MethodGet, idPath+"/runs?limit=10", "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("runs response = %+v", env)
 	}
@@ -257,23 +264,40 @@ func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
 	if err := json.Unmarshal(env.Data, &runs); err != nil || len(runs) != 1 || runs[0].ID != run.ID {
 		t.Fatalf("runs data = %+v err=%v", runs, err)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/runs?limit=bad", "7", "3", "")
+	_, env = doScheduleRequest(t, engine, http.MethodGet, idPath+"/runs?limit=bad", "7", "3", "")
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("invalid run limit response = %+v", env)
 	}
+}
+
+func assertScheduleHandlerDelete(t *testing.T, engine *gin.Engine, created Response) {
+	t.Helper()
+	idPath := "/api/v1/business/cmdb/schedules/" + strconv.FormatUint(created.ID, 10)
 	// Delete removes the job and history; a second delete is not found.
-	_, env = doScheduleRequest(t, engine, http.MethodDelete, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10), "7", "4", "")
+	_, env := doScheduleRequest(t, engine, http.MethodDelete, idPath, "7", "4", "")
 	if env.Code != http.StatusNotFound {
 		t.Fatalf("cross-tenant delete response = %+v", env)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodDelete, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10), "7", "3", "")
+	_, env = doScheduleRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("delete response = %+v", env)
 	}
-	_, env = doScheduleRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/schedules/"+strconv.FormatUint(created.ID, 10)+"/runs", "7", "3", "")
+	_, env = doScheduleRequest(t, engine, http.MethodGet, idPath+"/runs", "7", "3", "")
 	if env.Code != http.StatusNotFound {
 		t.Fatalf("runs after delete response = %+v", env)
 	}
+}
+
+func TestScheduleHandlerAuthCRUDRunAndAudit(t *testing.T) {
+	svc, _, _, _ := newScheduleTestService(t)
+	capture := &scheduleAuditCapture{}
+	engine := newScheduleTestRouter(t, svc, capture, allowAllPermissions)
+	assertScheduleHandlerRejectsAndPreviews(t, engine)
+	req := validScheduleRequest()
+	created := createScheduleThroughHandler(t, engine, capture, req)
+	assertScheduleHandlerReadIsolation(t, engine, created)
+	assertScheduleHandlerUpdateStateAndRun(t, engine, created, req)
+	assertScheduleHandlerDelete(t, engine, created)
 }
 
 func metaString(meta auditpolicy.SafeMetadata) string {
@@ -281,10 +305,8 @@ func metaString(meta auditpolicy.SafeMetadata) string {
 	return string(raw)
 }
 
-func TestScheduleHandlerScriptPermissionMatrix(t *testing.T) {
-	svc, _, _, _ := newScheduleTestService(t)
-	baseReq := validScheduleRequest()
-
+func assertScheduleCreatePermissions(t *testing.T, svc *Service, baseReq Request) {
+	t.Helper()
 	// Command script requires script:view + host:command-exec.
 	engineNoExec := newScheduleTestRouter(t, svc, nil, allowPermissions(script.PermissionScriptView, script.PermissionHostInspect))
 	_, env := doScheduleRequest(t, engineNoExec, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, baseReq))
@@ -295,14 +317,12 @@ func TestScheduleHandlerScriptPermissionMatrix(t *testing.T) {
 	if err := svc.db.Model(&Job{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("unauthorized create persisted jobs = %d err=%v", count, err)
 	}
-
 	// Missing script:view is also denied even if execution permissions exist.
 	engineNoView := newScheduleTestRouter(t, svc, nil, allowPermissions(script.PermissionHostCommandExec))
 	_, env = doScheduleRequest(t, engineNoView, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, baseReq))
 	if env.Code != http.StatusForbidden {
 		t.Fatalf("command create without script:view = %+v", env)
 	}
-
 	// Built-in inspection only needs script:view + host:inspect.
 	inspectReq := baseReq
 	inspectReq.Name = "builtin-inspection"
@@ -320,13 +340,19 @@ func TestScheduleHandlerScriptPermissionMatrix(t *testing.T) {
 	if env.Code != http.StatusForbidden {
 		t.Fatalf("tenant inspection create without command-exec = %+v", env)
 	}
+}
+
+func TestScheduleHandlerScriptPermissionMatrix(t *testing.T) {
+	svc, _, _, _ := newScheduleTestService(t)
+	baseReq := validScheduleRequest()
+	assertScheduleCreatePermissions(t, svc, baseReq)
 
 	// Create a disabled command job with full permissions for read/run checks.
 	full := newScheduleTestRouter(t, svc, nil, allowAllPermissions)
 	commandReq := baseReq
 	commandReq.Name = "perm-command"
 	commandReq.Enabled = false
-	_, env = doScheduleRequest(t, full, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, commandReq))
+	_, env := doScheduleRequest(t, full, http.MethodPost, "/api/v1/business/cmdb/schedules", "7", "3", marshalScheduleRequest(t, commandReq))
 	if env.Code != http.StatusOK {
 		t.Fatalf("command create with permissions = %+v", env)
 	}
@@ -335,6 +361,7 @@ func TestScheduleHandlerScriptPermissionMatrix(t *testing.T) {
 		t.Fatalf("created command job = %+v err=%v", job, err)
 	}
 	idPath := "/api/v1/business/cmdb/schedules/" + strconv.FormatUint(job.ID, 10)
+	engineNoExec := newScheduleTestRouter(t, svc, nil, allowPermissions(script.PermissionScriptView, script.PermissionHostInspect))
 
 	// Update, enable and run-now all enforce script execution permissions.
 	_, env = doScheduleRequest(t, engineNoExec, http.MethodPut, idPath, "7", "3", marshalScheduleRequest(t, commandReq))

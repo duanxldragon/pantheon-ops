@@ -113,6 +113,48 @@ func TestBuiltinsSeedReadOnlyAndVisibleToEveryTenant(t *testing.T) {
 	}
 }
 
+func assertScriptTenantIsolation(t *testing.T, service *Service, created *Response) {
+	t.Helper()
+	if _, err := service.Get(context.Background(), 202, created.ID); err == nil || err.Error() != KeyNotFound {
+		t.Fatalf("cross-tenant get error = %v", err)
+	}
+	if _, err := service.Update(context.Background(), 202, 9, created.ID, Request{Key: "check-disk", Name: "Hijack", Kind: KindCommand, Body: "id"}); err == nil || err.Error() != KeyNotFound {
+		t.Fatalf("cross-tenant update error = %v", err)
+	}
+	if err := service.Delete(context.Background(), 202, created.ID); err == nil || err.Error() != KeyNotFound {
+		t.Fatalf("cross-tenant delete error = %v", err)
+	}
+	otherList, err := service.List(context.Background(), 202, ListQuery{Keyword: "check-disk"})
+	if err != nil || len(otherList) != 0 {
+		t.Fatalf("cross-tenant list leaked: %v %+v", err, otherList)
+	}
+	filtered, err := service.List(context.Background(), 101, ListQuery{Keyword: "check-disk", Kind: KindCommand, Status: StatusActive})
+	if err != nil || len(filtered) != 1 || filtered[0].ID != created.ID {
+		t.Fatalf("filtered list = %v %+v", err, filtered)
+	}
+}
+
+func assertScriptUpdateAndDelete(t *testing.T, service *Service, created *Response) {
+	t.Helper()
+	updated, err := service.Update(context.Background(), 101, 8, created.ID, Request{
+		Key: "check-disk", Name: "Check Disk v2", Kind: KindCommand, Body: "df -k -- {{path}}",
+		Parameters: []ParameterDef{{Key: "path", Type: "string", Required: true, Default: "/", Pattern: `^/[A-Za-z0-9._/-]*$`, MaxLength: 100}},
+		Status:     StatusDisabled, TimeoutSeconds: 20,
+	})
+	if err != nil {
+		t.Fatalf("update script: %v", err)
+	}
+	if updated.Version != 2 || updated.Name != "Check Disk v2" || updated.Status != StatusDisabled || updated.UpdatedBy != "8" || updated.TimeoutSeconds != 20 {
+		t.Fatalf("unexpected updated script: %+v", updated)
+	}
+	if err := service.Delete(context.Background(), 101, created.ID); err != nil {
+		t.Fatalf("delete own script: %v", err)
+	}
+	if _, err := service.Get(context.Background(), 101, created.ID); err == nil || err.Error() != KeyNotFound {
+		t.Fatalf("deleted script lookup error = %v", err)
+	}
+}
+
 func TestScriptCRUDTenantIsolationAndValidation(t *testing.T) {
 	service, _, _ := newTestService(t)
 	created, err := service.Create(context.Background(), 101, 7, Request{
@@ -135,42 +177,8 @@ func TestScriptCRUDTenantIsolationAndValidation(t *testing.T) {
 	if _, err := service.Create(context.Background(), 101, 7, Request{Key: "bad", Name: "Bad", Kind: KindCommand, Body: "echo {{missing}}"}); err == nil || err.Error() != KeyBodyInvalid {
 		t.Fatalf("undeclared placeholder error = %v", err)
 	}
-
-	if _, err := service.Get(context.Background(), 202, created.ID); err == nil || err.Error() != KeyNotFound {
-		t.Fatalf("cross-tenant get error = %v", err)
-	}
-	if _, err := service.Update(context.Background(), 202, 9, created.ID, Request{Key: "check-disk", Name: "Hijack", Kind: KindCommand, Body: "id"}); err == nil || err.Error() != KeyNotFound {
-		t.Fatalf("cross-tenant update error = %v", err)
-	}
-	if err := service.Delete(context.Background(), 202, created.ID); err == nil || err.Error() != KeyNotFound {
-		t.Fatalf("cross-tenant delete error = %v", err)
-	}
-	otherList, err := service.List(context.Background(), 202, ListQuery{Keyword: "check-disk"})
-	if err != nil || len(otherList) != 0 {
-		t.Fatalf("cross-tenant list leaked: %v %+v", err, otherList)
-	}
-	filtered, err := service.List(context.Background(), 101, ListQuery{Keyword: "check-disk", Kind: KindCommand, Status: StatusActive})
-	if err != nil || len(filtered) != 1 || filtered[0].ID != created.ID {
-		t.Fatalf("filtered list = %v %+v", err, filtered)
-	}
-
-	updated, err := service.Update(context.Background(), 101, 8, created.ID, Request{
-		Key: "check-disk", Name: "Check Disk v2", Kind: KindCommand, Body: "df -k -- {{path}}",
-		Parameters: []ParameterDef{{Key: "path", Type: "string", Required: true, Default: "/", Pattern: `^/[A-Za-z0-9._/-]*$`, MaxLength: 100}},
-		Status:     StatusDisabled, TimeoutSeconds: 20,
-	})
-	if err != nil {
-		t.Fatalf("update script: %v", err)
-	}
-	if updated.Version != 2 || updated.Name != "Check Disk v2" || updated.Status != StatusDisabled || updated.UpdatedBy != "8" || updated.TimeoutSeconds != 20 {
-		t.Fatalf("unexpected updated script: %+v", updated)
-	}
-	if err := service.Delete(context.Background(), 101, created.ID); err != nil {
-		t.Fatalf("delete own script: %v", err)
-	}
-	if _, err := service.Get(context.Background(), 101, created.ID); err == nil || err.Error() != KeyNotFound {
-		t.Fatalf("deleted script lookup error = %v", err)
-	}
+	assertScriptTenantIsolation(t, service, created)
+	assertScriptUpdateAndDelete(t, service, created)
 }
 
 func TestServiceUpdateRejectsKeyKindChangesAndClassifiesDuplicates(t *testing.T) {
@@ -233,6 +241,38 @@ func TestCompatPlatformScriptsRemainMutableAndIsolatedFromTenants(t *testing.T) 
 	}
 }
 
+func assertRunCommandValidationErrors(t *testing.T, service *Service, commands *fakeCommandExecutor, created *Response) {
+	t.Helper()
+	if _, err := service.RunCommand(context.Background(), 202, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != KeyNotFound {
+		t.Fatalf("cross-tenant run command error = %v", err)
+	}
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{}, nil); err == nil || err.Error() != KeyParamRequired {
+		t.Fatalf("missing param run error = %v", err)
+	}
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/", "extra": "x"}, nil); err == nil || err.Error() != KeyParamInvalid {
+		t.Fatalf("unknown param run error = %v", err)
+	}
+	commands.err = errors.New("remote failure detail")
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != "remote failure detail" {
+		t.Fatalf("delegated error = %v", err)
+	}
+	commands.err = nil
+}
+
+func assertRunCommandDisabledRejected(t *testing.T, service *Service, created *Response) {
+	t.Helper()
+	if _, err := service.Update(context.Background(), 101, 7, created.ID, Request{
+		Key: "echo-path", Name: "Echo Path", Kind: KindCommand, Body: "echo {{path}}",
+		Parameters: []ParameterDef{{Key: "path", Type: "string", Required: true, MaxLength: 100}},
+		Status:     StatusDisabled,
+	}); err != nil {
+		t.Fatalf("disable script: %v", err)
+	}
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != KeyDisabled {
+		t.Fatalf("disabled script run error = %v", err)
+	}
+}
+
 func TestRunCommandRendersSafeParametersAndDelegates(t *testing.T) {
 	service, commands, inspections := newTestService(t)
 	created, err := service.Create(context.Background(), 101, 7, Request{
@@ -256,30 +296,41 @@ func TestRunCommandRendersSafeParametersAndDelegates(t *testing.T) {
 	if commands.lastReq.Command != "echo '/tmp/$(id); rm -rf /'" || commands.lastReq.TimeoutSeconds != 12 || commands.lastTen != 101 || commands.lastUsr != 7 || commands.lastHst != 5 {
 		t.Fatalf("unexpected delegated execute request: %+v ten=%d usr=%d hst=%d", commands.lastReq, commands.lastTen, commands.lastUsr, commands.lastHst)
 	}
-	if _, err := service.RunCommand(context.Background(), 202, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != KeyNotFound {
-		t.Fatalf("cross-tenant run command error = %v", err)
-	}
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{}, nil); err == nil || err.Error() != KeyParamRequired {
-		t.Fatalf("missing param run error = %v", err)
-	}
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/", "extra": "x"}, nil); err == nil || err.Error() != KeyParamInvalid {
-		t.Fatalf("unknown param run error = %v", err)
-	}
-	commands.err = errors.New("remote failure detail")
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != "remote failure detail" {
-		t.Fatalf("delegated error = %v", err)
-	}
-	commands.err = nil
+	assertRunCommandValidationErrors(t, service, commands, created)
+	assertRunCommandDisabledRejected(t, service, created)
+}
 
-	if _, err := service.Update(context.Background(), 101, 7, created.ID, Request{
-		Key: "echo-path", Name: "Echo Path", Kind: KindCommand, Body: "echo {{path}}",
-		Parameters: []ParameterDef{{Key: "path", Type: "string", Required: true, MaxLength: 100}},
-		Status:     StatusDisabled,
-	}); err != nil {
-		t.Fatalf("disable script: %v", err)
+func assertScriptKindMismatch(t *testing.T, service *Service, cmdID, inspID uint64) {
+	t.Helper()
+	if _, err := service.RunInspection(context.Background(), 101, 7, 5, cmdID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
+		t.Fatalf("command kind inspection run error = %v", err)
 	}
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, created.ID, map[string]interface{}{"path": "/"}, nil); err == nil || err.Error() != KeyDisabled {
-		t.Fatalf("disabled script run error = %v", err)
+	if _, err := service.RunCommand(context.Background(), 101, 7, 5, inspID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
+		t.Fatalf("inspection kind command run error = %v", err)
+	}
+}
+
+func assertInspectionScriptDelegates(t *testing.T, service *Service, commands *fakeCommandExecutor, inspections *fakeInspectionExecutor, inspID uint64) {
+	t.Helper()
+	resp, err := service.RunInspection(context.Background(), 101, 7, 5, inspID, map[string]interface{}{"label": "a b"}, nil)
+	if err != nil {
+		t.Fatalf("run inspection script: %v", err)
+	}
+	if resp.Profile != "dsl:inspect-dsl" || resp.CheckCount != 2 || inspections.calls != 1 || commands.calls != 0 {
+		t.Fatalf("unexpected inspection response/calls: resp=%+v cmd=%d insp=%d", resp, commands.calls, inspections.calls)
+	}
+	req := inspections.lastReq
+	if req.Profile != "dsl:inspect-dsl" || req.TimeoutSeconds != 9 || len(req.Checks) != 2 || inspections.lastHst != 5 {
+		t.Fatalf("unexpected delegated inspection request: %+v host=%d", req, inspections.lastHst)
+	}
+	if req.Checks[0].ID != "kernel" || req.Checks[0].Command != "uname -s" || req.Checks[0].ExpectExitCode != 0 {
+		t.Fatalf("unexpected first check spec: %+v", req.Checks[0])
+	}
+	if req.Checks[1].Command != "echo 'a b'" || !req.Checks[1].WarnOnly || req.Checks[1].ExpectContains != "linux" {
+		t.Fatalf("unexpected second check spec: %+v", req.Checks[1])
+	}
+	if _, err := service.RunInspection(context.Background(), 101, 7, 5, inspID, map[string]interface{}{"label": "x\x00"}, nil); err == nil || err.Error() != KeyParamInvalid {
+		t.Fatalf("nul param inspection error = %v", err)
 	}
 }
 
@@ -300,30 +351,6 @@ func TestRunCommandRejectsKindMismatchAndInspectionScriptDelegates(t *testing.T)
 	if err != nil {
 		t.Fatalf("create inspection: %v", err)
 	}
-	if _, err := service.RunInspection(context.Background(), 101, 7, 5, cmd.ID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
-		t.Fatalf("command kind inspection run error = %v", err)
-	}
-	if _, err := service.RunCommand(context.Background(), 101, 7, 5, insp.ID, nil, nil); err == nil || err.Error() != KeyKindMismatch {
-		t.Fatalf("inspection kind command run error = %v", err)
-	}
-	resp, err := service.RunInspection(context.Background(), 101, 7, 5, insp.ID, map[string]interface{}{"label": "a b"}, nil)
-	if err != nil {
-		t.Fatalf("run inspection script: %v", err)
-	}
-	if resp.Profile != "dsl:inspect-dsl" || resp.CheckCount != 2 || inspections.calls != 1 || commands.calls != 0 {
-		t.Fatalf("unexpected inspection response/calls: resp=%+v cmd=%d insp=%d", resp, commands.calls, inspections.calls)
-	}
-	req := inspections.lastReq
-	if req.Profile != "dsl:inspect-dsl" || req.TimeoutSeconds != 9 || len(req.Checks) != 2 || inspections.lastHst != 5 {
-		t.Fatalf("unexpected delegated inspection request: %+v host=%d", req, inspections.lastHst)
-	}
-	if req.Checks[0].ID != "kernel" || req.Checks[0].Command != "uname -s" || req.Checks[0].ExpectExitCode != 0 {
-		t.Fatalf("unexpected first check spec: %+v", req.Checks[0])
-	}
-	if req.Checks[1].Command != "echo 'a b'" || !req.Checks[1].WarnOnly || req.Checks[1].ExpectContains != "linux" {
-		t.Fatalf("unexpected second check spec: %+v", req.Checks[1])
-	}
-	if _, err := service.RunInspection(context.Background(), 101, 7, 5, insp.ID, map[string]interface{}{"label": "x\x00"}, nil); err == nil || err.Error() != KeyParamInvalid {
-		t.Fatalf("nul param inspection error = %v", err)
-	}
+	assertScriptKindMismatch(t, service, cmd.ID, insp.ID)
+	assertInspectionScriptDelegates(t, service, commands, inspections, insp.ID)
 }

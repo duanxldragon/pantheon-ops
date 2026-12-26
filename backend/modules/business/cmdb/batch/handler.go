@@ -57,7 +57,7 @@ func (h *Handler) ExecuteCommands(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -66,7 +66,7 @@ func (h *Handler) ExecuteCommands(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.ExecuteCommands(scope.Context, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
+	resp, err := h.service.ExecuteCommands(reqCtx, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
 	if err != nil {
 		failBatchError(c, err)
 		return
@@ -81,7 +81,7 @@ func (h *Handler) RunInspections(c *gin.Context) {
 		common.Fail(c, common.CodeError, KeyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -90,7 +90,7 @@ func (h *Handler) RunInspections(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.RunInspections(scope.Context, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
+	resp, err := h.service.RunInspections(reqCtx, scope.TenantID, scope.UserID, req, common.GetDataScope(c))
 	if err != nil {
 		failBatchError(c, err)
 		return

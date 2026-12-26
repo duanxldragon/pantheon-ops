@@ -61,6 +61,23 @@ func (s *DeployService) validateActiveExecutionScope(ctx context.Context, task *
 	return ctx.Err()
 }
 
+func validateResolvedHostTargets(task *DeployTask, ids []uint64, items []bizcap.HostRef) error {
+	if len(items) != len(ids) {
+		return errDeployTaskForbidden
+	}
+	wanted := make(map[uint64]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	for _, host := range items {
+		if !wanted[host.ID] || host.BusinessScopeID != task.BusinessScopeID {
+			return errors.New("business.deploy.task.targetOutOfScope")
+		}
+		delete(wanted, host.ID)
+	}
+	return nil
+}
+
 // Read the frozen task host set through the current CMDB owner projection.
 // This does not resolve a mutable group/selection or execution definition.
 func (s *DeployService) validateExecutionHosts(ctx context.Context, task *DeployTask, ids []uint64, scope *common.DataScopeReq) (resultErr error) {
@@ -94,18 +111,8 @@ func (s *DeployService) validateExecutionHosts(ctx context.Context, task *Deploy
 	if err != nil {
 		return err
 	}
-	if len(page.Items) != len(ids) {
-		return errDeployTaskForbidden
-	}
-	wanted := make(map[uint64]bool, len(ids))
-	for _, id := range ids {
-		wanted[id] = true
-	}
-	for _, host := range page.Items {
-		if !wanted[host.ID] || host.BusinessScopeID != task.BusinessScopeID {
-			return errors.New("business.deploy.task.targetOutOfScope")
-		}
-		delete(wanted, host.ID)
+	if err := validateResolvedHostTargets(task, ids, page.Items); err != nil {
+		return err
 	}
 	return ctx.Err()
 }

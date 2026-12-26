@@ -215,6 +215,12 @@ func TestRenderTemplateQuotesAndValidatesParameters(t *testing.T) {
 		t.Fatalf("unexpected injection quote: %q", injected)
 	}
 
+	assertRenderTemplateValueErrors(t, defs)
+	assertRenderTemplateFormatErrors(t, defs)
+}
+
+func assertRenderTemplateValueErrors(t *testing.T, defs []ParameterDef) {
+	t.Helper()
 	if _, err := RenderTemplate("echo {{path}}", defs, map[string]interface{}{}); err == nil || err.Error() != KeyParamRequired {
 		t.Fatalf("missing required error = %v", err)
 	}
@@ -230,6 +236,10 @@ func TestRenderTemplateQuotesAndValidatesParameters(t *testing.T) {
 	if _, err := RenderTemplate("echo {{service}}", defs, map[string]interface{}{"service": "apache"}); err == nil || err.Error() != KeyParamRange {
 		t.Fatalf("enum error = %v", err)
 	}
+}
+
+func assertRenderTemplateFormatErrors(t *testing.T, defs []ParameterDef) {
+	t.Helper()
 	patternDefs := []ParameterDef{{Key: "path", Type: "string", Pattern: `^/[A-Za-z0-9/._-]*$`}}
 	if _, err := RenderTemplate("echo {{path}}", patternDefs, map[string]interface{}{"path": "/bad\npath"}); err == nil || err.Error() != KeyParamInvalid {
 		t.Fatalf("pattern error = %v", err)

@@ -167,6 +167,53 @@ func BuildModulePlan(ctx context.Context, service *modulegovernance.Service) (*M
 	return buildModulePlan(enabled, order, switches, versions), nil
 }
 
+func appendVisibleModules(plan *ModulePlan, enabled map[string]bool) {
+	for _, d := range modulegovernance.VisibleCatalog() {
+		if enabled[d.ID] {
+			plan.EnabledModules = append(plan.EnabledModules, d.ID)
+		} else {
+			plan.DisabledModules = append(plan.DisabledModules, d.ID)
+		}
+		deps := append(append([]string{}, d.RequiredModules...), d.OptionalModules...)
+		if len(deps) > 0 {
+			sort.Strings(deps)
+			plan.Dependencies[d.ID] = deps
+		}
+	}
+	sort.Strings(plan.EnabledModules)
+	sort.Strings(plan.DisabledModules)
+}
+
+func appendDisabledIntegrations(plan *ModulePlan, switches map[string]bool) {
+	for _, d := range modulegovernance.Integrations() {
+		on, ok := switches[d.ID]
+		if !ok {
+			on = d.DefaultEnabled
+		}
+		if !on {
+			plan.DisabledIntegrations = append(plan.DisabledIntegrations, d.ID)
+		}
+	}
+	sort.Strings(plan.DisabledIntegrations)
+}
+
+func appendPlanMetadata(plan *ModulePlan, order []string, enabled map[string]bool) {
+	for _, id := range order {
+		meta, ok := modulePlanMetadata[id]
+		if !ok || !enabled[id] {
+			continue
+		}
+		plan.Migrations = append(plan.Migrations, meta.migrations...)
+		plan.Routes = append(plan.Routes, meta.routes...)
+		plan.BackgroundTasks = append(plan.BackgroundTasks, meta.backgroundTasks...)
+		plan.ExternalDependencies = append(plan.ExternalDependencies, meta.externalDepends...)
+	}
+	sort.Strings(plan.Migrations)
+	sort.Strings(plan.Routes)
+	sort.Strings(plan.BackgroundTasks)
+	sort.Strings(plan.ExternalDependencies)
+}
+
 func buildModulePlan(enabled map[string]bool, order []string, switches map[string]bool, versions map[string]uint64) *ModulePlan {
 	plan := &ModulePlan{
 		EnabledModules:       []string{},
@@ -182,44 +229,9 @@ func buildModulePlan(enabled map[string]bool, order []string, switches map[strin
 		integrations:         switches,
 		versions:             versions,
 	}
-	for _, d := range modulegovernance.VisibleCatalog() {
-		if enabled[d.ID] {
-			plan.EnabledModules = append(plan.EnabledModules, d.ID)
-		} else {
-			plan.DisabledModules = append(plan.DisabledModules, d.ID)
-		}
-		deps := append(append([]string{}, d.RequiredModules...), d.OptionalModules...)
-		if len(deps) > 0 {
-			sort.Strings(deps)
-			plan.Dependencies[d.ID] = deps
-		}
-	}
-	sort.Strings(plan.EnabledModules)
-	sort.Strings(plan.DisabledModules)
-	for _, d := range modulegovernance.Integrations() {
-		on, ok := switches[d.ID]
-		if !ok {
-			on = d.DefaultEnabled
-		}
-		if !on {
-			plan.DisabledIntegrations = append(plan.DisabledIntegrations, d.ID)
-		}
-	}
-	sort.Strings(plan.DisabledIntegrations)
-	for _, id := range order {
-		meta, ok := modulePlanMetadata[id]
-		if !ok || !enabled[id] {
-			continue
-		}
-		plan.Migrations = append(plan.Migrations, meta.migrations...)
-		plan.Routes = append(plan.Routes, meta.routes...)
-		plan.BackgroundTasks = append(plan.BackgroundTasks, meta.backgroundTasks...)
-		plan.ExternalDependencies = append(plan.ExternalDependencies, meta.externalDepends...)
-	}
-	sort.Strings(plan.Migrations)
-	sort.Strings(plan.Routes)
-	sort.Strings(plan.BackgroundTasks)
-	sort.Strings(plan.ExternalDependencies)
+	appendVisibleModules(plan, enabled)
+	appendDisabledIntegrations(plan, switches)
+	appendPlanMetadata(plan, order, enabled)
 	for _, id := range plan.DisabledIntegrations {
 		plan.StartupWarnings = append(plan.StartupWarnings, "integration_disabled:"+id)
 	}

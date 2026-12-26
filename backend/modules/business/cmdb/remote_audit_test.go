@@ -29,6 +29,7 @@ import (
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/testmysql"
+	"gorm.io/gorm"
 
 	"github.com/gin-gonic/gin"
 )
@@ -305,50 +306,56 @@ func TestScriptRoutesAuditDoesNotReadOrPersistParameterBodies(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			engine := gin.New()
-			engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
-			engine.Use(func(c *gin.Context) {
-				c.Set("userID", uint64(7))
-				tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
-				c.Next()
-			})
-			engine.POST(tc.routePath, func(c *gin.Context) {
-				common.SetAuditMetadata(c, tc.title, common.BusinessOther)
-				common.Success(c, gin.H{"ok": true})
-			})
-			body := &readCountingBody{reader: strings.NewReader(tc.body)}
-			req := httptest.NewRequest(http.MethodPost, tc.requestPath, body)
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-Request-ID", "script-audit-"+strings.ReplaceAll(tc.name, " ", "-"))
-			recorder := httptest.NewRecorder()
-			engine.ServeHTTP(recorder, req)
-			if recorder.Code != http.StatusOK || body.reads != 0 {
-				t.Fatalf("status=%d reads=%d", recorder.Code, body.reads)
-			}
-			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			middleware.ShutdownOperationLog(shutdownCtx)
-			cancel()
-			requestID := recorder.Header().Get(common.HeaderRequestID)
-			var row middleware.SystemLogOper
-			deadline := time.Now().Add(2 * time.Second)
-			for {
-				err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
-				if err == nil {
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatalf("script audit row not written: %v", err)
-				}
-				time.Sleep(20 * time.Millisecond)
-			}
-			serialized := strings.Join([]string{row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg}, "|")
-			if strings.Contains(serialized, sentinel) {
-				t.Fatal("script parameter body leaked into Base Audit operation log")
-			}
-			if row.OperURL != tc.routePath {
-				t.Fatalf("unexpected audit route template: %q", row.OperURL)
-			}
+			runScriptAuditCase(t, db, tc.name, tc.routePath, tc.requestPath, tc.body, tc.title)
 		})
+	}
+}
+
+func runScriptAuditCase(t *testing.T, db *gorm.DB, name, routePath, requestPath, requestBody, title string) {
+	t.Helper()
+	const sentinel = "script-param-secret-sentinel-must-not-enter-audit"
+	engine := gin.New()
+	engine.Use(middleware.RequestContextMiddleware(), middleware.OperationLogMiddleware(db))
+	engine.Use(func(c *gin.Context) {
+		c.Set("userID", uint64(7))
+		tenant.SetGin(c, &tenant.Context{TenantID: 3, Mode: tenant.ModeMulti})
+		c.Next()
+	})
+	engine.POST(routePath, func(c *gin.Context) {
+		common.SetAuditMetadata(c, title, common.BusinessOther)
+		common.Success(c, gin.H{"ok": true})
+	})
+	body := &readCountingBody{reader: strings.NewReader(requestBody)}
+	req := httptest.NewRequest(http.MethodPost, requestPath, body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Request-ID", "script-audit-"+strings.ReplaceAll(name, " ", "-"))
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusOK || body.reads != 0 {
+		t.Fatalf("status=%d reads=%d", recorder.Code, body.reads)
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	middleware.ShutdownOperationLog(shutdownCtx)
+	cancel()
+	requestID := recorder.Header().Get(common.HeaderRequestID)
+	var row middleware.SystemLogOper
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := db.Where("request_id = ?", requestID).Order("id desc").First(&row).Error
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("script audit row not written: %v", err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	serialized := strings.Join([]string{row.Title, row.OperURL, row.OperParam, row.JsonResult, row.ErrorMsg}, "|")
+	if strings.Contains(serialized, sentinel) {
+		t.Fatal("script parameter body leaked into Base Audit operation log")
+	}
+	if row.OperURL != routePath {
+		t.Fatalf("unexpected audit route template: %q", row.OperURL)
 	}
 }
 

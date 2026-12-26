@@ -338,6 +338,107 @@ function initialHostQuery(search: string): HostListQuery {
   return next;
 }
 
+interface HostImportPreviewModalProps {
+  readonly importPreview: { file: File; preview: HostImportPreview } | null;
+  readonly importSubmitting: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+  readonly translatePreviewError: (message: string) => string;
+  readonly t: TFunction;
+}
+
+function HostImportPreviewModal({
+  importPreview,
+  importSubmitting,
+  onCancel,
+  onConfirm,
+  translatePreviewError,
+  t,
+}: HostImportPreviewModalProps) {
+  return (
+    <AppModal
+      visible={Boolean(importPreview)}
+      onCancel={onCancel}
+      title={t('business.cmdb.host.importPreviewTitle')}
+      footer={null}
+      size="lg"
+    >
+      {importPreview ? (
+        <Space direction="vertical" size={12} className="cmdb-page__preview">
+          <Space wrap size={12}>
+            <Tag color="blue">
+              {t('business.cmdb.host.importPreviewTotal')}: {importPreview.preview.total}
+            </Tag>
+            <Tag color="green">
+              {t('business.cmdb.host.importPreviewCreate')}: {importPreview.preview.create}
+            </Tag>
+            <Tag color="arcoblue">
+              {t('business.cmdb.host.importPreviewUpdate')}: {importPreview.preview.update}
+            </Tag>
+            <Tag color={importPreview.preview.failed > 0 ? 'red' : 'gray'}>
+              {t('business.cmdb.host.importPreviewFailed')}: {importPreview.preview.failed}
+            </Tag>
+          </Space>
+          {importPreview.preview.failed > 0 ? (
+            <>
+              <Alert
+                type="warning"
+                content={t('business.cmdb.host.importPreviewBlocked')}
+              />
+              <AppTable
+                rowKey={(row) => `${row.row}-${row.field}-${row.message}`}
+                columns={[
+                  {
+                    title: t('common.importErrorRow'),
+                    dataIndex: 'row',
+                    width: 90,
+                    render: (value: number) => value,
+                  },
+                  {
+                    title: t('common.importErrorField'),
+                    dataIndex: 'field',
+                    width: 150,
+                  },
+                  {
+                    title: t('common.importErrorMessage'),
+                    dataIndex: 'message',
+                    render: (value: string) => translatePreviewError(value),
+                  },
+                ]}
+                data={importPreview.preview.errors}
+                pagination={false}
+                size="small"
+                scroll={{ y: 260 }}
+              />
+            </>
+          ) : (
+            <Alert
+              type="success"
+              content={t('business.cmdb.host.importPreviewNoErrors')}
+            />
+          )}
+          <Space className="cmdb-page__preview-actions">
+            <Button
+              onClick={() => onCancel()}
+              disabled={importSubmitting}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="primary"
+              loading={importSubmitting}
+              disabled={importPreview.preview.failed > 0}
+              onClick={() => onConfirm()}
+            >
+              {t('business.cmdb.host.importPreviewConfirm')}
+            </Button>
+          </Space>
+        </Space>
+      ) : null}
+    </AppModal>
+  );
+}
+
 export default function CmdbHostList() {
   const { t } = useTranslation();
   const { hasPerm } = usePermission();
@@ -1172,90 +1273,18 @@ export default function CmdbHostList() {
           submitting={submitting}
         />
       </AppModal>
-      <AppModal
-        visible={Boolean(importPreview)}
+      <HostImportPreviewModal
+        importPreview={importPreview}
+        importSubmitting={importSubmitting}
         onCancel={() => {
           if (!importSubmitting) {
             setImportPreview(null);
           }
         }}
-        title={t('business.cmdb.host.importPreviewTitle')}
-        footer={null}
-        size="lg"
-      >
-        {importPreview ? (
-          <Space direction="vertical" size={12} className="cmdb-page__preview">
-            <Space wrap size={12}>
-              <Tag color="blue">
-                {t('business.cmdb.host.importPreviewTotal')}: {importPreview.preview.total}
-              </Tag>
-              <Tag color="green">
-                {t('business.cmdb.host.importPreviewCreate')}: {importPreview.preview.create}
-              </Tag>
-              <Tag color="arcoblue">
-                {t('business.cmdb.host.importPreviewUpdate')}: {importPreview.preview.update}
-              </Tag>
-              <Tag color={importPreview.preview.failed > 0 ? 'red' : 'gray'}>
-                {t('business.cmdb.host.importPreviewFailed')}: {importPreview.preview.failed}
-              </Tag>
-            </Space>
-            {importPreview.preview.failed > 0 ? (
-              <>
-                <Alert
-                  type="warning"
-                  content={t('business.cmdb.host.importPreviewBlocked')}
-                />
-                <AppTable
-                  rowKey={(row) => `${row.row}-${row.field}-${row.message}`}
-                  columns={[
-                    {
-                      title: t('common.importErrorRow'),
-                      dataIndex: 'row',
-                      width: 90,
-                      render: (value: number) => value,
-                    },
-                    {
-                      title: t('common.importErrorField'),
-                      dataIndex: 'field',
-                      width: 150,
-                    },
-                    {
-                      title: t('common.importErrorMessage'),
-                      dataIndex: 'message',
-                      render: (value: string) => translatePreviewError(value),
-                    },
-                  ]}
-                  data={importPreview.preview.errors}
-                  pagination={false}
-                  size="small"
-                  scroll={{ y: 260 }}
-                />
-              </>
-            ) : (
-              <Alert
-                type="success"
-                content={t('business.cmdb.host.importPreviewNoErrors')}
-              />
-            )}
-            <Space className="cmdb-page__preview-actions">
-              <Button
-                onClick={() => setImportPreview(null)}
-                disabled={importSubmitting}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button
-                type="primary"
-                loading={importSubmitting}
-                disabled={importPreview.preview.failed > 0}
-                onClick={() => void handleConfirmImport()}
-              >
-                {t('business.cmdb.host.importPreviewConfirm')}
-              </Button>
-            </Space>
-          </Space>
-        ) : null}
-      </AppModal>
+        onConfirm={() => void handleConfirmImport()}
+        translatePreviewError={translatePreviewError}
+        t={t}
+      />
     </PageContainer>
   );
 }

@@ -8,6 +8,7 @@ import (
 	cmdbgroup "github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/group"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 func seedSearchFixture(t *testing.T, svc *HostService) []Host {
@@ -266,6 +267,13 @@ func TestHostImportPreviewAndValidation(t *testing.T) {
 		{"bad-multi", "300.1.1.2", "70000", "linux", "", "", "", "", "", "", "", "", "", ""},
 	}
 
+	verifyHostImportPreview(t, svc, db, records)
+	verifyHostImportApplied(t, svc, db, header)
+	verifyHostImportExportAndDial(t, svc)
+}
+
+func verifyHostImportPreview(t *testing.T, svc *HostService, db *gorm.DB, records [][]string) {
+	t.Helper()
 	preview, err := svc.Preview(records, nil)
 	if err != nil {
 		t.Fatalf("preview: %v", err)
@@ -273,15 +281,20 @@ func TestHostImportPreviewAndValidation(t *testing.T) {
 	if preview.Applied || preview.Total != 6 || preview.Create != 1 || preview.Update != 1 || preview.Failed != 4 {
 		t.Fatalf("unexpected preview: %+v", preview)
 	}
-	if len(preview.Errors) <= preview.Failed {
-		t.Fatalf("expected multiple errors on one row to exceed failed row count: %+v", preview)
-	}
+	assertHostImportPreviewErrors(t, preview)
 	var count int64
 	if err := db.Model(&Host{}).Count(&count).Error; err != nil {
 		t.Fatalf("count hosts: %v", err)
 	}
 	if count != 1 {
 		t.Fatalf("preview must not write rows, got %d hosts", count)
+	}
+}
+
+func assertHostImportPreviewErrors(t *testing.T, preview *ImportPreview) {
+	t.Helper()
+	if len(preview.Errors) <= preview.Failed {
+		t.Fatalf("expected multiple errors on one row to exceed failed row count: %+v", preview)
 	}
 	fields := map[string]bool{}
 	for _, item := range preview.Errors {
@@ -292,7 +305,10 @@ func TestHostImportPreviewAndValidation(t *testing.T) {
 			t.Fatalf("preview missing %q error: %+v", want, preview.Errors)
 		}
 	}
+}
 
+func verifyHostImportApplied(t *testing.T, svc *HostService, db *gorm.DB, header []string) {
+	t.Helper()
 	validOnly := [][]string{
 		header,
 		{"new-valid", "10.70.0.2", "2222", "LINUX", "Ubuntu 24.04", "4", "8", "100", "env=prod", "scope-prod", "", "ops", "assigned", ""},
@@ -319,7 +335,10 @@ func TestHostImportPreviewAndValidation(t *testing.T) {
 	if updated.Status != "offline" || updated.LifecycleState != HostLifecycleAssigned || updated.ConnectivityState != HostConnectivityUnreachable || updated.StateVersion != 2 {
 		t.Fatalf("unexpected updated host state: %+v", updated)
 	}
+}
 
+func verifyHostImportExportAndDial(t *testing.T, svc *HostService) {
+	t.Helper()
 	exported, err := svc.Export(HostListQuery{LabelKey: "env", LabelValue: "prod"}, nil)
 	if err != nil {
 		t.Fatalf("export filtered: %v", err)

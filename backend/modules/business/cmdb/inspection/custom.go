@@ -29,6 +29,24 @@ var (
 	customCheckIDRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 )
 
+func validCustomCheck(check CustomCheckSpec, seen map[string]struct{}) bool {
+	if !customCheckIDRe.MatchString(check.ID) {
+		return false
+	}
+	if _, duplicate := seen[check.ID]; duplicate {
+		return false
+	}
+	seen[check.ID] = struct{}{}
+	command := strings.TrimSpace(check.Command)
+	if command == "" || len(command) > maxCustomCommand || strings.ContainsRune(command, '\x00') {
+		return false
+	}
+	if check.ExpectExitCode < 0 || check.ExpectExitCode > 255 {
+		return false
+	}
+	return len(check.ExpectContains) <= 256 && !strings.ContainsAny(check.ExpectContains, "\x00\r\n")
+}
+
 func validateCustomRequest(req CustomInspectionRequest) (string, int, error) {
 	profile := strings.TrimSpace(req.Profile)
 	if profile == "" || len(profile) > 64 {
@@ -43,21 +61,7 @@ func validateCustomRequest(req CustomInspectionRequest) (string, int, error) {
 	}
 	seen := make(map[string]struct{}, len(req.Checks))
 	for _, check := range req.Checks {
-		if !customCheckIDRe.MatchString(check.ID) {
-			return "", 0, ErrInvalidCustom
-		}
-		if _, duplicate := seen[check.ID]; duplicate {
-			return "", 0, ErrInvalidCustom
-		}
-		seen[check.ID] = struct{}{}
-		command := strings.TrimSpace(check.Command)
-		if command == "" || len(command) > maxCustomCommand || strings.ContainsRune(command, '\x00') {
-			return "", 0, ErrInvalidCustom
-		}
-		if check.ExpectExitCode < 0 || check.ExpectExitCode > 255 {
-			return "", 0, ErrInvalidCustom
-		}
-		if len(check.ExpectContains) > 256 || strings.ContainsAny(check.ExpectContains, "\x00\r\n") {
+		if !validCustomCheck(check, seen) {
 			return "", 0, ErrInvalidCustom
 		}
 	}

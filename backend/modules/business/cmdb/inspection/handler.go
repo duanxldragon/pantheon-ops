@@ -1,6 +1,8 @@
 package inspection
 
 import (
+	"context"
+
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/remote"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 
@@ -51,10 +53,10 @@ func failInspection(c *gin.Context, err error) {
 	common.Fail(c, inspectionErrorCode(key), key)
 }
 
-func (h *Handler) authorize(c *gin.Context) (remote.HostRequest, bool) {
+func (h *Handler) authorize(c *gin.Context) (remote.HostRequest, context.Context, bool) {
 	if h == nil || h.service == nil {
 		common.Fail(c, common.CodeError, "request.failed")
-		return remote.HostRequest{}, false
+		return remote.HostRequest{}, nil, false
 	}
 	return remote.AuthorizeHost(c)
 }
@@ -62,11 +64,11 @@ func (h *Handler) authorize(c *gin.Context) (remote.HostRequest, bool) {
 // Run executes the fixed read-only Linux baseline inspection.
 func (h *Handler) Run(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.inspection.run.title", common.BusinessOther)
-	scope, ok := h.authorize(c)
+	scope, reqCtx, ok := h.authorize(c)
 	if !ok {
 		return
 	}
-	resp, err := h.service.Run(scope.Context, scope.TenantID, scope.UserID, scope.HostID, common.GetDataScope(c))
+	resp, err := h.service.Run(reqCtx, scope.TenantID, scope.UserID, scope.HostID, common.GetDataScope(c))
 	if err != nil {
 		failInspection(c, err)
 		return
@@ -77,7 +79,7 @@ func (h *Handler) Run(c *gin.Context) {
 // GetRun returns one stored inspection snapshot for the authorized host.
 func (h *Handler) GetRun(c *gin.Context) {
 	common.SetAuditMetadata(c, "cmdb.host.inspection.view.title", common.BusinessOther)
-	scope, ok := h.authorize(c)
+	scope, reqCtx, ok := h.authorize(c)
 	if !ok {
 		return
 	}
@@ -86,7 +88,7 @@ func (h *Handler) GetRun(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.GetRun(scope.Context, scope.TenantID, scope.HostID, runID, common.GetDataScope(c))
+	resp, err := h.service.GetRun(reqCtx, scope.TenantID, scope.HostID, runID, common.GetDataScope(c))
 	if err != nil {
 		failInspection(c, err)
 		return

@@ -93,6 +93,78 @@ func (s *Service) renewInterval() time.Duration {
 	return interval
 }
 
+func clampLeaseDuration(d time.Duration) int64 {
+	ms := d.Milliseconds()
+	if ms < 0 {
+		return 0
+	}
+	return ms
+}
+
+func settleOrphanRuns(tx *gorm.DB, jobID uint64, now time.Time) error {
+	// Any still-running execution row for this job is an orphan because
+	// the previous lease was released or has expired.
+	var orphans []Run
+	if err := tx.Where("job_id = ? AND status = ?", jobID, StatusRunning).
+		Order("id DESC").Find(&orphans).Error; err != nil {
+		return err
+	}
+	for i := range orphans {
+		orphan := &orphans[i]
+		duration := clampLeaseDuration(now.Sub(orphan.StartedAt))
+		if err := tx.Model(&Run{}).Where("id = ? AND status = ?", orphan.ID, StatusRunning).
+			Updates(map[string]interface{}{
+				"status":      StatusFailed,
+				"error_key":   keyLeaseLost,
+				"duration_ms": duration,
+				"finished_at": now,
+			}).Error; err != nil {
+			return err
+		}
+	}
+	if len(orphans) == 0 {
+		return nil
+	}
+	latest := orphans[0]
+	duration := clampLeaseDuration(now.Sub(latest.StartedAt))
+	return tx.Model(&Job{}).Where("id = ?", jobID).Updates(map[string]interface{}{
+		"last_run_at":      latest.StartedAt.UTC(),
+		"last_run_id":      latest.ID,
+		"last_run_status":  StatusFailed,
+		"last_error_key":   keyLeaseLost,
+		"last_duration_ms": duration,
+	}).Error
+}
+
+func (s *Service) claimLeaseTx(tx *gorm.DB, jobID uint64, now, expireAt time.Time) (uint64, bool, error) {
+	result := tx.Model(&Lease{}).
+		Where("job_id = ? AND (holder = '' OR holder IS NULL OR lease_expire_at IS NULL OR lease_expire_at < ?)", jobID, now).
+		Updates(map[string]interface{}{
+			"holder":          s.instanceID,
+			"lease_expire_at": expireAt,
+			"lease_version":   gorm.Expr("lease_version + 1"),
+			"renewed_at":      now,
+			"updated_at":      now,
+		})
+	if result.Error != nil {
+		return 0, false, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return 0, false, nil
+	}
+	var row Lease
+	if err := tx.Where(jobByIDWhere, jobID).First(&row).Error; err != nil {
+		return 0, false, err
+	}
+	if row.Holder != s.instanceID {
+		return 0, false, nil
+	}
+	if err := settleOrphanRuns(tx, jobID, now); err != nil {
+		return 0, false, err
+	}
+	return row.LeaseVersion, true, nil
+}
+
 func (s *Service) claimLease(ctx context.Context, jobID uint64, now time.Time) (uint64, bool, error) {
 	if s == nil || s.db == nil || jobID == 0 {
 		return 0, false, errors.New(keyRequestFailed)
@@ -110,69 +182,12 @@ func (s *Service) claimLease(ctx context.Context, jobID uint64, now time.Time) (
 	var version uint64
 	claimed := false
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		result := tx.Model(&Lease{}).
-			Where("job_id = ? AND (holder = '' OR holder IS NULL OR lease_expire_at IS NULL OR lease_expire_at < ?)", jobID, now).
-			Updates(map[string]interface{}{
-				"holder":          s.instanceID,
-				"lease_expire_at": expireAt,
-				"lease_version":   gorm.Expr("lease_version + 1"),
-				"renewed_at":      now,
-				"updated_at":      now,
-			})
-		if result.Error != nil {
-			return result.Error
+		claimedVersion, ok, txErr := s.claimLeaseTx(tx, jobID, now, expireAt)
+		if txErr != nil {
+			return txErr
 		}
-		if result.RowsAffected == 0 {
-			return nil
-		}
-		var row Lease
-		if err := tx.Where(jobByIDWhere, jobID).First(&row).Error; err != nil {
-			return err
-		}
-		if row.Holder != s.instanceID {
-			return nil
-		}
-		version = row.LeaseVersion
-		claimed = true
-		// Any still-running execution row for this job is an orphan because
-		// the previous lease was released or has expired.
-		var orphans []Run
-		if err := tx.Where("job_id = ? AND status = ?", jobID, StatusRunning).
-			Order("id DESC").Find(&orphans).Error; err != nil {
-			return err
-		}
-		for i := range orphans {
-			orphan := &orphans[i]
-			duration := now.Sub(orphan.StartedAt).Milliseconds()
-			if duration < 0 {
-				duration = 0
-			}
-			if err := tx.Model(&Run{}).Where("id = ? AND status = ?", orphan.ID, StatusRunning).
-				Updates(map[string]interface{}{
-					"status":      StatusFailed,
-					"error_key":   keyLeaseLost,
-					"duration_ms": duration,
-					"finished_at": now,
-				}).Error; err != nil {
-				return err
-			}
-		}
-		if len(orphans) > 0 {
-			latest := orphans[0]
-			duration := now.Sub(latest.StartedAt).Milliseconds()
-			if duration < 0 {
-				duration = 0
-			}
-			if err := tx.Model(&Job{}).Where("id = ?", jobID).Updates(map[string]interface{}{
-				"last_run_at":      latest.StartedAt.UTC(),
-				"last_run_id":      latest.ID,
-				"last_run_status":  StatusFailed,
-				"last_error_key":   keyLeaseLost,
-				"last_duration_ms": duration,
-			}).Error; err != nil {
-				return err
-			}
-		}
+		version = claimedVersion
+		claimed = ok
 		return nil
 	})
 	if err != nil {
@@ -311,37 +326,62 @@ func (s *Service) runHost(
 		result, key := outcomeForError(err)
 		return HostResult{HostID: hostID, Result: result, ErrorKey: key}
 	}
-	started := time.Now()
-	if scriptRow.Kind == script.KindCommand {
-		resp, err := s.scripts.RunCommand(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
-		elapsed := time.Since(started).Milliseconds()
-		if err != nil {
-			result, key := outcomeForError(err)
-			return HostResult{HostID: hostID, Result: result, ErrorKey: key, DurationMs: elapsed}
-		}
-		if resp == nil {
-			return HostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: keyRequestFailed, DurationMs: elapsed}
-		}
-		result := resp.Result
-		if result == "" {
-			result = remoteaccess.ResultSuccess
-		}
-		item := HostResult{
-			HostID:      hostID,
-			Result:      result,
-			DurationMs:  resp.DurationMs,
-			ExitCode:    intPointer(resp.ExitCode),
-			OutputBytes: resp.OutputBytes,
-			RecordID:    resp.ID,
-		}
-		if item.DurationMs <= 0 {
-			item.DurationMs = elapsed
-		}
-		if result != remoteaccess.ResultSuccess {
-			item.ErrorKey = remoteaccess.KeyCommandNonZeroExit
-		}
-		return item
+	target := hostExecutionTarget{
+		job: job, scriptRow: scriptRow, actorID: actorID, hostID: hostID,
+		params: params, dataScope: dataScope, started: time.Now(),
 	}
+	if scriptRow.Kind == script.KindCommand {
+		return s.runHostCommand(ctx, target)
+	}
+	return s.runHostInspection(ctx, target)
+}
+
+type hostExecutionTarget struct {
+	job       *Job
+	scriptRow *script.Response
+	actorID   uint64
+	hostID    uint64
+	params    map[string]interface{}
+	dataScope *common.DataScopeReq
+	started   time.Time
+}
+
+func (s *Service) runHostCommand(ctx context.Context, target hostExecutionTarget) HostResult {
+	job, scriptRow, actorID, hostID := target.job, target.scriptRow, target.actorID, target.hostID
+	params, dataScope, started := target.params, target.dataScope, target.started
+	resp, err := s.scripts.RunCommand(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
+	elapsed := time.Since(started).Milliseconds()
+	if err != nil {
+		result, key := outcomeForError(err)
+		return HostResult{HostID: hostID, Result: result, ErrorKey: key, DurationMs: elapsed}
+	}
+	if resp == nil {
+		return HostResult{HostID: hostID, Result: remoteaccess.ResultFailed, ErrorKey: keyRequestFailed, DurationMs: elapsed}
+	}
+	result := resp.Result
+	if result == "" {
+		result = remoteaccess.ResultSuccess
+	}
+	item := HostResult{
+		HostID:      hostID,
+		Result:      result,
+		DurationMs:  resp.DurationMs,
+		ExitCode:    intPointer(resp.ExitCode),
+		OutputBytes: resp.OutputBytes,
+		RecordID:    resp.ID,
+	}
+	if item.DurationMs <= 0 {
+		item.DurationMs = elapsed
+	}
+	if result != remoteaccess.ResultSuccess {
+		item.ErrorKey = remoteaccess.KeyCommandNonZeroExit
+	}
+	return item
+}
+
+func (s *Service) runHostInspection(ctx context.Context, target hostExecutionTarget) HostResult {
+	job, scriptRow, actorID, hostID := target.job, target.scriptRow, target.actorID, target.hostID
+	params, dataScope, started := target.params, target.dataScope, target.started
 	resp, err := s.scripts.RunInspection(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
 	elapsed := time.Since(started).Milliseconds()
 	if err != nil {
@@ -542,6 +582,49 @@ func (s *Service) pruneRuns(ctx context.Context, jobID uint64) {
 	_ = s.db.WithContext(writeCtx).Where("job_id = ? AND id < ?", jobID, cutoff).Delete(&Run{}).Error
 }
 
+func (s *Service) loadJobScript(execCtx context.Context, job *Job, params map[string]interface{}) (*script.Response, string) {
+	scriptRow, err := s.scripts.Get(execCtx, job.TenantID, job.ScriptID)
+	if err != nil {
+		return nil, scheduleErrorKey(err)
+	}
+	if scriptRow == nil {
+		return nil, script.KeyNotFound
+	}
+	if scriptRow.Status != script.StatusActive {
+		return nil, script.KeyDisabled
+	}
+	if scriptRow.Kind != job.ScriptKind {
+		return nil, script.KeyKindMismatch
+	}
+	if err := script.ValidateParameterValues(scriptRow.Parameters, params); err != nil {
+		return nil, scheduleErrorKey(err)
+	}
+	return scriptRow, ""
+}
+
+func resolveRunStatus(execCtx context.Context, results []HostResult, hostIDs []uint64) (string, string) {
+	if err := execCtx.Err(); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return StatusTimeout, remoteaccess.KeyTimeout
+		}
+		return StatusCancelled, remoteaccess.KeyCancelled
+	}
+	successes := 0
+	for _, item := range results {
+		if item.Result == remoteaccess.ResultSuccess {
+			successes++
+		}
+	}
+	switch {
+	case successes == len(hostIDs) && len(hostIDs) > 0:
+		return StatusSuccess, ""
+	case successes > 0:
+		return StatusPartial, ""
+	default:
+		return StatusFailed, ""
+	}
+}
+
 func (s *Service) executeLeased(
 	ctx context.Context,
 	job *Job,
@@ -567,40 +650,13 @@ func (s *Service) executeLeased(
 	results := []HostResult{}
 	status := StatusFailed
 	errorKey := ""
-	scriptRow, err := s.scripts.Get(execCtx, job.TenantID, job.ScriptID)
-	if err != nil {
-		errorKey = scheduleErrorKey(err)
-	} else if scriptRow == nil {
-		errorKey = script.KeyNotFound
-	} else if scriptRow.Status != script.StatusActive {
-		errorKey = script.KeyDisabled
-	} else if scriptRow.Kind != job.ScriptKind {
-		errorKey = script.KeyKindMismatch
-	} else if err := script.ValidateParameterValues(scriptRow.Parameters, params); err != nil {
-		errorKey = scheduleErrorKey(err)
+	scriptRow, loadErrKey := s.loadJobScript(execCtx, job, params)
+	if loadErrKey != "" {
+		errorKey = loadErrKey
 	} else {
 		tenantCtx := tenantExecutionContext(execCtx, job.TenantID)
 		results = s.executeHosts(tenantCtx, job, hostIDs, scriptRow, actorID, params, dataScope)
-		successes := 0
-		for _, item := range results {
-			if item.Result == remoteaccess.ResultSuccess {
-				successes++
-			}
-		}
-		switch {
-		case execCtx.Err() != nil && errors.Is(execCtx.Err(), context.DeadlineExceeded):
-			status = StatusTimeout
-			errorKey = remoteaccess.KeyTimeout
-		case execCtx.Err() != nil:
-			status = StatusCancelled
-			errorKey = remoteaccess.KeyCancelled
-		case successes == len(hostIDs) && len(hostIDs) > 0:
-			status = StatusSuccess
-		case successes > 0:
-			status = StatusPartial
-		default:
-			status = StatusFailed
-		}
+		status, errorKey = resolveRunStatus(execCtx, results, hostIDs)
 	}
 	guard.stop()
 	leaseLost := guard.lost.Load()
@@ -613,6 +669,83 @@ func (s *Service) executeLeased(
 // ProcessDue claims due enabled jobs once, advances their next_fire_at cursor
 // with skip-misfire semantics, inserts an idempotent run row and executes the
 // job under a fenced lease. It returns the number of runs started.
+func (s *Service) advanceDueJob(ctx context.Context, job *Job, jobNow time.Time, version uint64) (*Job, bool) {
+	parsed, err := ParseCron(job.CronExpr)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	timezone, location, err := ParseTimezone(job.Timezone)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	next, err := parsed.Next(jobNow, location)
+	if err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	nextUTC := next.UTC()
+	result := s.db.WithContext(ctx).Model(&Job{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
+							Where("id = ? AND tenant_id = ? AND enabled = ? AND cron_expr = ? AND timezone = ?",
+			job.ID, job.TenantID, true, job.CronExpr, timezone).
+		Updates(map[string]interface{}{
+			"next_fire_at": nextUTC,
+			"updated_at":   jobNow,
+		})
+	if result.Error != nil || result.RowsAffected == 0 {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	var fresh Job
+	if err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", job.ID, job.TenantID).First(&fresh).Error; err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	return &fresh, true
+}
+
+func (s *Service) createDueRun(ctx context.Context, job, fresh *Job, jobNow time.Time, version uint64) (*Run, bool) {
+	scheduledFor := jobNow
+	if job.NextFireAt != nil {
+		scheduledFor = job.NextFireAt.UTC()
+	}
+	run := Run{
+		TenantID:      job.TenantID,
+		JobID:         job.ID,
+		TriggerSource: TriggerCron,
+		FireInstance:  "cron:" + scheduledFor.Format(time.RFC3339Nano),
+		ScheduledFor:  utcTimePtr(scheduledFor),
+		Status:        StatusRunning,
+		HostCount:     len(decodeUint64s(fresh.HostIDs)),
+		StartedAt:     jobNow,
+	}
+	if err := s.db.WithContext(ctx).Create(&run).Error; err != nil {
+		s.releaseLease(ctx, job.ID, version, jobNow)
+		return nil, false
+	}
+	return &run, true
+}
+
+func (s *Service) processDueJob(ctx context.Context, job *Job) bool {
+	jobNow := s.now()
+	version, claimed, err := s.claimLease(ctx, job.ID, jobNow)
+	if err != nil || !claimed {
+		return false
+	}
+	fresh, ok := s.advanceDueJob(ctx, job, jobNow, version)
+	if !ok {
+		return false
+	}
+	run, ok := s.createDueRun(ctx, job, fresh, jobNow, version)
+	if !ok {
+		return false
+	}
+	_ = s.executeLeased(ctx, fresh, run, version, nil)
+	s.releaseLease(ctx, job.ID, version, jobNow)
+	return true
+}
+
 func (s *Service) ProcessDue(ctx context.Context) (int, error) {
 	if s == nil || s.db == nil || s.scripts == nil {
 		return 0, errors.New(keyRequestFailed)
@@ -632,65 +765,9 @@ func (s *Service) ProcessDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		job := jobs[i]
-		jobNow := s.now()
-		version, claimed, err := s.claimLease(ctx, job.ID, jobNow)
-		if err != nil || !claimed {
-			continue
+		if s.processDueJob(ctx, &jobs[i]) {
+			processed++
 		}
-		parsed, err := ParseCron(job.CronExpr)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		timezone, location, err := ParseTimezone(job.Timezone)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		next, err := parsed.Next(jobNow, location)
-		if err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		nextUTC := next.UTC()
-		result := s.db.WithContext(ctx).Model(&Job{}). // NOSONAR gosecurity:S3649 - map keys are literals and every value is a bound parameter
-								Where("id = ? AND tenant_id = ? AND enabled = ? AND cron_expr = ? AND timezone = ?",
-				job.ID, job.TenantID, true, job.CronExpr, timezone).
-			Updates(map[string]interface{}{
-				"next_fire_at": nextUTC,
-				"updated_at":   jobNow,
-			})
-		if result.Error != nil || result.RowsAffected == 0 {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		var fresh Job
-		if err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", job.ID, job.TenantID).First(&fresh).Error; err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		scheduledFor := jobNow
-		if job.NextFireAt != nil {
-			scheduledFor = job.NextFireAt.UTC()
-		}
-		run := Run{
-			TenantID:      job.TenantID,
-			JobID:         job.ID,
-			TriggerSource: TriggerCron,
-			FireInstance:  "cron:" + scheduledFor.Format(time.RFC3339Nano),
-			ScheduledFor:  utcTimePtr(scheduledFor),
-			Status:        StatusRunning,
-			HostCount:     len(decodeUint64s(fresh.HostIDs)),
-			StartedAt:     jobNow,
-		}
-		if err := s.db.WithContext(ctx).Create(&run).Error; err != nil {
-			s.releaseLease(ctx, job.ID, version, jobNow)
-			continue
-		}
-		_ = s.executeLeased(ctx, &fresh, &run, version, nil)
-		s.releaseLease(ctx, job.ID, version, jobNow)
-		processed++
 	}
 	return processed, nil
 }

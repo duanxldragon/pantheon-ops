@@ -65,6 +65,63 @@ func TestRecordingPolicyIsTenantScopedAndBounded(t *testing.T) {
 	}
 }
 
+func assertRecordingRowEncrypted(t *testing.T, db *gorm.DB, sessionID string) Recording {
+	t.Helper()
+	var row Recording
+	if err := db.Where("session_id = ?", sessionID).First(&row).Error; err != nil {
+		t.Fatalf("load recording: %v", err)
+	}
+	if row.ContentCipher == "" || strings.Contains(row.ContentCipher, "README.md") {
+		t.Fatalf("recording content must be encrypted at rest: %q", row.ContentCipher)
+	}
+	if !strings.HasPrefix(row.ContentCipher, "v1:") {
+		t.Fatalf("recording cipher must use the v1 envelope: %q", row.ContentCipher)
+	}
+	if row.Status != StatusCompleted || row.EventCount != 4 || row.Bytes == 0 || row.EndedAt == nil || row.ExpiresAt == nil {
+		t.Fatalf("unexpected recording row: %+v", row)
+	}
+	return row
+}
+
+func assertRecordingListAndIsolation(ctx context.Context, t *testing.T, service *Service, row Recording) {
+	t.Helper()
+	listed, err := service.List(ctx, 101, 5, 10)
+	if err != nil || len(listed) != 1 || listed[0].SessionID != "sess-recording-1" {
+		t.Fatalf("list recordings: %v %+v", err, listed)
+	}
+	if listed[0].Status != StatusCompleted || listed[0].EventCount != 4 {
+		t.Fatalf("unexpected list metadata: %+v", listed[0])
+	}
+	if _, err := service.Get(ctx, 202, 5, row.ID); err == nil || err.Error() != keyNotFound {
+		t.Fatalf("cross-tenant get error = %v", err)
+	}
+}
+
+func assertRecordingReplayCast(ctx context.Context, t *testing.T, service *Service, row Recording) {
+	t.Helper()
+	replay, err := service.Replay(ctx, 101, 5, row.ID)
+	if err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(replay.Content, "\n"), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("expected header + 4 events, got %d lines: %q", len(lines), replay.Content)
+	}
+	var header map[string]interface{}
+	if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
+		t.Fatalf("decode header: %v", err)
+	}
+	if header["version"] != float64(2) || header["host"] != "web-01" {
+		t.Fatalf("unexpected header: %+v", header)
+	}
+	if lines[1] != `[0.1,"i","ls\n"]` {
+		t.Fatalf("unexpected input event line: %q", lines[1])
+	}
+	if lines[3] != `[0.3,"r","100x30"]` {
+		t.Fatalf("unexpected resize event line: %q", lines[3])
+	}
+}
+
 func TestRecordingEncryptsContentAndReplayReturnsCast(t *testing.T) {
 	service, db := setupRecordingTestDB(t)
 	ctx := context.Background()
@@ -87,51 +144,9 @@ func TestRecordingEncryptsContentAndReplayReturnsCast(t *testing.T) {
 	handle.OnOutput(400*time.Millisecond, "done\n")
 	handle.Close("client_closed")
 
-	var row Recording
-	if err := db.Where("session_id = ?", "sess-recording-1").First(&row).Error; err != nil {
-		t.Fatalf("load recording: %v", err)
-	}
-	if row.ContentCipher == "" || strings.Contains(row.ContentCipher, "README.md") {
-		t.Fatalf("recording content must be encrypted at rest: %q", row.ContentCipher)
-	}
-	if !strings.HasPrefix(row.ContentCipher, "v1:") {
-		t.Fatalf("recording cipher must use the v1 envelope: %q", row.ContentCipher)
-	}
-	if row.Status != StatusCompleted || row.EventCount != 4 || row.Bytes == 0 || row.EndedAt == nil || row.ExpiresAt == nil {
-		t.Fatalf("unexpected recording row: %+v", row)
-	}
-
-	listed, err := service.List(ctx, 101, 5, 10)
-	if err != nil || len(listed) != 1 || listed[0].SessionID != "sess-recording-1" {
-		t.Fatalf("list recordings: %v %+v", err, listed)
-	}
-	if listed[0].Status != StatusCompleted || listed[0].EventCount != 4 {
-		t.Fatalf("unexpected list metadata: %+v", listed[0])
-	}
-	if _, err := service.Get(ctx, 202, 5, row.ID); err == nil || err.Error() != keyNotFound {
-		t.Fatalf("cross-tenant get error = %v", err)
-	}
-	replay, err := service.Replay(ctx, 101, 5, row.ID)
-	if err != nil {
-		t.Fatalf("replay: %v", err)
-	}
-	lines := strings.Split(strings.TrimSuffix(replay.Content, "\n"), "\n")
-	if len(lines) != 5 {
-		t.Fatalf("expected header + 4 events, got %d lines: %q", len(lines), replay.Content)
-	}
-	var header map[string]interface{}
-	if err := json.Unmarshal([]byte(lines[0]), &header); err != nil {
-		t.Fatalf("decode header: %v", err)
-	}
-	if header["version"] != float64(2) || header["host"] != "web-01" {
-		t.Fatalf("unexpected header: %+v", header)
-	}
-	if lines[1] != `[0.1,"i","ls\n"]` {
-		t.Fatalf("unexpected input event line: %q", lines[1])
-	}
-	if lines[3] != `[0.3,"r","100x30"]` {
-		t.Fatalf("unexpected resize event line: %q", lines[3])
-	}
+	row := assertRecordingRowEncrypted(t, db, "sess-recording-1")
+	assertRecordingListAndIsolation(ctx, t, service, row)
+	assertRecordingReplayCast(ctx, t, service, row)
 }
 
 func TestRecordingRetentionAndPurge(t *testing.T) {

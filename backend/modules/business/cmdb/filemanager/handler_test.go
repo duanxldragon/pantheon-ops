@@ -311,13 +311,8 @@ func TestFileManagerDownloadHeadersAndStreaming(t *testing.T) {
 	}
 }
 
-func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
-	provider := &fmFakeProvider{
-		uploadInfo: remoteaccess.FileInfo{Name: "a.txt", Path: "/a.txt", Type: "file", Size: 7},
-	}
-	ts, _, _ := newFMTestServer(t, provider, &fmEventSink{})
-	base := ts.URL + "/api/v1/business/cmdb/hosts/5/files"
-
+func verifyFileManagerUploadRoutes(t *testing.T, provider *fmFakeProvider, base string) {
+	t.Helper()
 	_, data := fmDoRequest(t, http.MethodPost, base+"/upload?path=/a.txt&overwrite=true", "payload", "7", "3")
 	env := decodeFMEnvelope(t, data)
 	if env.Code != http.StatusOK || env.Message != "success" {
@@ -331,7 +326,6 @@ func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
 	if env.Code != http.StatusBadRequest || env.Message != "common.param_invalid" {
 		t.Fatalf("invalid overwrite response = %+v", env)
 	}
-
 	_, data = fmDoRequest(t, http.MethodPost, base+"/directories", `{"path":"/newdir"}`, "7", "3")
 	env = decodeFMEnvelope(t, data)
 	if env.Code != http.StatusOK || provider.lastPath != "/newdir" {
@@ -342,9 +336,12 @@ func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("mkdir invalid response = %+v", env)
 	}
+}
 
-	_, data = fmDoRequest(t, http.MethodPost, base+"/rename", `{"from":"/a.txt","to":"/b.txt"}`, "7", "3")
-	env = decodeFMEnvelope(t, data)
+func verifyFileManagerRenameDeleteRoutes(t *testing.T, provider *fmFakeProvider, base string) {
+	t.Helper()
+	_, data := fmDoRequest(t, http.MethodPost, base+"/rename", `{"from":"/a.txt","to":"/b.txt"}`, "7", "3")
+	env := decodeFMEnvelope(t, data)
 	if env.Code != http.StatusOK || provider.lastPath != "/a.txt" || provider.lastToPath != "/b.txt" {
 		t.Fatalf("rename response=%+v from=%q to=%q", env, provider.lastPath, provider.lastToPath)
 	}
@@ -353,7 +350,6 @@ func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("rename invalid response = %+v", env)
 	}
-
 	_, data = fmDoRequest(t, http.MethodDelete, base+"?path=/b.txt", "", "7", "3")
 	env = decodeFMEnvelope(t, data)
 	if env.Code != http.StatusOK || provider.lastPath != "/b.txt" {
@@ -364,7 +360,10 @@ func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("delete missing path response = %+v", env)
 	}
+}
 
+func verifyFileManagerErrorMapping(t *testing.T, provider *fmFakeProvider, base string) {
+	t.Helper()
 	// Provider error classes map to distinguishable envelope codes/messages.
 	for _, tc := range []struct {
 		err      error
@@ -378,12 +377,23 @@ func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
 		{remoteaccess.ErrFileDirectoryNotEmpty, http.StatusInternalServerError, remoteaccess.KeyFileDirectoryNotEmpty},
 	} {
 		provider.opErr = tc.err
-		_, data = fmDoRequest(t, http.MethodDelete, base+"?path=/x", "", "7", "3")
-		env = decodeFMEnvelope(t, data)
+		_, data := fmDoRequest(t, http.MethodDelete, base+"?path=/x", "", "7", "3")
+		env := decodeFMEnvelope(t, data)
 		if env.Code != tc.wantCode || env.Message != tc.wantKey {
 			t.Fatalf("error %v mapped to %+v, want code %d key %s", tc.err, env, tc.wantCode, tc.wantKey)
 		}
 	}
+}
+
+func TestFileManagerUploadMkdirRenameDeleteRouting(t *testing.T) {
+	provider := &fmFakeProvider{
+		uploadInfo: remoteaccess.FileInfo{Name: "a.txt", Path: "/a.txt", Type: "file", Size: 7},
+	}
+	ts, _, _ := newFMTestServer(t, provider, &fmEventSink{})
+	base := ts.URL + "/api/v1/business/cmdb/hosts/5/files"
+	verifyFileManagerUploadRoutes(t, provider, base)
+	verifyFileManagerRenameDeleteRoutes(t, provider, base)
+	verifyFileManagerErrorMapping(t, provider, base)
 }
 
 func TestContentDispositionSanitizesName(t *testing.T) {
@@ -436,38 +446,14 @@ func TestFileManagerHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) 
 	var captured []auditpolicy.SafeMetadata
 	engine := gin.New()
 	api := engine.Group("/api/v1")
-	api.Use(func(c *gin.Context) {
-		if raw := c.GetHeader("X-Test-User"); raw != "" {
-			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
-				c.Set("userID", id)
-			}
-		}
-		if raw := c.GetHeader("X-Test-Tenant"); raw != "" {
-			if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
-				tenant.SetGin(c, &tenant.Context{TenantID: id, Mode: tenant.ModeMulti})
-			}
-		}
-		c.Next()
-	})
-	api.Use(func(c *gin.Context) {
-		c.Next()
-		meta := auditpolicy.Metadata(c)
-		capturedMu.Lock()
-		captured = append(captured, meta)
-		capturedMu.Unlock()
-	})
+	api.Use(fileManagerAuditIdentityMiddleware)
+	api.Use(fileManagerAuditCaptureMiddleware(&capturedMu, &captured))
 	NewHandler(service).RegisterRoutes(api.Group("/business/cmdb"))
 	ts := httptest.NewServer(engine)
 	t.Cleanup(ts.Close)
 
 	base := ts.URL + "/api/v1/business/cmdb/hosts/5/files"
-	cases := []struct {
-		name        string
-		method      string
-		url         string
-		body        string
-		wantOutcome auditpolicy.Outcome
-	}{
+	cases := []fmAuditCase{
 		{"list-success", http.MethodGet, base + "?path=/", "", auditpolicy.OutcomeSuccess},
 		{"download-success", http.MethodGet, base + "/download?path=/readme.txt", "", auditpolicy.OutcomeSuccess},
 		{"upload-success", http.MethodPost, base + "/upload?path=/a.txt&overwrite=false", "payload", auditpolicy.OutcomeSuccess},
@@ -478,33 +464,70 @@ func TestFileManagerHandlersRecordMetadataAuditIdentityAndOutcome(t *testing.T) 
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, data := fmDoRequest(t, tc.method, tc.url, tc.body, "7", "3")
-			if tc.name == "download-success" {
-				if string(data) != "hello" {
-					t.Fatalf("download body = %q, want hello", data)
-				}
-			} else {
-				env := decodeFMEnvelope(t, data)
-				if tc.wantOutcome == auditpolicy.OutcomeSuccess && (env.Code != http.StatusOK || env.Message != "success") {
-					t.Fatalf("response = %+v", env)
-				}
-				if tc.wantOutcome == auditpolicy.OutcomeDenied && env.Message != "business.cmdb.host.notFound" {
-					t.Fatalf("response = %+v", env)
-				}
-			}
-			capturedMu.Lock()
-			if len(captured) == 0 {
-				capturedMu.Unlock()
-				t.Fatal("audit metadata was not captured")
-			}
-			meta := captured[len(captured)-1]
-			capturedMu.Unlock()
-			if meta.TenantID != 3 || meta.ActorID != 7 {
-				t.Fatalf("audit metadata identity = tenant %d actor %d, want 3/7", meta.TenantID, meta.ActorID)
-			}
-			if meta.Outcome != tc.wantOutcome {
-				t.Fatalf("audit metadata outcome = %v, want %v", meta.Outcome, tc.wantOutcome)
-			}
+			verifyFileManagerAuditCase(t, tc, &capturedMu, &captured)
 		})
+	}
+}
+
+func fileManagerAuditIdentityMiddleware(c *gin.Context) {
+	if raw := c.GetHeader("X-Test-User"); raw != "" {
+		if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+			c.Set("userID", id)
+		}
+	}
+	if raw := c.GetHeader("X-Test-Tenant"); raw != "" {
+		if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
+			tenant.SetGin(c, &tenant.Context{TenantID: id, Mode: tenant.ModeMulti})
+		}
+	}
+	c.Next()
+}
+
+func fileManagerAuditCaptureMiddleware(mu *sync.Mutex, captured *[]auditpolicy.SafeMetadata) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		meta := auditpolicy.Metadata(c)
+		mu.Lock()
+		*captured = append(*captured, meta)
+		mu.Unlock()
+	}
+}
+
+type fmAuditCase struct {
+	name        string
+	method      string
+	url         string
+	body        string
+	wantOutcome auditpolicy.Outcome
+}
+
+func verifyFileManagerAuditCase(t *testing.T, tc fmAuditCase, capturedMu *sync.Mutex, captured *[]auditpolicy.SafeMetadata) {
+	t.Helper()
+	_, data := fmDoRequest(t, tc.method, tc.url, tc.body, "7", "3")
+	if tc.name == "download-success" {
+		if string(data) != "hello" {
+			t.Fatalf("download body = %q, want hello", data)
+		}
+	} else {
+		env := decodeFMEnvelope(t, data)
+		if tc.wantOutcome == auditpolicy.OutcomeSuccess && (env.Code != http.StatusOK || env.Message != "success") {
+			t.Fatalf("response = %+v", env)
+		}
+		if tc.wantOutcome == auditpolicy.OutcomeDenied && env.Message != "business.cmdb.host.notFound" {
+			t.Fatalf("response = %+v", env)
+		}
+	}
+	capturedMu.Lock()
+	if len(*captured) == 0 {
+		capturedMu.Unlock()
+		t.Fatal("audit metadata was not captured")
+	}
+	meta := (*captured)[len(*captured)-1]
+	capturedMu.Unlock()
+	if meta.TenantID != 3 || meta.ActorID != 7 {
+		t.Fatalf("audit metadata identity = tenant %d actor %d, want 3/7", meta.TenantID, meta.ActorID)
+	}
+	if meta.Outcome != tc.wantOutcome {
+		t.Fatalf("audit metadata outcome = %v, want %v", meta.Outcome, tc.wantOutcome)
 	}
 }

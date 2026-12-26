@@ -104,50 +104,64 @@ func serveTestSSHConn(conn net.Conn, config *ssh.ServerConfig, command testComma
 	}
 }
 
+func handleTestSSHSessionRequest(channel ssh.Channel, req *ssh.Request) bool {
+	switch req.Type {
+	case "pty-req", "window-change", "env", "shell":
+		if req.WantReply {
+			_ = req.Reply(true, nil)
+		}
+		if req.Type == "shell" {
+			go func() {
+				_, _ = io.Copy(channel, channel)
+				_ = channel.CloseWrite()
+			}()
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func handleTestSSHExecRequest(channel ssh.Channel, req *ssh.Request, command testCommandHandler) {
+	if command == nil {
+		if req.WantReply {
+			_ = req.Reply(false, nil)
+		}
+		return
+	}
+	var payload struct {
+		Command string
+	}
+	if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
+		if req.WantReply {
+			_ = req.Reply(false, nil)
+		}
+		return
+	}
+	if req.WantReply {
+		_ = req.Reply(true, nil)
+	}
+	go func(cmd string) {
+		status := command(cmd, channel)
+		_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct {
+			Status uint32
+		}{Status: status}))
+		_ = channel.Close()
+	}(payload.Command)
+}
+
 func serveTestSSHSession(channel ssh.Channel, reqs <-chan *ssh.Request, command testCommandHandler) {
 	defer func() { _ = channel.Close() }()
 	for req := range reqs {
-		switch req.Type {
-		case "pty-req", "window-change", "env", "shell":
-			if req.WantReply {
-				_ = req.Reply(true, nil)
-			}
-			if req.Type == "shell" {
-				go func() {
-					_, _ = io.Copy(channel, channel)
-					_ = channel.CloseWrite()
-				}()
-			}
-		case "exec":
-			if command == nil {
-				if req.WantReply {
-					_ = req.Reply(false, nil)
-				}
-				continue
-			}
-			var payload struct {
-				Command string
-			}
-			if err := ssh.Unmarshal(req.Payload, &payload); err != nil {
-				if req.WantReply {
-					_ = req.Reply(false, nil)
-				}
-				continue
-			}
-			if req.WantReply {
-				_ = req.Reply(true, nil)
-			}
-			go func(cmd string) {
-				status := command(cmd, channel)
-				_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct {
-					Status uint32
-				}{Status: status}))
-				_ = channel.Close()
-			}(payload.Command)
-		default:
-			if req.WantReply {
-				_ = req.Reply(false, nil)
-			}
+		if handleTestSSHSessionRequest(channel, req) {
+			continue
+		}
+		if req.Type == "exec" {
+			handleTestSSHExecRequest(channel, req, command)
+			continue
+		}
+		if req.WantReply {
+			_ = req.Reply(false, nil)
 		}
 	}
 }

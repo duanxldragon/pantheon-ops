@@ -95,11 +95,11 @@ func (h *Handler) GetPolicy(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
-	common.Success(c, h.service.Policy(scope.Context, scope.TenantID))
+	common.Success(c, h.service.Policy(reqCtx, scope.TenantID))
 }
 
 // UpdatePolicy persists the current tenant's recording switch and retention.
@@ -109,7 +109,7 @@ func (h *Handler) UpdatePolicy(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, ok := remote.AuthorizeRequest(c)
+	scope, reqCtx, ok := remote.AuthorizeRequest(c)
 	if !ok {
 		return
 	}
@@ -118,7 +118,7 @@ func (h *Handler) UpdatePolicy(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	policy, err := h.service.UpdatePolicy(scope.Context, scope.TenantID, Policy{
+	policy, err := h.service.UpdatePolicy(reqCtx, scope.TenantID, Policy{
 		Enabled:       req.Enabled,
 		RetentionDays: req.RetentionDays,
 	}, strconv.FormatUint(scope.UserID, 10))
@@ -132,29 +132,29 @@ func (h *Handler) UpdatePolicy(c *gin.Context) {
 // authorizeHost validates the host route parameter, caller identity and the
 // host's visibility inside the caller's tenant/DataScope. It fails closed when
 // no resolver is installed and returns the resolved owner tenant of the host.
-func (h *Handler) authorizeHost(c *gin.Context) (remote.HostRequest, uint64, bool) {
-	scope, ok := remote.AuthorizeHost(c)
+func (h *Handler) authorizeHost(c *gin.Context) (remote.HostRequest, context.Context, uint64, bool) {
+	scope, reqCtx, ok := remote.AuthorizeHost(c)
 	if !ok {
-		return scope, 0, false
+		return scope, nil, 0, false
 	}
 	if h.hosts == nil {
 		common.Fail(c, common.CodeForbidden, remote.MsgPermissionDenied)
-		return scope, 0, false
+		return scope, nil, 0, false
 	}
-	target, err := h.hosts.ResolveRemoteTarget(scope.Context, scope.HostID, common.GetDataScope(c))
+	target, err := h.hosts.ResolveRemoteTarget(reqCtx, scope.HostID, common.GetDataScope(c))
 	if err != nil {
 		failRecording(c, err)
-		return scope, 0, false
+		return scope, nil, 0, false
 	}
 	if target == nil || target.HostID == 0 {
 		common.Fail(c, common.CodeNotFound, keyNotFound)
-		return scope, 0, false
+		return scope, nil, 0, false
 	}
 	tenantID := target.TenantID
 	if tenantID == 0 {
 		tenantID = scope.TenantID
 	}
-	return scope, tenantID, true
+	return scope, reqCtx, tenantID, true
 }
 
 // List returns metadata-only recordings for one authorized host.
@@ -164,7 +164,7 @@ func (h *Handler) List(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, tenantID, ok := h.authorizeHost(c)
+	scope, reqCtx, tenantID, ok := h.authorizeHost(c)
 	if !ok {
 		return
 	}
@@ -177,7 +177,7 @@ func (h *Handler) List(c *gin.Context) {
 		}
 		limit = parsed
 	}
-	resp, err := h.service.List(scope.Context, tenantID, scope.HostID, limit)
+	resp, err := h.service.List(reqCtx, tenantID, scope.HostID, limit)
 	if err != nil {
 		failRecording(c, err)
 		return
@@ -192,7 +192,7 @@ func (h *Handler) Get(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, tenantID, ok := h.authorizeHost(c)
+	_, reqCtx, tenantID, ok := h.authorizeHost(c)
 	if !ok {
 		return
 	}
@@ -200,7 +200,7 @@ func (h *Handler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.Get(scope.Context, tenantID, hostID, recordingID)
+	resp, err := h.service.Get(reqCtx, tenantID, hostID, recordingID)
 	if err != nil {
 		failRecording(c, err)
 		return
@@ -215,7 +215,7 @@ func (h *Handler) Replay(c *gin.Context) {
 		common.Fail(c, common.CodeError, keyRequestFailed)
 		return
 	}
-	scope, tenantID, ok := h.authorizeHost(c)
+	_, reqCtx, tenantID, ok := h.authorizeHost(c)
 	if !ok {
 		return
 	}
@@ -223,7 +223,7 @@ func (h *Handler) Replay(c *gin.Context) {
 	if !ok {
 		return
 	}
-	resp, err := h.service.Replay(scope.Context, tenantID, hostID, recordingID)
+	resp, err := h.service.Replay(reqCtx, tenantID, hostID, recordingID)
 	if err != nil {
 		failRecording(c, err)
 		return

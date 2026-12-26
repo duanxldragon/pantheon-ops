@@ -268,6 +268,84 @@ const (
 	hostOrderUpdatedAtDesc            = "updated_at DESC, id DESC"
 )
 
+func orderHostListPrimary(db *gorm.DB, key string) (*gorm.DB, bool) {
+	switch key {
+	case "id:asc":
+		return db.Order(hostOrderIDAsc), true
+	case "id:desc":
+		return db.Order(hostOrderIDDesc), true
+	case "hostname:asc":
+		return db.Order(hostOrderHostnameAsc), true
+	case "hostname:desc":
+		return db.Order(hostOrderHostnameDesc), true
+	case "ip:asc":
+		return db.Order(hostOrderIPAsc), true
+	case "ip:desc":
+		return db.Order(hostOrderIPDesc), true
+	case "os:asc":
+		return db.Order(hostOrderOSAsc), true
+	case "os:desc":
+		return db.Order(hostOrderOSDesc), true
+	case "status:asc":
+		return db.Order(hostOrderStatusAsc), true
+	case "status:desc":
+		return db.Order(hostOrderStatusDesc), true
+	case "lifecycleState:asc":
+		return db.Order(hostOrderLifecycleStateAsc), true
+	case "lifecycleState:desc":
+		return db.Order(hostOrderLifecycleStateDesc), true
+	case "connectivityState:asc":
+		return db.Order(hostOrderConnectivityStateAsc), true
+	case "connectivityState:desc":
+		return db.Order(hostOrderConnectivityStateDesc), true
+	case "sourceType:asc":
+		return db.Order(hostOrderSourceTypeAsc), true
+	case "sourceType:desc":
+		return db.Order(hostOrderSourceTypeDesc), true
+	case "sshPort:asc":
+		return db.Order(hostOrderSSHPortAsc), true
+	case "sshPort:desc":
+		return db.Order(hostOrderSSHPortDesc), true
+	case "cpuCores:asc":
+		return db.Order(hostOrderCPUCoresAsc), true
+	case "cpuCores:desc":
+		return db.Order(hostOrderCPUCoresDesc), true
+	case "memoryGb:asc":
+		return db.Order(hostOrderMemoryGbAsc), true
+	case "memoryGb:desc":
+		return db.Order(hostOrderMemoryGbDesc), true
+	case "diskGb:asc":
+		return db.Order(hostOrderDiskGbAsc), true
+	case "diskGb:desc":
+		return db.Order(hostOrderDiskGbDesc), true
+	default:
+		return nil, false
+	}
+}
+
+func orderHostListSecondary(db *gorm.DB, key string) (*gorm.DB, bool) {
+	switch key {
+	case "businessScopeName:asc":
+		return db.Order(hostOrderBusinessScopeNameAsc), true
+	case "businessScopeName:desc":
+		return db.Order(hostOrderBusinessScopeNameDesc), true
+	case "connectivityObserved:asc":
+		return db.Order(hostOrderConnectivityObservedAsc), true
+	case "connectivityObserved:desc":
+		return db.Order(hostOrderConnectivityObservedDesc), true
+	case "createdAt:asc":
+		return db.Order(hostOrderCreatedAtAsc), true
+	case "createdAt:desc":
+		return db.Order(hostOrderCreatedAtDesc), true
+	case "updatedAt:asc":
+		return db.Order(hostOrderUpdatedAtAsc), true
+	case "updatedAt:desc":
+		return db.Order(hostOrderUpdatedAtDesc), true
+	default:
+		return nil, false
+	}
+}
+
 func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	sortBy := strings.TrimSpace(query.SortBy)
 	if sortBy == "" {
@@ -280,74 +358,14 @@ func applyHostListOrder(db *gorm.DB, query HostListQuery) (*gorm.DB, error) {
 	if order != "asc" && order != "desc" {
 		return nil, errors.New("common.param_invalid")
 	}
-	switch sortBy + ":" + order {
-	case "id:asc":
-		return db.Order(hostOrderIDAsc), nil
-	case "id:desc":
-		return db.Order(hostOrderIDDesc), nil
-	case "hostname:asc":
-		return db.Order(hostOrderHostnameAsc), nil
-	case "hostname:desc":
-		return db.Order(hostOrderHostnameDesc), nil
-	case "ip:asc":
-		return db.Order(hostOrderIPAsc), nil
-	case "ip:desc":
-		return db.Order(hostOrderIPDesc), nil
-	case "os:asc":
-		return db.Order(hostOrderOSAsc), nil
-	case "os:desc":
-		return db.Order(hostOrderOSDesc), nil
-	case "status:asc":
-		return db.Order(hostOrderStatusAsc), nil
-	case "status:desc":
-		return db.Order(hostOrderStatusDesc), nil
-	case "lifecycleState:asc":
-		return db.Order(hostOrderLifecycleStateAsc), nil
-	case "lifecycleState:desc":
-		return db.Order(hostOrderLifecycleStateDesc), nil
-	case "connectivityState:asc":
-		return db.Order(hostOrderConnectivityStateAsc), nil
-	case "connectivityState:desc":
-		return db.Order(hostOrderConnectivityStateDesc), nil
-	case "sourceType:asc":
-		return db.Order(hostOrderSourceTypeAsc), nil
-	case "sourceType:desc":
-		return db.Order(hostOrderSourceTypeDesc), nil
-	case "sshPort:asc":
-		return db.Order(hostOrderSSHPortAsc), nil
-	case "sshPort:desc":
-		return db.Order(hostOrderSSHPortDesc), nil
-	case "cpuCores:asc":
-		return db.Order(hostOrderCPUCoresAsc), nil
-	case "cpuCores:desc":
-		return db.Order(hostOrderCPUCoresDesc), nil
-	case "memoryGb:asc":
-		return db.Order(hostOrderMemoryGbAsc), nil
-	case "memoryGb:desc":
-		return db.Order(hostOrderMemoryGbDesc), nil
-	case "diskGb:asc":
-		return db.Order(hostOrderDiskGbAsc), nil
-	case "diskGb:desc":
-		return db.Order(hostOrderDiskGbDesc), nil
-	case "businessScopeName:asc":
-		return db.Order(hostOrderBusinessScopeNameAsc), nil
-	case "businessScopeName:desc":
-		return db.Order(hostOrderBusinessScopeNameDesc), nil
-	case "connectivityObserved:asc":
-		return db.Order(hostOrderConnectivityObservedAsc), nil
-	case "connectivityObserved:desc":
-		return db.Order(hostOrderConnectivityObservedDesc), nil
-	case "createdAt:asc":
-		return db.Order(hostOrderCreatedAtAsc), nil
-	case "createdAt:desc":
-		return db.Order(hostOrderCreatedAtDesc), nil
-	case "updatedAt:asc":
-		return db.Order(hostOrderUpdatedAtAsc), nil
-	case "updatedAt:desc":
-		return db.Order(hostOrderUpdatedAtDesc), nil
-	default:
-		return nil, errors.New("common.param_invalid")
+	key := sortBy + ":" + order
+	if result, ok := orderHostListPrimary(db, key); ok {
+		return result, nil
 	}
+	if result, ok := orderHostListSecondary(db, key); ok {
+		return result, nil
+	}
+	return nil, errors.New("common.param_invalid")
 }
 
 func (s *HostService) resolveGroupMemberIDs(query HostListQuery, dataScope *common.DataScopeReq) ([]uint64, error) {
@@ -1115,15 +1133,15 @@ func (s *HostService) applyBatchLabels(host *Host, add []LabelEntry, removeKeys 
 	return result.RowsAffected == 1, nil
 }
 
-func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelEntry {
-	var existing []LabelEntry
-	if host != nil && len(host.LabelValues) > 0 {
-		_ = json.Unmarshal(host.LabelValues, &existing)
-	}
+func hostRemoveLabelSet(removeKeys []string) map[string]struct{} {
 	removeSet := make(map[string]struct{}, len(removeKeys))
 	for _, key := range removeKeys {
 		removeSet[key] = struct{}{}
 	}
+	return removeSet
+}
+
+func hostAddLabelMap(add []LabelEntry) (map[string]string, []string) {
 	addByKey := make(map[string]string, len(add))
 	addOrder := make([]string, 0, len(add))
 	for _, label := range add {
@@ -1132,20 +1150,34 @@ func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelE
 		}
 		addByKey[label.Key] = label.Val
 	}
-	merged := make([]LabelEntry, 0, len(existing)+len(add))
-	seen := make(map[string]struct{}, len(existing)+len(add))
+	return addByKey, addOrder
+}
+
+func mergeExistingHostLabels(existing []LabelEntry, addByKey map[string]string, removeSet, seen map[string]struct{}) []LabelEntry {
+	merged := make([]LabelEntry, 0, len(existing)+len(addByKey))
 	for _, label := range existing {
 		if _, removed := removeSet[label.Key]; removed {
 			continue
 		}
 		if val, replaced := addByKey[label.Key]; replaced {
 			merged = append(merged, LabelEntry{Key: label.Key, Val: val})
-			seen[label.Key] = struct{}{}
-			continue
+		} else {
+			merged = append(merged, label)
 		}
-		merged = append(merged, label)
 		seen[label.Key] = struct{}{}
 	}
+	return merged
+}
+
+func mergeHostLabels(host *Host, add []LabelEntry, removeKeys []string) []LabelEntry {
+	var existing []LabelEntry
+	if host != nil && len(host.LabelValues) > 0 {
+		_ = json.Unmarshal(host.LabelValues, &existing)
+	}
+	removeSet := hostRemoveLabelSet(removeKeys)
+	addByKey, addOrder := hostAddLabelMap(add)
+	seen := make(map[string]struct{}, len(existing)+len(add))
+	merged := mergeExistingHostLabels(existing, addByKey, removeSet, seen)
 	for _, key := range addOrder {
 		if _, already := seen[key]; already {
 			continue

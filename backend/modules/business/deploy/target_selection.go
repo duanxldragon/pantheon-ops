@@ -38,6 +38,44 @@ func (s *DeployService) CreateTaskContext(ctx context.Context, req CreateTaskReq
 		return inner.createSelectedTask(req, actor, scope)
 	}, scope)
 }
+func (s *DeployService) createSelectedTaskTx(tx *gorm.DB, provider cmdb.TargetSelectionCapability, req CreateTaskRequest, actor string, scope *common.DataScopeReq) (uint64, error) {
+	owner := provider.WithTargetTransaction(tx)
+	selection, err := owner.ResolveTargetSelection(tx.Statement.Context, *req.TargetSelection, scope, true)
+	if err != nil {
+		return 0, err
+	}
+	if req.ScopeVersion == "" || selection.ScopeVersion != req.ScopeVersion {
+		return 0, cmdb.ErrTargetSelectionConflict
+	}
+	if selection.UnavailableCount > 0 || selection.IneligibleCount > 0 || len(selection.Hosts) == 0 {
+		return 0, cmdb.ErrTargetSelectionInvalid
+	}
+	req.BusinessScopeID = selection.Selection.BusinessScopeID
+	req.TargetType = TargetTypeHost
+	req.TargetIDs = make([]uint64, 0, len(selection.Hosts))
+	for _, host := range selection.Hosts {
+		req.TargetIDs = append(req.TargetIDs, host.ID)
+	}
+	capability, ok := owner.(cmdb.DeployCMDBCapability)
+	if !ok {
+		return 0, errors.New("business.cmdb.selection.notConfigured")
+	}
+	inner := s.targetTransactionService(tx, capability)
+	task, err := inner.createTask(req, actor, scope)
+	if err != nil {
+		return 0, err
+	}
+	snapshot := deployTargetSnapshot{Selection: &selection.Selection, ScopeVersion: selection.ScopeVersion, Sources: selection.Sources, ResolvedAt: time.Now().UTC().Format(time.RFC3339Nano), TargetType: TargetTypeHost}
+	bytes, err := json.Marshal(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Model(&DeployTask{}).Where(idWhereClause, task.ID).UpdateColumn("target_snapshot", datatypes.JSON(bytes)).Error; err != nil {
+		return 0, err
+	}
+	return task.ID, nil
+}
+
 func (s *DeployService) createSelectedTask(req CreateTaskRequest, actor string, scope *common.DataScopeReq) (*TaskResponse, error) {
 	if req.TargetSelection == nil {
 		return s.createTask(req, actor, scope)
@@ -51,39 +89,12 @@ func (s *DeployService) createSelectedTask(req CreateTaskRequest, actor string, 
 	}
 	var taskID uint64
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		owner := provider.WithTargetTransaction(tx)
-		selection, err := owner.ResolveTargetSelection(tx.Statement.Context, *req.TargetSelection, scope, true)
-		if err != nil {
-			return err
+		id, txErr := s.createSelectedTaskTx(tx, provider, req, actor, scope)
+		if txErr != nil {
+			return txErr
 		}
-		if req.ScopeVersion == "" || selection.ScopeVersion != req.ScopeVersion {
-			return cmdb.ErrTargetSelectionConflict
-		}
-		if selection.UnavailableCount > 0 || selection.IneligibleCount > 0 || len(selection.Hosts) == 0 {
-			return cmdb.ErrTargetSelectionInvalid
-		}
-		req.BusinessScopeID = selection.Selection.BusinessScopeID
-		req.TargetType = TargetTypeHost
-		req.TargetIDs = make([]uint64, 0, len(selection.Hosts))
-		for _, host := range selection.Hosts {
-			req.TargetIDs = append(req.TargetIDs, host.ID)
-		}
-		capability, ok := owner.(cmdb.DeployCMDBCapability)
-		if !ok {
-			return errors.New("business.cmdb.selection.notConfigured")
-		}
-		inner := s.targetTransactionService(tx, capability)
-		task, err := inner.createTask(req, actor, scope)
-		if err != nil {
-			return err
-		}
-		taskID = task.ID
-		snapshot := deployTargetSnapshot{Selection: &selection.Selection, ScopeVersion: selection.ScopeVersion, Sources: selection.Sources, ResolvedAt: time.Now().UTC().Format(time.RFC3339Nano), TargetType: TargetTypeHost}
-		bytes, err := json.Marshal(snapshot)
-		if err != nil {
-			return err
-		}
-		return tx.Model(&DeployTask{}).Where(idWhereClause, taskID).UpdateColumn("target_snapshot", datatypes.JSON(bytes)).Error
+		taskID = id
+		return nil
 	})
 	if err != nil {
 		return nil, err

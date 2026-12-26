@@ -170,61 +170,91 @@ func ResolveEnabledIntegration(ctx context.Context, service *Service, integratio
 	return enabled
 }
 
+func findMenuID(tx *gorm.DB, seed menuSeed) (uint64, error) {
+	var menuID uint64
+	if seed.Path != "" {
+		if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
+			return 0, err
+		}
+	}
+	if menuID == 0 && seed.Perms != "" {
+		if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
+			return 0, err
+		}
+	}
+	return menuID, nil
+}
+
+func resolveParentMenuID(tx *gorm.DB, parentKey string) (uint64, error) {
+	if parentKey == "" {
+		return 0, nil
+	}
+	var parentID uint64
+	err := tx.Table("system_menu").Select("id").Where("route_name = ?", parentKey).Limit(1).Pluck("id", &parentID).Error
+	return parentID, err
+}
+
+func upsertMenuSeed(tx *gorm.DB, seed menuSeed, menuID, parentID uint64) (uint64, error) {
+	now := time.Now()
+	payload := map[string]interface{}{
+		"parent_id":  parentID,
+		"title_key":  seed.TitleKey,
+		"path":       seed.Path,
+		"component":  seed.Component,
+		"page_perm":  seed.PagePerm,
+		"perms":      seed.Perms,
+		"type":       seed.Type,
+		"icon":       seed.Icon,
+		"route_name": seed.RouteName,
+		"module":     seed.Module,
+		"sort":       seed.Sort,
+		"is_visible": 1,
+		"is_cache":   0,
+		"updated_at": now,
+	}
+	if menuID == 0 {
+		payload["created_at"] = now
+		if err := tx.Table("system_menu").Create(payload).Error; err != nil {
+			return 0, err
+		}
+		if seed.Path != "" {
+			var createdID uint64
+			if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &createdID).Error; err != nil {
+				return 0, err
+			}
+			return createdID, nil
+		}
+		if seed.Perms != "" {
+			var createdID uint64
+			if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &createdID).Error; err != nil {
+				return 0, err
+			}
+			return createdID, nil
+		}
+		return 0, nil
+	}
+	if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
+		return 0, err
+	}
+	return menuID, nil
+}
+
 func seedMenus(db *gorm.DB) error {
 	if db == nil || !db.Migrator().HasTable("system_menu") {
 		return nil
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, seed := range menuSeeds {
-			var menuID uint64
-			if seed.Path != "" {
-				if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
-					return err
-				}
+			menuID, err := findMenuID(tx, seed)
+			if err != nil {
+				return err
 			}
-			if menuID == 0 && seed.Perms != "" {
-				if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
-					return err
-				}
+			parentID, err := resolveParentMenuID(tx, seed.ParentKey)
+			if err != nil {
+				return err
 			}
-			parentID := uint64(0)
-			if seed.ParentKey != "" {
-				if err := tx.Table("system_menu").Select("id").Where("route_name = ?", seed.ParentKey).Limit(1).Pluck("id", &parentID).Error; err != nil {
-					return err
-				}
-			}
-			now := time.Now()
-			payload := map[string]interface{}{
-				"parent_id":  parentID,
-				"title_key":  seed.TitleKey,
-				"path":       seed.Path,
-				"component":  seed.Component,
-				"page_perm":  seed.PagePerm,
-				"perms":      seed.Perms,
-				"type":       seed.Type,
-				"icon":       seed.Icon,
-				"route_name": seed.RouteName,
-				"module":     seed.Module,
-				"sort":       seed.Sort,
-				"is_visible": 1,
-				"is_cache":   0,
-				"updated_at": now,
-			}
-			if menuID == 0 {
-				payload["created_at"] = now
-				if err := tx.Table("system_menu").Create(payload).Error; err != nil {
-					return err
-				}
-				if seed.Path != "" {
-					if err := tx.Table("system_menu").Select("id").Where("path = ?", seed.Path).Limit(1).Pluck("id", &menuID).Error; err != nil {
-						return err
-					}
-				} else if seed.Perms != "" {
-					if err := tx.Table("system_menu").Select("id").Where("perms = ?", seed.Perms).Limit(1).Pluck("id", &menuID).Error; err != nil {
-						return err
-					}
-				}
-			} else if err := tx.Table("system_menu").Where("id = ?", menuID).Updates(payload).Error; err != nil {
+			menuID, err = upsertMenuSeed(tx, seed, menuID, parentID)
+			if err != nil {
 				return err
 			}
 			if err := bindAdmin(tx, menuID, seed); err != nil {

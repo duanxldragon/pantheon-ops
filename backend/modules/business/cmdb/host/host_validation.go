@@ -103,7 +103,7 @@ func validateHostCreateRequest(req CreateHostRequest) error {
 	return validateHostLabels(req.Labels)
 }
 
-func validateHostUpdateRequest(req UpdateHostRequest) error {
+func validateUpdatedHostIdentity(req UpdateHostRequest) error {
 	if req.Hostname != nil {
 		if *req.Hostname == "" {
 			return errors.New("business.cmdb.host.hostnameRequired")
@@ -128,6 +128,13 @@ func validateHostUpdateRequest(req UpdateHostRequest) error {
 			return errors.New("common.param_invalid")
 		}
 	}
+	if req.SSHPort != nil {
+		return validateHostSSHPort(*req.SSHPort, false)
+	}
+	return nil
+}
+
+func validateUpdatedHostMetadata(req UpdateHostRequest) error {
 	if req.OSVersion != nil && len(*req.OSVersion) > maxOSVersionLength {
 		return errors.New("common.param_invalid")
 	}
@@ -137,24 +144,26 @@ func validateHostUpdateRequest(req UpdateHostRequest) error {
 	if req.Remark != nil && len(*req.Remark) > maxRemarkLength {
 		return errors.New("common.param_invalid")
 	}
-	if req.SSHPort != nil {
-		if err := validateHostSSHPort(*req.SSHPort, false); err != nil {
-			return err
-		}
-	}
 	if req.CPUCores != nil && *req.CPUCores < 0 {
 		return errors.New("common.param_invalid")
 	}
-	if req.MemoryGB != nil && (!isFiniteNonNegative(*req.MemoryGB)) {
+	if req.MemoryGB != nil && !isFiniteNonNegative(*req.MemoryGB) {
 		return errors.New("common.param_invalid")
 	}
-	if req.DiskGB != nil && (!isFiniteNonNegative(*req.DiskGB)) {
+	if req.DiskGB != nil && !isFiniteNonNegative(*req.DiskGB) {
 		return errors.New("common.param_invalid")
 	}
 	if req.Labels != nil {
 		return validateHostLabels(*req.Labels)
 	}
 	return nil
+}
+
+func validateHostUpdateRequest(req UpdateHostRequest) error {
+	if err := validateUpdatedHostIdentity(req); err != nil {
+		return err
+	}
+	return validateUpdatedHostMetadata(req)
 }
 
 func validateHostIP(value string) error {

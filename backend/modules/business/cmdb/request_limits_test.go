@@ -46,6 +46,15 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 		t.Fatalf("remote request limit declarations must match real routes: %v", err)
 	}
 	snapshot := requestlimits.Snapshot()
+	assertHostRemoteRequestLimits(t, snapshot, limits)
+	assertBatchRequestLimits(t, snapshot)
+	assertScriptRequestLimits(t, snapshot, limits)
+	assertScheduleRequestLimits(t, snapshot)
+	assertAgentRequestLimits(t, snapshot)
+}
+
+func assertHostRemoteRequestLimits(t *testing.T, snapshot map[requestlimits.Route]requestlimits.Policy, limits remoteaccess.Limits) {
+	t.Helper()
 	upload := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostFileUploadPath}]
 	if upload.MaxBodyBytes != limits.MaxUploadBytes || upload.Timeout != limits.FileTransferTimeout {
 		t.Fatalf("unexpected upload policy: %+v", upload)
@@ -70,12 +79,20 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	if historyPolicy.Timeout <= 0 {
 		t.Fatalf("unexpected history policy: %+v", historyPolicy)
 	}
+}
+
+func assertBatchRequestLimits(t *testing.T, snapshot map[requestlimits.Route]requestlimits.Policy) {
+	t.Helper()
 	for _, path := range []string{cmdbHostBatchCommandsPath, cmdbHostBatchInspectionsPath} {
 		policy := snapshot[requestlimits.Route{Method: "POST", Template: path}]
 		if policy.MaxBodyBytes != 64<<10 || policy.Timeout != batch.MaxRequestDuration {
 			t.Fatalf("unexpected batch policy for %s: %+v", path, policy)
 		}
 	}
+}
+
+func assertScriptRequestLimits(t *testing.T, snapshot map[requestlimits.Route]requestlimits.Policy, limits remoteaccess.Limits) {
+	t.Helper()
 	for _, route := range []requestlimits.Route{
 		{Method: "GET", Template: cmdbScriptsRoutePath},
 		{Method: "GET", Template: cmdbScriptDetailRoutePath},
@@ -97,6 +114,10 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbHostScriptInspectRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout != script.MaxInspectionRequestDuration {
 		t.Fatalf("unexpected script inspection policy: %+v", policy)
 	}
+}
+
+func assertScheduleRequestLimits(t *testing.T, snapshot map[requestlimits.Route]requestlimits.Policy) {
+	t.Helper()
 	for _, route := range []requestlimits.Route{
 		{Method: "GET", Template: cmdbSchedulesRoutePath},
 		{Method: "GET", Template: cmdbScheduleDetailRoutePath},
@@ -122,6 +143,10 @@ func TestRemoteRequestLimitsMatchRegisteredRoutes(t *testing.T) {
 	if policy := snapshot[requestlimits.Route{Method: "POST", Template: cmdbScheduleRunRoutePath}]; policy.MaxBodyBytes != 64<<10 || policy.Timeout < schedule.MaxRunRequestDuration {
 		t.Fatalf("unexpected schedule run policy: %+v", policy)
 	}
+}
+
+func assertAgentRequestLimits(t *testing.T, snapshot map[requestlimits.Route]requestlimits.Policy) {
+	t.Helper()
 	for _, route := range []requestlimits.Route{
 		{Method: "GET", Template: cmdbAgentsRoutePath},
 		{Method: "GET", Template: cmdbAgentDetailRoutePath},

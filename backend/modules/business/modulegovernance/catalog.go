@@ -233,25 +233,25 @@ func FindModule(id string) (ModuleDescriptor, bool) {
 	return ModuleDescriptor{}, false
 }
 
-// ValidateCatalog checks uniqueness, non-empty IDs and dependency references.
-func ValidateCatalog() error {
-	seen := make(map[string]struct{}, len(catalog))
-	for _, d := range catalog {
-		id := strings.TrimSpace(d.ID)
-		if id == "" || id != d.ID {
-			return ErrInvalidCatalog
-		}
-		if _, dup := seen[id]; dup {
-			return ErrInvalidCatalog
-		}
-		seen[id] = struct{}{}
-		if strings.TrimSpace(d.Name) == "" || strings.TrimSpace(d.Category) == "" || strings.TrimSpace(d.Scope) == "" {
-			return ErrInvalidCatalog
-		}
-		if d.Category == CategoryInternal && d.CanDisable {
-			return ErrInvalidCatalog
-		}
+func validateCatalogEntry(d ModuleDescriptor, seen map[string]struct{}) error {
+	id := strings.TrimSpace(d.ID)
+	if id == "" || id != d.ID {
+		return ErrInvalidCatalog
 	}
+	if _, dup := seen[id]; dup {
+		return ErrInvalidCatalog
+	}
+	seen[id] = struct{}{}
+	if strings.TrimSpace(d.Name) == "" || strings.TrimSpace(d.Category) == "" || strings.TrimSpace(d.Scope) == "" {
+		return ErrInvalidCatalog
+	}
+	if d.Category == CategoryInternal && d.CanDisable {
+		return ErrInvalidCatalog
+	}
+	return nil
+}
+
+func validateCatalogDependencies(seen map[string]struct{}) error {
 	for _, d := range catalog {
 		for _, dep := range append(append([]string{}, d.RequiredModules...), d.OptionalModules...) {
 			if _, ok := seen[dep]; !ok {
@@ -260,6 +260,17 @@ func ValidateCatalog() error {
 		}
 	}
 	return nil
+}
+
+// ValidateCatalog checks uniqueness, non-empty IDs and dependency references.
+func ValidateCatalog() error {
+	seen := make(map[string]struct{}, len(catalog))
+	for _, d := range catalog {
+		if err := validateCatalogEntry(d, seen); err != nil {
+			return err
+		}
+	}
+	return validateCatalogDependencies(seen)
 }
 
 // VisibleCatalog returns only user-facing modules in stable ID order.

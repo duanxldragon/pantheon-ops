@@ -55,7 +55,7 @@ func (h *Handler) Execute(c *gin.Context) {
 		common.Fail(c, common.CodeError, "request.failed")
 		return
 	}
-	scope, ok := remote.AuthorizeHost(c)
+	scope, reqCtx, ok := remote.AuthorizeHost(c)
 	if !ok {
 		return
 	}
@@ -64,7 +64,7 @@ func (h *Handler) Execute(c *gin.Context) {
 		common.Fail(c, common.CodeParamInvalid, remote.MsgParamInvalid)
 		return
 	}
-	resp, err := h.service.Execute(scope.Context, scope.TenantID, scope.UserID, scope.HostID, req, common.GetDataScope(c))
+	resp, err := h.service.Execute(reqCtx, scope.TenantID, scope.UserID, scope.HostID, req, common.GetDataScope(c))
 	if err != nil {
 		failCommandError(c, err)
 		return
