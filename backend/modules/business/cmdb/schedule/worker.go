@@ -326,14 +326,29 @@ func (s *Service) runHost(
 		result, key := outcomeForError(err)
 		return HostResult{HostID: hostID, Result: result, ErrorKey: key}
 	}
-	started := time.Now()
-	if scriptRow.Kind == script.KindCommand {
-		return s.runHostCommand(ctx, job, scriptRow, actorID, hostID, params, dataScope, started)
+	target := hostExecutionTarget{
+		job: job, scriptRow: scriptRow, actorID: actorID, hostID: hostID,
+		params: params, dataScope: dataScope, started: time.Now(),
 	}
-	return s.runHostInspection(ctx, job, scriptRow, actorID, hostID, params, dataScope, started)
+	if scriptRow.Kind == script.KindCommand {
+		return s.runHostCommand(ctx, target)
+	}
+	return s.runHostInspection(ctx, target)
 }
 
-func (s *Service) runHostCommand(ctx context.Context, job *Job, scriptRow *script.Response, actorID, hostID uint64, params map[string]interface{}, dataScope *common.DataScopeReq, started time.Time) HostResult {
+type hostExecutionTarget struct {
+	job       *Job
+	scriptRow *script.Response
+	actorID   uint64
+	hostID    uint64
+	params    map[string]interface{}
+	dataScope *common.DataScopeReq
+	started   time.Time
+}
+
+func (s *Service) runHostCommand(ctx context.Context, target hostExecutionTarget) HostResult {
+	job, scriptRow, actorID, hostID := target.job, target.scriptRow, target.actorID, target.hostID
+	params, dataScope, started := target.params, target.dataScope, target.started
 	resp, err := s.scripts.RunCommand(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
 	elapsed := time.Since(started).Milliseconds()
 	if err != nil {
@@ -364,7 +379,9 @@ func (s *Service) runHostCommand(ctx context.Context, job *Job, scriptRow *scrip
 	return item
 }
 
-func (s *Service) runHostInspection(ctx context.Context, job *Job, scriptRow *script.Response, actorID, hostID uint64, params map[string]interface{}, dataScope *common.DataScopeReq, started time.Time) HostResult {
+func (s *Service) runHostInspection(ctx context.Context, target hostExecutionTarget) HostResult {
+	job, scriptRow, actorID, hostID := target.job, target.scriptRow, target.actorID, target.hostID
+	params, dataScope, started := target.params, target.dataScope, target.started
 	resp, err := s.scripts.RunInspection(ctx, job.TenantID, actorID, hostID, scriptRow.ID, params, dataScope)
 	elapsed := time.Since(started).Milliseconds()
 	if err != nil {
@@ -688,7 +705,7 @@ func (s *Service) advanceDueJob(ctx context.Context, job *Job, jobNow time.Time,
 	return &fresh, true
 }
 
-func (s *Service) createDueRun(ctx context.Context, job *Job, fresh *Job, jobNow time.Time, version uint64) (*Run, bool) {
+func (s *Service) createDueRun(ctx context.Context, job, fresh *Job, jobNow time.Time, version uint64) (*Run, bool) {
 	scheduledFor := jobNow
 	if job.NextFireAt != nil {
 		scheduledFor = job.NextFireAt.UTC()
