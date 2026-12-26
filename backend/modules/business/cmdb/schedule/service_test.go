@@ -236,10 +236,8 @@ func mustCreateSchedule(t *testing.T, svc *Service, tenantID, userID uint64, req
 	return resp
 }
 
-func TestScheduleCreateValidationAndIsolation(t *testing.T) {
-	svc, _, hosts, _ := newScheduleTestService(t)
-	ctx := tenantCtx(3)
-
+func assertScheduleCreateValidationFailures(t *testing.T, svc *Service, ctx context.Context) {
+	t.Helper()
 	failCases := []struct {
 		name string
 		edit func(*Request)
@@ -291,6 +289,12 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	if err := svc.db.Model(&Job{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("jobs persisted after validation failures = %d, err=%v", count, err)
 	}
+}
+
+func TestScheduleCreateValidationAndIsolation(t *testing.T) {
+	svc, _, hosts, _ := newScheduleTestService(t)
+	ctx := tenantCtx(3)
+	assertScheduleCreateValidationFailures(t, svc, ctx)
 	// Params oversized with a declared string parameter and valid schema.
 	oversize := validScheduleRequest()
 	oversize.ScriptID = 2
@@ -347,6 +351,57 @@ func TestScheduleCreateValidationAndIsolation(t *testing.T) {
 	}
 }
 
+func assertScheduleToggleCursorRules(t *testing.T, svc *Service, ctx context.Context, jobID uint64, clock *testClock) {
+	t.Helper()
+	// Disabling clears the cursor; enabling recomputes it.
+	disabled, err := svc.SetEnabled(ctx, 3, 9, jobID, false)
+	if err != nil {
+		t.Fatalf("disable job: %v", err)
+	}
+	if disabled.Enabled || disabled.NextFireAt != nil || disabled.UpdatedBy != "9" {
+		t.Fatalf("unexpected disabled job: %+v", disabled)
+	}
+	disabledAgain, err := svc.SetEnabled(ctx, 3, 10, jobID, false)
+	if err != nil || disabledAgain.UpdatedBy != "9" {
+		t.Fatalf("idempotent disable = %+v err=%v", disabledAgain, err)
+	}
+	clock.Set(time.Date(2026, 12, 21, 10, 8, 0, 0, time.UTC))
+	enabled, err := svc.SetEnabled(ctx, 3, 9, jobID, true)
+	if err != nil {
+		t.Fatalf("enable job: %v", err)
+	}
+	if !enabled.Enabled || enabled.NextFireAt == nil || *enabled.NextFireAt != "2026-12-22T01:00:00Z" {
+		t.Fatalf("unexpected enabled job: %+v", enabled)
+	}
+}
+
+func assertScheduleUpdateConflictsAndTenant(t *testing.T, svc *Service, ctx context.Context, jobID uint64, req Request) {
+	t.Helper()
+	// Duplicate name on update is rejected without changing the row.
+	dup := validScheduleRequest()
+	dup.Name = "daily-uptime"
+	if _, err := svc.Create(ctx, 3, 7, dup, nil); err != nil {
+		t.Fatalf("create duplicate-name peer: %v", err)
+	}
+	renameConflict := validScheduleRequest()
+	renameConflict.Name = "daily-uptime"
+	if _, err := svc.Update(ctx, 3, 8, jobID, renameConflict, nil); err == nil || err.Error() != keyNameExists {
+		t.Fatalf("update duplicate name error = %v, want nameExists", err)
+	}
+	// Disabled job update keeps NextFireAt nil.
+	offReq := validScheduleRequest()
+	offReq.Name = "disabled-job"
+	offReq.Enabled = false
+	off, err := svc.Create(ctx, 3, 7, offReq, nil)
+	if err != nil || off.Enabled || off.NextFireAt != nil {
+		t.Fatalf("create disabled job = %+v err=%v", off, err)
+	}
+	// Updating a job in another tenant is not found.
+	if _, err := svc.Update(ctx, 4, 9, jobID, req, nil); err == nil || err.Error() != keyNotFound {
+		t.Fatalf("cross-tenant update error = %v, want notFound", err)
+	}
+}
+
 func TestScheduleUpdateCursorAndStateTransitions(t *testing.T) {
 	svc, _, _, clock := newScheduleTestService(t)
 	ctx := tenantCtx(3)
@@ -378,69 +433,12 @@ func TestScheduleUpdateCursorAndStateTransitions(t *testing.T) {
 		t.Fatalf("unexpected cron update: %+v", updated)
 	}
 
-	// Disabling clears the cursor; enabling recomputes it.
-	disabled, err := svc.SetEnabled(ctx, 3, 9, job.ID, false)
-	if err != nil {
-		t.Fatalf("disable job: %v", err)
-	}
-	if disabled.Enabled || disabled.NextFireAt != nil || disabled.UpdatedBy != "9" {
-		t.Fatalf("unexpected disabled job: %+v", disabled)
-	}
-	disabledAgain, err := svc.SetEnabled(ctx, 3, 10, job.ID, false)
-	if err != nil || disabledAgain.UpdatedBy != "9" {
-		t.Fatalf("idempotent disable = %+v err=%v", disabledAgain, err)
-	}
-	clock.Set(time.Date(2026, 12, 21, 10, 8, 0, 0, time.UTC))
-	enabled, err := svc.SetEnabled(ctx, 3, 9, job.ID, true)
-	if err != nil {
-		t.Fatalf("enable job: %v", err)
-	}
-	if !enabled.Enabled || enabled.NextFireAt == nil || *enabled.NextFireAt != "2026-12-22T01:00:00Z" {
-		t.Fatalf("unexpected enabled job: %+v", enabled)
-	}
-
-	// Duplicate name on update is rejected without changing the row.
-	dup := validScheduleRequest()
-	dup.Name = "daily-uptime"
-	if _, err := svc.Create(ctx, 3, 7, dup, nil); err != nil {
-		t.Fatalf("create duplicate-name peer: %v", err)
-	}
-	renameConflict := validScheduleRequest()
-	renameConflict.Name = "daily-uptime"
-	if _, err := svc.Update(ctx, 3, 8, job.ID, renameConflict, nil); err == nil || err.Error() != keyNameExists {
-		t.Fatalf("update duplicate name error = %v, want nameExists", err)
-	}
-	// Disabled job update keeps NextFireAt nil.
-	offReq := validScheduleRequest()
-	offReq.Name = "disabled-job"
-	offReq.Enabled = false
-	off, err := svc.Create(ctx, 3, 7, offReq, nil)
-	if err != nil || off.Enabled || off.NextFireAt != nil {
-		t.Fatalf("create disabled job = %+v err=%v", off, err)
-	}
-	// Updating a job in another tenant is not found.
-	if _, err := svc.Update(ctx, 4, 9, job.ID, req, nil); err == nil || err.Error() != keyNotFound {
-		t.Fatalf("cross-tenant update error = %v, want notFound", err)
-	}
+	assertScheduleToggleCursorRules(t, svc, ctx, job.ID, clock)
+	assertScheduleUpdateConflictsAndTenant(t, svc, ctx, job.ID, req)
 }
 
-func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
-	svc, scripts, _, _ := newScheduleTestService(t)
-	ctx := tenantCtx(3)
-	scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 9}
-	job := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
-
-	run, err := svc.RunNow(ctx, 3, 7, job.ID, scope)
-	if err != nil {
-		t.Fatalf("run now: %v", err)
-	}
-	if run.Status != StatusSuccess || run.TriggerSource != TriggerManual || run.HostCount != 2 || run.SuccessCount != 2 || run.FailedCount != 0 || len(run.HostResults) != 2 {
-		t.Fatalf("unexpected successful run: %+v", run)
-	}
-	if run.HostResults[0].HostID != 10 || run.HostResults[1].HostID != 11 ||
-		run.HostResults[0].Result != remoteaccess.ResultSuccess || run.HostResults[0].RecordID == 0 {
-		t.Fatalf("unexpected host results: %+v", run.HostResults)
-	}
+func verifyScheduleRunMetadata(t *testing.T, svc *Service, scripts *scheduleFakeScripts, job *Response, scope *common.DataScopeReq, run *RunResponse) {
+	t.Helper()
 	var stored Run
 	if err := svc.db.Where("id = ?", run.ID).First(&stored).Error; err != nil {
 		t.Fatalf("load stored run: %v", err)
@@ -466,7 +464,10 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 		t.Fatalf("unexpected script calls: %+v", scripts.command)
 	}
 	scripts.mu.Unlock()
+}
 
+func assertSchedulePartialAndFailedRuns(t *testing.T, svc *Service, scripts *scheduleFakeScripts, ctx context.Context, jobID uint64) {
+	t.Helper()
 	// One host succeeds and one fails -> partial metadata.
 	scripts.mu.Lock()
 	scripts.commandFunc = func(_ context.Context, _, _, hostID, _ uint64, _ map[string]interface{}, _ *common.DataScopeReq) (*script.CommandRunResponse, error) {
@@ -476,7 +477,7 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 		return &script.CommandRunResponse{ID: 77, HostID: hostID, Result: remoteaccess.ResultSuccess, ExitCode: 0, Stdout: "RAW-SECRET-OUTPUT", OutputBytes: 4, DurationMs: 3}, nil
 	}
 	scripts.mu.Unlock()
-	partial, err := svc.RunNow(ctx, 3, 7, job.ID, nil)
+	partial, err := svc.RunNow(ctx, 3, 7, jobID, nil)
 	if err != nil {
 		t.Fatalf("partial run: %v", err)
 	}
@@ -484,21 +485,19 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 		partial.HostResults[1].Result != remoteaccess.ResultFailed || partial.HostResults[1].ErrorKey != remoteaccess.KeyNetworkFailed {
 		t.Fatalf("unexpected partial run: %+v", partial)
 	}
-
 	// All hosts fail -> failed.
 	scripts.mu.Lock()
 	scripts.commandFunc = func(_ context.Context, _, _, _, _ uint64, _ map[string]interface{}, _ *common.DataScopeReq) (*script.CommandRunResponse, error) {
 		return nil, remoteaccess.ErrCommandInvalid
 	}
 	scripts.mu.Unlock()
-	failed, err := svc.RunNow(ctx, 3, 7, job.ID, nil)
+	failed, err := svc.RunNow(ctx, 3, 7, jobID, nil)
 	if err != nil {
 		t.Fatalf("failed run: %v", err)
 	}
 	if failed.Status != StatusFailed || failed.SuccessCount != 0 || failed.FailedCount != 2 || failed.ErrorKey != remoteaccess.KeyCommandInvalid {
 		t.Fatalf("unexpected failed run: %+v", failed)
 	}
-
 	// Config-level failure (script disabled after job creation) records a
 	// failed run and does not call the executor.
 	scripts.mu.Lock()
@@ -506,7 +505,7 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 	scripts.scripts[1].Status = script.StatusDisabled
 	scripts.mu.Unlock()
 	before, _ := scripts.calls()
-	configFailed, err := svc.RunNow(ctx, 3, 7, job.ID, nil)
+	configFailed, err := svc.RunNow(ctx, 3, 7, jobID, nil)
 	if err != nil {
 		t.Fatalf("config failure run: %v", err)
 	}
@@ -514,22 +513,47 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 	if configFailed.Status != StatusFailed || configFailed.ErrorKey != script.KeyDisabled || configFailed.FailedCount != 2 || after != before {
 		t.Fatalf("unexpected config failure run: %+v calls before=%d after=%d", configFailed, before, after)
 	}
+}
 
+func assertScheduleBusyLease(t *testing.T, svc *Service, scripts *scheduleFakeScripts, ctx context.Context, jobID uint64) {
+	t.Helper()
 	// A held lease makes run-now busy.
 	scripts.mu.Lock()
 	scripts.scripts[1].Status = script.StatusActive
 	scripts.mu.Unlock()
-	if _, _, err := svc.claimLease(ctx, job.ID, svc.now()); err != nil {
+	if _, _, err := svc.claimLease(ctx, jobID, svc.now()); err != nil {
 		t.Fatalf("claim lease for busy check: %v", err)
 	}
-	if _, err := svc.RunNow(ctx, 3, 7, job.ID, nil); err == nil || err.Error() != keyBusy {
+	if _, err := svc.RunNow(ctx, 3, 7, jobID, nil); err == nil || err.Error() != keyBusy {
 		t.Fatalf("busy run-now error = %v, want busy", err)
 	}
-	lease = Lease{}
-	if err := svc.db.Where("job_id = ?", job.ID).First(&lease).Error; err != nil {
+	var lease Lease
+	if err := svc.db.Where("job_id = ?", jobID).First(&lease).Error; err != nil {
 		t.Fatal(err)
 	}
-	svc.releaseLease(ctx, job.ID, lease.LeaseVersion, svc.now())
+	svc.releaseLease(ctx, jobID, lease.LeaseVersion, svc.now())
+}
+
+func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
+	svc, scripts, _, _ := newScheduleTestService(t)
+	ctx := tenantCtx(3)
+	scope := &common.DataScopeReq{Mode: common.DataScopeModeDept, DeptID: 9}
+	job := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
+
+	run, err := svc.RunNow(ctx, 3, 7, job.ID, scope)
+	if err != nil {
+		t.Fatalf("run now: %v", err)
+	}
+	if run.Status != StatusSuccess || run.TriggerSource != TriggerManual || run.HostCount != 2 || run.SuccessCount != 2 || run.FailedCount != 0 || len(run.HostResults) != 2 {
+		t.Fatalf("unexpected successful run: %+v", run)
+	}
+	if run.HostResults[0].HostID != 10 || run.HostResults[1].HostID != 11 ||
+		run.HostResults[0].Result != remoteaccess.ResultSuccess || run.HostResults[0].RecordID == 0 {
+		t.Fatalf("unexpected host results: %+v", run.HostResults)
+	}
+	verifyScheduleRunMetadata(t, svc, scripts, job, scope, run)
+	assertSchedulePartialAndFailedRuns(t, svc, scripts, ctx, job.ID)
+	assertScheduleBusyLease(t, svc, scripts, ctx, job.ID)
 
 	// Inspection script returns fixed summary counts only.
 	inspectReq := validScheduleRequest()
@@ -546,59 +570,55 @@ func TestScheduleRunNowMetadataOnlyAndOutcomes(t *testing.T) {
 	}
 }
 
-func TestScheduleLeaseSingleFlightRenewalAndFencing(t *testing.T) {
-	svcA, scripts, hosts, clock := newScheduleTestService(t)
-	svcB := NewService(svcA.db, scripts, hosts)
-	svcB.now = clock.Now
-	svcB.leaseSeconds = 60
-	svcB.instanceID = "instance-b"
-	ctx := tenantCtx(3)
-	job := mustCreateSchedule(t, svcA, 3, 7, validScheduleRequest())
-
+func verifyScheduleLeaseClaimRenewAndFencing(t *testing.T, svcA, svcB *Service, ctx context.Context, jobID uint64, clock *testClock) {
+	t.Helper()
 	now := clock.Now()
-	versionA, claimed, err := svcA.claimLease(ctx, job.ID, now)
+	versionA, claimed, err := svcA.claimLease(ctx, jobID, now)
 	if err != nil || !claimed || versionA == 0 {
 		t.Fatalf("claim A = %d %v %v", versionA, claimed, err)
 	}
-	if _, claimedB, err := svcB.claimLease(ctx, job.ID, now); err != nil || claimedB {
+	if _, claimedB, err := svcB.claimLease(ctx, jobID, now); err != nil || claimedB {
 		t.Fatalf("claim B while held = %v %v, want false", claimedB, err)
 	}
 	clock.Add(20 * time.Second)
-	if ok, err := svcA.renewLease(ctx, job.ID, versionA, clock.Now()); err != nil || !ok {
+	if ok, err := svcA.renewLease(ctx, jobID, versionA, clock.Now()); err != nil || !ok {
 		t.Fatalf("renew A = %v %v, want true", ok, err)
 	}
 	clock.Add(65 * time.Second) // A's renewed lease expires at t+80s, now t+85s
-	versionB, claimedB, err := svcB.claimLease(ctx, job.ID, clock.Now())
+	versionB, claimedB, err := svcB.claimLease(ctx, jobID, clock.Now())
 	if err != nil || !claimedB || versionB <= versionA {
 		t.Fatalf("expired lease takeover = %d %v %v", versionB, claimedB, err)
 	}
-	if ok, _ := svcA.renewLease(ctx, job.ID, versionA, clock.Now()); ok {
+	if ok, _ := svcA.renewLease(ctx, jobID, versionA, clock.Now()); ok {
 		t.Fatal("stale holder renewed after fencing takeover")
 	}
 	// Stale holder release must not free B's lease.
-	svcA.releaseLease(ctx, job.ID, versionA, clock.Now())
+	svcA.releaseLease(ctx, jobID, versionA, clock.Now())
 	var lease Lease
-	if err := svcA.db.Where("job_id = ?", job.ID).First(&lease).Error; err != nil || lease.Holder != "instance-b" || lease.LeaseVersion != versionB {
+	if err := svcA.db.Where("job_id = ?", jobID).First(&lease).Error; err != nil || lease.Holder != "instance-b" || lease.LeaseVersion != versionB {
 		t.Fatalf("stale release disturbed holder B: %+v err=%v", lease, err)
 	}
-	if ok, err := svcB.renewLease(ctx, job.ID, versionB, clock.Now()); err != nil || !ok {
+	if ok, err := svcB.renewLease(ctx, jobID, versionB, clock.Now()); err != nil || !ok {
 		t.Fatalf("renew B = %v %v", ok, err)
 	}
-	svcB.releaseLease(ctx, job.ID, versionB, clock.Now())
-	if err := svcA.db.Where("job_id = ?", job.ID).First(&lease).Error; err != nil || lease.Holder != "" {
+	svcB.releaseLease(ctx, jobID, versionB, clock.Now())
+	if err := svcA.db.Where("job_id = ?", jobID).First(&lease).Error; err != nil || lease.Holder != "" {
 		t.Fatalf("lease B not released: %+v err=%v", lease, err)
 	}
+}
 
+func verifyScheduleOrphanRunReconciliation(t *testing.T, svcA *Service, ctx context.Context, jobID uint64, now time.Time) {
+	t.Helper()
 	// A running row left behind when a new lease is claimed is reconciled as
 	// failed/leaseLost instead of staying stuck.
 	orphan := Run{
-		TenantID: 3, JobID: job.ID, TriggerSource: TriggerCron, FireInstance: "crafted-orphan",
+		TenantID: 3, JobID: jobID, TriggerSource: TriggerCron, FireInstance: "crafted-orphan",
 		Status: StatusRunning, HostCount: 1, StartedAt: now,
 	}
 	if err := svcA.db.Create(&orphan).Error; err != nil {
 		t.Fatalf("create orphan run: %v", err)
 	}
-	if _, claimed, err := svcA.claimLease(ctx, job.ID, clock.Now()); err != nil || !claimed {
+	if _, claimed, err := svcA.claimLease(ctx, jobID, svcA.now()); err != nil || !claimed {
 		t.Fatalf("reclaim lease: %v %v", claimed, err)
 	}
 	var reconciled Run
@@ -609,12 +629,25 @@ func TestScheduleLeaseSingleFlightRenewalAndFencing(t *testing.T) {
 		t.Fatalf("orphan run not reconciled: %+v", reconciled)
 	}
 	var orphanJob Job
-	if err := svcA.db.Where("id = ?", job.ID).First(&orphanJob).Error; err != nil {
+	if err := svcA.db.Where("id = ?", jobID).First(&orphanJob).Error; err != nil {
 		t.Fatal(err)
 	}
 	if orphanJob.LastRunID != orphan.ID || orphanJob.LastRunStatus != StatusFailed || orphanJob.LastErrorKey != keyLeaseLost {
 		t.Fatalf("orphan reconciliation did not update job summary: %+v", orphanJob)
 	}
+}
+
+func TestScheduleLeaseSingleFlightRenewalAndFencing(t *testing.T) {
+	svcA, scripts, hosts, clock := newScheduleTestService(t)
+	svcB := NewService(svcA.db, scripts, hosts)
+	svcB.now = clock.Now
+	svcB.leaseSeconds = 60
+	svcB.instanceID = "instance-b"
+	ctx := tenantCtx(3)
+	job := mustCreateSchedule(t, svcA, 3, 7, validScheduleRequest())
+	now := clock.Now()
+	verifyScheduleLeaseClaimRenewAndFencing(t, svcA, svcB, ctx, job.ID, clock)
+	verifyScheduleOrphanRunReconciliation(t, svcA, ctx, job.ID, now)
 }
 
 func TestScheduleFinalizeFencingDoesNotOverwriteTakeover(t *testing.T) {
@@ -830,10 +863,8 @@ func TestScheduleLeaseLossCancelsInFlightRun(t *testing.T) {
 	}
 }
 
-func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
-	svc, scripts, _, clock := newScheduleTestService(t)
-	ctx := tenantCtx(3)
-	job := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
+func assertScheduleDueProcessFirstRun(t *testing.T, svc *Service, ctx context.Context, jobID uint64, clock *testClock) {
+	t.Helper()
 	if processed, err := svc.ProcessDue(ctx); err != nil || processed != 0 {
 		t.Fatalf("not-yet-due ProcessDue = %d %v, want 0", processed, err)
 	}
@@ -843,7 +874,7 @@ func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
 		t.Fatalf("due ProcessDue = %d %v, want 1", processed, err)
 	}
 	var stored Job
-	if err := svc.db.Where("id = ?", job.ID).First(&stored).Error; err != nil {
+	if err := svc.db.Where("id = ?", jobID).First(&stored).Error; err != nil {
 		t.Fatal(err)
 	}
 	if stored.NextFireAt == nil || stored.NextFireAt.UTC().Format(time.RFC3339) != "2026-12-21T10:10:00Z" {
@@ -853,13 +884,20 @@ func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
 		t.Fatalf("job summary after due run = %+v", stored)
 	}
 	var runs []Run
-	if err := svc.db.Where("job_id = ?", job.ID).Order("id asc").Find(&runs).Error; err != nil || len(runs) != 1 {
+	if err := svc.db.Where("job_id = ?", jobID).Order("id asc").Find(&runs).Error; err != nil || len(runs) != 1 {
 		t.Fatalf("runs after due = %+v err=%v", runs, err)
 	}
 	if runs[0].TriggerSource != TriggerCron || runs[0].ScheduledFor == nil ||
 		runs[0].ScheduledFor.UTC().Format(time.RFC3339) != "2026-12-21T10:05:00Z" || runs[0].Status != StatusSuccess {
 		t.Fatalf("unexpected cron run: %+v", runs[0])
 	}
+}
+
+func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
+	svc, scripts, _, clock := newScheduleTestService(t)
+	ctx := tenantCtx(3)
+	job := mustCreateSchedule(t, svc, 3, 7, validScheduleRequest())
+	assertScheduleDueProcessFirstRun(t, svc, ctx, job.ID, clock)
 
 	// Missed fires are coalesced: next cursor advances from now, not from the
 	// old scheduled point.
@@ -867,6 +905,7 @@ func TestScheduleProcessDueAdvancesCursorAndIsIdempotent(t *testing.T) {
 	if processed, err := svc.ProcessDue(ctx); err != nil || processed != 1 {
 		t.Fatalf("misfire ProcessDue = %d %v, want 1", processed, err)
 	}
+	var stored Job
 	if err := svc.db.Where("id = ?", job.ID).First(&stored).Error; err != nil {
 		t.Fatal(err)
 	}

@@ -238,6 +238,12 @@ func TestCreateSessionBindingConcurrencyAndMissingCredential(t *testing.T) {
 	if resp.SessionID == "" || resp.HostID != 5 || resp.State != StatePending || resp.WebSocketPath == "" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
+	verifyWebShellCreateBinding(t, service, provider, resolver, sink, ctx, resp)
+	verifyWebShellInactiveCredential(t, ctx, provider)
+}
+
+func verifyWebShellCreateBinding(t *testing.T, service *Service, provider *wsProvider, resolver *wsHostResolver, sink *wsEventSink, ctx context.Context, resp *CreateSessionResponse) {
+	t.Helper()
 	provider.mu.Lock()
 	if len(provider.targets) != 1 || provider.targets[0].CredentialRefID != 11 || provider.targets[0].HostKeyFingerprint != "SHA256:trusted" {
 		t.Fatalf("unexpected provider target: %+v", provider.targets)
@@ -246,7 +252,6 @@ func TestCreateSessionBindingConcurrencyAndMissingCredential(t *testing.T) {
 		t.Fatalf("unexpected provider options: %+v", provider.opts)
 	}
 	provider.mu.Unlock()
-
 	if _, err := service.CreateSession(ctx, 3, 7, 5, &common.DataScopeReq{}); !errors.Is(err, ErrTooManySessions) {
 		t.Fatalf("second session = %v, want tooManySessions", err)
 	}
@@ -262,7 +267,10 @@ func TestCreateSessionBindingConcurrencyAndMissingCredential(t *testing.T) {
 	if created.Actor != "7" || created.HostID != 5 || created.TenantID != 3 {
 		t.Fatalf("unexpected created event: %+v", created)
 	}
+}
 
+func verifyWebShellInactiveCredential(t *testing.T, ctx context.Context, provider *wsProvider) {
+	t.Helper()
 	provider.openErr = remoteaccess.ErrCredentialInactive
 	service2, provider2, _, sink2 := newTestWSFixture(t, remoteaccess.DefaultLimits())
 	provider2.openErr = provider.openErr

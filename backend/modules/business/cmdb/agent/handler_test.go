@@ -139,13 +139,17 @@ func newAgentHandlerTestService(t *testing.T) *Service {
 	return service
 }
 
-func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
+func newAgentTestRouterWithHosts(t *testing.T) (*agentAuditCapture, *gin.Engine, *host.HostResponse, *host.HostResponse) {
 	service := newAgentHandlerTestService(t)
 	capture := &agentAuditCapture{}
 	engine := newAgentTestRouter(t, service, capture)
 	hostOne := createTestHost(t, service.db, 3, "handler-host-one", "10.71.0.11")
 	hostTwo := createTestHost(t, service.db, 3, "handler-host-two", "10.71.0.12")
+	return capture, engine, hostOne, hostTwo
+}
 
+func assertAgentHandlerRejectsInvalidRequests(t *testing.T, engine *gin.Engine) {
+	t.Helper()
 	// Missing identity is denied before validation or persistence.
 	_, env := doAgentRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/agents", "", "3", "")
 	if env.Code != http.StatusForbidden || env.Message != msgPermissionDeny {
@@ -165,8 +169,12 @@ func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusBadRequest || env.Message != keyHostRequired {
 		t.Fatalf("host required response = %+v", env)
 	}
+}
+
+func createAgentThroughHandler(t *testing.T, engine *gin.Engine, capture *agentAuditCapture, hostOne *host.HostResponse) Response {
+	t.Helper()
 	createBody := `{"name":"handler-agent","hostId":` + strconv.FormatUint(hostOne.ID, 10) + `}`
-	_, env = doAgentRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/agents", "7", "3", createBody)
+	_, env := doAgentRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/agents", "7", "3", createBody)
 	if env.Code != http.StatusOK {
 		t.Fatalf("create agent response = %+v", env)
 	}
@@ -177,8 +185,12 @@ func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if meta := capture.last(); meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeSuccess {
 		t.Fatalf("create audit metadata = %+v", meta)
 	}
-	idPath := "/api/v1/business/cmdb/agents/" + strconv.FormatUint(created.ID, 10)
-	_, env = doAgentRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
+	return created
+}
+
+func assertAgentHandlerReadUpdate(t *testing.T, engine *gin.Engine, idPath string, hostTwo *host.HostResponse) {
+	t.Helper()
+	_, env := doAgentRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("get agent response = %+v", env)
 	}
@@ -202,8 +214,12 @@ func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if updated.Name != "handler-agent-2" || updated.Token != "" {
 		t.Fatalf("unexpected updated agent = %+v", updated)
 	}
+}
+
+func assertAgentHandlerStateAndRotate(t *testing.T, engine *gin.Engine, idPath string, created Response) {
+	t.Helper()
 	// State toggle and invalid state.
-	_, env = doAgentRequest(t, engine, http.MethodPatch, idPath+"/state", "7", "3", `{"status":"paused"}`)
+	_, env := doAgentRequest(t, engine, http.MethodPatch, idPath+"/state", "7", "3", `{"status":"paused"}`)
 	if env.Code != http.StatusBadRequest || env.Message != keyStatusInvalid {
 		t.Fatalf("invalid state response = %+v", env)
 	}
@@ -226,8 +242,12 @@ func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("invalid agent id response = %+v", env)
 	}
+}
+
+func assertAgentHandlerDelete(t *testing.T, engine *gin.Engine, idPath string) {
+	t.Helper()
 	// Delete.
-	_, env = doAgentRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
+	_, env := doAgentRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("delete agent response = %+v", env)
 	}
@@ -235,6 +255,16 @@ func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusNotFound || env.Message != keyNotFound {
 		t.Fatalf("deleted agent response = %+v", env)
 	}
+}
+
+func TestAgentHandlerAuthValidationCRUDAndAudit(t *testing.T) {
+	capture, engine, hostOne, hostTwo := newAgentTestRouterWithHosts(t)
+	assertAgentHandlerRejectsInvalidRequests(t, engine)
+	created := createAgentThroughHandler(t, engine, capture, hostOne)
+	idPath := "/api/v1/business/cmdb/agents/" + strconv.FormatUint(created.ID, 10)
+	assertAgentHandlerReadUpdate(t, engine, idPath, hostTwo)
+	assertAgentHandlerStateAndRotate(t, engine, idPath, created)
+	assertAgentHandlerDelete(t, engine, idPath)
 }
 
 func TestAgentHandlerPermissionsRequireHostViewOnCreateAndUpdate(t *testing.T) {

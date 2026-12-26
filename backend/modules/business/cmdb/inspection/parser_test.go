@@ -37,6 +37,13 @@ func TestParseInspectionOutputPassWarnFailAndUnknown(t *testing.T) {
 		}
 	}
 
+	assertInspectionWarnOutput(t)
+	assertInspectionFailOutput(t)
+	assertInspectionEmptyOutput(t)
+}
+
+func assertInspectionWarnOutput(t *testing.T) {
+	t.Helper()
 	warnOutput := strings.Replace(sampleInspectionOutput, "4915200 kB", "1400000 kB", 1)
 	warnOutput = strings.Replace(warnOutput, "5120000   5120000      50%", "700000    10240000      85%", 1)
 	warnChecks, warnOverall := parseInspectionOutput(warnOutput)
@@ -46,7 +53,10 @@ func TestParseInspectionOutputPassWarnFailAndUnknown(t *testing.T) {
 	if warnChecks[2].Status != CheckStatusWarn || warnChecks[3].Status != CheckStatusWarn {
 		t.Fatalf("expected memory and disk warnings: %+v", warnChecks)
 	}
+}
 
+func assertInspectionFailOutput(t *testing.T) {
+	t.Helper()
 	failOutput := strings.Replace(sampleInspectionOutput, "4915200 kB", "400000 kB", 1)
 	failOutput = strings.Replace(failOutput, "running", "degraded\nfailed-a.service loaded failed failed A\nfailed-b.service loaded failed failed B", 1)
 	failChecks, failOverall := parseInspectionOutput(failOutput)
@@ -56,7 +66,10 @@ func TestParseInspectionOutputPassWarnFailAndUnknown(t *testing.T) {
 	if !strings.Contains(failChecks[4].Summary, "2 failed units") {
 		t.Fatalf("unexpected systemd summary: %+v", failChecks[4])
 	}
+}
 
+func assertInspectionEmptyOutput(t *testing.T) {
+	t.Helper()
 	unknownChecks, unknownOverall := parseInspectionOutput("")
 	if unknownOverall != CheckStatusUnknown || len(unknownChecks) != 5 {
 		t.Fatalf("empty output should be unknown: overall=%s checks=%+v", unknownOverall, unknownChecks)

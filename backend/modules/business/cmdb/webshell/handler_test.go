@@ -156,15 +156,8 @@ func TestCreateSessionHandlerFailsClosedAndAuthorizesHost(t *testing.T) {
 	}
 }
 
-func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
-	t.Setenv("PANTHEON_ALLOWED_ORIGINS", "")
-	limits := remoteaccess.DefaultLimits()
-	service, provider, _, sink := newTestWSFixture(t, limits)
-	ts := httptest.NewServer(newWSTestRouter(t, service))
-	t.Cleanup(ts.Close)
-	_, created := createHTTPSession(t, ts, 3, 7, 5)
-	path := fmt.Sprintf("/api/v1/business/cmdb/hosts/5/webshell/sessions/%s/ws", created.SessionID)
-
+func assertWebShellOriginRejected(t *testing.T, ts *httptest.Server, path string) {
+	t.Helper()
 	// Foreign Origin is rejected before upgrade.
 	conn, resp, err := dialWS(t, ts, path, "7", "3", "http://evil.example")
 	if err == nil {
@@ -178,9 +171,12 @@ func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
 	if env.Code != http.StatusForbidden || env.Message != KeyOriginDenied {
 		t.Fatalf("origin rejection envelope = %+v", env)
 	}
+}
 
+func assertWebShellIdentityRejected(t *testing.T, ts *httptest.Server, path string) {
+	t.Helper()
 	// Missing tenant identity rejects before upgrade.
-	conn, resp, err = dialWS(t, ts, path, "7", "", ts.URL)
+	conn, resp, err := dialWS(t, ts, path, "7", "", ts.URL)
 	if err == nil {
 		_ = conn.Close()
 		t.Fatal("missing identity unexpectedly upgraded")
@@ -188,21 +184,28 @@ func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
 	if resp == nil {
 		t.Fatalf("expected HTTP response for identity rejection: %v", err)
 	}
-	env = decodeEnvelope(t, resp)
+	env := decodeEnvelope(t, resp)
 	if env.Code != http.StatusForbidden || env.Message != "permission.denied" {
 		t.Fatalf("identity rejection envelope = %+v", env)
 	}
+}
 
+func attachWebShellAndReadReady(t *testing.T, ts *httptest.Server, path, sessionID string) *websocket.Conn {
+	t.Helper()
 	// Same-origin attach succeeds.
-	conn, _, err = dialWS(t, ts, path, "7", "3", ts.URL)
+	conn, _, err := dialWS(t, ts, path, "7", "3", ts.URL)
 	if err != nil {
 		t.Fatalf("same-origin dial: %v", err)
 	}
 	ready := readWSJSON(t, conn, 2*time.Second)
-	if ready.Type != "ready" || ready.SessionID != created.SessionID || ready.HostID != 5 {
+	if ready.Type != "ready" || ready.SessionID != sessionID || ready.HostID != 5 {
 		t.Fatalf("unexpected ready control: %+v", ready)
 	}
+	return conn
+}
 
+func assertWebShellSecondAttachRejected(t *testing.T, ts *httptest.Server, path string) {
+	t.Helper()
 	// Second attach is rejected while the session is already attached.
 	secondConn, secondResp, secondErr := dialWS(t, ts, path, "7", "3", ts.URL)
 	if secondErr == nil {
@@ -216,8 +219,10 @@ func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
 	if secondEnv.Code != http.StatusForbidden || secondEnv.Message != KeySessionUsed {
 		t.Fatalf("second attach envelope = %+v", secondEnv)
 	}
+}
 
-	shell := provider.lastSession(t)
+func assertWebShellBridgeControls(t *testing.T, conn *websocket.Conn, shell *wsShellSession) {
+	t.Helper()
 	if err := conn.WriteJSON(clientControl{Type: "input", Data: "echo hi\n"}); err != nil {
 		t.Fatalf("send input: %v", err)
 	}
@@ -246,7 +251,10 @@ func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
 	if pong.Type != "pong" {
 		t.Fatalf("unexpected pong control: %+v", pong)
 	}
+}
 
+func assertWebShellProtocolViolation(t *testing.T, conn *websocket.Conn, sink *wsEventSink, sessionID string) {
+	t.Helper()
 	// Protocol violation: error control + policy close + session cleanup.
 	if err := conn.WriteJSON(clientControl{Type: "bogus"}); err != nil {
 		t.Fatalf("send invalid control: %v", err)
@@ -260,14 +268,32 @@ func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
 		t.Fatal("expected websocket close after protocol violation")
 	}
 	violationEvent := sink.waitFor(t, func(e remoteaccess.Event) bool {
-		return e.Kind == "webshell.protocol_violation" && e.SessionID == created.SessionID
+		return e.Kind == "webshell.protocol_violation" && e.SessionID == sessionID
 	})
 	if violationEvent.ErrorKey != KeyProtocolInvalid || violationEvent.Result != remoteaccess.ResultFailed {
 		t.Fatalf("unexpected violation event: %+v", violationEvent)
 	}
 	sink.waitFor(t, func(e remoteaccess.Event) bool {
-		return e.Kind == "webshell.session_closed" && e.SessionID == created.SessionID
+		return e.Kind == "webshell.session_closed" && e.SessionID == sessionID
 	})
+}
+
+func TestAttachRejectsOriginAndAllowsOneTimeBridge(t *testing.T) {
+	t.Setenv("PANTHEON_ALLOWED_ORIGINS", "")
+	limits := remoteaccess.DefaultLimits()
+	service, provider, _, sink := newTestWSFixture(t, limits)
+	ts := httptest.NewServer(newWSTestRouter(t, service))
+	t.Cleanup(ts.Close)
+	_, created := createHTTPSession(t, ts, 3, 7, 5)
+	path := fmt.Sprintf("/api/v1/business/cmdb/hosts/5/webshell/sessions/%s/ws", created.SessionID)
+
+	assertWebShellOriginRejected(t, ts, path)
+	assertWebShellIdentityRejected(t, ts, path)
+	conn := attachWebShellAndReadReady(t, ts, path, created.SessionID)
+	assertWebShellSecondAttachRejected(t, ts, path)
+	shell := provider.lastSession(t)
+	assertWebShellBridgeControls(t, conn, shell)
+	assertWebShellProtocolViolation(t, conn, sink, created.SessionID)
 }
 
 func TestParseClientControlStrict(t *testing.T) {

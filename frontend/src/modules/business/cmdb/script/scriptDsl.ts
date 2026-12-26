@@ -310,32 +310,40 @@ function validateParamRange(type: ScriptParameterType, min?: number, max?: numbe
   return true;
 }
 
+function validateParameterDef(def: ScriptParameterDef, seen: Set<string>): string | null {
+  const invalid = 'business.cmdb.script.parametersInvalid';
+  const key = def.key.trim();
+  const type = def.type;
+  if (!SCRIPT_PARAM_KEY_PATTERN.test(key) || seen.has(key) || !SCRIPT_PARAM_TYPES.includes(type)) {
+    return invalid;
+  }
+  seen.add(key);
+  if (def.maxLength !== undefined && (def.maxLength < 0 || def.maxLength > SCRIPT_MAX_PARAM_STRING_LENGTH)) {
+    return invalid;
+  }
+  if (def.maxLength && type !== 'string' && type !== 'enum') {
+    return invalid;
+  }
+  const options = (def.options || []).map((item) => item.trim());
+  if (!validateParamOptions(type, options, def.maxLength)) {
+    return invalid;
+  }
+  if (!validateParamPattern(type, def.pattern) || !validateParamRange(type, def.min, def.max)) {
+    return invalid;
+  }
+  if (!validParameterDefault(def, options)) {
+    return invalid;
+  }
+  return null;
+}
+
 function validateParameters(defs: ScriptParameterDef[]): string | null {
   if (defs.length > SCRIPT_MAX_PARAMETERS) {
     return 'business.cmdb.script.parametersInvalid';
   }
   const seen = new Set<string>();
   for (const def of defs) {
-    const key = def.key.trim();
-    const type = def.type;
-    if (!SCRIPT_PARAM_KEY_PATTERN.test(key) || seen.has(key) || !SCRIPT_PARAM_TYPES.includes(type)) {
-      return 'business.cmdb.script.parametersInvalid';
-    }
-    seen.add(key);
-    if (def.maxLength !== undefined && (def.maxLength < 0 || def.maxLength > SCRIPT_MAX_PARAM_STRING_LENGTH)) {
-      return 'business.cmdb.script.parametersInvalid';
-    }
-    if (def.maxLength && type !== 'string' && type !== 'enum') {
-      return 'business.cmdb.script.parametersInvalid';
-    }
-    const options = (def.options || []).map((item) => item.trim());
-    if (!validateParamOptions(type, options, def.maxLength)) {
-      return 'business.cmdb.script.parametersInvalid';
-    }
-    if (!validateParamPattern(type, def.pattern) || !validateParamRange(type, def.min, def.max)) {
-      return 'business.cmdb.script.parametersInvalid';
-    }
-    if (!validParameterDefault(def, options)) {
+    if (validateParameterDef(def, seen) !== null) {
       return 'business.cmdb.script.parametersInvalid';
     }
   }

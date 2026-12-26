@@ -215,6 +215,11 @@ func TestRenderTemplateQuotesAndValidatesParameters(t *testing.T) {
 		t.Fatalf("unexpected injection quote: %q", injected)
 	}
 
+	assertRenderTemplateValidationErrors(t, defs)
+}
+
+func assertRenderTemplateValidationErrors(t *testing.T, defs []ParameterDef) {
+	t.Helper()
 	if _, err := RenderTemplate("echo {{path}}", defs, map[string]interface{}{}); err == nil || err.Error() != KeyParamRequired {
 		t.Fatalf("missing required error = %v", err)
 	}

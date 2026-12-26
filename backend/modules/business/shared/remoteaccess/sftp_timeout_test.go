@@ -16,6 +16,68 @@ import (
 // startStalledSFTPTestServer accepts SSH sessions and password auth but never
 // replies to the SFTP subsystem request, simulating a peer that stalls during
 // SFTP client initialization.
+func stalledSFTPPasswordCallback(password string) func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) {
+	return func(meta ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
+		if meta.User() == "tester" && string(pass) == password {
+			return nil, nil
+		}
+		return nil, errors.New("invalid credentials")
+	}
+}
+
+func handleStalledSFTPChannel(channel ssh.Channel, chReqs <-chan *ssh.Request) {
+	defer func() { _ = channel.Close() }()
+	for req := range chReqs {
+		if req.Type == "subsystem" {
+			// Stall without replying; the operation deadline or
+			// cancellation must close the connection.
+			continue
+		}
+		if req.WantReply {
+			_ = req.Reply(false, nil)
+		}
+	}
+}
+
+func handleStalledSFTPConn(conn net.Conn, config *ssh.ServerConfig, mu *sync.Mutex, active map[net.Conn]struct{}) {
+	defer func() {
+		_ = conn.Close()
+		mu.Lock()
+		delete(active, conn)
+		mu.Unlock()
+	}()
+	sconn, chans, reqs, err := ssh.NewServerConn(conn, config)
+	if err != nil {
+		return
+	}
+	defer func() { _ = sconn.Close() }()
+	go ssh.DiscardRequests(reqs)
+	for newChannel := range chans {
+		if newChannel.ChannelType() != "session" {
+			_ = newChannel.Reject(ssh.UnknownChannelType, "unsupported")
+			continue
+		}
+		channel, chReqs, err := newChannel.Accept()
+		if err != nil {
+			continue
+		}
+		go handleStalledSFTPChannel(channel, chReqs)
+	}
+}
+
+func acceptStalledSFTPConnections(listener net.Listener, config *ssh.ServerConfig, mu *sync.Mutex, active map[net.Conn]struct{}) {
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		mu.Lock()
+		active[conn] = struct{}{}
+		mu.Unlock()
+		go handleStalledSFTPConn(conn, config, mu, active)
+	}
+}
+
 func startStalledSFTPTestServer(t *testing.T, password string) (string, string) {
 	t.Helper()
 	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -26,14 +88,7 @@ func startStalledSFTPTestServer(t *testing.T, password string) (string, string) 
 	if err != nil {
 		t.Fatalf("new signer: %v", err)
 	}
-	config := &ssh.ServerConfig{
-		PasswordCallback: func(meta ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
-			if meta.User() == "tester" && string(pass) == password {
-				return nil, nil
-			}
-			return nil, errors.New("invalid credentials")
-		},
-	}
+	config := &ssh.ServerConfig{PasswordCallback: stalledSFTPPasswordCallback(password)}
 	config.AddHostKey(signer)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -41,54 +96,7 @@ func startStalledSFTPTestServer(t *testing.T, password string) (string, string) 
 	}
 	var mu sync.Mutex
 	active := make(map[net.Conn]struct{})
-	go func() {
-		for {
-			conn, err := listener.Accept()
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			active[conn] = struct{}{}
-			mu.Unlock()
-			go func(conn net.Conn) {
-				defer func() {
-					_ = conn.Close()
-					mu.Lock()
-					delete(active, conn)
-					mu.Unlock()
-				}()
-				sconn, chans, reqs, err := ssh.NewServerConn(conn, config)
-				if err != nil {
-					return
-				}
-				defer func() { _ = sconn.Close() }()
-				go ssh.DiscardRequests(reqs)
-				for newChannel := range chans {
-					if newChannel.ChannelType() != "session" {
-						_ = newChannel.Reject(ssh.UnknownChannelType, "unsupported")
-						continue
-					}
-					channel, chReqs, err := newChannel.Accept()
-					if err != nil {
-						continue
-					}
-					go func() {
-						defer func() { _ = channel.Close() }()
-						for req := range chReqs {
-							if req.Type == "subsystem" {
-								// Stall without replying; the operation deadline or
-								// cancellation must close the connection.
-								continue
-							}
-							if req.WantReply {
-								_ = req.Reply(false, nil)
-							}
-						}
-					}()
-				}
-			}(conn)
-		}
-	}()
+	go acceptStalledSFTPConnections(listener, config, &mu, active)
 	t.Cleanup(func() {
 		_ = listener.Close()
 		mu.Lock()

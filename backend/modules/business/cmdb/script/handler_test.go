@@ -135,11 +135,8 @@ func newHandlerTestService(t *testing.T) (*Service, *fakeCommandExecutor, *fakeI
 	return service, commands, inspections
 }
 
-func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
-	service, _, _ := newHandlerTestService(t)
-	capture := &scriptAuditCapture{}
-	engine := newScriptTestRouter(t, service, capture)
-
+func assertScriptHandlerRejectsAndBuiltins(t *testing.T, engine *gin.Engine) {
+	t.Helper()
 	// Missing identity is denied before validation or persistence.
 	_, env := doScriptRequest(t, engine, http.MethodGet, "/api/v1/business/cmdb/scripts", "", "3", "")
 	if env.Code != http.StatusForbidden || env.Message != "permission.denied" {
@@ -166,9 +163,12 @@ func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusBadRequest || env.Message != KeyBuiltinReadonly {
 		t.Fatalf("builtin update response = %+v", env)
 	}
+}
 
+func createScriptThroughHandler(t *testing.T, engine *gin.Engine, capture *scriptAuditCapture) Response {
+	t.Helper()
 	createBody := `{"key":"echo-demo","name":"Echo Demo","description":"echo parameter","kind":"command","body":"echo {{text}}","parameters":[{"key":"text","type":"string","required":true,"maxLength":80}],"timeoutSeconds":12,"status":"active"}`
-	_, env = doScriptRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/scripts", "7", "3", createBody)
+	_, env := doScriptRequest(t, engine, http.MethodPost, "/api/v1/business/cmdb/scripts", "7", "3", createBody)
 	if env.Code != http.StatusOK {
 		t.Fatalf("create script response = %+v", env)
 	}
@@ -179,8 +179,13 @@ func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if meta := capture.last(); meta.TenantID != 3 || meta.ActorID != 7 || meta.Outcome != auditpolicy.OutcomeSuccess {
 		t.Fatalf("create audit metadata = %+v", meta)
 	}
+	return created
+}
+
+func assertScriptHandlerCRUD(t *testing.T, engine *gin.Engine, created Response) {
+	t.Helper()
 	idPath := "/api/v1/business/cmdb/scripts/" + strconv.FormatUint(created.ID, 10)
-	_, env = doScriptRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
+	_, env := doScriptRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
 	if env.Code != http.StatusOK {
 		t.Fatalf("get script response = %+v", env)
 	}
@@ -203,9 +208,21 @@ func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("invalid script id response = %+v", env)
 	}
+	_, env = doScriptRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
+	if env.Code != http.StatusOK {
+		t.Fatalf("delete script response = %+v", env)
+	}
+	_, env = doScriptRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
+	if env.Code != http.StatusNotFound {
+		t.Fatalf("deleted script get response = %+v", env)
+	}
+}
+
+func assertScriptHandlerRunRoute(t *testing.T, engine *gin.Engine, capture *scriptAuditCapture, created Response) {
+	t.Helper()
 	// Host execution route validates the script id and reports delegated results.
 	runPath := "/api/v1/business/cmdb/hosts/5/scripts/commands/" + strconv.FormatUint(created.ID, 10)
-	_, env = doScriptRequest(t, engine, http.MethodPost, runPath, "7", "3", `not-json`)
+	_, env := doScriptRequest(t, engine, http.MethodPost, runPath, "7", "3", `not-json`)
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("malformed run JSON response = %+v", env)
 	}
@@ -224,14 +241,16 @@ func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
 	if env.Code != http.StatusBadRequest {
 		t.Fatalf("invalid run script id response = %+v", env)
 	}
-	_, env = doScriptRequest(t, engine, http.MethodDelete, idPath, "7", "3", "")
-	if env.Code != http.StatusOK {
-		t.Fatalf("delete script response = %+v", env)
-	}
-	_, env = doScriptRequest(t, engine, http.MethodGet, idPath, "7", "3", "")
-	if env.Code != http.StatusNotFound {
-		t.Fatalf("deleted script get response = %+v", env)
-	}
+}
+
+func TestScriptHandlerAuthValidationCRUDAndAudit(t *testing.T) {
+	service, _, _ := newHandlerTestService(t)
+	capture := &scriptAuditCapture{}
+	engine := newScriptTestRouter(t, service, capture)
+	assertScriptHandlerRejectsAndBuiltins(t, engine)
+	created := createScriptThroughHandler(t, engine, capture)
+	assertScriptHandlerCRUD(t, engine, created)
+	assertScriptHandlerRunRoute(t, engine, capture, created)
 }
 
 func TestScriptHandlerInspectionRouteAndOwnershipErrors(t *testing.T) {

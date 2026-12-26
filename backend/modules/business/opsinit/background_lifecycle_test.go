@@ -10,6 +10,66 @@ import (
 	"time"
 )
 
+func assertLifecycleTasksRunning(t *testing.T, manager *LifecycleManager) {
+	t.Helper()
+	statuses := manager.Status()
+	if len(statuses) != 3 {
+		t.Fatalf("expected 3 tasks, got %d", len(statuses))
+	}
+	for _, status := range statuses {
+		if !status.Running {
+			t.Fatalf("task %s must be running after start", status.Name)
+		}
+	}
+}
+
+func assertLifecycleStopOrder(t *testing.T, got []string) {
+	t.Helper()
+	wantStops := []string{"stop:third", "stop:second", "stop:first"}
+	var stops []string
+	for _, entry := range got {
+		if len(entry) > 5 && entry[:5] == "stop:" {
+			stops = append(stops, entry)
+		}
+	}
+	if len(stops) != len(wantStops) {
+		t.Fatalf("stops = %v, want %v (full %v)", stops, wantStops, got)
+	}
+	for i := range wantStops {
+		if stops[i] != wantStops[i] {
+			t.Fatalf("stop[%d] = %s, want %s (full %v)", i, stops[i], wantStops[i], got)
+		}
+	}
+}
+
+func assertLifecycleStarterOrder(t *testing.T, got []string) {
+	t.Helper()
+	firstStart, thirdStart := -1, -1
+	for i, entry := range got {
+		if entry == "start:first" {
+			firstStart = i
+		}
+		if entry == "start:third" {
+			thirdStart = i
+		}
+	}
+	if firstStart < 0 || thirdStart < 0 || firstStart >= thirdStart {
+		t.Fatalf("starters must start in registration order: %v", got)
+	}
+}
+
+func assertLifecycleStopped(t *testing.T, manager *LifecycleManager, ctxSeen atomic.Value) {
+	t.Helper()
+	if ctx, ok := ctxSeen.Load().(context.Context); !ok || ctx == nil || ctx.Err() == nil {
+		t.Fatal("stop must cancel the shared task context")
+	}
+	for _, status := range manager.Status() {
+		if status.Running {
+			t.Fatalf("task %s still reported running after stop", status.Name)
+		}
+	}
+}
+
 func TestLifecycleManagerStartsAndStopsInReverseOrder(t *testing.T) {
 	manager := NewLifecycleManager(2 * time.Second)
 	var mu sync.Mutex
@@ -45,15 +105,7 @@ func TestLifecycleManagerStartsAndStopsInReverseOrder(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("runner did not start")
 	}
-	statuses := manager.Status()
-	if len(statuses) != 3 {
-		t.Fatalf("expected 3 tasks, got %d", len(statuses))
-	}
-	for _, status := range statuses {
-		if !status.Running {
-			t.Fatalf("task %s must be running after start", status.Name)
-		}
-	}
+	assertLifecycleTasksRunning(t, manager)
 	if err := manager.Stop(context.Background()); err != nil {
 		t.Fatalf("stop: %v", err)
 	}
@@ -68,41 +120,9 @@ func TestLifecycleManagerStartsAndStopsInReverseOrder(t *testing.T) {
 	// Starter start order is synchronous; runner goroutine scheduling may place
 	// its start event between the starters, so assert stop order and starter
 	// order separately.
-	wantStops := []string{"stop:third", "stop:second", "stop:first"}
-	var stops []string
-	for _, entry := range got {
-		if len(entry) > 5 && entry[:5] == "stop:" {
-			stops = append(stops, entry)
-		}
-	}
-	if len(stops) != len(wantStops) {
-		t.Fatalf("stops = %v, want %v (full %v)", stops, wantStops, got)
-	}
-	for i := range wantStops {
-		if stops[i] != wantStops[i] {
-			t.Fatalf("stop[%d] = %s, want %s (full %v)", i, stops[i], wantStops[i], got)
-		}
-	}
-	firstStart, thirdStart := -1, -1
-	for i, entry := range got {
-		if entry == "start:first" {
-			firstStart = i
-		}
-		if entry == "start:third" {
-			thirdStart = i
-		}
-	}
-	if firstStart < 0 || thirdStart < 0 || firstStart >= thirdStart {
-		t.Fatalf("starters must start in registration order: %v", got)
-	}
-	if ctx, ok := ctxSeen.Load().(context.Context); !ok || ctx == nil || ctx.Err() == nil {
-		t.Fatal("stop must cancel the shared task context")
-	}
-	for _, status := range manager.Status() {
-		if status.Running {
-			t.Fatalf("task %s still reported running after stop", status.Name)
-		}
-	}
+	assertLifecycleStopOrder(t, got)
+	assertLifecycleStarterOrder(t, got)
+	assertLifecycleStopped(t, manager, ctxSeen)
 }
 
 func TestLifecycleManagerStartFailureRollsBackStartedTasks(t *testing.T) {

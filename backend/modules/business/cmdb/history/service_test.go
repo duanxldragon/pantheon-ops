@@ -65,6 +65,12 @@ func TestHistoryListAggregatesMetadataAndStaysHostTenantScoped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list history: %v", err)
 	}
+	assertHistoryAggregates(t, resp)
+	assertHistoryFiltersAndScoping(t, service, resolver)
+}
+
+func assertHistoryAggregates(t *testing.T, resp *ListResponse) {
+	t.Helper()
 	if len(resp.Items) != 6 {
 		t.Fatalf("history item count = %d, want 6: %+v", len(resp.Items), resp.Items)
 	}
@@ -83,7 +89,10 @@ func TestHistoryListAggregatesMetadataAndStaysHostTenantScoped(t *testing.T) {
 	if resp.Items[1].Category != CategoryRemote || resp.Items[1].DurationMs != 3 {
 		t.Fatalf("unexpected remote history item: %+v", resp.Items[1])
 	}
+}
 
+func assertHistoryFiltersAndScoping(t *testing.T, service *Service, resolver *fakeHistoryHostResolver) {
+	t.Helper()
 	commandOnly, err := service.List(context.Background(), 5, CategoryCommand, 2, nil)
 	if err != nil || len(commandOnly.Items) != 1 || commandOnly.Items[0].Category != CategoryCommand {
 		t.Fatalf("command filter = %+v err=%v", commandOnly, err)

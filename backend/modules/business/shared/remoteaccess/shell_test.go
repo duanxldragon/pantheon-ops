@@ -107,6 +107,13 @@ func TestShellProviderLimitsEventsAndSanitization(t *testing.T) {
 	target := Target{TenantID: 1, HostID: 2, CredentialRefID: 9, HostKeyFingerprint: "SHA256:trusted"}
 	ctx := context.Background()
 
+	verifyShellDefaultOpenAndLimit(t, provider, sink, target, ctx, &lastOpts, &opened)
+	verifyShellHostKeyMismatchEvent(t, provider, sink, target, ctx, &openErr)
+	verifyShellCredentialFailureEvent(t, provider, sink, resolver, target, ctx, &openErr)
+}
+
+func verifyShellDefaultOpenAndLimit(t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, ctx context.Context, lastOpts *ShellOptions, opened *int) {
+	t.Helper()
 	first, err := provider.OpenShell(ctx, target, "42", ShellOptions{SessionID: "sid-1"})
 	if err != nil {
 		t.Fatalf("open first shell: %v", err)
@@ -117,8 +124,8 @@ func TestShellProviderLimitsEventsAndSanitization(t *testing.T) {
 	if _, err := provider.OpenShell(ctx, target, "42", ShellOptions{SessionID: "sid-2"}); !errors.Is(err, ErrTooManySessions) {
 		t.Fatalf("second concurrent shell = %v, want tooManySessions", err)
 	}
-	if opened != 1 {
-		t.Fatalf("open called %d times, want 1", opened)
+	if *opened != 1 {
+		t.Fatalf("open called %d times, want 1", *opened)
 	}
 	first.(*fakeShellSession).shutdown("idle_timeout")
 	closeEvent := sink.waitFor(t, func(e Event) bool {
@@ -127,8 +134,11 @@ func TestShellProviderLimitsEventsAndSanitization(t *testing.T) {
 	if closeEvent.Result != ResultTimeout || closeEvent.ErrorKey != KeyTimeout {
 		t.Fatalf("unexpected close event: %+v", closeEvent)
 	}
+}
 
-	openErr = ErrHostKeyMismatch
+func verifyShellHostKeyMismatchEvent(t *testing.T, provider *ShellProvider, sink *recordingSink, target Target, ctx context.Context, openErr *error) {
+	t.Helper()
+	*openErr = ErrHostKeyMismatch
 	if _, err := provider.OpenShell(ctx, target, "43", ShellOptions{SessionID: "sid-3"}); !errors.Is(err, ErrHostKeyMismatch) {
 		t.Fatalf("host key mismatch error = %v", err)
 	}
@@ -141,8 +151,11 @@ func TestShellProviderLimitsEventsAndSanitization(t *testing.T) {
 	if rendered := fmt.Sprintf("%+v", security); strings.Contains(rendered, "SHA256:trusted") || strings.Contains(rendered, "correct-horse") {
 		t.Fatalf("sensitive data leaked into event: %s", rendered)
 	}
+}
 
-	openErr = nil
+func verifyShellCredentialFailureEvent(t *testing.T, provider *ShellProvider, sink *recordingSink, resolver *fakeResolver, target Target, ctx context.Context, openErr *error) {
+	t.Helper()
+	*openErr = nil
 	resolver.err = ErrCredentialInactive
 	if _, err := provider.OpenShell(ctx, target, "44", ShellOptions{SessionID: "sid-4"}); !errors.Is(err, ErrCredentialInactive) {
 		t.Fatalf("inactive credential error = %v", err)

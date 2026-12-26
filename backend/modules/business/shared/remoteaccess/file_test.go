@@ -35,6 +35,13 @@ func TestFileProviderListDownloadUploadLifecycle(t *testing.T) {
 	target := Target{TenantID: 1, HostID: 2, CredentialRefID: 7}
 	ctx := context.Background()
 
+	assertFileProviderListing(t, provider, target, ctx)
+	assertFileProviderDownload(t, provider, target, ctx, sink)
+	assertFileProviderUpload(t, provider, fs, target, ctx, sink)
+}
+
+func assertFileProviderListing(t *testing.T, provider *FileProvider, target Target, ctx context.Context) {
+	t.Helper()
 	list, err := provider.List(ctx, target, "42", "/")
 	if err != nil {
 		t.Fatalf("list root: %v", err)
@@ -51,7 +58,10 @@ func TestFileProviderListDownloadUploadLifecycle(t *testing.T) {
 	if _, err := provider.List(ctx, target, "42", "/missing"); !errors.Is(err, ErrFileNotFound) {
 		t.Fatalf("list missing = %v", err)
 	}
+}
 
+func assertFileProviderDownload(t *testing.T, provider *FileProvider, target Target, ctx context.Context, sink *recordingSink) {
+	t.Helper()
 	download, err := provider.Download(ctx, target, "42", "/readme.txt")
 	if err != nil {
 		t.Fatalf("download: %v", err)
@@ -76,7 +86,10 @@ func TestFileProviderListDownloadUploadLifecycle(t *testing.T) {
 	if _, err := provider.Download(ctx, target, "42", "/sub"); !errors.Is(err, ErrFileIsDirectory) {
 		t.Fatalf("download directory = %v", err)
 	}
+}
 
+func assertFileProviderUpload(t *testing.T, provider *FileProvider, fs *memFS, target Target, ctx context.Context, sink *recordingSink) {
+	t.Helper()
 	if _, err := provider.Upload(ctx, target, "42", "/new.txt", strings.NewReader("payload"), 7, false); err != nil {
 		t.Fatalf("upload new file: %v", err)
 	}
@@ -169,6 +182,13 @@ func TestFileProviderPathTraversalAndSymlinkEscape(t *testing.T) {
 	target := Target{TenantID: 1, HostID: 2, CredentialRefID: 7}
 	ctx := context.Background()
 
+	assertFileProviderRejectsInvalidPaths(t, provider, target, ctx)
+	assertFileProviderRejectsEscapePaths(t, provider, target, ctx, fs)
+	assertFileProviderInsideSymlink(t, provider, target, ctx)
+}
+
+func assertFileProviderRejectsInvalidPaths(t *testing.T, provider *FileProvider, target Target, ctx context.Context) {
+	t.Helper()
 	for _, bad := range []string{"../etc/passwd", "/../etc/passwd", "/a/../b", "/%2e%2e/etc", "/..%2fetc", "/%252e%252e%252f", "/a\\b", "/a\x00b"} {
 		if _, err := provider.List(ctx, target, "42", bad); !errors.Is(err, ErrFileInvalidPath) {
 			t.Fatalf("List(%q) = %v, want invalidPath", bad, err)
@@ -183,7 +203,10 @@ func TestFileProviderPathTraversalAndSymlinkEscape(t *testing.T) {
 			t.Fatalf("Delete(%q) = %v, want invalidPath", bad, err)
 		}
 	}
+}
 
+func assertFileProviderRejectsEscapePaths(t *testing.T, provider *FileProvider, target Target, ctx context.Context, fs *memFS) {
+	t.Helper()
 	if _, err := provider.List(ctx, target, "42", "/escape"); !errors.Is(err, ErrFilePathEscape) {
 		t.Fatalf("list symlink escape = %v", err)
 	}
@@ -202,6 +225,10 @@ func TestFileProviderPathTraversalAndSymlinkEscape(t *testing.T) {
 	if _, ok := fs.readFile("/etc/evil"); ok {
 		t.Fatal("symlink escape created a file outside root")
 	}
+}
+
+func assertFileProviderInsideSymlink(t *testing.T, provider *FileProvider, target Target, ctx context.Context) {
+	t.Helper()
 	download, err := provider.Download(ctx, target, "42", "/link-inside")
 	if err != nil {
 		t.Fatalf("download inside-root symlink: %v", err)
