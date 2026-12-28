@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Select, Space, Tag } from '@arco-design/web-react';
+import { IconLaunch } from '@arco-design/web-react/icon';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useOpsContext } from '../../shared/opsContextStore';
 import StatusBadge from '../../shared/StatusBadge';
+import { buildK8sObservabilityLinks } from './observabilityLinks';
 import {
   getK8sClusterList,
   getK8sNamespaces,
@@ -13,14 +15,18 @@ import {
 } from '../api';
 import '../../shared/ops-shared.css';
 
-function ClusterContextQuickActions({ clusterId }: { readonly clusterId: number }) {
+function ClusterContextQuickActions({ clusterId, namespace }: { readonly clusterId: number; readonly namespace?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { hasPerm } = usePermission();
   const canViewCluster = hasPerm('business:k8s:cluster:view');
   const canViewAccess = hasPerm('business:k8s:rbac:view');
+  const canViewMetrics = hasPerm('business:observability:metric_source:view');
+  const canViewLogs = hasPerm('business:observability:logs:view');
+  const canViewTraces = hasPerm('business:observability:traces:view');
   const clusterDetailPath = `/business/k8s/cluster/${clusterId}`;
+  const observabilityLinks = namespace ? buildK8sObservabilityLinks({ namespace }) : null;
 
   return (
     <Space size={4} wrap>
@@ -31,6 +37,21 @@ function ClusterContextQuickActions({ clusterId }: { readonly clusterId: number 
           onClick={() => navigate(clusterDetailPath)}
         >
           {t('business.k8s.contextBar.viewClusterScope')}
+        </Button>
+      ) : null}
+      {observabilityLinks && canViewMetrics ? (
+        <Button type="text" size="mini" icon={<IconLaunch />} onClick={() => navigate(observabilityLinks.metricsUrl)}>
+          {t('business.k8s.observability.openMetrics')}
+        </Button>
+      ) : null}
+      {observabilityLinks && canViewLogs ? (
+        <Button type="text" size="mini" icon={<IconLaunch />} onClick={() => navigate(observabilityLinks.logsUrl)}>
+          {t('business.k8s.observability.openLogs')}
+        </Button>
+      ) : null}
+      {observabilityLinks && canViewTraces ? (
+        <Button type="text" size="mini" icon={<IconLaunch />} onClick={() => navigate(observabilityLinks.tracesUrl)}>
+          {t('business.k8s.observability.openTraces')}
         </Button>
       ) : null}
       {canViewAccess && location.pathname !== '/business/k8s/access' ? (
@@ -250,7 +271,7 @@ export default function K8sContextBar({
         <div className="ops-context-bar__extra">
           <Space size={8} wrap>
             {inRouter && activeCluster ? (
-              <ClusterContextQuickActions clusterId={activeCluster.id} />
+              <ClusterContextQuickActions clusterId={activeCluster.id} namespace={effectiveNamespace} />
             ) : null}
             {extra}
           </Space>

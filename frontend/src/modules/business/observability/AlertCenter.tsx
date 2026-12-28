@@ -201,6 +201,8 @@ export default function AlertCenter() {
   const canViewTraces = hasPerm('business:observability:traces:view');
   const canViewK8s = hasPerm('business:k8s:workload:list');
   const canViewArgoCD = hasPerm('business:cicd:argocd:list');
+  const canViewDeploy = hasPerm('business:deploy:task:list');
+  const canViewAudit = hasPerm('system:operation-log:list');
 
   const load = useCallback(async () => {
     const current = ++generation.current;
@@ -401,6 +403,24 @@ export default function AlertCenter() {
       params.set('start', windowBounds.start);
       params.set('end', windowBounds.end);
       navigate(`/business/observability/logs?${params.toString()}`);
+    },
+    [navigate, ruleById],
+  );
+
+  const openDeployTasksDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const keyword = (extractServiceLabel(labels) || labels.host || labels.instance || event.ruleName || '').trim().slice(0, 128);
+      navigate(keyword ? `/business/deploy/task?keyword=${encodeURIComponent(keyword)}` : '/business/deploy/task');
+    },
+    [navigate, ruleById],
+  );
+
+  const openAuditDeepLink = useCallback(
+    (event: AlertEventRow) => {
+      const labels = extractEventLabels(event, ruleById);
+      const keyword = (extractServiceLabel(labels) || labels.host || labels.instance || event.ruleName || '').trim().slice(0, 128);
+      navigate(keyword ? `/system/operation-log?keyword=${encodeURIComponent(keyword)}` : '/system/operation-log');
     },
     [navigate, ruleById],
   );
@@ -631,6 +651,8 @@ export default function AlertCenter() {
         canViewTraces={canViewTraces}
         canViewK8s={canViewK8s}
         canViewArgoCD={canViewArgoCD}
+        canViewDeploy={canViewDeploy}
+        canViewAudit={canViewAudit}
         canUpdateRule={canUpdateRule}
         dispositionNote={dispositionNote}
         onChangeDispositionNote={setDispositionNote}
@@ -644,6 +666,8 @@ export default function AlertCenter() {
         onOpenTraces={openTracesDeepLink}
         onOpenK8s={openK8sWorkloadDeepLink}
         onOpenArgoCD={openArgoCDDeepLink}
+        onOpenDeploy={openDeployTasksDeepLink}
+        onOpenAudit={openAuditDeepLink}
       />
 
       <AlertRuleFormModal

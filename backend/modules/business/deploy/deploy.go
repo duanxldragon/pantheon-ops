@@ -67,6 +67,7 @@ func initDeployModule(r *gin.RouterGroup, db *gorm.DB, cmdbCapability cmdb.Deplo
 				if err != nil {
 					panic(err)
 				}
+				deploy.Use(NewIdempotencyMiddleware(database.RDB).Handle())
 				handler.RegisterRoutes(deploy)
 				logDownloads, err := contracts.TenantScopedBusinessGroup(r, "/business/deploy", contracts.BusinessTenantGroupOptions{DB: db, RDB: database.RDB, DataScope: true, PlatformScope: true})
 				if err != nil {

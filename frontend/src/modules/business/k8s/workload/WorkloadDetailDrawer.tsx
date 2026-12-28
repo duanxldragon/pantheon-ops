@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -15,7 +16,7 @@ import {
   Typography,
 } from '@arco-design/web-react';
 import type { ColumnProps } from '@arco-design/web-react/es/Table/interface';
-import { IconRefresh, IconSave } from '@arco-design/web-react/icon';
+import { IconLaunch, IconRefresh, IconSave } from '@arco-design/web-react/icon';
 import { AppDrawer, AppTable, PageEmpty, PageLoading, Status } from '../../../../components';
 import CodeEditor from '../../../../components/operational/CodeEditor';
 import CodeDiffViewer from '../../../../components/operational/CodeDiffViewer';
@@ -29,6 +30,8 @@ import {
   type K8sWorkloadRow,
 } from '../api';
 import PodLogViewer from './PodLogViewer';
+import { usePermission } from '../../../../hooks/usePermission';
+import { buildK8sObservabilityLinks } from '../components/observabilityLinks';
 import '../../shared/ops-shared.css';
 
 export type WorkloadDetailTab = 'overview' | 'pods' | 'events' | 'logs' | 'yaml';
@@ -378,6 +381,52 @@ function WorkloadEventsTabContent({
   );
 }
 
+function PodObservabilityLogsButton({ namespace, pod }: { readonly namespace: string; readonly pod: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { hasPerm } = usePermission();
+  const links = useMemo(() => buildK8sObservabilityLinks({ namespace, pod }), [namespace, pod]);
+  if (!hasPerm('business:observability:logs:view')) return null;
+  return (
+    <Button size="small" type="text" icon={<IconLaunch />} onClick={() => navigate(links.logsUrl)}>
+      {t('business.k8s.observability.openLogs')}
+    </Button>
+  );
+}
+
+function WorkloadObservabilityActions({ workload }: { readonly workload: K8sWorkloadRow }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { hasPerm } = usePermission();
+  const links = useMemo(
+    () => buildK8sObservabilityLinks({ namespace: workload.namespace, workload: workload.name }),
+    [workload.namespace, workload.name],
+  );
+  const canViewMetrics = hasPerm('business:observability:metric_source:view');
+  const canViewLogs = hasPerm('business:observability:logs:view');
+  const canViewTraces = hasPerm('business:observability:traces:view');
+  if (!canViewMetrics && !canViewLogs && !canViewTraces) return null;
+  return (
+    <Space wrap size={8} className="ops-observability-links">
+      {canViewMetrics ? (
+        <Button size="small" type="secondary" icon={<IconLaunch />} onClick={() => navigate(links.metricsUrl)}>
+          {t('business.k8s.observability.openMetrics')}
+        </Button>
+      ) : null}
+      {canViewLogs ? (
+        <Button size="small" type="secondary" icon={<IconLaunch />} onClick={() => navigate(links.logsUrl)}>
+          {t('business.k8s.observability.openLogs')}
+        </Button>
+      ) : null}
+      {canViewTraces ? (
+        <Button size="small" type="secondary" icon={<IconLaunch />} onClick={() => navigate(links.tracesUrl)}>
+          {t('business.k8s.observability.openTraces')}
+        </Button>
+      ) : null}
+    </Space>
+  );
+}
+
 function WorkloadLogsTabContent({
   clusterId,
   namespace,
@@ -392,6 +441,7 @@ function WorkloadLogsTabContent({
   onSelectPod: (podName: string) => void;
 }>) {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   return (
     <Space direction="vertical" size={12} className="ops-full-width">
       <Space>
@@ -409,6 +459,9 @@ function WorkloadLogsTabContent({
           ))}
         </Select>
       </Space>
+      {inRouter && namespace && selectedPod ? (
+        <PodObservabilityLogsButton namespace={namespace} pod={selectedPod} />
+      ) : null}
       {clusterId && selectedPod ? (
         <PodLogViewer clusterId={clusterId} namespace={namespace} podName={selectedPod} />
       ) : (
@@ -710,6 +763,7 @@ export default function WorkloadDetailDrawer({
   onUpdated,
 }: WorkloadDetailDrawerProps) {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
   const [activeTab, setActiveTab] = useState<WorkloadDetailTab>(initialTab);
   const [pods, setPods] = useState<K8sPodRow[]>([]);
   const [podsLoading, setPodsLoading] = useState(false);
@@ -781,6 +835,7 @@ export default function WorkloadDetailDrawer({
       size="xl"
       footer={null}
     >
+      {workload && inRouter ? <WorkloadObservabilityActions workload={workload} /> : null}
       {workload ? (
         <Tabs
           destroyOnHide

@@ -3666,7 +3666,12 @@ const generatedzhCNFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "配置差异 {{count}} 项",
   "business.cicd.argocd.feedback.viewDiff": "查看配置差异 ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "查看发布历史",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "定位命名空间工作负载",
+  "business.k8s.observability.openMetrics": "查看指标",
+  "business.k8s.observability.openLogs": "查看日志",
+  "business.k8s.observability.openTraces": "查看链路",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "查看部署任务",
+  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计"
 };
 
 export default generatedzhCNFallback;

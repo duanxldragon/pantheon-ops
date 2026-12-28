@@ -300,5 +300,8 @@
   "business.k8s.rbac.openDriftsTab": "定位未确认漂移 ({{count}})",
   "business.k8s.workload.status.degraded": "异常降级",
   "business.k8s.workload.status.not_ready": "未就绪",
-  "business.k8s.workload.status.failed": "失败"
+  "business.k8s.workload.status.failed": "失败",
+  "business.k8s.observability.openMetrics": "查看指标",
+  "business.k8s.observability.openLogs": "查看日志",
+  "business.k8s.observability.openTraces": "查看链路"
 }

@@ -3666,7 +3666,12 @@ const generatedfrFRFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} modifié(s)",
   "business.cicd.argocd.feedback.viewDiff": "Voir le diff Manifest ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "Voir l’historique",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Ouvrir les workloads du namespace",
+  "business.k8s.observability.openMetrics": "Voir les métriques",
+  "business.k8s.observability.openLogs": "Voir les journaux",
+  "business.k8s.observability.openTraces": "Voir les traces",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "Voir les tâches de déploiement",
+  "business.observability.alertCenter.eventDetail.openAudit": "Voir le journal d'audit"
 };
 
 export default generatedfrFRFallback;

@@ -136,5 +136,7 @@
   "business.observability.monitoring.linkedInstanceBanner": "当前查看服务实例 #{{id}}（{{name}}）关联的监控数据",
   "business.observability.monitoring.backToInstance": "返回服务实例",
   "business.observability.monitoring.clearInstanceFilter": "显示全部目标",
-  "business.observability.monitoring.instanceTargetEmpty": "当前服务实例关联的主机尚未注册监控采集目标"
+  "business.observability.monitoring.instanceTargetEmpty": "当前服务实例关联的主机尚未注册监控采集目标",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "查看部署任务",
+  "business.observability.alertCenter.eventDetail.openAudit": "查看操作审计"
 }

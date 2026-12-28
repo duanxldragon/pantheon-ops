@@ -678,7 +678,9 @@ func deployTaskConflictError(err error) bool {
 		errDeployTaskInvalidPauseState,
 		errDeployTaskInvalidResumeState,
 		errDeployTaskInvalidRetryState,
-		msgDeployAttemptExhausted:
+		msgDeployAttemptExhausted,
+		"business.deploy.task.rollbackNotSupported",
+		"business.deploy.task.rollbackInvalidState":
 		return true
 	default:
 		return false

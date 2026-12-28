@@ -136,5 +136,7 @@
   "business.observability.monitoring.linkedInstanceBanner": "サービスインスタンス #{{id}}（{{name}}）に関連する監視コンテキストを表示中",
   "business.observability.monitoring.backToInstance": "サービスインスタンスへ戻る",
   "business.observability.monitoring.clearInstanceFilter": "すべてのターゲットを表示",
-  "business.observability.monitoring.instanceTargetEmpty": "このサービスインスタンスのホストには監視収集ターゲットがまだ登録されていません"
+  "business.observability.monitoring.instanceTargetEmpty": "このサービスインスタンスのホストには監視収集ターゲットがまだ登録されていません",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "デプロイタスクを表示",
+  "business.observability.alertCenter.eventDetail.openAudit": "監査ログを表示"
 }

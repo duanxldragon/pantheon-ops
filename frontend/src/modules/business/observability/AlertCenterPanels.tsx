@@ -62,6 +62,10 @@ export interface AlertEventDetailDrawerProps {
   readonly canViewTraces?: boolean;
   readonly canViewK8s?: boolean;
   readonly canViewArgoCD?: boolean;
+  readonly canViewDeploy?: boolean;
+  readonly canViewAudit?: boolean;
+  readonly onOpenDeploy?: (event: AlertEventRow) => void;
+  readonly onOpenAudit?: (event: AlertEventRow) => void;
   readonly canUpdateRule: boolean;
   readonly dispositionNote: string;
   readonly onChangeDispositionNote: (value: string) => void;
@@ -195,11 +199,15 @@ function AlertEventTroubleshootSection({
   canViewTraces,
   canViewK8s,
   canViewArgoCD,
+  canViewDeploy,
+  canViewAudit,
   onOpenMonitoring,
   onOpenLogs,
   onOpenTraces,
   onOpenK8s,
   onOpenArgoCD,
+  onOpenDeploy,
+  onOpenAudit,
 }: Readonly<{
   t: TFunction;
   selectedEvent: AlertEventRow;
@@ -208,11 +216,15 @@ function AlertEventTroubleshootSection({
   canViewTraces: boolean;
   canViewK8s: boolean;
   canViewArgoCD: boolean;
+  canViewDeploy: boolean;
+  canViewAudit: boolean;
   onOpenMonitoring: (event: AlertEventRow) => void;
   onOpenLogs: (event: AlertEventRow) => void;
   onOpenTraces: (event: AlertEventRow) => void;
   onOpenK8s: (event: AlertEventRow) => void;
   onOpenArgoCD: (event: AlertEventRow) => void;
+  onOpenDeploy?: (event: AlertEventRow) => void;
+  onOpenAudit?: (event: AlertEventRow) => void;
 }>) {
   return (
     <div>
@@ -247,6 +259,16 @@ function AlertEventTroubleshootSection({
         {canViewArgoCD ? (
           <Button icon={<IconLaunch />} onClick={() => onOpenArgoCD(selectedEvent)}>
             {t('business.observability.alertCenter.eventDetail.openArgoCD')}
+          </Button>
+        ) : null}
+        {canViewDeploy && onOpenDeploy ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenDeploy(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openDeployTasks')}
+          </Button>
+        ) : null}
+        {canViewAudit && onOpenAudit ? (
+          <Button icon={<IconLaunch />} onClick={() => onOpenAudit(selectedEvent)}>
+            {t('business.observability.alertCenter.eventDetail.openAudit')}
           </Button>
         ) : null}
       </Space>
@@ -398,6 +420,10 @@ export function AlertEventDetailDrawer({
   canViewTraces = false,
   canViewK8s = false,
   canViewArgoCD = false,
+  canViewDeploy = false,
+  canViewAudit = false,
+  onOpenDeploy,
+  onOpenAudit,
   canUpdateRule,
   dispositionNote,
   onChangeDispositionNote,
@@ -438,6 +464,10 @@ export function AlertEventDetailDrawer({
             canViewTraces={canViewTraces}
             canViewK8s={canViewK8s}
             canViewArgoCD={canViewArgoCD}
+            canViewDeploy={canViewDeploy}
+            canViewAudit={canViewAudit}
+            onOpenDeploy={onOpenDeploy}
+            onOpenAudit={onOpenAudit}
             onOpenMonitoring={onOpenMonitoring}
             onOpenLogs={onOpenLogs}
             onOpenTraces={onOpenTraces}

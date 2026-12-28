@@ -3666,7 +3666,12 @@ const generatedenUSFallback = {
   "business.cicd.argocd.feedback.modifiedCount": "{{count}} Modified",
   "business.cicd.argocd.feedback.viewDiff": "Inspect Manifest Diff ({{count}})",
   "business.cicd.argocd.feedback.viewHistory": "View Release History",
-  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads"
+  "business.cicd.argocd.feedback.openNamespaceWorkloads": "Open Namespace Workloads",
+  "business.k8s.observability.openMetrics": "View metrics",
+  "business.k8s.observability.openLogs": "View logs",
+  "business.k8s.observability.openTraces": "View traces",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "View deploy tasks",
+  "business.observability.alertCenter.eventDetail.openAudit": "View audit log"
 };
 
 export default generatedenUSFallback;

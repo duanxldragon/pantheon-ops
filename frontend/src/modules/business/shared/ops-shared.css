@@ -745,3 +745,7 @@
     padding: var(--p-space-2);
   }
 }
+
+.ops-observability-links {
+  margin-bottom: var(--p-space-3);
+}

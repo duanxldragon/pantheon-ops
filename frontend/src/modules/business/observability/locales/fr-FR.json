@@ -136,5 +136,7 @@
   "business.observability.monitoring.linkedInstanceBanner": "Affichage du contexte de supervision lié à l’instance de service #{{id}} ({{name}})",
   "business.observability.monitoring.backToInstance": "Retour à l’instance de service",
   "business.observability.monitoring.clearInstanceFilter": "Afficher toutes les cibles",
-  "business.observability.monitoring.instanceTargetEmpty": "Aucune cible de collecte n’est encore enregistrée pour l’hôte de cette instance de service"
+  "business.observability.monitoring.instanceTargetEmpty": "Aucune cible de collecte n’est encore enregistrée pour l’hôte de cette instance de service",
+  "business.observability.alertCenter.eventDetail.openDeployTasks": "Voir les tâches de déploiement",
+  "business.observability.alertCenter.eventDetail.openAudit": "Voir le journal d'audit"
 }
