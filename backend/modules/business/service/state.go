@@ -277,7 +277,7 @@ func validateHealthTransition(current, next *ServiceInstance) error {
 }
 
 func validateStopTransition(current, next *ServiceInstance) error {
-	if !oneOf(current.ObservedState, ObservedStateRunning, ObservedStateFailed, ObservedStateStopping) ||
+	if !oneOf(current.ObservedState, ObservedStateRunning, ObservedStateFailed, ObservedStateStopping, ObservedStateStopped) ||
 		!oneOf(next.ObservedState, ObservedStateStopping, ObservedStateStopped, ObservedStateFailed) {
 		return errors.New(errStateInvalid)
 	}
