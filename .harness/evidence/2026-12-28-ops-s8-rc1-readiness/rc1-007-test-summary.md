@@ -39,3 +39,7 @@
 
 - 未发现已测范围内的 P0；但不满足“自动化测试全部通过”的 RC1 准入条件：安全模式门禁仍 FAILED、S3 FLOW-005～022 未完成、当前候选真实环境全量 E2E 未重跑、多个范围/环境缺口保留。
 - 因此 RC1-012 准入结论保持 **BLOCKED / pending**（见 `rc1-012-admission-decision.md`）。
+
+## 2026-12-28 最终状态
+
+安全门禁已转绿；S3 FLOW-005～022 完成 115 真实环境验收（15 PASS / 3 PARTIAL）；CMDB-006/007/014 真机复验通过；F6 负向补证；最终候选测试证据见 S9-FINAL-CLOSEOUT.md 与各任务 evidence。

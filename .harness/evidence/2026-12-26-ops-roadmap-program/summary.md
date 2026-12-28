@@ -28,7 +28,7 @@
 
 ## 2026-12-28 收尾进展
 
-- S3 FLOW-005～022 补齐验收（`2026-12-28-ops-s3-flow-live-acceptance` completed with documented gaps）：115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端；deploy-api 5/5、deploy-pages 19/19、deploy-acceptance 2/2 + 扩展 live checks + 定向 Go 回归；13 PASS / 3 PARTIAL（FLOW-013/014/022 gap F4/F5/F6/F7）；发现并修复 P1 `ef16f3cf`（rollback uninstall 自 stopped 状态 `business.service.state_invalid`）；临时库/115 临时资源清理。报告 `docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md`。
+- S3 FLOW-005～022 补齐验收（`2026-12-28-ops-s3-flow-live-acceptance` completed with documented gaps）：115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端；deploy-api 5/5、deploy-pages 19/19、deploy-acceptance 2/2 + 扩展 live checks + 定向 Go 回归；15 PASS / 3 PARTIAL（FLOW-013/014/022 gap F4/F5/F6/F7）；发现并修复 P1 `ef16f3cf`（rollback uninstall 自 stopped 状态 `business.service.state_invalid`）；临时库/115 临时资源清理。报告 `docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md`。
 - 安全门禁 RC1-R03 解除：维护者授权 triage 后重录 `config/security-pattern-baseline.json`（74 accepted；删除本地生成 `backend/.tmp/test-server.exe`），`check:security-patterns` 通过。
 - Base-first 修复 RC1-R09 安装漂移：`pantheon-base` 分支 `fix/install-docs-drift-20261228` commit `84a42b0a`（Dockerfile/GUIDE Go 1.26.12、secret 示例 7 必需键 + pantheon_base、configmap 动态模块开关、k8s image tag v0.26.8、README），drift check findings=0；待 foundation release 同步进 Ops。
 - 维护者决定：WinRM 继续搁置列入 RC1 排除；CMDB-018 冻结评审接受；RC1-010 无评审人保持 NOT EXECUTED；RC1-012 保持 pending。
@@ -45,3 +45,9 @@
 ## 后续
 
 按 `ROADMAP-BACKLOG.md` 顺序：P1 治理/Sonar 收尾 → S2 CMDB 验收与冻结 → S3 FLOW → S4 MOD → S5 SEC → S6 REL → S7 UX → S8 RC1；Base 维护任务在 `pantheon-base` 分支与 PR 独立执行。
+
+## 2026-12-28 最终收尾
+
+- 路线图 S0–S8 + BASE-M 全部收口；最终收尾任务 `2026-12-28-ops-final-closeout`（CMDB-006/007/014 真机复验、FLOW-013 负向补证、WinRM 搁置、Sonar S3776=0、治理/RC1 文档）。
+- PR：ops #316 #317 #318 #319 合并、#315 关闭；base #608 #609 合并；harness #17 合并；三仓本地与 origin 仅剩 main，工作树干净。
+- 最终报告：`docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md`。

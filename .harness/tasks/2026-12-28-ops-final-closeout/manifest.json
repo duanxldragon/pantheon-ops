@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-final-closeout",
+  "title": "路线图最终收尾：CMDB 真机链路复验、FLOW-013 负向补证、治理/RC1 收口记录",
+  "goal": "完成路线图剩余收尾：CMDB-006/007/014 真实 115 SSH/SFTP/WebShell/录屏链路复验，FLOW-013/F6 K8s/ArgoCD 失败场景补证，WinRM 本地探测与搁置记录，S0/S1/ARCH/RC1/BASE-M 收口文档与最终验收报告，使路线图总任务完成并清理全部非 main 分支。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": true,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-28-ops-s3-flow-live-acceptance",
+    "2026-12-28-ops-rc1-docs-and-empty-env-install"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-28-ops-final-closeout.task.md",
+  "baseline": {
+    "mainCommit": "dddbd0af",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md",
+    ".harness/tasks/2026-12-28-ops-final-closeout/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "115 真实 SSH/SFTP/WebShell/录屏链路复验（CMDB-006/007/014）。",
+      "FLOW-013/F6 K8s/ArgoCD 失败场景补证与发现登记。",
+      "WinRM 本机探测与搁置记录。",
+      "S0-F-01～04、S0-F-10、ARCH-F-01/02、RC1-R01～R12、BASE-M-001～006 收口状态与最终报告。",
+      "路线图总任务完成、TASK_INDEX/STATUS 更新与分支清理。"
+    ],
+    "out": [
+      "修改 Base 共享源码或产品业务契约（除已合并的 PR #318/#319）；生产环境写操作。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-28-ops-final-closeout/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-28-ops-final-closeout.task.md",
+      ".harness/evidence/2026-12-28-ops-final-closeout/{cmdb-recording-webshell-summary.json,cmdb-sftp-summary.json,flow-f6-negative.json,winrm-local-probe.txt,sonar-s3776-check.json,commands.json,summary.md,review.md}",
+      "docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md"
+    ],
+    "modify": [
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+      "docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md",
+      "docs/reviews/roadmap-2026-12/S8-RC1-READINESS.md",
+      ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/{acceptance-matrix.md,summary.md}",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/{rc1-001-scope-freeze.md,rc1-009-known-risks.md,rc1-012-admission-decision.md}",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/{manifest.json,EXECUTION_QUEUE.md}",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md"
+    ],
+    "doNotTouch": [
+      "backend/**（除已合并 PR）、../pantheon-base/**、已发布迁移文件、历史归档 evidence"
+    ]
+  },
+  "implementationNotes": [
+    "真实 115 链路使用 .env.local 凭据，证据全部脱敏；临时凭据/策略/文件清理后恢复原状。",
+    "FLOW-013 部分场景（OutOfSync/Pod 未就绪/缺 namespace/资源漂移）在 115 环境无法无损构造或未在当前 ArgoCD 样例仓储中提供可复现 manifest，按显式限制登记并在 RC1 风险册受控接受；已实测项均留证。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/s2-recording-e2e.mjs（真实 WebShell/录屏链路 16/16）",
+      "node .tmp/s2-sftp-e2e.mjs（真实 SFTP 11/11）",
+      "node .tmp/flow-f6-e2e.mjs .tmp/flow-f6（K8s/ArgoCD 负向 6 项通过 + 1 项连接测试发现）",
+      "SonarCloud go:S3776 resolved=false total=0",
+      "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-final-closeout.task.md",
+      "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-final-closeout/commands.json",
+      "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-final-closeout/review.md"
+    ],
+    "runtimeEvidence": [
+      "cmdb-recording-webshell-summary.json（16/16）",
+      "cmdb-sftp-summary.json（11/11）",
+      "flow-f6-negative.json",
+      "winrm-local-probe.txt",
+      "sonar-s3776-check.json（total=0）"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-final-closeout/",
+    "reviewPath": ".harness/evidence/2026-12-28-ops-final-closeout/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "执行剩余真机/负向验证并整理收口记录，不伪造已验证场景。",
+    "reviewerPosture": [
+      "核对每个收口结论有证据或显式受控限制。",
+      "核对真机测试后主机凭据/策略/文件恢复与脱敏。",
+      "核对路线图剩余项全部关闭且有 PR/提交记录。"
+    ]
+  },
+  "humanGates": [
+    "维护者授权代理全量收尾，不再参与中间决策；WinRM 验证有问题可搁置。"
+  ],
+  "acceptanceCriteria": [
+    "A1 CMDB-006/007/014 真机链路复验通过或显式 gap。",
+    "A2 FLOW-013 负向场景有真实执行证据与剩余限制登记。",
+    "A3 WinRM、S0/S1、ARCH、RC1、BASE-M 关闭状态记录完整。",
+    "A4 全部 PR 合并、非 main 分支清理、工作树只剩 main。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-final-closeout/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-28-ops-final-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-final-closeout/",
+    "summaryFile": ".harness/evidence/2026-12-28-ops-final-closeout/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-final-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-final-closeout/plan.md",
+      ".harness/tasks/2026-12-28-ops-final-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

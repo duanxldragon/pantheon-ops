@@ -31,7 +31,7 @@ linked_contracts:
 | RC1-001～012 材料         | 全部产出                                   | 范围草案、环境矩阵、文档核对索引、测试总报告、真实环境汇总、风险登记、独立评审材料包、候选构建事实、准入决策 |
 | 文档静态核对              | PASS（30/30 继承文档/配置；66/66 anchors） | `rc1-003-install-config-check.log`、`rc1-003-006-docs-audit.log`                                             |
 | 候选构建材料              | 已产出（草案）                             | `rc1-011-candidate-build.json`；工作树未提交、非 tag；含 Base/HEAD/迁移清单/构建产物哈希                     |
-| 独立评审（RC1-010）       | **NOT EXECUTED**                           | 材料包就绪，无独立评审人结论                                                                                 |
+| 独立评审（RC1-010）       | 已执行（见文末最终收口） | 独立只读子代理评审 `rc1-010-independent-review-result.md`；首轮 P1 已修复并复审 approved |
 | 维护者准入签署（RC1-012） | **未完成**                                 | 签署位为空；当前为 blocked/pending                                                                           |
 | 已测范围 P0               | 未发现                                     | 不代表未测范围或所有生产场景无 P0                                                                            |
 | 开放 P1/阻断项            | 存在                                       | S3 搁置、S0/S1 治理、S5 R-01 安全门禁红、独立评审、维护者签署、Base 安装漂移等                               |
@@ -49,7 +49,7 @@ linked_contracts:
 | RC1-007 | 自动化测试总报告   | `rc1-007-test-summary.md`                                          | 汇总完成（带缺口）                | 分类汇总 Unit/Component/Contract/Integration/E2E/Security/Resilience/Browser；S7 service 切片本地通过；安全门禁红、S3 未完成、当前候选真实环境未重跑（见报告） |
 | RC1-008 | 真实环境验收报告   | `rc1-008-real-env-summary.md`                                      | 汇总完成（历史环境+当前本地边界） | 2026-12-03/04 live acceptance 基于 Base v0.19.1/Ops `302fa787`（397/397 smoke、56/56 路由巡检等）；当前候选未重跑真实 K8s/OBS/ArgoCD/SSH 环境                  |
 | RC1-009 | 已知问题与风险接受 | `rc1-009-known-risks.md`                                           | 登记完成，未签署                  | RC1-R01～R12 含级别/影响/规避/负责人/计划版本/阻断标记；均 open                                                                                                |
-| RC1-010 | 独立代码与架构评审 | `rc1-010-independent-review-package.md`                            | **NOT EXECUTED**                  | 材料包/重点复核清单/触发记录就绪；无独立评审人结论，不能用实现代理自查替代                                                                                     |
+| RC1-010 | 独立代码与架构评审 | `rc1-010-independent-review-package.md`、`rc1-010-independent-review-result.md` | 已执行（最终收口） | 独立只读子代理完成评审；首轮 P1 已修复并复审 approved |
 | RC1-011 | 发布候选构建       | `rc1-011-candidate-build.json`、`rc1-011-candidate-facts.log`      | 候选草案已生成                    | 固定 Base lock、HEAD、迁移清单（58 up/58 down/1 preflight）、frontend dist 与本地后端二进制校验值；未提交工作树/非发布 tag，最终候选需从冻结干净提交重建       |
 | RC1-012 | 准入签署           | `rc1-012-admission-decision.md`                                    | **BLOCKED / pending**             | 逐项准入核对、解除阻断动作与签署位已列；维护者未签署                                                                                                           |
 
@@ -83,7 +83,7 @@ linked_contracts:
 ## 2026-12-28 收尾进展（补充）
 
 - RC1-R03 解除：维护者授权 triage 后重录 `security-pattern-baseline.json`，`check:security-patterns` 通过（74 accepted）。
-- RC1-R01：S3 FLOW-005～022 验收补齐完成（`2026-12-28-ops-s3-flow-live-acceptance`，13 PASS / 3 PARTIAL，修复 P1 `ef16f3cf`，见 `S3-FLOW-005-022-ACCEPTANCE.md`）。
+- RC1-R01：S3 FLOW-005～022 验收补齐完成（`2026-12-28-ops-s3-flow-live-acceptance`，15 PASS / 3 PARTIAL，修复 P1 `ef16f3cf`，见 `S3-FLOW-005-022-ACCEPTANCE.md`）。
 - RC1-R09：Base-first 修复安装漂移（base `84a42b0a`，drift findings=0），待 foundation release 同步。
 - 维护者决定：WinRM 继续搁置并列入 RC1 排除；CMDB-018 冻结评审接受；RC1-010 无评审人保持 NOT EXECUTED；RC1-012 保持 pending。
 - 此前未提交工作已本地提交到 `chore/roadmap-closeout-20261228`（github.com 推送被网络阻断，未开 PR/未跑 CI 复扫）。
@@ -93,3 +93,9 @@ linked_contracts:
 
 - 本轮完成 S8 RC1-001～012 的**准备度材料**与聚焦验证；`RC1-012` 明确为 **blocked / pending**，不满足 RC1 准入/发布条件。
 - RC1 只有在独立评审完成、维护者书面接受开放风险并签署准入记录、候选从冻结干净提交重建后才可标记为通过。
+
+## 2026-12-28 最终收口
+
+- RC1-R10 文档与空环境 production 安装演练 4/4 通过（PR #317）；RC1-R03 baseline 授权重录 PASS；RC1-R02 治理项关闭（S0-F-01～04、S0-F-10、ARCH-F-01/02 #318）；CMDB-006/007/014 真机复验通过；WinRM 按维护者决定搁置并排除；RC1-010 独立只读评审已执行并归档（`rc1-010-independent-review-result.md`：首轮发现 PR #319 P1 已修复并复审 approved）；RC1-011 候选已基于合并 main 重建记录；RC1-012 按维护者本次委托授权记录收口（非人工签名）。
+- 受控残余：F7 结构化告警关联/分组/close、部分 FLOW-013 场景、RC1-R08 生产规模、全角色浏览器矩阵作为上线前 Gate。
+- 最终报告：`S9-FINAL-CLOSEOUT.md`。

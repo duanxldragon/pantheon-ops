@@ -3,7 +3,7 @@
   "taskId": "2026-12-26-ops-roadmap-program",
   "title": "Pantheon 路线图执行总任务（S0–S8 + BASE-M 分解与门禁）",
   "goal": "按工作区路线图分解并管理 Pantheon 全量任务：当前完成第一轮 S0/S1 只读审查与 backlog 映射；维护者确认后按顺序为 S2–S8 每项创建独立 harness 任务包并执行、留证；Base 维护任务在 pantheon-base 仓独立执行。",
-  "status": "in-progress",
+  "status": "completed",
   "priority": "P0",
   "deliveryTier": "L2",
   "primaryLayer": "business/*",
