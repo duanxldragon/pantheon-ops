@@ -15,26 +15,26 @@ English version: [README.en.md](./README.en.md)
 | v0.26.8 | 2026-12-25 | [RELEASE_NOTES_v0.26.8.md](./RELEASE_NOTES_v0.26.8.md)                                             |
 | v0.26.7 | 2026-12-25 | [RELEASE_NOTES_v0.26.7.md](./RELEASE_NOTES_v0.26.7.md)                                             |
 | v0.26.6 | 2026-12-24 | [RELEASE_NOTES_v0.26.6.md](./RELEASE_NOTES_v0.26.6.md)                                             |
-| v0.26.5 | 2026-12-20 | [RELEASE_NOTES_v0.26.5.md](./RELEASE_NOTES_v0.26.5.md)                                             |
-| v0.26.4 | 2026-12-19 | [RELEASE_NOTES_v0.26.4.md](./RELEASE_NOTES_v0.26.4.md)                                             |
-| v0.26.3 | 2026-12-18 | [RELEASE_NOTES_v0.26.3.md](./RELEASE_NOTES_v0.26.3.md)                                             |
-| v0.26.2 | 2026-12-17 | [RELEASE_NOTES_v0.26.2.md](./RELEASE_NOTES_v0.26.2.md)                                             |
-| v0.26.1 | 2026-12-17 | [RELEASE_NOTES_v0.26.1.md](./RELEASE_NOTES_v0.26.1.md)                                             |
-| v0.26.0 | 2026-12-16 | [RELEASE_NOTES_v0.26.0.md](./RELEASE_NOTES_v0.26.0.md)                                             |
-| v0.25.0 | 2026-12-16 | [RELEASE_NOTES_v0.25.0.md](./RELEASE_NOTES_v0.25.0.md)                                             |
-| v0.24.2 | 2026-12-15 | [RELEASE_NOTES_v0.24.2.md](./RELEASE_NOTES_v0.24.2.md)                                             |
-| v0.24.1 | 2026-12-15 | [RELEASE_NOTES_v0.24.1.md](./RELEASE_NOTES_v0.24.1.md)                                             |
-| v0.24.0 | 2026-12-14 | [RELEASE_NOTES_v0.24.0.md](./RELEASE_NOTES_v0.24.0.md)                                             |
-| v0.23.0 | 2026-12-14 | [RELEASE_NOTES_v0.23.0.md](./RELEASE_NOTES_v0.23.0.md)                                             |
+| v0.26.5 | 2026-12-20 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.5) |
+| v0.26.4 | 2026-12-19 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.4) |
+| v0.26.3 | 2026-12-18 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.3) |
+| v0.26.2 | 2026-12-17 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.2) |
+| v0.26.1 | 2026-12-17 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.1) |
+| v0.26.0 | 2026-12-16 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.26.0) |
+| v0.25.0 | 2026-12-16 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.25.0) |
+| v0.24.2 | 2026-12-15 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.24.2) |
+| v0.24.1 | 2026-12-15 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.24.1) |
+| v0.24.0 | 2026-12-14 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.24.0) |
+| v0.23.0 | 2026-12-14 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.23.0) |
 | v0.22.0 | 2026-12-11 | [RELEASE_NOTES_v0.22.0.md](./RELEASE_NOTES_v0.22.0.md)                                             |
 | v0.21.2 | 2026-12-09 | [RELEASE_NOTES_v0.21.2.md](./RELEASE_NOTES_v0.21.2.md)                                             |
 | v0.21.1 | 2026-12-08 | [RELEASE_NOTES_v0.21.1.md](./RELEASE_NOTES_v0.21.1.md)                                             |
 | v0.21.0 | 2026-12-08 | [RELEASE_NOTES_v0.21.0.md](./RELEASE_NOTES_v0.21.0.md)                                             |
 | v0.20.0 | 2026-12-04 | [RELEASE_NOTES_v0.20.0.md](./RELEASE_NOTES_v0.20.0.md)                                             |
 | v0.19.1 | 2026-11-27 | [RELEASE_NOTES_v0.19.1.md](./RELEASE_NOTES_v0.19.1.md)                                             |
-| v0.19.0 | 2026-11-25 | [RELEASE_NOTES_v0.19.0.md](./RELEASE_NOTES_v0.19.0.md)                                             |
-| v0.18.9 | 2026-11-16 | [RELEASE_NOTES_v0.18.9.md](./RELEASE_NOTES_v0.18.9.md)                                             |
-| v0.18.8 | 2026-11-13 | [RELEASE_NOTES_v0.18.8.md](./RELEASE_NOTES_v0.18.8.md)                                             |
+| v0.19.0 | 2026-11-25 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.19.0) |
+| v0.18.9 | 2026-11-16 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.18.9) |
+| v0.18.8 | 2026-11-13 | [GitHub Release](https://github.com/duanxldragon/pantheon-base/releases/tag/pantheon-base-v0.18.8) |
 | v0.18.7 | 2026-11-12 | [RELEASE_NOTES_v0.18.7.md](./RELEASE_NOTES_v0.18.7.md)                                             |
 | v0.18.6 | 2026-11-07 | [RELEASE_NOTES_v0.18.6.md](./RELEASE_NOTES_v0.18.6.md)                                             |
 | v0.18.5 | 2026-11-07 | [RELEASE_NOTES_v0.18.5.md](./RELEASE_NOTES_v0.18.5.md)                                             |
