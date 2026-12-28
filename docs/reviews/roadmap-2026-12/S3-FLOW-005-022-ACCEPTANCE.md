@@ -56,4 +56,12 @@ linked_contracts:
 
 ## 结论
 
-S3 FLOW-005～022 验收补齐完成：**13 PASS / 3 PARTIAL（显式 gap 与后续计划）**；发现并修复 1 个 P1 缺陷；RC1 风险 RC1-R01 的 S3 搁置项已给出逐项结论与剩余 gap 清单。
+S3 FLOW-005～022 验收补齐完成：**15 PASS / 3 PARTIAL（显式 gap 与后续计划）**；发现并修复 1 个 P1 缺陷；RC1 风险 RC1-R01 的 S3 搁置项已给出逐项结论与剩余 gap 清单。
+
+## 2026-12-28 最终收尾更新
+
+- F2（HTTP 幂等重放）：PR #319 实现成功响应缓存重放（同 key 重复请求返回原响应且不重复执行 handler，失败释放锁）；F3（回滚不支持错误映射）映射为 409 `business.deploy.task.rollbackNotSupported`。
+- F4/F5：PR #319 为 K8s ContextBar / Workload / Pod 日志增加带 namespace/workload/pod 上下文的指标/日志/链路权限门控深链；AlertCenter 增加部署任务与操作审计深链并支持 OperationLogList keyword 深链（5 语言 i18n、单测/type-check/lint/i18n audit 通过）。
+- F6（FLOW-013）：真机负向补证（非法/不可达/过期 kubeconfig、ArgoCD 不可达、无效 token 认证调用拒绝）；发现 ArgoCD `/api/version` 公共端点导致连接测试不验证 token（认证调用仍 fail-closed），登记为受控 follow-up；OutOfSync/Pod 未就绪/缺 namespace/资源漂移在 115 现有样例仓储无法无损构造，作为受控限制接受。
+- F7（FLOW-021）：labels 定位资源 + ack/silence/resolve/去重闭环保留；结构化资源外键、显式分组、独立 close 接口作为受控限制登记，不阻断单实例 RC1 试点。
+- 最终收口见 [S9-FINAL-CLOSEOUT.md](./S9-FINAL-CLOSEOUT.md)。

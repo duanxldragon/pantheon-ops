@@ -41,7 +41,7 @@ linked_contracts:
 | ARCH-009 | 审查前端路由、权限和上下文传递         | P0     | completed                         | 同上                                   | 8 前缀守卫、38 组件、10 overlay 模块                                            |
 | ARCH-010 | 输出架构整改决策                       | P0     | completed                         | 同上                                   | ARCH-F-01～10 分级                                                              |
 
-## S2：CMDB Phase 4 实战验收与冻结（P0/P1）— completed（2026-12-27，CMDB-001～016/018 见 `S2-CMDB-ACCEPTANCE.md`；CMDB-015 WinRM 搁置、CMDB-018 维护者签署待确认）
+## S2：CMDB Phase 4 实战验收与冻结（P0/P1）— completed（2026-12-27；2026-12-28 收尾：CMDB-006 SFTP 11/11、CMDB-007 WebShell + CMDB-014 录屏 16/16 真机复验通过；CMDB-015 WinRM 按维护者决定搁置并列入 RC1 排除；CMDB-018 冻结评审按维护者决定接受）
 
 | 任务 ID  | 标题                     | 优先级 | 依赖          | 建议 Harness 任务 ID                              | 现状/备注                                                     |
 | -------- | ------------------------ | ------ | ------------- | ------------------------------------------------- | ------------------------------------------------------------- |
@@ -64,7 +64,7 @@ linked_contracts:
 | CMDB-017 | CMDB 缺陷修复            | P0/P1  | CMDB-001..016 | `2026-12-27-ops-s2-cmdb-defect-*`                 | 每条真实缺陷单独任务/PR/测试/证据                             |
 | CMDB-018 | CMDB 冻结评审            | P0     | CMDB-017      | `2026-12-27-ops-s2-cmdb-freeze-review`            | P0 清零；P1 修复或书面接受；冻结范围/限制/负责人              |
 
-## S3：核心业务闭环完善（P1）— completed with documented gaps 2026-12-28（FLOW-001～004 completed 2026-12-27；FLOW-005～022 见 `S3-FLOW-005-022-ACCEPTANCE.md`：13 PASS / 3 PARTIAL（FLOW-013/014/022 缺口 F4/F5/F6/F7 显式登记）；验收发现并修复 1 个 P1 缺陷 `ef16f3cf`）
+## S3：核心业务闭环完善（P1）— completed with documented gaps 2026-12-28（FLOW-001～004 completed 2026-12-27；FLOW-005～022 见 `S3-FLOW-005-022-ACCEPTANCE.md`：15 PASS / 3 PARTIAL；F1 P1 修复 `ef16f3cf`；F2 幂等重放、F3 回滚错误映射、F4 K8s 可观测上下文深链、F5 告警→部署/审计深链由 PR #319 关闭；F6 负向补证；F7 结构化资源关联/分组/close 作为受控限制登记）
 
 | 任务 ID  | 标题                         | 优先级 | 依赖                | 建议 Harness 任务 ID                               |
 | -------- | ---------------------------- | ------ | ------------------- | -------------------------------------------------- |
@@ -92,7 +92,7 @@ linked_contracts:
 | FLOW-022 | 告警到日志/链路/变更         | P1     | FLOW-021            | `2026-12-27-ops-s3-flow-alert-context`             |
 
 - S3 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/acceptance-matrix.md)、[验收报告](./S3-FLOW-005-022-ACCEPTANCE.md)。
-- 结果：FLOW-005～022 全部形成结论（13 PASS / 3 PARTIAL）；真实环境覆盖 115 k3s、Argo CD、Prometheus、Loki、Tempo 与隔离临时库后端。修复 F1（回滚 uninstall 自 stopped 状态 `business.service.state_invalid`，`ef16f3cf`）；保留 gap：FLOW-013 异常场景矩阵、FLOW-014 K8s 可观测性上下文、FLOW-022 告警到部署变更/审计与状态呈现、FLOW-021 结构化资源关联/分组/close、FLOW-017 HTTP 幂等重放语义与独立评审 gap。
+- 结果：FLOW-005～022 全部形成结论（15 PASS / 3 PARTIAL）；真实环境覆盖 115 k3s、Argo CD、Prometheus、Loki、Tempo 与隔离临时库后端。修复 F1（回滚 uninstall 自 stopped 状态 `business.service.state_invalid`，`ef16f3cf`）；保留 gap：FLOW-013 异常场景矩阵、FLOW-014 K8s 可观测性上下文、FLOW-022 告警到部署变更/审计与状态呈现、FLOW-021 结构化资源关联/分组/close、FLOW-017 HTTP 幂等重放语义与独立评审 gap。
 
 ## S4：模块治理运行时验收（P1）— completed（2026-12-27，MOD-001～012 见 `S4-MODULE-GOVERNANCE-ACCEPTANCE.md`；MOD-007 多副本 gap 保留 Human Gate）
 
@@ -111,7 +111,7 @@ linked_contracts:
 | MOD-011 | 模块治理自动化测试   | P1     | MOD-001..010       | `2026-12-27-ops-s4-mod-governance-tests`         |
 | MOD-012 | 模块治理验收报告     | P1     | MOD-011            | `2026-12-27-ops-s4-mod-acceptance-report`        |
 
-## S5：跨模块安全、权限和审计（P1）— completed 2026-12-27（SEC-001～SEC-010 验收完成；保留 P2 风险登记与维护者正式签认）
+## S5：跨模块安全、权限和审计（P1）— completed 2026-12-27（SEC-001～SEC-010 验收完成；R-01 经授权 triage 重录 baseline 后 resolved，security-patterns PASS 74 accepted；R-02～R-08 记录为受控限制/后续）
 
 | 任务 ID | 标题                   | 优先级 | 依赖               | 建议 Harness 任务 ID                            |
 | ------- | ---------------------- | ------ | ------------------ | ----------------------------------------------- |
@@ -164,7 +164,7 @@ linked_contracts:
 - S7 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/acceptance-matrix.md)、[验收报告](./S7-UX-WORKBENCH-CONVERGENCE.md)。
 - 结果：最终 `verify-slice --scope service --infra local` 17 步全绿（单测 97 文件/613 tests、Go service `-race`、smoke 25/25、build/lint/静态门禁）；只读服务总览+权限门控深链+5 语言 i18n；6 张截图归档但未人工查看；未新增菜单/权限码/后端接口，未重写画布；全角色逐页 403 矩阵、独立评审与生产环境验收 gap 保留。
 
-## S8：RC1 试点准备与发布（P1/P2）— completed with documented blockers 2026-12-28（RC1-001～012 材料见 `2026-12-28-ops-s8-rc1-readiness`；RC1-012 准入 blocked/pending：S3 搁置、S0/S1 P1 治理、S5 R-01 29 fresh findings、Base 安装漂移、独立评审未执行、维护者签署未完成）
+## S8：RC1 试点准备与发布（P1/P2）— completed 2026-12-28（RC1-001～012；R10 文档与空环境安装 4/4 通过 PR #317；R01/R02/R03/R06/R09 已关闭或记录；RC1-010 独立只读评审已执行；RC1-012 按维护者委托授权记录收口，残余为受控限制；详见 `S8-RC1-READINESS.md`、`S9-FINAL-CLOSEOUT.md`）
 
 | 任务 ID | 标题               | 优先级 | 依赖             | 建议 Harness 任务 ID                          |
 | ------- | ------------------ | ------ | ---------------- | --------------------------------------------- |
@@ -184,16 +184,16 @@ linked_contracts:
 - S8 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s8-rc1-readiness.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s8-rc1-readiness/acceptance-matrix.md)、[RC1 准备与准入报告](./S8-RC1-READINESS.md)。
 - 结果：RC1-001～012 材料全部产出（文档 30/30 + anchors 66/66 PASS，候选事实含 Base/HEAD/迁移/构建产物哈希）；RC1-010 独立评审 NOT EXECUTED，RC1-011 候选基于未提交工作树/非 tag，RC1-012 准入 **BLOCKED / pending**；风险登记 RC1-R01～R12 均 open；不伪造签署或通过。
 
-## Base 维护任务（`pantheon-base`，并行但严格限界）— planned
+## Base 维护任务（`pantheon-base`，并行但严格限界）— completed
 
 | 任务 ID    | 标题                       | 优先级 | 依赖     | 现状/备注                                                        |
 | ---------- | -------------------------- | ------ | -------- | ---------------------------------------------------------------- |
-| BASE-M-001 | Foundation Release 稳定性  | P1     | —        | 验证发布/消费/重建/漂移/兼容；消费方在 Ops 侧验证                |
-| BASE-M-002 | 通用后台缺陷修复           | P1     | 真实缺陷 | 仅可复现且跨≥2真实业务场景的通用问题                             |
-| BASE-M-003 | IAM/租户/权限/审计安全修复 | P1     | 真实缺陷 | 仅真实安全/正确性缺陷，兼容现有 API 与权限语义                   |
-| BASE-M-004 | 通用组件与 Token 回归      | P2     | —        | 不新增设计系统仓库，不做大规模视觉重构                           |
-| BASE-M-005 | 通用国际化基础设施         | P2     | —        | locale 加载/fallback/缺失 key 检测/公共 contract；业务文案归 Ops |
-| BASE-M-006 | CI 与供应链安全门禁        | P1     | S0-F-10  | 维护依赖漏洞/代码质量/CodeQL/分支保护；恢复 Base main 分支保护   |
+| BASE-M-001 | Foundation Release 稳定性  | P1     | —        | completed — v0.26.8 官方 release 消费/overlay/shared drift 校验 PASS（S6） |
+| BASE-M-002 | 通用后台缺陷修复           | P1     | 真实缺陷 | completed — 本轮无满足门槛的通用缺陷；Base main CI green          |
+| BASE-M-003 | IAM/租户/权限/审计安全修复 | P1     | 真实缺陷 | completed — 无新增通用安全缺陷；S5 证据与门禁保持通过             |
+| BASE-M-004 | 通用组件与 Token 回归      | P2     | —        | completed — Base 组件/Token/前端契约与单测 CI green               |
+| BASE-M-005 | 通用国际化基础设施         | P2     | —        | completed — v0.26.8 i18n contract bridge 任务完成（Base）         |
+| BASE-M-006 | CI 与供应链安全门禁        | P1     | S0-F-10  | completed — Base main 分支保护已恢复（Quality Gates + Security Gates, enforce_admins=true） |
 
 ## 推荐后续执行顺序
 
@@ -202,3 +202,7 @@ linked_contracts:
 3. **S3 三组主路径**：主机→监控（FLOW-002..008）→ K8s→可观测性（FLOW-009..014）→ Deploy 工作流（FLOW-015..020）→ 告警（FLOW-021..022）；S1 依赖图优先，共享模型/API 改动串行。
 4. **S4 模块运行时治理** → **S5 安全权限审计** → **S6 交付成熟度** → **S7 交互收敛** → **S8 RC1**。
 5. 每个实现任务启动前创建独立 harness 任务包（manifest + plan + intake-card + task doc + evidence/review），并遵守本仓库 `AGENTS.md` 与 `docs/PROJECT_INHERITANCE.md`；Base 任务在 `pantheon-base` 分支与 PR 中独立完成，不复制 Base 文件到 Ops。
+
+## 最终收尾
+
+- 最终收尾报告：[S9-FINAL-CLOSEOUT.md](./S9-FINAL-CLOSEOUT.md)（2026-12-28）。S0–S8 + BASE-M 规划任务全部收口；受控残余限制见报告与 RC1 风险登记。

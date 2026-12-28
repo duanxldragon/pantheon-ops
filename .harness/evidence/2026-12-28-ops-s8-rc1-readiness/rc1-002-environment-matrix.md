@@ -25,3 +25,7 @@
 ## 结论
 
 - 环境矩阵已列为候选基线；**未覆盖的组合不得宣称已验证**，应在 RC1 试点前由维护者确认试点环境矩阵并补齐缺口或书面接受限制。
+
+## 2026-12-28 最终状态
+
+S3 搁置项已补齐验收（15 PASS / 3 PARTIAL）；115 真实 k3s/Argo CD/Prometheus/Loki/Tempo 与 SSH/SFTP/WebShell/录屏已实测；WinRM 按维护者决定搁置并列入排除。残余限制见 S9-FINAL-CLOSEOUT.md。

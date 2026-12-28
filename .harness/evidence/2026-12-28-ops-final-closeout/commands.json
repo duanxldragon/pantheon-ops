@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-final-closeout",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "docs/roadmap-final-closeout",
+    "consumerMainCommit": "dddbd0af",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/s2-recording-e2e.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real 115 SSH WebShell + recording chain (current main rebuilt live-server.exe): 16/16 checks PASS — policy default disabled, disabled session creates no recording, enabled policy JSON contract, recorded WebShell session completes, metadata-only list/detail, retention expiry, authorized encrypted replay asciicast-v2, policy restored, temp credential removed. Evidence: cmdb-recording-webshell-summary.json."
+    },
+    {
+      "command": "node .tmp/s2-sftp-e2e.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real 115 SSH SFTP file manager chain (current main rebuilt live-server.exe): 11/11 checks PASS — mkdir/list, upload 4152 bytes, download byte-equal, attachment/nosniff headers, rename, path traversal rejected business.cmdb.file.invalidPath, cleanup removed dir, temp credential restored/removed. Evidence: cmdb-sftp-summary.json."
+    },
+    {
+      "command": "node .tmp/flow-f6-e2e.mjs .tmp/flow-f6",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "FLOW-013/F6 negative live checks against fresh DB backend + 115 env: malformed kubeconfig rejected (k8s.kubeconfig_invalid), unreachable cluster create failed (k8s.cluster.create_failed), expired/invalid-token kubeconfig rejected, unreachable ArgoCD server test failed (cicd.argocd.server_test_failed), invalid ArgoCD token authenticated application create rejected (cicd.argocd.app_create_failed). Finding: ArgoCD /api/version is public so server test-connection accepts an invalid token; authenticated calls still fail closed. Evidence: flow-f6-negative.json."
+    },
+    {
+      "command": "SonarCloud API issues/search componentKeys=<project> rules=go:S3776 resolved=false",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "S0-F-01 confirmed: total=0 unresolved go:S3776 issues on main. Evidence: sonar-s3776-check.json."
+    },
+    {
+      "command": "PowerShell Get-Service WinRM; Get-NetTCPConnection -LocalPort 5985,5986",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Local Windows host WinRM service Stopped (Manual), no 5985/5986 listener; CMDB-015 real-machine verification remains shelved per maintainer authorization (RC1 exclusion). Evidence: winrm-local-probe.txt."
+    }
+  ],
+  "knownGaps": [
+    "WinRM real-machine validation shelved (local WinRM service disabled; maintainer allowed shelving).",
+    "FLOW-013 OutOfSync / Pod not-ready / missing namespace / resource drift not constructed losslessly on 115; documented as controlled limitation in RC1 risk register.",
+    "FLOW-021/F7 structured alert resource FK / explicit grouping / close endpoint not implemented; labels-based localization + ack/silence/resolve retained as documented limitation.",
+    "ArgoCD TestConnection uses public /api/version and does not prove token validity; authenticated API calls fail closed (finding recorded).",
+    "Production-scale capacity/performance/backup-restore/upgrade validation and full-role browser 403 matrix remain accepted pilot limitations under maintainer-delegated closeout."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-final-closeout/manifest.json",
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-final-closeout.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-final-closeout/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-final-closeout/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-final-closeout/plan.md",
+      ".harness/tasks/2026-12-28-ops-final-closeout/EXECUTION_QUEUE.md"
+    ]
+  }
+}

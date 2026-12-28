@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/duanxldragon/pantheon-base/backend/modules/business/cmdb/host"
+	bizcap "github.com/duanxldragon/pantheon-base/backend/modules/business/capability"
 	"github.com/duanxldragon/pantheon-base/backend/modules/business/k8s/cluster"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/common"
 	"github.com/duanxldragon/pantheon-base/backend/pkg/tenant"
@@ -99,7 +99,7 @@ type CreateInstallRequest struct {
 //nolint:revive // retained as the public service name for this package.
 type InstallService struct {
 	db                 *gorm.DB
-	hostService        *host.HostService
+	hostLookup         bizcap.HostLookupReader
 	integrationEnabled func(string) bool
 	clusterSvc         *cluster.ClusterService
 	clientsetFactory   func(ctx context.Context, tenantCtx *tenant.Context, clusterID uint64, dataScope *common.DataScopeReq) (kubernetes.Interface, error)
@@ -109,11 +109,11 @@ type InstallService struct {
 }
 
 // NewInstallService creates an install record service.
-func NewInstallService(db *gorm.DB, hostService *host.HostService) *InstallService {
+func NewInstallService(db *gorm.DB, hostLookup bizcap.HostLookupReader) *InstallService {
 	return &InstallService{
-		db:          db,
-		hostService: hostService,
-		cancels:     make(map[uint64]context.CancelFunc),
+		db:         db,
+		hostLookup: hostLookup,
+		cancels:    make(map[uint64]context.CancelFunc),
 	}
 }
 
@@ -145,8 +145,8 @@ func (s *InstallService) RegisterRoutes(r gin.IRoutes) {
 }
 
 // InitInstallModule initialises the install module and registers legacy /install routes.
-func InitInstallModule(r gin.IRoutes, db *gorm.DB, hostService *host.HostService) *InstallService {
-	svc := NewInstallService(db, hostService)
+func InitInstallModule(r gin.IRoutes, db *gorm.DB, hostLookup bizcap.HostLookupReader) *InstallService {
+	svc := NewInstallService(db, hostLookup)
 	r.GET("/install", svc.List)
 	r.POST("/install", svc.Create)
 	r.GET("/install/:id", svc.Get)
@@ -222,12 +222,12 @@ func (s *InstallService) Create(c *gin.Context) {
 		common.FailWithError(c, common.CodeError, errors.New("database.not_initialized"), "k8s.install.create_failed")
 		return
 	}
-	if s.hostService == nil || !s.hostIntegrationEnabled() {
+	if s.hostLookup == nil || !s.hostIntegrationEnabled() {
 		common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
 		return
 	}
-	hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(req.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
-	if err != nil || hostList == nil || hostList.Total == 0 {
+	hostList, err := s.hostLookup.LookupHosts(c.Request.Context(), bizcap.HostLookupQuery{TenantCtx: tenant.FromGin(c), Keyword: strings.TrimSpace(req.HostIP), DataScope: common.GetDataScope(c), Page: 1, PageSize: 1})
+	if err != nil || hostList.Total == 0 {
 		common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
 		return
 	}
@@ -314,12 +314,12 @@ func (s *InstallService) Retry(c *gin.Context) {
 		common.Fail(c, 409, "k8s.install.already_running")
 		return
 	}
-	if s.hostService == nil || !s.hostIntegrationEnabled() {
+	if s.hostLookup == nil || !s.hostIntegrationEnabled() {
 		common.Fail(c, common.CodeForbidden, "business.module_governance.integration_disabled")
 		return
 	}
-	hostList, err := s.hostService.WithTenantContext(tenant.FromGin(c)).List(host.HostListQuery{Keyword: strings.TrimSpace(rec.HostIP), Page: 1, PageSize: 1}, common.GetDataScope(c))
-	if err != nil || hostList == nil || hostList.Total == 0 {
+	hostList, err := s.hostLookup.LookupHosts(c.Request.Context(), bizcap.HostLookupQuery{TenantCtx: tenant.FromGin(c), Keyword: strings.TrimSpace(rec.HostIP), DataScope: common.GetDataScope(c), Page: 1, PageSize: 1})
+	if err != nil || hostList.Total == 0 {
 		common.Fail(c, common.CodeParamInvalid, "k8s.install.host_not_found")
 		return
 	}

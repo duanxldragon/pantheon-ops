@@ -1,0 +1,65 @@
+{
+  "startedAt": "2026-12-28T10:10:09.301Z",
+  "checks": [
+    {
+      "name": "backend-started-local-real-stack",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin-login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reuse-existing-acceptance-host",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bind-temp-credential",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sftp-mkdir-and-list",
+      "ok": true,
+      "detail": "code=200"
+    },
+    {
+      "name": "sftp-upload",
+      "ok": true,
+      "detail": "code=200 size=4152"
+    },
+    {
+      "name": "sftp-download-bytes-match",
+      "ok": true,
+      "detail": "bytes=4152"
+    },
+    {
+      "name": "sftp-download-headers",
+      "ok": true,
+      "detail": "attachment; filename=\"note.txt\"; filename*=UTF-8''note.txt"
+    },
+    {
+      "name": "sftp-rename",
+      "ok": true,
+      "detail": "[\"note-renamed.txt\"]"
+    },
+    {
+      "name": "sftp-path-traversal-rejected",
+      "ok": true,
+      "detail": "code=400 msg=business.cmdb.file.invalidPath"
+    },
+    {
+      "name": "sftp-cleanup-removed-dir",
+      "ok": true,
+      "detail": "code=404"
+    }
+  ],
+  "cleanup": {
+    "attempted": true
+  },
+  "finishedAt": "2026-12-28T10:10:38.642Z",
+  "ok": true
+}

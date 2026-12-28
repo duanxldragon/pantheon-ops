@@ -38,7 +38,7 @@
 | --- | --- | --- |
 | `business.deploy.preview.conflict` | 预览后目标/主机/凭据/请求参数发生变化 | 重新预览并确认新 `intentVersion` 后启动 |
 | `business.deploy.task.alreadyRunning` | 任务已在运行 | 查看任务状态；重复点击应被拒绝 |
-| `common.idempotency_conflict` | 同 `X-Idempotency-Key` 重复请求（当前中间件安全拒绝，返回 409） | 刷新任务列表；失败请求的锁会自动释放可重试 |
+| `common.idempotency_conflict` / `X-Idempotency-Replayed: true` | 同 `X-Idempotency-Key` 重复请求：成功响应已缓存时回放原响应（同租户/用户/方法/路径/query，不重复执行 handler）；首个请求仍在执行中或成功响应 >2MiB 时保留锁并返回 409 | 查看任务状态避免重复操作；失败请求的锁自动释放可重试；缓存响应保留 24h，期间 data-scope 变化不重新评估（受控限制） |
 | `business.deploy.task.commandVersionRequired` / 409 stale | 控制操作 `stateVersion` 过期 | 重新加载任务详情后再操作 |
 | `business.deploy.task.rollbackNotSupported` / `rollbackFailed` | 回滚仅支持单包且存在逆操作（uninstall）的快照 | 不支持时不要手工构造反向命令；按前向修复/重新部署处理 |
 | `business.service.state_invalid` | 任务动作与实例状态机不兼容 | 检查实例 `desiredState/observedState`；2026-12-28 起 stopped 状态允许 uninstall/rollback |

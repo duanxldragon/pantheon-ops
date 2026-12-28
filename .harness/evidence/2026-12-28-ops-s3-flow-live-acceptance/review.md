@@ -27,7 +27,7 @@
 | F7   | P2   | FLOW-021 仅 label 关联资源，缺结构化外键/分组/close                                      | open — 后续设计                               |
 | F8   | P3   | 无独立只读评审                                                                           | open — gap 已记录                             |
 
-无未解决 P0/P1；FLOW-005～022 验收完成（13 PASS / 3 PARTIAL 带显式 gap）。
+无未解决 P0/P1；FLOW-005～022 验收完成（15 PASS / 3 PARTIAL 带显式 gap）。
 
 ## Machine Readable
 

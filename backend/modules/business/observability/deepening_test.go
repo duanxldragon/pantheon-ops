@@ -276,7 +276,7 @@ func TestMonitoringTargetHTTPSDAndProbe(t *testing.T) {
 		t.Fatalf("disable target: %v", err)
 	}
 
-	mod := &ObservabilityModule{db: db}
+	mod := newObservabilityTestModule(db)
 
 	// 1. Test HTTP SD endpoint format & tenant isolation.
 	gin.SetMode(gin.TestMode)

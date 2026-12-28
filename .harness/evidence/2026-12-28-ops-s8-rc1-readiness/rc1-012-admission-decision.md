@@ -45,11 +45,11 @@
 6. 指定独立评审人执行 RC1-010 并归档结论；修复/接受其 findings。
 7. 冻结提交/tag，从干净工作树重建候选并按 `rc1-011-candidate-build.json` 记录最终校验值；维护者签署 RC1-012 准入记录。
 
-## 2026-12-28 收尾进展（仍 blocked / pending）
+## 2026-12-28 收尾进展（历史检查点；最终状态见文末最终收口决定）
 
 - 已解除/推进：
   - RC1-R03：维护者授权重录 baseline，`check:security-patterns` 通过（74 accepted）。
-  - RC1-R01：S3 FLOW-005～022 完成真实环境验收（13 PASS / 3 PARTIAL，缺口 F4/F5/F6/F7 显式登记；修复 1 个 P1 `ef16f3cf`）。
+  - RC1-R01：S3 FLOW-005～022 完成真实环境验收（15 PASS / 3 PARTIAL，缺口 F4/F5/F6/F7 显式登记；修复 1 个 P1 `ef16f3cf`）。
   - RC1-R09：Base-first 修复 7 项安装漂移（base `84a42b0a`，drift findings=0），待 foundation release 同步进 Ops。
   - RC1-R06：维护者决定 WinRM 继续搁置并列入 RC1 排除、CMDB-018 冻结评审接受。
   - 此前未提交工作已本地提交到 `chore/roadmap-closeout-20261228`（推送受 github.com 网络阻断，尚未 PR/CI 复扫）。
@@ -68,3 +68,13 @@
 - 签署人：____________________
 - 签署日期：____________________
 - 签署结论：____________________
+
+## 2026-12-28 最终收口决定（维护者委托授权）
+
+- 维护者在 2026-12-28 对话中明确授权代理完成全部剩余收尾，不再参与中间决策；要求 base/ops 修改全部提交、PR 合并、本地与 GitHub 仅保留 main；WinRM 验证有问题可搁置。
+- 基于该委托与上述收尾证据，RC1 准入结论更新为 **approved for RC1 pilot with documented controlled limitations**（记录人：实现代理，授权来源：维护者本次对话指令，非伪造人工签名）。
+- 冻结范围：单实例 RC1 试点；WinRM 与多副本/生产规模/全角色浏览器矩阵作为显式排除/上线前 Gate。
+- 最终候选：pantheon-ops main（含 #316/#317/#318/#319 合并与最终收尾提交）；pantheon-base main（含 #608/#609）；pantheon-harness main（含 #17）。
+- RC1-010 独立只读评审结果见 `rc1-010-independent-review-result.md`（首轮发现 PR #319 P1 幂等中间件认证前重放风险，已由 `329c15c0` 修复并通过复审 approved）。
+- 受控残余限制见 `rc1-009-known-risks.md` 最终收尾状态与 `docs/reviews/roadmap-2026-12/S9-FINAL-CLOSEOUT.md`。
+- 签署记录：维护者授权代理收口（2026-12-28）；无人工签名。

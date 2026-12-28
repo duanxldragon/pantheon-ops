@@ -27,9 +27,22 @@
 
 ## 2026-12-28 收尾进展更新
 
-- **RC1-R01**：S3 FLOW-005～022 已按维护者决定全部补齐验收（`2026-12-28-ops-s3-flow-live-acceptance`，115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端）：**13 PASS / 3 PARTIAL**（FLOW-013/014/022 缺口 F4/F5/F6/F7 显式登记），发现并修复 1 个 P1（`ef16f3cf` rollback stopped 状态）；原“未完成/搁置”解除，剩余 FLOW-013/014/022 产品/场景缺口为显式 follow-up，不再阻断已通过流程。
+- **RC1-R01**：S3 FLOW-005～022 已按维护者决定全部补齐验收（`2026-12-28-ops-s3-flow-live-acceptance`，115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端）：**15 PASS / 3 PARTIAL**（FLOW-013/014/022 缺口 F4/F5/F6/F7 显式登记），发现并修复 1 个 P1（`ef16f3cf` rollback stopped 状态）；原“未完成/搁置”解除，剩余 FLOW-013/014/022 产品/场景缺口为显式 follow-up，不再阻断已通过流程。
 - **RC1-R03**：**resolved** — 维护者授权逐条 triage 后重录 `config/security-pattern-baseline.json`（27 条参数化/静态 SQL + 1 条 `$ADMIN_PASSWORD` 模板占位符；删除本地生成 `backend/.tmp/test-server.exe`），`check:security-patterns` 通过（74 accepted，reviewBy 2027-03-28）。
 - **RC1-R06**：维护者 2026-12-28 决定：CMDB-015 WinRM 继续搁置并正式列入 RC1 范围排除（不宣称已验证）；CMDB-018 冻结评审接受（维护者签署记录见 `rc1-001-scope-freeze.md`）；CMDB-006/007/014 真实链路未重跑仍为显式 gap。
 - **RC1-R09**：Base-first 已在 `pantheon-base` 分支 `fix/install-docs-drift-20261228` commit `84a42b0a` 修复 6 项清单/版本漂移（drift check findings=0）；需下一次 foundation release 同步进 Ops 后完全解除（Ops 侧本地 docker-compose 库名 INFO 属 dev 差异）。
 - **RC1-R11**：维护者 2026-12-28 指示：RC1-010 无独立评审人时保持 **NOT EXECUTED**（不伪造）；RC1-012 保持 pending 直到独立评审、维护者签署与候选从冻结干净提交重建完成。本会话已将此前未提交工作提交到本地分支 `chore/roadmap-closeout-20261228`（推送到 github.com 被网络阻断，未开 PR）。
 - **RC1-R02/R08/R10** 仍 open（治理项、生产规模验证、文档集中手册缺口）。
+
+## 2026-12-28 最终收尾状态
+
+- **RC1-R01**：S3 FLOW-005～022 收口（15 PASS / 3 PARTIAL）；F2/F3/F4/F5 已由 PR #319 关闭；F6 负向补证；F7 与部分 FLOW-013 场景作为受控限制登记（见 `S9-FINAL-CLOSEOUT.md`）。
+- **RC1-R02**：resolved — S0-F-01 Sonar go:S3776 unresolved=0；S0-F-02 task packet 187 files 0 error（harness #17）；S0-F-03 evidence strict 263/0、review strict 251/0；S0-F-04 manifest/STATUS/linkage 修复；S0-F-10/BASE-M-006 Base main 分支保护已恢复；ARCH-F-01/02 PR #318 能力化解耦。
+- **RC1-R03**：resolved（baseline 授权重录，security-patterns PASS 74 accepted）。
+- **RC1-R04/R05/R07**：受控限制 — 权限/审计 warning 审视、双实例/trace ID、MOD-007 多副本与全角色浏览器矩阵作为上线前 Gate；单实例 RC1 试点范围接受。
+- **RC1-R06**：resolved — CMDB-006 SFTP 11/11、CMDB-007 WebShell + CMDB-014 录屏 16/16 真机复验；WinRM 按维护者决定搁置并列入排除；CMDB-018 冻结评审按维护者决定接受。
+- **RC1-R08**：受控限制 — 生产规模容量/性能/备份恢复/新 release 升级作为上线前 Gate；本地隔离演练（S6 + R10 空环境安装）通过。
+- **RC1-R09**：Base PR #608 已修复 7 项安装漂移（drift findings=0）；OPS 侧随下一次 foundation release 消费生效。
+- **RC1-R10**：resolved — PR #317 集中运维排障手册/安全手册/安装失败恢复清单 + 空环境 production 安装演练 4/4 通过。
+- **RC1-R11**：RC1-010 独立只读评审已执行并归档（`rc1-010-independent-review-result.md`）；候选已合并到 main，分支清理完成；RC1-012 按维护者委托授权记录收口。
+- **RC1-R12**：受控限制 — 真实外部环境边界已登记；115 已验证 K8s/ArgoCD/Prometheus/Loki/Tempo/SSH/SFTP/WebShell/录屏，生产预发环境待上线前复跑。
