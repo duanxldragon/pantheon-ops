@@ -1,6 +1,7 @@
 package opsinit
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -101,6 +102,29 @@ func TestBuildModulePlanRejectsInvalidDesiredState(t *testing.T) {
 	}
 	if err := modulegovernance.ValidateActivation(desired); err == nil {
 		t.Fatal("disabling service while deploy is enabled must fail validation")
+	}
+}
+
+func TestObservabilityDesiredEnabledReadsPersistedState(t *testing.T) {
+	db := testmysql.Open(t)
+	service := modulegovernance.NewService(db)
+	if err := service.Migrate(); err != nil {
+		t.Fatalf("migrate governance: %v", err)
+	}
+	if !observabilityDesiredEnabled(db) {
+		t.Fatal("a fresh governance table must default observability to enabled")
+	}
+	if _, err := service.SetDesiredState(context.Background(), moduleObservability, modulegovernance.DesiredDisabled, "tester"); err != nil {
+		t.Fatalf("disable observability: %v", err)
+	}
+	if observabilityDesiredEnabled(db) {
+		t.Fatal("persisted disabled observability must disable its bootstrap")
+	}
+	if _, err := service.SetDesiredState(context.Background(), moduleObservability, modulegovernance.DesiredEnabled, "tester"); err != nil {
+		t.Fatalf("enable observability: %v", err)
+	}
+	if !observabilityDesiredEnabled(db) {
+		t.Fatal("re-enabled observability must run its bootstrap again")
 	}
 }
 

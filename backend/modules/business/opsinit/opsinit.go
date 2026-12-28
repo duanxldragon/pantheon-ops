@@ -39,7 +39,10 @@ func Preflight(db *gorm.DB) error {
 	return err
 }
 
-func bootstrapObservability(db *gorm.DB) {
+func bootstrapObservability(db *gorm.DB, enabled bool) {
+	if !enabled {
+		return
+	}
 	if err := Preflight(db); err != nil {
 		panic(err)
 	}
@@ -54,6 +57,21 @@ func bootstrapObservability(db *gorm.DB) {
 	if err := observability.QueryWorkspaceReady(db); err != nil {
 		panic(err)
 	}
+}
+
+// observabilityDesiredEnabled reads the persisted governance intent without
+// initializing the governance routes. A missing table/row means the module is
+// enabled, matching the pre-governance default.
+func observabilityDesiredEnabled(db *gorm.DB) bool {
+	if db == nil || !db.Migrator().HasTable("biz_ops_module_state") {
+		return true
+	}
+	service := modulegovernance.NewService(db)
+	desired, _, err := service.DesiredStates(context.Background())
+	if err != nil {
+		return true
+	}
+	return modulegovernance.EnabledSet(desired)[moduleObservability]
 }
 
 func initGovernancePlan(r *gin.RouterGroup, db *gorm.DB) (*modulegovernance.Service, *ModulePlan) {
@@ -390,7 +408,7 @@ func applyRuntimeStates(governance *modulegovernance.Service, plan *ModulePlan) 
 // shutdown hook. Default configuration enables every visible module, keeping
 // the pre-governance behavior unchanged.
 func Init(r *gin.RouterGroup, db *gorm.DB) {
-	bootstrapObservability(db)
+	bootstrapObservability(db, observabilityDesiredEnabled(db))
 	governance, plan := initGovernancePlan(r, db)
 	lifecycle := newInitLifecycle(governance)
 	installIdempotencyMiddleware(r)
