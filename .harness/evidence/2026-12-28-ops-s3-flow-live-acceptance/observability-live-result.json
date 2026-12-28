@@ -1,0 +1,82 @@
+{
+  "startedAt": "2026-12-28T03:58:57.252Z",
+  "groups": [
+    "observability"
+  ],
+  "checks": [
+    {
+      "name": "observability.prometheus",
+      "create": true,
+      "testOk": true,
+      "testHealthy": true,
+      "queryFieldsOk": true,
+      "instantOk": true,
+      "instantType": "vector",
+      "instantRows": 2,
+      "rangeOk": true,
+      "rangeSeries": 2,
+      "labelsOk": true,
+      "labelCount": 66,
+      "metricNameCount": 476
+    },
+    {
+      "name": "observability.target.create",
+      "ok": true,
+      "code": 200
+    },
+    {
+      "name": "observability.target.probe",
+      "ok": true,
+      "dataStatus": "active",
+      "health": "up",
+      "httpSdOk": false
+    },
+    {
+      "name": "observability.alert-rule.create",
+      "ok": true,
+      "code": 200,
+      "message": "success"
+    },
+    {
+      "name": "observability.alert-events",
+      "count": 1,
+      "firstStatus": "firing",
+      "firstSeverity": "warning",
+      "hasLabels": true
+    },
+    {
+      "name": "observability.alert-event-lifecycle",
+      "ackOk": true,
+      "resolveOk": true
+    },
+    {
+      "name": "observability.loki",
+      "create": true,
+      "testOk": true,
+      "testHealthy": true,
+      "logsOk": true,
+      "logsStatus": "success"
+    },
+    {
+      "name": "observability.tempo",
+      "create": true,
+      "testOk": true,
+      "testHealthy": true,
+      "searchOk": true
+    },
+    {
+      "name": "observability.live.smoke",
+      "passed": true
+    },
+    {
+      "name": "observability.ui.smoke",
+      "passed": true
+    }
+  ],
+  "logs": {
+    "observability-live": 0,
+    "observability-ui": 0
+  },
+  "cleanup": {},
+  "finishedAt": "2026-12-28T04:01:04.686Z"
+}

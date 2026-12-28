@@ -24,3 +24,12 @@
 - 未发现已知未解决 P0（已测范围）。
 - 上述 P1/阻断项与 P2/P3 均处于 **open**；`rc1-009-known-risks` 仅登记建议处置，不代替维护者/安全评审签署。
 - RC1-012 准入结论：**blocked（pending）**，见 `rc1-012-admission-decision.md`。
+
+## 2026-12-28 收尾进展更新
+
+- **RC1-R01**：S3 FLOW-005～022 已按维护者决定全部补齐验收（`2026-12-28-ops-s3-flow-live-acceptance`，115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端）：**13 PASS / 3 PARTIAL**（FLOW-013/014/022 缺口 F4/F5/F6/F7 显式登记），发现并修复 1 个 P1（`ef16f3cf` rollback stopped 状态）；原“未完成/搁置”解除，剩余 FLOW-013/014/022 产品/场景缺口为显式 follow-up，不再阻断已通过流程。
+- **RC1-R03**：**resolved** — 维护者授权逐条 triage 后重录 `config/security-pattern-baseline.json`（27 条参数化/静态 SQL + 1 条 `$ADMIN_PASSWORD` 模板占位符；删除本地生成 `backend/.tmp/test-server.exe`），`check:security-patterns` 通过（74 accepted，reviewBy 2027-03-28）。
+- **RC1-R06**：维护者 2026-12-28 决定：CMDB-015 WinRM 继续搁置并正式列入 RC1 范围排除（不宣称已验证）；CMDB-018 冻结评审接受（维护者签署记录见 `rc1-001-scope-freeze.md`）；CMDB-006/007/014 真实链路未重跑仍为显式 gap。
+- **RC1-R09**：Base-first 已在 `pantheon-base` 分支 `fix/install-docs-drift-20261228` commit `84a42b0a` 修复 6 项清单/版本漂移（drift check findings=0）；需下一次 foundation release 同步进 Ops 后完全解除（Ops 侧本地 docker-compose 库名 INFO 属 dev 差异）。
+- **RC1-R11**：维护者 2026-12-28 指示：RC1-010 无独立评审人时保持 **NOT EXECUTED**（不伪造）；RC1-012 保持 pending 直到独立评审、维护者签署与候选从冻结干净提交重建完成。本会话已将此前未提交工作提交到本地分支 `chore/roadmap-closeout-20261228`（推送到 github.com 被网络阻断，未开 PR）。
+- **RC1-R02/R08/R10** 仍 open（治理项、生产规模验证、文档集中手册缺口）。

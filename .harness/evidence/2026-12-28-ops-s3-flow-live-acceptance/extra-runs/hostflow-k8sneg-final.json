@@ -1,0 +1,94 @@
+{
+  "startedAt": "2026-12-28T08:48:39.513Z",
+  "groups": [
+    "hostflow",
+    "k8sneg"
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "bindOk": true,
+      "startOk": true,
+      "reportOk": true,
+      "taskStatus": "success",
+      "instanceCurrentVersion": "1.0.0",
+      "instanceObservedState": "stopped",
+      "name": "hostflow.goldenPath"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "probeOk": true,
+      "status": "active",
+      "healthStatus": "up",
+      "code": 200,
+      "message": "success",
+      "name": "hostflow.targetProbe"
+    },
+    {
+      "ok": true,
+      "listOk": true,
+      "hostIdMatch": true,
+      "businessScopeMatch": true,
+      "name": "hostflow.targetLinkedToHost"
+    },
+    {
+      "ok": true,
+      "createOk": true,
+      "probeOk": true,
+      "status": "unhealthy",
+      "healthStatus": "down",
+      "code": 200,
+      "message": "success",
+      "name": "hostflow.probeFailureReported"
+    },
+    {
+      "ok": true,
+      "hostUpdateOk": true,
+      "targetStillLinked": true,
+      "targetHostIpRefreshed": true,
+      "name": "hostflow.hostReplacedStableTarget"
+    },
+    {
+      "ok": true,
+      "code": 500,
+      "httpStatus": 200,
+      "message": "k8s.kubeconfig_invalid",
+      "name": "k8s.malformedKubeconfigRejected"
+    },
+    {
+      "ok": true,
+      "createOk": false,
+      "createCode": 500,
+      "createMessage": "k8s.cluster.create_failed",
+      "syncOk": false,
+      "syncMessage": "",
+      "hasErrorField": false,
+      "name": "k8s.unreachableClusterErrorLocatable"
+    },
+    {
+      "ok": true,
+      "clusterOk": true,
+      "syncOk": true,
+      "namespaceBindingOk": true,
+      "namespaceCode": 200,
+      "namespaceMessage": "success",
+      "workloadReady": true,
+      "instanceOk": true,
+      "instanceCode": 200,
+      "instanceMessage": "success",
+      "namespace": "flow-extra-1798447770723-k8sneg-ns",
+      "workloadKind": "Deployment",
+      "workloadName": "flow-extra-1798447770723-k8sneg-workload",
+      "name": "k8s.serviceInstanceOwnership"
+    },
+    {
+      "ok": true,
+      "code": 404,
+      "message": "business.service.target_not_found",
+      "name": "k8s.unboundNamespaceRejected"
+    }
+  ],
+  "cleanup": {},
+  "finishedAt": "2026-12-28T08:49:37.057Z"
+}

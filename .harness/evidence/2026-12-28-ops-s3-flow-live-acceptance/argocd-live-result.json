@@ -1,0 +1,69 @@
+{
+  "startedAt": "2026-12-28T04:12:57.698Z",
+  "groups": [
+    "argocd"
+  ],
+  "checks": [
+    {
+      "status": 200,
+      "tokenAcquired": true,
+      "name": "argocd.real-session"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "message": "success",
+      "name": "argocd.server.register"
+    },
+    {
+      "ok": true,
+      "data": {
+        "connected": true
+      },
+      "name": "argocd.server.test-connection"
+    },
+    {
+      "ok": true,
+      "name": "argocd.namespace.create"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "appName": "pantheon-accept-app",
+      "name": "argocd.application.create"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "name": "argocd.application.sync"
+    },
+    {
+      "ok": true,
+      "syncStatus": "Unknown",
+      "healthStatus": "Unknown",
+      "status": "Progressing",
+      "lastError": "",
+      "name": "argocd.application.status"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "name": "argocd.application.diff"
+    },
+    {
+      "ok": true,
+      "code": 200,
+      "name": "argocd.application.resource-tree"
+    },
+    {
+      "createOk": false,
+      "code": 500,
+      "rejectedAtCreate": true,
+      "invalidSourcePath": "does-not-exist",
+      "name": "argocd.application.failure-path"
+    }
+  ],
+  "logs": {},
+  "cleanup": {},
+  "finishedAt": "2026-12-28T04:14:11.525Z"
+}

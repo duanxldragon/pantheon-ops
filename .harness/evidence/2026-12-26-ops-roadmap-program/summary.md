@@ -26,6 +26,15 @@
 - S8 RC1-001～012 试点准备与准入材料（2026-12-28，`completed` with documented blockers）：任务包 `2026-12-28-ops-s8-rc1-readiness`；文档静态核对 30/30 + anchors 66/66 PASS；RC1-001～012 材料齐全（范围草案、环境矩阵、文档核对、测试总报告、真实环境汇总、风险登记 RC1-R01～R12、独立评审材料包、候选构建事实含 Base/HEAD/迁移/构建产物哈希、准入决策）；RC1-010 独立评审 **NOT EXECUTED**、RC1-011 基于未提交工作树/非 tag、RC1-012 准入 **BLOCKED / pending**；阻断项：S3 FLOW-005～022 搁置、S0/S1 P1 治理、S5 R-01 29 fresh findings/风险接受未签、CMDB/WinRM 决策、Base 安装清单 7 项漂移、生产规模环境验证、独立评审与维护者签署未完成。
 - 本总任务状态 `in-progress`：S5 SEC-001～010 已验收完成（保留 P2 风险登记与维护者正式签认）；S6 REL-001～014 已验收完成（completed with documented gaps）；S7 UX-001～008 已验收完成（completed with documented gaps）；S8 RC1-001～012 材料完成但 RC1-012 准入 blocked/pending（独立评审、维护者签署与开放 P1/安全阻断未解除）；S3 FLOW-005～022 未完成（按维护者指示暂搁置）；维护者 Gate 仍待确认。
 
+## 2026-12-28 收尾进展
+
+- S3 FLOW-005～022 补齐验收（`2026-12-28-ops-s3-flow-live-acceptance` completed with documented gaps）：115 真实 k3s/Argo CD/Prometheus/Loki/Tempo + 隔离临时库后端；deploy-api 5/5、deploy-pages 19/19、deploy-acceptance 2/2 + 扩展 live checks + 定向 Go 回归；13 PASS / 3 PARTIAL（FLOW-013/014/022 gap F4/F5/F6/F7）；发现并修复 P1 `ef16f3cf`（rollback uninstall 自 stopped 状态 `business.service.state_invalid`）；临时库/115 临时资源清理。报告 `docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md`。
+- 安全门禁 RC1-R03 解除：维护者授权 triage 后重录 `config/security-pattern-baseline.json`（74 accepted；删除本地生成 `backend/.tmp/test-server.exe`），`check:security-patterns` 通过。
+- Base-first 修复 RC1-R09 安装漂移：`pantheon-base` 分支 `fix/install-docs-drift-20261228` commit `84a42b0a`（Dockerfile/GUIDE Go 1.26.12、secret 示例 7 必需键 + pantheon_base、configmap 动态模块开关、k8s image tag v0.26.8、README），drift check findings=0；待 foundation release 同步进 Ops。
+- 维护者决定：WinRM 继续搁置列入 RC1 排除；CMDB-018 冻结评审接受；RC1-010 无评审人保持 NOT EXECUTED；RC1-012 保持 pending。
+- 此前未提交工作已本地提交到 Ops 分支 `chore/roadmap-closeout-20261228`（推送 github.com 被网络阻断，未开 PR/CI 复扫）。
+- 仍 open：RC1-R02 治理项、RC1-R08 生产规模验证、RC1-R10 文档缺口、RC1-R11 冻结提交/tag + 独立评审/维护者签署。
+
 ## 门禁
 
 - 维护者确认 S0/S1 基线与 P1/P2 清单。

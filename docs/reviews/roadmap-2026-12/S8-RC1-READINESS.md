@@ -80,6 +80,15 @@ linked_contracts:
 5. 指定独立评审人执行 RC1-010 并归档结论；修复/接受 findings。
 6. 冻结提交/tag，从干净工作树重建候选并更新 `rc1-011-candidate-build.json`；维护者签署 RC1-012。
 
+## 2026-12-28 收尾进展（补充）
+
+- RC1-R03 解除：维护者授权 triage 后重录 `security-pattern-baseline.json`，`check:security-patterns` 通过（74 accepted）。
+- RC1-R01：S3 FLOW-005～022 验收补齐完成（`2026-12-28-ops-s3-flow-live-acceptance`，13 PASS / 3 PARTIAL，修复 P1 `ef16f3cf`，见 `S3-FLOW-005-022-ACCEPTANCE.md`）。
+- RC1-R09：Base-first 修复安装漂移（base `84a42b0a`，drift findings=0），待 foundation release 同步。
+- 维护者决定：WinRM 继续搁置并列入 RC1 排除；CMDB-018 冻结评审接受；RC1-010 无评审人保持 NOT EXECUTED；RC1-012 保持 pending。
+- 此前未提交工作已本地提交到 `chore/roadmap-closeout-20261228`（github.com 推送被网络阻断，未开 PR/未跑 CI 复扫）。
+- 仍阻断：独立评审 RC1-010、维护者 RC1-012 签署、RC1-R02 治理项、RC1-R08 生产规模验证、RC1-R10 文档缺口、RC1-R11 冻结干净提交/tag 重建；S3 PARTIAL 缺口 F4/F5/F6/F7 待接受或排期。
+
 ## 结论
 
 - 本轮完成 S8 RC1-001～012 的**准备度材料**与聚焦验证；`RC1-012` 明确为 **blocked / pending**，不满足 RC1 准入/发布条件。

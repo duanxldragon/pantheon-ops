@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s3-flow-live-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "claude-code",
+    "adapter": "claude-code"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "chore/roadmap-closeout-20261228",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/flow-live-run.mjs .tmp/flow-live-obs observability,k8s,argocd",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "115 real environment: Prometheus/alert/target/Loki/Tempo live checks and UI smoke passed; k8s-live onboarding+UI smoke passed; isolated argocd re-run passed. Evidence: observability-live-result.json, k8s-live-result.json, k8s-live-summary.json, argocd-live-result.json."
+    },
+    {
+      "command": "node .tmp/flow-live-run.mjs .tmp/flow-live-deploy2 deploy",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Fresh DB real backend Vite smoke: deploy-api 5 passed, deploy-pages 19 passed, deploy-acceptance 2 passed. Evidence: deploy-live/."
+    },
+    {
+      "command": "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra deploy,alert",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Recorded initial deploy checks (exposed F1 rollback start business.service.state_invalid) and alert lifecycle checks (rule/firing/dedup/ack/silence/resolve/no-data). Evidence: extra-runs/deploy-alert-run1.json."
+    },
+    {
+      "command": "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra2 deploy --rebuild",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "After F1 fix + rebuild: preview snapshot/drift conflict, start idempotency/duplicate conflict, success writeback, rollback create/execute (instance retired), unsupported rollback reject, partial failure + retry only failed host + completion, cancel. deploy.start.idempotentReplay recorded 409 common.idempotency_conflict (F2). Evidence: extra-runs/deploy-run2-after-fix.json."
+    },
+    {
+      "command": "node .tmp/flow-live-extra.mjs .tmp/flow-live-extra4 hostflow,k8sneg",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Host monitoring golden path + target probe up/failure + host replacement; K8s malformed/unreachable kubeconfig errors, real cluster service instance k8s ownership over a ready Deployment, unbound namespace rejection. Evidence: extra-runs/hostflow-k8sneg-final.json."
+    },
+    {
+      "command": "go test ./modules/business/service ./modules/business/k8s/install ./modules/business/k8s/sync ./modules/business/deploy (targeted -run)",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "Regression and targeted tests incl. new TestServiceInstanceUninstallAllowedFromStoppedState, K8s integration gates, deploy idempotency/retry/timeout/cancel. Evidence: go-targeted-tests.log."
+    }
+  ],
+  "knownGaps": [
+    "FLOW-013 PARTIAL: OutOfSync, Pod not-ready, missing namespace, expired credential and drift scenarios not all driven live (F6).",
+    "FLOW-014 PARTIAL: K8s observability context only cluster-level entry, missing workload/pod context deep links (F4).",
+    "FLOW-022 PARTIAL: alert to recent deploy change/audit link and alert-page unavailable/forbidden/module-disabled presentation not fully verified (F5).",
+    "FLOW-017: HTTP idempotency middleware rejects same-key replay with 409 common.idempotency_conflict instead of replaying response (F2, safe duplicate rejection).",
+    "FLOW-019: unsupported rollback returns envelope code 500 generic business.deploy.task.rollbackFailed (F3).",
+    "FLOW-021: labels-based resource localization only; no structured resource FK, explicit grouping, or close endpoint (F7).",
+    "No independent read-only reviewer available; implementer verification checklist with independent review gap recorded (F8)."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/plan.md",
+      ".harness/tasks/2026-12-28-ops-s3-flow-live-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

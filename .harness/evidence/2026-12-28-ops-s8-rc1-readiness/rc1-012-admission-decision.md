@@ -45,6 +45,23 @@
 6. 指定独立评审人执行 RC1-010 并归档结论；修复/接受其 findings。
 7. 冻结提交/tag，从干净工作树重建候选并按 `rc1-011-candidate-build.json` 记录最终校验值；维护者签署 RC1-012 准入记录。
 
+## 2026-12-28 收尾进展（仍 blocked / pending）
+
+- 已解除/推进：
+  - RC1-R03：维护者授权重录 baseline，`check:security-patterns` 通过（74 accepted）。
+  - RC1-R01：S3 FLOW-005～022 完成真实环境验收（13 PASS / 3 PARTIAL，缺口 F4/F5/F6/F7 显式登记；修复 1 个 P1 `ef16f3cf`）。
+  - RC1-R09：Base-first 修复 7 项安装漂移（base `84a42b0a`，drift findings=0），待 foundation release 同步进 Ops。
+  - RC1-R06：维护者决定 WinRM 继续搁置并列入 RC1 排除、CMDB-018 冻结评审接受。
+  - 此前未提交工作已本地提交到 `chore/roadmap-closeout-20261228`（推送受 github.com 网络阻断，尚未 PR/CI 复扫）。
+- 仍阻断：
+  - RC1-010 独立评审 **NOT EXECUTED**（维护者确认无评审人时保持未执行）。
+  - RC1-R02：S0/S1 P1 治理项（含 BASE-M-006 Base main 分支保护、ARCH-F-01/02）未全部关闭/接受。
+  - RC1-R08：生产规模容量/性能/备份恢复/新 release 升级验证未完成。
+  - RC1-R10：集中运维/排障/安全手册与空环境安装失败恢复清单缺口未补。
+  - RC1-R11：候选构建仍基于未提交工作树/非 tag；需冻结干净提交/tag 重建并复扫 Sonar/CI。
+  - 维护者 RC1-012 签署未完成；候选代码未推送 GitHub/未跑 CI。
+  - S3 PARTIAL 缺口 F4/F5/F6/F7 需维护者接受或排期。
+
 ## 维护者签署
 
 - 当前状态：**未签署（pending）**

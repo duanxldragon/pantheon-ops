@@ -64,7 +64,7 @@ linked_contracts:
 | CMDB-017 | CMDB 缺陷修复            | P0/P1  | CMDB-001..016 | `2026-12-27-ops-s2-cmdb-defect-*`                 | 每条真实缺陷单独任务/PR/测试/证据                             |
 | CMDB-018 | CMDB 冻结评审            | P0     | CMDB-017      | `2026-12-27-ops-s2-cmdb-freeze-review`            | P0 清零；P1 修复或书面接受；冻结范围/限制/负责人              |
 
-## S3：核心业务闭环完善（P1）— in_progress（FLOW-001～004 completed 2026-12-27；FLOW-005～022 未完成，FLOW-005～020 受本地 deploy 测试挂起阻塞）
+## S3：核心业务闭环完善（P1）— completed with documented gaps 2026-12-28（FLOW-001～004 completed 2026-12-27；FLOW-005～022 见 `S3-FLOW-005-022-ACCEPTANCE.md`：13 PASS / 3 PARTIAL（FLOW-013/014/022 缺口 F4/F5/F6/F7 显式登记）；验收发现并修复 1 个 P1 缺陷 `ef16f3cf`）
 
 | 任务 ID  | 标题                         | 优先级 | 依赖                | 建议 Harness 任务 ID                               |
 | -------- | ---------------------------- | ------ | ------------------- | -------------------------------------------------- |
@@ -90,6 +90,9 @@ linked_contracts:
 | FLOW-020 | Deploy 与 Service/CMDB 回写  | P1     | FLOW-006, FLOW-016  | `2026-12-27-ops-s3-flow-deploy-writeback`          |
 | FLOW-021 | 告警到资源定位               | P1     | FLOW-007, FLOW-010  | `2026-12-27-ops-s3-flow-alert-resource`            |
 | FLOW-022 | 告警到日志/链路/变更         | P1     | FLOW-021            | `2026-12-27-ops-s3-flow-alert-context`             |
+
+- S3 验收证据：[任务包](../../harness/tasks/2026-12-28-ops-s3-flow-live-acceptance.task.md)、[验收矩阵](../../../.harness/evidence/2026-12-28-ops-s3-flow-live-acceptance/acceptance-matrix.md)、[验收报告](./S3-FLOW-005-022-ACCEPTANCE.md)。
+- 结果：FLOW-005～022 全部形成结论（13 PASS / 3 PARTIAL）；真实环境覆盖 115 k3s、Argo CD、Prometheus、Loki、Tempo 与隔离临时库后端。修复 F1（回滚 uninstall 自 stopped 状态 `business.service.state_invalid`，`ef16f3cf`）；保留 gap：FLOW-013 异常场景矩阵、FLOW-014 K8s 可观测性上下文、FLOW-022 告警到部署变更/审计与状态呈现、FLOW-021 结构化资源关联/分组/close、FLOW-017 HTTP 幂等重放语义与独立评审 gap。
 
 ## S4：模块治理运行时验收（P1）— completed（2026-12-27，MOD-001～012 见 `S4-MODULE-GOVERNANCE-ACCEPTANCE.md`；MOD-007 多副本 gap 保留 Human Gate）
 

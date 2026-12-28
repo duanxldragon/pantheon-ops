@@ -13,14 +13,11 @@
 - [x] S2 验收任务包（逐项 CMDB-001→016/018，`2026-12-27-ops-s2-cmdb-acceptance` completed）→ CMDB-017 无需修复改动 → CMDB-018 冻结报告已产出（维护者签署待确认）
 - [ ] 待确认：WinRM 真机验收（CMDB-015）是否继续搁置
 
-## S3（FLOW-001～022）
+## S3（FLOW-001～022）— completed with documented gaps 2026-12-28
 
 - [x] FLOW-001 验收环境定义（`2026-12-27-ops-s3-flow-acceptance-env` completed）
 - [x] FLOW-002～004 主机→业务域、业务域→Service、实例→CMDB 资产（2026-12-27 completed，service smoke 22/22）
-- [ ] FLOW-002～008 主机监控闭环（FLOW-005～008 未完成；deploy-chain 验证受本地 Windows/MySQL 超时阻塞）
-- [ ] FLOW-009～014 K8s 闭环
-- [ ] FLOW-015～020 Deploy 工作流
-- [ ] FLOW-021～022 告警定位与上下文
+- [x] FLOW-005～022 验收补齐（`2026-12-28-ops-s3-flow-live-acceptance` completed with documented gaps）：真实环境 live checks + deploy smoke（api 5/5、pages 19/19、acceptance 2/2）+ 定向 Go 回归；13 PASS / 3 PARTIAL（FLOW-013/014/022）+ 1 个 P1 修复（`ef16f3cf` rollback stopped 状态）；见 `docs/reviews/roadmap-2026-12/S3-FLOW-005-022-ACCEPTANCE.md`
 
 ## S4（MOD-001～012）
 
