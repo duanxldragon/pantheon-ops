@@ -150,7 +150,7 @@ Delete a smoke test only when its ownership is retired or another active smoke t
 - `test:smoke:business:deploy:experience` -> `business/deploy/template-experience.spec.ts`
 - `test:smoke:business:observability` -> `business/observability-filedist-pages.spec.ts`, `business/observability-menu.spec.ts`
 - `test:smoke:business:observability:live` -> `business/observability-live.spec.ts` (live Prometheus smoke; requires local backend + healthy Prometheus datasource; skips when no datasource is discovered)
-- `test:smoke:business:service` -> `business/service/service-pages.spec.ts`, `business/service/ServiceCatalog.nav.spec.ts`
+- `test:smoke:business:service` -> `business/service/service-pages.spec.ts`, `business/service/ops-workbench-overview.spec.ts`, `business/service/ServiceCatalog.nav.spec.ts`
 - `test:smoke:business:k8s` -> `business/k8s/k8s-pages.spec.ts`
 - `test:smoke:business:k8s:live` -> `business/k8s/k8s-live.spec.ts` (opt-in real K8s live smoke; requires local backend + kubectl + kubeconfig env; skips cleanly when not configured)
 - `test:smoke:business:k8s:backup` -> `business/k8s/backup-workbench.spec.ts`

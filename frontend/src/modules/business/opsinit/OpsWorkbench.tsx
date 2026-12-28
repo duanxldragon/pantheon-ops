@@ -20,6 +20,7 @@ import {
   usePermission,
 } from '@duanxldragon/pantheon-base-ui';
 import { getFailedDeployTasks, type OpsWorkbenchTaskRow } from './api';
+import ServiceOverviewPanel from './ServiceOverviewPanel';
 import './ops-workbench.css';
 
 const Row = Grid.Row;
@@ -152,8 +153,10 @@ export default function OpsWorkbench() {
   const [tasks, setTasks] = useState<OpsWorkbenchTaskRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const canViewDeployTasks = hasPerm('business:deploy:task:view');
+  const canViewServices = hasPerm('business:service:list') || hasPerm('business:service:view');
   const canViewDeployTaskDetail = hasPerm('business:deploy:task:detail');
   const visibleEntries = useMemo(
     () => ENTRIES.filter((entry) => hasPerm(entry.permission)),
@@ -197,7 +200,7 @@ export default function OpsWorkbench() {
         </div>
         <Button
           icon={<IconRefresh />}
-          loading={loading}
+          loading={loading || overviewLoading}
           onClick={() => setReloadKey((value) => value + 1)}
         >
           {t('business.opsinit.workbench.refresh')}
@@ -226,6 +229,8 @@ export default function OpsWorkbench() {
         </Row>
       ) : null}
 
+      <ServiceOverviewPanel refreshToken={reloadKey} onLoadingChange={setOverviewLoading} />
+
       {canViewDeployTasks ? (
         <Card
           className="ops-workbench__panel"
@@ -250,11 +255,13 @@ export default function OpsWorkbench() {
             tasks={tasks}
           />
         </Card>
-      ) : (
+      ) : null}
+
+      {!canViewDeployTasks && visibleEntries.length === 0 && !canViewServices ? (
         <Card className="ops-workbench__panel">
           <PageEmpty description={t('business.opsinit.workbench.emptyEntries')} />
         </Card>
-      )}
+      ) : null}
     </PageContainer>
   );
 }
