@@ -1,0 +1,147 @@
+{
+  "startedAt": "2026-12-27T12:35:52.125Z",
+  "checks": [
+    {
+      "name": "boot-default-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "modules-catalog-8-visible",
+      "ok": true,
+      "detail": "count=8"
+    },
+    {
+      "name": "modules-default-enabled-active",
+      "ok": true,
+      "detail": "[[\"business.bizscope\",\"enabled\",\"active\"],[\"business.cicd\",\"enabled\",\"active\"],[\"business.cmdb\",\"enabled\",\"active\"],[\"business.deploy\",\"enabled\",\"active\"],[\"business.filedist\",\"enabled\",\"active\"],[\"business.k8s\",\"enabled\",\"active\"],[\"business.observability\",\"enabled\",\"active\"],[\"business.service\",\"e"
+    },
+    {
+      "name": "disable-service-rejected-dependency-missing",
+      "ok": true,
+      "detail": "code=400 msg=business.module_governance.dependency_missing"
+    },
+    {
+      "name": "disable-internal-rejected",
+      "ok": true,
+      "detail": "code=403 msg=business.module_governance.module_not_disableable"
+    },
+    {
+      "name": "disable-observability-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:36:43.459866+08:00\"}"
+    },
+    {
+      "name": "restart-required-before-restart",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"disabled\",\"runtimeState\":\"restart_required\",\"configVersion\":2,\"lastStartedAt\":\"2026-12-27T20:36:42.4522353+08:00\",\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:36:43.46+08:00\",\"backgroundTasks\":[{\"na"
+    },
+    {
+      "name": "boot-after-disable-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diagnostics-module-runtime-disabled",
+      "ok": true,
+      "detail": "{\"d\":\"disabled\",\"r\":\"disabled\",\"restart\":false}"
+    },
+    {
+      "name": "plan-excludes-disabled-module",
+      "ok": true,
+      "detail": "[\"business.observability\"]"
+    },
+    {
+      "name": "plan-excludes-disabled-routes-tasks",
+      "ok": true,
+      "detail": "{\"routes\":[\"/api/v1/business/bizscope\",\"/api/v1/business/cicd\",\"/api/v1/business/cmdb\",\"/api/v1/business/deploy\",\"/api/v1/business/filedist\",\"/api/v1/business/k8s\",\"/api/v1/business/service\",\"/api/v1/install\"],\"tasks\":[\"argocd-reconciler\",\"cmdb-recording-retention\",\"cmdb-schedule-scheduler\",\"cmdb-we"
+    },
+    {
+      "name": "disabled-module-direct-api-unavailable",
+      "ok": true,
+      "detail": "http=404 code=undefined msg=undefined"
+    },
+    {
+      "name": "disabled-module-menu-hidden",
+      "ok": true,
+      "detail": "paths="
+    },
+    {
+      "name": "core-module-still-available",
+      "ok": true,
+      "detail": "code=200"
+    },
+    {
+      "name": "disabled-module-background-task-absent",
+      "ok": true,
+      "detail": "[[\"argocd-reconciler\",true],[\"cmdb-recording-retention\",true],[\"cmdb-schedule-scheduler\",true],[\"cmdb-webshell-sessions\",true],[\"deploy-queue-reconciler\",true],[\"filedist-runtime\",true],[\"k8s-backup-reconciler\",true],[\"k8s-rbac-sync\",true],[\"k8s-sync-center\",true]]"
+    },
+    {
+      "name": "disable-filedist-cmdb-integration-persisted",
+      "ok": true,
+      "detail": "{\"integrationId\":\"filedist.cmdb.targets\",\"sourceModule\":\"business.filedist\",\"targetModule\":\"business.cmdb\",\"capability\":\"cmdb target selection\",\"enabled\":false,\"required\":false,\"configSchemaVersion\":1,\"configScope\":\"instance\",\"validationStatus\":\"valid\",\"changedBy\":\"admin\",\"changedAt\":\"2026-12-27T12:"
+    },
+    {
+      "name": "boot-after-integration-disable-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "plan-records-disabled-integration-warning",
+      "ok": true,
+      "detail": "{\"disabled\":[\"filedist.cmdb.targets\"],\"warnings\":[\"integration_disabled:filedist.cmdb.targets\"]}"
+    },
+    {
+      "name": "integration-readback-disabled",
+      "ok": true,
+      "detail": "{\"integrationId\":\"filedist.cmdb.targets\",\"sourceModule\":\"business.filedist\",\"targetModule\":\"business.cmdb\",\"capability\":\"cmdb target selection\",\"enabled\":false,\"required\":false,\"configSchemaVersion\":1,\"configScope\":\"instance\",\"validationStatus\":\"valid\",\"changedBy\":\"admin\",\"changedAt\":\"2026-12-27T12:"
+    },
+    {
+      "name": "enable-observability-persisted",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"enabled\",\"runtimeState\":\"restart_required\",\"configVersion\":3,\"restartRequired\":true,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:37:27.7622005+08:00\"}"
+    },
+    {
+      "name": "enable-filedist-cmdb-integration-persisted",
+      "ok": true,
+      "detail": "{\"integrationId\":\"filedist.cmdb.targets\",\"sourceModule\":\"business.filedist\",\"targetModule\":\"business.cmdb\",\"capability\":\"cmdb target selection\",\"enabled\":true,\"required\":false,\"configSchemaVersion\":1,\"configScope\":\"instance\",\"validationStatus\":\"valid\",\"changedBy\":\"admin\",\"changedAt\":\"2026-12-27T12:3"
+    },
+    {
+      "name": "boot-after-reenable-healthy",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reenabled-module-active",
+      "ok": true,
+      "detail": "{\"moduleId\":\"business.observability\",\"desiredState\":\"enabled\",\"runtimeState\":\"active\",\"configVersion\":3,\"lastStartedAt\":\"2026-12-27T20:37:51.6247412+08:00\",\"restartRequired\":false,\"dependencyStatus\":\"ok\",\"updatedBy\":\"admin\",\"updatedAt\":\"2026-12-27T20:37:27.762+08:00\",\"backgroundTasks\":[{\"name\":\"obse"
+    },
+    {
+      "name": "reenabled-module-route-restored",
+      "ok": true,
+      "detail": "code=200"
+    },
+    {
+      "name": "reenabled-module-menu-restored",
+      "ok": true,
+      "detail": "paths=/business/observability,/business/observability/monitoring,/business/observability/alerts,/business/observability/logs,/business/observability/traces"
+    },
+    {
+      "name": "reenabled-plan-restored",
+      "ok": true,
+      "detail": "[\"business.bizscope\",\"business.cicd\",\"business.cmdb\",\"business.deploy\",\"business.filedist\",\"business.k8s\",\"business.observability\",\"business.service\"]"
+    },
+    {
+      "name": "reenabled-background-task-registered-once",
+      "ok": true,
+      "detail": "[[\"argocd-reconciler\",true],[\"cmdb-recording-retention\",true],[\"cmdb-schedule-scheduler\",true],[\"cmdb-webshell-sessions\",true],[\"deploy-queue-reconciler\",true],[\"filedist-runtime\",true],[\"k8s-backup-reconciler\",true],[\"k8s-rbac-sync\",true],[\"k8s-sync-center\",true],[\"observability-alert-evaluator\",tr"
+    },
+    {
+      "name": "governance-mutations-audited",
+      "ok": true,
+      "detail": "module list still readable after re-enable"
+    }
+  ],
+  "finishedAt": "2026-12-27T12:37:55.486Z",
+  "ok": true
+}

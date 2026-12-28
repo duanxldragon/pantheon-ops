@@ -1,0 +1,243 @@
+{
+  "runId": "g3-sizing-20261228_013030",
+  "generatedAt": "2026-12-28T01:30:33.5971152Z",
+  "formula": "T(prod) = T(rehearsal) × (rows_prod / 3859) × 3.0; window = T(prod) × 2.0 (runbook §4.2)",
+  "perTable": [
+    {
+      "name": "system_log_oper",
+      "rows": 2811,
+      "addColumnSec": 0.21852811609225187,
+      "backfillSec": 0.056220000000000006,
+      "tightenSec": 0.21852811609225187,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.4932762321845037,
+      "windowReserveSec": 0.9865524643690075,
+      "over10m": false
+    },
+    {
+      "name": "system_log_login",
+      "rows": 313,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00626,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20626,
+      "windowReserveSec": 0.41252,
+      "over10m": false
+    },
+    {
+      "name": "system_role_permission",
+      "rows": 280,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.005600000000000001,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2056,
+      "windowReserveSec": 0.4112,
+      "over10m": false
+    },
+    {
+      "name": "system_user_session",
+      "rows": 273,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00546,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20546,
+      "windowReserveSec": 0.41092,
+      "over10m": false
+    },
+    {
+      "name": "system_role_menu",
+      "rows": 73,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00146,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20146000000000003,
+      "windowReserveSec": 0.40292000000000006,
+      "over10m": false
+    },
+    {
+      "name": "system_user",
+      "rows": 41,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00082,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0.006374708473697849,
+      "tableTotalSec": 0.20719470847369784,
+      "windowReserveSec": 0.4143894169473957,
+      "over10m": false
+    },
+    {
+      "name": "system_role",
+      "rows": 41,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00082,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0.006374708473697849,
+      "tableTotalSec": 0.20719470847369784,
+      "windowReserveSec": 0.4143894169473957,
+      "over10m": false
+    },
+    {
+      "name": "system_dict_item",
+      "rows": 20,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.0004,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20040000000000002,
+      "windowReserveSec": 0.40080000000000005,
+      "over10m": false
+    },
+    {
+      "name": "system_dict_type",
+      "rows": 6,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00011999999999999999,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20012000000000002,
+      "windowReserveSec": 0.40024000000000004,
+      "over10m": false
+    },
+    {
+      "name": "system_user_role",
+      "rows": 1,
+      "addColumnSec": 0.1,
+      "backfillSec": 0.00002,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.20002000000000003,
+      "windowReserveSec": 0.40004000000000006,
+      "over10m": false
+    },
+    {
+      "name": "system_dept",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_post",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "permission_workbench_remediation_event",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_role_data_scope",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_generator_datasource",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_auth_security_event",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_auth_mfa_challenge",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_user_password_history",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_user_profile_ext",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_module_registration",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    },
+    {
+      "name": "system_auth_factor",
+      "rows": 0,
+      "addColumnSec": 0.1,
+      "backfillSec": 0,
+      "tightenSec": 0.1,
+      "uniqueSwapSec": 0,
+      "tableTotalSec": 0.2,
+      "windowReserveSec": 0.4,
+      "over10m": false
+    }
+  ],
+  "totalEstimateSec": 4.527085649131901,
+  "windowReserveSec": 9.054171298263801,
+  "windowReserveHuman": "9s",
+  "over10mTables": null,
+  "verdict": "ESTIMATE-READY: no table exceeds 10M rows; window estimate may back gate G3 once captured from production"
+}

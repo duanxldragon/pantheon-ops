@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-cmdb-sonar-s3776-cleanup",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/run-with-env.mjs backend go test -count=1 ./modules/business/cmdb/schedule/... ./modules/business/cmdb/history/... ./modules/business/cmdb/webshell/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "8 checks PASS: schedule 9.643s, history 1.293s, webshell 0.533s (package ok). Local MySQL/Redis env injected by variable name; no credentials printed."
+    },
+    {
+      "command": "cd backend && go vet ./modules/business/cmdb/schedule/... ./modules/business/cmdb/history/... ./modules/business/cmdb/webshell/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "go vet exit 0; VET_OK."
+    },
+    {
+      "command": "cd backend && gofmt -l modules/business/cmdb/schedule/service_test.go modules/business/cmdb/history/service.go modules/business/cmdb/webshell/ws_bridge.go",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "No files listed (all formatted)."
+    },
+    {
+      "command": "CGO_ENABLED=1 go test -race -count=1 ./modules/business/cmdb/schedule/... ./modules/business/cmdb/history/... ./modules/business/cmdb/webshell/...",
+      "cwd": "backend",
+      "status": "failed",
+      "notes": "Host Windows CGO/gcc link failed (environment issue; not a test assertion failure). Earlier S2 verify-slice ran CMDB race green before this refactor; race re-run on this host not available. Normal tests + vet passed after refactor."
+    }
+  ],
+  "knownGaps": [
+    "SonarCloud rescans only after a commit/PR; local cannot confirm the 3 S3776 issues are gone. Cognitive complexity was reduced by extracting helpers; maintainer must verify on PR CI/SonarCloud.",
+    "Host Windows -race link failed in this manual run (gcc/mingw environment); normal tests and vet passed. verify-slice full re-run not executed for this small refactor.",
+    "No independent read-only reviewer subagent was available; review.md is an implementer verification checklist with independent review gap recorded."
+  ],
+  "completedAt": "2026-12-27",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-27-ops-cmdb-sonar-s3776-cleanup.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-cmdb-sonar-s3776-cleanup/",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-cmdb-sonar-s3776-cleanup/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-cmdb-sonar-s3776-cleanup/plan.md",
+      ".harness/tasks/2026-12-27-ops-cmdb-sonar-s3776-cleanup/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-27-ops-cmdb-sonar-s3776-cleanup/manifest.json"
+  }
+}

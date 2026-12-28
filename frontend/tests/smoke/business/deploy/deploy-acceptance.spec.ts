@@ -71,14 +71,15 @@ async function findOrCreateAcceptanceHost(request: APIRequestContext, headers: R
 
 test.describe('Deploy service-link acceptance', () => {
   test.beforeEach(async ({ page }) => {
-    const login = await loginByApi(page.request, adminCredentials);
-    await installClientSession(page, login);
     await primeChineseLocale(page);
   });
 
   test('a service instance deploy task reaches success with a visible terminal trace', async ({ page, request }, testInfo) => {
     test.setTimeout(120_000);
     const login = await loginByApi(request, adminCredentials);
+    // admin is limited to one active session; install the same login the API
+    // requests use so a second login does not revoke the browser session.
+    await installClientSession(page, login);
     const headers = apiRequestHeaders(login);
     const token = `t20-acceptance-${Date.now()}`;
     const host = await findOrCreateAcceptanceHost(request, headers);

@@ -1,3 +1,5 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type APIResponse, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ApplicationRow, ServiceInstanceRow, ServiceRow } from '../../../../src/modules/business/service/api';
 import {
@@ -94,6 +96,17 @@ async function captureCatalogState(page: Page, testInfo: TestInfo, name: string)
   const screenshotPath = testInfo.outputPath(`${name}.png`);
   await page.screenshot({ path: screenshotPath, animations: 'disabled' });
   await testInfo.attach(name, { path: screenshotPath, contentType: 'image/png' });
+}
+
+async function captureWorkbenchState(page: Page, testInfo: TestInfo, name: string) {
+  const screenshotPath = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path: screenshotPath, animations: 'disabled' });
+  await testInfo.attach(name, { path: screenshotPath, contentType: 'image/png' });
+  const evidenceDir = process.env.PANTHEON_S7_EVIDENCE_DIR;
+  if (evidenceDir) {
+    mkdirSync(evidenceDir, { recursive: true });
+    copyFileSync(screenshotPath, join(evidenceDir, `${name}.png`));
+  }
 }
 
 test.describe('Service business module smoke', () => {
@@ -510,6 +523,61 @@ test.describe('Service business module smoke', () => {
       await expect(instancePanel).toContainText(new RegExp(`${token}-host|主机 #${hostId}`));
       await expectNoVisibleServiceI18nKeys(page);
       await page.screenshot({ path: testInfo.outputPath('service-catalog-desktop.png') });
+
+      await page.goto('/ops/workbench', { waitUntil: 'domcontentloaded' });
+      const overview = page.locator('.ops-workbench__overview');
+      await expect(overview).toContainText('服务总览');
+      await expect(overview).toContainText(`${token}-service`);
+      await expect(overview).toContainText('健康状态');
+      const serviceCard = overview.locator('.ops-workbench__service').filter({ hasText: `${token}-service` });
+      await expect(serviceCard).toContainText('Service 实例健康');
+      await expect(serviceCard).toContainText('1.2.0');
+      await expect(serviceCard).toContainText('未匹配监控目标');
+      await expect(serviceCard).toContainText('无触发');
+      await expect(serviceCard.getByRole('link', { name: `${token}-service` })).toHaveAttribute(
+        'href',
+        `/business/service-catalog/instances?serviceId=${serviceId}`,
+      );
+      await expect(serviceCard.getByRole('link', { name: '实例' })).toHaveAttribute(
+        'href',
+        `/business/service-catalog/instances?serviceId=${serviceId}`,
+      );
+      await expect(serviceCard.getByRole('link', { name: '部署任务' })).toHaveAttribute(
+        'href',
+        `/business/deploy/task?linkedServiceId=${serviceId}`,
+      );
+      await expect(serviceCard.getByRole('link', { name: '指标' })).toHaveAttribute(
+        'href',
+        new RegExp(`/business/observability/monitoring\\?tab=queries&serviceId=${serviceId}&serviceName=`),
+      );
+      await expect(serviceCard.getByRole('link', { name: '日志' })).toHaveAttribute(
+        'href',
+        new RegExp(`/business/observability/logs\\?service=${token}-svc`),
+      );
+      await expect(serviceCard.getByRole('link', { name: '链路' })).toHaveAttribute(
+        'href',
+        new RegExp(`/business/observability/traces\\?service=${token}-svc`),
+      );
+      await expect(serviceCard.getByRole('link', { name: '告警' })).toHaveAttribute(
+        'href',
+        new RegExp(`/business/observability/alerts\\?keyword=${token}-svc`),
+      );
+      await expect(serviceCard.getByRole('link', { name: `${token}-host` })).toHaveAttribute(
+        'href',
+        `/business/cmdb/host/${hostId}`,
+      );
+      await expectNoVisibleServiceI18nKeys(page);
+      await expect.poll(() => page.evaluate(() => document.body.scrollWidth <= globalThis.innerWidth + 1)).toBe(true);
+      await captureWorkbenchState(page, testInfo, 's7-workbench-real-data-1440-zh-light');
+
+      const deployRequestPromise = page.waitForRequest(
+        (request) =>
+          request.url().includes('/business/deploy/tasks') &&
+          request.url().includes(`serviceId=${serviceId}`),
+      );
+      await serviceCard.getByRole('link', { name: '部署任务' }).click();
+      await deployRequestPromise;
+      await expect(page).toHaveURL(new RegExp(`/business/deploy/task\\?linkedServiceId=${serviceId}`));
       expect(consoleErrors).toEqual([]);
     } finally {
       const cleanupFailures: string[] = [];

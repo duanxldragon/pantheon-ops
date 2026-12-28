@@ -1,0 +1,34 @@
+{
+  "startedAt": "2026-12-28T08:23:54.203Z",
+  "groups": [
+    "deploy"
+  ],
+  "checks": [
+    {
+      "scopeOk": true,
+      "hostOk": true,
+      "hostIpClass": "test-private-10.253",
+      "name": "deploy.seed"
+    },
+    {
+      "passed": true,
+      "name": "deploy.api.smoke"
+    },
+    {
+      "passed": true,
+      "name": "deploy.pages.smoke"
+    },
+    {
+      "passed": true,
+      "hostIpClass": "test-private-10.253",
+      "name": "deploy.acceptance.preview-state-manual"
+    }
+  ],
+  "logs": {
+    "deploy-api": 0,
+    "deploy-pages": 0,
+    "deploy-acceptance": 0
+  },
+  "cleanup": {},
+  "finishedAt": "2026-12-28T08:30:06.699Z"
+}

@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s6-rel-delivery-readiness",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/run-s6-evidence.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Master archive runner: sequentially invoked .tmp/s6-exec.mjs (env from .env.local by variable name, never printed) for all REL-001..REL-013 commands, wrote logs under .harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/ and copied drill result JSONs; final line RUNNER_EXIT=0 / ALL S6 EVIDENCE COMMANDS PASSED."
+    },
+    {
+      "command": "node scripts/business-overlay/check-business-overlay.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-001: OK business overlay contract (60 declared paths, rebuilt tree); rel001-overlay.log."
+    },
+    {
+      "command": "node .tmp/s6-rel001-docs-check.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-001: 30/30 checks PASS (9 inherited docs/config files + 21 env key references); rel001-docs-check.log."
+    },
+    {
+      "command": "node .tmp/s6-rel001-install-drift.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-001/004 static read-only consistency scan: 7 findings (P2 go.mod 1.26.12 vs Dockerfile golang:1.26.11 and GUIDE Go 1.26.10; P2 k8s/secret.yaml.example missing 7 active required keys incl ALLOWED_ORIGINS only commented; P3 secret DSN db not pantheon_base; P3 PANTHEON_ENABLE_DYNAMIC_MODULES missing in k8s manifests; P3 image v0.12.0 vs VERSION 0.26.8; INFO compose db pantheon_ops). Logged as Base-first findings; rel001-install-drift.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'TestSeedOpsInitModuleIsIdempotent|TestBuildOpsBrandI18nSeeds|TestBuildModulePlan|TestObservabilityDesiredEnabledReadsPersistedState|TestHideDisabledModuleMenusHidesOnlyDisabledRows|TestIdempotencyMiddlewareTenantIsolationDuplicateAndFailureRelease|TestFileDistJobAuthorizerAndUploadDirEnv|TestLifecycleManager' ./modules/business/opsinit -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-002: 15 tests PASS, 1 package ok 1.992s; rel002-opsinit.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 8m -run 'TestSeedDefaultCatalogIsIdempotentAndPinned|TestSeedMenusAndI18nIsIdempotent|TestMergeLegacyServiceMenuIdempotentOverTwoSeeds|TestServiceDesiredStatePersistenceAndValidation|TestServiceIntegrationValidationAndPersistence|TestReleaseCreateIsIdempotentAfterRollout|TestReplaceScopedRowsIsIdempotent' ./modules/business/deploy ./modules/business/observability ./modules/business/service ./modules/business/modulegovernance ./modules/business/k8s/release ./modules/business/k8s/ingress -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-002: 7 targeted tests PASS across 6 packages (deploy/observability/service/modulegovernance/k8s release/ingress); rel002-idempotency-suite.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run TestBusinessInitializationPreflight ./modules/business -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-002: 9 tests PASS (top-level+subtests), package ok 1.633s; rel002-business-preflight.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'TestDeployCredentialScopeMigrationIsIdempotent|TestDeployCredentialScope' ./modules/business/deploy -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-002: 2 tests PASS, package ok 2.859s; rel002-deploy-migration-idempotent.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'Test(Health|SanitizeHealth|LogHealth|ClassifyHealth|RegisterHealth)' ./modules/platform -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-003: 13 tests PASS, package ok 1.436s; rel003-platform-health.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'TestRequireRedis_Semantics|TestBusinessStartupProviderAndCaptureOrder|TestMetricsAccessMiddlewareRequiresBearerTokenWhenConfigured' ./pkg/database ./cmd/server -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-003: 10 tests PASS across 2 packages (pkg/database 1.080s, cmd/server 0.636s); rel003-startup-redis.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m ./modules/business/secrets ./modules/business/credential ./pkg/common/security -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-004: 8 tests PASS across 3 packages (secrets 1.327s, credential 0.427s, security 0.939s); rel004-secrets-credential.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'TestCredentialReferenceRequestRejectsInlineSecrets|TestFixedTemplateSecretParamsEncryptedAndPreserved|TestDownloadFailsClosedForCorruptLegacySecret|TestPreviewSecretMaterialIsNeverReturned|TestPreviewUnreadableSecretHidesAllNewValues' ./modules/business/deploy -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-004: 5 tests PASS, package ok 12.195s; rel004-deploy-secret-refs.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m -run 'TestEncrypt|TestDecrypt|TestArgoCDEncryption|TestEncryptSecretWithoutKey|TestEncryptSecretDeterminism|TestDecryptRejectsWrongKey|TestEncryptRejectsMissingKey|TestEncryptRejectsInvalidKeyLength' ./modules/business/cicd/argocd ./modules/business/k8s/pkg -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-004: 18 tests PASS across 2 packages (argocd 0.498s, k8s/pkg 0.440s); rel004-argocd-k8s-encryption.log."
+    },
+    {
+      "command": "node --test tests/scripts/business-overlay/foundation-release.test.mjs tests/scripts/business-overlay/rebuild-from-base.test.mjs tests/scripts/business-overlay/check-shared-drift.test.mjs tests/scripts/business-overlay/normalize-go-dependencies.test.mjs tests/scripts/business-overlay/dev-local-base-preview.test.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-005: 61 tests, 61 pass, 0 fail, duration 62811ms; rel005-overlay-tests.log."
+    },
+    {
+      "command": "node scripts/business-overlay/check-shared-drift.mjs --root .",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-005: OK 965 shared files compared, 955 identical to base, 10 allowlisted drift, 616 business-overlay files skipped, 52 derived business migrations verified against locked pantheon-base-v0.26.8; rel005-shared-drift.log."
+    },
+    {
+      "command": "node .tmp/s6-rel006-migration-inventory.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-006: 116 SQL files = 58 up / 58 down / 1 preflight (000031_preflight.sql 59 lines); 11 destructive/data-affecting up; 10 minimal down; 2 non-idempotent CREATE TABLE (000040, 000045); 2 unconditional CREATE INDEX files (000010 1 index, 000012 3 indexes); 1 DROP TABLE (000031); rel006-migration-inventory.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 10m -run 'TestPreflight000031ReportsWhatTheDropWouldDestroy|TestRunMigrationsRejectsDirtyCurrentSchemaVersion|TestRunMigrationsBootstrapsExistingCurrentSchema' ./pkg/database -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-006: 3 tests PASS, package ok 20.723s; rel006-preflight-dirty-guard.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 12m -run 'TestDirtyMigrationBootstrapPreservesRecordedState|TestMigrationBootstrapRejectsUnknownState|TestMigrationBootstrapRetainsCleanAndAbsentState' ./pkg/database -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-007: 134 PASS entries (top-level+subtests), package ok 201.434s; rel007-dirty-bootstrap.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 12m -run TestMigrationChainRollsBackAndReapplies ./pkg/database -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-008: 1 test PASS (migration chain rollback and reapply), package ok 62.288s; rel008-migration-chain-rollback.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 12m ./modules/business/filedist -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-009: 488 PASS entries (top-level+subtests), package ok 33.871s; rel009-filedist-tests.log."
+    },
+    {
+      "command": "node .tmp/s6-rel009-filedist-drill.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-009: local directory copy + manifest drill PASS: files=3, bytes=263202, backupMs=31, restoreMs=17, manifest restore mismatches=0, tamper_detected=true; rel009-filedist-drill.log + rel009-filedist-drill-result.json. Local layout drill only, not object storage/SFTP/production scale."
+    },
+    {
+      "command": "node .tmp/s6-rel010-backup-restore-drill.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-010: local isolated MySQL 8.0.36 two-scratch-DB drill PASS (run s6-g2-local-20261228012846): migrate 27463ms, mysqldump 1687ms/101983 bytes/sha256 55c6c920..., mysql restore 13749ms; 72/72 tables identical, checksums mismatches=0, row counts equal, schema_migrations=61/0, app layer migrationsHealthy=true/probeRows=1; scratch DBs dropped and dump removed; rel010-drill.log + rel010-drill-result.json. Small fixture; RTO=restore duration only, RPO snapshot 0, no binlog replay/production scale."
+    },
+    {
+      "command": "go test -count=1 -timeout 8m -run 'TestFixedTemplateSecretParamsEncryptedAndPreserved|TestDownloadFailsClosedForCorruptLegacySecret|TestPreviewSigningConfigurationAndRotation|TestPreviewSecretMaterialIsNeverReturned|TestCredentialReferenceRequestRejectsInlineSecrets' ./modules/business/deploy -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-011: 5 tests PASS, package ok 18.513s; rel011-credential-rotation-deploy.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 10m ./modules/business/cmdb/agent ./modules/business/cmdb/recording ./modules/business/credential ./modules/business/secrets",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-011: 4 packages PASS (agent 10.968s, recording 8.194s, credential 0.376s, secrets 1.279s); rel011-key-credential-recovery.log."
+    },
+    {
+      "command": "node .tmp/s6-rel011-key-inventory.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-011: static inventory (names only, no values): 4 business encryption key env vars referenced=true (PANTHEON_BUSINESS_SECRET_KEY, PANTHEON_DEPLOY_CREDENTIAL_KEY, PANTHEON_K8S_KUBECONFIG_KEY, PANTHEON_ARGOCD_ENCRYPTION_KEY); base security env vars show referenced=false because scan roots cover business/base pkg subset only (not missing from app); rel011-key-inventory.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 6m ./cmd/tenantsizing -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-012: 8 tests PASS, package ok 1.897s; rel012-tenantsizing-tests.log."
+    },
+    {
+      "command": "node .tmp/s6-rel012-capacity-drill.mjs",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "REL-012: local dev DB snapshot pantheon_ops 117 tables / 7082 rows / 3859 in-scope; plan worksheet (default rehearsal=1 assumption) total 2366.9s / window 4733.8s; estimate JSON (formula rehearsal defaults) total 4.527s / window 9.054s; both ESTIMATE-READY (no table >10M rows); rel012-capacity-drill.log + rel012-capacity-evidence.json + rel012-estimate.json. Local dev snapshot, NOT production capacity measurement."
+    },
+    {
+      "command": "go test -count=1 -timeout 10m -run '^$' -bench BenchmarkAuditServiceListOperationLogs -benchmem -benchtime=30x ./modules/system/audit -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-013: benchmarks PASS on local host (n=30): Unfiltered 20,909,827 ns/op (44,132 B/op, 1085 allocs/op); FilterBySourceDomainPage 36,868,550 ns/op; FilterByFailureCategory 32,794,340 ns/op; rel013-bench-audit.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 10m -run '^$' -bench BenchmarkListAllSessions_PageQuery -benchmem -benchtime=30x ./modules/auth/session -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-013: BenchmarkListAllSessions_PageQuery-12 286,387,680 ns/op (52,265 B/op, 880 allocs/op) n=30 on local host; rel013-bench-session.log."
+    },
+    {
+      "command": "go test -count=1 -timeout 5m -run '^$' -bench 'BenchmarkValidateURL|BenchmarkIsPrivateIP' -benchmem -benchtime=10000x ./pkg/security/ssrf -v",
+      "cwd": "backend",
+      "status": "passed",
+      "notes": "REL-013: BenchmarkValidateURL-12 288,010 ns/op (1749 B/op, 28 allocs/op); BenchmarkIsPrivateIP-12 69.29 ns/op (0 allocs/op); rel013-bench-ssrf.log."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-intake-card.mjs --card .harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/intake-card.md --profile pantheon",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Intake card ready (pantheon), Open Questions: none. Direct node invocation used because local npm shim emitted WSL relay error in this shell."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence strict check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Review strict check PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/render-task-index.mjs --root . --check",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task index check PASS after render --write."
+    }
+  ],
+  "knownGaps": [
+    "Base-owned installation docs/manifests drift (7 read-only findings): go.mod go 1.26.12 vs Dockerfile golang:1.26.11 vs DEPLOYMENT_GUIDE Go 1.26.10; k8s/secret.yaml.example missing 7 active required keys from guide section 4 and uses non-pantheon_base DSN DB name; k8s manifests lack PANTHEON_ENABLE_DYNAMIC_MODULES; k8s backend image tag v0.12.0 vs VERSION 0.26.8. Recorded Base-first, not modified in Ops.",
+    "REL-012 capacity model uses local dev DB snapshot only (117 tables/7082 rows/3859 in-scope); plan worksheet 2366.9s vs estimate JSON 4.527s due to different rehearsal defaults; host/service/cluster/pod/agent/heartbeat/webshell/recording growth/alert volume/concurrency dimensions and production G3 sign-off pending.",
+    "REL-013 performance baseline covers only 3 local microbenchmarks; no P50/P95/P99, throughput, CPU/memory, DB connection count, storage growth, concurrent load or HTTP end-to-end baseline; REL-014 remediation not triggered.",
+    "REL-009/010/011 recovery drills are local-scope only: local directory FileDist drill (not S3/SFTP/DB metadata/production scale), MySQL 8.0.36 small-fixture scratch DB drill (RTO=restore only, snapshot RPO 0, no binlog replay/production scale/app HTTP startup), key/credential tests and static inventory only (no real key-loss/backup-restore/KMS drill).",
+    "Migration rollback limits: 10 minimal-down migrations, 000031 DROP TABLE with 59-line preflight, 2 non-idempotent CREATE TABLE (000040/000045), 2 unconditional CREATE INDEX files (000010/000012); no old-binary compatibility runtime rollback.",
+    "REL-005 did not perform an actual new Foundation release upgrade (overlay/shared drift validation only); defer to next foundation release.",
+    "No independent read-only reviewer subagent was available; implementer verification checklist with independent review gap recorded.",
+    "Local npm shim emitted WSL relay error; check:intake was run via equivalent direct node harness command and passed."
+  ],
+  "completedAt": "2026-12-28",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s6-rel-delivery-readiness/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/plan.md",
+      ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/EXECUTION_QUEUE.md"
+    ],
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s6-rel-delivery-readiness/manifest.json"
+  }
+}

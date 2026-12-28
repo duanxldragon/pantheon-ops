@@ -40,6 +40,10 @@ func TestParsePolicyBoundsAndDefaults(t *testing.T) {
 	if p := ParsePolicy("yes", "365"); !p.Enabled || p.RetentionDays != 365 {
 		t.Fatalf("max retention mismatch: %+v", p)
 	}
+	encoded, err := json.Marshal(Policy{Enabled: true, RetentionDays: 7})
+	if err != nil || string(encoded) != `{"enabled":true,"retentionDays":7}` {
+		t.Fatalf("policy json contract mismatch: %s %v", encoded, err)
+	}
 }
 
 func TestRecordingPolicyIsTenantScopedAndBounded(t *testing.T) {

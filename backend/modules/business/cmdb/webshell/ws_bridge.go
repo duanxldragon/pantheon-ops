@@ -200,12 +200,7 @@ func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remo
 		}
 	}()
 
-	conn.SetReadLimit(limits.WSReadLimit)
-	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
-	conn.SetPongHandler(func(string) error {
-		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
-		return nil
-	})
+	configureBridgeConn(conn, limits)
 	if err := writer.writeJSON(serverControl{Type: "ready", SessionID: handle.SessionID, HostID: handle.HostID}); err != nil {
 		return
 	}
@@ -214,39 +209,58 @@ func (h *Handler) bridge(conn *websocket.Conn, handle *AttachHandle, limits remo
 	go h.streamShellOutput(writer, shell, recording, recordedAt, done, closeAll, &wg)
 	go pingLoop(writer, done, closeAll, &wg)
 
-	actor := strconv.FormatUint(handle.UserID, 10)
-	violate := func() {
-		_ = writer.writeJSON(serverControl{Type: "error", Code: KeyProtocolInvalid})
-		writer.writeClose(websocket.ClosePolicyViolation, KeyProtocolInvalid)
-		h.service.RecordBridgeViolation(handle.TenantID, handle.HostID, actor, handle.SessionID, KeyProtocolInvalid)
-		h.service.CancelSession(handle.SessionID, "protocol_error")
-	}
-
-readLoop:
-	for {
-		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
-		messageType, data, err := conn.ReadMessage()
-		if err != nil {
-			break
-		}
-		if messageType != websocket.TextMessage {
-			violate()
-			break
-		}
-		message, ok := parseClientControl(data, limits.MaxInputBytes)
-		if !ok {
-			violate()
-			break
-		}
-		if !h.handleControlMessage(message, shell, writer, recording, recordedAt, handle.SessionID) {
-			break readLoop
-		}
-		select {
-		case <-done:
-			break readLoop
-		default:
-		}
-	}
+	h.readBridgeLoop(conn, writer, handle, limits, shell, recording, recordedAt, done)
 	closeAll()
 	wg.Wait()
+}
+
+func configureBridgeConn(conn *websocket.Conn, limits remoteaccess.Limits) {
+	conn.SetReadLimit(limits.WSReadLimit)
+	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+	conn.SetPongHandler(func(string) error {
+		_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+		return nil
+	})
+}
+
+func (h *Handler) violateBridge(writer *wsWriter, handle *AttachHandle, actor string) {
+	_ = writer.writeJSON(serverControl{Type: "error", Code: KeyProtocolInvalid})
+	writer.writeClose(websocket.ClosePolicyViolation, KeyProtocolInvalid)
+	h.service.RecordBridgeViolation(handle.TenantID, handle.HostID, actor, handle.SessionID, KeyProtocolInvalid)
+	h.service.CancelSession(handle.SessionID, "protocol_error")
+}
+
+func (h *Handler) readBridgeLoop(conn *websocket.Conn, writer *wsWriter, handle *AttachHandle, limits remoteaccess.Limits, shell remoteaccess.ShellSession, recording RecordingHandle, recordedAt time.Time, done <-chan struct{}) {
+	actor := strconv.FormatUint(handle.UserID, 10)
+	for {
+		if !h.readBridgeMessage(conn, writer, handle, limits, shell, recording, recordedAt, done, actor) {
+			return
+		}
+	}
+}
+
+func (h *Handler) readBridgeMessage(conn *websocket.Conn, writer *wsWriter, handle *AttachHandle, limits remoteaccess.Limits, shell remoteaccess.ShellSession, recording RecordingHandle, recordedAt time.Time, done <-chan struct{}, actor string) bool {
+	_ = conn.SetReadDeadline(time.Now().Add(wsPongWait))
+	messageType, data, err := conn.ReadMessage()
+	if err != nil {
+		return false
+	}
+	if messageType != websocket.TextMessage {
+		h.violateBridge(writer, handle, actor)
+		return false
+	}
+	message, ok := parseClientControl(data, limits.MaxInputBytes)
+	if !ok {
+		h.violateBridge(writer, handle, actor)
+		return false
+	}
+	if !h.handleControlMessage(message, shell, writer, recording, recordedAt, handle.SessionID) {
+		return false
+	}
+	select {
+	case <-done:
+		return false
+	default:
+		return true
+	}
 }

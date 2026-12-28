@@ -1,0 +1,115 @@
+{
+  "db": "pantheon_s0_audit_my47pjud",
+  "backendPort": 18182,
+  "vitePort": 15174,
+  "checks": [
+    {
+      "name": "backend readyz",
+      "ok": true,
+      "detail": "port 18182, isolated db pantheon_s0_audit_my47pjud"
+    },
+    {
+      "name": "vite login reachable",
+      "ok": true,
+      "detail": "port 15174"
+    },
+    {
+      "name": "login brand logo rendered",
+      "ok": true,
+      "detail": "src=/brand/pantheon-ops.svg"
+    },
+    {
+      "name": "login brand title Pantheon Ops",
+      "ok": true,
+      "detail": "title=Pantheon Ops; subtitle=运维认证控制台"
+    },
+    {
+      "name": "login Ops brand copy rendered (remote i18n pack)",
+      "ok": true,
+      "detail": "tag=统一运维入口; title=运维业务统一工作台; footer=Pantheon Ops · 运维业务工作台"
+    },
+    {
+      "name": "login 1440 no horizontal overflow",
+      "ok": true,
+      "detail": "delta=0"
+    },
+    {
+      "name": "login theme and language controls present",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "login English brand title and Ops copy",
+      "ok": true,
+      "detail": "title=Pantheon Ops; subtitle=Ops Auth Console; visual=Unified Operations Workspace"
+    },
+    {
+      "name": "login 390 no horizontal overflow",
+      "ok": true,
+      "detail": "delta=0"
+    },
+    {
+      "name": "login keyboard focus reaches inputs",
+      "ok": true,
+      "detail": "button[button] > div > input > input[password] > button[button] > button[submit] > body > button[button]"
+    },
+    {
+      "name": "invalid login rejected with visible error",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:15174/login errorNodes=1"
+    },
+    {
+      "name": "admin login reaches authed shell",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:15174/dashboard shell=1"
+    },
+    {
+      "name": "authed shell brand logo present",
+      "ok": true,
+      "detail": "src=/brand/pantheon-ops.svg"
+    },
+    {
+      "name": "authed shell 1440 no horizontal overflow",
+      "ok": true,
+      "detail": "delta=0"
+    },
+    {
+      "name": "authed shell 390 no horizontal overflow",
+      "ok": true,
+      "detail": "delta=0"
+    },
+    {
+      "name": "session persists across reload",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:15174/dashboard"
+    },
+    {
+      "name": "expired session redirects to login",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:15174/login"
+    },
+    {
+      "name": "logout returns to login",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:15174/login"
+    },
+    {
+      "name": "no console errors during audit",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "consoleErrors": [],
+  "screenshots": [
+    "login-1440x900-zh.png",
+    "login-390x844-en.png",
+    "login-error-1440x900.png",
+    "dashboard-1440x900.png",
+    "dashboard-390x844.png"
+  ],
+  "gaps": [
+    "restricted-role 403/permission failure browser path not exercised by this focused login/brand audit (covered separately by existing smoke suites, not re-run here)",
+    "theme light/dark visual comparison screenshots not captured in this focused audit"
+  ],
+  "status": "passed"
+}
