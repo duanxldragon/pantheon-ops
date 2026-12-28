@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-rc1-docs-and-empty-env-install",
+  "title": "RC1-R10 文档缺口收口：集中运维排障手册、安全手册、安装失败恢复清单与空环境安装演练",
+  "goal": "补齐 RC1-R10 文档缺口：产出集中运维排障手册、权限与安全手册、安装/失败恢复清单，并在隔离临时空库以 PANTHEON_ENV=production 完成空环境安装演练（失败路径 + 迁移/seed/健康/管理员登录），归档脱敏证据。",
+  "status": "completed",
+  "priority": "P1",
+  "deliveryTier": "L1",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "platform",
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-28-ops-s8-rc1-readiness"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install.task.md",
+  "baseline": {
+    "mainCommit": "0b51456b40e9485392b8c2cb87c76677dc312695",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
+    "docs/operations/RC1_SECURITY_MANUAL.md",
+    "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md",
+    ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "新增集中运维排障手册 docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md。",
+      "新增权限与安全手册 docs/operations/RC1_SECURITY_MANUAL.md。",
+      "新增安装与失败恢复清单 docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md。",
+      "隔离临时空库 PANTHEON_ENV=production 空环境安装演练（缺 Redis fail-fast、缺安全 secret 拒绝、迁移+seed+健康+管理员登录）并归档脱敏证据。",
+      "更新 RC1-R10 风险状态记录。"
+    ],
+    "out": [
+      "修改产品代码/API/DB/权限/i18n/Base；生产环境操作。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      "docs/operations/RC1_TROUBLESHOOTING_RUNBOOK.md",
+      "docs/operations/RC1_SECURITY_MANUAL.md",
+      "docs/runbooks/INSTALL_FAILURE_RECOVERY_CHECKLIST.md",
+      ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install.task.md",
+      ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/{install-result.json,empty-env-install.log,commands.json,summary.md,review.md}"
+    ],
+    "modify": [
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-009-known-risks.md",
+      ".harness/evidence/2026-12-28-ops-s8-rc1-readiness/rc1-012-admission-decision.md",
+      "docs/reviews/roadmap-2026-12/S8-RC1-READINESS.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence"
+    ]
+  },
+  "implementationNotes": [
+    "演练仅在隔离临时空库 pantheon_rc1_empty_* 进行，结束后 DROP；凭据从被忽略 .env.local 读取，证据全部脱敏。",
+    "失败路径验证：生产缺 PANTHEON_REDIS_ADDR 必须 fail-fast；缺安全 secret 必须被 InitSecurityConfig 拒绝。"
+  ],
+  "verificationPlan": {
+    "commands": [
+      "node .tmp/rc1-empty-install.mjs",
+      "node scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install.task.md",
+      "node scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/commands.json",
+      "node scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/review.md"
+    ],
+    "runtimeEvidence": [
+      "install-result.json / empty-env-install.log（4/4 检查通过；schema_migrations=61 dirty=0；admin seeded=1；临时库已删除）"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/",
+    "reviewPath": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "编写集中手册并执行隔离空环境安装演练；只记录真实结果。",
+    "reviewerPosture": [
+      "核对手册覆盖运维排障/安全/安装失败恢复路径且引用真实入口。",
+      "核对空环境演练输出脱敏、失败路径真实失败、成功路径真实迁移/seed/登录、临时库已销毁。"
+    ]
+  },
+  "humanGates": [
+    "无中途 Gate；维护者授权全量收尾。"
+  ],
+  "acceptanceCriteria": [
+    "A1 三份集中文档落地并索引真实入口。",
+    "A2 隔离空环境 production 安装演练 4/4 通过且证据脱敏、临时库清理。",
+    "A3 RC1-R10 状态更新为已收口。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/",
+    "summaryFile": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-rc1-docs-and-empty-env-install/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/plan.md",
+      ".harness/tasks/2026-12-28-ops-rc1-docs-and-empty-env-install/EXECUTION_QUEUE.md"
+    ]
+  }
+}
