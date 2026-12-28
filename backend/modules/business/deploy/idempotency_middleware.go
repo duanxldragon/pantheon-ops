@@ -1,4 +1,4 @@
-package opsinit
+package deploy
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -28,11 +27,16 @@ const (
 	idempotencyMaxBodyBytes   = 2 << 20
 )
 
-// IdempotencyMiddleware makes duplicate write requests that carry the same
-// X-Idempotency-Key within the TTL window idempotent: the first request runs
-// once and its successful response is cached; duplicates replay that cached
-// response without invoking the handler again. A duplicate observed while the
-// first request is still in flight is rejected with 409.
+var errIdempotencyIdentityMissing = errors.New("idempotency.identity_missing")
+
+// IdempotencyMiddleware makes duplicate deploy write requests that carry the
+// same authenticated identity and X-Idempotency-Key within the TTL window
+// idempotent: the first request runs once and its successful response is
+// cached; duplicates replay that cached response without invoking the handler
+// again. The middleware must be mounted after authentication, tenant context
+// and authorization middlewares so an unauthenticated request cannot replay a
+// cached response. A duplicate observed while the first request is still in
+// flight is rejected with 409.
 type IdempotencyMiddleware struct {
 	redis *redis.Client
 }
@@ -78,30 +82,33 @@ func NewIdempotencyMiddleware(redisClient *redis.Client) *IdempotencyMiddleware 
 	return &IdempotencyMiddleware{redis: redisClient}
 }
 
-func buildIdempotencyKey(c *gin.Context, key string) string {
-	var tenantID uint64
-	if tc := tenant.FromGin(c); tc != nil {
-		tenantID = tc.TenantID
-	} else if rawTenant := strings.TrimSpace(c.GetHeader("X-Tenant-Id")); rawTenant != "" {
-		if parsed, err := strconv.ParseUint(rawTenant, 10, 64); err == nil {
-			tenantID = parsed
-		}
-	}
+// buildIdempotencyKey scopes the key to the authenticated tenant and user plus
+// method, path, raw query and client key. It fails closed when the request has
+// not passed authentication / tenant resolution.
+func buildIdempotencyKey(c *gin.Context, key string) (string, error) {
+	tc := tenant.FromGin(c)
 	userID := common.GetUserID(c)
+	if tc == nil || userID == 0 ||
+		(tc.Mode != tenant.ModeCompat && tc.Mode != tenant.ModeMulti) ||
+		(tc.Mode == tenant.ModeCompat && tc.TenantID != 0) {
+		return "", errIdempotencyIdentityMissing
+	}
 	method := c.Request.Method
 	reqPath := ""
+	rawQuery := ""
 	if c.Request.URL != nil {
 		reqPath = c.Request.URL.Path
+		rawQuery = c.Request.URL.RawQuery
 	}
-	digest := sha256.Sum256([]byte(reqPath + "\x00" + key))
-	return fmt.Sprintf("%s%d:%d:%s:%x", idempotencyPrefix, tenantID, userID, method, digest)
+	digest := sha256.Sum256([]byte(reqPath + "\x00" + rawQuery + "\x00" + key))
+	return fmt.Sprintf("%s%d:%d:%s:%x", idempotencyPrefix, tc.TenantID, userID, method, digest), nil
 }
 
 // Handle returns the Gin handler. Requests without the header pass through;
 // requests with the header are deduplicated via Redis SET NX scoped by
-// tenant_id, user_id, method, path, and client key. Successful responses are
-// cached for replay; failed or aborted requests release the Redis lock so the
-// caller can safely retry.
+// authenticated tenant_id, user_id, method, path, raw query, and client key.
+// Successful responses are cached for replay; failed or aborted requests
+// release the Redis lock so the caller can safely retry.
 func (m *IdempotencyMiddleware) Handle() gin.HandlerFunc {
 	return m.handleRequest
 }
@@ -112,11 +119,16 @@ func (m *IdempotencyMiddleware) handleRequest(c *gin.Context) {
 		return
 	}
 	key := strings.TrimSpace(c.GetHeader(idempotencyHeader))
-	if key == "" || m.redis == nil {
+	if key == "" || m == nil || m.redis == nil {
 		c.Next()
 		return
 	}
-	redisKey := buildIdempotencyKey(c, key)
+	redisKey, keyErr := buildIdempotencyKey(c, key)
+	if keyErr != nil {
+		common.FailWithCode(c, http.StatusForbidden, "permission.denied")
+		c.Abort()
+		return
+	}
 	if m.replayCachedResponse(c, redisKey) {
 		return
 	}
@@ -138,6 +150,12 @@ func (m *IdempotencyMiddleware) handleRequest(c *gin.Context) {
 	c.Next()
 
 	if isIdempotentSuccess(c) {
+		if capture.tooLarge {
+			// Keep the lock so an oversized successful write is not re-executed
+			// by a retry; duplicates receive 409 instead of a cached body.
+			release = false
+			return
+		}
 		release = false
 		m.storeCachedResponse(c, redisKey, capture)
 	}

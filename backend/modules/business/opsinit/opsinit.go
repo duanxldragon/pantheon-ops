@@ -1,8 +1,8 @@
 // Package opsinit is the Ops business overlay composition root. It replaces
 // the historical hand-edited business_overlay_registry.go: the rebuild
 // generator emits a single opsinit.Init(r, db) call and this file owns all
-// cross-module wiring, including the business-scoped idempotency middleware
-// that used to be registered globally in the (base-owned) server main.go.
+// cross-module wiring. Business idempotency middleware is mounted by the deploy module
+// after its authentication/tenant/authorization group chain.
 package opsinit
 
 import (
@@ -105,15 +105,6 @@ func newInitLifecycle(governance *modulegovernance.Service) *LifecycleManager {
 		governance.SetBackgroundTasks(tasks)
 	})
 	return lifecycle
-}
-
-// Idempotency protection for business write endpoints. Scoped to the
-// business router group (migrated from the former global main.go
-// registration); requests without X-Idempotency-Key pass through.
-func installIdempotencyMiddleware(r *gin.RouterGroup) {
-	if database.RDB != nil {
-		r.Use(NewIdempotencyMiddleware(database.RDB).Handle())
-	}
 }
 
 // Shared CMDB capability: created before BizScope because BizScope consumes
@@ -411,7 +402,6 @@ func Init(r *gin.RouterGroup, db *gorm.DB) {
 	bootstrapObservability(db, observabilityDesiredEnabled(db))
 	governance, plan := initGovernancePlan(r, db)
 	lifecycle := newInitLifecycle(governance)
-	installIdempotencyMiddleware(r)
 	cmdbCapability, bizScopeService, cmdbIntegration := initCMDBShared(r, db, plan)
 	hostService := initHostService(r, db, plan, cmdbIntegration, bizScopeService)
 	initCredentialAndRemote(r, db, hostService, bizScopeService, lifecycle)
