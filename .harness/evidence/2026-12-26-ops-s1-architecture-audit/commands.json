@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-26-ops-s1-architecture-audit",
+  "repo": "pantheon-ops",
+  "evidenceState": "present",
+  "runtimeSensitive": false,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "Static scan of backend/modules/business: packages, non-test/test Go files, business route registration points",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "15 business subdirectories, 295 non-test Go files, 264 test files, 373 business route registrations (cmdb 67, k8s 129, observability 56, deploy 30, cicd 25, filedist 24, service 19, bizscope 18, modulegovernance 5)."
+    },
+    {
+      "command": "Cross-module non-test Go import edge extraction (go list / AST scan)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Edges: bizscope->{capability,shared}; cmdb->{capability,metrics,secrets,shared}; credential->{capability,shared}; deploy->{capability,cmdb,credential,metrics,service,shared}; filedist->{capability,secrets}; k8s->{capability,cmdb(host),metrics,secrets,shared}; modulegovernance->{shared}; observability->{bizscope,cmdb(host),secrets,shared}; service->{capability,shared}; opsinit->all composition root; cicd->{capability,shared}. No Go package cycles."
+    },
+    {
+      "command": "Read modulegovernance/{catalog.go,integration.go} and opsinit/{opsinit.go,module_plan.go} for authoritative modules, integrations, Init ordering, lifecycle",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "14 catalog entries (8 visible + 6 internal), 14 integrations (deploy.service.state Required), opsinit.Init order and LifecycleManager + ops-background-loops hook confirmed."
+    },
+    {
+      "command": "Read k8s.go/install.go/observability.go/bizscope_service.go/opsinit/dashboard_provider.go lines for boundary findings",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "ARCH-F-01 observability.go:14,232-241,323-324,403-405 direct cmdb/host+bizscope imports and biz_cmdb_host/biz_business_scope queries; ARCH-F-02 k8s.go:147,279 and install.go host.HostService concrete dependency; ARCH-F-03 bizscope_service.go:386 read-only cross-table refs; ARCH-F-04 dashboard_provider.go direct 5-table reads; k8s fallback ctx hook and lifecycle starters confirmed fixed."
+    },
+    {
+      "command": "Migration audit: backend/pkg/database/migrations up/down pairing, duplicate numbers, missing down; business-overlay.json businessMigrations byte comparison",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "58 migrations with up/down, no duplicate numbers/missing down; 52 overlay business migrations byte-identical to package copies (0 bad)."
+    },
+    {
+      "command": "Frontend overlay scan: modules, component registry, routeGuardRegistry/RouteGuard/routeGuardState",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "10 overlay modules (Cmdb, BizScope, Service, Deploy, Filedist, K8s, CICD, Observability, OpsInit, ModuleGovernance); 38 registry components; 8 visible module path prefixes guarded; ModuleGovernance/OpsInit not in guard (ARCH-F-08)."
+    },
+    {
+      "command": "Review docs/architecture/module-governance/* against current HEAD code",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Design docs baseline 2026-12-22 (0e105788) still describe k8s VMProbe direct table write and filedist cmdb import as open; current code already fixed them (ARCH-F-05 doc drift)."
+    },
+    {
+      "command": "Business test suites / runtime verification for S1",
+      "cwd": ".",
+      "status": "not-run",
+      "notes": "S1 is read-only architecture review; no product code changes and no new runtime tests were required. Historical evidence cited only as historical."
+    }
+  ],
+  "knownGaps": [
+    "No independent read-only reviewer subagent was available; review.md is an implementer read-only verification checklist with independent review gap recorded.",
+    "ARCH-F-01..10 are open follow-ups (P1/P2); this task did not modify code or contracts.",
+    "Migration lock/rollback/data-backfill deep review deferred to REL-006/007/008 (ARCH-F-09).",
+    "Golden-path status is based on code review and historical evidence; no new backend/browser golden-path E2E was executed in S1."
+  ],
+  "completedAt": "2026-12-26",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-26-ops-s1-architecture-audit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/",
+    "reviewFile": ".harness/evidence/2026-12-26-ops-s1-architecture-audit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-26-ops-s1-architecture-audit/plan.md",
+      ".harness/tasks/2026-12-26-ops-s1-architecture-audit/EXECUTION_QUEUE.md"
+    ]
+  }
+}

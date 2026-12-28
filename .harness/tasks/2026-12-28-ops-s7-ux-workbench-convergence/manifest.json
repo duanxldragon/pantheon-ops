@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-28-ops-s7-ux-workbench-convergence",
+  "title": "S7 统一工作台与交互收敛（UX-001～008）",
+  "goal": "在既有 /ops/workbench 内新增只读服务总览聚合面板（健康、版本、资源、监控、告警状态，逐字段来源与更新时间），提供权限门控的稳定 ID 深链与加载/空/异常/部分失败/无权限/受限角色状态，补齐 5 语言 i18n、单测与真实后端+浏览器证据；复用既有组件与路由，不新增菜单、权限码、后端接口或画布重写。",
+  "status": "completed",
+  "priority": "P2",
+  "deliveryTier": "L2",
+  "primaryLayer": "business/*",
+  "dependencyLayers": [
+    "business/*"
+  ],
+  "runtimeSensitive": false,
+  "activation": "core",
+  "dependencies": [
+    "2026-12-26-ops-s3-flow-instance-asset",
+    "2026-12-27-ops-s4-module-governance-runtime"
+  ],
+  "parentTask": "2026-12-26-ops-roadmap-program",
+  "taskDoc": "docs/harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md",
+  "baseline": {
+    "mainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "foundationVersion": "pantheon-base-v0.26.8",
+    "foundationCommit": "1bbf57854b89941bfa7178285e05b07423743adb"
+  },
+  "contractAnchors": [
+    "AGENTS.md",
+    "frontend/AGENTS.md",
+    "docs/PROJECT_INHERITANCE.md",
+    "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md",
+    ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/intake-card.md"
+  ],
+  "scope": {
+    "in": [
+      "在既有 /ops/workbench 内新增只读服务总览聚合面板（健康/版本/资源/监控/告警状态，逐字段标注来源与更新时间），复用既有 Service/实例/监控目标/告警事件接口。",
+      "统一服务到实例、部署任务、指标、日志、链路、告警、CMDB 主机、K8s 工作负载的稳定 ID 深链并按既有权限码门控；为部署任务列表增加 linkedServiceId → serviceId 过滤透传。",
+      "统一加载/空/错误/部分数据源失败/字段级无权限/页面无权限状态，5 语言 i18n key 同步，响应式样式，单元/组件测试与真实后端 Playwright smoke（含截图证据）。",
+      "输出 S7 任务包/证据/报告并更新 STATUS/TASK_INDEX/父队列/ROADMAP，显式记录 gap。"
+    ],
+    "out": [
+      "新增菜单、路由、权限码、后端接口、数据库迁移或共享契约。",
+      "重写 GraphStage/Deploy DAG 画布、视觉偏好重构或把服务总览做成专业模块业务执行逻辑。",
+      "修改 ../pantheon-base/**、backend/modules/system/**、foundation-release.lock.json、已发布迁移、历史归档 evidence、.pr-body-sonar2.md。",
+      "S3 FLOW-005～022 或 S8 RC1 材料。"
+    ]
+  },
+  "expectedFiles": {
+    "create": [
+      ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/{intake-card.md,manifest.json,plan.md,EXECUTION_QUEUE.md}",
+      "docs/harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md",
+      "frontend/src/modules/business/opsinit/ServiceOverviewPanel.tsx",
+      "frontend/src/modules/business/opsinit/serviceOverviewModel.ts",
+      "frontend/tests/unit/business/opsinit/service-overview-model.test.ts",
+      "frontend/tests/smoke/business/service/ops-workbench-overview.spec.ts",
+      ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/{commands.json,summary.md,review.md,acceptance-matrix.md}",
+      ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/{s7-verify-slice.log,s7-verify-slice-report.json}",
+      ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/{s7-verify-slice-attempt1.log,s7-verify-slice-attempt1-report.json,s7-verify-slice-attempt2.log,s7-verify-slice-attempt2-report.json,s7-verify-slice-attempt3.log,s7-verify-slice-attempt3-report.json}",
+      ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/{s7-workbench-empty-1440-zh-light.png,s7-workbench-empty-390-en-dark.png,s7-workbench-restricted-longlist-1440-zh-light.png,s7-workbench-partial-1440-zh-light.png,s7-workbench-error-1440-zh-light.png,s7-workbench-real-data-1440-zh-light.png}",
+      "docs/reviews/roadmap-2026-12/S7-UX-WORKBENCH-CONVERGENCE.md"
+    ],
+    "modify": [
+      "frontend/src/modules/business/opsinit/api.ts",
+      "frontend/src/modules/business/opsinit/OpsWorkbench.tsx",
+      "frontend/src/modules/business/opsinit/ops-workbench.css",
+      "frontend/src/modules/business/opsinit/locales/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.json",
+      "frontend/src/i18n/resources/business/{zh-CN,en-US,ja-JP,ko-KR,fr-FR}.ts",
+      "frontend/src/modules/business/deploy/task/DeployTaskList.tsx",
+      "frontend/tests/unit/business/opsinit/ops-workbench.test.tsx",
+      "frontend/tests/smoke/business/service/service-pages.spec.ts",
+      "frontend/package.json",
+      "frontend/tests/smoke/README.md",
+      ".harness/STATUS.md",
+      ".harness/TASK_INDEX.md",
+      ".harness/tasks/2026-12-26-ops-roadmap-program/EXECUTION_QUEUE.md",
+      ".harness/evidence/2026-12-26-ops-roadmap-program/summary.md",
+      "docs/reviews/roadmap-2026-12/ROADMAP-BACKLOG.md"
+    ],
+    "doNotTouch": [
+      "../pantheon-base/**",
+      "backend/modules/system/**",
+      "foundation-release.lock.json",
+      "已发布迁移文件",
+      "历史归档 evidence",
+      ".pr-body-sonar2.md"
+    ],
+    "runtimeEvidence": [
+      "verify-slice --scope service --infra local：verify:slice PASS (17 step(s) green)，VERIFY_SLICE_EXIT=0；静态 9 步、type-check、lint、audit:i18n-locales、单测 97 文件/613 tests PASS、build PASS、go test -race ./modules/business/service/... PASS（83.04s）、service smoke 25/25 PASS（231.859s）。",
+      "6 张 S7 Playwright 截图归档到证据目录（空态 1440 zh 浅色、空态 390 en 暗色、受限长列表、部分失败、错误态、真实数据态）；截图未在对话中由代理逐张人工查看，需维护者视觉验收。",
+      "历史失败与修正日志保留：attempt1 单测超时；attempt2 smoke 生命周期定位器非唯一；attempt3 缺 --infra local 走 Docker 失败；attempt4 通过。"
+    ],
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/",
+    "reviewPath": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/review.md"
+  },
+  "executionRoles": {
+    "implementerPosture": "在既有工作台内最小增量实现只读服务总览与深链；复用既有接口/组件/tokens/权限码；不新增菜单/路由/权限码/后端；补齐 5 语言 i18n、单测与真实后端浏览器烟测；显式记录范围与验证边界。",
+    "reviewerPosture": [
+      "核对 UX-001～008 对应实现/测试/截图/日志；验证只读聚合无业务写入/执行副作用；核对权限门控与受限角色不请求行为。",
+      "核对未修改 Base/系统域/锁文件/已发布迁移/历史证据/菜单/路由/权限码/后端接口；核对 5 语言 key 与生成资源同步、tokens 约束与深链稳定 ID/URL 编码。"
+    ]
+  },
+  "humanGates": [
+    "维护者对 S7 截图与交互做最终视觉/功能验收（代理未在对话中查看截图，不宣称视觉已验收）。",
+    "维护者确认 S7 范围边界：全角色逐页 403 矩阵未做（仅服务总览受限角色反例）；未新增菜单；未重写 GraphStage/Deploy DAG 画布。",
+    "独立只读 Reviewer 子代理可用时补独立评审（本轮实现代理自查并记录 gap）。",
+    "真实生产/预发环境与完整外部系统（K8s/OBS/ArgoCD/SSH 等）验收归入 RC1/维护者环境 Gate。"
+  ],
+  "acceptanceCriteria": [
+    "UX-001 工作台信息架构审查：复用既有 /ops/workbench 入口与深链，不新增重复菜单/路由；服务总览作为只读聚合视图接入。",
+    "UX-002 服务总览聚合：健康、版本、资源、监控、告警状态基于既有接口只读聚合，逐字段标注来源/更新时间，含样本上限与不可用标注。",
+    "UX-003 统一上下文跳转：实例、部署任务、指标、日志、链路、告警、主机、K8s 深链使用稳定 ID/编码并按既有权限码门控；部署任务列表按 serviceId 过滤。",
+    "UX-004 状态模型统一：区分健康/版本/资源/监控/告警状态与不可用/未匹配/无权限；文本标签与 Status 组件可用，不依赖颜色单一表达。",
+    "UX-005 空态/异常态/权限态：加载、空、列表错误+重试、部分数据源失败、字段无权限不请求、页面无权限不渲染；受限角色隐藏监控/告警且不发请求；长列表截断提示。",
+    "UX-006 工作流交互一致性：复用既有组件/页面/设计 tokens 与权限门控，不重写画布；静态 UI 契约/设计 tokens/i18n 检查通过。",
+    "UX-007 真实数据浏览器验收：真实 Go 后端 + 本地 MySQL/Redis 的 Playwright service smoke 覆盖真数据、深链、部署过滤、空/暗色/移动/en-US/受限/部分失败/错误重试并归档截图。",
+    "UX-008 交互债务清理：修复测试/实现发现的实际问题（旧测试等待超时、生命周期定位器非唯一、空入口条件、部署列表链接过滤），保持 diff 小且可回退。"
+  ],
+  "linkage": {
+    "taskManifest": ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/manifest.json",
+    "taskDoc": "docs/harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/",
+    "summaryFile": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/summary.md",
+    "reviewFile": ".harness/evidence/2026-12-28-ops-s7-ux-workbench-convergence/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/plan.md",
+      ".harness/tasks/2026-12-28-ops-s7-ux-workbench-convergence/EXECUTION_QUEUE.md"
+    ]
+  }
+}

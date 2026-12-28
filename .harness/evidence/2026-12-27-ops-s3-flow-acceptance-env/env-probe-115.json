@@ -1,0 +1,77 @@
+{
+  "probedAt": "2026-12-27T03:31:45.104Z",
+  "host": "115.190.***.143",
+  "endpoints": {
+    "prometheusHealthy": {
+      "status": 200,
+      "ok": true
+    },
+    "lokiReady": {
+      "status": 200,
+      "ok": true
+    },
+    "tempoReady": {
+      "status": 200,
+      "ok": true
+    },
+    "sshExporterMetrics": {
+      "status": 0,
+      "ok": false,
+      "error": "TypeError"
+    },
+    "sshExporterNote": "node_exporter on 9100 is not reachable from the local host (blocked externally); Prometheus on 115 scrapes it internally with up=1",
+    "prometheusExporterMetrics": {
+      "status": 200,
+      "ok": true
+    }
+  },
+  "k8s": {
+    "reachable": true,
+    "nodeCount": 1,
+    "readyNodes": 1,
+    "version": "v1.37.2+k3s1",
+    "namespaces": [
+      "argocd",
+      "default",
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "pantheon-acceptance",
+      "pantheon-obs",
+      "velero"
+    ]
+  },
+  "argocd": {
+    "apiVersionStatus": 200,
+    "urlReachable": true,
+    "authMode": "tested via session login during live verification (token not persisted)"
+  },
+  "observability": {
+    "prometheusUpSeries": 2,
+    "prometheusUpInteresting": [
+      {
+        "job": "node_exporter",
+        "instance": "contains-115",
+        "value": "1"
+      },
+      {
+        "job": "prometheus",
+        "instance": "contains-115",
+        "value": "1"
+      }
+    ],
+    "lokiLabelQuery": {
+      "status": 200,
+      "labelCount": 0
+    }
+  },
+  "environmentVariables": {
+    "ACCEPT_PROMETHEUS_URL": "http://115.190.***.143:9090",
+    "ACCEPT_LOKI_URL": "http://115.190.***.143:30100",
+    "ACCEPT_TEMPO_URL": "http://115.190.***.143:30101",
+    "ACCEPT_ARGOCD_URL": "http://115.190.***.143:30934",
+    "ACCEPT_K8S_API_SERVER": "https://115.190.***.143:6443",
+    "ACCEPT_K8S_KUBECONFIG_PATH": ".tmp/kubeconfig-115.yaml",
+    "kubeconfigFileExists": true
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s2-cmdb-acceptance",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/run-with-env.mjs backend go test -count=1 ./modules/business/cmdb/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "15/15 CMDB packages PASS using local MySQL/Redis env from .env.local (values not printed). 45 test files / 221 test functions. Log: .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/cmdb-go-test.log"
+    },
+    {
+      "command": "node .tmp/run-with-env.mjs backend go test -count=1 ./modules/business/credential/... ./modules/business/secrets/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2/2 packages PASS. Log: .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/cmdb-support-test.log"
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb (first attempt)",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Environment failure only: Playwright was missing chromium_headless_shell-1260; 24 browser smoke tests failed to launch, 2 API smoke tests passed. Report retained as verify-slice-cmdb-attempt1-missing-browser.json."
+    },
+    {
+      "command": "cd frontend && node node_modules/playwright/cli.js install chromium-headless-shell",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Installed Chrome Headless Shell 161.0.8219.4 (playwright chromium-headless-shell v1260) locally; no repo change."
+    },
+    {
+      "command": "node scripts/verify-slice.mjs --infra local --scope cmdb --report .harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/verify-slice-cmdb-report.json (rerun)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 17/17 steps: root checks (encoding/structure/boundaries/harness-permission/ui-quality/business-boundaries/overlay/ui-contract/gorm-literal), frontend type-check/lint/i18n audit/unit (605 tests)/build, backend:go-test-race (cmdb/...), backend:build-server, smoke test:smoke:business:cmdb 26/26 passed (3.1m). Report: verify-slice-cmdb-report.json; log: verify-slice-cmdb.log"
+    },
+    {
+      "command": "cd backend && go build -o ../.tmp/s2-live-server.exe ./cmd/server",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Rebuilt backend binary from current working tree (includes CMDB S3776 refactor) for isolated Linux lanes."
+    },
+    {
+      "command": "Docker isolated Linux SSH target lane: schedule (ISOLATED_SCHEDULE_SUMMARY=.../isolated-linux-schedule-summary.json)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 41/41 checks: schedule CRUD/validation/tenant isolation/nextFire/run-now metadata-only/script param validation and injection no-side-effect/inspection warn/delete cleanup/404 history. Summary and log archived in evidence."
+    },
+    {
+      "command": "Docker isolated Linux SSH target lane: batch (ISOLATED_BATCH_SUMMARY=.../isolated-linux-batch-summary.json)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 15/15 checks: two real Linux hosts, partial failure isolation, real timeout mapped (1050ms), non-Linux isolated rejection, inspection success, history metadata-only. Summary and log archived."
+    },
+    {
+      "command": "Docker isolated Linux SSH target lane: agent (ISOLATED_AGENT_SUMMARY=.../isolated-linux-agent-summary.json)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 41/41 checks: registration/one-time token/real report/host update/rotation invalidates old token/secrets never returned/disable-enable/delete 401-404/list cleanup. Summary and log archived."
+    },
+    {
+      "command": "Docker isolated Linux SSH target lane: destructive (ISOLATED_ACCEPTANCE_SUMMARY=.../isolated-linux-destructive-summary.json)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 21/21 checks: baseline command/inspection, host-key missing reject/pin/rotation mismatch/clear+retrust, SSH stop fail-closed/recover, network hang timeout bounded (2062ms)/unpause recover, third concurrent command rejected 403, history fault-injection metadata-only. Summary and log archived."
+    }
+  ],
+  "knownGaps": [
+    "Isolated Linux SSH target lanes (schedule/batch/agent/destructive) were re-run on current HEAD and passed (41/41, 15/15, 41/41, 21/21); real SFTP/WebShell session and recording browser replay were not re-run this round.",
+    "Windows WinRM real-machine acceptance remains deferred per maintainer instruction (CMDB-015); unit tests only.",
+    "Multi-instance schedule lease/fencing/fault-injection, real WebShell recording/replay browser path and retention cleanup were not re-run this round.",
+    "Full cross-API tenant/DataScope negative matrix with no-side-effect assertions is deferred to S5 SEC-003/SEC-009; unit/smoke coverage passed.",
+    "CMDB-018 freeze review requires maintainer sign-off and risk acceptance.",
+    "No independent read-only reviewer subagent was available; review.md is an implementer verification checklist with independent review gap recorded."
+  ],
+  "completedAt": "2026-12-27",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-27-ops-s2-cmdb-acceptance.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s2-cmdb-acceptance/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/plan.md",
+      ".harness/tasks/2026-12-27-ops-s2-cmdb-acceptance/EXECUTION_QUEUE.md"
+    ]
+  }
+}

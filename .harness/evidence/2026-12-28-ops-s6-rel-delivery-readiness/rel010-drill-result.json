@@ -1,0 +1,83 @@
+{
+  "runId": "s6-g2-local-20261228012846",
+  "startedAt": "2026-12-28T01:28:46.355Z",
+  "mysqlVersion": "8.0.36",
+  "sourceDatabase": "s6_g2_src_20261228012846_2062",
+  "restoredDatabase": "s6_g2_dst_20261228012846_2062",
+  "steps": {
+    "createStart": "2026-12-28T01:28:46.741Z",
+    "createMs": 211,
+    "migrateMs": 27463,
+    "migrateOutput": "migrate_ok",
+    "backup": {
+      "startedAt": "2026-12-28T01:29:14.683Z",
+      "finishedAt": "2026-12-28T01:29:16.370Z",
+      "durationMs": 1687,
+      "bytes": 101983,
+      "sha256": "55c6c920f77c17957b88c5672eb44ba0a1e572b4356cc1e0d214c7eb4ad6e44f"
+    },
+    "restore": {
+      "startedAt": "2026-12-28T01:29:16.371Z",
+      "finishedAt": "2026-12-28T01:29:30.120Z",
+      "durationMs": 13749
+    }
+  },
+  "verification": {
+    "tableCount": {
+      "source": 72,
+      "restored": 72,
+      "identical": true
+    },
+    "checksums": {
+      "comparedTables": 72,
+      "mismatches": []
+    },
+    "rowCounts": {
+      "schema_migrations": {
+        "source": 1,
+        "restored": 1,
+        "equal": true
+      },
+      "system_setting": {
+        "source": 1,
+        "restored": 1,
+        "equal": true
+      },
+      "system_role": {
+        "source": 1,
+        "restored": 1,
+        "equal": true
+      },
+      "s6_g2_payload": {
+        "source": 2,
+        "restored": 2,
+        "equal": true
+      }
+    },
+    "schemaMigrations": {
+      "source": "61\t0",
+      "restored": "61\t0",
+      "equal": true
+    },
+    "probePayloadEqual": true,
+    "probePayload": "utf8\t备份恢复演练-中文-ok\t337b7a6093c4c7f8681ed5dc53204ae9c29b6ec617cb338c5ea258e26722766d\r\nbinary-hex\t88249E20FCB333F6446B6DF941CF3299\t7e621e924a1f0abe4a0fb1a91921fca61cd0ea8d82f51f3c8babc66d741cab0c",
+    "applicationLayer": {
+      "migrationsHealthy": true,
+      "probeRows": 1
+    }
+  },
+  "cleanup": {
+    "dropped": [
+      "s6_g2_src_20261228012846_2062",
+      "s6_g2_dst_20261228012846_2062"
+    ]
+  },
+  "notes": [
+    "Local isolated MySQL 8.0.36 drill with two scratch databases on same instance; --single-transaction consistent snapshot.",
+    "RPO observed for captured snapshot = 0 (schema/data/checksum identical at dump point); continuous binlog replay / production RPO not exercised.",
+    "RTO measured = mysqldump restore duration only (small fixture); application HTTP startup/login and production-scale restore remain open in G2.",
+    "Scratch databases and dump file removed after verification; credentials supplied via MYSQL_PWD env, never printed."
+  ],
+  "verdict": "PASS",
+  "finishedAt": "2026-12-28T01:29:40.505Z"
+}

@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-26-ops-s0-baseline-audit",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "codebuff"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "git -C pantheon-ops rev-parse HEAD && git -C pantheon-ops status --short; git -C pantheon-base rev-parse HEAD && git -C pantheon-base status --short",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "ops HEAD 07d54fdb21672386c6244dd24d250cd514eddc7f (only untracked .pr-body-sonar2.md); base HEAD 1bbf57854b89941bfa7178285e05b07423743adb (3 modified docs/evidence files)."
+    },
+    {
+      "command": "gh run list -R duanxldragon/pantheon-ops --branch main --limit 6 --json databaseId,workflowName,status,conclusion,headSha,createdAt",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ops main 07d54fdb: Security Gates, Branch Hygiene, SonarCloud Scan, Code Quality Gates all success (runs 51905100968/51905101017/51905100991/51905100976)."
+    },
+    {
+      "command": "gh pr view 311 --json state,mergedAt,mergeCommit,title; gh pr view 312 --json state,mergedAt,mergeCommit,statusCheckRollup",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PR #311 merged 5c90079e; PR #312 merged 07d54fdb; required checks SUCCESS; only non-required Automate Solo PR FAILURE."
+    },
+    {
+      "command": "gh api repos/duanxldragon/pantheon-ops/branches/main/protection --jq '{contexts, reviews, enforce_admins}'; gh api repos/duanxldragon/pantheon-base/branches/main/protection",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ops main protected: contexts Quality Gates + Security Gates, enforce_admins true, 0 required approving reviews. Base main returned 404 Branch not protected (finding S0-F-10)."
+    },
+    {
+      "command": "gh run list -R duanxldragon/pantheon-base --branch main --limit 6; gh pr list --state open (base & ops); gh issue list --state open (base & ops)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Base main runs for 1bbf5785 all success (Full Smoke Suite, Branch Hygiene, Foundation Release Cut, Lint Workflows, Code Quality Gates, Core Smoke Tests, SonarCloud). Open PR/Issue: 0/0 both repos."
+    },
+    {
+      "command": "SonarCloud API query for duanxldragon_pantheon-ops and duanxldragon_pantheon-base main analysis/issues",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Ops main revision 07d54fdb: quality gate OK, 3 unresolved go:S3776 (cmdb/schedule/service_test.go:294 CC19, cmdb/history/service.go:184 CC16, cmdb/webshell/ws_bridge.go:180 CC16). Base main revision 1bbf5785: gate OK, 0 issues. Tokens not printed."
+    },
+    {
+      "command": "npm run check:business-overlay",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 60 overlay paths."
+    },
+    {
+      "command": "npm run check:shared-drift",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "965 compared / 955 identical / 10 allowlisted / 616 skipped / 52 migrations."
+    },
+    {
+      "command": "npm run check:inheritance-contract -- --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "0 findings."
+    },
+    {
+      "command": "npm run check:boundaries -- --strict",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "0 findings."
+    },
+    {
+      "command": "node overlay migration consistency self-check (business-overlay.json 52 businessMigrations vs backend/pkg/database/migrations)",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "52 overlay migration files, 0 missing/different."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . ; check-evidence --strict ; check-review --strict ; render-task-index --check",
+      "cwd": ".",
+      "status": "failed",
+      "notes": "Audit finding (pre-existing): task-packet 28 PASS/196 FAIL (Primary Layer business/* rejected); evidence 107 FAIL; review 115 FAIL; render-task-index PASS. methodology check-method-consumption fails in both repos due local harness checkout mismatch."
+    },
+    {
+      "command": "Real Chrome browser audit (isolated temp MySQL DB, backend build of 07d54fdb on port 18182, Vite port 15174); evidence browser/result.json and 5 screenshots",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "19/19 checks PASS; status PASSED; 0 console errors; verified Ops logo/brand copy (normal-browser path), 1440/390 no overflow, theme/language controls, keyboard focus, invalid login error, admin login/dashboard, session reload, expired-session redirect, logout. Temp DB dropped and processes stopped."
+    }
+  ],
+  "browserEvidence": [
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:15174/login",
+      "screenshot": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/login-1440x900-zh.png",
+      "consoleErrors": [],
+      "notes": "Ops logo/brand zh; no horizontal overflow (delta 0)."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:15174/login",
+      "screenshot": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/login-390x844-en.png",
+      "consoleErrors": [],
+      "notes": "Ops mobile login en; no horizontal overflow."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:15174/login",
+      "screenshot": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/login-error-1440x900.png",
+      "consoleErrors": [],
+      "notes": "Invalid login shows error, stays on login."
+    },
+    {
+      "viewport": "1440x900",
+      "url": "http://127.0.0.1:15174/",
+      "screenshot": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/dashboard-1440x900.png",
+      "consoleErrors": [],
+      "notes": "Admin login dashboard with Ops brand header; session persists on reload."
+    },
+    {
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:15174/",
+      "screenshot": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/browser/dashboard-390x844.png",
+      "consoleErrors": [],
+      "notes": "Mobile dashboard; no horizontal overflow."
+    }
+  ],
+  "knownGaps": [
+    "No independent read-only reviewer subagent was available; review.md is an implementer read-only verification checklist with independent review gap recorded.",
+    "Focused browser script did not capture dark-theme visual comparison or restricted-role 403 browser path; existing smoke suites cover restricted role separately.",
+    "Vite dev mode with navigator.webdriver=true suppresses remote i18n pack in automationPolicy.ts; normal browser path verified Ops brand copy.",
+    "WinRM real-machine acceptance, ArgoCD live provider, and T19 remote cancel caveat remain unverified and are recorded as follow-ups.",
+    "Full backend/frontend business test suites were not re-run in this S0 audit; existing evidence cited and marked as historical."
+  ],
+  "completedAt": "2026-12-26",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-26-ops-s0-baseline-audit.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/",
+    "reviewFile": ".harness/evidence/2026-12-26-ops-s0-baseline-audit/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-26-ops-s0-baseline-audit/plan.md",
+      ".harness/tasks/2026-12-26-ops-s0-baseline-audit/EXECUTION_QUEUE.md"
+    ]
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "taskId": "2026-12-27-ops-s4-module-governance-runtime",
+  "repo": "pantheon-ops",
+  "evidenceState": "exercised",
+  "runtimeSensitive": true,
+  "agent": {
+    "tool": "other",
+    "adapter": "opencode"
+  },
+  "candidate": {
+    "workingTreeDirty": true,
+    "branch": "main",
+    "consumerMainCommit": "07d54fdb21672386c6244dd24d250cd514eddc7f",
+    "baseVersion": "pantheon-base-v0.26.8",
+    "baseCommit": "1bbf57854b89941bfa7178285e05b07423743adb",
+    "productVersion": "0.26.8"
+  },
+  "commands": [
+    {
+      "command": "node .tmp/s4-module-lifecycle-e2e.mjs .tmp/s4-module-lifecycle --rebuild",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real backend on fresh temporary MySQL schema with 4 start/stop rounds (default, disable business.observability, disable filedist.cmdb.targets, re-enable both): 28/28 checks PASS. First attempt exposed panic audit.policy.invalid_registration after disabling observability; fixed in opsinit and fully rerun; first failure preserved as s4-module-lifecycle-first-failed.json."
+    },
+    {
+      "command": "node .tmp/s4-module-matrix-e2e.mjs .tmp/s4-module-matrix",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Real backend disable all 5 optional modules, restart, verify API 404/menu hidden/tasks absent, re-enable all, restart: 51/51 checks PASS."
+    },
+    {
+      "command": "node .tmp/run-with-env.mjs backend go test -count=1 ./modules/business/modulegovernance/... ./modules/business/opsinit/...",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "modulegovernance 1.822s and opsinit 3.004s PASS (34 Go test functions, incl. TestObservabilityDesiredEnabledReadsPersistedState)."
+    },
+    {
+      "command": "npm run check:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Static module governance check passed (--strict)."
+    },
+    {
+      "command": "npm run test:module-governance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "8/8 tests PASS including negative fixtures for missing Stop/Shutdown and overlay registry drift."
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/modulegovernance",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "2 test files, 5 tests PASS."
+    },
+    {
+      "command": "cd frontend && npx vitest run tests/unit/business/service/service-instance-monitoring.test.tsx tests/unit/business/cicd/argocd-detail.test.tsx",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Re-ran the 2 unrelated tests that timed out under host load during first verify-slice attempt: 7/7 PASS."
+    },
+    {
+      "command": "VITEST_MAX_WORKERS=4 node scripts/verify-slice.mjs --infra local --scope modulegovernance --report .harness/evidence/2026-12-27-ops-s4-module-governance-runtime/verify-slice-modulegovernance-report.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "PASS 17/17 steps; real-backend Playwright test:smoke:business:module-governance 2/2 passed (30.8s), 7 screenshots archived under ui/. First attempt failed only on 2 unrelated frontend unit timeouts (603/605 passed); retry passed."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-task-packet.mjs --root . docs/harness/tasks/2026-12-27-ops-s4-module-governance-runtime.task.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Task packet PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-evidence.mjs --root . --strict .harness/evidence/2026-12-27-ops-s4-module-governance-runtime/commands.json",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Evidence strict PASS."
+    },
+    {
+      "command": "node ../pantheon-harness/scripts/harness/check-review.mjs --root . --strict .harness/evidence/2026-12-27-ops-s4-module-governance-runtime/review.md",
+      "cwd": ".",
+      "status": "passed",
+      "notes": "Review strict PASS."
+    }
+  ],
+  "knownGaps": [
+    "MOD-007 multi-replica worker behavior was not exercised with two concurrent backend instances; module governance has no leader election or distributed config lease and per-task lease semantics are only documented from existing implementation/tests.",
+    "Real backend graceful stop did not assert per-task Stop logs/duration; lifecycle unit tests cover stop, rollback, timeout and goroutine cleanup.",
+    "No independent read-only reviewer subagent was available; implementer verification checklist recorded with review gap."
+  ],
+  "completedAt": "2026-12-27",
+  "linkage": {
+    "taskPacket": "docs/harness/tasks/2026-12-27-ops-s4-module-governance-runtime.task.md",
+    "evidenceDir": ".harness/evidence/2026-12-27-ops-s4-module-governance-runtime/",
+    "reviewFile": ".harness/evidence/2026-12-27-ops-s4-module-governance-runtime/review.md",
+    "changeRef": "none",
+    "planRefs": [
+      ".harness/tasks/2026-12-27-ops-s4-module-governance-runtime/plan.md",
+      ".harness/tasks/2026-12-27-ops-s4-module-governance-runtime/EXECUTION_QUEUE.md"
+    ]
+  }
+}
